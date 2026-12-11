@@ -4,7 +4,8 @@
 //! same key again or Escape ending it, the other changing its kind,
 //! `o` taking the cursor to its other end, which the keys then move,
 //! and `y` copying what it holds to his clipboard, lit a moment longer
-//! as his editor lights what it yanked. A selection is Normal's: it's
+//! as his editor lights what it yanked, `Y` the lines it holds, whole,
+//! whatever its kind. A selection is Normal's: it's
 //! gone once the keys go anywhere else, a search of the screen aside,
 //! which takes its end to what's found as Vim's does. `*` and `#` end
 //! it and seek what it held, as his editor's two do there. And `iw`
@@ -111,6 +112,13 @@ impl Modes {
         }
     }
 
+    /// Hears that the screen holds again what was last selected, and
+    /// the kind it is: a selection stands from then, as his editor's
+    /// does after `gv`, whether one stood or none.
+    pub fn selected_again(&mut self, span: Span) {
+        self.selects = Some(span);
+    }
+
     /// Hears that the screen took an object into the selection, and
     /// the kind it then is: by letters whatever it was, as Vim's is,
     /// or by lines for a paragraph. One the screen held nothing of
@@ -160,6 +168,11 @@ impl Modes {
             }
             KeyCode::Char('y') if plain => self.yanks(now),
             KeyCode::Char('c') if control => self.yanks(now),
+            // His editor's Y copies the lines it selects, whole.
+            KeyCode::Char('Y') if plain => {
+                let lines = Does::Select(Span::Lines);
+                [vec![lines], self.yanks(now)].concat()
+            }
             // Vim's own takes no count either: one typed is spent.
             KeyCode::Char('o') if plain => vec![Does::OtherEnd],
             // What's selected is sought and no word, and the
@@ -302,6 +315,21 @@ mod tests {
     }
 
     #[test]
+    fn capital_y_copies_the_lines_selected_whole_whatever_the_selection_s_kind() {
+        for begins in ['v', 'V'] {
+            let mut modes = normal();
+            pressed(&mut modes, &[letter(begins), letter('l')]);
+            assert_eq!(
+                pressed(&mut modes, &[letter('Y')]),
+                [Does::Select(Span::Lines), Does::Yank],
+                "Y after {begins}"
+            );
+            assert_eq!(modes.selects(), None, "the selection outlived its copy");
+            assert!(modes.flashes(), "what Y copied isn't lit");
+        }
+    }
+
+    #[test]
     fn y_and_ctrl_c_copy_what_s_selected_which_stays_lit_for_the_language_s_moment() {
         for copies in [letter('y'), key(KeyCode::Char('c'), CONTROL)] {
             let mut modes = normal();
@@ -327,6 +355,34 @@ mod tests {
             [Does::Go(Motion::Down, 1)]
         );
         assert!(!modes.flashes(), "a key left it lit");
+    }
+
+    #[test]
+    fn g_v_asks_for_the_last_selection_again_with_one_standing_or_none() {
+        let again = [letter('g'), letter('v')];
+        let mut modes = normal();
+        assert_eq!(pressed(&mut modes, &again), [Does::Reselect]);
+        assert_eq!(noted(&modes), [] as [&str; 0], "a note over g v");
+        // A selection stands once the screen says it holds one again,
+        // of the kind that one is.
+        assert_eq!(modes.selects(), None, "before the screen held one");
+        modes.selected_again(Span::Lines);
+        assert_eq!(modes.selects(), Some(Span::Lines));
+        // Over one standing the pair asks the same, and the kind is
+        // the one the screen then says.
+        assert_eq!(pressed(&mut modes, &again), [Does::Reselect]);
+        modes.selected_again(Span::Letters);
+        assert_eq!(modes.selects(), Some(Span::Letters));
+        // A count before the pair is spent with it, as Vim's takes none.
+        let counted = [letter('3'), letter('g'), letter('v'), letter('j')];
+        assert_eq!(
+            pressed(&mut modes, &counted),
+            [Does::Reselect, Does::Go(Motion::Down, 1)]
+        );
+        // Only the plain letter makes the pair.
+        let other = [letter('g'), key(KeyCode::Char('v'), CONTROL)];
+        assert_eq!(pressed(&mut modes, &other), []);
+        assert_eq!(noted(&modes)[0], "g Ctrl+v not here");
     }
 
     #[test]
@@ -566,15 +622,12 @@ mod tests {
             let floats = did == [Does::Choose(Step::First)];
             assert!(did.is_empty() || floats, "{did:?}");
         }
-        // The window standing him on a cell, or giving it the keys,
-        // ends one too, and says nothing of it.
+        // The window standing him on a cell ends one too, and says
+        // nothing of it.
         let mut modes = normal();
         pressed(&mut modes, &[letter('v')]);
         modes.stand(&["no cell before this one"]);
         assert_eq!(modes.selects(), None, "it stood on another cell");
-        pressed(&mut modes, &[letter('v')]);
-        modes.give_back(None);
-        assert_eq!(modes.selects(), None, "it went on under the cell's keys");
         // One the cell drew over is gone with a word of why.
         let mut modes = normal();
         modes.unselected();

@@ -50,6 +50,7 @@ import Quickshell.Io
 import QtQuick
 import "Hearing.js" as Hearing
 import "Reopening.js" as Reopening
+import "SessionWindows.js" as SessionWindows
 import "WantsLeft.js" as WantsLeft
 
 ShellRoot {
@@ -83,6 +84,8 @@ ShellRoot {
 
     // Each session Sessions said Joel was at, in order.
     property var visits: []
+    // Each address a steer's refusal was said of, in order.
+    property var unsteeredAt: []
     Connections {
         target: Sessions
         function onVisited(address) {
@@ -206,7 +209,8 @@ ShellRoot {
         const other = find("OTHER2");
         if (addresses() !== "FARAWY LIVE01 NOWIN6 OTHER2 OUTRCH OUTSHW" || !other
             || !other.window
-            || Sessions.toReopen.length === 0 || Sessions.keptPlaces["s-moving"] === undefined)
+            || Sessions.toReopen.length === 0 || Sessions.keptPlaces["s-moving"] === undefined
+            || !markAnswered)
             return;
         const live = find("LIVE01");
         expect("a kitty with one window has it", live.window && live.window.id === 10,
@@ -258,6 +262,69 @@ ShellRoot {
         expect("known as the daemon knows it, and rung for, being new",
             Sessions.key(live) === "LIVE01 question-1" && Sessions.ringing === live,
             `${Sessions.key(live)} ${Sessions.ringing?.address}`);
+        // Its bell was held as it was first heard, the node marking Joel nowhere: the shell
+        // itself says him away from this run's start (the check's Away), and the bell asks
+        // that too, since the mark says only that he told a session he was leaving (it rang
+        // at 06:25Z on 2026-12-11 with the shell saying him away). With the shell saying him
+        // here the same ask heard as new rings. Once the node
+        // says his desktop marks him away, the same ask heard as new sounds nothing, its
+        // session still the one rung for, and sounds again once the mark says he's here;
+        // the node is asked for a machine only as its mark moves. The first mark comes as
+        // the watch's whole answer and each after as the change a node tells, only what
+        // differs, so one marking him away again holds only if the record kept what the
+        // change left out. What's said of each is read from the journal
+        // (sessions-heard.sh).
+        const bells = () => Niri.spawns.filter(one => one === "ring --volume=0.5 bell.oga").length;
+        const heardAnew = () => {
+            Sessions.told = {};
+            Sessions.stoppedChanged();
+            return bells();
+        };
+        const marked = (word, told) => {
+            const mark = { mark: word, written: Date.now() };
+            PiSource.markKind.said(JSON.stringify(told === "changed"
+                ? { id: "all", changed: [{ key: "machine:here", here_mark: mark }] }
+                : { id: "all", records: [{ key: "machine:here", name: Sessions.machine,
+                    here: true, here_mark: mark }] }));
+            const rings = heardAnew();
+            return [Sessions.markedAway, rings, Sessions.ringing === live];
+        };
+        const firstHeard = bells();
+        Away.now = false;
+        const bellsHeard = [firstHeard, heardAnew(), marked("away", "whole"),
+            marked("here", "changed"), marked("away", "changed"), marked("here", "changed"),
+            root.markWhen];
+        expect("the want bell sounds but while the shell or the node's mark says him away",
+            JSON.stringify(bellsHeard) === "[0,1,[true,1,true],[false,2,true],[true,2,true],"
+                + '[false,3,true],["here_mark"]]',
+            JSON.stringify(bellsHeard));
+        // Marked here and the shell saying him away again, its keys still: held as the mark
+        // holds it, and said apart in the journal, so each silence is counted by itself.
+        Away.now = true;
+        const stilled = heardAnew();
+        Away.now = false;
+        expect("the want bell is held while the shell says Joel away, his mark saying here",
+            stilled === 3 && !Sessions.markedAway, `${stilled} ${Sessions.markedAway}`);
+        // Marked here, a call a session holds until he's back rings as any want does, by
+        // its flag or by the harness's words for a hold: he named two silences, away and
+        // do not disturb, "otherwise, let the bell ring" (2026-12-10). Each want is put
+        // on the session's presence as it stands here, where the ring reads it, and
+        // taken off after.
+        const wanting = wants => {
+            live.presence.wants = wants;
+            return heardAnew();
+        };
+        const asked = new Date().toISOString();
+        const callsHeard = [
+            wanting({ kind: "approval", since: asked, said: "Allow bash?", held: true }),
+            wanting({ kind: "approval", since: asked, said: "Holds a call for you: bash" })];
+        live.presence.wants = undefined;
+        expect("a call held until he's back rings the want bell while he's marked here",
+            JSON.stringify(callsHeard) === "[4,5]", JSON.stringify(callsHeard));
+        bellAsksTheFocus(live, bells, heardAnew);
+        answerSoundsSofter(live, bells, marked);
+        // Away again, as the check's Away began, for what waits for him to go.
+        Away.now = true;
         // One he puts off stays put off while its session stands on that
         // ask, though the daemon, whose hour for it is over or never began,
         // says nothing of it (this stand-in never does): among those put off,
@@ -429,6 +496,7 @@ ShellRoot {
             JSON.stringify(Niri.acted));
         expect("and keeps niri's token", !joined.includes("XDG_ACTIVATION_TOKEN"), joined);
         portals(far, out);
+        portalsShown(far, out, find("LIVE01"));
         const outWent = Sessions.goTo(out);
         expect("one out of reach isn't joined", root.unjoined === "OUTRCH", root.unjoined);
         // Said false, so a Go To from a link with the launcher shut opens it to say why, rather
@@ -451,6 +519,36 @@ ShellRoot {
         });
         expect("an act of his steered to a session says he was at it, refused or not",
             root.visits[root.visits.length - 1] === "FARAWY", root.visits.join(" "));
+        // The long s reads as S in capitals: steered by, it would go to
+        // the session at the S, and say he was at that one.
+        let odd = null;
+        Sessions.steer("\u017farawy", { act: "pause" }, (put, answer, sent) => {
+            odd = [put, answer, sent];
+        });
+        expect("a steer by a name out of an address's shape is told unsent at once, he at none",
+            JSON.stringify(odd) === "[false,null,false]"
+                && root.visits[root.visits.length - 1] === "FARAWY",
+            JSON.stringify([odd, root.visits.slice(-2)]));
+        // And pi's source, asked by one itself, asks the node nothing.
+        let direct = "unsaid";
+        PiSource.steer("\u017farawy", { act: "pause" }, answer => {
+            direct = answer;
+        });
+        expect("pi's source sends no steer by such a name, telling its caller at once",
+            direct === null, JSON.stringify(direct));
+        // Nor is what became of a steer said of any session by such a name,
+        // or he said to have been at one.
+        const blamed = root.unsteeredAt.length;
+        const put = Sessions.steered("\u017farawy", { error: { message: "refused" } }, "pause");
+        Sessions.visit("\u017farawy");
+        expect("a refusal by a name out of the shape is no session's, and no visit",
+            put === false && root.unsteeredAt.length === blamed
+                && root.visits[root.visits.length - 1] === "FARAWY",
+            JSON.stringify([put, root.unsteeredAt.slice(blamed), root.visits.slice(-2)]));
+        // Nor is one parked at such a name woken; that the node was asked
+        // none of the three is read as the last stage ends (lost).
+        Sessions.wake({ address: "\u017foddly", presence: { session: "s-oddly",
+            addresses: ["\u017foddly"], state: "parked" } });
     }
     // What the refused steer's caller was told: not put, the node's
     // refusal, and sent, so a caller tells it from one never sent.
@@ -573,6 +671,288 @@ ShellRoot {
         root.unjoined = "";
         Sessions.portalWords = null;
         Sessions.attaching = ({});
+    }
+
+    // The want bell asks what the window with the keys shows as a want is
+    // first heard: one he's looking at rings nothing, in its session's own
+    // window or in a portal showing its cell, and rings where the portal
+    // shows another cell, where its line isn't a running portal's, and in
+    // a terminal with no portal. Each row is the bells one hearing adds:
+    // `bells` counts those so far and `heardAnew` tells the ask as new.
+    function bellAsksTheFocus(live, bells, heardAnew) {
+        const kept = { listed: Niri.windows, current: Niri.current, pid: Sessions.kittyPidRead };
+        const p = Quickshell.env("PORTAL_PID");
+        Niri.windows = Object.assign({}, kept.listed,
+            { "90": { id: 90, pid: 900, title: "zsh", opened: "kitty" } });
+        Sessions.kittyPidRead = "4242";
+        const rows = [
+            ["its own window has the keys", live.window.id, "", 0],
+            ["a portal with the keys shows its cell", 90, `LIVE01 ${p}\n`, 0],
+            ["that portal shows another cell", 90, `OUTRCH ${p}\n`, 1],
+            ["the line naming its cell is no running portal's", 90, "LIVE01 1\n", 1],
+            ["a terminal with the keys holds no portal", 90, "", 1],
+            ["no window has the keys", null, `LIVE01 ${p}\n`, 1]
+        ];
+        const got = rows.map(([, current, says]) => {
+            Niri.current = current;
+            shownInKitty.setText(says);
+            const before = bells();
+            return heardAnew() - before;
+        });
+        rows.forEach(([what, , , wanted], at) => expect(`the want bell, where ${what}`,
+            got[at] === wanted, `${got[at]} more, wanted ${wanted}`));
+        Niri.windows = kept.listed;
+        Niri.current = kept.current;
+        Sessions.kittyPidRead = kept.pid;
+        shownInKitty.setText("");
+    }
+
+    // An answer he didn't wait for, a reply the harness files as a want and
+    // marks, makes its own softer sound in the bell's place (Joel,
+    // 2026-12-11: "softer sound makes sense, and a slightly different
+    // one"): the bell stays silent for it, the sound is held as the bell is
+    // while his desktop marks him away, and a want whose mark is anything
+    // but true, or that says none, rings as an ask does, as does one whose
+    // presence speaks of another moment than the want the daemon rang for;
+    // and while notices are held neither sounds. Each row is the bells
+    // and the softer sounds one hearing adds; `marked` says the mark and
+    // tells the ask as new, and "quiet" holds notices for that row.
+    function answerSoundsSofter(live, bells, marked) {
+        const softer = () => Niri.spawns
+            .filter(one => one === "ring --volume=0.5 answer.oga").length;
+        const reply = { kind: "question", since: Sessions.rang(live).since,
+            said: "Answered you: it's on main", answer: true };
+        const rows = [
+            ["for an answer he didn't wait for", reply, "here", [0, 1]],
+            ["for an answer while he's marked away", reply, "away", [0, 0]],
+            ["for an ask that says no mark", { kind: "question", since: reply.since }, "here",
+                [1, 0]],
+            ["for a want whose mark isn't true", Object.assign({}, reply, { answer: "true" }),
+                "here", [1, 0]],
+            ["for an ask for his yes that says the mark",
+                Object.assign({}, reply, { kind: "approval" }), "here", [1, 0]],
+            ["for an ask for his yes that says the mark, while he's marked away",
+                Object.assign({}, reply, { kind: "approval" }), "away", [0, 0]],
+            ["for an answer of another moment than the want that rang",
+                Object.assign({}, reply, { since: "2026-12-11T00:00:00.000Z" }), "here", [1, 0]],
+            ["for an answer while notices are held", reply, "quiet", [0, 0]]
+        ];
+        const got = rows.map(([, wants, mark]) => {
+            live.presence.wants = wants;
+            const before = [bells(), softer()];
+            Quiet.on = mark === "quiet";
+            marked(Quiet.on ? "here" : mark, "changed");
+            Quiet.on = false;
+            return [bells() - before[0], softer() - before[1]];
+        });
+        live.presence.wants = undefined;
+        rows.forEach(([what, , , wanted], at) => expect(`the bell and the softer sound, ${what}`,
+            JSON.stringify(got[at]) === JSON.stringify(wanted),
+            `${JSON.stringify(got[at])} more, wanted ${JSON.stringify(wanted)}`));
+    }
+
+    // Whether the window with the keys shows a session (Sessions' focusCell
+    // and focusShows), read as `far`, `out` and `live` in turn, a 1 for each
+    // it shows: a session's own window as ever, and a portal's by the cell
+    // its file says it shows now, since he moves from cell to cell inside
+    // one. The portal's file is named by the address the launcher opened it
+    // on, or by the pid of the kitty he typed `portal` in, and its line is
+    // believed only whole, and only while the pid it names is a portal's:
+    // the check runs a program named so (stand-ins/portal-running.sh) and
+    // says its pid, this run's own first process stands for a program that
+    // runs and is no portal, as does one the check runs under a longer name
+    // that begins and ends with the portal's, and a pid no machine counts to
+    // for one gone. Each row says every file it reads, the rest emptied, and
+    // what the sessions kitty's pid file says, so none leans on the row
+    // before but for what the journal was already told of a file, which
+    // sessions-heard.sh counts.
+    function portalsShown(far, out, live) {
+        const kept = { listed: Niri.windows, current: Niri.current, pid: Sessions.kittyPidRead,
+            windows: Sessions.windowsKept, filed: Sessions.kittyPidNow() };
+        const named = Sessions.portalNamed("FARAWY");
+        const p = Quickshell.env("PORTAL_PID");
+        const like = Quickshell.env("PORTAL_LIKE_PID");
+        // Asked before any row, so a stand-in that died, or isn't named yet, is said as
+        // that and not as a row's reader gone wrong.
+        expect("the check's own portal runs under the portal's name, and its like under another",
+            Sessions.readNow(`/proc/${p}/comm`) === "portal\n"
+                && Sessions.readNow(`/proc/${like}/comm`) === "portal-portal\n",
+            `${Sessions.readNow(`/proc/${p}/comm`)} ${Sessions.readNow(`/proc/${like}/comm`)}`);
+        Niri.windows = Object.assign({}, kept.listed, {
+            "77": { id: 77, pid: 4242, title: "Far", opened: named },
+            "78": { id: 78, pid: 880, title: "Far", opened: named },
+            "79": { id: 79, pid: 4242, title: "Far", opened: Sessions.portalNamed("../escape") },
+            "90": { id: 90, pid: 900, title: "zsh", opened: "kitty" },
+            "91": { id: 91, pid: 4242, title: "zsh", opened: "kitty" },
+            "93": { id: 93, pid: 4242, title: "\u03c0", opened: "pi-session.4" },
+            "94": { id: 94, pid: null, title: "zsh", opened: "kitty" },
+            "95": { id: 95, pid: 901, title: "zsh", opened: "kitty" },
+            "96": { id: 96, pid: null, title: "Far", opened: named }
+        });
+        const files = { far: shownOnFar, kitty: shownInKitty, ours: shownInOurs,
+            unnamed: shownUnnamed, outside: shownOutside };
+        const shows = () => {
+            const cell = Sessions.focusCell();
+            return [far, out, live].map(one => Sessions.focusShows(one, cell) ? 1 : 0).join("");
+        };
+        // Each row: what it holds, the sessions kitty's pid as read, the
+        // window with the keys, what each file says, who is shown, and
+        // what that pid's file says where it isn't the pid read.
+        const rows = [
+            ["no window has the keys, whatever a file named for no pid says", "4242", null,
+                { unnamed: `FARAWY ${p}\n` }, "000"],
+            ["nor does a window whose pid niri doesn't say read that file", "4242", 94,
+                { unnamed: `FARAWY ${p}\n` }, "000"],
+            ["a session's own window shows it", "4242", live.window.id, {}, "001"],
+            ["a portal that wrote none shows none", "4242", 77, {}, "000"],
+            ["one the launcher opened shows the cell its file says", "4242", 77,
+                { far: `FARAWY ${p}\n` }, "100"],
+            ["one moved inside shows the cell it moved to", "4242", 77,
+                { far: `OUTRCH ${p}\n` }, "010"],
+            ["whatever the case its line spells it in", "4242", 77,
+                { far: `outrch ${p}\n` }, "010"],
+            ["a line whose portal runs no longer shows none", "4242", 77,
+                { far: "OUTRCH 4194304\n" }, "000"],
+            ["nor one whose pid runs and is no portal's", "4242", 77,
+                { far: "OUTRCH 1\n" }, "000"],
+            ["one believed again shows its cell", "4242", 77, { far: `FARAWY ${p}\n` }, "100"],
+            ["nor one whose program's name only holds the portal's", "4242", 77,
+                { far: `OUTRCH ${like}\n` }, "000"],
+            ["nor a pid of more figures than the kernel counts to", "4242", 77,
+                { far: "OUTRCH 12345678\n" }, "000"],
+            ["nor a line with no pid", "4242", 77, { far: "OUTRCH\n" }, "000"],
+            ["nor two lines", "4242", 77, { far: `OUTRCH ${p}\nFARAWY ${p}\n` }, "000"],
+            ["nor a cell and a pid on a line each", "4242", 77, { far: `OUTRCH\n${p}\n` }, "000"],
+            ["nor a line that doesn't end", "4242", 77, { far: `OUTRCH ${p}` }, "000"],
+            ["nor a pid that is a path to the portal's own", "4242", 77,
+                { far: `OUTRCH ${p}/../${p}\n` }, "000"],
+            ["nor a cell whose capitals alone make an address", "4242", 77,
+                { far: `L\u0131VE01 ${p}\n` }, "000"],
+            ["nor again a line with no pid, no line believed since the last", "4242", 77,
+                { far: "OUTRCH\n" }, "000"],
+            ["nor does a terminal of his own whose file's line has no pid, said by its own name",
+                "4242", 90, { kitty: "OUTRCH\n" }, "000"],
+            ["a window another program named as a portal's shows none", "4242", 78,
+                { far: `FARAWY ${p}\n` }, "000"],
+            ["nor is the launcher's own while the sessions kitty's pid isn't known", "", 77,
+                { far: `FARAWY ${p}\n` }, "000"],
+            ["nor another program's named as one, that pid unknown", "", 78,
+                { far: `FARAWY ${p}\n` }, "000"],
+            ["nor one named as one whose pid niri doesn't say, that pid unknown", "", 96,
+                { far: `FARAWY ${p}\n` }, "000"],
+            ["the launcher's own is, once that pid's file says it, read for the ask", "", 77,
+                { far: `FARAWY ${p}\n` }, "100", "4242"],
+            ["a portal's name whose letters make no address reads no file", "4242", 79,
+                { outside: `FARAWY ${p}\n` }, "000"],
+            ["a terminal of his own with no portal's file shows none", "4242", 90, {}, "000"],
+            ["nor by a line with no pid again, said once more, its file read empty between",
+                "4242", 90, { kitty: "OUTRCH\n" }, "000"],
+            ["nor one whose file isn't there, no row having written it", "4242", 95, {}, "000"],
+            ["one he typed portal in shows its cell, by its kitty's pid", "4242", 90,
+                { kitty: `FARAWY ${p}\n` }, "100"],
+            ["and the next he moved to", "4242", 90, { kitty: `OUTRCH ${p}\n` }, "010"],
+            ["the sessions' kitty's pid names no file, its windows sharing it", "4242", 91,
+                { ours: `FARAWY ${p}\n` }, "000"],
+            ["that pid unknown, a plain window is read by its pid", "", 91,
+                { ours: `FARAWY ${p}\n` }, "100"],
+            ["nor the sessions' kitty's own plain window, once that pid's file says it", "", 91,
+                { ours: `FARAWY ${p}\n` }, "000", "4242"],
+            ["but never one opened under a session's class", "", 93,
+                { ours: `FARAWY ${p}\n` }, "000"]
+        ];
+        const taken = [];
+        const got = rows.map(([, pid, current, says, , filed]) => {
+            kittyPidFile.setText(`${filed ?? pid}\n`);
+            Sessions.kittyPidRead = pid;
+            Niri.current = current;
+            for (const [which, file] of Object.entries(files))
+                file.setText(says[which] ?? "");
+            const shown = shows();
+            if (Sessions.kittyPidRead !== pid)
+                taken.push(current);
+            return shown;
+        });
+        rows.forEach(([what, , , , wanted], at) => expect(`the window with the keys: ${what}`,
+            got[at] === wanted, `${got[at]}, wanted ${wanted}`));
+        expect("an ask takes no pid as the one windows are judged by, whatever its file says",
+            taken.length === 0, JSON.stringify(taken));
+        // One file rewritten wrongly and rightly in turn, nine times over: the
+        // journal is given eight lines of it, which sessions-heard.sh counts.
+        kittyPidFile.setText("\n");
+        Sessions.kittyPidRead = "";
+        Niri.current = 91;
+        for (let turn = 0; turn < 9; turn += 1) {
+            shownInOurs.setText("OUTRCH\n");
+            Sessions.focusCell();
+            shownInOurs.setText(`FARAWY ${p}\n`);
+            Sessions.focusCell();
+        }
+        expect("the window with the keys shows no session that has no address",
+            Sessions.focusShows({ address: "" }, "") === false, "shown");
+        Sessions.kittyPidRead = "4242";
+        const unsaid = [Sessions.portalFile(undefined, "4242"),
+            Sessions.portalFile({ pid: null, opened: "kitty" }, "4242")];
+        expect("no file is named for no window, or for one whose pid niri doesn't say",
+            unsaid.join("") === "", JSON.stringify(unsaid));
+        portalsSaid();
+        // A window niri's own list lacks is read from the windows daemon's
+        // records, as a session's window is.
+        Niri.windows = kept.listed;
+        Niri.current = 90;
+        Sessions.kittyPidRead = "4242";
+        shownInKitty.setText(`OUTRCH ${p}\n`);
+        const unlisted = shows();
+        Sessions.windowsKept = Object.assign(Object.create(null), kept.windows,
+            { "window:90": { id: 90, pid: 900, opened: "kitty" } });
+        expect("the window with the keys is read from the daemon's records where niri lists none",
+            unlisted === "000" && shows() === "010", `${unlisted} ${shows()}`);
+        expect("asked with no cell read for the pass, it reads the cell itself",
+            Sessions.focusShows(out) && !Sessions.focusShows(far),
+            `${Sessions.focusShows(out)} ${Sessions.focusShows(far)}`);
+        Sessions.windowsKept = kept.windows;
+        Niri.current = kept.current;
+        kittyPidFile.setText(`${kept.filed}\n`);
+        Sessions.kittyPidRead = kept.pid;
+        for (const file of Object.values(files))
+            file.setText("");
+    }
+
+    // What the journal is told of a portal's file (SessionWindows'
+    // disbelieved, told and believed), which no row above can count: the
+    // kernel's name for a program is its program's to choose, an escape
+    // or a line end in it included, so it is said less its own line end
+    // and with each character that isn't plain as a question mark; and
+    // each kind of reason is said once for a file until it is read
+    // believed or empty, eight lines at most.
+    function portalsSaid() {
+        const why = (comm, portals) =>
+            SessionWindows.disbelieved({ cell: "X", pid: "7" }, comm, portals).why;
+        const whys = [why("a b\u001b[1m\nc\n", false), why("portal \n", false), why("\n", false)];
+        expect("a program's name is said plainly, how it differs from the portal's shown",
+            JSON.stringify(whys) === JSON.stringify([
+                "isn't believed, pid 7 running a?b??1m?c, no portal",
+                "isn't believed, pid 7 running portal?, no portal",
+                "isn't believed, pid 7 running a program of no name, no portal"]),
+            JSON.stringify(whys));
+        const pids = ["X 4194304\n", "X 12345678\n"].map(line => SessionWindows.shown(line)?.pid);
+        expect("a pid is seven figures at most", pids[0] === "4194304" && pids[1] === undefined,
+            JSON.stringify(pids));
+        const turns = ["line", "gone", "line", null, "line", "gone"].reduce((was, kind) => {
+            if (kind === null)
+                return { kept: SessionWindows.believed(was.kept), says: was.says };
+            const next = SessionWindows.told(was.kept, kind);
+            return { kept: next.kept, says: was.says.concat([next.says]) };
+        }, { kept: undefined, says: [] });
+        expect("two reasons taking turns are said once each, and again once a line is believed",
+            JSON.stringify(turns.says) === '["","",null,"",""]', JSON.stringify(turns.says));
+        const many = Array.from({ length: 10 }).reduce(was => {
+            const next = SessionWindows.told(SessionWindows.believed(was.kept), "line");
+            return { kept: next.kept, says: was.says.concat([next.says]) };
+        }, { kept: { kinds: [], lines: 0 }, says: [] });
+        expect("a file is given eight lines, the eighth saying it is the last",
+            JSON.stringify(many.says) === JSON.stringify(["", "", "", "", "", "", "",
+                "; no more is said of this file until the shell starts again", null, null]),
+            JSON.stringify(many.says));
     }
 
     // A node out of reach refuses a wake at once, inside wake(), so that
@@ -1843,6 +2223,10 @@ ShellRoot {
         expect("and the join the daemon didn't hear is said once it speaks, once",
             again === 1 && JSON.stringify(Sessions.joinsUnheard) === "{}",
             JSON.stringify([all, Sessions.joinsUnheard]));
+        const odd = steers.map(one => String(one.ask.address))
+            .filter(to => ["SARAWY", "SODDLY", ""].includes(to));
+        expect("and the node was asked no steer or wake by a name out of an address's shape",
+            odd.length === 0, JSON.stringify(odd));
         drawnAsked = true;
         drawn();
         console.log("a session is known by its own record");
@@ -1855,6 +2239,41 @@ ShellRoot {
         id: kittyPidFile
         path: `${Quickshell.env("XDG_RUNTIME_DIR")}/pi-sessions/kitty.pid`
         blockWrites: true
+    }
+    // What a portal writes of the cell its window shows (modules/portal), as
+    // a case writes it here: under the address the launcher opened it on,
+    // under the pid of a kitty of his own, and under the sessions' kitty's.
+    FileView {
+        id: shownOnFar
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/portal/shows/FARAWY`
+        blockWrites: true
+        printErrors: false
+    }
+    FileView {
+        id: shownInKitty
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/portal/shows/kitty-900`
+        blockWrites: true
+        printErrors: false
+    }
+    FileView {
+        id: shownInOurs
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/portal/shows/kitty-4242`
+        blockWrites: true
+        printErrors: false
+    }
+    // And two no portal writes: the name a window with no pid would make,
+    // and a file beside the folder, where a name that walks out of it leads.
+    FileView {
+        id: shownUnnamed
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/portal/shows/kitty-`
+        blockWrites: true
+        printErrors: false
+    }
+    FileView {
+        id: shownOutside
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/portal/ESCAPE`
+        blockWrites: true
+        printErrors: false
     }
     property bool drawnAsked: false
     // Any program can give its window a viewer's app id, so once the
@@ -3836,6 +4255,7 @@ ShellRoot {
 
         function onUnsteered(session, why, act) {
             try {
+                root.unsteeredAt = root.unsteeredAt.concat([session.address]);
                 // One Wake mustn't reopen, or can't, is said as the node
                 // refused it (reopensUnwoken); one it reopens never is.
                 if (session.address === "STRAY") {
@@ -3905,6 +4325,12 @@ ShellRoot {
     // for every change, and whether one was asked again under its id.
     property var whens: []
     property bool rewatched: false
+    // The fields the watch of machines was asked to be sent for.
+    property var markWhen: null
+    // Its answer moves nothing else a stage here waits on, so it's looked at again as it
+    // comes.
+    readonly property bool markAnswered: PiSource.markKind?.answered === true
+    onMarkAnsweredChanged: Qt.callLater(check)
 
     // A stand-in for the machine's node, listening only once asked, which
     // speaks the daemon interface as mycelium's does (its PROTOCOL.md, The
@@ -3941,6 +4367,12 @@ ShellRoot {
                         root.watchId = ask.id;
                         answer = { id: ask.id, records: root.sessions() };
                     } else if (ask.ask === "watch" && (ask.kind === "run" || ask.kind === "talk")) {
+                        answer = { id: ask.id, records: [] };
+                    } else if (ask.ask === "watch" && ask.kind === "machine") {
+                        // pi's source watches the realm's machines for the mark of
+                        // whether Joel is at his desktop; this node lists none, so
+                        // he's marked nowhere until a case says a record itself.
+                        root.markWhen = ask.when ?? null;
                         answer = { id: ask.id, records: [] };
                     } else if (ask.ask === "steer") {
                         root.steers = root.steers.concat([{ ask: ask }]);

@@ -172,11 +172,15 @@ class Shell:
         """Start the clipboard's history on its socket, its log written anew or gone on with.
 
         A socket left by one that was killed is taken away first, as its unit's socket is made
-        anew, so one started again binds it (`history_lost`).
+        anew, so one started again binds it (`history_lost`). Where the check gives
+        CLIPBOARD_FILES, a name, its copies are kept as files in the runtime folder under
+        that name, as its unit keeps them, so one started again takes them up.
         """
         socket = Path(os.environ["XDG_RUNTIME_DIR"]) / "clipboard-history.sock"
         socket.unlink(missing_ok=True)
         emoji = os.environ.get("CLIPBOARD_EMOJI")
+        files = os.environ.get("CLIPBOARD_FILES")
+        kept = str(Path(os.environ["XDG_RUNTIME_DIR"]) / files) if files else ""
         with (self.log.parent / "clipboard-history.log").open(mode) as log:
             self.daemons["clipboard-history"] = subprocess.Popen(
                 [
@@ -186,6 +190,7 @@ class Shell:
                     "--vocabulary",
                     os.environ["CLIPBOARD_WORDS"],
                     *(["--emoji", emoji] if emoji else []),
+                    *(["--files", kept] if kept else []),
                 ],
                 stdout=log,
                 stderr=subprocess.STDOUT,

@@ -315,8 +315,14 @@ impl Guard {
         if !self.listening.load(Ordering::SeqCst) {
             return;
         }
+        let again = uses.mounted_again(&marked);
         for dir in gone.iter().chain(forgot) {
             uses.heard.remove(dir);
+        }
+        // What was opened in a forgotten folder until its next mark went
+        // unheard, so no build in it counts as watched from before that.
+        for dir in forgot {
+            uses.watched.remove(dir);
         }
         // One marked in this walk and forgotten after, by the tidy or as
         // another id needed a group, has no mark to hear by, so it isn't
@@ -329,6 +335,10 @@ impl Guard {
             }
             uses.watching(&dir, at);
             uses.marked(&dir, at, handle);
+        }
+        drop(uses);
+        if let Some(again) = again {
+            say!("{again}");
         }
     }
 

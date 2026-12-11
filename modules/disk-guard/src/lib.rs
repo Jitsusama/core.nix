@@ -12,7 +12,7 @@ macro_rules! say {
 
 /// Writes `line` to `to` as `say!` does, letting a failed write go: a
 /// line nobody could be told costs the guard nothing more.
-pub fn tell(to: &mut impl std::io::Write, line: std::fmt::Arguments<'_>) {
+pub fn tell(to: &mut (impl std::io::Write + ?Sized), line: std::fmt::Arguments<'_>) {
     let _ = writeln!(to, "{line}");
 }
 
@@ -99,6 +99,7 @@ pub mod opens;
 #[path = "unwatched.rs"]
 pub mod opens;
 pub mod pace;
+pub mod parks;
 pub mod pass;
 pub mod places;
 pub mod plan;
@@ -114,6 +115,8 @@ pub mod serve;
 pub mod shared;
 pub mod sizes;
 pub mod snapshots;
+pub mod store_holders;
+pub mod store_kept;
 pub mod store_roots;
 pub mod subvolume;
 /// What the machine says about itself, through whichever platform this is.
@@ -137,3 +140,4 @@ pub mod vouch;
 pub mod words;
 pub mod workspaces;
 pub mod writers;
+pub mod written;

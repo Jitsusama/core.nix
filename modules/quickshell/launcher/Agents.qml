@@ -1242,14 +1242,27 @@ Provider {
         provider.refusedSaid = said;
         if (provider.refusalQuiet)
             return;
+        // One refused as an act asked from outside runs is the walk's to
+        // hear, so it answers why rather than done (Launcher.qml's
+        // walkRefused, which takes it only while a walk runs).
+        provider.launcher?.walkRefused?.(provider.refusedWhy);
         provider.launcher?.tellOnOpen([[name, said, Theme.alert]]);
         provider.openedForPress(told);
     }
     // How a refusal of `session` is told (SessionRow.refusalTold).
     function refusalTold(session) {
         return SessionRow.refusalTold(session.address, { waking: Sessions.waking,
-            goneTo: Sessions.goneTo, opened: provider.refusalOpened }, Date.now());
+            goneTo: Sessions.goneTo, opened: provider.refusalOpened,
+            walked: provider.goneWalked }, Date.now());
     }
+    // The Go To an act asked from outside stamped, by when (Launcher.qml's
+    // walking, read as Sessions stamps each): a program's walk, or the run
+    // it left for the launcher to be gone, is no press of Joel's, so a
+    // refusal of it never opens the launcher over what he types in
+    // (SessionRow.refusalTold): one told as the act runs goes to the walk
+    // and is dropped from the foot as a walked act's telling is, and one
+    // that comes later waits in the foot for his next opening.
+    property real goneWalked: 0
     // Opens the launcher on what the foot was just told, where `told` says a
     // Go To Joel pressed moments ago asked for it, once for that press.
     function openedForPress(told) {
@@ -1296,6 +1309,13 @@ Provider {
         // New work Joel started opens as soon as its session is up.
         function onRunningChanged() {
             provider.openSprouted();
+        }
+
+        // A Go To stamped while an act asked from outside runs is that
+        // walk's, and no press (goneWalked).
+        function onGoneToChanged() {
+            if (provider.launcher?.walking === true)
+                provider.goneWalked = Sessions.goneTo.at;
         }
 
         function onUnjoined(session) {
@@ -2198,18 +2218,25 @@ Provider {
             // notice's Go To does for a session no longer here, the
             // launcher having shut for it by then, in the words the
             // launcher has for it (its goneSaid: not heard yet while no
-            // session here was). Where nothing is said, over a launcher
-            // he's opened again by then or with none to say it, the
-            // journal says the key went nowhere and what was known.
+            // session here was), heard by the launcher's one rule for an
+            // act that did nothing (its toldGone): over a launcher he's
+            // opened again by then its foot says so, and over his talk
+            // line it waits for his next opening, where it was said to
+            // nobody (Y2YBTS's ruling, 2026-12-10 [fd69d5aa]). The
+            // journal says the key went nowhere, what was known and who
+            // heard, whoever did, so a report of a Go To that did
+            // nothing has its why: a word that waits lapses unread a
+            // quarter hour on, and one that stayed goes at his next key
+            // (#9482's round).
             switch: () => act("switch", { later: true, run: () => {
                 const going = current();
                 if (going.unheard === true) {
-                    if (provider.launcher?.toldGone?.() !== true)
-                        console.info("launcher: Go To found no session at "
-                            + `${JSON.stringify(String(session.address).toUpperCase())},`
-                            + ` the sessions here ${Sessions.heard ? "heard" : "not heard yet"},`
-                            + ` and said nothing: ${provider.launcher ? "the launcher was in use"
-                                : "there was no launcher to say it"}`);
+                    const heard = provider.launcher?.toldGone?.() ?? "nobody, with no launcher";
+                    // Said whoever heard: a word that waits may lapse unread.
+                    console.info("launcher: Go To found no session at "
+                        + `${JSON.stringify(String(session.address).toUpperCase())},`
+                        + ` the sessions here ${Sessions.heard ? "heard" : "not heard yet"},`
+                        + ` heard by: ${heard}`);
                     return;
                 }
                 provider.heard(session.address);

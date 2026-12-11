@@ -172,10 +172,12 @@ pub type Row = (Vec<String>, &'static str);
 /// Every row of the key list, by group in the list's order.
 pub fn listing() -> Vec<(&'static str, Vec<Row>)> {
     let mut rows: Vec<(&'static str, Vec<String>, &'static str)> = Vec::new();
+    // An arrow is listed after the letter it moves as, since his keyboard
+    // has the letters on no row (Joel, 2026-12-10: "hjkl really don't work
+    // for me").
     let typed = table()
         .sequences
         .iter()
-        .filter(|(keys, _, _)| !an_arrow(keys))
         .map(|(keys, act, _)| (*act, shown_all(keys)));
     // f and F take any character, as Vim's do; a mark takes a letter.
     let slots = slots().map(|(act, key)| {
@@ -196,7 +198,7 @@ pub fn listing() -> Vec<(&'static str, Vec<Row>)> {
             None => rows.push((group, vec![keys], does)),
         }
     }
-    for (key, does, _) in line_keys().filter(|(key, _, _)| !an_arrow(&[*key])) {
+    for (key, does, _) in line_keys() {
         match rows
             .iter_mut()
             .find(|(g, _, d)| *g == "Command Line" && *d == does)
@@ -215,13 +217,6 @@ pub fn listing() -> Vec<(&'static str, Vec<Row>)> {
             (group, mine.collect())
         })
         .collect()
-}
-
-/// Whether keys are an arrow alone. An arrow moves as its letter does, and
-/// on a line as a line's arrows do, but no list names one, as Joel asked:
-/// the letters are what's shown.
-fn an_arrow(keys: &[Key]) -> bool {
-    matches!(keys, [Key::Up | Key::Down | Key::Left | Key::Right])
 }
 
 /// A chord as the desktop's key map lists it.
@@ -243,7 +238,6 @@ pub fn chords() -> Vec<Listed> {
     table()
         .sequences
         .iter()
-        .filter(|(keys, _, _)| !an_arrow(keys))
         .map(|(keys, act, _)| {
             (
                 *act,
@@ -277,15 +271,11 @@ pub fn chords() -> Vec<Listed> {
                 act: spoken(act),
             })
         })
-        .chain(
-            line_keys()
-                .filter(|(key, _, _)| !an_arrow(&[*key]))
-                .map(|(key, does, act)| Listed {
-                    group: "commands".to_string(),
-                    chord: spelled(key),
-                    does,
-                    act,
-                }),
-        )
+        .chain(line_keys().map(|(key, does, act)| Listed {
+            group: "commands".to_string(),
+            chord: spelled(key),
+            does,
+            act,
+        }))
         .collect()
 }

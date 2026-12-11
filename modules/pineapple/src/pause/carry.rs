@@ -146,19 +146,24 @@ use super::{Plan, Runs, quoted};
 
 mod every;
 mod kept;
+mod left;
 mod look;
 pub(super) mod node;
 mod note;
+mod passed;
 mod waits;
 
+use every::Put;
 pub use kept::resume_owed;
 pub(super) use kept::stands;
 use kept::{gone, kept_no_longer, live};
+pub use left::LeftOut;
 pub use look::Looking;
 use node::Act;
 pub use node::copy;
 use note::Note;
 pub use note::unreached;
+pub use passed::PassedOver;
 pub use waits::WAITS;
 use waits::Waiting;
 
@@ -214,6 +219,11 @@ pub struct Carried {
     pub gift: Gift,
     /// Why it couldn't be given, said plainly; none when it was.
     pub failed: Option<String>,
+    /// The drop a person ends the stop there by, where the machine's
+    /// node refused its resume or its end (`by_hand` in `node.rs`);
+    /// none otherwise. It is kept apart from why the give failed,
+    /// which a journal line cuts where it is long.
+    pub by_hand: Option<String>,
 }
 
 /// Gives each machine the stops it lacks, remembering when to try again a
@@ -247,19 +257,18 @@ pub struct Carrier {
     takers: node::Takers,
     /// Each machine, beside the name of one of Joel's stops on
     /// everything kept here still, whose node was asked to keep that
-    /// stop and answered that the act isn't for it: its node is asked
-    /// nothing more of the stop, which its press's road asks of it
-    /// instead (`every.rs`).
-    /// Kept in memory only, since a restart asking each once more
-    /// costs an ask a machine.
-    unasked: BTreeSet<(String, String)>,
-    /// Each machine, beside the name of one of Joel's stops on
-    /// everything kept here still, that its press's road was asked for
-    /// here and failed on where the stop may have landed: the press's
-    /// record holds it as asked, so only this has it asked again
-    /// (`every.rs`). Kept in memory only: after a restart it is the
-    /// press's, whose resume undoes whatever landed.
-    pressing: BTreeSet<(String, String)>,
+    /// stop and answered that the act isn't for it, and when: its
+    /// node is asked nothing more of the stop for the hour after, and
+    /// the stop's press, where it was pressed here, is had to ask it
+    /// by its own road instead (`every.rs`). Kept in memory only,
+    /// since a restart asking each once more costs an ask a machine.
+    unasked: BTreeMap<(String, String), u64>,
+    /// Each machine left out so since the journal was last told
+    /// ([`Carrier::take_left_out`]).
+    left_out: Vec<LeftOut>,
+    /// Each stop on everything that look after look leaves alone, the
+    /// pause folder's lock being held (`passed.rs`).
+    passed: passed::Passed,
 }
 
 /// Why a machine couldn't take what it was given: said plainly, whether
@@ -294,10 +303,14 @@ impl Failed {
         !self.may_have_landed() && !self.refused
     }
 
-    /// Whether what was asked was put nowhere that could take it, the
-    /// machine being out of reach, so that asking again mends nothing
-    /// until it is back.
-    pub(super) fn out_of_reach(&self) -> bool {
+    /// Whether mycelium never ran what was asked there, or never put
+    /// the act to its node. Of an act's answer that is a machine out
+    /// of reach alone, which asking again mends nothing of until it
+    /// is back, so an undo waits longer on it (src/pause/beyond.rs).
+    /// Of a run it is also a mycelium too old to run one and a link
+    /// not yet proven, which a minute may mend: whoever lengthens a
+    /// wait by this asks it of an act's answer only.
+    pub(super) fn never_ran(&self) -> bool {
         self.never_ran
     }
 }
@@ -327,6 +340,10 @@ impl Carrier {
         runs: &mut dyn Runs,
     ) -> (Vec<Carried>, Vec<String>) {
         let stops = live(&state.join("stops"));
+        // Before anything ends the look, so a stop kept here no longer
+        // is forgotten though it was the last.
+        self.ask_again(&stops, at);
+        self.passed_still(&stops);
         let mut gone = gone(state);
         // A stop whose note couldn't be written is taken away as one
         // noted is, once it is kept here no longer.
@@ -363,12 +380,13 @@ impl Carrier {
         // minute is out.
         self.alone
             .retain(|_, failed_at| at < failed_at.saturating_add(AGAIN_MS));
-        self.unasked
-            .retain(|(_, name)| stops.iter().any(|(kept, _)| kept == name));
-        self.pressing
-            .retain(|(_, name)| stops.iter().any(|(kept, _)| kept == name));
         let mut carried = Vec::new();
         for (name, record) in &stops {
+            // A stop on everything whose press or resume is under way
+            // is left to it this look (`every.rs`).
+            if self.leaves(here, runs, (name, record), &machines, listing.is_empty()) {
+                continue;
+            }
             carried.extend(self.give_each(here, runs, name, record, &machines));
             carried.extend(self.press_later(here, runs, name, &machines));
         }
@@ -506,9 +524,9 @@ impl Carrier {
         let mut carried = Vec::new();
         for (target, answer) in unheld.into_iter().zip(answers) {
             let failed = match answer {
-                Ok(true) => None,
-                Ok(false) => {
-                    self.left_out(&mut note, &target.machine, name);
+                Ok(Put::Kept) => None,
+                Ok(Put::NotForIt(said)) => {
+                    self.left_out((here, &mut note), &target, (name, gift), said);
                     waiting = true;
                     continue;
                 }
@@ -517,17 +535,21 @@ impl Carrier {
             self.took(&target.machine, answered, gift, name, failed.as_ref());
             // One that answered it couldn't may still have written it, so it
             // is noted as holding something no record equals, given again
-            // and given whatever follows; but for a stop that can't have
-            // landed where nothing was put before, which leaves its machine
-            // lacking it for certain, owed the stop and nothing after it.
+            // and given whatever follows (`note::after_failing`); but for
+            // a stop that can't have landed where nothing was put before,
+            // which leaves its machine lacking it for certain, owed the
+            // stop and nothing after it.
             let holds = match &failed {
                 None => record.clone(),
                 Some(failed) if failed.left_nothing() && fresh.contains(&target.machine) => {
                     lacks.clone()
                 }
-                Some(_) => Value::Null,
+                Some(_) => note::after_failing(note.holds(&target.machine)),
             };
-            let failed = failed.map(|failed| node::told(failed, gift, &target, name));
+            let by_hand = failed
+                .as_ref()
+                .and_then(|failed| node::by_hand(failed, gift, &target, name));
+            let failed = failed.map(|failed| failed.why);
             note.machines
                 .retain(|(reached, _)| reached.machine != target.machine);
             note.machines.push((target.clone(), holds));
@@ -536,6 +558,7 @@ impl Carrier {
                 machine: target.machine,
                 gift,
                 failed,
+                by_hand,
             });
         }
         if waiting || !carried.is_empty() || self.unwritten.contains_key(name) {
@@ -587,8 +610,10 @@ impl Carrier {
         let mut carried = Vec::new();
         for ((target, holds), answer) in taking.into_iter().zip(answers) {
             let failed = match answer {
-                Ok(true) => None,
-                Ok(false) => {
+                Ok(Put::Kept) => None,
+                Ok(Put::NotForIt(said)) => {
+                    let ended = (name, Gift::Removal);
+                    self.leave_out(here.at, &target, ended, said, holds.is_object());
                     unsaid = true;
                     continue;
                 }
@@ -607,18 +632,22 @@ impl Carrier {
                 // there, which the note can't say (the stop, a later copy or
                 // none); one never sent leaves what it held.
                 let held = if failed.may_have_landed() || failed.refused {
-                    Value::Null
+                    note::after_failing(Some(&holds))
                 } else {
                     holds
                 };
                 kept.push((target.clone(), held));
             }
-            let failed = failed.map(|failed| node::told(failed, Gift::Removal, &target, name));
+            let by_hand = failed
+                .as_ref()
+                .and_then(|failed| node::by_hand(failed, Gift::Removal, &target, name));
+            let failed = failed.map(|failed| failed.why);
             carried.push(Carried {
                 name: name.to_owned(),
                 machine: target.machine,
                 gift: Gift::Removal,
                 failed,
+                by_hand,
             });
         }
         if carried.is_empty() && !unsaid && !self.unwritten.contains_key(name) {

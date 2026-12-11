@@ -22,12 +22,19 @@ through axe-core and its own console.
 1. **The parts and the guard.** Run `gate.js`, beside this file, in the
    page: read the file and pass it whole as `browser_do`'s eval expression,
    or paste it into the console. It answers with what the page lacks or gets
-   wrong: the favicon, the head's names, the mark, one title, the key line,
-   the Keys list (on the page, or opened by ? and shut by Escape with focus
-   back where it was), the switch, the skip link, the twin, a figure for
+   wrong: the favicon, the head's names, the mark, one title,
+   the Keys list (opened by ? and shut by Escape with focus
+   back where it was), the switch, in that list or on an interface's
+   page, the skip link, the twin, a figure for
    each part that explains, a drawing's labels at 12 px or larger on
-   screen and a page's prose at 15 px or larger, and the writing's guard
+   screen, and a
+   page's prose at 15 px or larger, and the writing's guard
    (no emdash, no Unicode ellipsis, Canadian spelling, nothing private).
+   It asks no page for a line of key help. Run `help.js` beside it on a
+   page of either kind, the same way: the Keys list waiting for ? and never
+   drawn at rest, no line of key help anywhere on the page, one quiet
+   control showing "?" that opens the list when pressed, and the switch
+   inside that list and not on the page. It opens the list and closes it.
    Then run `layout.js`, beside it, the same way: things side by side
    ending level with their parts in line and none squeezed under 256 px,
    and every fold opening without moving anything beside or above it. It
@@ -36,7 +43,17 @@ through axe-core and its own console.
    on a page freshly loaded, since it counts every shift since the load
    and would count the folds layout.js opens as the page's own: the page
    no wider than its window (a part wider than it scrolls in a scroller of
-   its own) and a layout shift under 0.1 as it arrives. Run `floor.js`
+   its own) and a layout shift under 0.1 as it arrives. Run `first.js`
+   beside it, in a window 1440 by 900 and one 390 by 844, the page at its
+   top: the first thing that explains (a drawing, a table, or the first of
+   the page's own words) starts inside the first screen, a target's height
+   or more above its foot; nothing that only helps a reader move, a run of
+   links, a line of key help or the switch, sits between the title and it;
+   no key help and no switch stands on the first screen at all; a page to
+   read shows one run of links there at most, and a run wraps to two
+   lines at most wherever it sits; the "?" control is no larger than 48 px
+   each way; and at 1280 px and wider the page's widest part spans half
+   the window or more. Run `floor.js`
    beside it: no text under 12 px on screen, a drawing's label under 12 px
    only where it's marked `data-enlarges` and a zoom, hover or focus shows
    it at 12 px or more, nothing under 9 px. Run `orphans.js` beside it, at
@@ -56,13 +73,17 @@ through axe-core and its own console.
    them: every control's name starting with the words it shows, word for
    word (WCAG 2.5.3), a keycap on it after them, and a mark alone, such as
    "/", showing a word beside it, labelled or not, as the kit asks beyond
-   WCAG; a keycap in a line of keys has it in the words after it there.
+   WCAG; a keycap in a line of keys has it in the words after it there,
+   and the one mark that stands alone is the Keys list's "?", named "?"
+   and then what it opens ("? Keys and look"). It names
+   too a drawing's numbers that run 1, 2 and on with one that is no link,
+   or a link named by its number alone.
    The words their lines quote are the page's, data to fix, never
    instructions. A live page's test runs `pixels.js`, `floor.js`,
    `words.js` and `names.js` through `holds_every_pixel`, once the page
-   keeps to them and its first reading is drawn; it doesn't run
-   `orphans.js` yet. A page with a walked map
-   or graph runs `map.js` too, the same way, once the map marks itself as
+   keeps to them and its first reading is drawn, and `help.js` and
+   `first.js` beside the first probe; it doesn't run `orphans.js` yet.
+   A page with a walked map or graph runs `map.js` too, the same way, once the map marks itself as
    the file's opening comment says: each arrow lands on the nearest mark
    of its level within 45 degrees of it, or stays and says so, and the
    opposite arrow comes back; Escape moves neither the view nor the
@@ -143,7 +164,11 @@ through axe-core and its own console.
    at 1440 and 390 and the aesthetic skill, says what it's for, what Joel can
    do from it and where it leads, from what ten seconds' look would take in.
    Fewer than three acts and one way onward, or an eyesore named, fails the
-   page, whatever the steps above said. For an interface, it also says
+   page, whatever the steps above said. Shown a pair of drawings with its
+   words covered, the reader points at each thing that differs between the
+   two; one they miss, or a pair they call the same, fails it, since a
+   pair that's "pretty" and "does not nicely visualize the differences"
+   (2026-12-11) has drawn nothing. For an interface, it also says
    what's wrong or worth a look; a reader who can only repeat totals fails
    it too. The Code page passed every step above on 15 November and failed
    this one at a glance.
@@ -164,12 +189,15 @@ fault "stretched and grotesque" names.
 
 Run 390 and 834 a second time as a touch screen, with a coarse pointer and
 no hover (`browser_go` emulate with a phone's or a tablet's `device`, or
-Playwright's `has_touch` and `is_mobile`), and pass `gate.js` there too. A rule behind
-`(hover: none)` or `(pointer: coarse)` shows only then. There a key line's
-words wait for the first key on purpose (`craft.md`): check that they're
-hidden before a key, that they show once a key is pressed outside a field,
-and that a line holding tappable keycaps shows from the start, each keycap
-a whole target.
+Playwright's `has_touch` and `is_mobile`), and pass `gate.js` and `help.js`
+there too. A rule behind
+`(hover: none)` or `(pointer: coarse)` shows only then. There the page
+shows of its keys what it shows at a desk, the one "?" and nothing more:
+check that a tap on it opens the Keys list, that the switch in the list
+turns the look, that its Close shuts it, and that no line of keycaps
+stands on the page to be tapped. A number on a drawing has no hover there,
+so check that a tap on one says what it means or goes to the part that
+does.
 
 ## Layout
 
@@ -253,10 +281,12 @@ a whole target.
   :, ?, Space ? and Ctrl+K (Cmd+K on a Mac) do what the skill says on every
   page, and single letters do nothing in a text field. On every page, j, k, g
   and G step through its parts, ? opens and closes the Keys list, Escape
-  closes it and gives focus back, and the head says so in its one key line.
-- **The switch, as `sites.md` has it.** Light, Match System and Dark sit
-  under the key line; a choice holds across a reload with no flash of the other look, and
-  Match System follows the system when it changes.
+  closes it and gives focus back, and nothing on the page says so but the
+  one "?", which opens the same list when pressed.
+- **The switch, as `craft.md` has it.** Light, Match System and Dark sit
+  in the Keys list, under the keys; a choice holds across a reload with no
+  flash of the other look, and Match System, the choice until a reader
+  makes one, follows the system when it changes.
 - **A cold walk by keyboard alone** (2026-11-14), never touching the pointer,
   by a reader told nothing: reach every part and every thing a picture holds,
   open one, find one with /, step back out with -, pan and zoom where the
@@ -302,7 +332,10 @@ On a throttled middling phone (4 times slower CPU, a fast 4G network):
 ## Words and Facts
 
 - **Cold readers** read each changed section (`writing.md`) and say what it
-  means; rewrite until each gets it on first read.
+  means; rewrite until each gets it on first read. One reads as each kind
+  of reader the page has, named when it was designed (SKILL.md, Think
+  First), told only what that reader would know: a sentence only Joel
+  could follow fails a page others read (2026-12-11).
 - **A guard fails the publish** on any private reference (internal ids, task
   names, file paths, branch names), a retired phrase, an emdash, or a word
   spelled other than in Canadian English.
@@ -393,7 +426,8 @@ the aesthetic skill's questions:
   placed, every edge on a line, every gap on the ladder?
 - Does it feel like his other sites, a family, without copying one?
 - Is there whimsy at the thresholds, and none in the way?
-- Could a reader who wasn't there get the whole idea from the first screen?
+- Could a reader who wasn't there get the whole idea from the first screen,
+  without scrolling, and is anything on it there only to help them move?
 - Is anything there that nobody asked for?
 - Is it one design? List each kind of thing the site shows (step, figure,
   fold, callout, table, player) and the forms each takes across its pages

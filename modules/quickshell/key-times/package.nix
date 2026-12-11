@@ -6,6 +6,8 @@
   stdenv,
   cmake,
   ninja,
+  pkg-config,
+  glib,
   qt6,
 }:
 stdenv.mkDerivation {
@@ -27,8 +29,10 @@ stdenv.mkDerivation {
   nativeBuildInputs = [
     cmake
     ninja
+    pkg-config
   ];
   buildInputs = [
+    glib
     qt6.qtbase
     qt6.qtdeclarative
   ];

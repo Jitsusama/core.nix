@@ -25,6 +25,8 @@
 // A cell's link, and the cell a link or a hash names, are the kit's cell.ts,
 // the one way every site names a cell.
 import { addressIn, cellLink, isNamed } from "../../local-sites/kit/cell.js";
+import { answerControl } from "../../local-sites/kit/keys.js";
+import { closing, pressable } from "../../local-sites/kit/steps.js";
 import { asksOrFinds, cellDoing as cellDoingAt, fedWords, groupDoing as groupDoingAt, sensesDoing, talkLineWords } from "./doing.js";
 import {
   contextWords,
@@ -5971,16 +5973,15 @@ import {
     e.preventDefault();
     view.focus();
   });
-  const taps = { "/": openFind, s: openSproutOnOpen, ".": toggleNow, "?": toggleKeys };
-  // A keycap in the key line does what its key does under a pointer, as
-  // the Network's does. It isn't a control of its own: one showing only
-  // "/" and named "Find a cell" is named apart from what shows, a voice
-  // can't say a bare mark, and the keys are a press away for anyone who
-  // reaches it by keyboard, with New Work and Now in the map's controls.
-  for (const kbd of document.querySelectorAll(".head .keys kbd")) {
-    const act = taps[kbd.textContent];
-    if (act) kbd.addEventListener("click", act);
-  }
+  // A keycap the list of keys names does what its key does under a pointer
+  // or a finger, as on every page of the kit's: the list closes first,
+  // being modal, since find, New Work and Now all open under it. No keycap
+  // stands in the head, where a line of them took the map's room, and New
+  // Work and Now are in the map's controls too.
+  pressable("#keys dt kbd", closing(keys, { "/": openFind, s: openSproutOnOpen, ".": toggleNow }));
+  // The head's "?" opens the list by the browser's own command; where the
+  // browser has none, the kit's script answers the press.
+  answerControl(keys);
 
   const store = {
     set: (k2, v) => {

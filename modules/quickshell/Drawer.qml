@@ -372,6 +372,11 @@ Floating {
     // rather than a log, and it's what Joel reads it for (VKCF3Z,
     // 2026-11-13, c2d01d53).
     readonly property bool whole: shown?.whole === true
+    // Whether its title is shown whole: with its prose (`whole`), or by
+    // itself (`wholeTitle: true`) over prose that's cut to its lines at
+    // rest, as a session's is while it asks Joel something at length,
+    // whose name would else end in a mark for as long as it asks.
+    readonly property bool wholeTitle: whole || shown?.wholeTitle === true
     // How many lines its prose shows while the fold is shut: five, as a
     // lead's at most, so a long message or log doesn't stand in for the
     // rest of the drawer, and the rest is the fold's, opened by za as the
@@ -2261,8 +2266,10 @@ Floating {
         bodyText.counting = drawer.wordsCut;
     }
     readonly property string moreCount: hiddenBelow === 0 ? "" : `${hiddenBelow} more`
-    // The way in, while the drawer doesn't hold the keys already.
-    readonly property string moreKey: drawer.keys ? "" : "Ctrl+W l"
+    // The way in, while the drawer doesn't hold the keys already: Vim's
+    // window key with the arrow, which is Ctrl+W l on every layout, his
+    // among them, where l sits on no row (Joel, 2026-12-10).
+    readonly property string moreKey: drawer.keys ? "" : "Ctrl+W \u2192"
     readonly property string moreSays: moreCount === "" ? ""
         : moreCount + (moreKey === "" ? "" : ` \u00b7 ${moreKey}`)
     // What the way in is drawn as, key by key.
@@ -2690,7 +2697,7 @@ Floating {
                         // the face loads.
                         plain: {
                             void titleFace.font;
-                            const lines = drawer.whole ? Identifier.titleWhole
+                            const lines = drawer.wholeTitle ? Identifier.titleWhole
                                 : Identifier.titleLines;
                             return lines(drawer.title, width,
                                 words => titleFace.advanceWidth(words), "\u2026").join("\n");

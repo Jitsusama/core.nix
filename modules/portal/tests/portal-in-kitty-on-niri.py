@@ -10,8 +10,9 @@ keyboard sends it and the rest as text, and fails unless each of these holds
 by its deadline:
 
 - the window is titled MARK, the theme's mark for the portal, and then the
-  title of the one cell that needs Joel, and kitty's screen holds what that
-  cell printed;
+  title of the one cell that needs Joel, kitty's screen holds what that
+  cell printed, and the portal's line says Normal, the keys the window's
+  over a cell it has just opened;
 - after wlrctl turns the pointer's wheel back over the cell the portal's
   line says Normal and the cell's newest line is scrolled away, and after
   it turns as far on that line is shown again, which takes the portal
@@ -20,11 +21,16 @@ by its deadline:
   that numbered line on the clipboard, and after a click a few rows lower
   they put there a line the cell numbered higher, which takes kitty telling
   the portal of a button and the portal putting Normal's cursor under it;
-- after Shift+Escape the portal's line says Normal, which takes kitty
-  sending the chord as the portal reads it;
+- after Escape the portal's line says Normal, which takes kitty
+  sending the key as the portal reads it;
 - after a search, V and y the desktop's clipboard holds the line searched
   for, which takes the portal reading Vim's keys and kitty passing on what
-  was copied;
+  was copied; and after w, v and $ the portal's line says letters are
+  selected, and after y the clipboard holds that line from its second word
+  with the end of line, which takes Visual's cursor standing a square past
+  the line's last letter, as Vim's does; and after "+yy it holds the whole
+  line again, which takes the portal reading a register's mark and name as
+  Vim does, where the + alone would take the cursor a line down;
 - after Space and f the finder's preview says what the cell that needs Joel
   does now, and the row of a cell that took a turn five and a half hours
   before says so, and then, no key pressed, the preview says what the node
@@ -95,11 +101,12 @@ by its deadline:
   where they are; a search for the word in the second box opens them, z and
   a closes them again and z and R opens them;
 - after Space and f again, the name of a cell that doesn't need him and
-  Return, the window is titled by that cell and the keys are its own, and
-  the cell's name said over its screen with its letters set apart is gone
-  with no key pressed; it stands a second and a half, which a busy builder
-  can miss, so it is pictured where a look comes in time and held to
-  nothing else here, the crate's own tests holding it to its moment;
+  Return, the window is titled by that cell and the portal's line says
+  Normal still, and the cell's name said over its screen with its letters
+  set apart is gone with no key pressed; it stands a second and a half,
+  which a busy builder can miss, so it is pictured where a look comes in
+  time and held to nothing else here, the crate's own tests holding it to
+  its moment; and after i the keys are that cell's;
 - after niri is told to go to the workspace below and back, the name is
   pictured again where a look comes in time, the window having heard the
   desktop's focus come back to it, and is gone with no key pressed, the
@@ -107,19 +114,44 @@ by its deadline:
 - after Page Up, pressed and let go while the keys are that cell's, the
   cell's screen holds the key as kitty spells it for a cell that asked for
   its keyboard protocol, pressed and then let go, each ended once, which
-  the cell's terminal echoes there since the stand-in reads no keys;
-- after Shift+Escape, [ and b the window is titled by the cell over that
+  the cell's terminal echoes there since the stand-in reads no keys; and
+  after Shift+Escape there it holds Escape alone, spelled the same way,
+  which takes kitty telling the two apart and the portal sending the cell
+  its own;
+- after Escape, [ and b the window is titled by the cell over that
   one in the finder's list, the one whose turn was the next newer, which
   takes the cells he goes round being in the list's order: by their names
   the one before it is another;
-- Shift+Escape, `:q` and Return close the window, and the portal and kitty
-  end well.
+- Escape, `:q` and Return close the window, and the portal and kitty
+  end well;
+- the socket that stands in for the login's journal, which the portal is
+  told of by PORTAL_JOURNAL, then holds what the portal said of that window
+  under its own name: first that it opened, a note its line showed him, and
+  last that he closed it.
 
 Then the stand-in node is told Joel answered the cell that needed him, and a
 second kitty runs the portal as the first did, with no cell named. It fails
-unless the window is titled by the cell he chose in the first, the keys that
-cell's and no finder over it, which takes the portal keeping where he was;
-and unless Shift+Escape, `:q` and Return close that window as well.
+unless the window is titled by the cell he chose in the first, the portal's
+line saying Normal and no finder over it, which takes the portal keeping
+where he was;
+unless `:` and Up, before any line is run in it, give the line the first
+window ran last, which takes the portal keeping the lines he ran in a file
+the realm's next window opens with;
+unless, once the cell of the buffer shown before is closed from the list of
+every cell, `:ls` lists that buffer still, by what its cell was called and
+that its session ended, and `:b` with its number says it has no cell by that
+name, which takes the portal keeping what a buffer's cell last said of
+itself and asking the node what became of its session;
+unless, once a cell opened there is closed and the node says it brings that
+cell's session back, `:ls` says of its buffer that it waits to start and
+`:b` with its number says it isn't up yet and why, in the node's words,
+which takes the portal reading what the node says of a session's return;
+unless `:Sprout`, some work and Return have the line say the machine that
+work started on, and then, no key pressed, the window titled by the cell of
+that work, which takes the portal running the node's command with the work
+as its last word, here the stand-in for it (mycelium-standing-in.py),
+finding the cell by the hold that command answered, and opening it;
+and unless Escape, `:q` and Return close that window as well.
 
 What is on the screen is read as kitty tells it over its own socket, which
 is text and what a step waits on before the next key goes. After each step
@@ -133,8 +165,10 @@ opening to its close, each step standing on the screen the last one left.
 import json
 import os
 import re
+import socket as sockets
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -166,10 +200,17 @@ OPENED = "T h e   M i r r o r   B u i l d s   E v e r y   H o u r"
 # lines takes with it as Vim's does, and words only that line holds.
 YANKED = "waits on  rooms link to rooms\n"
 SOUGHT = "waits on"
-# What the portal's line opens with in Normal, and while whole lines are
-# selected.
-NORMAL = "NOR"
-LINES = "V-L"
+# That line from its second word, with the end of line a yank by letters
+# takes where it ends on the square past the line's last letter.
+TO_ITS_END = "on  rooms link to rooms\n"
+# What the portal's line opens with while whole lines are selected and while
+# letters are, in the words his editor's line names those modes by. In Normal
+# it names none, as his editor's names none, and while a command is typed it
+# is the row under the line that says so, by the colon it opens with.
+NORMAL = ""
+COMMANDING = ":"
+LINES = "visual line"
+LETTERS = "visual"
 # What the stand-in node says the cell that needs Joel does now: the first
 # when the finder comes to rest on it, and the second a few seconds on.
 DOES = ("Reading what the build said", "Cutting the next build")
@@ -177,6 +218,13 @@ DOES = ("Reading what the build said", "Cutting the next build")
 # the title the stand-in node gives that cell.
 CHOSEN = "steward"
 LEFT = "\u03c0 - The Steward Keeps What Waits on Joel - core.nix"
+# What starts new work from the command line, the work in the words the
+# stand-in node names its cell by; what the line says once the stand-in for
+# the node's command answers, the stand-in node's machine; and the title
+# that node gives the cell of that work.
+SPROUTS = ":Sprout Tidy the Old Room"
+SPROUTED_ON = "sprouted on kestrel"
+SPROUTED = "\u03c0 - Tidy the Old Room - core.nix"
 # That cell's name as the portal says it over a cell it has just come to
 # show, which stands there a moment.
 LARGE = "T h e   S t e w a r d   K e e p s   W h a t   W a i t s   o n   J o e l"
@@ -199,6 +247,8 @@ AGED = ("A Drawer Draws", " 5 h")
 # its keyboard protocol, the escape said as the terminal echoes one.
 PAGE_UP = ("-k", "Prior")
 PAGED = "^[[5~^[[5;1:3~"
+# Escape as kitty spells it for that cell, pressed and then let go.
+ESCAPED = "^[[27u^[[27;1:3u"
 # His keys for the buffer before the one shown, which over the cell chosen,
 # the second he opened, is the cell the window started on and no row beside
 # the chosen one in the list of every cell. Then what heads the list of
@@ -219,12 +269,44 @@ UNLISTS = "jdd"
 UNLISTED = "buffer 2 deleted"
 KEPT = "1 #h"
 COME_TO = "2 %a"
+# The line the first window ran last, which closed it, as the command line
+# of the next says it once Up has gone back to it.
+RAN_LAST = ":q"
+# What the list of buffers calls the buffer whose cell was closed, the word
+# its row then says became of its session, the command that asks for that
+# buffer by its number, and what the portal says of it then.
+LEFT_BEHIND = "The Steward Keeps"
+ENDED_SO = "ended"
+ASKS_FOR_IT = ":b 2"
+NO_CELL = "no cell: The Steward Keeps"
+# What is typed in the finder to open the one cell whose session the
+# stand-in node says it brings back once its cell is closed, the title that
+# node gives it, what the list of buffers calls it and says of its return,
+# the command that asks for its buffer, and what the portal says then, with
+# words of the node's why.
+COMES_BACK = "launcher"
+ITS_TITLE = "\u03c0 - The Launcher Finds a Cell by Its Name - core.nix"
+COMING = "The Launcher Finds"
+WAITS = "waits to start"
+ASKS_FOR_THAT = ":b 3"
+NOT_UP = "isn't up yet"
+WHY = "short of memory"
+# A row of the list over the command line once `:bu` is typed, which is a
+# command that name could be and what it does, and a row of it once `:b `
+# is, which is the second buffer by its address and its name.
+COULD_BE = "buffers  lists"
+FITS = "STEWRD  The Steward Keeps"
 # The chosen cell's name as a row of a list says it.
 CHOSEN_NAMED = "The Steward Keeps What Waits on Joel"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
-CELL = "Shift+Esc"
+CELL = "insert"
 FINDER = "Cells"
+# Every mode the portal's line names, and what the row under it opens with
+# while something is typed there: a command, a search either way, or a place
+# asked for.
+NAMES = (CELL, LETTERS, LINES)
+PROMPTS = (COMMANDING, "/", "?", "in: ")
 # The list a level out names the list of what needs Joel by this, and in
 # that list the stand-in node's one cell that needs him asks this.
 NEEDING = "Needs you"
@@ -399,6 +481,8 @@ SHIFT_ESCAPE = ("-M", "shift", "-k", "Escape", "-m", "shift")
 CTRL_F = ("-M", "ctrl", "f", "-m", "ctrl")
 # Ctrl held around e, the key his editor moves its window a line on by.
 CTRL_E = ("-M", "ctrl", "e", "-m", "ctrl")
+# Ctrl held around o, the key his editor goes back through its jumps by.
+CTRL_O = ("-M", "ctrl", "o", "-m", "ctrl")
 # Ctrl held around 6, the key his editor goes to the buffer before by, as
 # a terminal says Ctrl+^ where no Shift is told beside it.
 CTRL_6 = ("-M", "ctrl", "6", "-m", "ctrl")
@@ -442,8 +526,20 @@ class Desk:
         )
 
     def opens(self, word: str) -> bool:
-        """Say whether the portal's line opens with a word."""
-        return line(self.listening).split()[:1] == [word]
+        """Say whether the window reads as in a mode.
+
+        His editor's line names a mode only while the keys aren't going to Normal, and its
+        command line says its own, and so does the portal's. Normal is told by what isn't
+        there: the window drawn, no mode named, and nothing typed on the row under the line.
+        A command being typed is told by that row's colon, and the rest by the mode the line
+        names.
+        """
+        told = placed(self.listening)
+        if word == COMMANDING:
+            return told[-1].startswith(COMMANDING)
+        if word == NORMAL:
+            return any(told[:-1]) and not mode(told[-2]) and not told[-1].startswith(PROMPTS)
+        return mode(told[-2]) == word
 
     def shows(self, words: str) -> bool:
         """Say whether kitty's screen holds some words."""
@@ -451,10 +547,10 @@ class Desk:
 
     def closed(self) -> None:
         """Take the keys from the cell, type `:q` and Return, and hold the window to going."""
-        press(*SHIFT_ESCAPE)
-        self.held(lambda: self.opens(NORMAL), "Shift+Escape hadn't given Normal")
+        press("-k", "Escape")
+        self.held(lambda: self.opens(NORMAL), "Escape hadn't given Normal")
         press(":q")
-        self.held(lambda: ":q" in line(self.listening), "the line didn't hold the command typed")
+        self.held(lambda: ":q" in under(self.listening), "the line didn't hold the command typed")
         press("-k", "Return")
         self.held(lambda: not titles(), "the window stayed open after :q", closing=True)
 
@@ -497,10 +593,80 @@ def copied() -> list[str]:
     return [yanked.strip() for yanked in clipboard().splitlines()]
 
 
+def height(listening: str) -> int:
+    """Give how many rows kitty says its window has, or none where it says nothing."""
+    said = asked("kitty", "@", "--to", listening, "ls")
+    if said.returncode != 0:
+        return 0
+    desktop = json.loads(said.stdout)
+    windows = (window for outer in desktop for tab in outer["tabs"] for window in tab["windows"])
+    return next((window["lines"] for window in windows), 0)
+
+
+def placed(listening: str) -> list[str]:
+    """Give each row of kitty's screen by its place, without the blanks a row ends in.
+
+    The portal's line names no mode in Normal, so no word tells it from the row under it,
+    and the two are read by where they are: the last row but one and the last. `kitty @`
+    drops the newlines its answer ends in, so the blank rows a screen ends in aren't told,
+    and the row under the line is blank but for a moment. So what it tells is counted from
+    the top, and the rows it left out are blank ones, up to as many as kitty says the window
+    has. `counted` holds it to leaving out no others. Where kitty says no height no row has
+    a place, and the line and the row under it are given as blank ones, which read as no mode.
+    """
+    told = [row.strip() for row in screen(listening).splitlines()]
+    has = height(listening)
+    return told + [""] * (has - len(told)) if has else ["", ""]
+
+
+def under(listening: str) -> str:
+    """Give the last row of kitty's screen: what's typed, a note, or nothing."""
+    return placed(listening)[-1]
+
+
 def line(listening: str) -> str:
-    """Give the last row of kitty's screen that holds anything, which is the portal's line."""
-    rows = [row.strip() for row in screen(listening).splitlines() if row.strip()]
-    return rows[-1] if rows else ""
+    """Give the portal's line, the row over the last, which a note or what's typed is under."""
+    return placed(listening)[-2]
+
+
+def mode(line: str) -> str:
+    """Give the mode a line names, the longest of the names its words open with, or none."""
+    words = line.split()
+    opening = (name for name in NAMES if words[: len(name.split())] == name.split())
+    return max(opening, key=len, default="")
+
+
+def counted(desk: Desk) -> None:
+    """Hold kitty to telling every row of its screen once the last holds what's typed.
+
+    A row is read by its place, which names the right row only where each row told is one
+    row of the screen and none but blank ones at the end is left out. Kitty tells two rows
+    as one where the first ran on into the second, and then every place after is a row off.
+    """
+
+    def counts() -> tuple[int, int]:
+        return len(screen(desk.listening).splitlines()), height(desk.listening)
+
+    def wrong() -> str:
+        told, has = counts()
+        return (
+            f"kitty told {told} rows of a window it says has {has}, with the last row typed "
+            f"on, so no row can be read by its place:\n{screen(desk.listening)}"
+        )
+
+    until(lambda: counts()[0] == counts()[1], wrong, node=desk.node, kitty=desk.kitty)
+
+
+def sought(desk: Desk) -> None:
+    """Type a search for words the cell printed, and hold the row under the line to it.
+
+    It is the first thing a run types on kitty's last row, which is when kitty can be held
+    to telling every row.
+    """
+    press(f"/{SOUGHT}")
+    counted(desk)
+    typed = f"/{SOUGHT}"
+    desk.held(lambda: typed in under(desk.listening), "the line didn't hold the search typed")
 
 
 def until(
@@ -571,20 +737,37 @@ def glimpsed(desk: Desk, pictures: Path, name: str, words: str) -> None:
         print(f"{name}: not pictured, since {words!r} was gone by the time the picture was")
 
 
+def widened(pictures: Path) -> None:
+    """Picture the window as it opened, half the screen wide, then at the screen's whole width.
+
+    niri is told to open a window at half the screen, so the portal's line is
+    pictured under the cell's own at that width as the window opens, in
+    Normal, and at the whole width from here on.
+    """
+    shot(pictures, "0-opened-at-half-the-screen")
+    niri("action", "maximize-column")
+    shot(pictures, "1-opened")
+
+
+def narrowed(pictures: Path) -> None:
+    """Picture the window at half the screen once more, the keys the window's by now."""
+    niri("action", "set-column-width", "50%")
+    shot(pictures, "29f-normal-at-half-the-screen")
+
+
 def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     """Type into the portal's window, holding it to each step and picturing each."""
     held, opens, shows = desk.held, desk.opens, desk.shows
     held(lambda: titles() == [title], f"no window was titled by the cell opened, {title!r}")
     held(lambda: SOUGHT in screen(desk.listening), "the cell hadn't drawn what it printed")
-    niri("action", "maximize-column")
     held(lambda: not shows(OPENED), "the name of the cell opened was still over its screen")
-    shot(pictures, "1-opened")
+    held(lambda: opens(NORMAL), "the window hadn't opened with the keys its own, in Normal")
+    widened(pictures)
     by_the_wheel(desk, pictures)
-    press(*SHIFT_ESCAPE)
-    held(lambda: opens(NORMAL), "Shift+Escape hadn't given Normal")
-    shot(pictures, "2-shift-escape")
-    press(f"/{SOUGHT}")
-    held(lambda: f"/{SOUGHT}" in line(desk.listening), "the line didn't hold the search typed")
+    press("-k", "Escape")
+    held(lambda: opens(NORMAL), "Escape hadn't given Normal")
+    shot(pictures, "2-escape")
+    sought(desk)
     press("-k", "Return")
     held(lambda: opens(NORMAL), "Return hadn't ended the search")
     shot(pictures, "3-slash-a-pattern-return")
@@ -595,6 +778,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: clipboard() == YANKED, f"the line yanked, {YANKED!r}, wasn't on the clipboard")
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
     shot(pictures, "5-y")
+    to_a_line_s_end(desk, pictures)
     out_and_in(desk, pictures)
     through_the_keys(desk, pictures)
     through_the_outline(desk, pictures)
@@ -609,17 +793,38 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press("-k", "Return")
     glimpsed(desk, pictures, "28c-a-cell-chosen-is-named", LARGE)
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
-    held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
+    held(lambda: opens(NORMAL), "Return in the finder hadn't left the keys the window's")
     held(lambda: not shows(LARGE), "the chosen cell's name was still over its screen")
     shot(pictures, "29-a-cell-chosen")
+    press("i")
+    held(lambda: opens(CELL), "i hadn't given the chosen cell the keys")
     away_and_back(desk, pictures)
-    press(*PAGE_UP)
-    held(lambda: shows(PAGED), "Page Up hadn't reached the cell as kitty spells it, ended once")
-    shot(pictures, "29a-page-up")
-    press(*SHIFT_ESCAPE)
-    held(lambda: opens(NORMAL), "Shift+Escape hadn't taken the keys from the chosen cell")
+    heard_by_the_cell(desk, pictures)
+    press("-k", "Escape")
+    held(lambda: opens(NORMAL), "Escape hadn't taken the keys from the chosen cell")
     among_buffers(desk, pictures, title, left)
+    narrowed(pictures)
     desk.closed()
+
+
+def to_a_line_s_end(desk: Desk, pictures: Path) -> None:
+    """Copy a line from its second word with its end, then whole for a register."""
+    held, opens = desk.held, desk.opens
+    press("wv$")
+    held(lambda: opens(LETTERS), "w, v and $ hadn't selected letters")
+    shot(pictures, "5a-w-v-dollar")
+    press("y")
+    held(
+        lambda: clipboard() == TO_ITS_END,
+        f"the line's rest with its end, {TO_ITS_END!r}, wasn't on the clipboard",
+    )
+    held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
+    press('"+yy')
+    held(
+        lambda: clipboard() == YANKED,
+        f"the line copied for a register, {YANKED!r}, wasn't on the clipboard",
+    )
+    press("0")
 
 
 def listed_as_buffers(desk: Desk) -> None:
@@ -630,6 +835,35 @@ def listed_as_buffers(desk: Desk) -> None:
         lambda: desk.shows(BUFFERS) and desk.shows(SHOWN) and desk.shows(ALTERNATE),
         ":ls hadn't listed the two cells opened as his editor lists two buffers",
     )
+
+
+def by_what_fits(desk: Desk, pictures: Path) -> None:
+    """List what a command's name could be as it's typed, and the buffers after `:b`.
+
+    And hold the line to saying of the cells what Normal's says while a command is typed.
+    """
+    held, shows = desk.held, desk.shows
+    press(":bu")
+    held(lambda: shows(COULD_BE), "a name typed after : hadn't listed the commands it could be")
+    shot(pictures, "29c3-commands-listed")
+    press("-k", "Escape")
+    held(lambda: not shows(COULD_BE), "the list of commands outlived the line it was over")
+    press(":b ")
+    held(lambda: shows(FITS), ":b and a space hadn't listed the buffers a name could be")
+    shot(pictures, "29c4-buffers-listed")
+    press("-k", "Escape")
+    held(lambda: not shows(FITS), "the list of buffers outlived the line it was over")
+    held(lambda: desk.opens(NORMAL), "Escape on the command line hadn't given Normal")
+    # While a command is typed the line says of the cells what it says
+    # in Normal, and names no command.
+    of_cells = line(desk.listening).split()
+    press(":")
+    held(lambda: under(desk.listening) == ":", ": hadn't opened the command line")
+    said = "the line said otherwise of the cells while a command was typed than in Normal"
+    held(lambda: desk.opens(COMMANDING) and line(desk.listening).split() == of_cells, said)
+    shot(pictures, "29c5-nothing-typed")
+    press("-k", "Escape")
+    held(lambda: desk.opens(NORMAL), "Escape on an empty command line hadn't given Normal")
 
 
 def among_buffers(desk: Desk, pictures: Path, title: str, left: str) -> None:
@@ -655,6 +889,7 @@ def among_buffers(desk: Desk, pictures: Path, title: str, left: str) -> None:
     shot(pictures, "29c2-bracket-capital-b")
     press(TO_THE_FIRST)
     held(lambda: titles() == [title], "[ and B hadn't opened the first buffer")
+    by_what_fits(desk, pictures)
     listed_as_buffers(desk)
     press(UNLISTS)
     held(lambda: shows(UNLISTED), "j, d and d hadn't said the second buffer taken off the list")
@@ -673,18 +908,48 @@ def among_buffers(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: opens(NORMAL), "the list put away hadn't left Normal")
 
 
+def said_shown() -> list[str]:
+    """Give the cell each running portal says its window shows, under a terminal's name."""
+    folder = Path(os.environ["XDG_RUNTIME_DIR"]) / "portal" / "shows"
+    cells = []
+    for file in folder.glob("kitty-*"):
+        # As the shell reads one: two words and a newline, the second a
+        # process whose program is the portal.
+        said = file.read_text() if re.fullmatch(r"kitty-\d+", file.name) else ""
+        cell, _, pid = said.removesuffix("\n").partition(" ")
+        program = Path("/proc") / pid / "comm"
+        if pid.isdigit() and program.exists() and program.read_text() == "portal\n":
+            cells.append(cell)
+    return cells
+
+
 def away_and_back(desk: Desk, pictures: Path) -> None:
     """Take the desktop's focus from the window and give it back, which names its cell again."""
     held, opens, shows = desk.held, desk.opens, desk.shows
+    held(lambda: len(said_shown()) == 1, "the portal with the focus said no cell shown")
     niri("action", "focus-workspace-down")
+    held(lambda: not said_shown(), "the portal still said its cell with the focus gone")
     niri("action", "focus-workspace-up")
+    held(lambda: len(said_shown()) == 1, "the portal come back to said no cell shown")
     glimpsed(desk, pictures, "29-focus-come-back", LARGE)
     held(lambda: not shows(LARGE), "the cell's name was still over it once he had come back")
     held(lambda: opens(CELL), "the keys weren't the cell's once he had come back to its window")
 
 
+def heard_by_the_cell(desk: Desk, pictures: Path) -> None:
+    """Press two keys that are the cell's, each held to what the cell echoes of it."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    press(*PAGE_UP)
+    held(lambda: shows(PAGED), "Page Up hadn't reached the cell as kitty spells it, ended once")
+    shot(pictures, "29a-page-up")
+    press(*SHIFT_ESCAPE)
+    held(lambda: shows(ESCAPED), "Shift+Escape hadn't reached the cell as Escape alone")
+    held(lambda: opens(CELL), "Shift+Escape had taken the keys from the cell")
+    shot(pictures, "29aa-shift-escape-is-the-cells")
+
+
 def by_the_wheel(desk: Desk, pictures: Path) -> None:
-    """Turn the wheel back over the cell's lines and on again, and give the cell its keys back."""
+    """Turn the wheel back over the cell's lines and on again, and give the cell the keys."""
     held, opens, shows = desk.held, desk.opens, desk.shows
     pointer("move", *OVER)
     pointer("scroll", f"-{TURN}", "0")
@@ -696,7 +961,7 @@ def by_the_wheel(desk: Desk, pictures: Path) -> None:
     shot(pictures, "1b-the-wheel-turned-on")
     by_a_click(desk, pictures)
     press("i")
-    held(lambda: opens(CELL), "i hadn't given the cell its keys back")
+    held(lambda: opens(CELL), "i hadn't given the cell the keys")
 
 
 def clicked_on() -> int:
@@ -799,8 +1064,49 @@ def from_part_to_part(desk: Desk, pictures: Path) -> None:
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
 
 
+def to_a_mark_s_line(
+    desk: Desk, pictures: Path, oldest: Callable[[], bool], midway: Callable[[], bool]
+) -> None:
+    """Copy from the oldest line to the one a mark names midway, and go back to that one.
+
+    After y, a quote and the mark's letter copy every line from the cursor's to
+    the mark's, whole, and the cursor stays on the earlier of the two.
+    """
+    press("gg")
+    desk.held(oldest, "g twice hadn't brought the view to the oldest line to copy from")
+    press("y'a")
+    desk.held(
+        lambda: (copied()[:1], copied()[-1:]) == ([OLDEST], [MIDWAY]),
+        "y, a quote and the letter hadn't copied from the oldest line to the one m named",
+    )
+    shot(pictures, "22b-y-to-a-mark")
+    press("'a")
+    desk.held(midway, "a quote and the letter hadn't gone back to the line named, after a copy")
+    by_the_arrows(desk, pictures, midway)
+
+
+def by_the_arrows(desk: Desk, pictures: Path, midway: Callable[[], bool]) -> None:
+    """Move by the arrows as by the letters each is, and copy by one after y.
+
+    Up goes to the line over the one midway, where y before Down copies it and
+    the one midway as y and j do, and Down comes back to the line midway.
+    """
+    press("-k", "Up", "y", "-k", "Down")
+    desk.held(
+        lambda: copied() == [MIDWAY.replace("100", "99"), MIDWAY],
+        "Up, then y and Down, hadn't copied the line over the one midway and that one",
+    )
+    shot(pictures, "22c-y-by-an-arrow")
+    press("-k", "Down", "yy")
+    desk.held(lambda: copied() == [MIDWAY], "Down hadn't come back to the line midway")
+    desk.held(midway, "the arrows had moved the view from the line midway")
+
+
 def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
-    """Go down from the oldest line to one midway, put it first, between and last, and page on."""
+    """Go down from the oldest line to one midway, put it first, between and last, and page on.
+
+    On the way, go to the oldest line and back through the places jumped from.
+    """
     held, opens = desk.held, desk.opens
 
     def rows() -> list[str]:
@@ -810,16 +1116,37 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
         shown = rows()
         return MIDWAY in shown and shown.index(MIDWAY) == row % len(shown)
 
+    def midway() -> bool:
+        # Of an even count of rows the lower middle row or the upper, by how
+        # far under the view the line was, as his editor's window has it.
+        return at(len(rows()) // 2) or at((len(rows()) - 1) // 2)
+
+    def oldest() -> bool:
+        return rows()[:1] == [OLDEST]
+
     press("[[")
-    held(lambda: rows()[:1] == [OLDEST], "[ twice hadn't brought the view to the oldest line")
+    held(oldest, "[ twice hadn't brought the view to the oldest line")
     press("99j")
-    # Of an even count of rows the lower middle row or the upper, by how
-    # far under the view the line was, as his editor's window has it.
-    held(
-        lambda: at(len(rows()) // 2) or at((len(rows()) - 1) // 2),
-        "99 and j hadn't brought a line far under the view midway",
-    )
+    held(midway, "99 and j hadn't brought a line far under the view midway")
     shot(pictures, "22-brackets-back-99-j")
+    # The oldest line again is a jump, and so is going back from it: the
+    # places jumped from are gone back through and on as his editor's are.
+    press("gg")
+    held(oldest, "g twice hadn't brought the view to the oldest line")
+    press("''")
+    held(midway, "the mark's key twice hadn't gone back to the line g twice left")
+    press(*CTRL_O)
+    held(oldest, "Ctrl+O hadn't gone back to the oldest line")
+    press("-k", "Tab")
+    held(midway, "Tab hadn't gone on again to the line Ctrl+O went back from")
+    shot(pictures, "22a-jumps-back-and-on")
+    # A mark of his own names that line, and is gone back to by its letter.
+    press("ma")
+    press("gg")
+    held(oldest, "g twice hadn't brought the view to the oldest line after a mark")
+    press("'a")
+    held(midway, "a quote and the letter hadn't gone back to the line m named by it")
+    to_a_mark_s_line(desk, pictures, oldest, midway)
     press("zt")
     held(lambda: at(MARGIN), "z and t hadn't put the cursor's line first but for his margin")
     shot(pictures, "23-z-t")
@@ -1209,21 +1536,134 @@ def a_close_asked_again(desk: Desk, pictures: Path) -> None:
     )
 
 
+def a_buffer_left_behind(desk: Desk, pictures: Path) -> None:
+    """Close the cell of the buffer shown before, and hold that buffer to saying what it was."""
+    held, shows = desk.held, desk.shows
+    press(":Ex")
+    press("-k", "Return")
+    held(lambda: shows(FINDER), ":Ex hadn't listed every cell")
+    press(f"/{ALSO_CLOSED}")
+    held(lambda: shows(ALSO_ROW), "the buffer's cell wasn't listed under a word of its name")
+    press("-k", "Escape")
+    press("dd")
+    held(lambda: shows(ALSO_CLOSE), "d twice hadn't asked whether to close the buffer's cell")
+    press("-k", "Return")
+    held(
+        lambda: shows(ALSO_HAS_CLOSED) and not shows(ALSO_ROW),
+        "the buffer's cell hadn't closed",
+    )
+    press(":q")
+    press("-k", "Return")
+    held(
+        lambda: not shows(FINDER) and desk.opens(NORMAL),
+        ":q and Return hadn't put the list of every cell away",
+    )
+    press(":ls")
+    press("-k", "Return")
+
+    def said_what_it_was() -> bool:
+        rows = screen(desk.listening).splitlines()
+        return any(LEFT_BEHIND in row and ENDED_SO in row for row in rows)
+
+    held(
+        lambda: shows(BUFFERS) and said_what_it_was(),
+        ":ls hadn't listed the buffer whose cell closed by what it was called, its session ended",
+    )
+    shot(pictures, "30b1-a-buffer-with-no-cell")
+    press(":q")
+    press("-k", "Return")
+    held(lambda: not shows(BUFFERS), ":q and Return hadn't put the buffers away")
+    press(ASKS_FOR_IT)
+    press("-k", "Return")
+    held(lambda: shows(NO_CELL), ":b and its number hadn't said the buffer has no cell, by name")
+    shot(pictures, "30b2-no-cell-by-name")
+    held(lambda: desk.opens(NORMAL), "a buffer with no cell asked for hadn't left Normal")
+
+
+def a_buffer_that_returns(desk: Desk, pictures: Path, before: str) -> None:
+    """Open a cell, close it from the cell before, and hold its buffer to saying it returns."""
+    held, shows = desk.held, desk.shows
+    press(" ")
+    press("f")
+    held(lambda: shows(FINDER), "Space and f hadn't floated the finder")
+    press(COMES_BACK)
+    press("-k", "Return")
+    title = before.replace(NAMED, ITS_TITLE)
+    held(lambda: titles() == [title], f"no window was titled by the cell opened, {title!r}")
+    press(*CTRL_6)
+    held(lambda: titles() == [before], "Ctrl and 6 hadn't gone back from the cell opened")
+    press("-k", "Escape")
+    held(lambda: desk.opens(NORMAL), "Escape hadn't left the keys the window's")
+    press(":Ex")
+    press("-k", "Return")
+    held(lambda: shows(FINDER), ":Ex hadn't listed every cell")
+    press(f"/{CLOSED}")
+    held(lambda: shows(ITS_ROW), "the cell opened wasn't listed under a word of its name")
+    press("-k", "Escape")
+    press("dd")
+    held(lambda: shows(CLOSE), "d twice hadn't asked whether to close the cell opened")
+    press("-k", "Return")
+    held(lambda: shows(HAS_CLOSED) and not shows(ITS_ROW), "the cell opened hadn't closed")
+    press(":q")
+    press("-k", "Return")
+    held(
+        lambda: not shows(FINDER) and desk.opens(NORMAL),
+        ":q and Return hadn't put the list of every cell away",
+    )
+    press(":ls")
+    press("-k", "Return")
+
+    def said_it_returns() -> bool:
+        rows = screen(desk.listening).splitlines()
+        return any(COMING in row and WAITS in row for row in rows)
+
+    held(
+        lambda: shows(BUFFERS) and said_it_returns(),
+        ":ls hadn't said of the buffer whose cell closed that its session waits to start",
+    )
+    shot(pictures, "30b3-a-buffer-that-returns")
+    press(":q")
+    press("-k", "Return")
+    held(lambda: not shows(BUFFERS), ":q and Return hadn't put the buffers away")
+    press(ASKS_FOR_THAT)
+    press("-k", "Return")
+    held(
+        lambda: shows(NOT_UP) and shows(WHY),
+        ":b and its number hadn't said the buffer isn't up yet, with the node's why",
+    )
+    shot(pictures, "30b4-not-up-yet")
+    held(lambda: desk.opens(NORMAL), "a buffer not up yet asked for hadn't left Normal")
+
+
 def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     """Hold a portal given no name, with no cell needing Joel, to the cell he was in last.
 
-    And hold its Ctrl and 6 to the cell the window before showed last, titled `before`.
+    And hold its Ctrl and 6 to the cell the window before showed last, titled `before`,
+    and its `:Sprout` to the cell of the work it starts.
     """
     desk.held(lambda: titles() == [left], f"no window was titled by the cell he left, {left!r}")
     desk.held(lambda: desk.shows(SOUGHT), "the cell he left hadn't drawn what it printed")
-    desk.held(lambda: desk.opens(CELL), "the keys weren't the cell's he left")
+    desk.held(
+        lambda: desk.opens(NORMAL),
+        "the window hadn't opened in Normal over the cell he left",
+    )
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")
     desk.held(lambda: not desk.shows(LARGE), "the name of the cell he left was still over it")
     shot(pictures, "30-bare-again")
-    press(*SHIFT_ESCAPE)
-    desk.held(lambda: desk.opens(NORMAL), "Shift+Escape hadn't taken the keys from the cell")
+    press("-k", "Escape")
+    desk.held(lambda: desk.opens(NORMAL), "Escape hadn't taken the keys from the cell")
+    # Nothing is run in this window yet, so what Up gives is another's.
+    press(":")
+    press("-k", "Up")
+    desk.held(
+        lambda: under(desk.listening) == RAN_LAST,
+        "Up on the command line hadn't given the line the window before ran last",
+    )
+    shot(pictures, "30-the-line-ran-last")
+    press("-k", "Escape")
+    desk.held(lambda: desk.opens(NORMAL), "Escape hadn't put the command line away")
     press(":ls")
     press("-k", "Return")
     desk.held(
@@ -1241,6 +1681,23 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
         "Ctrl and 6 hadn't opened, in the next window, the cell the window before showed last",
     )
     shot(pictures, "30b-ctrl-6-in-the-next-window")
+    press("-k", "Escape")
+    desk.held(lambda: desk.opens(NORMAL), "Escape hadn't left the keys the window's")
+    a_buffer_left_behind(desk, pictures)
+    a_buffer_that_returns(desk, pictures, before)
+    press(SPROUTS)
+    press("-k", "Return")
+    desk.held(
+        lambda: desk.shows(SPROUTED_ON),
+        ":Sprout, its work and Return hadn't said the machine the work started on",
+    )
+    shot(pictures, "30c-sprouted")
+    sprouted = before.replace(NAMED, SPROUTED)
+    desk.held(
+        lambda: titles() == [sprouted],
+        "the window hadn't opened the cell of the work it started once the node held it",
+    )
+    shot(pictures, "30d-sprout-opens-its-cell")
     desk.closed()
 
 
@@ -1285,6 +1742,37 @@ def windowed(serving: subprocess.Popen[bytes], socket: Path, typed: Callable[[De
         ended(kitty)
 
 
+def journal(path: Path) -> list[str]:
+    """Stand in for the login's journal at `path`, and give each entry sent there as it comes."""
+    heard = sockets.socket(sockets.AF_UNIX, sockets.SOCK_DGRAM)
+    heard.bind(str(path))
+    entries: list[str] = []
+
+    def hears() -> None:
+        # Read as they come, so the portal, which waits on no journal,
+        # never finds this one full and leaves an entry unsaid.
+        while True:
+            entries.append(heard.recv(65536).decode())
+
+    threading.Thread(target=hears, daemon=True).start()
+    return entries
+
+
+def journalled(entries: list[str]) -> None:
+    """Hold the portal to what it says of a window it closed: its opening, a note, its end."""
+    closed = "\nPORTAL_ENDED=he closed it\n"
+    until(
+        lambda: any(closed in entry for entry in entries), lambda: f"the journal held {entries!r}"
+    )
+    said = list(entries)
+    named = all("\nSYSLOG_IDENTIFIER=portal\n" in entry for entry in said)
+    opened = said[0].startswith("MESSAGE=opened on ")
+    noted = any("\nPORTAL_SAID=" in entry for entry in said)
+    if not (named and opened and noted and closed in said[-1]):
+        sys.exit(f"the journal wasn't told of an opening, a note and then its end: {said!r}")
+    entries.clear()
+
+
 def logged(home: Path) -> None:
     """Write the log pi would keep of one cell's session, where pi keeps them under `home`."""
     model = [
@@ -1321,13 +1809,17 @@ def main() -> None:
     logged(Path(os.environ["HOME"]))
     # Where the stand-in for the desktop's shell says what it brought back.
     os.environ["SHELL_STANDING_IN_TELLS"] = str(socket)
+    # Where the portal says what it showed him, in place of the journal.
+    os.environ["PORTAL_JOURNAL"] = str(socket.with_name("journal"))
     output = next(iter(json.loads(niri("--json", "outputs"))))
     niri("output", output, "scale", SCALE)
     serving = subprocess.Popen([sys.executable, node, str(socket), *command])
     try:
         until(socket.exists, lambda: "the stand-in node hadn't opened its socket", node=serving)
         named, left = f"{mark} {NAMED}", f"{mark} {LEFT}"
+        said = journal(socket.with_name("journal"))
         windowed(serving, socket, lambda desk: typed_into(desk, pictures, named, left))
+        journalled(said)
         # Joel answered the cell that needed him, as the stand-in reads it,
         # so the next portal has no cell to open but the one he was in.
         socket.with_suffix(".answered").touch()

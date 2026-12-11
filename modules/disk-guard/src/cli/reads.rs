@@ -41,6 +41,13 @@ const TAKEN_GIVES_WAY: [usize; 2] = [1, 3];
 /// How old a heartbeat may be before its guard is taken to have stopped.
 const STOPPED_AFTER: f64 = 120.0;
 
+/// How long a measure of what holds the disks may be owed before
+/// that is said as a warning, with that none has ended whole, in
+/// seconds: the guard's own two days, which its log warns from. It
+/// keeps to the night, so a machine asleep through each makes none,
+/// and every holder says a size as old as the last.
+const AGED: f64 = crate::holders::owed::WAITED;
+
 /// The links to the systems running and booted, NixOS's own, whose
 /// generations never expire.
 pub(super) fn running() -> Vec<PathBuf> {
@@ -90,7 +97,8 @@ const INSET: usize = 2;
 /// One guard's status in words, as blocks: its name and when it was
 /// heard from; what it says; each disk and its last pass, as facts; what
 /// it cleared lately, by when; each cleanup command it won't run, and
-/// why; and what holds the most. Every block sits
+/// why; and what holds the most, with how long ago it was measured.
+/// Every block sits
 /// two cells in, is set at the reading measure into a terminal, and
 /// wraps under itself, so nothing folds at the terminal's edge; into a
 /// pipe each line stays whole.
@@ -172,9 +180,11 @@ pub(super) fn said_status(
         .filter_map(|holder| holder["says"].as_str())
         .take(HOLDERS_SHOWN)
         .collect();
-    if !holders.is_empty() {
+    let measured = measured(status, now, pen);
+    let owed = owed_since(status).is_some();
+    if let Some(measured) = measured.filter(|_| !holders.is_empty() || owed) {
         let mut block = vec![format!(
-            "{}{}",
+            "{}{}  {measured}",
             " ".repeat(INSET),
             pen.label("holds the most")
         )];
@@ -191,6 +201,38 @@ pub(super) fn said_status(
         blocks.push(block);
     }
     blocks
+}
+
+/// When what holds the most was measured, as the label's line says it
+/// at `now`: how long ago, or that it hasn't been yet, and as a
+/// warning, in words as well as colour, once a measure has been owed
+/// for `AGED`. An old measure alone is no warning: disks healthy for
+/// a week owe none, and warned of on every ask with nothing to mend,
+/// the warning that matters is read past. None for a guard that tells
+/// no holders at all, as one from before they were told.
+fn measured(status: &Value, now: f64, pen: &Pen) -> Option<String> {
+    let at = status.get("holders_at")?;
+    let said = at.as_f64().map_or_else(
+        || "not measured yet".to_owned(),
+        |at| format!("measured {} ago", span(now - at)),
+    );
+    let owed = owed_since(status).map(|since| now - since);
+    Some(match owed.filter(|owed| *owed >= AGED) {
+        Some(owed) => {
+            let owed = span(owed);
+            let warns = format!("{said}: one owed for {owed} hasn't ended whole");
+            pen.role("warning", &warns)
+        }
+        None => pen.role("muted", &said),
+    })
+}
+
+/// Since when the guard owes a measure of what holds its disks, in
+/// wall seconds, if it does: one below healthy, or holding more than
+/// its budget, since the last that ended whole. A guard of disks
+/// healthy since has measured nothing, and says nothing of it.
+fn owed_since(status: &Value) -> Option<f64> {
+    status["holders_owed_since"].as_f64()
 }
 
 /// Each disk a guard watches and its passes, as facts: a disk's band,
@@ -427,13 +469,11 @@ pub(super) fn journal(
                     format!("{} ago", span(now - began)),
                     whose.to_owned(),
                     // A walk or a survey is of no one disk, so it has no
-                    // band to say.
-                    match entry["band"].as_str() {
-                        Some(band) => band.to_owned(),
-                        None if entry["event"] == "walk" || entry["event"] == "survey" => {
-                            String::new()
-                        }
-                        None => "?".to_owned(),
+                    // band to say, nor has a place a walk sized.
+                    match (entry["band"].as_str(), entry["event"].as_str()) {
+                        (Some(band), _) => band.to_owned(),
+                        (None, Some("walk" | "survey" | "sized")) => String::new(),
+                        (None, _) => "?".to_owned(),
                     },
                 ];
                 row.extend(super::entries::said(&entry));

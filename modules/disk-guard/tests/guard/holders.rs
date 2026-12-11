@@ -1,12 +1,12 @@
+use super::holders_rest::{Stamps, plain, plain_kept, stamp, told};
 use disk_guard::activity::Use;
 use disk_guard::anchor::Dir;
 use disk_guard::config::Config;
 use disk_guard::holders::{
-    self, Kind, LastMeasure, MOVED, Offered, Offers, Place, Sized, due, holders, mark, places,
+    Kind, LastMeasure, MOVED, Offered, Offers, Place, Sized, due, holders, mark, places,
 };
 use disk_guard::keeps::{Keep, Keeps};
-use disk_guard::ledger::{Grown, Growth};
-use disk_guard::subvolume::Stamp;
+use disk_guard::ledger::{Grown, Growth, Noted};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 /// A home with a checkout, a worktree, a quest's workspace and a cache,
 /// each with a file of `kib` KiB in it, and a config naming them as this
 /// machine's sources do: the workspaces under a cargo root as well.
-fn home(root: &Path) -> Config {
+pub(super) fn home(root: &Path) -> Config {
     let write = |path: &str, kib: usize| {
         let path = root.join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -86,35 +86,9 @@ fn a_place_is_sized_as_it_takes_the_disk() {
     assert!(size("fix-1") > size("QEST-20261026-ABCDEF"), "{measured:?}");
 }
 
-/// A subvolume's stamp, as Btrfs would tell it: the subvolume `id`, last
-/// changed in `transaction`.
-fn stamp(id: u64, transaction: u64) -> Stamp {
-    Stamp {
-        id,
-        transaction,
-        seconds: 1_796_688_000,
-        nanos: 0,
-    }
-}
-
-/// What tells each place's stamp from `stamps`, by the folder's name: none
-/// for a folder not named there, as for one that lies in no subvolume.
-fn told<'a>(stamps: &'a [(&'a str, Stamp)]) -> impl Fn(&Path, &Dir) -> Option<Stamp> + 'a {
-    |path, _| {
-        let name = path.file_name()?.to_str()?;
-        stamps
-            .iter()
-            .find(|(named, _)| *named == name)
-            .map(|(_, stamp)| *stamp)
-    }
-}
-
-/// What stamps a place for a measure.
-type Stamps<'a> = &'a dyn Fn(&Path, &Dir) -> Option<Stamp>;
-
 /// A measure nothing stops.
 fn measure(places: Vec<Place>, kept: &mut Sized, stamp: Stamps) -> (Vec<(Place, u64)>, usize) {
-    holders::measure(places, kept, stamp, &|| false).unwrap()
+    plain(places, kept, stamp, &|| false).unwrap()
 }
 
 /// A measure nothing stops, by the sizes kept in `state`.
@@ -124,11 +98,11 @@ fn measure_kept(
     boot: Option<String>,
     stamp: Stamps,
 ) -> (Vec<(Place, u64)>, usize) {
-    holders::measure_kept(state, places, boot, stamp, &|| false).unwrap()
+    plain_kept(state, places, boot, stamp).unwrap()
 }
 
 /// What a measure said `name` takes.
-fn taken(measured: &[(Place, u64)], name: &str) -> u64 {
+pub(super) fn taken(measured: &[(Place, u64)], name: &str) -> u64 {
     measured
         .iter()
         .find(|(place, _)| place.owner.name == name)
@@ -252,7 +226,7 @@ fn a_measure_stopped_on_the_way_keeps_what_it_sized_and_what_it_didnt_reach() {
         asked.set(asked.get() + 1);
         told(&now)(path, dir)
     };
-    let stopped = holders::measure(places(&config), &mut kept, &stamping, &|| asked.get() > 2);
+    let stopped = plain(places(&config), &mut kept, &stamping, &|| asked.get() > 2);
     assert!(stopped.is_none(), "a measure told to stop ended whole");
     let sized = |place: &str| kept.places[&root.join(place)].0.transaction;
     assert_eq!(sized("cache/sccache"), 41, "what it sized wasn't kept");
@@ -315,7 +289,7 @@ fn off_btrfs_no_stamp_is_told_and_every_place_is_walked_each_time() {
     let state = root.join("state");
     fs::create_dir(&state).unwrap();
     let boot = || Some("boot".to_owned());
-    let stamped = &disk_guard::holders::stamped;
+    let stamped = &|path: &Path, dir: &Dir| disk_guard::holders::stamped(path, dir).ok();
     let (first, _) = measure_kept(&state, places(&config), boot(), stamped);
     fs::write(root.join("trees/fix-1/more"), vec![7u8; 256 * 1024]).unwrap();
     let (again, spared) = measure_kept(&state, places(&config), boot(), stamped);
@@ -367,7 +341,7 @@ fn each_holder_says_whose_it_is_and_why_the_guard_may_clear_none_of_it() {
         &measured,
         Some(&Offers::new(offered.to_vec())),
         &kept,
-        &Grown::new(),
+        &Noted::default(),
         Some(home),
     );
     let says: Vec<_> = said.iter().map(|holder| holder.says.as_str()).collect();
@@ -408,7 +382,7 @@ fn a_holder_measured_before_any_survey_says_the_guard_hasnt_looked_yet() {
         place("/home/u/trees/fix-1", Kind::Worktree, "fix-1"),
         40 * GIB,
     )];
-    let said = holders(&measured, None, &[], &Grown::new(), None);
+    let said = holders(&measured, None, &[], &Noted::default(), None);
     assert!(!said[0].clearable, "clearable before any survey");
     assert_eq!(
         said[0].says,
@@ -426,7 +400,7 @@ fn only_the_ten_biggest_are_listed() {
         &measured,
         Some(&Offers::default()),
         &[],
-        &Grown::new(),
+        &Noted::default(),
         None,
     );
     assert_eq!(said.len(), 10);
@@ -443,7 +417,13 @@ fn a_kept_holder_says_his_reason_and_says_the_guard_s_own_once_let_go() {
     )];
     let offered = [offered("/home/u/trees/fix-2/target", 12 * GIB, true)];
     let offered = Offers::new(offered.to_vec());
-    let mut said = holders(&measured, Some(&offered), &[], &Grown::new(), Some(home));
+    let mut said = holders(
+        &measured,
+        Some(&offered),
+        &[],
+        &Noted::default(),
+        Some(home),
+    );
     let judged = said.clone();
     assert_eq!(said[0].kept, None);
     assert_eq!(said[0].clears, 12 * GIB);
@@ -505,7 +485,7 @@ fn offers_in_any_order_count_only_toward_the_place_they_lie_beneath() {
         offered("/home/u/trees/fix-1-old", GIB, true),
         offered("/home/u/trees/fix-1/scratch", 2 * GIB, true),
     ]);
-    let said = holders(&measured, Some(&offered), &[], &Grown::new(), None);
+    let said = holders(&measured, Some(&offered), &[], &Noted::default(), None);
     let clears: Vec<_> = said
         .iter()
         .map(|holder| (holder.path.to_str().unwrap(), holder.clears / GIB))
@@ -539,7 +519,13 @@ fn a_holder_says_how_much_a_clear_takes_now_and_whether_the_rest_waits() {
         offered("/home/u/trees/fix-2/scratch", 4 * GIB, false),
     ];
     let offered = Offers::new(offered.to_vec());
-    let said = holders(&measured, Some(&offered), &[], &Grown::new(), Some(home));
+    let said = holders(
+        &measured,
+        Some(&offered),
+        &[],
+        &Noted::default(),
+        Some(home),
+    );
     assert_eq!(
         said[0].clears,
         6 * GIB,
@@ -562,7 +548,7 @@ fn a_holder_being_cleared_says_so_until_its_clear_ends() {
     )];
     let offered = [offered("/home/u/trees/fix-2/target", 12 * GIB, true)];
     let offered = Offers::new(offered.to_vec());
-    let mut said = holders(&measured, Some(&offered), &[], &Grown::new(), None);
+    let mut said = holders(&measured, Some(&offered), &[], &Noted::default(), None);
     assert!(!said[0].clearing, "clearing before any clear was asked");
     let asked = [PathBuf::from("/home/u/trees/fix-2/target")];
     mark(&mut said, &Keeps::new(), &asked, None);
@@ -594,7 +580,13 @@ fn a_holder_says_how_much_it_grew_in_a_day_from_a_gibibyte() {
             over,
         },
     );
-    let said = holders(&measured, Some(&Offers::default()), &[], &grew, Some(home));
+    let said = holders(
+        &measured,
+        Some(&Offers::default()),
+        &[],
+        &grew.into(),
+        Some(home),
+    );
     assert_eq!(
         said[0].says,
         "~/src/app holds 10.0 GiB; nothing in it is a build or cache the guard clears. It \
@@ -635,7 +627,7 @@ fn a_holder_growing_fast_is_listed_beyond_the_ten_biggest() {
             over,
         },
     );
-    let said = holders(&measured, Some(&Offers::default()), &[], &grew, None);
+    let said = holders(&measured, Some(&Offers::default()), &[], &grew.into(), None);
     let listed: Vec<u64> = said.iter().map(|holder| holder.bytes / GIB).collect();
     assert_eq!(listed, [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 10]);
 }
@@ -693,6 +685,7 @@ fn last() -> LastMeasure {
         used: used(&[(1, 500 * GIB)]),
         took: 15.0,
         sources: None,
+        asked: false,
     }
 }
 
@@ -784,6 +777,7 @@ fn what_moved_on_each_disk_counts_together_and_a_new_disk_counts_whole() {
         used: used(&[(1, 500 * GIB), (2, 100 * GIB)]),
         took: 15.0,
         sources: None,
+        asked: false,
     };
     let opposite = used(&[(1, 500 * GIB + half), (2, 100 * GIB - half)]);
     assert!(

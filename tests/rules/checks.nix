@@ -330,6 +330,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pineapple = pkgs.callPackage ../../modules/pineapple/package.nix { };
         recentFiles = pkgs.callPackage ../../modules/open-with/recent-files.nix { };
         clipboardDoor = pkgs.callPackage ../../modules/pi/clipboard-door/package.nix { };
+        portal = pkgs.callPackage ../../modules/portal/package.nix { };
         quarantineList = pkgs.callPackage ../../modules/quarantine-list/programs/package.nix { };
         # A script whose help is in our shape, run as its module's wrapper
         # runs it: `before` sets what the wrapper sets, and `words` go ahead
@@ -446,7 +447,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           sudo = "sudo";
         };
         starts-its-link = script "starts-its-link" ../../modules/mycelium/starts-its-link.sh { };
-        swap-file-grows = script "swap-file-grows" ../../modules/disko/swap-file-grows.sh { };
+        swap-file-sized = script "swap-file-sized" ../../modules/disko/swap-file-sized.sh { };
         swayidle-away = script "swayidle-away" ../../modules/swayidle/away.sh { };
         swayimg-command = script "swayimg-command" ../../modules/swayimg/command.sh { };
         switch-system = script "switch-system" ../../modules/switch-system/switch-system.sh { };
@@ -501,6 +502,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         device-check-disk = deviceCheck;
         inherit dictation;
         dictation-chord = dictation;
+        disk-account = pkgs.callPackage ../../modules/disk-account/package.nix { };
         disk-guard = pkgs.callPackage ../../modules/disk-guard/package.nix { };
         eero = pkgs.callPackage ../../modules/eero/package.nix { };
         elsewhere = pkgs.callPackage ../../modules/elsewhere/package.nix { };
@@ -567,7 +569,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pineapple-github = pineapple;
         pineapple-slack = pineapple;
         plymouth-waits = pkgs.callPackage ../../modules/plymouth/waits/package.nix { };
-        portal = pkgs.callPackage ../../modules/portal/package.nix { };
+        inherit portal;
+        portal-record = portal;
         processor-telemetry = pkgs.callPackage ../../modules/processor-telemetry/package.nix { };
         programs = pkgs.callPackage ../../modules/programs/package.nix { };
         quarantine-at = quarantineList;
@@ -589,6 +592,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         shell-weighs = pkgs.callPackage ../../modules/quickshell/shell-weighs/package.nix { };
         shutdown-status = pkgs.callPackage ../../modules/systemd/shutdown-status/package.nix { };
         slack-people = slack;
+        slack-senses = slack;
         slack-unreads = slack;
         sound = pkgs.callPackage ../../modules/sound/package.nix { };
         spend-watch = pkgs.callPackage ../../modules/spend-watch/package.nix { };

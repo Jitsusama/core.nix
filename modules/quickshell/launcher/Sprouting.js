@@ -23,8 +23,10 @@
 // daemon can't tell those apart, since the shell asks for both, so this
 // is their only guard and fails closed: no launcher, or one that doesn't
 // say it isn't walked, is no Return of his (Y2YBTS and ISXEG8 on #5456).
+// An act a walk left for the launcher to be gone runs with the walk over,
+// so the launcher says too whether one asked from outside runs (`walking`).
 function fromJoel(launcher) {
-    return launcher !== null && launcher !== undefined && launcher.cataloguing === false;
+    return launcher?.cataloguing === false && launcher.walking === false;
 }
 
 // The ask that sprouts `text`, trimmed, in `folder` when one is given, or

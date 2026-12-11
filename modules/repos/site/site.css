@@ -97,10 +97,6 @@ code,
   font-style: normal;
 }
 
-.page-head .keys kbd {
-  cursor: pointer;
-}
-
 /* ---- The work: the repositories, and the one open. ---- */
 
 .work {
@@ -314,7 +310,7 @@ code,
   }
 }
 
-/* Only the work's empty places: the head's quiet row is the kit's. */
+/* Only the work's empty places, so the class means nothing elsewhere. */
 :is(.work, .drawer) p.quiet {
   padding: var(--items) 0 var(--items) var(--gutter);
   font-family: var(--serif);

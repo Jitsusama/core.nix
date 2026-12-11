@@ -497,7 +497,8 @@ Provider {
             later: true,
             run: () => {
                 provider.starting(quest, "start");
-                Sessions.startOn(one.name, quest.id, quest.folder);
+                Sessions.startOn(one.name, quest.id,
+                    Listed.startsIn(machineOf(one.name), quest.folder));
             }
         });
         const anywhere = thing({
@@ -511,6 +512,10 @@ Provider {
             later: true,
             run: () => {
                 provider.starting(quest, "start");
+                // Its folder, named: the node places it only where that folder is, so
+                // it begins in the quest's tree or is refused in words. Named none, one
+                // placed on a machine of his own began at its home with nothing said
+                // (a council, 2026-12-10).
                 Sessions.startOn("", quest.id, quest.folder);
             }
         });

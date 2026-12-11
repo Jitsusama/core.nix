@@ -93,6 +93,37 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn capital_y_copies_the_chosen_row_or_a_count_of_rows_and_the_rows_selected() {
+        // With no second key to wait for: a row has no letters, so
+        // to its end is the whole of it, and a count is that many.
+        let mut modes = over_the_list();
+        let now = Instant::now();
+        assert_eq!(modes.take(&letter('Y'), pi(), now), [Does::Copy(1)]);
+        assert_eq!(modes.note, None, "Y was left waiting");
+        assert_eq!(modes.wakes(), Some(now + language::yank_flash()));
+        let counted = [letter('3'), letter('Y')];
+        assert_eq!(pressed(&mut modes, &counted), [Does::Copy(3)]);
+        // The count is spent with it.
+        assert_eq!(pressed(&mut modes, &[letter('Y')]), [Does::Copy(1)]);
+        // Over rows selected it copies those, whatever was counted,
+        // and ends the selection as y does.
+        let selected = [letter('V'), letter('j'), letter('4'), letter('Y')];
+        let copied = [Does::Pick, Does::Choose(Step::By(1)), Does::Copy(1)];
+        assert_eq!(pressed(&mut modes, &selected), copied);
+        assert!(!modes.selects_rows(), "the selection outlived its copy");
+        // After a key that waits for a second it is no pair's, and
+        // held with Control it is another key.
+        for first in ['g', 'y', 'd'] {
+            assert_eq!(pressed(&mut modes, &[letter(first), letter('Y')]), []);
+            let not_here = format!("{first} Y not here");
+            assert_eq!(noted(&modes)[0], not_here, "{first} Y");
+        }
+        let held = key(KeyCode::Char('Y'), CONTROL);
+        assert_eq!(pressed(&mut modes, &[held]), [], "Ctrl+Y copied");
+        assert!(!modes.flashes(), "a key that copied nothing lit rows");
+    }
+
+    #[test]
     fn capital_v_selects_rows_from_the_chosen_one_until_y_copies_them() {
         let copying = [letter('y'), key(KeyCode::Char('c'), CONTROL)];
         for (begins, copies) in ['V', 'v'].into_iter().zip(copying) {
@@ -164,14 +195,13 @@ pub(super) mod tests {
         assert_eq!(modes.mode, Mode::Normal, "Z Z left the finder up");
         assert!(!modes.rows, "Z Z kept rows selected");
         // The window takes the keys from the list with no key of his
-        // where the finder no longer fits, where it joins a cell and
-        // where it hands the keys back, and none stands after those.
-        for how in ["stood on the cell", "kept", "given back"] {
+        // where the finder no longer fits and where it joins a cell,
+        // and none stands after those.
+        for how in ["stood on the cell", "kept"] {
             let mut modes = over_the_list();
             pressed(&mut modes, &[letter('V')]);
             match how {
                 "kept" => modes.keep(),
-                "given back" => modes.give_back(None),
                 _ => modes.stand(&["no room to find"]),
             }
             assert!(!modes.rows, "the keys {how} kept rows selected");

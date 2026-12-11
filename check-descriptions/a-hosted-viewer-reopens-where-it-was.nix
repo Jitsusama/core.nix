@@ -5,5 +5,23 @@
   a viewer and a plain pi kept where their orchestrator isn't at their kept place; and of plain
   pis, brings back held,
   at the walk's pace, those kept nowhere, even one whose folder went, but in a window when no
-  boot's places are known; and the carry-on it tells one woken says no going there of his
+  boot's places are known; and the carry-on it tells one woken says no going there of his; and a
+  plain pi begun again is begun by nobody where a hold here resumes it, by its id or its log's
+  path, unless another session sits in that hold, waiting at his press to be told to carry on
+  once it runs here and told nothing otherwise, as one the node says stands or refused and
+  another began does, none waiting twice nor once told, and through the node otherwise, its
+  window joining the hold, or by a holder of its own where the node begins none, but by nobody
+  where it was offered by a hold that is listed no more; one running held in no
+  window has one opened that joins it, and the walk waits for no window that won't come; an
+  ask the node never answers is ended, its process with it, and a start so ended has the holds
+  listed at the walk's pace for 75 s that one ticker of the shell's counts for each such start,
+  never the clock, the time a slow listing takes counted too, and once more where the listing
+  that would end its wait had no answer, before a holder of its own; a viewer's hold holds its
+  session only while a host here runs it, and none its host's own list says is gone; one held
+  in no window that comes back with none is left as it runs; a hold of no plain id is a hold
+  all the same, begun beside by nobody and joined by no window, of the walk's or of Go To's,
+  which says it can't open it; a hold a window joined moments ago gets no second; those
+  with no kept place are walked as listed; and his press joins one the node holds here in no
+  window and tells it to carry on through its inbox, where one a boot's own walk brings is
+  joined in a window classed as spawned and told nothing
 ''

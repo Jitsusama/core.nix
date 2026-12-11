@@ -6,31 +6,15 @@
 use std::fs::{self, File};
 use std::os::unix::fs::symlink;
 use std::path::Path;
-use std::sync::PoisonError;
 
-use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, unreached};
+use pineapple::pause::carry::{AGAIN_MS, Carrier, Gift, unreached};
 use pineapple::pause::{self, Plan};
 use serde_json::{Value, json};
 
 use super::super::carry::{gave, heard, keep};
-use super::super::{FORKS, Machine, asked_with, json, machine, plan, resumed, scratch};
+use super::super::{Machine, asked_with, json, machine, plan, resumed, scratch};
 use super::every::{ALL, keeps_at};
 use super::{NAME, look, naming, runs_on};
-
-/// One look as [`look`], with no case starting a program beside it: a
-/// child holds a copy of the pause folder's lock until it runs its
-/// program, and the press's road, finding the folder held, asks
-/// nothing that look.
-fn look_alone(
-    carrier: &mut Carrier,
-    named: &Plan,
-    state: &Path,
-    at: u64,
-    here: &mut Machine,
-) -> Vec<Carried> {
-    let _held = FORKS.lock().unwrap_or_else(PoisonError::into_inner);
-    look(carrier, named, state, at, here)
-}
 
 /// The press's record of the stop on everything.
 fn record(state: &Path) -> Value {
@@ -42,6 +26,17 @@ fn record(state: &Path) -> Value {
 fn pressed(state: &Path, machine: &str) -> Option<bool> {
     let named = record(state)["machines"].as_array()?.clone();
     named.iter().find(|one| one["machine"] == machine)?["asked"].as_bool()
+}
+
+/// The machines the press's record names as holding the stop.
+fn holding(state: &Path) -> Vec<String> {
+    let held = record(state)["held"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    held.iter()
+        .filter_map(|one| one.as_str().map(str::to_owned))
+        .collect()
 }
 
 /// A stop on everything pressed at `at` with no machine but the Mac
@@ -58,7 +53,7 @@ fn a_machine_a_stop_on_everythings_act_isnt_for_is_asked_it_by_the_presss_road()
     let (mut here, mut carrier) = pressed_alone(&state, 1);
     let named = naming(&["bare", "odd"]);
 
-    let gives = look_alone(&mut carrier, &named, &state, 1_000, &mut here);
+    let gives = look(&mut carrier, &named, &state, 1_000, &mut here);
 
     assert_eq!(
         (
@@ -66,6 +61,7 @@ fn a_machine_a_stop_on_everythings_act_isnt_for_is_asked_it_by_the_presss_road()
             (keeps_at(&here, "bare"), keeps_at(&here, "odd")),
             (runs_on(&here, "bare"), runs_on(&here, "odd")),
             (pressed(&state, "bare"), pressed(&state, "odd")),
+            holding(&state),
             state.join(format!("carried/{ALL}.json")).exists(),
             unreached(&state, ALL),
         ),
@@ -74,13 +70,15 @@ fn a_machine_a_stop_on_everythings_act_isnt_for_is_asked_it_by_the_presss_road()
             (2, 2),
             (1, 1),
             (Some(true), Some(true)),
+            vec!["mac".to_owned(), "bare".to_owned(), "odd".to_owned()],
             false,
             Vec::<String>::new()
         ),
         "a machine whose node keeps no stops, and one that takes no word of this \
          machine's, are each asked by the press's road once the carrier's act said \
          so: the act again and then the run, noted in the press's record as asked \
-         and in no note of the carrier's: {:?}",
+         and, having answered, as holding the stop beside the Mac the press \
+         reached, and in no note of the carrier's: {:?}",
         here.asked
     );
     let run = asked_with(&here, "mycelium run --need machine=bare --");
@@ -89,7 +87,7 @@ fn a_machine_a_stop_on_everythings_act_isnt_for_is_asked_it_by_the_presss_road()
         "the run is the stop's own: {run:?}"
     );
 
-    let again = look_alone(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
+    let again = look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
 
     assert_eq!(
         (again, keeps_at(&here, "bare"), runs_on(&here, "odd")),
@@ -115,7 +113,7 @@ fn a_machine_known_to_take_a_run_is_asked_a_stop_on_everything_by_the_presss_roa
     );
     pause::stop(&naming(&[]), &state, ALL, "here", 2_000, &mut here).expect("stops");
 
-    let gives = look_alone(&mut carrier, &named, &state, 3_000, &mut here);
+    let gives = look(&mut carrier, &named, &state, 3_000, &mut here);
 
     assert_eq!(
         (
@@ -136,7 +134,7 @@ fn a_machine_asked_later_is_resumed_by_the_presss_own_resume() {
     let state = scratch("node-later-resumed");
     let (mut here, mut carrier) = pressed_alone(&state, 1);
     let named = naming(&["bare"]);
-    look_alone(&mut carrier, &named, &state, 1_000, &mut here);
+    look(&mut carrier, &named, &state, 1_000, &mut here);
     resumed(&state, 2_000);
 
     pause::settle(&named, &state, "here", 2_000, &mut here).expect("settles");
@@ -153,7 +151,7 @@ fn a_machine_asked_later_is_resumed_by_the_presss_own_resume() {
          pause is undone: {runs:?}"
     );
 
-    let after = look_alone(&mut carrier, &named, &state, 3_000, &mut here);
+    let after = look(&mut carrier, &named, &state, 3_000, &mut here);
 
     assert_eq!(
         (after, runs_on(&here, "bare")),
@@ -170,7 +168,7 @@ fn a_machine_the_presss_road_never_ran_on_is_asked_again_a_minute_on() {
     let named = naming(&["bare"]);
     here.unreached = Some("machine=bare");
 
-    let gives = look_alone(&mut carrier, &named, &state, 1_000, &mut here);
+    let gives = look(&mut carrier, &named, &state, 1_000, &mut here);
 
     assert_eq!(
         (
@@ -187,7 +185,7 @@ fn a_machine_the_presss_road_never_ran_on_is_asked_again_a_minute_on() {
          record holds the machine as not asked, nothing having landed: {gives:?}"
     );
 
-    let soon = look_alone(&mut carrier, &named, &state, 2_000, &mut here);
+    let soon = look(&mut carrier, &named, &state, 2_000, &mut here);
 
     assert_eq!(
         (soon, runs_on(&here, "bare")),
@@ -196,7 +194,7 @@ fn a_machine_the_presss_road_never_ran_on_is_asked_again_a_minute_on() {
     );
     here.unreached = None;
 
-    let gives = look_alone(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
+    let gives = look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
 
     assert_eq!(
         (gives, runs_on(&here, "bare"), pressed(&state, "bare")),
@@ -212,13 +210,13 @@ fn a_machine_the_presss_road_never_ran_on_is_asked_again_a_minute_on() {
 }
 
 #[test]
-fn a_machine_the_presss_road_may_have_reached_is_asked_again_by_this_daemon_alone() {
+fn a_machine_the_presss_road_may_have_reached_is_asked_again_until_it_says_it_holds_the_stop() {
     let state = scratch("node-later-dropped");
     let (mut here, mut carrier) = pressed_alone(&state, 1);
     let named = naming(&["bare"]);
     here.dropped = Some("machine=bare");
 
-    let gives = look_alone(&mut carrier, &named, &state, 1_000, &mut here);
+    let gives = look(&mut carrier, &named, &state, 1_000, &mut here);
 
     assert_eq!(
         (
@@ -227,36 +225,46 @@ fn a_machine_the_presss_road_may_have_reached_is_asked_again_by_this_daemon_alon
                 .map(|one| one.failed.is_some())
                 .collect::<Vec<_>>(),
             pressed(&state, "bare"),
+            holding(&state),
         ),
-        (vec![true], Some(true)),
+        (vec![true], Some(true), vec!["mac".to_owned()]),
         "a run whose link dropped once it began may have landed, so the press's \
-         record holds the machine as asked, and its resume is owed there"
+         record holds the machine as asked, and its resume is owed there, and \
+         names only the Mac as holding the stop, no answer of this one's having \
+         said so"
     );
     here.dropped = None;
     let minute = 1_000 + AGAIN_MS;
 
-    let restarted = look_alone(&mut Carrier::default(), &named, &state, minute, &mut here);
+    let soon = look(&mut carrier, &named, &state, minute - 1, &mut here);
 
     assert_eq!(
-        (restarted, runs_on(&here, "bare")),
+        (soon, runs_on(&here, "bare")),
         (vec![], 1),
-        "a daemon started since leaves it to the press, as any machine it asked"
+        "the daemon that asked it asks nothing more within the minute"
     );
 
-    let gives = look_alone(&mut carrier, &named, &state, minute, &mut here);
+    let restarted = look(&mut Carrier::default(), &named, &state, minute, &mut here);
 
     assert_eq!(
-        (gives, runs_on(&here, "bare")),
-        (vec![gave(ALL, "bare", Gift::Stop)], 2),
-        "the daemon that asked it asks again a minute on, though the press holds it"
+        (restarted, runs_on(&here, "bare"), holding(&state)),
+        (
+            vec![gave(ALL, "bare", Gift::Stop)],
+            2,
+            vec!["mac".to_owned(), "bare".to_owned()]
+        ),
+        "a daemon started since, which knows nothing of that ask, asks it again, \
+         the record being all that says who holds the stop; the machine answers \
+         that it does and is named so"
     );
 
-    let after = look_alone(&mut carrier, &named, &state, minute + AGAIN_MS, &mut here);
+    let after = look(&mut carrier, &named, &state, minute, &mut here);
 
     assert_eq!(
         (after, runs_on(&here, "bare")),
         (vec![], 2),
-        "and no more once it took the stop"
+        "and the daemon that asked first, its minute over, asks no more of a \
+         machine the record names as holding the stop"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -270,7 +278,7 @@ fn a_pause_folder_held_by_another_has_no_machine_asked_later_that_look() {
     lock.lock()
         .expect("held as by a stop or a resume being typed");
 
-    let gives = look_alone(&mut carrier, &named, &state, 1_000, &mut here);
+    let gives = look(&mut carrier, &named, &state, 1_000, &mut here);
 
     assert_eq!(
         (
@@ -285,7 +293,7 @@ fn a_pause_folder_held_by_another_has_no_machine_asked_later_that_look() {
     );
     drop(lock);
 
-    let gives = look_alone(&mut carrier, &named, &state, 2_000, &mut here);
+    let gives = look(&mut carrier, &named, &state, 2_000, &mut here);
 
     assert_eq!(
         (gives, runs_on(&here, "bare")),
@@ -304,7 +312,7 @@ fn a_pause_folder_whose_lock_cant_be_opened_is_told_and_no_machine_asked() {
     fs::remove_file(&lock).expect("the lock the press made");
     symlink(".lock", &lock).expect("a lock that names itself, which nothing opens");
 
-    let gives = look_alone(&mut carrier, &named, &state, 1_000, &mut here);
+    let gives = look(&mut carrier, &named, &state, 1_000, &mut here);
 
     assert_eq!(
         (
@@ -321,8 +329,8 @@ fn a_pause_folder_whose_lock_cant_be_opened_is_told_and_no_machine_asked() {
     );
     fs::remove_file(&lock).expect("the lock that names itself");
 
-    let soon = look_alone(&mut carrier, &named, &state, 2_000, &mut here);
-    let gives = look_alone(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
+    let soon = look(&mut carrier, &named, &state, 2_000, &mut here);
+    let gives = look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
 
     assert_eq!(
         (soon, gives, runs_on(&here, "bare")),
@@ -346,7 +354,7 @@ fn a_stop_on_everything_resumed_is_asked_later_of_no_machine() {
     ended["resumed"] = json!({"at": 2_500, "by": "joel"});
     fs::write(&said, ended.to_string()).expect("the stop alone kept as resumed");
 
-    let gives = look_alone(&mut carrier, &named, &state, 3_000, &mut here);
+    let gives = look(&mut carrier, &named, &state, 3_000, &mut here);
 
     assert_eq!(
         (gives, runs_on(&here, "bare"), pressed(&state, "bare")),
@@ -367,7 +375,7 @@ fn a_stop_on_everything_whose_pause_is_undone_is_asked_later_of_no_machine() {
     let kept = state.join(format!("paused/{ALL}.json"));
     fs::write(&kept, undone.to_string()).expect("a pause kept as undone");
 
-    let gives = look_alone(&mut carrier, &naming(&["bare"]), &state, 1_000, &mut here);
+    let gives = look(&mut carrier, &naming(&["bare"]), &state, 1_000, &mut here);
 
     assert_eq!(
         (gives, keeps_at(&here, "bare"), runs_on(&here, "bare")),
@@ -386,7 +394,7 @@ fn a_machine_that_cant_be_noted_as_asked_is_asked_nothing() {
     let staged = state.join(format!("paused/{ALL}.new"));
     fs::create_dir(&staged).expect("a folder where the record is staged");
 
-    let gives = look_alone(&mut carrier, &named, &state, 1_000, &mut here);
+    let gives = look(&mut carrier, &named, &state, 1_000, &mut here);
 
     assert_eq!(
         (
@@ -403,7 +411,7 @@ fn a_machine_that_cant_be_noted_as_asked_is_asked_nothing() {
     );
     fs::remove_dir(&staged).expect("the record can be staged again");
 
-    let gives = look_alone(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
+    let gives = look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
 
     assert_eq!(
         (gives, runs_on(&here, "bare")),
@@ -423,7 +431,7 @@ fn a_machine_whose_taking_cant_be_noted_is_told_and_asked_again() {
     let staged = state.join(format!("paused/{ALL}.new"));
     here.block = Some(staged.clone());
 
-    let gives = look_alone(&mut carrier, &named, &state, 1_000, &mut here);
+    let gives = look(&mut carrier, &named, &state, 1_000, &mut here);
 
     assert_eq!(
         (
@@ -441,7 +449,7 @@ fn a_machine_whose_taking_cant_be_noted_is_told_and_asked_again() {
     here.block = None;
     fs::remove_dir(&staged).expect("the record can be staged again");
 
-    let gives = look_alone(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
+    let gives = look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
 
     assert_eq!(
         (gives, runs_on(&here, "macbook")),
@@ -461,7 +469,7 @@ fn a_copy_asked_later_is_sent_no_sooner_than_the_presss_latest() {
     // The clock here has stepped back since the press.
     here.clock = Some(100);
 
-    look_alone(
+    look(
         &mut Carrier::default(),
         &naming(&["bare"]),
         &state,
@@ -498,7 +506,7 @@ fn a_machine_listed_in_a_realm_is_asked_later_in_that_realm() {
         ..plan()
     };
 
-    let gives = look_alone(&mut carrier, &realms, &state, 1_000, &mut here);
+    let gives = look(&mut carrier, &realms, &state, 1_000, &mut here);
 
     let runs = asked_with(
         &here,

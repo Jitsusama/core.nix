@@ -23,6 +23,57 @@ function refused(told) {
     return told.find(why => why !== "") ?? "";
 }
 
+// Who hears that an act did nothing, as the launcher `stands`, in its
+// one order, since a walk is asked before what is up (Launcher.qml's
+// hearsNothing; Y2YBTS, 2026-12-10 [1c1cdd1f]): an act asked from
+// outside (`walking`) has its walk told, whatever is up ("walk"), which
+// only the journal hears where its walk answered before it ran (`late`)
+// and nobody where there is no word to tell it ("unworded"), since a
+// walk told nothing reads as done; a launcher `open` or still `opening`
+// stays ("stayed"), but one up that isn't his yet (`linked`: opened
+// from outside, as a link opens it, no key of his taken since) is left
+// as it stands, the word waiting as over his talk line, since a word
+// taking the place of what its foot says of the link is one more
+// thing a link's timing could make him read past (Y2YBTS's ruling,
+// 2026-12-10 [fe2dd214]); over his `talk` line alone the word waits
+// for his next opening ("waits"); shut, the launcher opens to say it
+// ("opened"). Gives who (`by`) and the `word` a walk is told: `why`
+// it did nothing, or `what` it was where no why is said, as words
+// edited so might leave it, so every caller tells a walk the same.
+function heard(stands) {
+    const word = [stands.why, stands.what]
+        .find(said => typeof said === "string" && said !== "") ?? "";
+    return { by: hearer(stands, word !== ""), word };
+}
+
+// Who hears, as heard says it, `worded` where there is a word to tell.
+function hearer(stands, worded) {
+    if (stands.walking) {
+        if (!worded) {
+            return "unworded";
+        }
+        return stands.late ? "late" : "walk";
+    }
+    if (stands.open || stands.opening) {
+        return stands.linked ? "waits" : "stayed";
+    }
+    return stands.talk ? "waits" : "opened";
+}
+
+// Where the word of an act that did nothing is said to him, by who
+// hears it (heard's `by`): "open" as the launcher is or comes open,
+// where it stayed or opens to say it; "next" at the next opening a key
+// of his makes, where it waits, an opening a link makes leaving it
+// kept (Y2YBTS's ruling, 2026-12-10 [0410d3a1]); and "" nowhere, where a walk was told or there was
+// no word, since a program's act is no press of his and his foot stays
+// as it was whether or not he has the launcher up (the same ruling).
+function saidAt(by) {
+    if (by === "stayed" || by === "opened") {
+        return "open";
+    }
+    return by === "waits" ? "next" : "";
+}
+
 // What `launcher do` is answered for an act walked in `names`, from why it
 // was refused (`refused`): done; unavailable where its daemon had no
 // answer to give, `noAnswer` in the launcher's words, so the terminal

@@ -734,12 +734,13 @@ fn status_says_how_hard_each_disk_is_written_and_how_worn() {
 fn status_says_what_holds_the_most_in_words() {
     let machine = Machine::new();
     let at = wall() - 5.0;
+    let measured = at - 3.0 * 3600.0;
     let holder = |says: &str| format!(r#"{{ "bytes": 1, "says": "{says}" }}"#);
     write_file(
         &machine.env.status,
         &format!(
             r#"{{ "version": 2, "heartbeat": {at}, "filesystems": [],
-                 "holders_at": {at}, "holders": [ {}, {}, {}, {} ] }}"#,
+                 "holders_at": {measured}, "holders": [ {}, {}, {}, {} ] }}"#,
             holder("The worktree a holds 40.0 GiB; a build is using it (process 7)."),
             holder("~/b holds 20.0 GiB, of which 2.0 GiB can be cleared now."),
             holder("~/c holds 10.0 GiB."),
@@ -749,7 +750,7 @@ fn status_says_what_holds_the_most_in_words() {
     let (code, out, _) = machine.run("status");
     assert_eq!(code, 0);
     let said = [
-        "  HOLDS THE MOST",
+        "  HOLDS THE MOST  measured 3 h ago",
         "  The worktree a holds 40.0 GiB; a build is using it (process 7).",
         "  ~/b holds 20.0 GiB, of which 2.0 GiB can be cleared now.",
         "  ~/c holds 10.0 GiB.",
@@ -757,6 +758,86 @@ fn status_says_what_holds_the_most_in_words() {
     .join("\n");
     assert!(out.contains(&said), "{out}");
     assert!(!out.contains("~/d"), "three at most: {out}");
+}
+
+// The measure keeps to the night, so by day each holder says a size up
+// to a day old, and on a machine asleep through every night one older
+// still, or none: only the guard's log said so. It warns by how long a
+// measure has been owed, as the log does, never by the measure's age:
+// disks healthy for a week owe none.
+#[test]
+fn status_says_how_old_the_measure_of_what_holds_the_most_is_and_warns_once_one_is_long_owed() {
+    const DAY: f64 = 86_400.0;
+    let machine = Machine::new();
+    let at = wall() - 5.0;
+    let says = |holders: &str| {
+        let status = format!(
+            r#"{{ "version": 2, "heartbeat": {at},
+                 "filesystems": [ {{ "band": "healthy", "free": 1, "total": 2 }} ],
+                 {holders} }}"#
+        );
+        write_file(&machine.env.status, &status);
+        let (code, out, _) = machine.run("status");
+        assert_eq!(code, 0, "status failed: {out}");
+        out.lines()
+            .find(|line| line.contains("HOLDS THE MOST"))
+            .map(str::to_owned)
+    };
+    let held = r#"[ { "bytes": 1, "says": "~/a holds 1.0 GiB." } ]"#;
+    // A measure made `old` seconds ago, and one owed for `owed`.
+    let said = |old: f64, owed: Option<f64>| {
+        let (measured, since) = (at - old, owed.map(|owed| at - owed));
+        let since = since.map_or_else(|| "null".to_owned(), |since| since.to_string());
+        says(&format!(
+            r#""holders_at": {measured}, "holders_owed_since": {since}, "holders": {held}"#
+        ))
+    };
+    let plain = |said: &str| Some(format!("  HOLDS THE MOST  {said}"));
+    assert_eq!(
+        said(3.0 * DAY, Some(3.0 * DAY)),
+        plain("measured 3 d ago: one owed for 3 d hasn't ended whole"),
+        "a measure three days old, and one owed since"
+    );
+    assert_eq!(
+        said(7.0 * DAY, None),
+        plain("measured 7 d ago"),
+        "disks healthy for a week owe no measure, so an old one is no warning"
+    );
+    assert_eq!(
+        said(1.5 * DAY, Some(DAY)),
+        plain("measured 1 d 12 h ago"),
+        "a measure owed for a day, as after one night slept through"
+    );
+    // The command reads the wall itself, so the edge is held to the
+    // hour, not the second: a slow run is no failure.
+    assert_eq!(
+        said(3.0 * DAY, Some(2.0 * DAY - 3600.0)),
+        plain("measured 3 d ago"),
+        "a measure owed an hour short of two days"
+    );
+    assert_eq!(
+        said(3.0 * DAY, Some(2.0 * DAY)),
+        plain("measured 3 d ago: one owed for 2 d hasn't ended whole"),
+        "a measure owed two days, from when the guard's log warns too"
+    );
+    let since = at - 3600.0;
+    assert_eq!(
+        says(&format!(
+            r#""holders_at": null, "holders_owed_since": {since}, "holders": []"#
+        )),
+        plain("not measured yet"),
+        "a guard that owes a measure, as one of a healthy disk past its budget, and has made none"
+    );
+    assert_eq!(
+        says(r#""holders_at": null, "holders_owed_since": null, "holders": []"#),
+        None,
+        "a guard that owes no measure has made none, and says nothing of it"
+    );
+    assert_eq!(
+        says(r#""holders": []"#),
+        None,
+        "a guard that tells no holders"
+    );
 }
 
 // Why a cleanup command isn't run was said once in the guard's log, at
@@ -1040,6 +1121,17 @@ fn the_journal_says_which_walk_read_how_much_and_for_how_long() {
     assert!(
         out.contains(&format!("in {span}, 1183 spared")),
         "a walk that spared any should say how many: {out}"
+    );
+    let short = walk.replace(r#""read""#, r#""spared":1183,"short":2,"read""#);
+    fs::write(
+        machine.env.state.join("journal.jsonl"),
+        format!("{short}\n"),
+    )
+    .unwrap();
+    let (_, out, _) = machine.run("journal");
+    assert!(
+        out.contains(&format!("in {span}, 1183 spared, 2 not sized whole")),
+        "a walk a fault left places short in should say how many: {out}"
     );
     let cut = walk.replace(r#""read""#, r#""cut_short":true,"read""#);
     fs::write(machine.env.state.join("journal.jsonl"), format!("{cut}\n")).unwrap();

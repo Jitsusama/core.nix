@@ -11,6 +11,7 @@ use crate::resume;
 
 mod carried;
 mod closed;
+mod far;
 mod marks;
 mod unpaused;
 
@@ -423,19 +424,6 @@ fn a_resume_of_a_stop_another_machine_gave_says_the_starts_it_doesnt_let_go() {
 }
 
 #[test]
-fn what_a_look_left_with_no_machine_among_it_is_said_tried_each_minute() {
-    let ids = ["stop-all-1".to_owned()];
-    let left = ["work-1.scope frozen".to_owned()];
-    assert_eq!(
-        line(&typed(&ids, &[], &left)),
-        "resumed stop-all-1; still work-1.scope frozen, tried again each minute; other \
-         agents carry on within a minute\n",
-        "what is left here is tried each minute, so how a machine out of reach waits \
-         is said only where a machine is left"
-    );
-}
-
-#[test]
 fn a_typed_resumes_line_makes_plain_what_a_stop_names() {
     let ids = ["stop\u{1b}]52;c;eA==\u{7}-1\r\u{1b}[2K".to_owned()];
     let left = ["mac\nagents carry on\u{202e} not yet resumed".to_owned()];
@@ -588,6 +576,11 @@ fn a_stop_not_yet_undone_that_went_unread_holds_back_what_is_left_which_is_said(
     let ids = ["stop-all-9".to_owned()];
     let stuck = [took("here", &["couldn't thaw work-1.scope: refused"])];
     let left = ["work-1.scope frozen".to_owned()];
+    let far = ["room not yet resumed".to_owned()];
+    let held = line(&Typed {
+        beside: &waits,
+        ..typed(&ids, &[], &far)
+    });
     let said = [
         line(&Typed {
             beside: &waits,
@@ -607,6 +600,11 @@ fn a_stop_not_yet_undone_that_went_unread_holds_back_what_is_left_which_is_said(
     let may = format!(
         "; a stop that couldn't be read here may stand still ({unread}), so agents may \
          stay stopped\n"
+    );
+    assert_eq!(
+        held,
+        format!("resumed stop-all-9; still room not yet resumed, {back}{may}"),
+        "nor is a machine left said tried as one out of reach is, while none is tried"
     );
     assert_eq!(
         said,

@@ -200,7 +200,9 @@ pub fn restoring(restore: Option<&Value>) -> Value {
 /// the sessions running or parked here now. One the file offers is offered
 /// once, not again for its window closing. What Joel forgot is the file's
 /// entry alone: one whose window shut is offered though he forgot the
-/// file's of it, and no window shutting brings the file's back.
+/// file's of it, and no window shutting brings the file's back. One the
+/// node holds here in no window (unjoined.rs's entry, which says its
+/// hold) is the session itself, so no other on its quest replaced it.
 pub fn offered(restore: Option<&Value>, boot: &str, kept: &Kept, here: &[Here]) -> Vec<Value> {
     let from = restore.and_then(|said| said["boot"].as_str()).unwrap_or("");
     let last_boot = !boot.is_empty() && !from.is_empty() && from != boot && from != kept.put_off;
@@ -227,7 +229,8 @@ pub fn offered(restore: Option<&Value>, boot: &str, kept: &Kept, here: &[Here]) 
             Some(Way::Boot) => {
                 let quest = one["quest"].as_str().unwrap_or("");
                 // No empty quest is among those replaced.
-                if last_boot && !back.contains(id) && !replaced.contains(quest) {
+                let stands = one[crate::unjoined::HELD].is_string() || !replaced.contains(quest);
+                if last_boot && !back.contains(id) && stands {
                     taken.insert(id);
                     of_the_boot.push((one, json!({"way": "boot", "boot": from})));
                 }

@@ -7,6 +7,9 @@
   page's words came from; and the rule the launcher asks of a word said while it is shut
   has it wait as a tell does and lapse a quarter hour after it was said, one about the
   same taking its place and one about another waiting beside it, has the foot take one
-  said open or opening, and has one said shut while a walk from outside runs an act wait
-  for no opening
+  said open or opening, and has one said or told shut while a walk from outside runs an act
+  wait for no opening, nor one such an act told on an open launcher be kept as said outright,
+  so shut on, it waits for none; and what waited for an opening of his own joins what waits
+  for any where its time puts it, the later told of two about the same staying whichever
+  held it, to lapse as any does
 ''

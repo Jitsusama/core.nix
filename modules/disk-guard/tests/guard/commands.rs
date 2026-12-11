@@ -1,4 +1,5 @@
-use disk_guard::commands::{Job, Ran, fed, run, stoppable};
+use crate::waiting::SetOnLeaving;
+use disk_guard::commands::{Job, Ran, fed, run, stoppable, streamed};
 use std::ffi::OsString;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -52,8 +53,15 @@ fn a_thread_put_at_idle_priority_says_it_is_and_no_other_does_for_it() {
     });
     let (before, after) = lowered.join().unwrap();
     assert!(after, "idle once it was put there");
-    // As the case's own thread is, whatever the build runs it at.
-    assert_eq!(before, at_idle(), "and a thread beside it is as it was");
+    // Read apart from what is asked: a thread is idle by its policy.
+    let idle_here =
+        guards_policy() & !(libc::SCHED_RESET_ON_FORK as u32) == libc::SCHED_IDLE as u32;
+    assert_eq!(
+        at_idle(),
+        idle_here,
+        "a thread beside it is as its policy says"
+    );
+    assert_eq!(before, idle_here, "as the one lowered was before");
 }
 
 #[test]
@@ -74,24 +82,43 @@ fn finished(ran: Ran) -> disk_guard::commands::Output {
 
 /// Runs `job` until `stop` is asked after `after`, with `grace` to end.
 fn stopped_after(job: &Job, after: Duration, grace: Duration) -> (Ran, Duration) {
-    stopped_when(job, || std::thread::sleep(after), grace)
+    stopped_when(job, |_| std::thread::sleep(after), grace)
 }
 
 /// Runs `job` and asks it to stop once `ready` returns, as
 /// `stopped_after` does after a while, and how long it took from then.
-fn stopped_when(job: &Job, ready: impl FnOnce() + Send, grace: Duration) -> (Ran, Duration) {
+/// `ready` is handed whether the job is over, so one that waits on the
+/// job needn't wait on once it has ended by itself.
+fn stopped_when(
+    job: &Job,
+    ready: impl FnOnce(&AtomicBool) + Send,
+    grace: Duration,
+) -> (Ran, Duration) {
     let stop = AtomicBool::new(false);
+    let over = AtomicBool::new(false);
     let asked = std::sync::OnceLock::new();
     std::thread::scope(|scope| {
         scope.spawn(|| {
-            ready();
+            // Each side says it is done however it leaves, so neither
+            // waits out one that failed.
+            let _stop = SetOnLeaving(&stop);
+            ready(&over);
             asked.get_or_init(Instant::now);
-            stop.store(true, Ordering::Relaxed);
         });
-        let ran = stoppable(job, &stop, grace).unwrap();
+        let _over = SetOnLeaving(&over);
+        let ran = stoppable(job, &stop, grace);
         let took = asked.get().map_or(Duration::ZERO, Instant::elapsed);
-        (ran, took)
+        (ran.unwrap(), took)
     })
+}
+
+#[test]
+fn a_command_that_ends_by_itself_frees_the_one_waiting_to_stop_it() {
+    let waits = |over: &AtomicBool| {
+        crate::waiting::until("the job to be over", || over.load(Ordering::Relaxed));
+    };
+    let (ran, _) = stopped_when(&job(&["true"]), waits, Duration::from_secs(1));
+    assert_eq!(finished(ran).status, Some(0), "it ended unasked");
 }
 
 #[test]
@@ -102,22 +129,32 @@ fn a_stopped_command_is_asked_to_end_and_given_its_grace() {
     // Stopped once its trap is set, since a loaded builder once asked it
     // before the shell had read that far, and the shell ended unheard.
     let script = format!(
-        "trap 'sleep 0.3; echo ended > {}; exit 0' TERM; : > {}; sleep 30 & wait",
+        "trap 'sleep 0.3; echo ended > {}; exit 0' TERM; : > {}; sleep 600 & wait",
         said.display(),
         trapped.display()
     );
+    // No time of the job's own ends it: the shell has as long as a
+    // busy builder takes to set its trap, where ten seconds once
+    // killed it first, and the stop is what ends it.
+    let mut job = job(&["sh", "-c", &script]);
+    job.timeout = Duration::from_hours(1);
+    // A grace no builder's pace reaches, so what the trap wrote says
+    // the shell was let end, and half of it unused says the guard
+    // came back as the shell ended and didn't wait the grace out.
+    let grace = Duration::from_mins(10);
     let (ran, took) = stopped_when(
-        &job(&["sh", "-c", &script]),
-        || {
-            let began = test_pace::Timed::start();
-            while !trapped.exists() && began.within(Duration::from_secs(10)) {
-                std::thread::sleep(Duration::from_millis(10));
-            }
+        &job,
+        |over| {
+            // Or the shell to have ended with none set, which the
+            // asserts below then say.
+            crate::waiting::until("the shell to have set its trap", || {
+                trapped.exists() || over.load(Ordering::Relaxed)
+            });
         },
-        Duration::from_secs(5),
+        grace,
     );
     assert!(matches!(ran, Ran::Stopped), "{ran:?}");
-    assert!(took < Duration::from_secs(3), "{took:?}");
+    assert!(took < grace / 2, "it waited its grace out: {took:?}");
     assert_eq!(std::fs::read_to_string(&said).unwrap(), "ended\n");
 }
 
@@ -177,6 +214,92 @@ fn output_past_the_limit_is_cut_and_the_rest_drained() {
     assert_eq!(output.status, Some(0));
     assert_eq!(output.stdout.len(), 1000);
     assert!(output.truncated, "cut at its limit, not said to be");
+}
+
+#[test]
+fn output_handed_on_as_it_comes_is_all_of_it_in_order_whatever_the_limit() {
+    // Far past the limit and a pipe's own room, so it comes in pieces.
+    let script = "i=0; while [ $i -lt 20000 ]; do echo line $i; i=$((i+1)); done; echo last >&2";
+    let mut job = job(&["sh", "-c", script]);
+    job.limit = 1000;
+    let mut handed: Vec<u8> = Vec::new();
+    let mut pieces = 0;
+    let mut sink = |piece: &[u8]| {
+        pieces += 1;
+        handed.extend_from_slice(piece);
+        Ok(())
+    };
+    let never = AtomicBool::new(false);
+    let output = finished(streamed(&job, &never, Duration::ZERO, &mut sink).unwrap());
+    assert_eq!(output.status, Some(0));
+    assert_eq!(output.stdout, b"", "none of it is kept");
+    assert!(!output.truncated, "and none is said to be cut");
+    assert_eq!(output.stderr, b"last\n", "its error stream is kept as ever");
+    let lines: Vec<String> = (0..20000).map(|line| format!("line {line}\n")).collect();
+    assert_eq!(
+        String::from_utf8(handed).unwrap(),
+        lines.concat(),
+        "in order"
+    );
+    assert!(pieces > 1, "in more than one piece: {pieces}");
+}
+
+#[test]
+fn a_sink_that_fails_ends_the_command_and_its_failure_is_given() {
+    // It would print for a minute; the sink refuses its first piece.
+    let job = job(&["sh", "-c", "echo one; sleep 60; echo two"]);
+    let mut taken = 0;
+    let mut sink = |_: &[u8]| {
+        taken += 1;
+        Err(std::io::Error::other("not what was asked for"))
+    };
+    let began = test_pace::Timed::start();
+    let never = AtomicBool::new(false);
+    let failed = streamed(&job, &never, Duration::ZERO, &mut sink).unwrap_err();
+    assert_eq!(failed.to_string(), "not what was asked for");
+    let bound = Duration::from_secs(5);
+    assert!(
+        began.within(bound),
+        "the command ran on: {}",
+        began.said(bound)
+    );
+    assert_eq!(taken, 1, "nothing more is handed to a sink that failed");
+}
+
+#[test]
+fn a_command_that_writes_faster_than_its_sink_takes_still_ends_at_a_stop_and_its_deadline() {
+    // Its pipe never runs dry, so only a reader that looks up between
+    // pieces sees the stop, or that its time is over.
+    let mut job = job(&[
+        "sh",
+        "-c",
+        "while :; do echo a line a sink is slow to take; done",
+    ]);
+    let stop = AtomicBool::new(false);
+    let mut taken = 0;
+    let mut slow = |_: &[u8]| {
+        taken += 1;
+        stop.store(taken > 3, Ordering::Relaxed);
+        // Slower than a shell fills a pipe, which is the whole case.
+        std::thread::sleep(Duration::from_millis(2));
+        Ok(())
+    };
+    let began = test_pace::Timed::start();
+    let ran = streamed(&job, &stop, Duration::ZERO, &mut slow).unwrap();
+    let bound = Duration::from_secs(10);
+    assert!(matches!(ran, Ran::Stopped), "{ran:?}");
+    assert!(began.within(bound), "ran on: {}", began.said(bound));
+    job.timeout = Duration::from_millis(300);
+    let never = AtomicBool::new(false);
+    let mut slow = |_: &[u8]| {
+        // As slow as above, with no stop to see: only its time ends it.
+        std::thread::sleep(Duration::from_millis(2));
+        Ok(())
+    };
+    let began = test_pace::Timed::start();
+    let ran = streamed(&job, &never, Duration::ZERO, &mut slow).unwrap();
+    assert!(matches!(ran, Ran::TimedOut), "{ran:?}");
+    assert!(began.within(bound), "ran on: {}", began.said(bound));
 }
 
 /// Whether the process at `pid` that started at `began`, in clock ticks

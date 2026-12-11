@@ -36,6 +36,7 @@ import "ForYouKeys.js" as ForYouKeys
 import "Lately.js" as Lately
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
+import "LookCopies.js" as LookCopies
 import "LookWants.js" as LookWants
 import "NowGroups.js" as Groups
 import "Showing.js" as Showing
@@ -158,6 +159,14 @@ Provider {
 
     function source(name) {
         return (provider.launcher?.sources ?? []).find(one => one.settings.name === name) ?? null;
+    }
+
+    // The reader's program, as the reader's own provider is given it and falls back
+    // (ReaderProgram.qml), "" on a machine that has no reader: what reads the markdown
+    // copy of a room's file (openLook).
+    readonly property string readerProgram: {
+        const reads = source("reader");
+        return reads === null ? "" : String(reads.settings.reader ?? "reader");
     }
 
     // The weather here, as its answer says it, kept from one asking to the
@@ -1352,6 +1361,38 @@ Provider {
         if (one.kind === "terminal") {
             if (!goToCell(one))
                 return false;
+        } else if (LookWants.opensCopy(one)) {
+            // A room's file, its words carried by its want (LookWants.js's carried): the
+            // room's path names nothing here, so they're written to a file of this
+            // machine's own and that is opened, once it's whole (lookCopied). One that
+            // couldn't be written opened nothing, so it's answered nothing and stays his
+            // to open: answered as seen, its session was told he read words that never
+            // reached his screen, and the look left his list (#9420's round). He's told
+            // so at once, or the walk that asked is (copyUnwritten).
+            // Written, it's opened by what LookWants.js's copied names for it: the reader
+            // by its own program for markdown, never what the desktop takes the file for.
+            const copy = LookWants.copied(one, readerProgram);
+            const at = `${Quickshell.env("XDG_RUNTIME_DIR")}/${copy.name}`;
+            // One that names its whole file in a quest's folder here has that copied
+            // out and opened instead, off the shell's own thread, and is answered as
+            // that ends (wholeAsked): he asked for it opened, which it is being.
+            if (one.whole && !wholeLeads(one)) {
+                wholeAsked(one, copy, at);
+                return true;
+            }
+            // A picture carries no words to open in its file's place: one whose file
+            // couldn't be opened at his last Open leads to its session, as it did before
+            // a look named its file, and is answered as seen below, so it is never a row
+            // he can't clear.
+            if (one.text === "") {
+                if (!goToCell(one))
+                    return false;
+            } else if (!lookCopied(one, at)) {
+                copyUnwritten(one);
+                return false;
+            } else {
+                Niri.spawn(copy.by.concat([at]));
+            }
         } else {
             Niri.spawn(["xdg-open", one.target]);
         }
@@ -1368,6 +1409,187 @@ Provider {
         if (one.state === "waiting" || one.state === "quiet")
             settleLook(one, "opened", waitingSaid("openedHow", {}));
         return true;
+    }
+
+    // Says that look `one`'s copy couldn't be written, so nothing opened, where he
+    // reads it at once. Left for his next opening, a press that showed nothing said
+    // nothing either, and the word lapsed unread a quarter hour on (ToldShut.js's
+    // LAPSES_MS; #9430's round). Return on its row or its Open runs this with the
+    // launcher still up, which then stays, its foot saying so. An Open that waits
+    // for the launcher to be gone, as a look done with is opened from History
+    // (openServed), runs this with it shut, so it's opened to say so, his first
+    // keys held back. Asked from outside (the launcher's walking) nothing stays or
+    // opens, as no press of his asked it, and the walk is told why, so it answers
+    // refused: told nothing, it answered done for a look that opened nothing. Who
+    // hears is the launcher's one rule, asked before the word is told and the
+    // word told only where he hears it (its toldNothing), as for a look's Go To
+    // that went nowhere (goToCell): told first, a program's walk wrote on a foot
+    // he had up, and his own late Open over a launcher a link had opened took
+    // that foot (Y2YBTS's ruling, 2026-12-10 [0410d3a1]).
+    function copyUnwritten(one) {
+        const why = waitingSaid("copyUnwritten", {});
+        provider.launcher?.toldNothing({ told: [[why, ""]], loose: true, about: one.id }, why);
+    }
+
+    // Where quests' folders lie on this machine, as the harness keeps them and the
+    // node's share brings a room's home: the one folder a look's whole file is read
+    // under, made here and never said by a look (LookCopies.js).
+    readonly property string questsFolder: `${Quickshell.env("XDG_DATA_HOME")
+        || `${Quickshell.env("HOME")}/.local/share`}/pi/agentic-harness.pi/quest-workflow/quests`
+    // What copies a look's whole file out, as the script beside the shell's files
+    // says, where it's linted and run through each door by a case of its own
+    // (a-looks-whole-file-is-copied-through-no-link).
+    readonly property string wholeCopier: String(Qt.resolvedUrl("../look-whole.sh"))
+        .replace(/^file:\/\//, "")
+    // How long a copy may take, in seconds, before `timeout` ends it (124): a folder
+    // whose store has stopped answering, or a pipe traded in for the file, would hold
+    // a copier for good, the press unanswered and unsaid.
+    readonly property int wholePatience: 20
+    // The looks whose whole file is being copied out now, by id: a second Open of one,
+    // as a press that has shown nothing yet invites, rides the first's copy, so no two
+    // copiers write one look's file at once.
+    property var wholeGoing: ({})
+    // The wordless looks whose file couldn't be opened at his last Open, each by id to
+    // the sum it named: its next Open leads to its session (openLook). One naming
+    // another sum since is tried afresh.
+    property var wholeShort: ({})
+    function wholeLeads(one) {
+        return one.text === "" && wholeShort[one.id] === one.whole.sum;
+    }
+    // Runs `command` and tells `then` how it ended, -1 where it couldn't be run at
+    // all, its own words of why journalled. The cases put their own in its place.
+    property var copiesWhole: (command, then) => wholeCopying.createObject(provider,
+        { command: command, then: then })
+    Component {
+        id: wholeCopying
+
+        Process {
+            id: copier
+
+            required property var then
+            property bool began: false
+            property bool told: false
+
+            function tell(code) {
+                if (told)
+                    return;
+                told = true;
+                then(code);
+                destroy();
+            }
+
+            running: true
+            stderr: SplitParser {
+                onRead: line => console.warn("Now: a look's whole file: "
+                    + Presented.typedShown(line, Options.reports))
+            }
+            onStarted: began = true
+            onRunningChanged: {
+                if (!running && !began)
+                    tell(-1);
+            }
+            onExited: code => tell(code)
+        }
+    }
+
+    // Opens the whole file look `one` names (LookCopies.js's whole): a room's long
+    // file, of which its want carries only the start, or its picture, of which it
+    // carries nothing, where the node's share has brought it home under its quest's
+    // folder. The script copies it out through no link and holds its bytes to the sum
+    // the look named, off the shell's own thread, and how it ended says what opens
+    // (wholeEnded). Whether the press was his is read now, as the act runs, never as
+    // the copy ends, when a walk from outside that asked it would have ended and its
+    // opening would be answered as seen by him (answerLook's guard). Such a walk is
+    // told now that the copy is under way, since it ends before the copy does: told
+    // nothing, it answered done for a look that may yet open nothing.
+    function wholeAsked(one, copy, at) {
+        const his = Sprouting.fromJoel(provider.launcher ?? null);
+        if (!his)
+            provider.launcher?.walkRefused?.(waitingSaid("wholeOpening", {}));
+        if (wholeGoing[one.id] === true)
+            return;
+        wholeGoing[one.id] = true;
+        const whole = LookCopies.wholeCopied(one, copy.name, readerProgram);
+        const to = { copy, at, whole, his,
+            dest: `${Quickshell.env("XDG_RUNTIME_DIR")}/${whole.name}` };
+        copiesWhole(["timeout", String(wholePatience), "sh", wholeCopier, questsFolder,
+            one.whole.quest, one.whole.path, one.whole.sum, to.dest], code => {
+            delete wholeGoing[one.id];
+            wholeEnded(one, to, code);
+        });
+    }
+
+    // What follows the copy of look `one`'s whole file ending as `code`: copied, it
+    // opens; else the words its want carried open in its place, as they did before a
+    // look named its whole file, only its start where its room cut it, and the
+    // journal says why the whole didn't, and he's told at his next opening that only
+    // its start opened, where its drawer said the whole would; and with no words, as
+    // a picture has none, nothing opens, which he's told with why, only a file not
+    // found said as not here yet, and its next Open leads to its session (wholeLeads),
+    // so no ending leaves a look he can't clear. Opened either way, one asking nothing
+    // back is answered as seen, where the press was his.
+    function wholeEnded(one, to, code) {
+        const fell = LookCopies.fellTo(code, one.text !== "");
+        if (fell !== "whole")
+            console.warn(`Now: look ${Presented.quoted(one.id)}'s whole file wasn't opened, `
+                + `since ${LookCopies.whySaid(code)}, so `
+                + (fell === "start" ? "the words its want carried open in its place"
+                    : "nothing opened, and its next Open leads to its session"));
+        if (fell === "none")
+            wholeShort[one.id] = one.whole.sum;
+        if (fell === "none" || (fell === "start" && !lookCopied(one, to.at))) {
+            // Told only where the press was his: a walk from outside has ended by now,
+            // and a word told then would open his launcher for a press he never made.
+            const why = waitingSaid(fell === "none" ? LookCopies.shortSaid(code, fell)
+                : "copyUnwritten", {});
+            if (to.his)
+                provider.launcher?.toldNothing({ told: [[why, ""]], loose: true,
+                    about: one.id }, why);
+            return;
+        }
+        Niri.spawn(fell === "whole" ? to.whole.by.concat([to.dest]) : to.copy.by.concat([to.at]));
+        if (fell === "start" && to.his)
+            provider.launcher?.tellOnOpen([[waitingSaid(LookCopies.shortSaid(code, fell), {}),
+                ""]], true, one.id);
+        const seen = to.his ? LookWants.openAnswers(one) : null;
+        if (seen !== null)
+            answerLook(one, { value: seen, label: one.offers[0].label }, true);
+    }
+
+    // Writes the copy of a room's file that carried look `one` opens to `at`, in the
+    // shell's runtime folder, which is his alone. Whether it was written: whole before
+    // it's opened, the shell waiting on it, so what opens it never reads half. Each
+    // copy is written by a FileView of its own. One kept for them all wrote nothing,
+    // and said nothing, where the words were those it last wrote, whatever its path:
+    // a second Open of one look opened nothing, nor did a look carrying the same words
+    // as the last, whose file was never made; and both its words, written or not, come
+    // before setText returns (Quickshell 0.3.2, tried 2026-12-10). One that couldn't
+    // be written is said in the journal with the look it was of and where.
+    function lookCopied(one, at) {
+        const copy = lookCopying.createObject(provider, { path: at });
+        let failed = null;
+        let wrote = false;
+        copy.saved.connect(() => {
+            wrote = true;
+        });
+        copy.saveFailed.connect(error => {
+            failed = FileViewError.toString(error);
+        });
+        copy.setText(one.text);
+        copy.destroy();
+        if (!wrote)
+            console.warn(`Now: the copy of look ${Presented.quoted(one.id)}'s file wasn't `
+                + `written to ${Presented.quoted(at)} (${failed ?? "no word of the write"}),`
+                + " so nothing opened and the look stays unanswered");
+        return wrote;
+    }
+    Component {
+        id: lookCopying
+        FileView {
+            preload: false
+            blockWrites: true
+            printErrors: false
+        }
     }
 
     // Which live session each cell is now, as the agents daemon serves it
@@ -1397,43 +1619,75 @@ Provider {
 
     // Goes to the window of the cell a look leads to, as it stands when
     // pressed, waking it first where it's parked, as a want's Go To does.
-    // Where none is held it says so through the launcher's toldGone, the
-    // same as a Go To from outside, his first keys held back, since a press
-    // runs once the launcher has shut: that its session has ended, has
-    // moved on to another quest where it's still held (Looks.js's movedOn),
-    // or isn't heard yet while no session here was (the launcher's goneSaid).
-    // Over a launcher or a talk line Joel has up by then it says nothing
-    // on screen, as toldGone never opens over what he's typing, and only
-    // the journal says so. The journal names what the look led by, so a
-    // report reads why. One held that can't be gone to, as one on another
-    // machine no holder keeps, opens the launcher to say why the same way
-    // (toldHere). Whether it went: a parked one whose wake is refused later
-    // says why on the foot, and still counts, since the wake was asked; one
-    // refused at once, by a node out of reach, didn't go (Sessions.wakeToGo).
+    // Where none is held it says so in a notice's Go To's own words: that
+    // its session has ended, has moved on to another quest where it's
+    // still held (Looks.js's movedOn), or isn't heard yet while no session
+    // here was (the launcher's goneSaid). Who hears it is the launcher's
+    // one rule for an act that did nothing (its toldGone): a walk is told
+    // why, whatever is up, and nothing is said to him; a launcher up, as
+    // it is when a look raised as a want runs its Open (lookRow's `now`),
+    // stays with it on its foot,
+    // where the Return that ran the act shut it on a press that showed
+    // nothing (Y2YBTS's finding, #9446's round); over a talk line Joel has
+    // up nothing opens over what he's typing and it waits for his next
+    // opening; and shut, as a press run late finds it, the launcher opens
+    // to say it, his first keys held back. The journal names what the
+    // look led by and who heard, so a report reads why. One held that
+    // can't be gone to, as one on another machine no holder keeps, is
+    // heard the same way, its why said by Agents' refusedGoing. Whether it
+    // went: a parked one whose wake is refused later says why on the foot,
+    // and still counts, since the wake was asked; one refused at once, by
+    // a node out of reach, didn't go (Sessions.wakeToGo).
     function goToCell(one) {
+        const launcher = provider.launcher ?? null;
         const cell = lookCell(one);
         if (cell === null) {
             const moved = Looks.movedOn(one, Sessions.running, Sessions.parked);
-            const told = provider.launcher?.toldGone(moved) === true;
+            const heard = heardGone(moved);
             console.warn(`Now: no session held for look ${JSON.stringify(one.id)} to go to:`
                 + ` cell ${JSON.stringify(one.cell ?? null)}`
                 + ` (led by ${JSON.stringify(Looks.cellNamed(one))}),`
                 + ` quest ${JSON.stringify(one.quest ?? null)},`
                 + ` session ${JSON.stringify(one.session ?? null)}, the daemon says`
                 + ` ${JSON.stringify(Looks.cellGoes(one, cellsDaemon.held))},`
-                + ` ${moved ? "moved on" : "gone"}, ${told ? "told" : "not told, in use"}`);
+                + ` ${moved ? "moved on" : "gone"}, heard by: ${heard}`);
             return false;
         }
+        const up = launcher?.open === true || launcher?.opening === true;
+        const toldBefore = launcher?.walkTold?.length ?? 0;
         if (!Sessions.wakeToGo(Sessions.parkedAs(cell.address), cell)) {
-            // Agents' refusedGoing has opened the launcher to say why already; this
-            // opens it for a refusal said no other way.
-            const told = provider.launcher?.toldHere() === true;
+            // Agents' refusedGoing says why: to the walk that asked, which is
+            // no press of his, so nothing opens over what he types in; else on the
+            // foot, or kept for his next opening, and may have opened the launcher
+            // to say it, so the journal says whether it was up before the asking.
+            // It tells a walk nothing where it holds its word back, as for a wake
+            // refused at once, and a walk told nothing answers done: so one told
+            // no why as the going was asked is told Now's own. Only a walk still
+            // waiting on its act is refused so: one that answered before the act
+            // ran (the launcher's walkedLate), as for a look's Go To and a filed
+            // look's Open, has read done, and the journal alone hears.
+            const told = launcher?.walking === true
+                && (launcher.walkTold ?? []).slice(toldBefore).some(why => why !== "");
+            const toldTo = launcher?.walkedLate === true
+                ? "the journal alone, its walk answered already" : "its walk";
+            const heard = told ? `${toldTo}, as Agents told it`
+                : launcher?.heardNothing("", waitingSaid("notGoneTo", {}))
+                    ?? "nobody, with no launcher";
             console.warn(`Now: look ${JSON.stringify(one.id)}'s session`
-                + ` ${JSON.stringify(cell.address ?? null)} couldn't be gone to,`
-                + ` ${told ? "told here" : "told already, or the launcher in use"}`);
+                + ` ${JSON.stringify(cell.address ?? null)} couldn't be gone to, the`
+                + ` launcher ${up ? "up" : "not up"} as it was asked, heard by: ${heard}`);
             return false;
         }
         return true;
+    }
+    // Says a look's session is gone, `moved` on or not, and gives who heard
+    // it, for the journal: the launcher's own telling of a session gone
+    // (its toldGone), which asks who hears before it tells, so a walk's
+    // word goes to its walk alone and his own waits where the launcher up
+    // isn't his. Told first, as it was here, a walked look's word was
+    // written on a foot he had up (Y2YBTS's ruling, 2026-12-10 [0410d3a1]).
+    function heardGone(moved) {
+        return provider.launcher?.toldGone(moved) ?? "nobody, with no launcher";
     }
 
     // What a look's row does with the cell behind it (Joel, 2026-11-16:
@@ -1959,8 +2213,15 @@ Provider {
             fact("since", one.since === null ? "" : say.clock(one.since)),
             fact("resolved", waits ? "" : ForYou.historySide(one, say)),
             // What it points at, short; its whole address with its id in
-            // the nerdy bits, where y copies it (Y2YBTS, 2026-11-12).
-            fact("target", ForYou.pointsAt(one.kind, target, say))
+            // the nerdy bits, where y copies it (Y2YBTS, 2026-11-12). A
+            // room's file carried by its want points at nothing here, so
+            // it says what its Open opens: a copy, or only its start.
+            // One naming its whole file here says that opens, and one carrying words
+            // shows how they begin, so what it is reads before it's opened.
+            fact("target", LookWants.opensSaid(one) === ""
+                ? ForYou.pointsAt(one.kind, target, say)
+                : waitingSaid(LookCopies.opensSaid(one) || LookWants.opensSaid(one), {})),
+            fact("begins", LookWants.opensCopy(one) ? LookCopies.firstLines(one.text) : "")
         ]).filter(each => each.value !== "");
         return Object.assign(lookFrom(one, say), {
             title: one.title,
@@ -2083,6 +2344,8 @@ Provider {
             now: wanted,
             run: () => provider.openLook(one)
         // One raised as a want has no file to clear: it goes as its session lowers it.
+        // One of those that asks ends with Put It Off, as what its session asks does: its
+        // want rings still, and a row in what needs him is one he can take out (wantPutOff).
         })], provider.cellActs(one), waits && one.want === undefined ? [thing(Object.assign({
             key: `verb:on:look:clear:${one.id}`,
             verb: Words.verb("verb:on:look:clear"),
@@ -2091,7 +2354,9 @@ Provider {
             hue: "action",
             stays: true,
             run: () => provider.settleLook(one, "cleared", waitingSaid("clearedHow", {}))
-        }, Words.ending("verb:on:look:clear")))] : []);
+        }, Words.ending("verb:on:look:clear")))] : [],
+            waits && one.want !== undefined && one.asks ? [putOffWant(one.want.address,
+                `on:look:${one.id}`, Sessions.wantKnown(one.want.address))] : []);
         return member(Object.assign({
             thing: true,
             key: `on:look:${one.id}`,
@@ -3645,6 +3910,7 @@ Provider {
     // in the hue of what it holds rather than muted (Joel, 2026-11-18
     // 10:18: "they are all loose amongst other things properly categorized").
     function kindRow(kind, rows) {
+        kindHolds[kind] = rows;
         if (rows.length === 0)
             return foldLeft(kind);
         return [keptAlike(kindsKept, kind, rows, () => madeKindRow(kind, rows))];
@@ -3677,9 +3943,23 @@ Provider {
         }
     }
     readonly property var kindsKept: keeper()
+    // What each kind's row holds as For You was last listed, by kind, read
+    // by the row as it's stepped into rather than kept by it as it was
+    // made: the launcher keeps the row it holds while what For You's rows
+    // say reads the same (changedTo), so two looks leaving as two others
+    // came, To Read's count standing at 2, left it holding a row that
+    // listed the two that were gone and neither that came (Y2YBTS's run
+    // on niri, 2026-12-10). Written as For You is listed (waitingRows)
+    // and never as its filter is, which lists Agents whole, with what he
+    // took out, and reads that from the row as made (`made`). Its side
+    // and its mark's hue stay as it was made: another count is another
+    // row to the launcher, and the hue is left. A plain object never
+    // reassigned, as a keeper is, so writing into it notifies nothing.
+    readonly property var kindHolds: ({})
 
     function madeKindRow(kind, rows) {
         const id = `for-you:kind:${kind}`;
+        const held = () => provider.kindHolds[kind] ?? rows;
         // Agents holds each cell's heading over its rows, which says
         // whose they are but is none of them to count or weigh.
         const things = rows.filter(one => one.heading !== true);
@@ -3696,7 +3976,8 @@ Provider {
             thing: true,
             drawer: () => ({
                 title: Words.name(id),
-                facts: [provider.fact("heaviest", things[0]?.name ?? "")]
+                facts: [provider.fact("heaviest",
+                    held().find(one => one.heading !== true)?.name ?? "")]
             }),
             // What d reads of it (Launcher's actionsOf): Clear It alone, so
             // d takes the row out and never reaches into what it holds,
@@ -3709,8 +3990,9 @@ Provider {
                 provider.heldIn(provider.bandsWhole(Date.now()), null)[key] ?? [],
                 provider.keysClock()),
                 kind === "agent" ? provider.keysRestart : undefined)],
-            verbs: () => rows,
-            targets: () => rows,
+            verbs: held,
+            targets: held,
+            made: () => rows,
             run: () => provider.launcher?.enter(row)
         });
         return row;
@@ -3746,6 +4028,7 @@ Provider {
         // What needs him now, Agents among it with each cell's rows
         // inside, so the agents' rows are made as part of it (cellRows).
         const made = cellRows(bands.all, now);
+        kindHolds.agent = made.find(row => row.key === "on:waitingOnYou:kind:agent")?.made() ?? [];
         // Agents stepped into is offered still once its last row has gone
         // (foldLeft), standing last among what needs him.
         const cells = made.some(row => row.key === "on:waitingOnYou:kind:agent") ? made
@@ -3811,7 +4094,7 @@ Provider {
         // Whole, so what a row he took out holds is still found here.
         const bands = bandsWhole(now);
         const opened = row => row.key !== "on:waitingOnYou:kind:agent" ? [row]
-            : Array.from(row.targets()).filter(one => one.heading !== true).map(agentsOwn);
+            : Array.from(row.made()).filter(one => one.heading !== true).map(agentsOwn);
         return latelyRows(now).filter(latelyComingIn).concat(
             cellRows(bands.all, now).reduce((rows, row) => rows.concat(opened(row)), []),
             bandRows(bands.look, now), bandRows(bands.try, now), bandRows(bands.read, now));
@@ -4379,8 +4662,19 @@ Provider {
     readonly property var forYouTold: Hearing.carried(() => provider.forYouMoved())
 
     function forYouMoved() {
+        if (forYouLeads())
+            waitingRows();
         if (heldKeys().length > 0)
             changedTo(all);
+    }
+    // Whether For You is the step the launcher holds as Now's own, as when
+    // he found it by name from home (latelySteps): no row of Now's stands
+    // above it to be asked what it holds (changedTo asks only a row held
+    // below Now's own), so For You is listed again here, which is what
+    // tells each kind's row what it holds now (kindHolds).
+    function forYouLeads() {
+        const steps = launcher && launcher.open ? launcher.held ?? [] : [];
+        return steps.find(step => step.row?.from === provider)?.row?.key === "on:waitingOnYou";
     }
 
     // The words a filter's kinds and sources are said in, for its head.

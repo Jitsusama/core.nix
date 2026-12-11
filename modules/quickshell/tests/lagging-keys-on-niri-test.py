@@ -274,6 +274,25 @@ def test_a_shell_that_doesnt_report_refuses_to_say_every_arrows_move(shell: Shel
     assert answered == "refused", f"a shell with reports off took the ask: {answered}"
 
 
+def test_a_shell_that_doesnt_report_refuses_to_hold_rows_run_once_its_gone(shell: Shell) -> None:
+    """Asked to hold the rows run once the launcher is gone, a shell with reports off refuses.
+
+    The ask is a case's, to lay what happens between a row's asking and its run without
+    judging a time (agents-on-niri-test.py). Taken by a shell that doesn't report, as Joel's,
+    it would keep every row that waits for the launcher to be gone from running until the
+    shell restarted, with no sign. Its journal says it refused.
+    """
+    mark = shell.mark()
+    try:
+        answered = shell.as_account(shell.ipc("holdGone", "true")).strip()
+        assert answered == "refused", f"a shell with reports off took the ask: {answered}"
+    finally:
+        # Let go whatever came of it: taken wrongly, the hold stood for every case after.
+        shell.as_account(shell.ipc("holdGone", "false"))
+    # Waited for, since the shell's log may reach its file a moment after the call answers.
+    logged_until(shell, mark, re.compile(r"(launcher: holdGone refused)"))
+
+
 def test_a_shell_that_doesnt_report_refuses_to_move_a_places_making(shell: Shell) -> None:
     """Asked for another bound on a place still being made, a shell with reports off refuses.
 

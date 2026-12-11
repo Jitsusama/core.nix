@@ -8,7 +8,21 @@
   sees builds none; and a key's act is said shown by the first frame begun after its refresh,
   which another act refreshed while that frame is drawn never holds back, and the helper the
   launcher hands what waits on a frame runs each in turn, one that throws said in a line by
-  its kind and where, never its message, and the rest run still; and an opening says what its
+  its kind and where, never its message, and the rest run still, how many threw given, by
+  which Return over a selection keeps the launcher and counts as opened only the rows that
+  didn't throw, the launcher's source held to that; and what waited on one frame runs in the
+  turn that hears its swap only while that turn has room, the first always, those left given
+  back in order for a later turn, one that throws holding none back, the clock the case's
+  own; what a turn left runs ahead of what the next swap brings, told it was carried, a shut
+  from outside running it once and one that shuts as it runs run once with those its turn
+  left at once after it, each case naming what ran in order; and the launcher's source held
+  to hand a swap's to that rule, ask a turn of the loop's own clock for what's left, take it
+  all as it shuts and end a carried drawer's clock at its swap; and a row asked to run once
+  the launcher is gone waits with the rows asked before it, one asked with the launcher shut
+  joining a closed frame or a moment waited for already and beginning neither again, one
+  asked with it up waiting for a closed frame afresh, the launcher's source held to ask that
+  rule, to leave no held row due once a row is asked and to begin the moment again nowhere but at the frame's swap and at the end of the
+  second a frame is waited for; and an opening says what its
   own work went on slowest first, and weighs the foot's room for Return's verbs again only once
   the words file or the face has changed; and a daemon's changes are timed from the first line
   its draw shows, and said a place a line, with where their time went as a key's is, a refresh
@@ -45,5 +59,13 @@
   drawer's line past 50 ms says its frame's drawing apart, what ran after its making by
   name, what its swap told before it among that, and what its thread did of it, one at 50
   saying its parts alone, its wait keeping no more than 512 spans, and the launcher's source
-  held to take each drawer's wait so
+  held to take each drawer's wait so; and a stall's line says the turns of the shell's loop
+  that held its thread in it, each cut to the stall and said as they ran, eight at most
+  and the rest counted, with what ran in the longest where there were several, the first of
+  two as long, nothing of turns that fell outside it or under half a millisecond in it,
+  what ran in the longest ending no part of the line itself, a stall whose turns the plugin
+  no longer keeps, or keeps in part, said as that, and the launcher's source held to read
+  them and say them for the stall its line names and the one it was usable only after; and
+  in Quickshell itself a turn a handler held is said from the plugin's answer as it runs,
+  and again once the loop has ended and kept it
 ''

@@ -170,6 +170,11 @@ pub fn line(typed: &Typed) -> String {
     let (act, tried) = match (typed.stands, typed.unplanned) {
         (Some(_), _) => ("thawing", String::new()),
         (None, None) if typed.beside.held => ("resuming", undoing::HELD_BACK.to_owned()),
+        // Left with a plan read and nothing undone here, which the
+        // command comes to only where another hand resumes a stop
+        // between its undo and its read of what is left. A machine
+        // among that may be out of reach, and how such a one waits
+        // is true of whatever is left beside it.
         (None, None) if typed.left.iter().any(|one| one.ends_with(super::UNRESUMED)) => {
             ("resuming", undoing::UNTIL_REACHED.to_owned())
         }

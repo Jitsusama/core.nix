@@ -13,9 +13,9 @@
   chord to the next while one is left that could be opened, as the node says each, and the
   mode and no cell once he takes the keys, opens the next cell that needs him by Alt+n as
   a terminal sends it from inside a
-  cell, with the keys left the window's and nothing typed into either, keeps Escape the
-  cell's and
-  stops the typing by Shift+Escape, stands a block of its own on the cell's screen in
+  cell, with the keys left the window's and nothing typed into either, sends the cell
+  Escape at Shift+Escape and
+  stops the typing by Escape, stands a block of its own on the cell's screen in
   Normal, where the cell's cursor is until a key moves it and on a line the screen holds
   whichever screen the cell shows, moves it over the screen and what scrolled off by Vim's
   keys and a count, closes by :q

@@ -73,18 +73,43 @@ fn share(part: u64, whole: u64) -> String {
     format!("{:.1}%", float(part) / float(whole) * 100.0)
 }
 
+/// Since when the account's guard owes a measure of what holds the
+/// disks, in wall seconds, as its memory keeps it, in one read of that
+/// file. It's `answer`'s own figure, and for seeing that it moved, as
+/// `used_at_a_glance` is for a disk: the guard saves its memory every
+/// five minutes whatever changed in it, so the file moving says
+/// nothing, and it is none of `kept_files`.
+///
+/// The one figure is taken and nothing else is read as the guard's
+/// own type: the command and the guard are different builds for the
+/// length of a switch, and a field this build can't read would say a
+/// guard that owes a measure owes none.
+#[must_use]
+pub fn owed_at_a_glance(env: &Env) -> Option<f64> {
+    // A memory that isn't there or won't read is a guard that owes
+    // nothing it can say, as one that never ran is.
+    let memory = std::fs::read(env.state.join(crate::state::MEMORY)).ok()?;
+    let memory: Value = serde_json::from_slice(&memory).ok()?;
+    memory["holders_owed"]["since"].as_f64()
+}
+
 /// Each day's most swap, as the answer's `swap_peaks` holds them.
 fn peaks_said(peaks: &Peaks) -> Vec<Value> {
     peaks
         .iter()
         .map(|(day, peak)| {
-            json!({"day": day, "used_bytes": peak.used, "on_disk_bytes": peak.on_disk})
+            json!({
+                "day": day, "used_bytes": peak.used, "on_disk_bytes": peak.on_disk,
+                "programs_bytes": peak.programs,
+            })
         })
         .collect()
 }
 
 /// The most swap in use and the most written to the disk over the days
-/// kept, each with its day, or nothing where no day is kept.
+/// kept, each with its day, or nothing where no day is kept; and the most
+/// of programs' memory, which a hibernation must hold, where a day kept
+/// says, with how many do where not every day does.
 fn peaks_in_words(peaks: &Peaks) -> Option<String> {
     let (used_on, used) = peaks.iter().max_by_key(|(_, peak)| peak.used)?;
     let (disk_on, disk) = peaks.iter().max_by_key(|(_, peak)| peak.on_disk)?;
@@ -92,12 +117,59 @@ fn peaks_in_words(peaks: &Peaks) -> Option<String> {
         1 => "On the one day kept".to_owned(),
         days => format!("Over the {days} days kept"),
     };
+    let said: Vec<_> = peaks
+        .iter()
+        .filter_map(|(day, peak)| Some((peak.programs?, day)))
+        .collect();
+    let held = said.iter().max().map_or_else(String::new, |(most, on)| {
+        // A day kept before it was read says none, and a most over a few
+        // days isn't evidence of all of them.
+        let by = match said.len() {
+            all if all == peaks.len() => String::new(),
+            1 => ", by the one of those days that holds it".to_owned(),
+            some => format!(", by the {some} of those days that hold it"),
+        };
+        format!(
+            " Programs' memory at one moment, in memory and swapped, was at its most {} \
+             ({on}){by}. A hibernation has the swap file hold that, and its image's other \
+             pages beside: up to two fifths of the machine's memory, more only where the \
+             kernel can't free it.",
+            size(*most)
+        )
+    });
     Some(format!(
         "{over}, the most swap in use was {} ({used_on}) and the most written to the \
-         disk was {} ({disk_on}).",
+         disk was {} ({disk_on}).{held}",
         size(used.used),
         size(disk.on_disk),
     ))
+}
+
+/// What a count of the disk `path` is on, asked by hand, says of the
+/// `error` it ended with. A disk of another kind, and a count already
+/// under way, are told by what the count says and not by the kind of
+/// error, which a call beneath a real count gives too, as where the
+/// kernel doesn't offer it or a file's lease refuses its open: that one
+/// is a count that failed, as the guard's own by night says it.
+#[must_use]
+pub fn uncounted(error: &std::io::Error, path: &Path) -> Failure {
+    use crate::counting::said::Answer;
+    match crate::counting::said::answer(error) {
+        Some(Answer::AnotherKind) => return Failure::new(Exit::Unavailable, error.to_string()),
+        Some(Answer::UnderWay) => return Failure::new(Exit::TryAgain, error.to_string()),
+        Some(Answer::NoRoot) | None => {}
+    }
+    match error.kind() {
+        std::io::ErrorKind::ResourceBusy => Failure::new(
+            Exit::TryAgain,
+            "this disk can't be counted until it's left still",
+        )
+        .because(error.to_string()),
+        std::io::ErrorKind::NotFound => {
+            Failure::new(Exit::NotFound, format!("{} isn't there", path.display()))
+        }
+        _ => Failure::new(Exit::Failed, "the disk couldn't be counted").because(error.to_string()),
+    }
 }
 
 /// Counts the classes of the disk `path` is on, as the machine's guard
@@ -127,21 +199,7 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
     let counted = real.and_then(|path| {
         crate::counting::disk(&path, classes, &swaps, &env.system_state, &|| false)
     });
-    let counted = counted.map_err(|error| match error.kind() {
-        std::io::ErrorKind::WouldBlock => {
-            Failure::new(Exit::TryAgain, "a count of this disk is already under way")
-        }
-        std::io::ErrorKind::ResourceBusy => Failure::new(
-            Exit::TryAgain,
-            "this disk can't be counted until it's left still",
-        )
-        .because(error.to_string()),
-        std::io::ErrorKind::NotFound => {
-            Failure::new(Exit::NotFound, format!("{} isn't there", path.display()))
-        }
-        std::io::ErrorKind::Unsupported => Failure::new(Exit::Unavailable, error.to_string()),
-        _ => Failure::new(Exit::Failed, "the disk couldn't be counted").because(error.to_string()),
-    })?;
+    let counted = counted.map_err(|error| uncounted(&error, path))?;
     match counted {
         Some(counted) => crate::accounting::keep(&env.system_state, counted).map_err(failed),
         None => Ok(()),
@@ -229,6 +287,115 @@ fn swapping(account: &Account) -> Vec<String> {
     account.swap.iter().map(said).collect()
 }
 
+/// A disk's account with what the guards kept beside it, read once for
+/// the words and the JSON alike.
+struct Read {
+    account: Account,
+    /// What the account's guard kept of swap's most each day, if it runs.
+    peaks: Peaks,
+    /// What the machine's guard kept of its disks' writes each day: the
+    /// machine's, whichever disk was asked about.
+    written: crate::written::Written,
+    /// What the machine's guard kept of what keeps the store, if it
+    /// read it.
+    store: Option<crate::store_kept::Kept>,
+    /// When the account's guard began its last measure of what holds
+    /// the disks that ended whole, if one has: how old the sizes its
+    /// status says are.
+    measured: Option<f64>,
+    /// Since when the account's guard owes a measure of what holds the
+    /// disks, if it does: a disk below healthy, or past its budget,
+    /// since the last that ended whole.
+    owed: Option<f64>,
+}
+
+impl Read {
+    /// The disk `path` is on as it is now, and what the guards kept.
+    fn of(env: &Env, path: &Path) -> std::io::Result<Read> {
+        let swaps = env.processes.join("swaps");
+        Ok(Read {
+            account: Account::read(path, &swaps, &env.system_state)?,
+            peaks: crate::swap::load(&env.state),
+            written: crate::written::load(&env.system_state),
+            store: crate::store_kept::load(&env.system_state),
+            // A ledger that isn't there or won't read is a guard that
+            // measured nothing, as the guard itself takes it.
+            measured: crate::ledger::load(&env.state).last().map(|last| last.at),
+            owed: owed_at_a_glance(env),
+        })
+    }
+
+    /// It as `disk-guard.account/2`.
+    fn json(&self, env: &Env) -> Value {
+        let mut answer = self.account.json();
+        answer["swap_peaks"] = peaks_said(&self.peaks).into();
+        answer["written"] = super::written::json(&self.written).into();
+        // None kept is said as null, as one that won't be said is.
+        answer["store"] = serde_json::to_value(&self.store).unwrap_or_default();
+        answer["holders_measured_at"] = self.measured.into();
+        answer["holders_owed_since"] = self.owed.into();
+        super::budgets::json(env, &self.account, &mut answer);
+        answer
+    }
+}
+
+/// The account of the disk `path` is on as `disk-guard.account/2`, what
+/// `account --json` answers: read for whoever holds it ready, as the
+/// disk-account daemon does (../../../disk-account), so the two never
+/// say a disk differently. That daemon's records tell no path and no
+/// folder's name, by a table of the fields named here: one added is
+/// named in `tests/guard/account_fields.txt` too, or no record tells it.
+///
+/// # Errors
+///
+/// When the path isn't there, or its disk won't say its size.
+pub fn answer(env: &Env, path: &Path) -> std::io::Result<Value> {
+    Ok(Read::of(env, path)?.json(env))
+}
+
+/// What the disk `path` is on holds by the kernel's own count, in one
+/// call that reads no Btrfs chunk: its blocks less those free to an
+/// account. It's for seeing that a disk moved, not for saying how full
+/// it is, which `answer` does.
+///
+/// # Errors
+///
+/// When the path isn't there, or its disk won't say.
+pub fn used_at_a_glance(path: &Path) -> std::io::Result<u64> {
+    let said = rustix::fs::statvfs(path)?;
+    let blocks = said.f_blocks.saturating_sub(said.f_bavail);
+    Ok(blocks.saturating_mul(said.f_frsize))
+}
+
+/// How much swapped memory the kernel's list says its swap files hold
+/// now, in one read of that list. It's for seeing that swap moved, as
+/// `used_at_a_glance` is for a disk: `answer` says each file's.
+#[must_use]
+pub fn swapped_at_a_glance(env: &Env) -> u64 {
+    // A machine that keeps no such list has no swap file, as `answer`
+    // takes it: nothing is swapped to one.
+    let listed = std::fs::read_to_string(env.processes.join("swaps")).unwrap_or_default();
+    let files = crate::accounting::swap_files(&listed);
+    files.iter().map(|swap| swap.used).sum()
+}
+
+/// The files `answer` reads that a guard keeps or the machine declares,
+/// so whoever holds an answer ready can see when one moved without
+/// reading the disk again.
+#[must_use]
+pub fn kept_files(env: &Env) -> Vec<std::path::PathBuf> {
+    vec![
+        env.system_state.join(crate::accounting::KEPT),
+        env.system_state.join(crate::written::FILE),
+        env.system_state.join(crate::store_kept::FILE),
+        env.system_state.join(crate::least::FILE),
+        env.state.join(crate::swap::FILE),
+        env.state.join(crate::least::FILE),
+        env.state.join(crate::ledger::FILE),
+        env.system_config.clone(),
+    ]
+}
+
 /// The account of the disk `path` is on.
 pub(super) fn account(
     env: &Env,
@@ -236,22 +403,23 @@ pub(super) fn account(
     context: &Context,
     out: &mut dyn Write,
 ) -> Result<(), Failure> {
-    let swaps = env.processes.join("swaps");
-    let account = Account::read(path, &swaps, &env.system_state).map_err(|error| {
+    let read = Read::of(env, path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
             Failure::new(Exit::NotFound, format!("{} isn't there", path.display()))
         } else {
             failed(error)
         }
     })?;
-    // What the account's guard kept of swap's most each day, if it runs.
-    let peaks = crate::swap::load(&env.state);
     if context.format().is_json() {
-        let mut answer = account.json();
-        answer["swap_peaks"] = peaks_said(&peaks).into();
-        super::budgets::json(env, &account, &mut answer);
-        return context.answer_to(out, &answer).map_err(failed);
+        return context.answer_to(out, &read.json(env)).map_err(failed);
     }
+    let Read {
+        account,
+        peaks,
+        written,
+        store,
+        ..
+    } = read;
     let whole = account.lines().iter().map(|(_, bytes)| bytes).sum();
     let opening = format!(
         "{} is on a {} disk: {} used as the guard counts it ({}), {} free for files.",
@@ -323,6 +491,8 @@ pub(super) fn account(
     if let Some(most) = peaks_in_words(&peaks).filter(|_| !account.swap.is_empty()) {
         blocks.push(layout::paragraph(&most, 0, context.room.for_prose()));
     }
+    blocks.extend(super::written::blocks(&written, context));
+    blocks.extend(super::store::blocks(store.as_ref(), context));
     out.write_all(layout::joined(blocks).as_bytes())
         .map_err(failed)
 }

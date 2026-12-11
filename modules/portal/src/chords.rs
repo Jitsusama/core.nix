@@ -83,41 +83,23 @@ pub fn every() -> Vec<[String; 3]> {
 /// Where a key works that is taken from the cell, as the file says it.
 const CELL: &str = "while the cell has the keys";
 
-/// The chord that does one of the leader's verbs outright from inside
-/// a cell, with that verb, where the file lists one.
-fn outright(keys: &str) -> Option<(String, String)> {
-    listed(keys).iter().find_map(|key| {
-        let verb = said(key, "goes")?;
-        let chord = said(key, "chord")?;
-        (said(key, "when") == Some(CELL)).then(|| (chord.to_owned(), verb.to_owned()))
-    })
-}
-
-/// The chord that opens the next cell that needs Joel from inside a
-/// cell, and the verb it does, as the portal's line names them there.
-pub fn onward() -> Option<(&'static str, &'static str)> {
-    static ONWARD: OnceLock<Option<(String, String)>> = OnceLock::new();
-    ONWARD
-        .get_or_init(|| outright(KEYS))
-        .as_ref()
-        .map(|(chord, verb)| (chord.as_str(), verb.as_str()))
-}
-
 /// The first chord the file lists that takes the keys from the cell
 /// and does nothing more, and that the terminal can be heard to press,
-/// with Escape said as its key's cap says it. One with Shift+Escape in
-/// it is heard only where the terminal tells that from Escape.
+/// with Escape said as its key's cap says it. Escape itself is the
+/// window's only where the terminal tells Shift+Escape from it, the
+/// cell's own Escape then; elsewhere it stays the cell's and is not
+/// the chord named.
 fn taking(keys: &str, shift_escape: bool) -> Option<String> {
     listed(keys).iter().find_map(|key| {
         let chord = said(key, "chord")?;
         let takes = said(key, "when") == Some(CELL) && said(key, "goes").is_none();
-        let heard = shift_escape || !chord.contains("Shift+Escape");
+        let heard = shift_escape || chord != "Escape";
         (takes && heard).then(|| chord.replace("Escape", "Esc"))
     })
 }
 
 /// The chord that gives Normal from inside a cell, as the portal's
-/// line names it at rest: the first listed that the window's terminal
+/// line names it in Insert: the first listed that the window's terminal
 /// delivers, which `shift_escape` says of Shift+Escape.
 pub fn leaving(shift_escape: bool) -> Option<String> {
     taking(KEYS, shift_escape)
@@ -132,7 +114,8 @@ mod tests {
 
     use super::*;
     use crate::modes::{
-        Does, Fold, Letter, Mode, Modes, Motion, Move, Object, Of, Put, Seek, Span, Step,
+        Does, Fold, Jump, Letter, Mode, Modes, Motion, Move, Object, Of, Put, Seek, Span, Step,
+        Taken,
     };
     use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
     use crate::words::Word;
@@ -143,6 +126,7 @@ mod tests {
     const SEARCH: &str = "on the search line";
     const LIST: &str = "in the finder's list";
     const LINES: &str = "typing in the finder, or on the command or search line";
+    const TYPED: &str = "on the command or search line";
     const SELECTING: &str = "while selecting";
     const ROWS: &str = "while selecting rows";
     const ASKING: &str = "while the line asks whether to close";
@@ -164,8 +148,13 @@ mod tests {
 
     /// One key of a chord as the key map spells it, as a terminal says
     /// it pressed: a capital alone is its letter with Shift, and a
-    /// letter under Ctrl is said small.
+    /// letter under Ctrl is said small. A `+` alone is the key itself,
+    /// as the launcher reads one, where any other joins a key to what
+    /// is held with it.
     fn one(spelled: &str) -> Event {
+        if spelled == "+" {
+            return key(KeyCode::Char('+'), NONE);
+        }
         let mut parts: Vec<&str> = spelled.split('+').collect();
         let named = parts.pop().expect("a chord names a key");
         let held = parts.iter().fold(NONE, |held, modifier| {
@@ -189,6 +178,11 @@ mod tests {
             ("Page_Down", ..) => key(KeyCode::PageDown, held),
             ("Up", ..) => key(KeyCode::Up, held),
             ("Down", ..) => key(KeyCode::Down, held),
+            ("Left", ..) => key(KeyCode::Left, held),
+            ("Right", ..) => key(KeyCode::Right, held),
+            ("Home", ..) => key(KeyCode::Home, held),
+            ("End", ..) => key(KeyCode::End, held),
+            ("Delete", ..) => key(KeyCode::Delete, held),
             ("F1", ..) => key(KeyCode::F(1), held),
             (_, Some(letter), None) if held.contains(CONTROL) => {
                 key(KeyCode::Char(letter.to_ascii_lowercase()), held)
@@ -200,6 +194,9 @@ mod tests {
             _ => panic!("{spelled} names a key the tests can't press"),
         }
     }
+
+    /// The one chord the file lists that the cell hears, as Escape.
+    const ITS_ESCAPE: &str = "Shift+Escape";
 
     /// A chord the file lists, as the tests press and judge it.
     #[derive(Debug)]
@@ -249,10 +246,11 @@ mod tests {
     const LETTER: &str = "x";
 
     /// The keys that press a chord: its own, and after one of Normal's
-    /// that waits for a letter of the line (modes/lettered.rs), a
-    /// letter, since the key alone does nothing yet.
+    /// that waits for a letter of the line (modes/lettered.rs), alone
+    /// or after a `y`, a letter, since the key alone does nothing yet.
     fn pressing(chord: &str, when: &str) -> Vec<Event> {
-        let waits = when.is_empty() && matches!(chord, "f" | "F" | "t" | "T");
+        let to = chord.strip_prefix("y ").unwrap_or(chord);
+        let waits = when.is_empty() && matches!(to, "f" | "F" | "t" | "T" | "m" | "'" | "`");
         let after = waits.then_some(LETTER);
         chord.split(' ').chain(after).map(one).collect()
     }
@@ -262,7 +260,7 @@ mod tests {
     /// have one to go to.
     fn normal() -> Modes {
         let mut modes = Modes::default();
-        pressed(&mut modes, &[one("Shift+Escape")]);
+        pressed(&mut modes, &[one("Escape")]);
         assert_eq!(modes.mode, Mode::Normal);
         let went = pressed(&mut modes, &[one("f"), one(LETTER)]);
         assert_eq!(went, [to_the_letter(false, false)]);
@@ -354,6 +352,7 @@ mod tests {
             COMMAND => vec![command_line()],
             SEARCH => vec![search_line()],
             LINES => vec![finder(), command_line(), search_line()],
+            TYPED => vec![command_line(), search_line()],
             SELECTING => vec![selecting()],
             ROWS => vec![selecting_rows()],
             ASKING => vec![asking()],
@@ -382,11 +381,12 @@ mod tests {
 
     /// Whether the keys did anything where they were pressed: something
     /// asked of the window, the mode changed, or what's typed on a line
-    /// changed.
+    /// or where its caret stands changed.
     fn took(mut modes: Modes, keys: &[Event]) -> bool {
-        let before = modes.mode.clone();
+        let before = (modes.mode.clone(), modes.caret());
         let did = pressed(&mut modes, keys);
-        !refused(&modes) && (!did.is_empty() || modes.mode != before)
+        let moved = (modes.mode.clone(), modes.caret()) != before;
+        !refused(&modes) && (!did.is_empty() || moved)
     }
 
     #[test]
@@ -398,6 +398,12 @@ mod tests {
                 chord, keys, when, ..
             } = listed;
             let takes = match (when.as_str(), chord.as_str()) {
+                // The cell's own Escape is sent on as Escape alone, and
+                // the keys stay whose they were.
+                (CELL | "", ITS_ESCAPE) => places(when).into_iter().all(|place| {
+                    let before = place.mode.clone();
+                    outcome(place, keys) == (sent(&[one("Escape")]), before)
+                }),
                 // Taken from the cell, a chord reaches it as nothing,
                 // and asks of the window only the verb it says it does.
                 (CELL, _) => outcome(Modes::default(), keys) == (listed.asks(), Mode::Normal),
@@ -445,6 +451,14 @@ mod tests {
                     let wrote = modes.mode == Mode::Command(FIRST.to_owned());
                     pressed(&mut modes, keys);
                     wrote && !refused(&modes) && modes.mode == Mode::Command(BEGUN.to_owned())
+                }
+                // A key that goes right in what's typed has work
+                // only once the caret stands inside it.
+                (TYPED, "Right" | "Shift+Right" | "Ctrl+Right" | "End") => {
+                    places(when).into_iter().all(|mut place| {
+                        pressed(&mut place, &[one("Home")]);
+                        took(place, keys)
+                    })
                 }
                 _ => places(when).into_iter().all(|place| took(place, keys)),
             };
@@ -579,8 +593,8 @@ mod tests {
             "scroll-up" => scrolled(Move::Lines(1)),
             "half-down" => scrolled(Move::Half { back: false }),
             "half-up" => scrolled(Move::Half { back: true }),
-            "screen-down" => scrolled(Move::Screen { back: false }),
-            "screen-up" => scrolled(Move::Screen { back: true }),
+            "screen-down" => scrolled(Move::Screens(-1)),
+            "screen-up" => scrolled(Move::Screens(1)),
             "first" => scrolled(Move::Top),
             "last" => scrolled(Move::Bottom),
             "place-top" => scrolled(Move::Put(Put::Top)),
@@ -628,13 +642,24 @@ mod tests {
 
     /// What an act to a letter of the line comes to, for the letter
     /// the tests type after its key or the one Normal went to before,
-    /// the act to a bracket's other end, or one that takes a word or
-    /// the code between backticks into a selection; none for any
+    /// the act to a bracket's other end, one that takes a word or
+    /// the code between backticks into a selection, or one that
+    /// copies a line, a paragraph or to a paragraph's end `from`
+    /// Normal, or one through the places jumped from; none for any
     /// other act.
-    fn meant_on_the_line(act: &str) -> Option<Outcome> {
+    fn meant_on_the_line(act: &str, from: &Mode) -> Option<Outcome> {
         let took = |around, of| Does::Object(Object { around, of }, 1);
         let (word, code) = (Of::Word(Word::Small), Of::Quote('`'));
+        let paragraph = |around| {
+            let of = Of::Paragraph;
+            Does::Yanks(Taken::Of(Object { around, of }), 1)
+        };
         let went = match act {
+            // In the finder's list it copies a row.
+            "copy" if *from == Mode::Normal => Does::Yanks(Taken::Lines, 1),
+            "copy-to-paragraph-end" => Does::Yanks(Taken::By(Motion::ParagraphOn), 1),
+            "copy-paragraph" => paragraph(false),
+            "copy-a-paragraph" => paragraph(true),
             "in-word" => took(false, word),
             "a-word" => took(true, word),
             "in-code" => took(false, code),
@@ -644,9 +669,32 @@ mod tests {
             "letter-again" => to_the_letter(false, true),
             "letter-again-backward" => to_the_letter(true, true),
             "bracket" => Does::Go(Motion::Match, 1),
+            "jump-back" | "jump-forward" => Does::Jump(Jump::Walk {
+                back: act == "jump-back",
+                times: 1,
+            }),
+            "last-jump" => Does::Jump(Jump::Before { square: false }),
+            "set-mark" => Does::Mark(LETTER.chars().next()),
+            "go-to-mark" => Does::Jump(Jump::Named {
+                letter: LETTER.chars().next().unwrap_or_default(),
+                square: false,
+            }),
             _ => return None,
         };
         Some((vec![went], Mode::Normal))
+    }
+
+    /// What going back to the last jump comes to by the key listed
+    /// for it: by backticks it's to the square, as Vim's two keys for
+    /// the one act differ.
+    fn by_its_mark(chord: &str, (does, mode): Outcome) -> Outcome {
+        let square = chord.starts_with('`');
+        let marked = |does| match does {
+            Does::Jump(Jump::Before { .. }) => Does::Jump(Jump::Before { square }),
+            Does::Jump(Jump::Named { letter, .. }) => Does::Jump(Jump::Named { letter, square }),
+            other => other,
+        };
+        (does.into_iter().map(marked).collect(), mode)
     }
 
     #[test]
@@ -666,8 +714,9 @@ mod tests {
         {
             let act = act.as_deref().unwrap_or_default();
             for place in places(when) {
-                let meant = meant_on_the_line(act)
+                let meant = meant_on_the_line(act, &place.mode)
                     .unwrap_or_else(|| over_a_selection(when, meant(act, &place.mode)));
+                let meant = by_its_mark(chord, meant);
                 assert_eq!(outcome(place, keys), meant, "{chord} is listed as {act}");
             }
         }
@@ -893,52 +942,76 @@ mod tests {
 
     #[test]
     fn a_key_after_a_pair_s_first_is_spent_with_it_but_where_the_key_map_lists_the_pair() {
-        spends_a_key_that_makes_no_listed_pair(normal, "");
-        spends_a_key_that_makes_no_listed_pair(finder_list, LIST);
-        spends_a_key_that_makes_no_listed_pair(selecting, SELECTING);
+        spends_a_key_that_ends_no_listed_chord(normal, "", 2);
+        spends_a_key_that_ends_no_listed_chord(finder_list, LIST, 2);
+        spends_a_key_that_ends_no_listed_chord(selecting, SELECTING, 2);
     }
 
-    /// Presses each pair's first key the file lists for a place and
-    /// then every key, and holds that a second key the file lists no
-    /// pair for is spent with the first and does nothing.
-    fn spends_a_key_that_makes_no_listed_pair(place: fn() -> Modes, when: &str) {
+    #[test]
+    fn a_key_after_two_of_three_is_spent_with_them_but_where_the_key_map_lists_the_three() {
+        spends_a_key_that_ends_no_listed_chord(normal, "", 3);
+    }
+
+    /// Presses all but the last key of each chord of so many keys
+    /// the file lists for a place and then every key, and holds that
+    /// a last key the file lists no chord for is spent with the
+    /// others and does nothing, but where a longer chord the file
+    /// lists goes on from it.
+    fn spends_a_key_that_ends_no_listed_chord(place: fn() -> Modes, when: &str, keys: usize) {
         let chords = chords();
-        let pairs: Vec<&Vec<Event>> = chords
-            .iter()
-            .filter(|listed| listed.when == when && listed.verb.is_none())
+        let of = |keys: usize| -> Vec<&[Event]> {
+            let here = chords
+                .iter()
+                .filter(|listed| listed.when == when && listed.verb.is_none());
             // A key that waits for a letter is no pair: whatever is
-            // typed after it is its letter.
-            .filter(|listed| listed.chord.split(' ').count() == 2)
-            .map(|listed| &listed.keys)
-            .collect();
-        assert!(!pairs.is_empty(), "the file lists no pair of keys {when:?}");
-        for pair in &pairs {
-            for second in every_key() {
-                let both = vec![pair[0].clone(), second.clone()];
-                if pairs.contains(&&both) {
+            // typed after it is its letter, which is none of the
+            // chord's keys where one waits after a `y`.
+            here.filter(|listed| listed.chord.split(' ').count() == keys)
+                .map(|listed| &listed.keys[..keys])
+                .collect()
+        };
+        let (ends, longer) = (of(keys), of(keys + 1));
+        // A key the file lists by itself that begins a pair too is
+        // one that waits for a letter, as a mark's keys do: a small
+        // letter after it is its letter.
+        let alone = of(keys - 1);
+        let small =
+            |last: &Event| ('a'..='z').any(|letter| *last == key(KeyCode::Char(letter), NONE));
+        assert!(!ends.is_empty(), "the file lists no {keys} keys {when:?}");
+        for chord in &ends {
+            let begun = &chord[..keys - 1];
+            for last in every_key() {
+                if alone.contains(&begun) && small(&last) {
+                    continue;
+                }
+                let all = [begun, from_ref(&last)].concat();
+                // A longer chord waits after a key of its own, and
+                // after a figure but 0, which counts what its last
+                // key names.
+                let counts = ('1'..='9').any(|figure| last == key(KeyCode::Char(figure), NONE));
+                let on = if counts { begun } else { &all[..] };
+                if ends.contains(&&all[..]) || longer.iter().any(|more| more.starts_with(on)) {
                     continue;
                 }
                 let mut modes = place();
                 let stood = modes.mode.clone();
-                let did = pressed(&mut modes, &both);
+                let did = pressed(&mut modes, &all);
                 // The chord to the next cell that needs him goes there
-                // from Normal, a pair half pressed too.
-                if second == one("Alt+n") && stood == Mode::Normal {
-                    assert_eq!(did, [Does::Next], "Alt+n after {:?}", pair[0]);
+                // from Normal, a chord half pressed too.
+                if last == one("Alt+n") && stood == Mode::Normal {
+                    assert_eq!(did, [Does::Next], "Alt+n after {begun:?}");
                     continue;
                 }
                 assert!(
                     did.is_empty() && modes.mode == stood,
-                    "{second:?} after {:?} is a pair the file doesn't list, and did {did:?}",
-                    pair[0]
+                    "{last:?} after {begun:?} is a chord the file doesn't list, and did {did:?}"
                 );
-                // Escape cancels the pair, which is its listed work;
+                // Escape cancels the chord, which is its listed work;
                 // any other key is said not to be here.
                 assert_eq!(
                     refused(&modes),
-                    second != one("Escape"),
-                    "{second:?} after {:?}: {:?}",
-                    pair[0],
+                    last != one("Escape"),
+                    "{last:?} after {begun:?}: {:?}",
                     modes.note
                 );
             }
@@ -958,19 +1031,19 @@ mod tests {
 
     /// A line as it's opened, what's typed on it, and where the file
     /// says a key works there.
-    type Line = (fn() -> Modes, &'static str, [&'static str; 2]);
+    type Line = (fn() -> Modes, &'static str, &'static [&'static str]);
 
     #[test]
     fn a_line_takes_no_key_the_key_map_doesn_t_list_for_it_but_to_type_it() {
         let chords = chords();
         let cancels = one("Escape");
         let lines: [Line; 3] = [
-            (finder, SOUGHT, [FINDER, LINES]),
-            (command_line, ASKED, [COMMAND, LINES]),
-            (search_line, SOUGHT, [SEARCH, LINES]),
+            (finder, SOUGHT, &[FINDER, LINES]),
+            (command_line, ASKED, &[COMMAND, LINES, TYPED]),
+            (search_line, SOUGHT, &[SEARCH, LINES, TYPED]),
         ];
         for (line, was, whens) in lines {
-            let mut listed = starts(&chords, &whens);
+            let mut listed = starts(&chords, whens);
             listed.push(&cancels);
             for pressing in every_key() {
                 if listed.contains(&&pressing) {
@@ -998,7 +1071,8 @@ mod tests {
     #[test]
     fn the_cell_hears_every_key_but_those_the_key_map_lists_as_taken_from_it() {
         let chords = chords();
-        let leaving: Vec<&Listed> = chords.iter().filter(|listed| listed.when == CELL).collect();
+        let leaves = |listed: &&Listed| listed.when == CELL && listed.chord != ITS_ESCAPE;
+        let leaving: Vec<&Listed> = chords.iter().filter(leaves).collect();
         let ways_out: Vec<&Vec<Event>> = leaving.iter().map(|listed| &listed.keys).collect();
         assert!(!ways_out.is_empty(), "the file lists no way out of a cell");
         let mut keyboard = every_key();
@@ -1053,14 +1127,15 @@ mod tests {
 
     #[test]
     fn the_line_names_the_first_chord_the_file_lists_as_only_taking_the_keys() {
-        assert_eq!(leaving(true).as_deref(), Some("Shift+Esc"));
-        // A terminal that can't tell Shift+Escape from Escape is named
-        // the next listed, which any terminal delivers.
+        assert_eq!(leaving(true).as_deref(), Some("Esc"));
+        // A terminal that can't tell Shift+Escape from Escape leaves
+        // Escape the cell's, and is named the next listed, which any
+        // terminal delivers.
         assert_eq!(leaving(false).as_deref(), Some("Ctrl+\\ Ctrl+N"));
         let cell = "when = \"while the cell has the keys\"\n";
-        let shifted = format!("[[key]]\nchord = \"Shift+Escape\"\n{cell}");
-        assert_eq!(taking(&shifted, false), None);
-        assert_eq!(taking(&shifted, true).as_deref(), Some("Shift+Esc"));
+        let escape = format!("[[key]]\nchord = \"Escape\"\n{cell}");
+        assert_eq!(taking(&escape, false), None);
+        assert_eq!(taking(&escape, true).as_deref(), Some("Esc"));
         // A chord that does a verb as it takes them isn't the one, nor
         // is one listed for Normal, nor a file that lists none.
         let onward = format!("[[key]]\nchord = \"Alt+n\"\n{cell}goes = \"next\"\n");
@@ -1074,7 +1149,7 @@ mod tests {
             .filter(|listed| listed.when == CELL && listed.goes.is_none())
             .collect();
         let first = named.first().expect("a chord takes the keys");
-        assert_eq!(first.chord.replace("Escape", "Esc"), "Shift+Esc");
+        assert_eq!(first.chord.replace("Escape", "Esc"), "Esc");
         let place = places(&first.when).remove(0);
         assert_eq!(
             outcome(place, &first.keys),
@@ -1085,14 +1160,7 @@ mod tests {
     }
 
     #[test]
-    fn the_line_names_the_chord_the_file_lists_as_doing_next_from_a_cell() {
-        assert_eq!(onward(), Some(("Alt+n", "next")));
-        // A key that does a verb outright only from Normal is none the
-        // line could name over a cell, nor is a file that lists none.
-        let normal = "[[key]]\nchord = \"Alt+n\"\ndoes = \"Go on\"\ngoes = \"next\"\n";
-        assert_eq!(outright(normal), None);
-        // Whatever it names is a chord taken from the cell that does
-        // the verb it says.
+    fn a_chord_the_file_lists_as_doing_a_verb_outright_does_it() {
         let named: Vec<Listed> = chords()
             .into_iter()
             .filter(|listed| listed.goes.is_some())
@@ -1131,5 +1199,35 @@ mod tests {
     #[should_panic(expected = "the verb try isn't the leader and a letter: g x")]
     fn a_verb_the_leader_doesn_t_take_is_a_fault_of_the_build() {
         read("[[key]]\nchord = \"g x\"\ndoes = \"Try it\"\nverb = \"try\"\nsays = \"it\"\n");
+    }
+
+    /// Neovim's own word on which runs of keys with an arrow it takes
+    /// as the same run with the arrow's letter, each from the same
+    /// place of the same lines, by where the cursor rests, what was
+    /// yanked and how, and the marks set: a line is the run with the
+    /// arrow, the run with its letter, and `same` or `differs`.
+    const ARROWS: &str = include_str!("modes/arrows.neovim.txt");
+
+    #[test]
+    fn an_arrow_is_its_letter_exactly_where_neovim_takes_it_as_the_letter() {
+        let did = |run: &str| {
+            let mut modes = normal();
+            let keys: Vec<Event> = run.split(' ').map(one).collect();
+            (pressed(&mut modes, &keys), modes.mode)
+        };
+        let mut as_one = 0;
+        for line in ARROWS.lines() {
+            let said: Vec<&str> = line.split('\t').collect();
+            let [arrows, letters, answer] = said[..] else {
+                panic!("a line says two runs and an answer: {line}");
+            };
+            // Held with Ctrl, Neovim takes Up and Down as the bare
+            // arrows. The portal takes no arrow held with a key, as
+            // the key language holds every layer of his to.
+            let same = answer == "same" && !arrows.starts_with("Ctrl+");
+            assert_eq!(did(arrows) == did(letters), same, "{line}");
+            as_one += usize::from(same);
+        }
+        assert_eq!(as_one, 32, "the runs Neovim takes as one");
     }
 }

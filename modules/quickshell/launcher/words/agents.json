@@ -143,6 +143,16 @@
         "startsUnread": "starts nothing: this session works in no repository listed to start in",
         "startsUnlisted": "starts nothing: the repositories to start in aren't listed",
         "startsNone": "starts nothing: no repository is listed to start in",
+        "startsAsks": "asks which repository or zone to start it in",
+        "asksVoid": "asks the void, and starts nothing",
+        "asksVoidColon": "asks the void, and starts nothing: a colon after {after} starts it",
+        "startWhereAsked": "which repository or zone? Tab picks one, Return starts it there",
+        "startWhereWaits": "waits to hear where it may start, your words kept here",
+        "startWhereLate": "starts nothing: where it may start wasn't heard in time, your words kept here",
+        "startWhereMoved": "starts nothing: what goes with your words changed as it waited, your words kept here",
+        "startWhereUnheard": "starts nothing: where it may start isn't heard yet",
+        "startWhereNone": "starts nothing: {place} names no one repository or zone listed",
+        "startWhereUnsaid": "starts nothing: no repository or zone was picked",
         "starting": "starting a cell of your own",
         "startBusy": "one start at a time: the last is still starting",
         "startUnplaced": "say which repository: right after the cell, as in //zone, over a session's window, or after a start from Start New Work",
@@ -667,6 +677,11 @@
       "id": "agents:last-landing",
       "in": "agents",
       "name": "Last Landing"
+    },
+    {
+      "id": "agents:waits-on",
+      "in": "agents",
+      "name": "Waiting On"
     },
     {
       "id": "agents:asked",

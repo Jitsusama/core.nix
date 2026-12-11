@@ -28,6 +28,16 @@ impl App {
     /// bands cover the view, where `landing` says.
     pub(crate) fn open(&mut self, file: std::path::PathBuf, landing: Landing) {
         self.let_incoming_go();
+        // An ask for this page's pictures the reloader has yet to take
+        // ends here: its next set is of the other file. Said now, while
+        // the page he asked of still shows: kept to tell at a later set,
+        // it was let go unsaid as he came back (a council, 2026-12-10).
+        // One the reloader ended already, kept for a set of this page
+        // that had yet to take the screen, is told now too, in a line
+        // that names the page left (left_said).
+        if let Some(said) = crate::web::left_said(&self.file) {
+            self.say(said);
+        }
         self.set_on(&file);
         self.following = Some(Following { file, landing });
     }

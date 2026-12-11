@@ -1107,9 +1107,35 @@ in
       first stands stopped on Joel's keys, a question or a yes, so he hears
       it from across the room, with a notice that takes him to it; never
       for a blocked run or an item, while notices are held, nor for a want
-      he's already looking at. Where the machine has pi it's pi's low bell
+      he's already looking at; nor while the machine's node marks him
+      away from it (`jitsusama.mycelium.hereMark`). Where the machine has pi it's pi's low bell
       struck twice (modules/pi/chime.nix), since the theme's message sits
       at 840 Hz to 5 kHz, where it scared Joel's dog. Null makes none.
+    '';
+  };
+
+  options.jitsusama.quickshell.sounds.answered = lib.mkOption {
+    type = lib.types.nullOr lib.types.path;
+    default =
+      if config.jitsusama.quickshell.sounds.wants == null then
+        null
+      else
+        config.jitsusama.pi.chime.answer or config.jitsusama.quickshell.sounds.wants;
+    defaultText = lib.literalExpression "null where sounds.wants is null; else config.jitsusama.pi.chime.answer, or sounds.wants without pi";
+    description = ''
+      The sound the shell makes, in the want bell's place, for an answer
+      Joel didn't wait for: a pi session's reply to a line he wrote that
+      landed where no window showed it, which the harness marks in its
+      want (`answer`). It asks only to be read, so it is softer than the
+      bell and a little different (Joel, 2026-12-11: "softer sound makes
+      sense, and a slightly different one"): where the machine has pi,
+      pi's low bell struck once and quieter (modules/pi/chime.nix). Held
+      as the bell is, while notices are held or he's marked away, and
+      never made for one he's looking at. A machine that sets the bell
+      to null gets none here either, unless it sets one, having asked
+      for no sound from a session; and one without pi, where nothing
+      marks an answer, gets the bell itself rather than a sound of the
+      theme's that nothing has measured. Null makes none.
     '';
   };
 
@@ -2126,11 +2152,13 @@ in
               // charger.
               readonly property bool lidSleeps: ${lib.boolToString lidSleeps}
               readonly property var margin: ${object config.jitsusama.quickshell.margin}
-              // The sound a want makes and a message to Joel makes, what plays
-              // them, and what says a call is on; "" for none.
+              // The sound a want makes, an answer he didn't wait for makes and
+              // a message to Joel makes, what plays them, and what says a call
+              // is on; "" for none.
               readonly property var sounds: ${
                 object {
                   wants = toString config.jitsusama.quickshell.sounds.wants;
+                  answered = toString config.jitsusama.quickshell.sounds.answered;
                   addressed = toString config.jitsusama.quickshell.sounds.addressed;
                   player = lib.getExe' pkgs.pipewire "pw-play";
                   calls = lib.getExe (pkgs.callPackage ../calls/package.nix { });
@@ -2555,13 +2583,15 @@ in
 
     # Hears the clipboard for the shell, which can't itself, and says what
     # it holds to every act on a copy (Copied.qml). While the clipboard
-    # collection is on it keeps the copies for the launcher too: text in
-    # memory, and pictures in the runtime directory, which is memory too.
-    # Off, it keeps none. While Emoji is on it serves Emoji's rows, which
-    # it pastes.
+    # collection is on it keeps the copies for the launcher too, each a
+    # file in the runtime directory, which is memory and goes with the
+    # session, so a restart of it, as any change of the launcher's words
+    # brings, takes up the copies it kept (clipboard/src/files.rs). Off,
+    # it keeps none. While Emoji is on it serves Emoji's rows, which it
+    # pastes.
     systemd.user.services.clipboard-history = {
       Unit = {
-        Description = "The clipboard, heard for the shell and kept in memory for the launcher";
+        Description = "The clipboard, heard for the shell and kept for the launcher until the session ends";
         PartOf = [ "graphical-session.target" ];
         After = [ "graphical-session.target" ];
         Before = [ "quickshell.service" ];
@@ -2578,7 +2608,7 @@ in
             if keepsCopies then
               [
                 "--keep ${toString launcher.providers.clipboard.keep}"
-                "--pictures %t/clipboard-history"
+                "--files %t/clipboard-history"
               ]
             else
               [ "--keep 0" ]

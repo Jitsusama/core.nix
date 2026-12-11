@@ -16,8 +16,10 @@ printf '%s\n' "$@" >>"$XDG_RUNTIME_DIR/pi-opened"
 # in-place.ts and host-join.ts), each step a start of its holder's on the
 # same terminal (desktop-moves-keep-their-window): pi draws its frame and
 # takes keys, then on ~/move-ID names the join as what its holder starts
-# next and exits as a park does, drawing nothing more; the join draws
-# nothing and, on ~/hosted-ID, names the host's viewer, or on
+# next and exits as a park does, drawing nothing more, its terminal put
+# back as it began, echo on, as the runtime the real pi runs on puts it
+# back at its end; the join draws nothing, sets no mode, as the
+# harness's sets none, and, on ~/hosted-ID, names the host's viewer, or on
 # ~/refused-ID, plain pi on the session's log; and either draws the same
 # frame again, as a viewer catching up does, and takes the keys from there.
 # The viewer runs under a shell that, on any exit but 0, starts the join
@@ -45,11 +47,29 @@ if [ -e "$XDG_RUNTIME_DIR/pi-moves-in-place" ]; then
       printf '"pi","join","--released","--session","%s"]' "$1"
     } >"$MYCELIUM_AGAIN"
   }
+  sized=
+  whole() {
+    # Pi draws itself whole each time its terminal's size changes, as a
+    # window joining its hold changes it: a start asked of the node runs
+    # pi before any window joins, and a join shows nothing drawn before
+    # it. It says it runs only once drawn at a size other than the 24 by
+    # 80 a holder opens a terminal with, so the frame the test sees first
+    # is the one the window shows, whichever of pi and its window came
+    # first.
+    size=$(stty size)
+    [ "$size" != "$sized" ] || return 0
+    sized=$size
+    printf '\033]2;pi --session %s\007\033[?1049h\033[?25l\033[2J' "$1"
+    frame "$1"
+    [ "$size" = '24 80' ] || echo "$$ ${MYCELIUM_WAKE:-}" >"$XDG_RUNTIME_DIR/moves-$1"
+  }
   keys() {
     # Each key as it comes, to the file the test reads, a byte a read, so
     # none is taken from the terminal but those written down, until
-    # ~/$2-ID says to stop.
+    # ~/$2-ID says to stop; with a third word, pi drawn whole between
+    # them as its terminal's size changes.
     while [ ! -e "$HOME/$2-$1" ]; do
+      [ -z "${3:-}" ] || whole "$1"
       if IFS= read -r -s -n 1 -t 0.2 key; then printf '%s' "$key" >>"$HOME/typed-$1"; fi
     done
   }
@@ -65,17 +85,31 @@ if [ -e "$XDG_RUNTIME_DIR/pi-moves-in-place" ]; then
     ;;
   "--session "*)
     session=$2
-    printf '\033]2;pi --session %s\007\033[?1049h\033[?25l\033[2J' "$session"
+    # The real pi goes quiet before it ends for a move, its own putting
+    # back of the terminal blunted so no key echoes over its last frame
+    # (the harness's goQuiet), yet the runtime it runs on puts the
+    # terminal back as it began all the same as the process ends: a
+    # program made as goQuiet makes pi, ending by an exit, left «icanon
+    # echo» where it had set «-icanon -echo» (node 24.22.2, run
+    # 2026-12-10). A stand-in that ended raw would be kinder than pi is:
+    # the join sets no mode, so it is the holder that must quiet the
+    # terminal before it starts the join, whatever pi left. A putting
+    # back that fails changes nothing more, as the runtime's doesn't.
+    began=$(stty -g)
     stty raw -echo
-    frame "$session"
-    echo "$$ ${MYCELIUM_WAKE:-}" >"$XDG_RUNTIME_DIR/moves-$session"
-    keys "$session" move
+    keys "$session" move whole
     printf '["pi","join","--session","%s"]' "$session" >"$MYCELIUM_AGAIN"
     : >"$MYCELIUM_WAKE"
+    stty "$began" || :
     exit 75
     ;;
   "join --session")
     session=$3
+    # Whether the terminal echoes as the join begins, written down first
+    # for the test to read: the join sets no mode, so a key typed while
+    # it waits shows wherever this says echo, however short the wait.
+    found=$(stty -a)
+    grep -ow -- '-\?echo' <<<"$found" >"$XDG_RUNTIME_DIR/join-echo-$session"
     echo "$$ join" >"$XDG_RUNTIME_DIR/moves-$session"
     until [ -e "$HOME/hosted-$session" ] || [ -e "$HOME/refused-$session" ]; do
       sleep 0.1

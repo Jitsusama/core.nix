@@ -57,7 +57,7 @@ import launcher_on_niri
 import pytest
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator, Mapping
+    from collections.abc import Callable, Collection, Iterator, Mapping
 
     from launcher_on_niri import Json, Shell
 
@@ -163,6 +163,17 @@ LANDINGS = [
         "person": TRY,
     },
 ]
+# The three lines the paused session pins above its input, as the harness says them into its
+# presence, said as the walk began: no earlier than its newest landing, so what it says it
+# landed is its last landing.
+STRIP = {
+    part: {"text": said, "at": LANDED.isoformat()}
+    for part, said in (
+        ("now", "Mending the foot"),
+        ("waitingOn", "Its gate"),
+        ("landed", "Rows are served: merged"),
+    )
+}
 # Landed holds hundreds on Joel's shell, so a run of older ones, past To Try's day and today's
 # count, each going nowhere but read, as the first two do: rows saying the same keys. They
 # run back from noon two days before, so they land on one day whatever the hour: run back
@@ -324,7 +335,13 @@ def shell() -> Iterator[Shell]:
     lay(
         "PAUSED",
         "Paused Quest",
-        {**under, "state": "paused", "landings": LANDINGS, "groups": ["#repo/core-nix"]},
+        {
+            **under,
+            "state": "paused",
+            "landings": LANDINGS,
+            "strip": STRIP,
+            "groups": ["#repo/core-nix"],
+        },
     )
     lay("CLOSED", "Closed Quest", {"state": "idle", "repo": "tidepool"}, closed=True)
     lost_on_the_last_boot()
@@ -972,15 +989,29 @@ def test_a_sessions_drawer_glances_at_six_facts_at_most_and_folds_the_rest(
     # Nor does its row's note, under the same title; found by typing, whom it's under leads.
     note = shell.showing()["selected"]["note"]
     assert note == f"under BOSSES \u00b7 {summary}", note
-    # One that landed something folds what it landed last, out of its glance.
+    # One that says where it stands leads its glance with its own three lines, what it does,
+    # what it waits on and what it landed last, each in its words on its first screen. The
+    # landing it recorded is folded under z a where its own words took its place, so the
+    # change it names is never lost.
     found(shell, "paused quest", "Paused Quest")
+    stands = ["Doing", "Waiting On", "Last Landing"]
     shell.launcher_until(
         lambda shown: (
             shown["drawer"]["shown"]
-            and "Last Landing" not in shown["drawer"]["facts"]
+            and shown["drawer"]["facts"][:3] == stands
             and "Last Landing" in shown["drawer"]["nerd"]
         )
     )
+    stood = shell.showing()["drawer"]
+    assert shown_first(stood)[:3] == stands, f"its first screen hides where it stands: {stood}"
+    # Each as it's drawn, by its name, its words before when it said them.
+    drawn = dict(zip(stood["drawnFacts"], stood["values"], strict=True))
+    parts = [str(drawn.get(name)).split(" \u00b7 ") for name in stands]
+    lines = [text["text"] for text in STRIP.values()]
+    assert [said[0] for said in parts] == lines, f"its own words are not its glance's: {stood}"
+    whens = [said[1:] for said in parts]
+    timed = all(len(when) == 1 and any(digit.isdigit() for digit in when[0]) for when in whens)
+    assert timed, f"a line of its own is drawn without when it said it: {whens}"
 
 
 def test_za_shows_a_sessions_fold_above_its_more_line_its_prose_giving_way(shell: Shell) -> None:
@@ -2502,23 +2533,122 @@ def ebb_listed(shell: Shell) -> str:
     return row_listed(shell, "Ebb Tide")
 
 
-def ebb_reopened_gone(shell: Shell) -> None:
-    """Reopen Ebb Tide from outside, its folder gone since it was listed, which tells on."""
+def ebb_reopened_gone(shell: Shell, *, terminal: bool = False) -> None:
+    """Reopen Ebb Tide from outside, its folder gone since it was listed, which tells on.
+
+    By its id, as the catalogue's run walks it, or, `terminal`, by the steady ids its id is
+    made of, as a terminal's `launcher do` walks one it is sure of.
+    """
     ebb = ebb_listed(shell)
     EBB_FOLDER.rmdir()
-    did = json.loads(shell.as_account(shell.ipc("run", shlex.quote(ebb))))
+    if terminal:
+        asked = json.dumps({"path": ebb.split("\u203a"), "sure": True})
+        did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
+    else:
+        did = json.loads(shell.as_account(shell.ipc("run", shlex.quote(ebb))))
     assert did.get("done"), f"reopening Ebb Tide from outside wasn't done: {did}"
 
 
-def told_shut(shell: Shell) -> None:
+def told_shut(shell: Shell, *, terminal: bool = False) -> None:
     """Reopen a session to reopen from outside, the launcher shut, its folder gone since listed.
 
     Agents says the folder is gone the next time the launcher opens, a word told while shut:
-    one more than waited before, so a word an earlier case left isn't taken for it.
+    one more than waited before, so a word an earlier case left isn't taken for it. The
+    reopen waits for the launcher to be gone, its walk over by then, and is run by the road
+    a walked act is run by, once, whichever asked it (`terminal`, ebb_reopened_gone): the
+    count says which road ran it, not what the act read as it ran.
     """
-    before = shell.showing()["toldWaiting"]
-    ebb_reopened_gone(shell)
+    stood = shell.showing()
+    before = stood["toldWaiting"]
+    ebb_reopened_gone(shell, terminal=terminal)
     shell.launcher_until(lambda shown: not shown["open"] and shown["toldWaiting"] == before + 1)
+    ran = shell.showing()["laterWalked"] - stood["laterWalked"]
+    assert ran == 1, f"a reopen walked from outside ran as walked {ran} times, not once"
+
+
+@contextlib.contextmanager
+def ebb_to_reopen(shell: Shell) -> Iterator[None]:
+    """Keep Ebb Tide among the sessions to reopen, its folder there, and take both back."""
+    kept = RESTORE.read_text()
+    restore = json.loads(kept)
+    restore["sessions"].append({**EBB_TIDE, "cwd": str(EBB_FOLDER)})
+    EBB_FOLDER.mkdir(parents=True, exist_ok=True)
+    RESTORE.write_text(json.dumps(restore))
+    try:
+        yield
+    finally:
+        RESTORE.write_text(kept)
+        with contextlib.suppress(FileNotFoundError):
+            EBB_FOLDER.rmdir()
+        shell.close_launcher()
+
+
+def test_a_later_act_a_terminal_does_runs_as_walked_as_the_catalogues_does(shell: Shell) -> None:
+    """A reopen a terminal's `launcher do` asks runs as walked once the launcher is gone.
+
+    Both roads from outside put such an act off until the launcher is gone, their walks
+    answered by then. The catalogue's run named its walk to that wait and the terminal's
+    did not, so its act ran as his own Return, and what it started read so (a council,
+    2026-12-10). The word it tells is let go by a key after, so no later case counts it.
+    """
+    gone = "~/trees/ebb-tide is gone"
+    with ebb_to_reopen(shell):
+        told_shut(shell, terminal=True)
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: shown["open"] and gone in foot(shown))
+        shell.send_chars("x")
+        shell.launcher_until(lambda shown: shown["open"] and gone not in foot(shown))
+
+
+def gone_held(shell: Shell, *, hold: bool) -> str:
+    """Hold the rows waiting for the launcher to be gone from running, or let them run."""
+    return shell.as_account(shell.ipc("holdGone", "true" if hold else "false")).strip()
+
+
+def test_rows_held_once_the_launcher_is_gone_wait_together_and_run_when_let_go(
+    shell: Shell,
+) -> None:
+    """Two reopens asked from outside while held wait together, and both run once let go.
+
+    A case lays what happens between a row's asking and its run by holding the rows that
+    wait for the launcher to be gone (the launcher's holdGone), since their moment's length
+    gives it no time for a step of its own. Held, neither runs however long its moment has
+    been over, and let go, both run at once, each as walked. The word they tell is let go by
+    a key after, so no later case counts it. Not held here: that a row of his own still
+    waiting for the launcher's closed frame is never brought forward, which tests/pacing.qml
+    holds the rule and the launcher's source to.
+    """
+    gone = "~/trees/ebb-tide is gone"
+    asked = 2
+    with ebb_to_reopen(shell):
+        stood = shell.showing()
+        ebb = ebb_listed(shell)
+        EBB_FOLDER.rmdir()
+        held = gone_held(shell, hold=True)
+        try:
+            assert held == "held, 0 waiting, not due", f"holding the rows answered {held!r}"
+            for _ in range(asked):
+                did = json.loads(shell.as_account(shell.ipc("run", shlex.quote(ebb))))
+                assert did.get("done"), f"reopening Ebb Tide from outside wasn't done: {did}"
+            shell.launcher_until(lambda shown: shown["goneWaiting"] == asked and shown["goneDue"])
+            ran = shell.showing()["laterWalked"] - stood["laterWalked"]
+            assert ran == 0, f"{ran} rows ran while held, their moment over"
+        finally:
+            let = gone_held(shell, hold=False)
+        assert let == f"let go, {asked} waiting, due", f"letting the rows go answered {let!r}"
+        shell.launcher_until(
+            lambda shown: (
+                shown["goneWaiting"] == 0
+                and shown["laterWalked"] == stood["laterWalked"] + asked
+                and shown["toldWaiting"] > stood["toldWaiting"]
+            )
+        )
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: shown["open"] and gone in foot(shown))
+        shell.send_chars("x")
+        shell.launcher_until(lambda shown: shown["open"] and gone not in foot(shown))
 
 
 # What the foot says of a look a link names before For You has heard its looks (on:waiting).
@@ -2622,10 +2752,11 @@ def test_a_tell_shut_on_waits_again_where_no_key_let_it_go(shell: Shell) -> None
     restore = json.loads(kept)
     restore["sessions"].append({**EBB_TIDE, "cwd": str(EBB_FOLDER)})
     gone = "~/trees/ebb-tide is gone"
-    # Counted alone: a word an earlier case left waiting would wait again beside it, and
-    # lapse on its own quarter hour, so the count would stand on a word this case never told.
+    # Counted from what waits as this begins: a word an earlier case left waiting is said by
+    # the same openings and waits again beside this one, so it's one more than waited, never
+    # 1, which failed this case for what another left and said neither which nor how to
+    # clear it (a council, 2026-12-10).
     before = shell.showing()["toldWaiting"]
-    assert before == 0, f"{before} words an earlier case told wait still as this one begins"
     try:
         EBB_FOLDER.mkdir(parents=True, exist_ok=True)
         RESTORE.write_text(json.dumps(restore))
@@ -2636,7 +2767,9 @@ def test_a_tell_shut_on_waits_again_where_no_key_let_it_go(shell: Shell) -> None
         for _ in range(2):
             shell.launcher_until(lambda shown: shown["open"] and gone in foot(shown))
             shell.as_account(shell.ipc("toggle"))
-            shell.launcher_until(lambda shown: not shown["open"] and shown["toldWaiting"] == 1)
+            shell.launcher_until(
+                lambda shown: not shown["open"] and shown["toldWaiting"] == before + 1
+            )
             shell.as_account(shell.ipc("toggle"))
             shell.launcher_ready()
         shell.launcher_until(lambda shown: gone in foot(shown))
@@ -2792,11 +2925,14 @@ def test_a_link_opens_nothing_over_the_launcher_or_the_line_joel_has_up(shell: S
     place and his words (ISXEG8, 2026-11-15 [dd375f5e]): what he's typed and where he is stay
     as they are, and the link is told the launcher's in use. A machine no node lists is asked
     too, since its miss opens Machines and says why, and must not do so over him either; so
-    are a carry step's two misses, which open Agents to say why.
+    are a carry step's two misses, which open Agents to say why, and a go step for a session
+    here and for one gone, whose word no longer asks what is up for itself (#9482's round).
     """
     in_use = {"done": False, "said": "the launcher is in use, so the link opened nothing"}
     links = (
         ("talkTo", "LISTEN"),
+        ("goTo", "LISTEN"),
+        ("goTo", "GONE42"),
         ("carryTo", "LISTEN"),
         ("carryTo", "GONE42"),
         ("network", "repo.core-nix"),
@@ -3383,6 +3519,470 @@ def answers(inbox: Path) -> list[Path]:
     ]
 
 
+def test_a_rooms_file_look_opens_a_copy_of_its_words_written_here(shell: Shell) -> None:
+    """A room's file look whose want carries its words opens a copy of them, written here.
+
+    A cell on a room put a document on Joel's list with choices, and its row on his laptop
+    held the choices with nothing to read them against, since the room's path names nothing
+    here (WCJQSG, 2026-12-10). The want carries the file's words now, and Open writes them
+    to a file in the shell's runtime folder, named from the look's id alone, and opens
+    that; opening it answers nothing, so its choices still wait on him. Its drawer says a
+    copy opens, and Open pressed again opens it again: the copy was opened only as its
+    write was said, and nothing is said of words already written (#9420's round). Being
+    markdown it's read by the reader's own program, never by what opens a file of its
+    ending: the desktop reads a file's first bytes too, and took one for a picture.
+    """
+    since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    words = "# Two Replies\n\n\tFirst: yes.\nSecond: not yet.\n"
+    path = "/home/room/replies.md"
+    look = {"kind": "file", "title": "Two Replies", "target": path, "text": words}
+    choices = [{"value": "post", "label": "Post Both"}, {"value": "hold", "label": "Hold Them"}]
+    wants = {
+        "kind": "approval",
+        "since": since,
+        "said": "Look: Two Replies",
+        "asked": f"Two replies wait on your yes.\nOpen: {path}",
+        "ask": {"look": look, "choices": choices},
+    }
+    lay("FILER", "Filing Quest", {"state": "listening", "busy": False, "wants": wants})
+    inbox = STEER / "FILER"
+    before = opened_before()
+    copies: list[Path] = []
+    try:
+        on_a_looks_open(shell, "To Look At", "Two Replies", "a copy of its file, written here")
+        shell.send_key("ret")
+        asked = opened_since(before)
+        assert [one.partition(":")[0] for one in asked] == ["reader"], (
+            f"a room's markdown opened by other than the reader's own program: {asked}"
+        )
+        copies = [Path(one.removeprefix("reader:")) for one in asked]
+        runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+        assert [one.parent for one in copies] == [runtime], (
+            f"a room's file look opened other than one file of the shell's own: {copies}"
+        )
+        named = copies[0].name
+        assert re.fullmatch(r"quickshell-look-want-FILER-approval-[0-9TZ.-]+\.md", named), (
+            f"the copy of a room's file is named other than from its look's id: {named}"
+        )
+        written = copies[0].read_text()
+        assert written == words, f"the copy of a room's file reads {written!r}, not {words!r}"
+        # Still waiting with its choices is that it was answered nothing: its walk ends on
+        # a look in To Look At that offers Post Both.
+        shell.launcher_closed()
+        once = opened_before()
+        on_a_looks_open(shell, "To Look At", "Two Replies", "a copy of its file, written here")
+        assert "Post Both" in shell.showing()["rows"], shell.showing()["rows"]
+        shell.send_key("ret")
+        again = opened_since(once)
+        assert again == [f"reader:{copies[0]}"], (
+            f"Open pressed again on a room's file look opened {again}, not its copy again"
+        )
+        assert not answers(inbox), f"opening a look with choices answered it: {answers(inbox)}"
+    finally:
+        (PRESENCE / "filer.json").unlink(missing_ok=True)
+        for one in copies:
+            one.unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-filer")
+
+
+def on_a_looks_open(shell: Shell, group: str, title: str, opens: str) -> None:
+    """Walk For You to the look `title` under `group` and rest on its Open, among its acts.
+
+    On the way its drawer says `opens` of what its Open opens.
+    """
+    in_for_you(shell)
+    shell.launcher_until(lambda shown: group in shown["rows"])
+    shell.down_to(group)
+    shell.step_in()
+    shell.launcher_until(lambda shown: title in shown["rows"])
+    shell.down_to(title)
+    shell.launcher_until(
+        lambda shown: (
+            opens
+            in [
+                str(value).replace("\xa0", " ")
+                for value in (shown["drawer"] or {}).get("values", [])
+            ]
+        )
+    )
+    shell.step_in("ctrl-bracketright")
+    shell.launcher_until(lambda shown: "Open" in shown["rows"])
+    shell.normal()
+    shell.down_to("Open")
+
+
+def steers(address: str) -> set[Path]:
+    """Give every steer in a session's inbox, made where it has none yet."""
+    inbox = STEER / address
+    inbox.mkdir(parents=True, exist_ok=True)
+    return set(inbox.glob("*.json"))
+
+
+def wanting_since(shell: Shell, address: str) -> str | None:
+    """Give since when the shell holds the session at `address` wanting him, None if not."""
+    asked = f"qs -p {shell.folder} ipc call pi wanting {address}"
+    return cast("str | None", json.loads(shell.as_account(asked)))
+
+
+def heard_wanting(shell: Shell, addresses: Collection[str], since: str) -> None:
+    """Wait until the shell holds each session of `addresses` wanting him since `since`.
+
+    A case that lays sessions wanting looks waits here before it opens the launcher: the
+    node tells a watch no more than once a second, so its sessions came in the one telling
+    that took the case before's as many, To Read's count stood as it was, and For You,
+    stepped into before that telling, listed that case's looks for as long as nothing else
+    moved (five gates and a round of the net's on 10 December, the wait for a case's rows
+    running out). It asks the shell for each session's own want: a count of its sortings
+    moved on any telling, one of the case before's going alone among them (#9481's round).
+    """
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while late := [one for one in addresses if wanting_since(shell, one) != since]:
+        assert time.monotonic() < deadline, f"the shell never heard {late} wanting since {since}"
+        time.sleep(launcher_on_niri.POLL)
+
+
+def showings_laid(
+    shell: Shell, words: str, shown: dict[str, str] | None = None
+) -> tuple[Path, Path]:
+    """Lay two sessions that each want a look at a room's file of `words`, heard by the shell.
+
+    Gives where the first's copy and the second's go, in the shell's runtime folder. A
+    case after another's gives `shown` of its own, each session's address and its look's
+    title, so a row it waits for is one it laid. It returns once the shell has heard them
+    (heard_wanting), and takes them away again where it never does, as its callers lay
+    before the try that would.
+    """
+    shown = shown or {"SHOWER": "First Showing", "SHOWN2": "Second Showing"}
+    since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    for address, title in shown.items():
+        look = {"kind": "file", "title": title, "target": "/home/room/notes.txt", "text": words}
+        wants = {
+            "kind": "approval",
+            "since": since,
+            "said": f"Look: {title}",
+            "asked": "Open: /home/room/notes.txt",
+            "ask": {"look": look, "choices": [{"value": "seen", "label": "Just See"}]},
+        }
+        lay(address, f"{title} Quest", {"state": "listening", "busy": False, "wants": wants})
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+    stamp = since.replace(":", "-")
+    first, second = (
+        runtime / f"quickshell-look-want-{address}-approval-{stamp}.txt" for address in shown
+    )
+    try:
+        heard_wanting(shell, shown, since)
+    except AssertionError:
+        showings_gone(shell, first, second)
+        raise
+    return first, second
+
+
+def shower_of(copy: Path) -> str:
+    """Give the address of the session whose look's copy this is, which its name carries."""
+    return copy.name.split("-")[3]
+
+
+def showings_gone(shell: Shell, first: Path, second: Path) -> None:
+    """Take the two showings' sessions and their copies away, the launcher closed."""
+    for copy in (first, second):
+        (PRESENCE / f"{shower_of(copy).lower()}.json").unlink(missing_ok=True)
+        if copy.is_dir():
+            copy.rmdir()
+        copy.unlink(missing_ok=True)
+    shell.close_launcher()
+    for copy in (first, second):
+        left_the_node(f"s-{shower_of(copy).lower()}")
+
+
+def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
+    shell: Shell,
+) -> None:
+    """A room's file look whose copy couldn't be written opens nothing, and isn't seen.
+
+    One that only shows him its file was answered as seen the moment Open was pressed,
+    whatever became of the write: its session was told he read words that never reached
+    his screen (#9420's round). He reads that nothing opened at once: left for his next
+    opening, a press that showed nothing said nothing, and the word lapsed a quarter hour
+    on (#9430's round). Return on its Open keeps the launcher, its foot saying so, as
+    does Return on its row; and asked from outside, the same Open is refused with the
+    same why and nothing opens. No answer goes any of the three ways, and once the copy
+    can be written its Open opens it and says he saw it, once. A second look carrying
+    the same words opens a copy of its own: one writer kept for every copy wrote nothing
+    for words it had just written, whatever the file's name.
+    """
+    words = "The same words, twice.\n"
+    first, second = showings_laid(shell, words)
+    # A folder where its copy goes is a file that can't be written.
+    first.mkdir()
+    steered = steers("SHOWER")
+    before = opened_before()
+    try:
+        on_a_looks_open(shell, "To Read", "First Showing", "a copy of its file, written here")
+        shell.send_key("ret")
+        an_unwritten_copy_says_so_each_way(shell, "To Read", "First Showing")
+        assert opened_before() == before, f"an unwritten copy opened {opened_before()}"
+        assert steers("SHOWER") == steered, f"an unopened look was answered: {steers('SHOWER')}"
+        first.rmdir()
+        # Walked to again, it's still his to read, and by now an answer sent as the copy
+        # failed would have reached the inbox: read once as the foot spoke, one still on
+        # its way passed, and was then taken for the one its opening sends.
+        on_a_looks_open(shell, "To Read", "First Showing", "a copy of its file, written here")
+        assert steers("SHOWER") == steered, (
+            f"a look whose copy opened nothing was answered since: {steers('SHOWER')}"
+        )
+        shell.send_key("ret")
+        opened = opened_since(before)
+        assert opened == [str(first)], (
+            f"once its copy could be written, Open opened {opened}, not the copy {first}"
+        )
+        deadline = time.monotonic() + 10
+        while steers("SHOWER") == steered:
+            assert time.monotonic() < deadline, "a look whose copy opened was never said seen"
+            time.sleep(0.1)
+        shell.launcher_closed()
+        # One answer, the opening's: one sent as a copy failed, come late, makes two.
+        answered = steers("SHOWER") - steered
+        assert len(answered) == 1, f"one Open that opened was answered {len(answered)} times"
+        once = opened_before()
+        on_a_looks_open(shell, "To Read", "Second Showing", "a copy of its file, written here")
+        shell.send_key("ret")
+        twice = opened_since(once)
+        assert twice == [str(second)], (
+            f"a second look carrying the same words opened {twice}, not its own copy {second}"
+        )
+        assert second.read_text() == words, f"the second copy reads {second.read_text()!r}"
+        # Still one, a second look's opening later: read only as the first landed, an
+        # answer a moment behind it went unseen (#9446's round).
+        answered = steers("SHOWER") - steered
+        assert len(answered) == 1, f"one Open that opened was answered {len(answered)} times since"
+    finally:
+        showings_gone(shell, first, second)
+
+
+def test_a_selection_holding_a_look_whose_copy_cant_be_written_keeps_the_launcher(
+    shell: Shell,
+) -> None:
+    """Return over a selection keeps the launcher where one of its looks opened nothing.
+
+    Each row of a selection runs in turn, and one that went had its closing waiting on
+    the next frame: it shut the launcher on the why another had just said, the press that
+    showed nothing and said nothing again (#9446's round). The look whose copy writes
+    opens it, the foot says why the other opened nothing, and the launcher keeps the keys.
+    Here the look that opened nothing is the first laid, with a plain look among them.
+    """
+    shown = {"SHOWN3": "Third Showing", "SHOWN4": "Fourth Showing"}
+    a_selections_stay_holds(shell, shown, "SHOWN3", "Plain Showing")
+
+
+def test_a_selection_whose_other_look_cant_be_written_keeps_the_launcher_too(
+    shell: Shell,
+) -> None:
+    """The same holds with the other of the two looks the one that opened nothing.
+
+    The two run in the order the list holds them, so between this case and the one before
+    the look that stays runs both before and after the look that goes: run after, the keys
+    had been let go by then and were taken back a frame on (#9462's round).
+    """
+    shown = {"SHOWN5": "Fifth Showing", "SHOWN6": "Sixth Showing"}
+    a_selections_stay_holds(shell, shown, "SHOWN6")
+
+
+def test_return_over_two_looks_that_wait_for_the_launcher_to_go_opens_each(
+    shell: Shell,
+) -> None:
+    """Return over a selection of two looks no want raised opens each, the launcher gone.
+
+    A row that waits for the launcher to be gone was kept as the one row waiting, so the
+    second of a selection's took the first's place: one opened, where the foot had said
+    two did (#9481's round).
+    """
+    targets = {"Plain First": "/etc/hostname", "Plain Second": "/etc/hosts"}
+    looks = [plain_look_laid(title, target) for title, target in targets.items()]
+    before = opened_before()
+    try:
+        returned_over(shell, list(targets))
+        shell.launcher_closed()
+        opened = opened_all(before, len(targets))
+        assert sorted(opened) == sorted(targets.values()), (
+            f"two looks run once the launcher was gone opened {opened}, not {targets}"
+        )
+    finally:
+        for look in looks:
+            look.unlink(missing_ok=True)
+        shell.close_launcher()
+
+
+def plain_look_laid(title: str, target: str = "/etc/hostname") -> Path:
+    """Lay a look no want raised and that asks nothing, which opens once the launcher is gone.
+
+    Its id is its title's, so two laid together are two looks.
+    """
+    looks = STATE / "pi/agentic-harness.pi/looks"
+    looks.mkdir(parents=True, exist_ok=True)
+    named = title.lower().replace(" ", "-")
+    look = looks / f"{named}.json"
+    # It came just now, since one three days old goes quiet (launcher/Looks.js).
+    came = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    said = {"v": 1, "id": named, "title": title, "target": target, "kind": "file"}
+    # It asks nothing, said as the harness says it, so it lies in To Read (Looks.js).
+    said.update({"state": "waiting", "at": came, "address": "LISTEN", "asks": False})
+    launcher_on_niri.laid_whole(look, json.dumps(said))
+    return look
+
+
+def returned_over(shell: Shell, titles: list[str]) -> list[str]:
+    """Press Return over a selection of To Read's rows `titles`, which lie together there.
+
+    Gives them as they lay there, first to last, read before the press.
+    """
+    if shell.showing()["held"][-1:] != ["To Read"]:
+        in_for_you(shell)
+        shell.launcher_until(lambda shown: "To Read" in shown["rows"])
+        shell.down_to("To Read")
+        shell.step_in()
+    shell.launcher_until(lambda shown: all(title in shown["rows"] for title in titles))
+    rows = shell.showing()["rows"]
+    ends = sorted(titles, key=rows.index)
+    among = rows[rows.index(ends[0]) : rows.index(ends[-1]) + 1]
+    assert sorted(among) == sorted(titles), f"other rows lie among {titles}: {rows}"
+    shell.down_to(ends[0])
+    shell.normal()
+    shell.send_chars("v")
+    shell.launcher_until(lambda shown: shown["mode"] == "visual")
+    shell.down_to(ends[-1])
+    shell.send_key("ret")
+    return ends
+
+
+def opened_among(before: list[str], wanted: str) -> None:
+    """Wait until `wanted` is among the links asked to be opened since `before` was read."""
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while wanted not in (opened := opened_before()[len(before) :]):
+        assert time.monotonic() < deadline, f"{wanted} was never asked to open, only {opened}"
+        time.sleep(launcher_on_niri.POLL)
+
+
+def opened_all(before: list[str], count: int) -> list[str]:
+    """Give the links asked to be opened since `before` was read, once there are `count`."""
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while len(opened := opened_before()[len(before) :]) < count:
+        assert time.monotonic() < deadline, f"only {opened} was asked to open, of {count}"
+        time.sleep(launcher_on_niri.POLL)
+    return opened
+
+
+def a_selections_stay_holds(
+    shell: Shell, shown: dict[str, str], unwritten: str, plain: str = ""
+) -> None:
+    """Return over two looks, that of session `unwritten` opening nothing, and see the stay hold.
+
+    A look `plain` lies among them where named: raised by no want, it runs once the launcher
+    is gone, and shut it outright on the why (#9462's round). The rows that go open and
+    nothing more, the look that opened nothing is answered nothing, the keys are never let
+    go, and the stay is that Return's alone: with the copy writable, Return over its row
+    closes and opens it. That Return is over the one row, which is sure to be listed still,
+    and the wait is for its copy among what opened: over the rows still listed, read once
+    as they were leaving, a count of openings was met by another's (#9481's round).
+    """
+    titles = list(shown.values())
+    copies = showings_laid(shell, "The same words, twice.\n", shown)
+    blocked = next(copy for copy in copies if shower_of(copy) == unwritten)
+    blocked.mkdir()
+    look = plain_look_laid(plain) if plain else None
+    wanted = [str(copy) for copy in copies if copy != blocked]
+    wanted += ["/etc/hostname"] if plain else []
+    told = steers(unwritten)
+    before, mark = opened_before(), shell.mark()
+    try:
+        lain = returned_over(shell, [*titles, *([plain] if plain else [])])
+        # As laid, so the look that stays runs first in one case and last in the
+        # other: only For You's tie-break held that, and neither case said it.
+        lying = [title for title in lain if title in titles]
+        assert lying == titles, f"the looks lay {lying}, not as laid, {titles}"
+        opened = opened_all(before, len(wanted))
+        stays_up_saying(shell, UNWRITTEN)
+        opened = opened_before()[len(before) :]
+        assert sorted(opened) == sorted(wanted), (
+            f"over a selection, the rows that go opened {opened}, not {wanted}"
+        )
+        assert steers(unwritten) == told, (
+            f"a look that opened nothing was answered over a selection: {steers(unwritten)}"
+        )
+        let_go = [said for said in shell.said_since(mark)[0] if said == "let go of the keys"]
+        assert not let_go, f"a Return that kept the launcher let go of the keys: {let_go}"
+        blocked.rmdir()
+        returned_over(shell, [shown[unwritten]])
+        shell.launcher_closed()
+        opened_among(before, str(blocked))
+    finally:
+        if look is not None:
+            look.unlink(missing_ok=True)
+        showings_gone(shell, *copies)
+
+
+UNWRITTEN = "its file's copy couldn't be written here, so nothing opened"
+
+
+def an_unwritten_copy_says_so_each_way(shell: Shell, group: str, title: str) -> None:
+    """From a Return just pressed on its Open, see each way a copy unwritten is said.
+
+    That Return keeps the launcher, as Return on the look's row does, and a walk from
+    outside is refused, each with the same why.
+    """
+    stays_up_saying(shell, UNWRITTEN)
+    shell.close_launcher()
+    in_for_you(shell)
+    shell.launcher_until(lambda shown: group in shown["rows"])
+    shell.down_to(group)
+    shell.step_in()
+    shell.launcher_until(lambda shown: title in shown["rows"])
+    shell.down_to(title)
+    shell.send_key("ret")
+    stays_up_saying(shell, UNWRITTEN)
+    shell.close_launcher()
+    walked_open_of_an_unwritten_copy_is_refused(shell, title)
+
+
+def stays_up_saying(shell: Shell, said: str) -> None:
+    """See that the launcher stays up after a Return that did nothing, its foot saying `said`.
+
+    The foot says it for a frame even where the launcher then shuts, so a key of his is
+    sent after and must move the selection, which only a launcher that kept the keys does.
+    """
+    shell.launcher_until(lambda shown: shown["open"] and said in foot(shown))
+    shown = shell.showing()
+    pressed = (shown["selected"] or {}).get("name")
+    others = [name for name in shown["rows"] if name != pressed]
+    assert shown["open"], f"the launcher shut on a Return that did nothing: {shown}"
+    assert others, f"no other row to move to after a Return that did nothing: {shown}"
+    shell.down_to(others[0])
+    shown = shell.showing()
+    assert shown["open"], f"the launcher shut after a Return that did nothing: {shown}"
+
+
+def walked_open_of_an_unwritten_copy_is_refused(shell: Shell, title: str) -> None:
+    """Walk the Open of a look whose copy can't be written from outside: refused, saying why.
+
+    Told only on the foot, the walk answered done for a look that opened nothing, its why
+    dropped as a walk's tells are (#9430's round). Nothing opens to say it, since no press
+    of his asked, and no word waits for his next opening.
+    """
+    waited = shell.showing()["toldWaiting"]
+    asked = json.dumps({"steps": ["Now", "For You", "To Read", title, "Open"], "sure": True})
+    did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
+    assert did.get("refused") == UNWRITTEN, (
+        f"an Open walked from outside over a copy that can't be written was answered {did}"
+    )
+    shown = shell.showing()
+    up = shown["open"] or shown["opening"]
+    assert not up, f"a walked Open's refusal opened the launcher, saying {shown['saying']}"
+    assert shown["toldWaiting"] == waited, (
+        f"a walked Open's why waits for his next opening: {shown['toldWaiting']} words wait, "
+        f"where {waited} did"
+    )
+
+
 def talks(inbox: Path) -> list[Path]:
     """Give the steers in an inbox that told the session what the disk guard says."""
     return [
@@ -3395,6 +3995,57 @@ def talks(inbox: Path) -> list[Path]:
 def made_by_agents(shell: Shell) -> int:
     """Give how many rows Agents has made since the shell started."""
     return shell.rows_made("agents")
+
+
+def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell: Shell) -> None:
+    """Return on a look that leads to its session keeps the launcher where it can't go there.
+
+    A look a session raises to show him its terminal leads to that session, and being a
+    want its Return runs at once, the launcher still up. A session laid here runs in no
+    terminal the launcher can reach, so the foot says it wasn't opened; the Return that
+    ran the act then shut the launcher a frame on, and the press showed nothing (#9446's
+    round, mended over a stand-in by #9452, whose round asked for the press itself).
+    The foot names the session pressed, so no word an earlier case left passes for it,
+    and a look that opened nothing isn't answered as seen.
+    """
+    since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    for address, title in (("ROOMER", "Room Terminal"), ("ROOMR2", "Other Terminal")):
+        wants = {
+            "kind": "approval",
+            "since": since,
+            "said": f"Look: {title}",
+            "asked": "Open: /home/room",
+            "ask": {
+                "look": {"kind": "terminal", "title": title, "target": "/home/room"},
+                "choices": [{"value": "seen", "label": "Just See"}],
+            },
+        }
+        lay(address, f"{title} Quest", {"state": "listening", "busy": False, "wants": wants})
+    steered = steers("ROOMER")
+    try:
+        heard_wanting(shell, ("ROOMER", "ROOMR2"), since)
+        in_for_you(shell)
+        shell.launcher_until(lambda shown: "To Read" in shown["rows"])
+        shell.down_to("To Read")
+        shell.step_in()
+        shell.launcher_until(lambda shown: "Room Terminal" in shown["rows"])
+        shell.down_to("Room Terminal")
+        pressed = (shell.showing()["selected"] or {}).get("name")
+        assert pressed == "Room Terminal", f"Return would press {pressed}"
+        shell.send_key("ret")
+        stays_up_saying(
+            shell,
+            "Room Terminal Quest not opened \u00b7 it runs in a terminal the launcher can't reach",
+        )
+        assert steers("ROOMER") == steered, (
+            f"a look that opened nothing was answered: {steers('ROOMER') - steered}"
+        )
+    finally:
+        for address in ("roomer", "roomr2"):
+            (PRESENCE / f"{address}.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-roomer")
+        left_the_node("s-roomr2")
 
 
 def landings_looked(shell: Shell) -> int:
@@ -5179,6 +5830,8 @@ def test_super_s_line_shows_a_reply_the_void_wrote_once_in_its_thread_and_not_as
 # the shell its service manager started alone (places.rs), which the sandbox's isn't.
 STARTS_UNLISTED = "starts nothing: the repositories to start in aren't listed"
 UNLISTED = "the repositories to start in weren't listed: only the launcher lists places here"
+# What it says of an :in naming a place that's none listed, as none is here.
+UNPICKED = "starts nothing: nowhere names no one repository or zone listed"
 
 
 def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_it_went(
@@ -5251,10 +5904,104 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
     assert led["talks"], led
     assert not led["footCut"], led
     assert 0 < led["footEnds"] <= led["footKeysAt"], led
+    # Over a start the : line offers in, which says where it begins, as Return asks him
+    # where one that says no place does; a place that's none listed starts nothing, says so
+    # on the foot and leaves his words typed, the keys back in normal, where his : began.
+    shell.send_key("esc")
+    shell.send_chars(":")
+    shell.launcher_until(lambda shown: shown["line"]["menu"][:1] == ["in"])
+    shell.send_chars("in nowhere")
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: shown["line"]["refused"] == UNPICKED and not shown["line"]["commanding"]
+    )
+    unplaced = shell.showing()["line"]
+    assert unplaced["typed"] == words, f"an :in that named no place took his words: {unplaced}"
+    assert unplaced["mode"] == "normal", f"an :in left the line in {unplaced['mode']}"
+    # His next : opens empty, never on the `in nowhere` the last one ran, which a bare
+    # Return would run again.
+    shell.send_chars(":")
+    shell.launcher_until(lambda shown: shown["line"]["commanding"])
+    again = shell.showing()["line"]
+    assert again["command"] == "", f"a second : opened on what the first ran: {again}"
+    shell.send_key("esc")
+    shell.launcher_until(lambda shown: not shown["line"]["commanding"])
+    shell.send_chars("A")
+    shell.launcher_until(lambda shown: shown["line"]["mode"] == "insert")
     shell.send_key("ctrl-u")
     shell.launcher_until(lambda shown: shown["line"]["typed"] == "")
     shell.as_account(line)
     shell.launcher_until(lambda shown: not shown["line"]["up"])
+
+
+ASKS_VOID_ALONE = "asks the void, and starts nothing"
+
+
+def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
+    shell: Shell,
+) -> None:
+    """Over a line that names a cell yet asks, the foot says it's the void's, and no more here.
+
+    A line that begins a start but bears a mark that asks goes to the void, since a paid
+    cell started by a question costs more than a task the void is asked to start. The foot
+    said over it what it says over any line, so a task that only bore the mark, as one
+    naming `a ?? b` does, read as a start until none came (a council, 2026-12-10). It says
+    which it is before his Return. The colon that would make a start of the same words is
+    named only where that start would begin somewhere: here the places are unlisted, the
+    colon'd line's own foot says nothing starts, and this case once waited for a telling
+    that a colon after its cell starts it, then typed it and read that it doesn't (a
+    council, 2026-12-10).
+    """
+    line = shell.ipc("line")
+    task = "mend the a ?? b fallback"
+    shell.as_account(line)
+    shell.launcher_until(
+        lambda shown: shown["line"]["keys"] and shown["line"]["about"] == "to the void"
+    )
+    try:
+        asks = f"start a cell to {task}"
+        shell.send_chars(asks)
+        shell.launcher_until(
+            lambda shown: (
+                shown["line"]["typed"] == asks and shown["line"]["about"] == ASKS_VOID_ALONE
+            )
+        )
+        asked = shell.showing()["line"]
+        # Said whole, the keys giving way to it, as a start's own words are: with no line
+        # listed the foot has no keys to give way to, and this would prove nothing.
+        assert asked["talks"], f"no line is listed, so the foot offers no keys: {asked}"
+        assert not asked["footCut"], f"the foot's telling was cut: {asked}"
+        assert 0 < asked["footEnds"] <= asked["footKeysAt"], (
+            f"the foot's telling gave way to the keys, or ran under them: {asked}"
+        )
+        shell.send_key("ctrl-u")
+        shell.launcher_until(
+            lambda shown: shown["line"]["typed"] == "" and shown["line"]["about"] == "to the void"
+        )
+        starts = f"start a cell: {task}"
+        shell.send_chars(starts)
+        shell.launcher_until(
+            lambda shown: (
+                shown["line"]["typed"] == starts and shown["line"]["about"] == STARTS_UNLISTED
+            )
+        )
+        shell.send_key("ctrl-u")
+        shell.launcher_until(
+            lambda shown: shown["line"]["typed"] == "" and shown["line"]["about"] == "to the void"
+        )
+        # A colon after its cell wouldn't start this one anywhere, so the foot names none.
+        turned = "start a cell or wait?"
+        shell.send_chars(turned)
+        shell.launcher_until(
+            lambda shown: (
+                shown["line"]["typed"] == turned and shown["line"]["about"] == ASKS_VOID_ALONE
+            )
+        )
+    finally:
+        shell.send_key("ctrl-u")
+        shell.launcher_until(lambda shown: shown["line"]["typed"] == "")
+        shell.as_account(line)
+        shell.launcher_until(lambda shown: not shown["line"]["up"])
 
 
 # The carries the node ordered, as it keeps them (mycelium's carry::ordered), in its state.
@@ -5705,6 +6452,83 @@ def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(
         (PRESENCE / "asking.json").unlink(missing_ok=True)
         shell.close_launcher()
         left_the_node("s-asking")
+
+
+# What a session asks at length, as the harness writes it in its want: paragraphs, a list
+# indented under one, a run of blank lines, and the one line its row says last.
+LONG_ASK = (
+    "It's on main, and two ways lead on from here.\n\nTwo ways on:\n"
+    "  - left, which keeps the old rows\n  - right, which draws them again\n\n\n\n"
+    "The first is less to undo.\n\nThe second reads better.\n\nWhich way?"
+)
+# The same as its drawer says it: each run of blank lines one, its list indented as written.
+LONG_ASK_DRAWN = LONG_ASK.replace("\n\n\n\n", "\n\n")
+# A session's name too long for two lines of its drawer's title.
+LONG_NAME = (
+    "A quest of its own whose name runs on past the two lines a title is cut to,"
+    " so that its end would be lost to a mark for as long as its session asks"
+)
+# How far apart a drawer's title sets its lines (Theme.level.title.pitch), and how near a
+# reported length is, which the shell says to a hundredth.
+TITLE_LEADING = 24
+NEAR = 0.02
+# The lines a drawer's prose shows while its fold is shut (Drawer.qml's proseMost).
+PROSE_AT_REST = 5
+
+
+def test_a_session_asking_at_length_says_all_of_it_in_its_drawer(shell: Shell) -> None:
+    """A session asking at length says all of it in its drawer: five lines at rest, z a the rest.
+
+    Its drawer said only its one line, so Joel opened a session that had asked for him and had
+    to ask it what for (2026-12-11). Its name stays whole over the ask, as it is over what its
+    quest is about, and the fold is left shut, as it was found. Here and not in a unit case,
+    since only the shell's own drawer says how many lines Qt laid its name and its prose in.
+    """
+    since = datetime.now(UTC).isoformat()
+    wants = {"kind": "question", "since": since, "said": "Which way?", "asked": LONG_ASK}
+    lay("ATLENGTH", LONG_NAME, {"state": "listening", "busy": False, "wants": wants})
+
+    def asks_at_rest(shown: Json) -> bool:
+        drawer = shown["drawer"]
+        return (
+            (shown["selected"] or {}).get("name") == LONG_NAME
+            and drawer["body"] == LONG_ASK_DRAWN
+            and drawer["folded"] is True
+            and drawer["bodyLines"] == PROSE_AT_REST
+        )
+
+    try:
+        shell.as_account(shell.ipc("collection", "agents"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: LONG_NAME in shown["rows"])
+        # By its address, so whatever else the run left in Agents, the row is this session's.
+        shell.type_in("atlength", selecting=LONG_NAME)
+        shell.launcher_until(asks_at_rest)
+        drawer = shell.showing()["drawer"]
+        drawn = str(drawer["bodyDrawn"])
+        assert drawn.endswith("\u2026"), f"its ask isn't cut at rest: {drawer}"
+        assert any(line.startswith("  - left") for line in drawn.splitlines()), (
+            f"its list lost its indent as drawn: {drawn!r}"
+        )
+        lines = drawer["lines"]
+        assert float(lines["titleLast"]) - float(lines["title"]) >= 2 * TITLE_LEADING - NEAR, (
+            f"its name is cut to two lines while it asks: {lines}"
+        )
+        shell.normal()
+        shell.send_chars("za")
+        shell.launcher_until(
+            lambda shown: (
+                shown["drawer"]["folded"] is False
+                and shown["drawer"]["bodyLines"] >= len(LONG_ASK_DRAWN.splitlines())
+            )
+        )
+        shell.send_chars("za")
+        shell.launcher_until(asks_at_rest)
+        shell.on_find()
+    finally:
+        (PRESENCE / "atlength.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-atlength")
 
 
 def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
@@ -6427,6 +7251,168 @@ def stepped_into_its_acts(shell: Shell, name: str) -> None:
     shell.launcher_until(lambda shown: "Go To" in shown["rows"])
 
 
+def journal_says(shell: Shell, since: int, words: str) -> None:
+    """Wait for the shell's journal to say the words since the mark, which bounds no act."""
+    deadline = time.monotonic() + 30
+    while words not in launcher_on_niri.logged_since(shell, since):
+        assert time.monotonic() < deadline, f"the journal never said {words!r}: {shell.tail()}"
+        time.sleep(0.2)
+
+
+def went_nowhere(address: str, heard: str) -> str:
+    """Give Agents' journal line for a Go To that found no session, none here heard yet."""
+    return (
+        f'Go To found no session at "{address}", the sessions here not heard yet, heard by: {heard}'
+    )
+
+
+def walked_go_to_unheard_stays_shut(shell: Shell, name: str, address: str) -> None:
+    """Walk the Go To of a session not heard yet from outside, the launcher shut: it stays so.
+
+    The act waits for the launcher to be gone and runs as walked, so its why is told to its
+    walk, answered by then, and the journal alone says it was refused. Opened to say it, as
+    his own Go To is, the launcher came up over what he typed in, its first keys held back
+    and its foot empty, the why dropped as a walk's is (a council, 2026-12-10). Agents'
+    own line says who heard, so a report of a Go To that did nothing reads why.
+    """
+    since = shell.mark()
+    asked = json.dumps({"steps": ["Agents", name, "Go To"], "sure": True})
+    did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
+    assert did.get("done"), f"a Go To walked from outside wasn't answered done: {did}"
+    journal_says(shell, since, "run once the launcher was gone, was refused as it ran")
+    journal_says(shell, since, went_nowhere(address, "late"))
+    shown = shell.showing()
+    up = shown["open"] or shown["opening"]
+    assert not up, f"a walked Go To's refusal opened the launcher, saying {shown['saying']}"
+
+
+# What the foot says of a Go To whose session isn't heard yet, as far as a case reads it.
+UNHEARD_YET = "its session isn't heard yet"
+
+
+@contextlib.contextmanager
+def one_row_held(shell: Shell) -> Iterator[None]:
+    """Hold the rows waiting for the launcher to be gone while the body lays what stands.
+
+    Leaving lets them go, the one row the body asked running at once, its moment over.
+    """
+    held = gone_held(shell, hold=True)
+    try:
+        assert held == "held, 0 waiting, not due", f"holding the rows answered {held!r}"
+        yield
+        shell.launcher_until(lambda shown: shown["goneWaiting"] == 1 and shown["goneDue"])
+    finally:
+        let = gone_held(shell, hold=False)
+    assert let == "let go, 1 waiting, due", f"letting the row go answered {let!r}"
+
+
+def chord_pressed(shell: Shell) -> None:
+    """Press the launcher's chord as niri runs it, down the socket launcher-say writes."""
+    with socket.socket(socket.AF_UNIX) as said:
+        said.connect(str(Path(os.environ["XDG_RUNTIME_DIR"]) / "launcher.sock"))
+        said.sendall(b"toggle\n")
+    shell.launcher_ready()
+
+
+def word_let_go(shell: Shell) -> None:
+    """Type a key so the foot lets the word go, and close the launcher."""
+    shell.send_chars("x")
+    shell.launcher_until(lambda shown: shown["open"] and UNHEARD_YET not in foot(shown))
+    shell.close_launcher()
+
+
+def pressed_go_to(shell: Shell, name: str) -> int:
+    """Press a session's Go To, which shuts the launcher, and give the journal's mark before."""
+    stepped_into_its_acts(shell, name)
+    shell.down_to("Go To")
+    pressed = shell.mark()
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: not shown["open"] and shown["goneWaiting"] == 1)
+    return pressed
+
+
+def late_go_to_stays_where_he_opened(shell: Shell, name: str, address: str) -> None:
+    """Run his Go To of a session not heard yet once he has the launcher open again.
+
+    The press shuts the launcher and its row waits; by the time it runs he has opened the
+    launcher by his chord, so its word is said on that foot and the launcher stays.
+    """
+    with one_row_held(shell):
+        pressed = pressed_go_to(shell, name)
+        chord_pressed(shell)
+    journal_says(shell, pressed, went_nowhere(address, "stayed"))
+    shell.launcher_until(lambda shown: shown["open"] and UNHEARD_YET in foot(shown))
+    word_let_go(shell)
+
+
+def late_walk_says_nothing_where_he_opened(shell: Shell, name: str, address: str) -> None:
+    """Run a Go To walked from outside once he has the launcher open: his foot stays as it was.
+
+    A walk is a program's, so its word goes to its walk, answered by then, and the journal:
+    nothing is said on a launcher he has up, and nothing kept for an opening of his.
+    """
+    asked = json.dumps({"steps": ["Agents", name, "Go To"], "sure": True})
+    with one_row_held(shell):
+        since = shell.mark()
+        did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
+        assert did.get("done"), f"a Go To walked from outside wasn't answered done: {did}"
+        chord_pressed(shell)
+        stood = shell.showing()
+    journal_says(shell, since, went_nowhere(address, "late"))
+    shown = shell.showing()
+    before, after = (
+        (one["open"], one["saying"], one["toldWaiting"], one["toldKept"]) for one in (stood, shown)
+    )
+    assert after == before, f"a walk's late word reached him: {before} became {after}"
+    assert after[0], f"the launcher he opened didn't stay up: {after}"
+    assert after[-1] == 0, f"a walk's late word was kept for his opening: {after}"
+    shell.close_launcher()
+
+
+def late_go_to_waits_out_a_links_launcher(shell: Shell, name: str, address: str) -> None:
+    """Run his Go To of a session not heard yet over a launcher a link opened meanwhile.
+
+    That launcher's first keys are held from him and its foot says the link's own word, so
+    his waits: kept apart, left kept by the next opening a link makes, and said at the
+    first his chord makes, by the road niri's binds take.
+    """
+    with one_row_held(shell):
+        pressed = pressed_go_to(shell, name)
+        did = followed(shell, "goTo", "GONE44")
+        assert did == {"done": False, "said": NOT_HEARD}, did
+        told_in_agents(shell, UNHEARD_YET)
+        stood = shell.showing()
+    journal_says(shell, pressed, went_nowhere(address, "waits"))
+    shown = shell.showing()
+    told = (shown["open"], shown["saying"], shown["toldKept"] - stood["toldKept"])
+    assert told == (True, stood["saying"], 1), f"his late word didn't wait over a link's: {told}"
+    word_let_go(shell)
+    did = followed(shell, "goTo", "GONE44")
+    assert did == {"done": False, "said": NOT_HEARD}, did
+    told_in_agents(shell, UNHEARD_YET)
+    kept = shell.showing()["toldKept"]
+    assert kept == 1, f"an opening a link made left {kept} kept for his own, not the one"
+    word_let_go(shell)
+    taken = shell.mark()
+    chord_pressed(shell)
+    shell.launcher_until(
+        lambda shown: shown["open"] and UNHEARD_YET in foot(shown) and shown["toldKept"] == 0
+    )
+    journal_says(shell, taken, "1 kept for an opening of his own taken in")
+    word_let_go(shell)
+
+
+def late_go_tos_reach_who_hears(shell: Shell, name: str, address: str) -> None:
+    """Run a Go To of a session not heard yet late each way its word can go.
+
+    Each waits for the launcher to be gone, held there (holdGone) while the case lays what
+    stands as it runs, which the moment's length left no time for.
+    """
+    late_go_to_stays_where_he_opened(shell, name, address)
+    late_walk_says_nothing_where_he_opened(shell, name, address)
+    late_go_to_waits_out_a_links_launcher(shell, name, address)
+
+
 def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_session(
     shell: Shell,
 ) -> None:
@@ -6456,6 +7442,7 @@ def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_se
             launcher_on_niri.warmed(shell)
             stepped_into_its_acts(shell, "Early Quest")
             shell.down_to("Go To")
+            pressed = shell.mark()
             shell.send_key("ret")
             # Judged on the reading the wait passed on, not on a later one.
             seen: list[str] = []
@@ -6472,7 +7459,10 @@ def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_se
                 f"a Go To pressed before any session was heard wasn't said as not heard: {early}"
             )
             assert "ended" not in early, f"it was said ended on no evidence: {early}"
+            journal_says(shell, pressed, went_nowhere("EARLYQ", "opened"))
             shell.close_launcher()
+            walked_go_to_unheard_stays_shut(shell, "Early Quest", "EARLYQ")
+            late_go_tos_reach_who_hears(shell, "Early Quest", "EARLYQ")
             # A link's Go To and its carry, asked meanwhile of a session nothing names, say the
             # same: whichever key asks, nothing has said it ended.
             for verb in ("goTo", "carryTo"):

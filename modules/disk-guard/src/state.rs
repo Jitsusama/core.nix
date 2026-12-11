@@ -18,6 +18,9 @@ pub mod paths;
 /// The version this guard writes.
 pub const VERSION: u32 = 1;
 
+/// The file in a guard's state folder its memory is kept in.
+pub const MEMORY: &str = "memory.json";
+
 /// What the guard has learned and when it last did its upkeep.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Memory {
@@ -164,6 +167,17 @@ pub struct Memory {
     /// 30 minutes with the person at the desk.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub holders_measured: Option<crate::holders::LastMeasure>,
+    /// What the guard owes of measuring what holds the disks: since
+    /// when a disk was pressed with no whole measure since, whether a
+    /// clear asked for one, and when it last said one waits. Kept, so
+    /// a disk that filled by day is measured in the measure's hours
+    /// though healthy by then, and a guard started again owes, asks
+    /// and says as the last would have.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::holders::owed::Owed::is_nothing"
+    )]
+    pub holders_owed: crate::holders::owed::Owed,
     /// What a newer guard wrote that this one doesn't know.
     #[serde(flatten)]
     pub rest: serde_json::Map<String, serde_json::Value>,
@@ -197,6 +211,7 @@ impl Default for Memory {
             spent_due: false,
             ended: BTreeSet::new(),
             holders_measured: None,
+            holders_owed: crate::holders::owed::Owed::default(),
             rest: serde_json::Map::new(),
         }
     }
@@ -292,8 +307,8 @@ pub fn share_unflushed<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
 }
 
 /// Makes everything in the state folder `state` its owner's alone but the
-/// journal, the disks' count and each disk's least use by day, which
-/// every account reads, before the folder lets other accounts through
+/// journal, the disks' count, each disk's least use by day and the
+/// store's holders, which every account reads, before the folder lets other accounts through
 /// to it: an earlier guard saved under the umask, readable by anyone,
 /// which a folder of root's alone hid. A link is left as it is, since
 /// its mode means nothing.
@@ -302,17 +317,32 @@ pub fn private(state: &Path) -> io::Result<()> {
         let entry = entry?;
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        let shared = [crate::accounting::KEPT, crate::least::FILE];
-        if name.starts_with("journal.jsonl") || shared.contains(&&*name) {
+        let shared = [
+            crate::accounting::KEPT,
+            crate::least::FILE,
+            crate::written::FILE,
+            crate::store_kept::FILE,
+        ];
+        if name.starts_with("journal.jsonl") {
             continue;
         }
         let kind = entry.file_type()?;
         let mode = if kind.is_dir() {
             0o700
-        } else if kind.is_file() {
-            0o600
-        } else {
+        } else if !kind.is_file() {
             continue;
+        } else if shared.contains(&&*name) {
+            // Made every account's again, not left as found: a guard
+            // from before the file was shared, run over this folder
+            // since, made it its owner's alone. Set by the name, a
+            // moment after its kind was read: only this folder's
+            // owner makes or renames an entry here, the machine's
+            // folder being root's, so none aims the name elsewhere
+            // between the two. A folder others may write to would
+            // need the file's own handle for this.
+            0o644
+        } else {
+            0o600
         };
         fs::set_permissions(entry.path(), fs::Permissions::from_mode(mode))?;
     }

@@ -36,6 +36,7 @@ import Quickshell
 import QtQuick
 import "Hearing.js" as Hearing
 import "launcher" as Launcher
+import "launcher/Reached.js" as Reached
 import "pieces" as Pieces
 
 ShellRoot {
@@ -270,10 +271,15 @@ ShellRoot {
         // Whether it's walked from outside (Launcher.qml's cataloguing),
         // and what a walk was told it couldn't do (its walkRefused).
         property bool cataloguing: false
-        property var walkTold: []
+        // No act asked from outside runs (Launcher.qml's walking), so it
+        // holds no list of what a walk was told, as the launcher holds
+        // none then, and a why told with no walk is told to nobody.
+        property bool walking: false
+        property var walkTold: null
 
         function walkRefused(why) {
-            walkTold = walkTold.concat([why]);
+            if (walkTold !== null)
+                walkTold = walkTold.concat([why]);
         }
 
         function wants(source) {
@@ -317,16 +323,12 @@ ShellRoot {
         function tellOnOpen(told, loose, about) {
             toldShut = toldShut.concat([[told, loose === true, about ?? null]]);
         }
-        // What it was told failed, as toldThat's what and why, the place it
-        // was last asked to open into, and how often it was asked to say a
-        // Go To's session is gone, its keys held back (Launcher.qml's
-        // toldGone), which Now asks rather than opening it bare.
+        // What it was told failed, as toldThat's what and why, and the place
+        // it was last asked to open into.
         property var told: []
         property string intoAsked: ""
-        property int goneTold: 0
-        property var goneMoved: []
-        // How often it was asked to open and say what's held for its next opening
-        // (Launcher.qml's toldHere), as a Go To that couldn't go asks.
+        // How often it opened to say what's held for its next opening, his
+        // first keys held back, as an act that did nothing asks of one shut.
         property int hereTold: 0
 
         function toldThat(what, why) {
@@ -335,14 +337,68 @@ ShellRoot {
         function into(name) {
             intoAsked = name;
         }
-        function toldGone(moved) {
-            goneTold += 1;
-            goneMoved = goneMoved.concat([moved]);
-            return true;
+        // Whether a talk line is up, whether an act walked from outside runs
+        // once its walk has answered, and who heard that an act did nothing,
+        // by the rule Launcher.qml's hearsNothing reads too (Reached.heard,
+        // which picks the word a walk is told as well), each time it was
+        // asked: a walk told its word; a launcher up or opening asked to
+        // stay; over a talk line alone, nobody; and shut, opened to say it
+        // (counted as hereTold).
+        property bool talkUp: false
+        property bool walkedLate: false
+        property var heard: []
+        // Whether the launcher up is one a link opened, no key of his taken
+        // since (Prompt.qml's returnWaits), and what it kept for an opening
+        // of his own (Launcher.qml's toldForHim), by what each is about.
+        property bool linkedUp: false
+        property var toldHis: []
+
+        function heardNothing(why, what) {
+            return heardBy(Reached.heard({ walking, late: walkedLate, why, what, open,
+                opening, talk: talkUp, linked: false }));
         }
-        function toldHere() {
-            hereTold += 1;
-            return true;
+        // As Launcher.qml's toldNothing: who hears is asked first, and the
+        // word told only where he hears it (Reached.saidAt), a failure's as
+        // toldThat records it and any other as tellOnOpen does.
+        function toldNothing(tell, why, what) {
+            const hears = Reached.heard({ walking, late: walkedLate, why, what, open, opening,
+                talk: talkUp, linked: linkedUp });
+            const where = Reached.saidAt(hears.by);
+            if (where === "open" && tell.failed === true)
+                toldThat(tell.about, why);
+            else if (where === "open")
+                tellOnOpen(tell.told, tell.loose, tell.about);
+            else if (where === "next")
+                toldHis = toldHis.concat([tell.about]);
+            return heardBy(hears);
+        }
+        function toldGone(moved) {
+            const gone = goneSaid(moved);
+            return toldNothing({ told: [[gone.gone, gone.why]], loose: true, about: gone.gone,
+                failed: true }, gone.why, gone.gone);
+        }
+        function heardBy(hears) {
+            if (hears.by === "walk" || hears.by === "late")
+                walkRefused(hears.word);
+            else if (hears.by === "stayed")
+                stayUp();
+            else if (hears.by === "opened")
+                hereTold += 1;
+            heard = heard.concat([hears.by]);
+            return hears.by;
+        }
+        // Whether its words for a session gone say no why, as words edited
+        // so might.
+        property bool whyless: false
+
+        function goneSaid(moved) {
+            return { gone: `gone:${moved}`, why: whyless ? "" : `why:${moved}` };
+        }
+        // How often an act run at once asked it to stay (Launcher.qml's stayUp).
+        property int stayAsked: 0
+
+        function stayUp() {
+            stayAsked += 1;
         }
         // The looks a link waited on that Now handed back once the looks
         // were told (Launcher.qml's lookLinkHeard).
@@ -3290,7 +3346,250 @@ ShellRoot {
                 spot: "on:look:h" })
                 && linkedHistory.verbs().some(row => row.key === linkedDone.spot),
             JSON.stringify([linkedDone, linkedHistory?.verbs().map(row => row.key)]));
+        // A look's own file naming a text is no room's copy: Open opens its path,
+        // so its drawer never says a copy opens (#9430's round). Only a want gives
+        // a look its copy (LookWants.js's opensCopy), and a file is read with none.
+        now.lookTexts = Object.assign({}, linkedTexts, { "f.json": JSON.stringify({ v: 1,
+            id: "f", kind: "file", at: root.lookedAt, target: "/home/room/notes.md",
+            title: "Read F", why: "Because.", state: "waiting", asks: false, text: "x",
+            cut: true }) });
+        const filed = now.looks.reading.find(one => one.id === "f");
+        const filedSaid = (filed === undefined ? [] : now.lookDrawer(filed).facts)
+            .map(each => each.value);
+        const copies = ["opensCopy", "opensStart"].map(id => now.waitingSaid(id, {}));
+        expect("the drawer of a look's own file naming a text promises no copy",
+            filed?.text === "x" && copies.every(said => !filedSaid.includes(said)),
+            JSON.stringify([filed?.text, filedSaid, copies]));
         now.lookTexts = linkedTexts;
+        // A copy that couldn't be written is said where he reads it at once: the
+        // launcher asked to stay, for a Return that ran it open, and to open, for
+        // an Open run once it had gone. Left for his next opening alone, the press
+        // showed nothing and said nothing (#9430's round).
+        const unwritten = now.waitingSaid("copyUnwritten", {});
+        const stood = [theLauncher.toldShut, theLauncher.hereTold, theLauncher.walkTold,
+            theLauncher.open];
+        theLauncher.toldShut = [];
+        theLauncher.hereTold = 0;
+        theLauncher.stayAsked = 0;
+        theLauncher.walkTold = [];
+        theLauncher.heard = [];
+        theLauncher.open = true;
+        now.copyUnwritten({ id: "u" });
+        const pressedSaid = JSON.stringify([theLauncher.toldShut, theLauncher.stayAsked,
+            theLauncher.hereTold, theLauncher.walkTold, theLauncher.heard]);
+        expect("a copy that couldn't be written keeps a launcher still up to say so",
+            pressedSaid === JSON.stringify([[[[[unwritten, ""]], true, "u"]], 1, 0, [],
+                ["stayed"]]), pressedSaid);
+        theLauncher.open = false;
+        now.copyUnwritten({ id: "u" });
+        const lateSaid = JSON.stringify([theLauncher.stayAsked, theLauncher.hereTold,
+            theLauncher.heard]);
+        expect("and opens one that had shut", lateSaid === JSON.stringify([1, 1,
+            ["stayed", "opened"]]), lateSaid);
+        // Asked from outside, the walk is told why and nothing stays or opens, as no
+        // press of his asked: told nothing, it answered done for a look unopened.
+        // Nothing is told for his foot, up or not: a walk's word is its walk's.
+        const toldPressed = theLauncher.toldShut.length;
+        theLauncher.walking = true;
+        theLauncher.open = true;
+        now.copyUnwritten({ id: "u" });
+        theLauncher.open = false;
+        theLauncher.walking = false;
+        const walkedSaid = JSON.stringify([theLauncher.stayAsked, theLauncher.hereTold,
+            theLauncher.walkTold, theLauncher.heard.slice(2),
+            theLauncher.toldShut.length - toldPressed]);
+        expect("asked by a walk over a launcher up, the walk alone is told why and no "
+            + "launcher stays or opens",
+            walkedSaid === JSON.stringify([1, 1, [unwritten], ["walk"], 0]), walkedSaid);
+        // His own late Open over a launcher a link opened waits for an opening
+        // of his own, that foot left as it stands.
+        theLauncher.open = true;
+        theLauncher.linkedUp = true;
+        theLauncher.toldHis = [];
+        now.copyUnwritten({ id: "u" });
+        theLauncher.open = false;
+        theLauncher.linkedUp = false;
+        const linkedSaid = JSON.stringify([theLauncher.stayAsked, theLauncher.hereTold,
+            theLauncher.heard.slice(3), theLauncher.toldShut.length - toldPressed,
+            theLauncher.toldHis]);
+        expect("over a launcher a link opened, his late Open's word waits for his own opening",
+            linkedSaid === JSON.stringify([1, 1, ["waits"], 0, ["u"]]), linkedSaid);
+        theLauncher.toldHis = [];
+        theLauncher.toldShut = stood[0];
+        theLauncher.hereTold = stood[1];
+        theLauncher.walkTold = stood[2];
+        theLauncher.open = stood[3];
+        theLauncher.heard = [];
+        // A room's look that names its whole file under its quest's folder here has that
+        // copied out and opened, a long file whole and a picture at all, where its want
+        // carried only the file's start or nothing (LookCopies.js; four pictures a room
+        // made were carried home by hand, WCJQSG, 2026-12-11). The copier is stood in:
+        // its own doors are look-whole-doors.sh's.
+        const wholeAsks = [];
+        const copierStood = now.copiesWhole;
+        now.copiesWhole = (command, then) => wholeAsks.push({ command, then });
+        const wholeQuest = "QEST-20261109-XY9H5C";
+        const wholeSum = "ab".repeat(32);
+        const wholeWant = (address, look) => ({ address, title: "Room W", presence: {
+            quest: wholeQuest, wants: { kind: "approval", since: "2026-11-08T15:00:00.000Z",
+                said: `Look: ${look.title}`, asked: "It is long.",
+                ask: { look, choices: [{ value: "seen", label: "Seen" }] } } } });
+        const wholeNamed = path => ({ quest: wholeQuest, path, sha256: wholeSum });
+        const answersStood = now.lookAnswers;
+        const wholeStood = [agents.answered, theLauncher.hereTold, theLauncher.stayAsked];
+        // What an Open of `look` did once its copy ended as `code`: what the copier was
+        // asked, what was opened, whom was answered, what his foot was told and what a
+        // walk was. One `walked` is asked from outside, and that walk is over by the
+        // time its copy ends, as a copy outlasts the act that began it. Each begins with
+        // no look's file known unopened.
+        const walkStood = theLauncher.walkTold;
+        const wholeOpened = (look, code, walked) => {
+            now.lookAnswers = {};
+            now.wholeShort = {};
+            theLauncher.toldShut = [];
+            theLauncher.walkTold = walked === true ? [] : null;
+            const [asked, opened, answered] = [wholeAsks.length, Niri.spawned.length,
+                agents.answered.length];
+            theLauncher.walking = walked === true;
+            const began = now.openLook(look);
+            const walk = theLauncher.walkTold;
+            theLauncher.walking = false;
+            theLauncher.walkTold = null;
+            const before = [Niri.spawned.length - opened, agents.answered.length - answered];
+            wholeAsks.slice(asked).forEach(ask => ask.then(code));
+            return { began, before, walk, asks: wholeAsks.slice(asked).map(ask => ask.command),
+                opens: Niri.spawned.slice(opened),
+                answers: agents.answered.slice(answered).map(one => one.fields.value),
+                told: theLauncher.toldShut.map(one => one[0][0][0]) };
+        };
+        Sessions.wanting = [wholeWant("ROOMW1", { kind: "file", title: "Long W",
+            target: "/r/long.md", text: "# Long\nIts start.", cut: true, bytes: 90000,
+            copy: wholeNamed("attachments/looks/0123456789ab-long.md") })];
+        const longLook = now.looks.reading.find(one => one.title === "Long W") ?? null;
+        const runtime = Quickshell.env("XDG_RUNTIME_DIR");
+        const wholeAt = `${runtime}/quickshell-look-want-ROOMW1-approval-2026-11-08T15-00-00.000Z`;
+        const longWhole = wholeOpened(longLook, 0);
+        expect("a cut look naming its whole file has that copied out of its quest's folder, "
+            + "by the script beside the shell's files, ended if it takes past its patience, "
+            + "nothing opened or answered before it ends and no walk told anything",
+            longWhole.began === true && JSON.stringify(longWhole.before) === "[0,0]"
+                && longWhole.walk === null && longWhole.asks.length === 1
+                && longWhole.asks[0].slice(0, 3).join(" ") === "timeout 20 sh"
+                && longWhole.asks[0][3].endsWith("/look-whole.sh")
+                && longWhole.asks[0][4].endsWith("/pi/agentic-harness.pi/quest-workflow/quests")
+                && JSON.stringify(longWhole.asks[0].slice(5)) === JSON.stringify([wholeQuest,
+                    "attachments/looks/0123456789ab-long.md", wholeSum, `${wholeAt}-whole.txt`]),
+            JSON.stringify(longWhole));
+        expect("copied, the whole file opens and its look is answered as seen",
+            JSON.stringify([longWhole.opens, longWhole.answers, longWhole.told])
+                === JSON.stringify([[["xdg-open", `${wholeAt}-whole.txt`]], ["seen"], []]),
+            JSON.stringify(longWhole));
+        const longStart = wholeOpened(longLook, 3);
+        const longBroken = wholeOpened(longLook, 6);
+        expect("not here yet, the words its want carried open in its place, as before a look "
+            + "named its whole file, and it is answered as seen; and he's told at his next "
+            + "opening that only its start opened, not yet here said only of one not found",
+            JSON.stringify([longStart.opens, longStart.answers, longStart.told,
+                longBroken.opens, longBroken.answers, longBroken.told])
+                === JSON.stringify([[["xdg-open", `${wholeAt}.txt`]], ["seen"],
+                    [now.waitingSaid("startAway", {})], [["xdg-open", `${wholeAt}.txt`]],
+                    ["seen"], [now.waitingSaid("startUnopened", {})]]),
+            JSON.stringify([longStart, longBroken]));
+        Sessions.wanting = [wholeWant("ROOMW1", { kind: "file", title: "Shot W",
+            target: "/r/shot.png", binary: true, bytes: 4096,
+            copy: wholeNamed("attachments/looks/0123456789ab-shot.png") })];
+        const shotLook = now.looks.reading.find(one => one.title === "Shot W") ?? null;
+        const shotWhole = wholeOpened(shotLook, 0);
+        expect("a room's picture, which carries no words, opens as a picture and is answered",
+            JSON.stringify([shotWhole.opens, shotWhole.answers, shotWhole.told])
+                === JSON.stringify([[["xdg-open", `${wholeAt}-whole.png`]], ["seen"], []]),
+            JSON.stringify(shotWhole));
+        const shotMissing = wholeOpened(shotLook, 3);
+        const shotAway = wholeOpened(shotLook, 6);
+        expect("a picture whose file isn't here, or isn't the one its look named, opens "
+            + "nothing and is answered nothing, which he is told with which of the two it was",
+            JSON.stringify([shotAway.began, shotAway.opens, shotAway.answers, shotAway.told,
+                shotMissing.opens, shotMissing.answers, shotMissing.told])
+                === JSON.stringify([true, [], [], [now.waitingSaid("wholeUnopened", {})],
+                    [], [], [now.waitingSaid("wholeAway", {})]]),
+            JSON.stringify([shotAway, shotMissing]));
+        // Its next Open leads to its session, as one did before a look named its file,
+        // so no ending of the copier leaves a row he can't clear.
+        const ranStood = [Sessions.running, Sessions.wentTo];
+        const ledFrom = [wholeAsks.length, agents.answered.length];
+        Sessions.running = Sessions.wanting;
+        Sessions.wentTo = null;
+        now.lookAnswers = {};
+        const ledThere = now.openLook(shotLook);
+        expect("and its next Open asks no copy again: it leads to its session and is answered "
+            + "as seen, as a picture's look was before it named its file",
+            ledThere === true && wholeAsks.length === ledFrom[0]
+                && Sessions.wentTo?.address === "ROOMW1"
+                && agents.answered.slice(ledFrom[1]).map(one => one.fields.value).join()
+                    === "seen",
+            JSON.stringify([ledThere, wholeAsks.length - ledFrom[0],
+                Sessions.wentTo?.address ?? null, agents.answered.slice(ledFrom[1])]));
+        Sessions.running = ranStood[0];
+        Sessions.wentTo = ranStood[1];
+        // A second Open while the first's copy runs, as a press that showed nothing yet
+        // invites, asks no second copier to write the same file.
+        now.wholeShort = {};
+        const twiceFrom = wholeAsks.length;
+        now.openLook(shotLook);
+        now.openLook(shotLook);
+        const twice = wholeAsks.length - twiceFrom;
+        wholeAsks.slice(twiceFrom).forEach(ask => ask.then(0));
+        now.openLook(shotLook);
+        const thrice = wholeAsks.length - twiceFrom;
+        wholeAsks.slice(twiceFrom + twice).forEach(ask => ask.then(0));
+        expect("a second Open while one's copy runs asks no second copy, and one after it "
+            + "ended asks its own", twice === 1 && thrice === 2, JSON.stringify([twice, thrice]));
+        // Asked from outside, its opening is no press of his: opened, it answers nothing,
+        // and unopened it tells his foot nothing, though the walk that asked has ended
+        // by then and nothing else says it wasn't him. The walk is told as it asks that
+        // the copy is under way, since it ends before the copy does: told nothing, it
+        // answered done for a look that then opened nothing (a council, 2026-12-11).
+        const walkedWhole = wholeOpened(shotLook, 0, true);
+        const walkedUnopened = wholeOpened(shotLook, 3, true);
+        expect("a walk's opening of one answers nothing as seen and tells his foot nothing, "
+            + "and the walk is told its file is being copied out",
+            JSON.stringify([walkedWhole.opens.length, walkedWhole.answers, walkedWhole.walk,
+                walkedUnopened.opens, walkedUnopened.answers, walkedUnopened.told,
+                walkedUnopened.walk])
+                === JSON.stringify([1, [], [now.waitingSaid("wholeOpening", {})], [], [], [],
+                    [now.waitingSaid("wholeOpening", {})]]),
+            JSON.stringify([walkedWhole, walkedUnopened]));
+        const shotSaid = now.lookDrawer(shotLook).facts.map(each => each.value);
+        Sessions.wanting = [wholeWant("ROOMW1", { kind: "file", title: "Long W",
+            target: "/r/long.md", text: "# Long\nIts start.", cut: true, bytes: 90000,
+            copy: wholeNamed("attachments/looks/0123456789ab-long.md") })];
+        const longSaid = now.lookDrawer(now.looks.reading.find(one => one.title === "Long W"))
+            .facts.map(each => each.value);
+        expect("its drawer says its whole file or its picture opens, and how its words begin",
+            shotSaid.includes(now.waitingSaid("opensPicture", {}))
+                && longSaid.includes(now.waitingSaid("opensWhole", {}))
+                && longSaid.includes("# Long\nIts start.") && !shotSaid.includes(""),
+            JSON.stringify([shotSaid, longSaid]));
+        // A look lowered while its copy runs is answered nothing once it ends: the answer
+        // goes for the look as it stands then, not as it stood at the press.
+        now.wholeShort = {};
+        now.lookAnswers = {};
+        const loweredFrom = [wholeAsks.length, agents.answered.length];
+        now.openLook(shotLook);
+        Sessions.wanting = [];
+        wholeAsks.slice(loweredFrom[0]).forEach(ask => ask.then(0));
+        expect("a look lowered while its copy ran is answered nothing as that ends",
+            agents.answered.length === loweredFrom[1],
+            JSON.stringify(agents.answered.slice(loweredFrom[1])));
+        now.wholeShort = {};
+        theLauncher.walkTold = walkStood;
+        now.copiesWhole = copierStood;
+        now.lookAnswers = answersStood;
+        agents.answered = wholeStood[0];
+        theLauncher.hereTold = wholeStood[1];
+        theLauncher.stayAsked = wholeStood[2];
+        theLauncher.heard = [];
+        theLauncher.toldShut = stood[0];
         // The sessions are said anew at each step and each focus move, the
         // same ones wanting Joel; only who wants him is what a look reads.
         Sessions.wanting = [];
@@ -3925,6 +4224,41 @@ ShellRoot {
                 === JSON.stringify([["ROOMA1", "approval@2026-11-08T13:00:00.000Z",
                     "approval@2026-11-08T13:00:00.000Z", "yes", 7, "{\"raised\":7}"]]),
             JSON.stringify([wantLook?.id ?? null, refusedKept, wantAnswers]));
+        // A room's ask is a look of its own window with choices (LookWants.js's leadsThere):
+        // its row is under its title with its choice first, and ends with Put It Off, as
+        // what its session asks did, naming the ask it shows (#9511's round).
+        Sessions.wanting = [{ address: "ROOMB2", title: "Room B", presence: { wants: {
+            kind: "approval", since: "2026-11-08T13:30:00.000Z", said: "Look: Test Row",
+            asked: "It ran.\nOpen: 01a2-its-session",
+            ask: { look: { kind: "terminal", title: "Test Row", target: "01a2-its-session" },
+                choices: [{ value: "keep", label: "Keep It" }] } } } }];
+        Sessions.knowns = { ROOMB2: "approval@1" };
+        const ownAsk = now.looks.waiting.find(one => one.want?.address === "ROOMB2") ?? null;
+        const ownRow = ownAsk === null ? null : now.lookRow(ownAsk, Date.now());
+        const ownActs = ownRow?.verbs() ?? [];
+        const putOffBefore = Sessions.putOffAsked.length;
+        ownActs[ownActs.length - 1]?.run();
+        expect("a room's ask of its own window is a row under its title, its choice first, and"
+            + " ends with Put It Off, which puts off the ask it shows",
+            JSON.stringify([ownRow?.name, ownActs.map(act => act.name),
+                Sessions.putOffAsked.slice(putOffBefore)])
+                === JSON.stringify(["Test Row", ["Keep It", "Go To", "Put It Off"],
+                    ["ROOMB2 approval@1"]]),
+            JSON.stringify([ownRow?.name, ownActs.map(act => act.name),
+                Sessions.putOffAsked.slice(putOffBefore)]));
+        Sessions.putOffAsked = Sessions.putOffAsked.slice(0, putOffBefore);
+        Sessions.knowns = {};
+        // One that only shows him something is a thing to read, gone as he opens it, so its
+        // row ends with no Put It Off.
+        Sessions.wanting = [{ address: "ROOMC3", title: "Room C", presence: { wants: {
+            kind: "approval", since: "2026-11-08T13:40:00.000Z", said: "Look: Read C",
+            asked: "Open: https://example.com/c",
+            ask: { choices: [{ value: "seen", label: "Just See" }] } } } }];
+        const toRead = now.looks.reading.find(one => one.want?.address === "ROOMC3") ?? null;
+        const readActs = toRead === null ? null
+            : now.lookRow(toRead, Date.now()).verbs().map(act => act.name);
+        expect("a room's look that only shows him something has no Put It Off",
+            readActs !== null && !readActs.includes("Put It Off"), JSON.stringify(readActs));
         Sessions.wanting = [];
         now.lookAnswers = {};
         const answeredListed = agents.answered.length;
@@ -4521,6 +4855,7 @@ ShellRoot {
         ownToDoLeads(forYou);
         answersInPlace(forYou);
         everyAskHasAWayOut(forYou, toDo);
+        heldKindRowsListAnew(lookAt);
         rowsHoldingRowsGoOut(forYou, toDo, lookAt);
         clearedSessionStaysOut(forYou, lookAt);
         putOffSessionIsSeen();
@@ -4747,80 +5082,216 @@ ShellRoot {
             Sessions.wentTo === null, JSON.stringify(Sessions.wentTo?.address ?? null));
         Sessions.wentTo = null;
         // Go on a terminal look whose session is gone opens nothing, settles
-        // nothing and says so through the launcher's own toldGone, which
-        // holds Joel's keys back, never by opening it bare.
+        // nothing and says so in the launcher's words for a session gone
+        // (goneSaid, told as toldThat tells). Who hears it is the launcher's
+        // one rule (its toldGone): each state it may stand in is run below,
+        // a look's Open run late finding it shut and a want's finding it up.
+        const wasUp = theLauncher.open;
         const textsGone = now.lookTexts;
         const goneLook = { id: "g", file: "g.json", kind: "terminal", title: "Read G",
             target: "", state: "waiting", session: "s-gone", address: "GONEGG",
             quest: "QEST-G", cell: "GONEGG" };
         now.lookTexts = Object.assign({}, textsGone, { "g.json": JSON.stringify(goneLook) });
         const textGone = now.lookTexts["g.json"];
-        theLauncher.told = [];
-        theLauncher.intoAsked = "";
-        theLauncher.goneTold = 0;
-        theLauncher.goneMoved = [];
-        const openedGone = now.openLook(goneLook);
-        expect("Go on a gone session opens nothing",
-            openedGone === false && Sessions.wentTo === null,
-            JSON.stringify([openedGone, Sessions.wentTo?.address ?? null]));
+        const stoodBefore = [theLauncher.told, theLauncher.walkTold, theLauncher.stayAsked];
+        // What opening `look` did over a launcher standing as `stands` names: whether it
+        // opened, what the foot was told, what a walk was, how often the launcher was
+        // asked to stay and to open, and who its one rule says heard. A walk has a
+        // list of what it was told, `toldAlready` or none yet; a press of his has
+        // no list, as the launcher has none with no walk running.
+        const openedOver = (look, stands, toldAlready) => {
+            theLauncher.open = stands.includes("open");
+            theLauncher.opening = stands.includes("opening");
+            theLauncher.talkUp = stands.includes("talk");
+            theLauncher.walking = stands.includes("walked");
+            theLauncher.walkedLate = stands.includes("late");
+            theLauncher.linkedUp = stands.includes("linked");
+            theLauncher.toldHis = [];
+            theLauncher.told = [];
+            theLauncher.walkTold = stands.includes("walked") ? toldAlready ?? [] : null;
+            theLauncher.stayAsked = 0;
+            theLauncher.hereTold = 0;
+            theLauncher.heard = [];
+            const opened = now.openLook(look);
+            const did = JSON.stringify([opened, theLauncher.told, theLauncher.walkTold,
+                theLauncher.stayAsked, theLauncher.hereTold, theLauncher.heard]);
+            for (const flag of ["open", "opening", "talkUp", "walking", "walkedLate", "linkedUp"])
+                theLauncher[flag] = false;
+            return did;
+        };
+        const ended = [{ what: "gone:false", why: "why:false" }];
+        const did = (...rest) => JSON.stringify([false].concat(rest));
+        Sessions.wentTo = null;
+        const goneShut = openedOver(goneLook, []);
+        expect("Go on a gone session opens nothing, and the launcher, shut, opens to say so",
+            goneShut === did(ended, null, 0, 1, ["opened"]) && Sessions.wentTo === null,
+            JSON.stringify([goneShut, Sessions.wentTo?.address ?? null]));
         expect("and leaves its look waiting as it was",
             now.lookTexts["g.json"] === textGone && now.looksSettling["g.json"] === undefined,
             JSON.stringify([now.lookTexts["g.json"], now.looksSettling["g.json"] ?? null]));
-        expect("and says so through the launcher's toldGone, as ended, never opening it bare",
-            theLauncher.goneTold === 1 && theLauncher.told.length === 0
-                && theLauncher.intoAsked === ""
-                && JSON.stringify(theLauncher.goneMoved) === "[false]",
-            JSON.stringify([theLauncher.goneTold, theLauncher.told, theLauncher.intoAsked,
-                theLauncher.goneMoved]));
-        // Go on one whose session is held but can't be gone to, as one on another machine no
-        // holder keeps, opens the launcher to say why (KP0L6A, 2026-11-24 [00902e94]), and
-        // leaves it waiting, since nothing opened.
+        // A want look's Open runs with the launcher still up: its foot is told and the
+        // launcher asked to stay, where the Return shut it on a press that showed
+        // nothing and said nothing (Y2YBTS's finding, #9446's round). One still
+        // drawing its first frame has his keys already, so it stays the same.
+        const goneUp = openedOver(goneLook, ["open"]);
+        expect("Go on a gone session over a launcher still up tells its foot and keeps it",
+            goneUp === did(ended, null, 1, 0, ["stayed"]), goneUp);
+        const goneOpening = openedOver(goneLook, ["opening"]);
+        expect("and over one still opening the same",
+            goneOpening === did(ended, null, 1, 0, ["stayed"]), goneOpening);
+        // Over his talk line alone nothing opens over what he types and nothing
+        // stays: the word waits for his next opening.
+        const goneTalk = openedOver(goneLook, ["talk"]);
+        const keptTalk = JSON.stringify(theLauncher.toldHis);
+        expect("over a talk line alone nothing opens or stays, the word kept for his opening",
+            goneTalk === did([], null, 0, 0, ["waits"]) && keptTalk === '["gone:false"]',
+            JSON.stringify([goneTalk, keptTalk]));
+        // Over a launcher a link opened, no key of his taken since, the same:
+        // that foot stands, open or still opening (Y2YBTS's ruling,
+        // 2026-12-10 [0410d3a1]).
+        for (const up of ["open", "opening"]) {
+            const goneLinked = openedOver(goneLook, [up, "linked"]);
+            const keptLinked = JSON.stringify(theLauncher.toldHis);
+            expect(`over a launcher a link opened, ${up}, the word is kept for his own opening`,
+                goneLinked === did([], null, 0, 0, ["waits"]) && keptLinked === '["gone:false"]',
+                JSON.stringify([goneLinked, keptLinked]));
+        }
+        // A walk from outside is told why, once, whatever is up, and nothing stays or
+        // opens: told only where the launcher was open, a walk over his talk line
+        // was answered done for a look that opened nothing (#9452's round). Nothing
+        // is told for his foot, up or not: a walk's word is its walk's alone.
+        for (const stands of [[], ["open"], ["opening"], ["talk"], ["open", "linked"]]) {
+            const walked = openedOver(goneLook, stands.concat(["walked"]));
+            expect(`a walk over a gone look alone is told why, once, the launcher `
+                + `${stands.join(" and ") || "shut"}`,
+                walked === did([], ["why:false"], 0, 0, ["walk"])
+                    && theLauncher.toldHis.length === 0, walked);
+        }
+        // One run once its walk had answered tells the journal alone, and says so.
+        const goneLate = openedOver(goneLook, ["walked", "late", "open"]);
+        expect("a walked act run late over a launcher he has up says its walk had answered "
+            + "already, and nothing to him",
+            goneLate === did([], ["why:false"], 0, 0, ["late"]), goneLate);
+        // Words that say no why still refuse a walk, by the word itself: an empty
+        // why reads as done.
+        theLauncher.whyless = true;
+        const goneWhyless = openedOver(goneLook, ["walked"]);
+        theLauncher.whyless = false;
+        expect("a walk is told the word itself where the words say no why",
+            goneWhyless === did([], ["gone:false"], 0, 0, ["walk"]), goneWhyless);
+        // His own press's word says no why as the words stand, where he hears it.
+        theLauncher.whyless = true;
+        const pressedWhyless = openedOver(goneLook, ["open"]);
+        theLauncher.whyless = false;
+        expect("his own press is told the word with no why where the words say none",
+            pressedWhyless === did([{ what: "gone:false", why: "" }], null, 1, 0, ["stayed"]),
+            pressedWhyless);
+        // Go on one whose session is held but can't be gone to, as one on another machine
+        // no holder keeps, leaves it waiting, since nothing opened. Its why is said by
+        // Agents' refusedGoing, which the Sessions here stands in for and tells nobody;
+        // the launcher opens to say it (KP0L6A, 2026-11-24 [00902e94]), or stays where
+        // it's up, and over his talk line does neither.
         const farLook = { id: "x", file: "x.json", kind: "terminal", title: "Read X",
             target: "", state: "waiting", cell: "ACTED" };
         now.lookTexts = Object.assign({}, now.lookTexts, { "x.json": JSON.stringify(farLook) });
         const textFar = now.lookTexts["x.json"];
         Sessions.wentTo = null;
         Sessions.goes = false;
-        theLauncher.hereTold = 0;
-        const openedFar = now.openLook(farLook);
-        Sessions.goes = true;
-        expect("Go on a session it can't go to says it opened nothing",
-            openedFar === false && Sessions.wentTo?.address === "ACTED",
-            JSON.stringify([openedFar, Sessions.wentTo?.address ?? null]));
+        const farShut = openedOver(farLook, []);
+        expect("Go on a session it can't go to opens nothing, and the launcher to say why",
+            farShut === did([], null, 0, 1, ["opened"]) && Sessions.wentTo?.address === "ACTED",
+            JSON.stringify([farShut, Sessions.wentTo?.address ?? null]));
         expect("and leaves its look waiting as it was",
             now.lookTexts["x.json"] === textFar && now.looksSettling["x.json"] === undefined,
             JSON.stringify([now.lookTexts["x.json"], now.looksSettling["x.json"] ?? null]));
-        expect("and opens the launcher to say why", theLauncher.hereTold === 1,
-            String(theLauncher.hereTold));
+        const farUp = openedOver(farLook, ["open"]);
+        expect("Go on a session it can't go to keeps a launcher still up",
+            farUp === did([], null, 1, 0, ["stayed"]), farUp);
+        const farTalk = openedOver(farLook, ["talk"]);
+        expect("and over a talk line alone opens and keeps nothing",
+            farTalk === did([], null, 0, 0, ["waits"]), farTalk);
+        // Agents opens the launcher to say a press's refusal, before Now asks
+        // who hears: it then stays, as one opening does.
+        Sessions.refuses = () => {
+            theLauncher.opening = true;
+        };
+        const farOpened = openedOver(farLook, []);
+        expect("Go on one it can't go to, Agents opening the launcher to say why, stays",
+            farOpened === did([], null, 1, 0, ["stayed"]), farOpened);
+        // Asked from outside, as a program's walk runs it, it's no press of his: the
+        // launcher neither opens over what he types in nor stays, whatever is up, and
+        // the walk is told why. Agents tells it, and where it holds its word back,
+        // as for a wake refused at once, or tells it late, Now tells it its own:
+        // told nothing, the walk answered done for a look that opened nothing.
+        const notGone = "its session couldn't be gone to, so nothing opened";
+        for (const stands of [[], ["open"], ["talk"]]) {
+            Sessions.refuses = null;
+            const untold = openedOver(farLook, stands.concat(["walked"]));
+            expect(`a walk over one it can't go to, told nothing by Agents, is told why, the `
+                + `launcher ${stands[0] ?? "shut"}`,
+                untold === did([], [notGone], 0, 0, ["walk"]), untold);
+            Sessions.refuses = () => theLauncher.walkRefused("as Agents said");
+            const walked = openedOver(farLook, stands.concat(["walked"]));
+            expect(`and one Agents told is told once, the launcher ${stands[0] ?? "shut"}`,
+                walked === did([], ["as Agents said"], 0, 0, []), walked);
+        }
+        Sessions.refuses = () => theLauncher.walkRefused("");
+        const toldLate = openedOver(farLook, ["walked"]);
+        expect("a walk Agents told no why is told Now's",
+            toldLate === did([], ["", notGone], 0, 0, ["walk"]), toldLate);
+        // What the walk was told before the going was asked is no word of
+        // this going's: read whole, an earlier refusal passed for Agents'
+        // and the walk was told nothing of the look (#9472's round).
+        Sessions.refuses = null;
+        const toldEarlier = openedOver(farLook, ["walked"], ["earlier"]);
+        expect("a walk told of another act before, and nothing by Agents, is told Now's why",
+            toldEarlier === did([], ["earlier", notGone], 0, 0, ["walk"]), toldEarlier);
+        Sessions.refuses = () => theLauncher.walkRefused("as Agents said");
+        const toldBoth = openedOver(farLook, ["walked"], ["earlier"]);
+        expect("and one Agents told then is told once more, by Agents alone",
+            toldBoth === did([], ["earlier", "as Agents said"], 0, 0, []), toldBoth);
+        // One run once its walk had answered: where Agents told nothing the
+        // walk's list still takes Now's why, for the journal, and where
+        // Agents told it Now asks nobody more.
+        Sessions.refuses = null;
+        const farLate = openedOver(farLook, ["walked", "late"]);
+        expect("a walked act run late that Agents told nothing is told Now's why, said late",
+            farLate === did([], [notGone], 0, 0, ["late"]), farLate);
+        Sessions.refuses = () => theLauncher.walkRefused("as Agents said");
+        const farLateTold = openedOver(farLook, ["walked", "late"]);
+        expect("and one Agents told then is told once, by Agents alone",
+            farLateTold === did([], ["as Agents said"], 0, 0, []), farLateTold);
+        Sessions.refuses = null;
+        Sessions.goes = true;
         Sessions.wentTo = null;
         now.lookTexts = textsGone;
-        theLauncher.goneTold = 0;
-        theLauncher.goneMoved = [];
+        theLauncher.told = [];
         now.lookServed({ held: { id: "q", kind: "terminal", title: "Read Q", target: "",
             state: "quiet", session: "s-gone", address: "GONEQQ", quest: "QEST-Q",
             cell: "GONEQQ" } }, "row:looks-history:q").run();
         expect("a served quiet terminal look whose session is gone opens nothing and says so",
-            Sessions.wentTo === null && theLauncher.goneTold === 1
-                && JSON.stringify(theLauncher.goneMoved) === "[false]",
-            JSON.stringify([Sessions.wentTo?.address ?? null, theLauncher.goneTold,
-                theLauncher.goneMoved]));
+            Sessions.wentTo === null && JSON.stringify(theLauncher.told) === JSON.stringify(ended),
+            JSON.stringify([Sessions.wentTo?.address ?? null, theLauncher.told]));
         // One whose session is still held, on another quest now, says it has
         // moved on, not that it has ended.
         const runningBefore = Sessions.running;
         Sessions.running = [{ address: "GONEQQ", title: "Elsewhere",
             presence: { session: "s-gone", quest: "QEST-OTHER" } }];
-        theLauncher.goneMoved = [];
+        theLauncher.told = [];
         now.lookServed({ held: { id: "q", kind: "terminal", title: "Read Q", target: "",
             state: "quiet", session: "s-gone", address: "GONEQQ", quest: "QEST-Q",
             cell: "GONEQQ" } }, "row:looks-history:q").run();
         expect("one whose session works on another quest now says it moved on, not gone",
-            Sessions.wentTo === null && JSON.stringify(theLauncher.goneMoved) === "[true]",
-            JSON.stringify([Sessions.wentTo?.address ?? null, theLauncher.goneMoved]));
+            Sessions.wentTo === null && JSON.stringify(theLauncher.told)
+                === JSON.stringify([{ what: "gone:true", why: "why:true" }]),
+            JSON.stringify([Sessions.wentTo?.address ?? null, theLauncher.told]));
         Sessions.running = runningBefore;
-        theLauncher.goneMoved = [];
-        theLauncher.goneTold = 0;
-        theLauncher.told = [];
-        theLauncher.intoAsked = "";
+        theLauncher.told = stoodBefore[0];
+        theLauncher.walkTold = stoodBefore[1];
+        theLauncher.stayAsked = stoodBefore[2];
+        theLauncher.hereTold = 0;
+        theLauncher.heard = [];
+        theLauncher.open = wasUp;
         Sessions.wentTo = null;
         // As the shell makes one itself, the daemon not serving it.
         const textsBefore = now.lookTexts;
@@ -5389,6 +5860,66 @@ ShellRoot {
         Sessions.wanting = [];
     }
 
+    // A kind's row the launcher holds lists what its kind holds now. The
+    // launcher keeps the row it holds while what For You's rows say reads
+    // the same (changedTo), and a kind's row says a name and a count, so as
+    // many leaving as came left it a row listing those gone (Y2YBTS's run
+    // on niri, 2026-12-10: To Read listed two looks three seconds after the
+    // node held two others).
+    function heldKindRowsListAnew(lookAt) {
+        const asks = (address, since) => ({ address: address, title: `Session ${address}`,
+            presence: { session: `s-${address}`, addresses: [], wants: { kind: "question",
+                since: since, said: "Which?" } } });
+        const pair = (one, other) => [asks(one, "2026-12-06T07:00:00Z"),
+            asks(other, "2026-12-06T07:01:00Z")];
+        const looks = (one, other) => ({ [`${one}.json`]: lookAt(one, `Read ${one}`),
+            [`${other}.json`]: lookAt(other, `Read ${other}`) });
+        const top = key => now.waiting.verbs().find(row => row.key === key) ?? null;
+        const names = rows => Array.from(rows).filter(row => row.heading !== true)
+            .map(row => row.name);
+        const stood = [theLauncher.open, theLauncher.held];
+        // Each kind's row as the launcher holds it under `steps`, then as
+        // many looks and asks left as came and Now told, as a change in
+        // what For You lists from tells it: what each row held lists, by
+        // its targets, its verbs and its drawer, and how often Now said it
+        // had changed, which is what would have the launcher take new rows.
+        const swappedUnder = steps => {
+            now.lookTexts = looks("a", "b");
+            Sessions.wanting = pair("OUTA", "OUTB");
+            theLauncher.open = true;
+            theLauncher.held = steps;
+            now.changedTo(now.everything());
+            const held = ["look", "agent"].map(kind => top(`on:waitingOnYou:kind:${kind}`));
+            root.nowChanged = 0;
+            now.lookTexts = looks("d", "e");
+            Sessions.wanting = pair("SWPA", "SWPB");
+            now.forYouMoved();
+            return JSON.stringify([root.nowChanged].concat(held.map(row => [names(row.targets()),
+                names(row.verbs()), row.drawer().facts[0].value])));
+        };
+        const came = JSON.stringify([0,
+            [["Read d", "Read e"], ["Read d", "Read e"], "Read d"],
+            [["Session SWPA", "Session SWPB"], ["Session SWPA", "Session SWPB"], "Session SWPA"]]);
+        const underNow = swappedUnder([{ row: { from: now, key: "on" } },
+            { row: { key: "on:waitingOnYou" } }]);
+        expect("each kind's row held as many left as came lists those that came, none said changed",
+            underNow === came, underNow);
+        const leading = swappedUnder([{ row: { from: now, key: "on:waitingOnYou" } }]);
+        expect("so too with For You the first step held, as found by name from home",
+            leading === came, leading);
+        // A kind left holding nothing: the row held lists nothing, never
+        // what it held last.
+        const emptied = top("on:waitingOnYou:kind:look");
+        now.lookTexts = {};
+        now.forYouMoved();
+        expect("a kind's row held as its last look left lists nothing",
+            emptied.targets().length === 0, JSON.stringify(names(emptied.targets())));
+        Sessions.wanting = [];
+        theLauncher.open = stood[0];
+        theLauncher.held = stood[1];
+        now.waiting.verbs();
+    }
+
     // A row of For You's that holds rows goes on d as any row there does
     // (Joel, 2026-12-06: every row at the top is removable in one key and
     // stays gone): Agents and To Look At say Clear It alone among what d
@@ -5466,6 +5997,14 @@ ShellRoot {
         steps.push(says());
         Sessions.wanting = [anew, three[1], three[2]];
         steps.push(says());
+        // For You's filter lists Agents whole, with the two he took out, and
+        // writes nothing the row he holds reads: it lists the new ask alone.
+        const backHolding = agentsRow();
+        now.filterable();
+        const backLists = JSON.stringify(Array.from(backHolding.targets())
+            .filter(row => row.heading !== true).map(row => row.name));
+        expect("For You's filter listing Agents whole leaves the held row what For You listed",
+            backLists === JSON.stringify(["Session OUTD"]), backLists);
         // The new ask answered, nothing of the row is left to show; asked
         // again, d takes it out beside the others.
         Sessions.wanting = three.slice(1);

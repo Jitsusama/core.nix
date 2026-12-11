@@ -26,17 +26,30 @@
 // no time at all, and said arriving once its times are kept, before the
 // filter lets it go on.
 //
-// keytimes_test.cpp holds it to each.
+// The loop's turns are told by a source of glib's loop, which Qt runs its
+// own on where it was built with it: glib asks every source to prepare
+// before it looks for what's ready, which is where the turn before ended,
+// and to check once it has looked, which is where the next begins, having
+// slept between the two for as long as nothing came. The source is never
+// ready itself, and is asked before any other, since glib stops asking
+// once a source ahead of the rest is ready. A loop run inside a handler
+// ends the turn it's run in where it begins, so that turn's rest is kept
+// as the last turn of the loop inside.
+//
+// keytimes_test.cpp holds it to each but the last two: no case there
+// sleeps a loop or runs one inside a handler.
 
 #include "keytimes.h"
 
 #include <QCoreApplication>
 #include <QInputEvent>
 #include <QMetaObject>
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
 #include <fcntl.h>
+#include <glib.h>
 #include <sys/resource.h>
 #include <unistd.h>
 
@@ -48,10 +61,71 @@ double monotonicNow() {
     return static_cast<double>(now.tv_sec) * 1000.0 + static_cast<double>(now.tv_nsec) / 1e6;
 }
 
+// glib's source with whose turns it tells behind it, as glib lays one out.
+struct TurnSource {
+    GSource base;
+    KeyTimes *times;
+};
+
+gboolean turnPrepare(GSource *source, gint *timeout) {
+    *timeout = -1;
+    reinterpret_cast<TurnSource *>(source)->times->turnEnded(monotonicNow());
+    return FALSE;
+}
+
+gboolean turnCheck(GSource *source) {
+    reinterpret_cast<TurnSource *>(source)->times->turnBegan(monotonicNow());
+    return FALSE;
+}
+
+gboolean turnDispatch(GSource * /*source*/, GSourceFunc /*callback*/, gpointer /*data*/) {
+    return G_SOURCE_CONTINUE;
+}
+
+GSourceFuncs turnFuncs = {turnPrepare, turnCheck, turnDispatch, nullptr, nullptr, nullptr};
+
 } // namespace
 
 KeyTimes::KeyTimes(QObject *parent) : QObject(parent) {
     QCoreApplication::instance()->installEventFilter(this);
+    loop = g_source_new(&turnFuncs, sizeof(TurnSource));
+    reinterpret_cast<TurnSource *>(loop)->times = this;
+    g_source_set_priority(loop, G_MININT);
+    g_source_attach(loop, g_main_context_default());
+}
+
+KeyTimes::~KeyTimes() {
+    g_source_destroy(loop);
+    g_source_unref(loop);
+}
+
+void KeyTimes::turnBegan(double at) { turning = at; }
+
+void KeyTimes::turnEnded(double at) {
+    if (turning > 0 && at - turning >= HELD_LEAST_MS) {
+        turns[turnsKept % TURNS_KEPT] = {turning, at};
+        ++turnsKept;
+    }
+    turning = 0;
+}
+
+QVariantList KeyTimes::heldTurns(double from, double to) const {
+    QVariantList held;
+    const auto says = [&](double began, double ended) {
+        if (ended > from && began < to)
+            held.append(QVariant(QVariantList{began, ended}));
+    };
+    const std::size_t kept = std::min(turnsKept, TURNS_KEPT);
+    for (std::size_t at = turnsKept - kept; at < turnsKept; ++at)
+        says(turns[at % TURNS_KEPT].began, turns[at % TURNS_KEPT].ended);
+    const double now = monotonicNow();
+    if (turning > 0 && now - turning >= HELD_LEAST_MS)
+        says(turning, now);
+    return held;
+}
+
+double KeyTimes::turnsKeptSince() const {
+    return turnsKept > TURNS_KEPT ? turns[turnsKept % TURNS_KEPT].began : 0;
 }
 
 double KeyTimes::pressed() const { return handling; }

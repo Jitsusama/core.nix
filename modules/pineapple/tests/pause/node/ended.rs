@@ -66,17 +66,18 @@ fn held_ahead(state: &Path) -> (Value, Plan, Machine, Carrier) {
 
 /// What is told of a `gift` the room's node refused as sent at `sent`,
 /// before the copy it holds: of a stop what the node said, and of an
-/// end the way out by hand after it.
+/// end the way out by hand beside it.
 fn turned_away(gift: Gift, sent: u64) -> Carried {
-    let way_out = match gift {
-        Gift::Stop => String::new(),
-        Gift::Resume | Gift::Removal => format!("; {HOLDS}stops drop -- room {NAME}{BY_HAND}"),
+    let by_hand = match gift {
+        Gift::Stop => None,
+        Gift::Resume | Gift::Removal => Some(format!("{HOLDS}stops drop -- room {NAME}{BY_HAND}")),
     };
     Carried {
         failed: Some(format!(
             "mycelium: refused: the record of that id there was sent at {AHEAD}, later \
-             than this one's {sent} (exit status: 65){way_out}"
+             than this one's {sent} (exit status: 65)"
         )),
+        by_hand,
         ..gave(NAME, "room", gift)
     }
 }
@@ -152,13 +153,14 @@ fn an_end_that_may_have_landed_has_the_same_record_kept_again_given_anew() {
         ),
         (
             Some(json!("asking")),
-            Some(Value::Null),
+            Some(json!({})),
             Some(json!(5_000)),
             Some((false, AHEAD + 1))
         ),
-        "the room is noted as asked while its end is put, and as holding the stop \
-         or not once that failed where it may have landed; its node holds the end, \
-         resumed as the clock read and sent after the copy it held"
+        "the room is noted as asked while its end is put, and as holding a copy no \
+         record equals, the stop or its end, once that failed where it may have \
+         landed; its node holds the end, resumed as the clock read and sent after \
+         the copy it held"
     );
     keep(&state, NAME, &record);
     let mut here = here.machine;
@@ -197,12 +199,12 @@ fn an_end_a_node_refuses_as_sent_before_the_copy_it_holds_is_asked_again_until_i
         (
             vec![refused(5_000)],
             Some((true, AHEAD)),
-            Some(Value::Null),
+            Some(json!({})),
             Some(AGAIN_MS)
         ),
         "the node holds a copy sent later, so it refuses the end, which is told; \
-         the room is noted as holding the stop or not, the note not knowing the \
-         copy its node holds, and its end is due in a minute"
+         the room is noted as holding a copy no record equals, the note not knowing \
+         the one its node holds, and its end is due in a minute"
     );
     let again = look(&mut carrier, &named, &state, 5_000 + AGAIN_MS, &mut here);
     assert_eq!(

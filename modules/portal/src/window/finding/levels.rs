@@ -9,6 +9,7 @@ use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Found, Lists};
 use crate::help;
 use crate::lines::{self, Under};
+use crate::looks;
 use crate::modes::Step;
 use crate::outline;
 use crate::quests::{self, Quest};
@@ -45,7 +46,33 @@ fn holding(
     wrote::beside(order, kept, read, typed, quested)
 }
 
+/// The keys' rows that answer the words typed.
+fn keys(typed: &str) -> Vec<Found> {
+    let answering = help::answering(typed).into_iter();
+    answering.map(Found::Help).collect()
+}
+
 impl<Out: Write> Window<Out> {
+    /// What cells point him at, newest first: it is in what the node
+    /// last listed of its sessions, each named by its session's cell
+    /// among `all` where the node holds one.
+    fn pointed(&self, all: &[Cell]) -> Vec<looks::Look> {
+        let by = |id: &str| {
+            let cell = all.iter().find(|cell| cell.session == id)?;
+            Some((cell.address.clone(), cell.name.clone()))
+        };
+        let listed = self.finding.lines.as_deref().unwrap_or_default();
+        looks::among(listed, cells::now(), by)
+    }
+
+    /// The rows of what cells point him at that answer the words
+    /// typed.
+    fn pointing(&self, all: &[Cell], typed: &str) -> Vec<Found> {
+        let answering = |look: &_| looks::answers(look, typed);
+        let answering = self.pointed(all).into_iter().filter(answering);
+        answering.map(Found::Look).collect()
+    }
+
     /// Finds again over what's typed and what the node now holds, in
     /// the order the list was last laid in, and has the node asked
     /// what the cells with no log on this machine wrote that holds
@@ -131,7 +158,8 @@ impl<Out: Write> Window<Out> {
             // list is said to hold.
             Lists::Search => every().map_or(0, |kept| wrote::could(&ordered(""), &kept, &read)),
             Lists::Keys => help::holds(),
-            Lists::Buffers => self.buffered().len(),
+            Lists::Buffers => self.buffers.addresses().count(),
+            Lists::Looks => self.pointed(&all).len(),
             Lists::All => Lists::WITHIN.len(),
         };
         let cells = || ordered(typed).into_iter();
@@ -174,11 +202,9 @@ impl<Out: Write> Window<Out> {
                 answering.map(Found::Part).collect()
             }
             Lists::Search => said(&grouped()).into_iter().flat_map(rows).collect(),
-            Lists::Keys => help::answering(typed)
-                .into_iter()
-                .map(Found::Help)
-                .collect(),
+            Lists::Keys => keys(typed),
             Lists::Buffers => self.buffers_answering(typed),
+            Lists::Looks => self.pointing(&all, typed),
         };
         // A quest's name follows its cells, so the title over them
         // does; one whose last cell has gone keeps the name it had.

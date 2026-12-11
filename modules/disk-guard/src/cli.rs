@@ -10,14 +10,22 @@
 //! the daemons in `daemons`, each changing for its own reason.
 
 mod accounting;
+pub use accounting::{
+    answer as account_answer, kept_files as account_kept_files, owed_at_a_glance,
+    swapped_at_a_glance, uncounted, used_at_a_glance,
+};
 mod acts;
 mod budgets;
+#[cfg(target_os = "linux")]
+pub(crate) use acts::shell_path;
 #[cfg(target_os = "linux")]
 pub use acts::thaw_over;
 mod daemons;
 mod entries;
 mod keeps;
 mod reads;
+mod store;
+mod written;
 
 use crate::band::Band;
 use crate::config::{Config, Scope};

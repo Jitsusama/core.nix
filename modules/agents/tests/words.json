@@ -51,6 +51,7 @@
         "and": "and",
         "toDo": "{count} to-do",
         "toDos": "{count} to-dos",
+        "moreToDos": "{count} more",
         "full": "{share}% full",
         "contextOf": "{used} of {limit}",
         "turnTook": "{took} \u00b7 {out} out",
@@ -95,6 +96,11 @@
       "id": "agents:last-landing",
       "in": "agents",
       "name": "Last Landing"
+    },
+    {
+      "id": "agents:waits-on",
+      "in": "agents",
+      "name": "Waiting On"
     },
     {
       "id": "agents:asked",

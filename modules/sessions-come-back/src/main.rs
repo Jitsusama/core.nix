@@ -1,9 +1,10 @@
 //! Brings a Mac's pi sessions back after it reboots or its login restarts.
 //!
 //! A reboot, or a console login starting over, ends every session the
-//! node holds, since the node is an agent of the login, and nothing in
-//! mycelium starts them again, so on a Mac each came back only when
-//! someone typed `pi --session` for it. This program is run each minute.
+//! node holds, since the node is an agent of the login, and a Mac's node
+//! is told to begin none of them again while this agent runs (mycelium's
+//! `bootBeginsNone`), so without it each came back only when someone
+//! typed `pi --session` for it. This program is run each minute.
 //! Each run asks the node of every realm it's given which pi sessions it
 //! holds here, and keeps them, with the folder each runs in, under
 //! `$XDG_STATE_HOME/sessions-come-back/<realm>.json`, beside the boot and

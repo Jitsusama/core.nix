@@ -7,8 +7,10 @@ use crate::band::Thresholds;
 use crate::clock::Tick;
 use crate::config::{Config, Source};
 use crate::disk_reads::{Walk, Walked};
+use crate::holders::Taken;
 use crate::host::{Elsewhere, FRESH, Scan};
 use crate::journal::Line;
+use crate::parks::Parks;
 use crate::pass::{End, Goal, Outcome, Report};
 use crate::plan::Class;
 use crate::survey::{Action, Offer, World, survey};
@@ -34,34 +36,38 @@ pub(super) const UNHEARD_AGAIN: f64 = 600.0;
 /// The trees whose builds are spent: every tree a finished quest lists,
 /// every tree whose broker record names no holder still `running`, unless a
 /// quest at work lists it, and every tree a quest lists while none of its
-/// sessions is `running` in this boot, `boot`, whose clock is `clock`.
+/// sessions is `running` in this boot, `boot`, whose clock is `clock`, nor
+/// parked, as `parks` read the markers of each source that names them.
 pub(super) fn spent_trees(
     config: &Config,
     running: impl Fn(u32, f64) -> bool + Copy,
     (boot, clock): (&str, &crate::snapshots::Boot),
+    parks: &Parked,
 ) -> Vec<PathBuf> {
     // A session keeps when it started in clock ticks since boot.
     let alive =
         |pid: u32, ticks: u64| running(pid, clock.wall + crate::units::float(ticks) / clock.ticks);
     config
         .sources
-        .values()
-        .filter_map(|source| match source {
+        .iter()
+        .filter_map(|(name, source)| match source {
             Source::Workspaces {
                 quests,
                 trees,
                 sessions,
                 rosters,
                 ..
-            } => Some((quests, trees, sessions, rosters)),
+            } => Some((quests, trees, sessions, rosters, parks.get(name))),
             _ => None,
         })
-        .flat_map(|(quests, trees, sessions, rosters)| {
+        .flat_map(|(quests, trees, sessions, rosters, parks)| {
+            let none = Parks::default();
+            let resting = (rosters.as_deref(), parks.unwrap_or(&none));
             let unheld = trees.as_deref().map_or_else(Vec::new, |records| {
-                crate::workspaces::unheld_trees(records, quests, rosters.as_deref(), running)
+                crate::workspaces::unheld_trees(records, quests, resting, running)
             });
             let idle = sessions.as_deref().map_or_else(Vec::new, |sessions| {
-                crate::workspaces::idle_trees(quests, sessions, rosters.as_deref(), boot, alive)
+                crate::workspaces::idle_trees(quests, sessions, resting, boot, alive)
             });
             crate::workspaces::finished_trees(quests)
                 .into_iter()
@@ -78,22 +84,42 @@ pub(super) fn spent_trees(
 pub(super) fn held_trees(
     config: &Config,
     running: impl Fn(u32, f64) -> bool + Copy,
+    parks: &Parked,
 ) -> Vec<PathBuf> {
     config
         .sources
-        .values()
-        .filter_map(|source| match source {
+        .iter()
+        .filter_map(|(name, source)| match source {
             Source::Workspaces {
                 trees: Some(records),
                 rosters,
                 ..
-            } => Some((records, rosters)),
+            } => Some((records, rosters, parks.get(name))),
             _ => None,
         })
-        .flat_map(|(records, rosters)| {
-            crate::workspaces::held_trees(records, rosters.as_deref(), running)
+        .flat_map(|(records, rosters, parks)| {
+            let none = Parks::default();
+            let resting = (rosters.as_deref(), parks.unwrap_or(&none));
+            crate::workspaces::held_trees(records, resting, running)
         })
         .collect()
+}
+
+/// What the markers of parked sessions say, by the workspaces source
+/// that names them.
+pub(super) type Parked = BTreeMap<String, Parks>;
+
+impl Guard {
+    /// What the harness's markers say is parked at `tick`, in the boot
+    /// whose clock is `boot`, with what they held within the last few
+    /// minutes: read once for each look at who holds what, beside its
+    /// reading of the processes.
+    pub(super) fn parks(&mut self, boot: &crate::snapshots::Boot, tick: &Tick) -> Parked {
+        let clock = (boot.wall, tick.wall);
+        let mut read = crate::parks::read_each(&self.config, clock, &self.memory.awake);
+        self.lingering.hold(&mut read, tick.monotonic);
+        read
+    }
 }
 
 /// When the soonest build offered in a pinned snapshot, not yet spent, or
@@ -379,6 +405,7 @@ impl Guard {
             scan.unheard().map(str::to_owned),
         );
         let boot = crate::sys::boot(Path::new("/proc/stat"))?;
+        let parks = self.parks(&boot, tick);
         let (uses, (short, calm)) = (self.uses_now(), self.short_and_calm(part.is_none()));
         let (predicates, answers) = (&self.predicates, &mut self.answers);
         // A tree a finished quest cut is finished with it, whatever its
@@ -393,8 +420,8 @@ impl Guard {
                 process.pid == pid && (!process.readable || (since - started).abs() <= 2.0)
             })
         };
-        let quests_over = spent_trees(&self.config, running, (&tick.boot, &boot));
-        let held = held_trees(&self.config, running);
+        let quests_over = spent_trees(&self.config, running, (&tick.boot, &boot), &parks);
+        let held = held_trees(&self.config, running, &parks);
         let snapshots = pinned_trees(&self.config);
         // A build's checkout is its sources' git top, which is the path a
         // snapshot's record names; a checkout nested inside one is its own.
@@ -452,18 +479,14 @@ impl Guard {
             pressed: &short,
             calm: &calm,
             unread: Vec::new(),
+            parks: &parks,
+            parked: (0, Vec::new()),
             stop: &*self.stop,
         };
         let mut offers = survey(part.unwrap_or(&self.config), &mut world);
         let (kept, mut sizes) = (std::mem::take(&mut world.kept), world.sizes.take());
         let (ledger_notes, unoffered) = (world.ledger_notes.take(), world.unoffered.take());
-        let said = Line::Survey {
-            at: tick.wall,
-            walked: world.walked,
-            spared: world.spared,
-            reads: std::mem::take(&mut world.reads),
-            unread: std::mem::take(&mut world.unread),
-        };
+        let said = super::survey_says::line(&mut world, tick.wall);
         drop(world);
         // Only a whole survey asks for every size it would, so only one
         // may forget the rest.
@@ -664,6 +687,8 @@ impl Guard {
             seconds: walked.seconds,
             read: walked.read,
             spared,
+            rested: None,
+            short: None,
             cut_short: false,
         };
         if let Err(error) = self.journal.write(&line) {
@@ -710,12 +735,17 @@ impl Guard {
             if held.contains(taken) {
                 continue;
             }
+            let offered = here.iter().find(|offer| &offer.candidate.path == taken);
+            if outcome.took() {
+                // An action of no offer here is an entry's, by its name.
+                let kind = offered.map_or("", |offer| offer.candidate.class.kind());
+                self.remeasure.took(&Taken::of(kind, taken), wall);
+            }
             if *outcome == Outcome::Reclaimed
                 && let Some(offered) = &mut self.offered
             {
                 offered.forget(taken);
             }
-            let offered = here.iter().find(|offer| &offer.candidate.path == taken);
             match offered.map(|offer| &offer.action) {
                 Some(Action::Run { source, .. }) => {
                     self.memory.ran.insert(source.clone(), wall);

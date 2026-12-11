@@ -1,4 +1,5 @@
 use disk_guard::clock::Awake;
+use disk_guard::parks::Parks;
 use disk_guard::plan::Class;
 use disk_guard::workspaces::{Workspace, candidate, find};
 use std::fs;
@@ -255,7 +256,8 @@ fn a_tree_whose_holders_have_all_ended_is_over_unless_a_live_quest_lists_it() {
         300 => (started - 1_060.0).abs() <= 2.0,
         _ => false,
     };
-    let mut over = disk_guard::workspaces::unheld_trees(&records, &quests, None, running);
+    let mut over =
+        disk_guard::workspaces::unheld_trees(&records, &quests, (None, &Parks::default()), running);
     over.sort();
     assert_eq!(
         over,
@@ -294,7 +296,12 @@ fn a_tree_is_held_while_a_hosts_roster_holds_its_session() {
     )
     .unwrap();
     let running = |_: u32, _: f64| false;
-    let mut over = disk_guard::workspaces::unheld_trees(&records, &quests, Some(&rosters), running);
+    let mut over = disk_guard::workspaces::unheld_trees(
+        &records,
+        &quests,
+        (Some(&rosters), &Parks::default()),
+        running,
+    );
     over.sort();
     assert_eq!(
         over,
@@ -302,7 +309,7 @@ fn a_tree_is_held_while_a_hosts_roster_holds_its_session() {
         "a tree whose session a host's roster holds isn't over"
     );
     assert_eq!(
-        disk_guard::workspaces::held_trees(&records, Some(&rosters), running),
+        disk_guard::workspaces::held_trees(&records, (Some(&rosters), &Parks::default()), running),
         [PathBuf::from("/t/resumed")],
         "a tree whose session a host's roster holds is held"
     );
@@ -334,7 +341,8 @@ fn a_snapshot_is_known_by_its_record_being_shareable() {
     );
     // What a record is said to be is read only for this, so an identity
     // of another shape never costs a tree its holders.
-    let mut held = disk_guard::workspaces::held_trees(&records, None, |_, _| true);
+    let mut held =
+        disk_guard::workspaces::held_trees(&records, (None, &Parks::default()), |_, _| true);
     held.sort();
     assert_eq!(
         held,
@@ -377,7 +385,8 @@ fn a_parked_quests_tree_is_over_once_its_holders_have_ended() {
     listing("QEST-20261002-CCC333", "bench", "held");
     listing("QEST-20261002-DDD444", "queued", "queued");
     let running = |pid: u32, started: f64| pid == 100 && (started - 1_000.0).abs() <= 2.0;
-    let mut over = disk_guard::workspaces::unheld_trees(&records, &quests, None, running);
+    let mut over =
+        disk_guard::workspaces::unheld_trees(&records, &quests, (None, &Parks::default()), running);
     over.sort();
     assert_eq!(
         over,
@@ -424,7 +433,13 @@ fn a_quests_trees_are_over_once_none_of_its_sessions_lives() {
     listing("QEST-20261002-FFF666", "active", &["unworked"]);
     // 100 runs as the process that started at tick 500; 200 is gone.
     let alive = |pid: u32, ticks: u64| pid == 100 && ticks == 500;
-    let over = disk_guard::workspaces::idle_trees(&quests, &sessions, None, "this", alive);
+    let over = disk_guard::workspaces::idle_trees(
+        &quests,
+        &sessions,
+        (None, &Parks::default()),
+        "this",
+        alive,
+    );
     assert_eq!(
         over,
         ["/t/before", "/t/ended", "/t/reused", "/t/unworked"].map(PathBuf::from),
@@ -473,10 +488,13 @@ fn a_quest_a_hosts_roster_holds_is_worked_on_while_its_host_is_down() {
         "QEST-20261002-BBB222",
         "status: active\ntrees:\n  - path: /t/ended\n",
     );
-    let over =
-        disk_guard::workspaces::idle_trees(&quests, &sessions, Some(&rosters), "this", |_, _| {
-            false
-        });
+    let over = disk_guard::workspaces::idle_trees(
+        &quests,
+        &sessions,
+        (Some(&rosters), &Parks::default()),
+        "this",
+        |_, _| false,
+    );
     assert_eq!(
         over,
         [PathBuf::from("/t/ended")],
@@ -496,7 +514,7 @@ fn with_no_session_records_no_quest_is_idle() {
     let over = disk_guard::workspaces::idle_trees(
         &quests,
         &root.path().join("absent"),
-        None,
+        (None, &Parks::default()),
         "this",
         |_, _| false,
     );

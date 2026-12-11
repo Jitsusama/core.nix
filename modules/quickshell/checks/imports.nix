@@ -120,6 +120,12 @@
   ];
   "SpendWatch.qml" = [ "SpendWatch.js" ];
   "StatusLine.qml" = [ "Bands.js" ];
+  "TalkAsks.js" = [ "TalkPuts.js" ];
+  "TalkColon.js" = [
+    "TalkPuts.js"
+    "TalkStarts.js"
+    "TalkWhere.js"
+  ];
   "TalkLine.js" = [
     "TalkHeld.js"
     "TalkNotes.js"
@@ -127,6 +133,7 @@
   ];
   "TalkOver.js" = [ "launcher/Sprouting.js" ];
   "TalkStarts.js" = [
+    "TalkAsks.js"
     "TalkPuts.js"
     "launcher/Sprouting.js"
   ];
@@ -265,6 +272,7 @@
   "launcher/Light.qml" = [ "launcher/Numbers.js" ];
   "launcher/LookWants.js" = [
     "launcher/ForYou.js"
+    "launcher/LookCopies.js"
     "launcher/LookForm.js"
     "launcher/Looks.js"
     "launcher/Raised.js"
@@ -273,6 +281,7 @@
   "launcher/Looks.js" = [
     "launcher/ForYou.js"
     "launcher/LookForm.js"
+    "launcher/MeshAddress.js"
     "launcher/Order.js"
     "launcher/Raised.js"
   ];
@@ -326,6 +335,7 @@
     "launcher/Here.js"
     "launcher/Keeping.js"
     "launcher/Lately.js"
+    "launcher/LookCopies.js"
     "launcher/LookForm.js"
     "launcher/LookWants.js"
     "launcher/Looks.js"
@@ -349,6 +359,7 @@
   ];
   "launcher/Orchestrators.qml" = [
     "launcher/AnswerIds.js"
+    "launcher/MeshAddress.js"
     "launcher/Order.js"
   ];
   "launcher/Pacing.js" = [

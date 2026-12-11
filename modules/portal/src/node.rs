@@ -3,7 +3,10 @@
 //! open for as long as the window is, one session's record when a cell
 //! is joined, its sessions listed with since when each wants its
 //! person, when who needs Joel changes, a watch of one session's
-//! record, held open while the finder's choice rests on its cell, and
+//! record, held open while the finder's choice rests on its cell, its
+//! sessions listed with the hold each runs under, while a cell he had
+//! started is yet to show (sprout.rs), its sessions listed with how
+//! each stands, while a buffer has no cell (buffers.rs), and
 //! a watch of its `said` kind, what he said to cells through it, and
 //! its `murmur` kind listed, what its cells murmured, with the
 //! sessions' lines where a search reads both, and a `recall`, what a
@@ -454,19 +457,36 @@ pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
         .ok_or_else(|| unlisted().because("it answered with no list of them"))
 }
 
+/// The fields of a session `lines` asks the node for, each a path
+/// of dotted steps the node keeps whole: what a look is read from
+/// is among them, and its test holds that nothing it reads isn't.
+pub const LINES: [&str; 8] = [
+    "presence.strip",
+    "presence.looks",
+    "events",
+    "wants.since",
+    "wants.said",
+    "wants.asked",
+    "wants.ask.look",
+    "wants.ask.choices",
+];
+
 /// Every session the node holds, each with the three lines it keeps
 /// above its prompt (`presence.strip`), what it says it did lately
-/// (`events`) and nothing else of it but its key, as the node lists
-/// them cut to those: what a search across the cells reads, which
-/// the cells' own records don't hold. None where
-/// the node isn't answering, or won't list them so: nothing is then
-/// known of what any cell says, which isn't that they say nothing.
+/// (`events`), what it points him at where its want is a look (its
+/// `wants`, cut to since when, its words, the look and what it
+/// offers), every look its presence says stands (`presence.looks`)
+/// and nothing else of it but its key, as the node lists
+/// them cut to those: what a search across the cells reads and the
+/// looks are read from, which the cells' own records don't hold.
+/// None where the node isn't answering, or won't list them so:
+/// nothing is then known of what any cell says, which isn't that
+/// they say nothing.
 /// After them, what its cells murmured, each a record of its own
 /// kind by its key; a node that didn't say those either says none
 /// of it, so what was last read stands.
 pub fn lines(node: &Node) -> Option<Vec<Value>> {
-    let fields = ["presence.strip", "events"];
-    let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
+    let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": LINES});
     let answer = asked(node, &list).ok()?.ok()?;
     let mut listed = answer.get("records")?.as_array().cloned()?;
     listed.extend(murmurs(node)?);
@@ -489,6 +509,44 @@ fn murmurs(node: &Node) -> Option<Vec<Value>> {
     };
     let listed = answer.get("records").and_then(Value::as_array);
     Some(listed.cloned().unwrap_or_default())
+}
+
+/// Every session the node holds, each with the hold it runs under
+/// (`held`), the machine that runs it (`machine`) and nothing else
+/// of it but its key: what a cell just started is found by, where
+/// the node that started it said no address (sprout.rs). None where
+/// the node isn't answering or won't list them so, which isn't that
+/// no session holds it.
+pub fn holds(node: &Node) -> Option<Vec<Value>> {
+    let fields = ["held", "machine"];
+    let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
+    let answer = asked(node, &list).ok()?.ok()?;
+    answer.get("records")?.as_array().cloned()
+}
+
+/// Every session the node holds, each with how it stands (`state`:
+/// busy, idle, ended or unreachable), the machine that runs it
+/// (`machine`), when its record last changed (`at`), since when its
+/// machine hasn't been reached (`presence.unreachableSince`),
+/// whether its machine's node brings it back after a boot
+/// (`returning`, which a node from before 11 December 2026 leaves
+/// out) and nothing else of it but its key: what tells a buffer
+/// whose session ended from one whose machine isn't reached and
+/// from one that is to come, the node holding a session's record
+/// after it holds no cell for it. None
+/// where the node isn't answering or won't list them so, which
+/// isn't that no session ended.
+pub fn states(node: &Node) -> Option<Vec<Value>> {
+    let fields = [
+        "state",
+        "machine",
+        "at",
+        "presence.unreachableSince",
+        "returning",
+    ];
+    let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
+    let answer = asked(node, &list).ok()?.ok()?;
+    answer.get("records")?.as_array().cloned()
 }
 
 /// The failure where the node gave no list of its sessions' waits,

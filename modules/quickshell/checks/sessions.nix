@@ -25,7 +25,7 @@ let
   reopenStandIns = {
     niri = ../tests/stand-ins/hosted-reopen-niri.qml;
     options = singleton "Options.qml" ''
-      readonly property var sounds: ({ wants: "", player: "" })
+      readonly property var sounds: ({ wants: "", answered: "", player: "" })
     '';
     quiet = singleton "Quiet.qml" ''
       property bool on: false
@@ -67,7 +67,7 @@ let
       cp ${reopenStandIns.notices} Notices.qml
       export PATH=${lib.makeBinPath [ pkgs.bash ]}:$PATH
       export XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
-      mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium
+      mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium $XDG_RUNTIME_DIR/daemons
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       timeout 60 ${qs} -p shell.qml
@@ -264,6 +264,17 @@ in
   # operation: one let go ends unheard, and a later write could cross it.
   a-session-is-known-by-its-own-record =
     let
+      # A program the kernel names `portal`, as the real one's is, for the
+      # lines a case writes of a portal running.
+      portalRunning = pkgs.writeShellScriptBin "portal" (
+        builtins.readFile ../tests/stand-ins/portal-running.sh
+      );
+      # And one the kernel names by a longer word that begins and ends with
+      # the portal's, as a wrapper round it or a desktop's own portal would
+      # be: no portal, by its whole name.
+      portalLike = pkgs.writeShellScriptBin "portal-portal" (
+        builtins.readFile ../tests/stand-ins/portal-running.sh
+      );
       # Three windows of the same title, one of kitty 500's and two of 600's,
       # the second opened as pi-session.7 and laid out in workspace 3's
       # second column, each with the app id it opened with kept, as Niri.qml
@@ -305,8 +316,15 @@ in
           spawns = spawns.concat([command.join(" ")]);
         }
       '';
+      # A want bell with a sound, and an answer's with its own, as on
+      # Joel's desktop, so a case hears each rung or held; the stand-ins
+      # the other checks share set none.
+      options = singleton "Options.qml" ''
+        readonly property var sounds: ({
+          wants: "bell.oga", answered: "answer.oga", player: "ring"
+        })
+      '';
       inherit (reopenStandIns)
-        options
         quiet
         notices
         waiting
@@ -336,10 +354,19 @@ in
       cp ${notices} Notices.qml
       export XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium $XDG_RUNTIME_DIR/daemons \
-        $XDG_RUNTIME_DIR/pi-sessions
+        $XDG_RUNTIME_DIR/pi-sessions $XDG_RUNTIME_DIR/portal $XDG_RUNTIME_DIR/portal/shows
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
-      timeout 60 ${qs} -p shell.qml 2>&1 | tee said.log
+      # It reads and writes nowhere, so the build's log isn't held open by it.
+      ${portalRunning}/bin/portal < /dev/null > /dev/null 2>&1 &
+      export PORTAL_PID=$!
+      ${portalLike}/bin/portal-portal < /dev/null > /dev/null 2>&1 &
+      export PORTAL_LIKE_PID=$!
+      # Both are ended however the shell's run ends.
+      ran=0
+      timeout 60 ${qs} -p shell.qml 2>&1 | tee said.log || ran=$?
+      kill "$PORTAL_PID" "$PORTAL_LIKE_PID"
+      [ "$ran" = 0 ] || { echo "the shell's run ended $ran"; exit 1; }
       ${lib.getExe pkgs.bash} ${../tests/sessions-heard.sh} said.log
       KEPT=put timeout 30 ${qs} -p sessions-kept.qml 2>&1 | tee put.log
       [ "$(grep -c 'dropped operation' put.log)" = 0 ]
@@ -411,8 +438,13 @@ in
   # Reopen Them All opens only the viewer of a session pi's host brought
   # back, quietly where the last boot kept it
   # (modules/quickshell/tests/sessions-hosted-reopen.qml), with the node and
-  # niri stood in. Its last stages walk plain pis too, since only this case
-  # has a realm, a node and a niri that opens windows.
+  # niri stood in. Its last stages walk plain pis too, and begin them
+  # through the node, since only this case has a realm, a node and a niri
+  # that opens windows: what follows each answer of the node's, one that
+  # never comes and one for another session among them, a hold a
+  # viewer's command names, one of no plain id, one whose session comes
+  # back with no window, and the order those with no kept place are
+  # walked in. Its timers are fired by hand, their own spans out of reach.
   a-hosted-viewer-reopens-where-it-was =
     let
       inherit (reopenStandIns)
@@ -468,7 +500,8 @@ in
   # connector each by their own boot's places, a session kept on a screen
   # that's gone goes to
   # the screen in use as its walk began, and a window noted away from a
-  # screen named for a prototype's key is noted as any other.
+  # screen named for a prototype's key is noted as any other. A boot's own
+  # walk puts windows back without the keys, and his press spends its once.
   twin-screens-each-take-their-own-windows-back =
     let
       inherit (reopenStandIns)
@@ -622,4 +655,10 @@ in
   # (modules/quickshell/tests/sessions-reopen-gives-back.qml), with niri stood
   # in.
   a-reopen-gives-back-only-the-focus-it-took = screensCase "a-reopen-gives-back-only-the-focus-it-took" ../tests/sessions-reopen-gives-back.qml;
+
+  # As the shell first starts in a boot, the sessions the boot before ended
+  # come back with no press, by Reopen Them All's own walk
+  # (modules/quickshell/tests/sessions-boot-reopens.qml), with niri and the
+  # agents daemon stood in.
+  a-boot-brings-his-windows-back = screensCase "a-boot-brings-his-windows-back" ../tests/sessions-boot-reopens.qml;
 }

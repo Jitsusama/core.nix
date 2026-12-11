@@ -550,6 +550,7 @@ impl Guard {
         let Ok(boot) = crate::sys::boot(Path::new("/proc/stat")) else {
             return;
         };
+        let parks = self.parks(&boot, tick);
         let processes = &self.processes;
         let running = |pid: u32, started: f64| {
             crate::sys::started(processes, pid).is_some_and(|ticks| {
@@ -560,7 +561,7 @@ impl Guard {
         let seen = Owners {
             boot: tick.boot.clone(),
             guard: std::env::current_exe().ok(),
-            spent: spent_trees(&self.config, running, (&tick.boot, &boot))
+            spent: spent_trees(&self.config, running, (&tick.boot, &boot), &parks)
                 .into_iter()
                 .filter(|tree| tree.exists())
                 .collect(),

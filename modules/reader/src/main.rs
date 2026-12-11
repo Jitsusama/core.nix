@@ -772,7 +772,7 @@ fn reload_on_save(
                 }
                 let set = setter.set().map(|(page, ms)| {
                     let lines = text::lines(text::runs(&page.frame));
-                    (page, ms, lines, setter.title().to_string())
+                    (page, ms, lines, setter.set_from())
                 });
                 // Edited when a save was heard, or when a set for a width
                 // read words a save not heard yet changed.

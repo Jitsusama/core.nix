@@ -700,23 +700,17 @@ pub fn disk(
     // its trees are searched through, so the disk watched, marked and
     // read is one, whatever a name on the way is aimed at meanwhile.
     let Some(held) = crate::linux::held_disk(path)? else {
-        return Err(io::Error::new(
-            io::ErrorKind::Unsupported,
-            format!(
-                "{} isn't on a Btrfs disk, the one kind counted",
-                path.display()
-            ),
-        ));
+        return Err(said::another_kind(path));
     };
     let watch = crate::moving::Watch::on(&held.sysfs)?;
     if let Some(operation) = watch.ended() {
         return Err(crate::moving::moved(&operation));
     }
     let disk = held.pool;
-    // Asked of the handle the trees are read through. One that won't
-    // say is taken as a disk that can be written.
-    let read_only = rustix::fs::fstatvfs(&held.folder)
-        .is_ok_and(|disk| disk.f_flag.contains(rustix::fs::StatVfsMountFlags::RDONLY));
+    // Asked of the disk, through the handle its trees are read through,
+    // and not of the mount: a writable disk reached through a read-only
+    // mount takes its commit. One that won't say is taken as writable.
+    let read_only = crate::linux::held_read_only(&held.folder);
     // Class 0 is no class; swap files are a class though none declares
     // them, since the kernel says where each is.
     let mut names = vec![String::new()];
@@ -745,7 +739,13 @@ pub fn disk(
     fs::set_permissions(&account, fs::Permissions::from_mode(0o700))?;
     let lock = fs::File::create(folder.join(LOCK))?;
     // Held until this returns; the kernel lets it go however that is.
-    rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive)?;
+    // One another count holds is said as that, since a file a writer
+    // holds a lease on refuses its open with the same error.
+    let locked = rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive);
+    locked.map_err(|held| match held {
+        rustix::io::Errno::WOULDBLOCK => said::under_way(),
+        other => other.into(),
+    })?;
     // Any folder of the disk serves a search, so a root that is a
     // file is searched through the folder it was found in. It is held
     // to the file's disk besides: one on another disk would have that

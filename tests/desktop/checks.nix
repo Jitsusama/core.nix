@@ -23,6 +23,21 @@ in
           keeps-pace-test.py keeps-pace-proc-test.py
         touch $out
       '';
+
+  # What outlives-a-switch counts as a load of the shell's files in the old
+  # shell's journal, on the lines the net's two failed runs held: Quickshell's
+  # own line, and never a line of the shell's QML that names the word. Only
+  # the two files are copied, so a change to another area's file rebuilds none
+  # of this.
+  a-switch-counts-only-quickshells-own-loads =
+    pkgs.runCommandLocal "a-switch-counts-only-quickshells-own-loads" { }
+      ''
+        cp ${./switch_loads.py} switch_loads.py
+        cp ${./switch-loads-test.py} switch-loads-test.py
+        PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python -m pytest \
+          -p no:cacheprovider --import-mode=importlib --quiet switch-loads-test.py
+        touch $out
+      '';
 }
 # The reader only ever runs on the Linux VM, in its UTF-8 locale, which a Mac
 # may not have, so its check is built only where the VM is.

@@ -105,6 +105,7 @@
   "launcher/Arrowed.js"
   "launcher/Becoming.js"
   "launcher/ToldShut.js"
+  "launcher/OnceGone.js"
   "launcher/Recent.js"
   "launcher/Recents.js"
   "launcher/Trials.js"

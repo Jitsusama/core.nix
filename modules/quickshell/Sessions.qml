@@ -132,9 +132,9 @@ Singleton {
 
     // A session parked, by any address it goes by, or null.
     function parkedAs(address) {
-        const upper = String(address).toUpperCase();
-        return parked.find(one => (one.presence?.addresses ?? [one.address])
-            .some(each => String(each).toUpperCase() === upper)) ?? null;
+        const upper = PiSource.capitals(address);
+        return upper === "" ? null : parked.find(one => (one.presence?.addresses
+            ?? [one.address]).some(each => PiSource.capitals(each) === upper)) ?? null;
     }
     readonly property int working: running.filter(session => session.presence.busy).length
     // Those waiting on Joel, as each says while it does: { kind, since,
@@ -509,21 +509,419 @@ Singleton {
     // shell's $0 so nothing in it is read as the shell's own. One its
     // decider kept out of a host starts told why, so its pi says so rather
     // than asking again (decided below).
+    // In a realm its pi is begun through the node and its window joins
+    // what the node began (begunAgain); its window's app id is chosen
+    // here, since the walk waits for its window by that.
     function reopened(one, cwd, told, into) {
         if (!root.wordable(one.id, "not opened"))
             return "";
-        const { env, pi } = resumeWords(one);
-        const fresh = one.fresh === true;
-        const telling = typeof told === "string" && told !== "";
         // Classed as a session's either way, so a window Joel opens
         // meanwhile isn't taken for it; one another session started opens
         // aside.
         const kind = one.quiet === true ? "pi-spawned" : "pi-session";
-        const classed = root.inSessions(kind, ["--directory", cwd].concat(env,
-            ["zsh", "-lic", held(telling ? `${pi} -- "$0"` : pi)], telling ? [told] : []), into);
         root.markBegun(one.id);
-        Report.say(`${fresh ? "started unsaved" : "resumed"} session ${one.id}`);
-        return classed;
+        if (!holds)
+            return root.begunInWindow(one, { window: true, cwd, told, into, kind });
+        openings++;
+        const opens = { window: true, cwd, told, into, kind, classed: `${kind}.${openings}` };
+        Qt.callLater(() => root.begunAgain(one, opens));
+        return opens.classed;
+    }
+    // Begins `one` in the window `opens` says, its pi kept there by the
+    // realm's holder, or run as it is on a machine in no realm.
+    function begunInWindow(one, opens) {
+        const { env, pi } = resumeWords(one);
+        const telling = typeof opens.told === "string" && opens.told !== "";
+        Report.say(`${one.fresh === true ? "started unsaved" : "resumed"} session ${one.id}`);
+        return root.inSessions(opens.kind, ["--directory", opens.cwd].concat(env,
+            ["zsh", "-lic", held(telling ? `${pi} -- "$0"` : pi)],
+            telling ? [opens.told] : []), opens.into, opens.classed);
+    }
+
+    // Asks the realm's node, or its holder, by `command`, and tells `then`
+    // all it printed, once: nothing, where it couldn't be run at all, which
+    // Quickshell says by ending it unstarted, with no stream to finish, so
+    // a Reopen whose mycelium isn't found is still begun (begunSaid) rather
+    // than left waiting unsaid. The cases put their own in its place.
+    property var asksNode: (command, then) => nodeAsk.createObject(root,
+        { command: command, then: then })
+    Component {
+        id: nodeAsk
+
+        Process {
+            id: ask
+
+            required property var then
+            property bool began: false
+            property bool told: false
+
+            function tell(text) {
+                if (told)
+                    return;
+                told = true;
+                then(text);
+                destroy();
+            }
+
+            running: true
+            onStarted: began = true
+            onRunningChanged: {
+                if (!running && !began)
+                    tell("");
+            }
+            stdout: StdioCollector {
+                onStreamFinished: ask.tell(text)
+            }
+        }
+    }
+    // Asks as asksNode does, and for no longer than two looks of its
+    // patience: a mycelium that runs and never answers, as one whose node
+    // hangs, is ended and its ask told null, said, so a Reopen takes
+    // the road a node that is down gives it rather than standing unbegun
+    // and unsaid while markBegun holds its row.
+    property var nodeAsking: []
+    function nodeAsked(command, then) {
+        const ask = { looked: false, told: false, process: null, command };
+        ask.tell = text => {
+            if (ask.told)
+                return;
+            ask.told = true;
+            root.nodeAsking = root.nodeAsking.filter(one => one !== ask);
+            then(text);
+        };
+        root.nodeAsking = root.nodeAsking.concat([ask]);
+        askPatience.start();
+        ask.process = root.asksNode(command, ask.tell) ?? null;
+    }
+    // Read by its case, that an ask never answered ends.
+    readonly property alias askTimer: askPatience
+    readonly property int askSpan: 15000
+    Timer {
+        id: askPatience
+        interval: root.askSpan
+        repeat: true
+        onTriggered: {
+            // Those standing as this look began: an ask made as one ends
+            // here is new, and has its own two looks.
+            const standing = root.nodeAsking;
+            for (const ask of standing.filter(one => one.looked)) {
+                console.warn("sessions: an ask of the node had no answer in two looks, "
+                    + `${root.askSpan / 1000} s apart, so it is ended and taken as `
+                    + `unanswered: ${Viewers.wordsSaid(SessionStarts.askSaid(ask.command),
+                        folderShown)}`);
+                // Told null, not the nothing a mycelium that can't run
+                // gives: the node may have taken it (begunSaid). Its
+                // process is ended whatever follows the telling.
+                try {
+                    ask.tell(null);
+                } finally {
+                    if (ask.process?.running)
+                        ask.process.running = false;
+                }
+            }
+            for (const ask of standing)
+                ask.looked = true;
+            if (root.nodeAsking.length === 0)
+                stop();
+        }
+    }
+    // Begins `one` again in a realm: `opens` says its folder, what it's
+    // told and whether a window comes. After a boot the node begins each
+    // session it kept, held with no window (Joel, 2026-12-10: "we do need
+    // to have mycelium persist on every machine through reboots"), and a
+    // Reopen that began one of those again put two pis on one log, since
+    // its pi hadn't yet said a presence. So the holds here are read first,
+    // by their command: one a hold resumes already is begun by nobody, and
+    // where a window was asked for, one opens that joins that hold. Any
+    // other is begun through the node, which holds each start it is
+    // asked against the next, and its window joins what the node began
+    // (KP0L6A, 2026-12-10 [b041138e], [6b7919d7]). A node that began
+    // none and didn't say the session stands leaves it begun as before,
+    // by a holder of its own, said, so no Reopen of Joel's is refused for
+    // a node that is down or places nothing here.
+    function begunAgain(one, opens) {
+        root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
+            const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
+            if (root.holdResumes(holding)) {
+                console.info(`sessions: ${one.id} not begun, since ${root.holdSaid(holding)} `
+                    + `here resumes it already${root.untold(one, opens)}`);
+                root.joinsHeld(one.id, holding, opens);
+                return;
+            }
+            // One offered by its hold alone (the daemon's unjoined.rs)
+            // names no fence, which only the restore list knew: with its
+            // hold gone it is begun by nobody here, since a pi begun from
+            // it would come back unfenced, and the node asks its own again.
+            if (typeof one.held === "string") {
+                console.info(`sessions: ${one.id} not begun, since the hold it was offered by `
+                    + "is listed no more, and its entry names no fence to begin it in");
+                if (opens.window)
+                    root.noWindowComes(one.id);
+                return;
+            }
+            const { env, words } = resumeWords(one);
+            const telling = typeof opens.told === "string" && opens.told !== "";
+            // Here as the node names this machine, which the kernel's
+            // name needn't be; a name it doesn't know begins none, said.
+            const here = PiSource.machineByNode() || machine;
+            root.nodeAsked(SessionStarts.throughNode(realm, here, opens.cwd,
+                env.concat(words, telling ? ["--", opens.told] : [])),
+                text => root.begunSaid(one, opens, SessionStarts.begunSaid(text, one.id)));
+        });
+    }
+    // Whether `holding`, as SessionStarts.holdResuming gives it, is a
+    // hold that resumes its session, and how a journal's line says it:
+    // one whose id is no plain word is a hold all the same, so nothing is
+    // begun beside it, though no window may join it.
+    function holdResumes(holding) {
+        return holding.id !== "" || holding.unnamed === true;
+    }
+    function holdSaid(holding) {
+        return holding.unnamed === true ? "a hold whose id is no plain word "
+            + `(${Viewers.wordsSaid(String(holding.said), folderShown)})`
+            : `the hold ${holding.id}`;
+    }
+    // What the node's sessions say of this machine: which session sits in
+    // each hold here, and which a host here runs (SessionStarts.sits).
+    function seatedHere() {
+        const here = root.running.concat(root.parked);
+        return { seated: SessionStarts.seatedIn(here), hosts: id => SessionStarts.hostedIn(
+            here.filter(one => String(one?.presence?.session ?? "") === id),
+            owner => Places.hostSays(owner, root.hostList(owner))).length > 0 };
+    }
+    // One a Reopen would have told `opens.told` that is begun by nobody
+    // is told nothing, since it runs already and spends nothing until
+    // Joel or a peer speaks to it: it counts as untold, so the carry-ons
+    // behind it aren't held back for it, and the journal's line says so
+    // with what this gives. But his press tells every one it reaches,
+    // whoever began it (KP0L6A, 2026-12-11): one that Reopen Them All
+    // would have told to carry on is told so through its inbox once it
+    // runs here, at its turn on the uplink, as one the walk queued behind
+    // a busy uplink always was. That holds whichever way the shell came
+    // to find it begun: a hold here resuming it already, the node saying
+    // another start of it lands, or a hold found after the node refused.
+    function untold(one, opens) {
+        if (typeof opens.told !== "string" || opens.told === "")
+            return "";
+        carryingOn.told = carryingOn.told.filter(told => told.id !== one.id);
+        if (opens.told !== root.carryOn)
+            return ", and is told nothing";
+        root.carryOnLater(one, null);
+        return ", and is told to carry on once it runs here";
+    }
+    // What follows the node's answer to a start (SessionStarts.begunSaid).
+    function begunSaid(one, opens, said) {
+        const how = one.fresh === true ? "started unsaved" : "resumed";
+        if (said.began !== undefined) {
+            Report.say(`${how} session ${one.id}${opens.window ? "" : " without a window"}`);
+            if (said.began === "")
+                root.listedAgain(one, opens, relistTries);
+            else
+                root.joinsHeld(one.id, { id: said.began, windowed: false }, opens);
+            return;
+        }
+        if (said.stands !== undefined) {
+            console.info(`sessions: ${one.id} not begun, as its node says: `
+                + `${Viewers.wordsSaid(said.stands, folderShown)}${root.untold(one, opens)}`);
+            opens.stood = !said.racing;
+            root.listedAgain(one, opens, said.racing ? relistTries : 0);
+            return;
+        }
+        if (said.late === true)
+            root.lateBegins(one, opens);
+        root.ownedUnless(one, opens, said);
+    }
+    // Begins `one` by a holder of its own, its node having begun none
+    // (`said.failed`), unless a hold here resumes it now: a start the
+    // node took and answered in words the shell couldn't read, or in
+    // none, is a pi begun, and a second would share its log. That pi was
+    // told what this ask carried, so it stays counted as told; where the
+    // node refused in words it began none, so a hold found was begun by
+    // another and told nothing, which his press mends (untold). Where the
+    // start's ask was ended
+    // unanswered (`said.late`) the node may begin it yet, as one that
+    // waits up to a minute for room does (WT3NC4, 2026-12-10 [a019d27a]),
+    // so the holds are listed again at the walk's pace for as long as
+    // its wait lasts (lateWaits), judged by how long it had waited as
+    // each listing was asked: one asked before its wait was over may
+    // not show a hold begun since, however late its answer comes. The
+    // mark that holds a second Reopen off is set anew as the holder of
+    // its own begins, since the one its ask set is by then mostly spent.
+    function ownedUnless(one, opens, said) {
+        const asked = opens.waited;
+        root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
+            const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
+            if (!root.holdResumes(holding) && said.late === true
+                && root.lateWaits(opens, asked, listed === null)) {
+                root.listsAgain(one, () => root.ownedUnless(one, opens, said));
+                return;
+            }
+            root.lateStarts = root.lateStarts.filter(late => late !== opens);
+            if (root.holdResumes(holding)) {
+                const told = said.late === true || said.unread === true ? ""
+                    : root.untold(one, opens);
+                console.info(`sessions: ${one.id} not begun by a holder of its own, though `
+                    + `its node's answer wasn't a start (${Viewers.wordsSaid(said.failed,
+                        folderShown)}), since ${root.holdSaid(holding)} here resumes it `
+                    + `now${told}`);
+                root.joinsHeld(one.id, holding, opens);
+                return;
+            }
+            console.warn(`sessions: ${one.id} begun by a holder of its own, since its node `
+                + `began none: ${Viewers.wordsSaid(said.failed, folderShown)}`
+                + (listed === null ? "; the last listing of its holds had no answer either" : ""));
+            root.markBegun(one.id);
+            if (opens.window)
+                root.begunInWindow(one, opens);
+            else
+                root.begunHeldHere(one, opens.cwd, opens.told);
+        });
+    }
+    // The starts whose ask was ended unanswered, each waited on for its
+    // node's minute and its holder's start from the end of that ask, which
+    // one ticker of the shell's counts for every one waiting, a pace at
+    // each tick. So the time a listing takes to answer counts too:
+    // counted a pace a look, a wait behind a node slow to answer ran past
+    // the mark that holds a second Reopen off (Reopening's begunFor). A
+    // start begins a pace behind, since the ticker may be mid-tick as it
+    // joins, so no wait is short.
+    property var lateStarts: []
+    function lateBegins(one, opens) {
+        console.info(`sessions: ${one.id}'s start had no answer, so the holds `
+            + "here are listed for its node's minute and its holder's start, in "
+            + "case its node begins it yet, before a holder of its own");
+        opens.waited = -reopenPace;
+        root.lateStarts = root.lateStarts.concat([opens]);
+    }
+    // Whether such a start, of which a listing `asked` so far into its
+    // wait found no hold, is waited on yet (SessionStarts.lateAt): where
+    // the listing that would end its wait had no answer, the holds are
+    // listed once more.
+    function lateWaits(opens, asked, unanswered) {
+        const at = SessionStarts.lateAt(asked, unanswered, opens.looked === true);
+        opens.looked = opens.looked === true || at === "looks";
+        return at !== "ends";
+    }
+    // Read by its case, that a late start's wait is counted by its ticks.
+    readonly property alias lateTimer: lateTicks
+    Timer {
+        id: lateTicks
+        interval: root.reopenPace
+        repeat: true
+        running: root.lateStarts.length > 0
+        onTriggered: {
+            for (const opens of root.lateStarts)
+                opens.waited += root.reopenPace;
+        }
+    }
+    // Lists the holds here again for `one`'s window, and where the node
+    // said an ask before this one is beginning it, whose hold needn't be
+    // listed yet, up to `again` times more at the walk's pace, so a Reopen
+    // pressed while the node begins what it kept still brings its window.
+    readonly property int relistTries: 5
+    property var relisting: []
+    function listedAgain(one, opens, again) {
+        root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
+            const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
+            if (!root.holdResumes(holding) && again > 0 && opens.window) {
+                root.listsAgain(one, () => root.listedAgain(one, opens, again - 1));
+                return;
+            }
+            root.joinsHeld(one.id, holding, opens);
+        });
+    }
+    // Read by its case, that a hold listed late is still joined.
+    readonly property alias relistTimer: relists
+    Timer {
+        id: relists
+        interval: root.reopenPace
+        onTriggered: {
+            const due = root.relisting;
+            root.relisting = [];
+            // Each by itself: one that fails as it asks mustn't leave
+            // those due behind it unasked, their windows never coming.
+            // What became of the one that failed isn't known here: an
+            // ask of its own that stands is ended at its patience, and
+            // it goes on from there.
+            for (const each of due) {
+                try {
+                    each.again();
+                } catch (failed) {
+                    console.warn(`sessions: ${each.id}'s holds couldn't be listed again, `
+                        + `the others due still listed: ${failed}`);
+                }
+            }
+        }
+    }
+    // Has `again` run at the walk's next pace, for `one`.
+    function listsAgain(one, again) {
+        root.relisting = root.relisting.concat([{ id: one.id, again }]);
+        relists.start();
+    }
+    // Opens the window `opens` asks for on the hold `holding`, joining it
+    // as Go To does, or none: where none was asked for, where no hold of
+    // it is listed, or where a window is joined to it already or is being
+    // joined by an ask of moments ago (joiningNow), since Go To never
+    // makes a second window of a session. A walk waiting for its window
+    // is told none comes (noWindowComes). One the node said is held, that
+    // no hold here is found to resume, is a hosted one whose viewer's
+    // window still stands with its host gone, which the node reads as
+    // holding it until its own reading is mended (KP0L6A, 2026-12-10
+    // [142a9bf5]): the line says what begins it.
+    function joinsHeld(id, holding, opens) {
+        if (!opens.window)
+            return;
+        if (holding.unnamed === true) {
+            console.warn(`sessions: ${id} opens no window, since ${root.holdSaid(holding)} `
+                + "resumes it, which nothing may join");
+            root.noWindowComes(id);
+            return;
+        }
+        if (holding.id === "" || holding.windowed || root.joiningNow(holding.id)) {
+            console.info(`sessions: ${id} opens no window, since `
+                + (holding.id === "" ? "no hold here is found to resume it"
+                    + (opens.stood === true ? "; where a viewer's window of it still stands, "
+                        + "closing that window lets a Reopen begin it" : "")
+                    : `a window is joined to its hold ${holding.id} already, or is being`));
+            root.noWindowComes(id);
+            return;
+        }
+        root.joinedHere(id, holding.id, opens);
+    }
+    // Whether a window was asked to join the hold `holding` within
+    // moments, by Go To's attach or a Reopen's join, before the node
+    // could name it: asking again would make a second window of it.
+    function joiningNow(holding) {
+        return Date.now() - (attaching[holding] ?? 0) < attachPatience;
+    }
+    // Opens a window on what's held here as `holding`, the session `id`,
+    // as `opens` places and names it, and gives its app id.
+    function joinedHere(id, holding, opens) {
+        attaching = Object.assign({}, attaching, { [holding]: Date.now() });
+        Report.say(`joined session ${id} held as ${holding}`);
+        return root.inSessions(opens.kind, ["--directory", opens.cwd]
+            .concat(SessionStarts.joining(realm, holding)), opens.into, opens.classed);
+    }
+    // The walk stops waiting for a window of `id`, none coming, and goes
+    // on at its pace, rather than waiting out its patience; one its
+    // patience gave up on before the node answered is late no more
+    // (lateGivenUp), since no window can come to end it and the walk
+    // would never end. It's kept as begun in neither, so Reopen Them All
+    // pressed again looks at it again rather than taking it as asked.
+    function noWindowComes(id) {
+        const late = reopening?.late.find(one => one.id === id && one.opened === null);
+        if (late)
+            root.lateGivenUp(late.classed, "no window comes for it");
+        const waiting = reopening?.waiting;
+        if (!waiting || waiting.opened !== null || waiting.id !== id)
+            return;
+        reopening.begun = reopening.begun.filter(known => known !== id);
+        if (Array.isArray(reopening.untold))
+            reopening.untold = reopening.untold.filter(known => known !== id);
+        root.landingLeft(reopening);
+        reopening.waiting = null;
+        reopenPatience.stop();
+        reopenSoon();
     }
     // How much of a word from outside a journal line shows (Viewers.wordsSaid).
     readonly property int wordsShown: 80
@@ -564,7 +962,8 @@ Singleton {
         return "";
     }
     // The words that start `one` again where it left off, as reopened and
-    // reopenedHeld run them: `env`, what it's started with, and `pi`.
+    // reopenedHeld run them: `env`, what it's started with, `pi`, as a
+    // shell is told it, and `words`, the same as the node is given it.
     function resumeWords(one) {
         const fresh = one.fresh === true;
         const quest = fresh && typeof one.quest === "string" && one.quest !== ""
@@ -574,7 +973,8 @@ Singleton {
         const assigned = quest.concat(root.startedWith(one), stayed);
         const named = root.modelSaid(one);
         return { env: assigned.length > 0 ? ["env"].concat(assigned) : [],
-            pi: SessionStarts.resuming(piWord, one.id, fresh, named) };
+            pi: SessionStarts.resuming(piWord, one.id, fresh, named),
+            words: SessionStarts.resumingWords(machinesPi, one.id, fresh, named) };
     }
     // Starts `one` again where it left off, held as every start is but
     // detached, so no window opens for it and Go To joins it, as Reopen
@@ -582,16 +982,21 @@ Singleton {
     // (Reopening.broughtBack). Its folder goes as the shell's own `$1`, so
     // nothing in it is read as the shell's words, and `told` as `$0`, as
     // reopened sends it. When it started is kept, so it isn't begun again
-    // before its pi says it runs (begunAt).
+    // before its pi says it runs (begunAt). It is begun through the node,
+    // as one with a window is (begunAgain), and so only where its node
+    // began none.
     function reopenedHeld(one, cwd, told) {
         if (!root.wordable(one.id, "not started"))
             return;
+        root.markBegun(one.id);
+        Qt.callLater(() => root.begunAgain(one, { window: false, cwd, told }));
+    }
+    function begunHeldHere(one, cwd, told) {
         const { env, pi } = resumeWords(one);
         const telling = typeof told === "string" && told !== "";
         Niri.spawn(env.concat(["zsh", "-lic", `exec mycelium --realm ${realm} holds add `
             + `--detached --folder "$1" -- ${telling ? `${pi} -- "$0"` : pi}`,
             telling ? told : "zsh", cwd]));
-        root.markBegun(one.id);
         Report.say(`${one.fresh === true ? "started unsaved" : "resumed"} session ${one.id} `
             + "without a window");
     }
@@ -725,13 +1130,14 @@ Singleton {
         return { boot: String(reopenKind.held["restoring:agents"]?.restoring?.boot ?? "") };
     }
 
-    // The last boot's sessions not back here. After a boot they wait for
-    // Joel: Reopen Them All, or :reopen, brings them back in one act, each
-    // where the shell kept it, and nothing reopens them before he asks.
-    // The shell once reopened them by itself as it first saw niri, which
-    // he never wanted (Joel, 2026-11-07 20:2x: "no, i never wanted them
-    // automatic, you decided that by yourself"); on 11-01 he had chosen
-    // to reopen them by hand.
+    // The last boot's sessions not back here. Reopen Them All, or :reopen,
+    // brings them back in one act, each where the shell kept it, and the
+    // shell's first start in a boot does the same by itself, once
+    // (bootBrings). The shell once reopened them by itself as it first
+    // saw niri, which he never wanted (Joel, 2026-11-07 20:2x: "no, i
+    // never wanted them automatic, you decided that by yourself"); on
+    // 11-01 he had chosen to reopen them by hand. After the restart of
+    // 2026-12-10 he asked for it (bootBrings has his words).
     readonly property var lastBoot: offered.filter(one => one.way === "boot")
         .map(one => root.wayCame(one))
 
@@ -746,13 +1152,132 @@ Singleton {
     // kept nowhere comes back without a window (Reopening.broughtBack): on
     // 2026-11-21 the session alone went on, and two kept nowhere got one.
     // No word to open none comes in on one: only a hand-over says it
-    // (SessionStarts.wordLeft).
+    // (SessionStarts.wordLeft). Nor does a word to tell it nothing: only
+    // a boot's own walk marks one so (SessionStarts.bootsOwn), and with
+    // the word on its entry his own press would have left it at rest.
     function wayCame(one) {
-        return Object.assign(SessionStarts.wordLeft(one.session), { way: one.way });
+        return Object.assign(SessionStarts.wordLeft(one.session),
+            { way: one.way, untold: false });
     }
 
     // Every session there is to reopen: the last boot's, then those apart.
     readonly property var toReopen: lastBoot.concat(apart)
+
+    // After a restart the windows he had come back without a press (Joel,
+    // 2026-12-10 23:22Z: "I thought the reboot was supposed to auto-restart
+    // sessions? i had to do the reopen all shit."). As the shell first
+    // starts in a boot, once, it runs Reopen Them All's own walk over the
+    // sessions the boot before ended: one that had a window gets it back
+    // on its workspace and one that had none comes back with none
+    // (Reopening.broughtBack), and none is told to carry on, which only
+    // his press tells: a boot nobody pressed brings each back at rest, to
+    // spend nothing until it is spoken to (KP0L6A, 2026-12-11, as on a
+    // room, which has no shell to tell one). A session's window opens
+    // unfocused, so none takes the keys from
+    // what he types in (SessionStarts.bootsOwn): held to its workspace
+    // alone, since only a focused column can be moved, so two that sat
+    // stacked come back side by side. The boot's other windows are put
+    // back to their workspaces without the keys too, those open by the
+    // walk's end and none after, so one he opens hours on stays where he
+    // opened it (putBack). Those apart, carried here or given back by a
+    // host, still wait for him, as do one whose folder is gone and one
+    // another machine holds, whose join would open where he is.
+    // It decides once the node's sessions are heard, so those running or
+    // parked here are known, and the daemon has named the boot it
+    // restores: with none of that boot's left to bring, the once is spent
+    // all the same, as it is where nothing is decided within bootPatience
+    // of the shell's start, so one he stops hours on is never brought
+    // back by this. Each way it ends is said in the journal.
+    // The boot it last started in is kept in a file, and it runs only where
+    // that names another boot than this: a shell started again in the same
+    // boot, as each switch starts it, opens nothing, and neither does the
+    // first shell to hold this, which finds no boot noted and notes this
+    // one. Where another is noted, this one is noted as the once is spent,
+    // so a shell that ends before it decides leaves the next to.
+    FileView {
+        id: bootNoted
+        path: Quickshell.statePath("started-in-boot")
+        preload: false
+        blockLoading: true
+        blockWrites: true
+        printErrors: false
+        onSaveFailed: error => console.warn("sessions: the boot the shell started in couldn't "
+            + `be noted (${FileViewError.toString(error)}), so a shell started again in this `
+            + "boot may reopen its sessions again")
+        Component.onCompleted: root.noteBoot()
+    }
+    // The boot the shell noted as it last started, "" while none was: only
+    // what is shaped as the kernel's id for a boot is one.
+    property string bootBefore: ""
+    // Held in an object never assigned again, so marking it is no
+    // binding's write: `brought`, the sessions this boot's start reopened,
+    // by id, none where they were said to wait, and null until either.
+    readonly property var bootOnce: ({ brought: null })
+    property int bootOnceRevision: 0
+    function noteBoot() {
+        const noted = bootNoted.text().trim();
+        bootBefore = /^[0-9a-f-]{36}$/.test(noted) ? noted : "";
+        if (bootBefore === "")
+            bootNotes();
+        const found = bootBefore === "" || bootId === "" ? "no boot was noted before this start"
+            : bootBefore === bootId ? "the shell started in this boot before" : "";
+        console.info(found === "" ? "sessions: another boot is noted, so this start reopens what "
+            + "that boot ended, once" : `sessions: ${found}, so this start reopens none by itself`);
+    }
+    function bootNotes() {
+        if (bootId !== "")
+            bootNoted.setText(`${bootId}\n`);
+    }
+    readonly property var bootsOwn: {
+        void bootOnceRevision;
+        return SessionStarts.bootsOwn({ before: bootBefore, boot: bootId,
+            done: bootOnce.brought !== null, lost: lastBoot, counted: reopenPlace.lastBoot,
+            rows: reopenRows, restoring: restoring.boot,
+            kept: arrangement[restoring.boot], heard: !holds || heard });
+    }
+    onBootsOwnChanged: Qt.callLater(bootBrings)
+    function bootSpent(ids) {
+        bootOnce.brought = ids;
+        bootOnceRevision += 1;
+        bootNotes();
+    }
+    function bootBrings() {
+        const own = bootsOwn;
+        if (own === null)
+            return;
+        bootSpent(own.go.map(one => one.id));
+        if (own.waits !== "" || own.go.length === 0) {
+            const none = lastBoot.length === 0 ? "the boot before this one ended none still to "
+                + "reopen" : "none the boot before this one ended can be reopened here";
+            console.info(`sessions: ${own.waits === "" ? none : own.waits}, so this start `
+                + `reopens none by itself (${lastBoot.length} wait for Reopen Them All)`);
+            return;
+        }
+        console.info(`sessions: the shell's first start this boot reopens ${own.go.length} of `
+            + `the ${lastBoot.length} sessions the boot before ended, as Reopen Them All does, `
+            + "each window unfocused and none told to carry on");
+        reopenThemAll(own.go, undefined, undefined, true);
+    }
+    // How long a shell that found another boot noted waits to decide. A
+    // node or daemon that first answers hours on would otherwise have it
+    // reopen what he has stopped since; past this they wait for his press.
+    property int bootPatience: 300000
+    Timer {
+        interval: root.bootPatience
+        running: {
+            void root.bootOnceRevision;
+            return root.bootOnce.brought === null && root.bootBefore !== ""
+                && root.bootId !== "" && root.bootBefore !== root.bootId;
+        }
+        onTriggered: {
+            root.bootSpent([]);
+            console.warn("sessions: what the boot before ended wasn't known within "
+                + `${root.bootPatience} ms of the shell's start (the node's sessions `
+                + `${!root.holds || root.heard ? "heard" : "not heard"}, the boot restored `
+                + `"${root.restoring.boot}", ${root.lastBoot.length} listed of `
+                + `${root.reopenPlace.lastBoot}), so any it ended wait for Reopen Them All`);
+        }
+    }
 
     // Joel forgets one of them, which the daemon keeps, since restore.json
     // is the harness's to write.
@@ -1020,7 +1545,7 @@ Singleton {
     // the ask it stands on then is the one put off from here on, and what
     // it asks after needs him (WantsLeft.js's visited).
     function wantSeen(address, at) {
-        const upper = String(address ?? "").toUpperCase();
+        const upper = PiSource.capitals(address);
         wantsLeave(WantsLeft.visited(wantsLeft, upper, wantRecords[upper], at));
     }
     function wantsLeave(left) {
@@ -2388,6 +2913,8 @@ Singleton {
                 reopenSoon();
             return;
         }
+        if (puttingBack?.quiet === true)
+            puttingBack.ends = true;
         root.putBackOpen();
         arranging.restart();
         // Only when a session reopened moved it: one another session
@@ -2522,6 +3049,11 @@ Singleton {
         return { id: one.id, carried: one.carried, leads: kept?.leads === true,
             opened: Date.now() };
     }
+    // What a walk's entry is told as it is begun or woken: its walk's
+    // word, but nothing for one a boot's own walk brings (bootsOwn).
+    function toTell(next) {
+        return next.one.untold === true ? "" : next.told;
+    }
     // Whether `one` may be told as it opens: none waits ahead of it, and
     // the uplink has room for one more now.
     function carryOnNow(one, kept) {
@@ -2538,8 +3070,13 @@ Singleton {
         carryingOn.told.push({ id: one.id, at: now });
         return true;
     }
+    // One waiting already, or told within the hour, isn't queued again:
+    // none is told twice (Reopening.carryOnsDue), so a second entry of it
+    // would never come due and would hold back every one behind it.
     function carryOnLater(one, kept) {
-        carryingOn.pending.push(pendingOf(one, kept));
+        const same = known => known.id === one.id;
+        if (!carryingOn.pending.some(same) && !carryingOn.told.some(same))
+            carryingOn.pending.push(pendingOf(one, kept));
         carryOnSoon();
     }
     function runsHere(id) {
@@ -2639,6 +3176,26 @@ Singleton {
         lookAtScreens(() => reopenHere(here, gone, kept, told ?? "", momentOf, arranged,
             counted));
     }
+    // One the walk begins, joins or wakes telling it nothing, as a boot's
+    // own walk does each, is kept by id for his press to tell, should it
+    // join the walk (reopenHere). A walk made without the list, as a
+    // test's stand-in is, gains it here.
+    function beganUntold(next) {
+        if (next.one.untold === true)
+            reopening.untold = (reopening.untold ?? []).concat([next.one.id]);
+    }
+    // His press reaches one that runs here held in no window too, as each
+    // the node began after a boot is (KP0L6A, 2026-12-11: "his press tells
+    // all it reaches, whoever began them"): joined, it is told to carry on
+    // through its inbox, now while the uplink has room, else at its turn
+    // (carryOnLater), as one woken is (wakeReopened).
+    function carryOnJoined(session, next) {
+        if (carryOnNow(next.one, next.kept))
+            steerUnasked(session.address,
+                { text: carryOn, id: `carry-on-${Date.now()}-${next.one.id}` });
+        else
+            carryOnLater(next.one, next.kept);
+    }
     // What Reopen Them All tells each session it reopens, so a boot never
     // leaves them waiting to be poked one by one (P9R1KI, 2026-11-02
     // [2c47b9fa], after the 14:50 boot left every session idle until Joel
@@ -2679,14 +3236,32 @@ Singleton {
                 console.info("sessions: no screen said as Reopen Them All placed its "
                     + "sessions, so they give their windows no connector");
         }
-        const queue = Reopening.leadersFirst(here.map((one, at) => ({ one, at: places[at],
-            kept: placeable[at], unplaced: keptPlaces[at]?.unplaced === true, gone, told,
-            back: SessionStarts.backFor(one, Reopening.broughtBack(walk, keptPlaces[at],
-                arranged === true, Reopening.satHere(one))) }))
-            .sort(order));
+        // Those no kept place tells apart stay in the order listed, which
+        // Array.sort alone doesn't keep in Qt's engine (Order.sorted).
+        const queue = Reopening.leadersFirst(Order.sorted(here.map((one, at) => ({ one,
+            at: places[at], kept: placeable[at], unplaced: keptPlaces[at]?.unplaced === true,
+            gone, told, back: SessionStarts.backFor(one, Reopening.broughtBack(walk,
+                keptPlaces[at], arranged === true, Reopening.satHere(one))) })), order));
         if (reopening !== null) {
             if (tally !== null)
                 reopening.tally = tally;
+            // His press as a boot's own walk still goes takes over each
+            // that walk holds queued and untold, as his press would open
+            // and tell it, and tells each it had begun untold once it
+            // runs: a press tells every one it reaches, whoever queued or
+            // began it (KP0L6A, 2026-12-11). Only his press does, never a
+            // hand-over's list (GivingBack.takenOver), and it is said.
+            const his = GivingBack.takenOver(reopening.queue, queue, walk,
+                reopening.untold ?? []);
+            reopening.queue = his.queue;
+            for (const entry of his.tells)
+                root.carryOnLater(entry.one, entry.kept);
+            const tells = his.tells.map(entry => entry.one.id);
+            reopening.untold = (reopening.untold ?? []).filter(id => !tells.includes(id));
+            const took = GivingBack.tookSaid(his.taken, tells,
+                id => Viewers.idSaid(id, wordsShown));
+            if (took !== "")
+                console.info(took);
             const joined = Reopening.queuedOnce(reopening.queue, queue, reopening.begun,
                 { begun: root.begunAt, handedBack: root.handedBack });
             // One the walk queued or began already stays as the walk has it,
@@ -2748,6 +3323,9 @@ Singleton {
             // (SessionStarts.leftByWalk). Keyed by ids from outside, so it
             // has no prototype.
             begunHeld: Object.create(null),
+            // Those it began, joined or woke telling nothing, as a boot's
+            // own walk does each, so his press joining it tells them.
+            untold: [],
             // What Reopen Them All's lists found gone, or null for a walk
             // only the harness's lists are in.
             tally
@@ -3088,20 +3666,37 @@ Singleton {
         if (found.as === "parked") {
             if (SessionStarts.wordBecomes(next.back, found.as, root.holds) === "parked")
                 console.info(SessionLines.wordUnkept(next.one.id, "parked", wordsShown));
+            root.beganUntold(next);
             root.wakeReopened(found.session, next);
             reopenNext();
             return;
         }
+        // One that runs here held in no window, as each the node began
+        // after a boot does, has its window opened where the walk would
+        // open it, joining its hold, unless it comes back with none: its
+        // pi is begun by nobody, and Reopen Them All still brings its
+        // window back, and tells it to carry on as it tells one it begins
+        // (carryOnJoined), which a boot's own walk never does. One a
+        // window was asked to join moments ago, by Go To or a Reopen, is
+        // left to that window (joiningNow).
+        const unjoined = found.as === "running" && root.holds
+            && !SessionStarts.comesHeld(next.back, true)
+            ? SessionStarts.heldUnjoined(found.session) : "";
+        const joining = root.joiningNow(unjoined) ? "" : unjoined;
         if (found.as === "running") {
             console.info(`sessions: ${Viewers.idSaid(next.one.id, wordsShown)} not reopened, `
-                + "since it runs here");
+                + (joining === "" ? "since it runs here"
+                    : `since it runs here, held as ${joining} in no window, which one joins`
+                        + (root.toTell(next) === root.carryOn ? ", told to carry on" : "")));
             // The mark its give-back handed the walk goes with it, as the
             // walk began nothing under it (Reopening.passedBy).
             root.begunAt = Reopening.passedBy(turnHeld, next.one.id);
+        }
+        if (found.as === "running" && joining === "") {
             reopenNext();
             return;
         }
-        if (!Reopening.walkBegins(next.one, turnHeld, Date.now())) {
+        if (joining === "" && !Reopening.walkBegins(next.one, turnHeld, Date.now())) {
             root.leftAlone(next.one.id, "reopened");
             reopenNext();
             return;
@@ -3118,8 +3713,8 @@ Singleton {
             console.info(SessionLines.presenceStale(next.one.id,
                 found.session.presence.owner.host, wordsShown));
         reopening.begun.push(next.one.id);
-        reopening.looking = next;
-        lookFor([next.one.cwd], there => {
+        root.beganUntold(next);
+        const placed = there => {
             reopening.looking = null;
             if (!there[0]) {
                 root.reopenAfresh(next);
@@ -3137,11 +3732,11 @@ Singleton {
                 console.info(SessionLines.wordUnkept(next.one.id, "realm", wordsShown));
             if (SessionStarts.comesHeld(next.back, holds)) {
                 reopening.begunHeld[next.one.id] = true;
-                const waits = next.told === root.carryOn
+                const waits = root.toTell(next) === root.carryOn
                     && !root.carryOnNow(next.one, next.kept);
                 console.info(SessionLines.heldWithout(next.one.id, next.back.asked === true,
                     wordsShown));
-                root.reopenedHeld(next.one, next.one.cwd, waits ? "" : next.told);
+                root.reopenedHeld(next.one, next.one.cwd, waits ? "" : root.toTell(next));
                 if (waits)
                     root.carryOnLater(next.one, next.kept);
                 paceFromNow(next.one.id);
@@ -3207,14 +3802,27 @@ Singleton {
             // Reopen Them All's carry-on is said as it opens while the
             // uplink has room, else it opens untold and waits its turn
             // (carryOnSoon).
-            const waits = next.told === root.carryOn && !root.carryOnNow(next.one, next.kept);
-            reopening.waiting.classed = reopened(next.one, next.one.cwd,
-                waits ? "" : next.told, into);
+            // One joined runs already, so it is told through its inbox.
+            const waits = joining === "" && root.toTell(next) === root.carryOn
+                && !root.carryOnNow(next.one, next.kept);
+            reopening.waiting.classed = joining === ""
+                ? reopened(next.one, next.one.cwd, waits ? "" : root.toTell(next), into)
+                : root.joinedHere(next.one.id, joining, { cwd: next.one.cwd, into,
+                    kind: quiet ? "pi-spawned" : "pi-session" });
             if (waits)
                 root.carryOnLater(next.one, next.kept);
+            if (joining !== "" && root.toTell(next) === root.carryOn)
+                root.carryOnJoined(found.session, next);
             paceFromNow(next.one.id);
             reopenPatience.restart();
-        });
+        };
+        // One joined is in its folder already, so none is looked for.
+        if (joining !== "") {
+            placed([true]);
+            return;
+        }
+        reopening.looking = next;
+        lookFor([next.one.cwd], placed);
     }
     // A hosted session's turn in the walk: its host brought the
     // conversation back, so only its viewer opens, never its pi, at the
@@ -3235,8 +3843,10 @@ Singleton {
     // leaves that workspace, within ASKED_FOR, one without once the host
     // serves it and Joel is away. The walk itself opens with Joel there,
     // and wakes one parked in its host, since it runs only when asked: his
-    // Reopen Them All, or `sessions reopen`, and reopening a session
-    // carries it on. Kept back, a parked one would stay offered, and each
+    // Reopen Them All, or `sessions reopen`, or once as the shell first
+    // starts in a boot, which he asked for too (bootBrings), and reopening
+    // a session carries it on, but for the boot's own walk, which tells
+    // none (toTell). Kept back, a parked one would stay offered, and each
     // further Reopen Them All would do nothing he could see (KP0L6A on
     // #3363); only viewKept, which opens by itself, leaves it asleep.
     function reopenViewer(next) {
@@ -3352,7 +3962,7 @@ Singleton {
                 column: into.column, at: Date.now(), slept: true, asleep: true,
                 asked: true } }));
         console.info(`sessions: waking ${id}, parked here, kept at ${root.keptSaid(at)}`);
-        const telling = next.told === root.carryOn;
+        const telling = root.toTell(next) === root.carryOn;
         if (telling && !wokenByViewing(session) && carryOnNow(next.one, next.kept)) {
             steerUnasked(session.address,
                 { text: carryOn, id: `carry-on-${Date.now()}-${id}` });
@@ -3565,12 +4175,19 @@ Singleton {
     // `tell` hears what the walk found gone, counted where its list joins
     // the walk (reopenHere). `keptAt`, when given, says where each sat, else
     // where the shell kept it this boot or in the boot being restored
-    // (reopenAll).
-    function reopenThemAll(lost, tell, keptAt) {
+    // (reopenAll). `quiet`, for the walk a boot runs by itself, puts those
+    // windows back without the keys, to their workspaces alone, never the
+    // one he is in, and only those open by the walk's end (reopenDone, which
+    // marks it to end at the pass that follows). His own press spends the
+    // boot's once, so a start still undecided takes nothing over from it.
+    function reopenThemAll(lost, tell, keptAt, quiet) {
+        if (quiet !== true && bootOnce.brought === null)
+            bootSpent([]);
         const boot = root.arrangedBefore();
         const kept = Array.isArray(arrangedOthers[boot]) ? arrangedOthers[boot] : [];
         puttingBack = kept.length > 0
-            ? { boot, kept, used: [], back: [], seen: [], given: [] } : null;
+            ? { boot, kept, used: [], back: [], seen: [], given: [], quiet: quiet === true }
+            : null;
         root.reopenAll(lost, undefined, keptAt, carryOn, tell);
     }
     // Each window but kitty's, as it first shows tiled this boot, matched to
@@ -3583,9 +4200,15 @@ Singleton {
         if (puttingBack === null || root.placingNow())
             return;
         const back = Niri.current;
+        const going = puttingBack;
         root.focusedIds = [];
         const moved = Object.values(Niri.windows).sort((a, b) => a.id - b.id)
             .filter(window => root.putBack(window));
+        if (going.quiet) {
+            if (going.ends === true && puttingBack === going)
+                puttingBack = null;
+            return;
+        }
         if (moved.length > 0 && back !== null) {
             root.focusForShell(root.focusedIds.concat([back]));
             Niri.act({ FocusWindow: { id: back } });
@@ -3595,7 +4218,8 @@ Singleton {
         const going = puttingBack;
         const key = String(window.id);
         if (going === null || window.app_id === "kitty" || going.seen.includes(key)
-            || !window.layout?.pos_in_scrolling_layout)
+            || !window.layout?.pos_in_scrolling_layout
+            || going.quiet && window.id === Niri.current)
             return false;
         going.seen.push(key);
         const index = Places.matchOther(going.kept, going.used, window.app_id ?? "",
@@ -3627,7 +4251,8 @@ Singleton {
         const shared = where.make && Object.values(Niri.windows)
             .some(other => other.id !== window.id && other.workspace_id === window.workspace_id);
         if (workspace && (shared || !Places.holds(where, { workspace, column }, beside)))
-            into = root.moveTo(window, where, workspace, column, beside);
+            into = going.quiet ? root.moveQuietly(window, where, workspace)
+                : root.moveTo(window, where, workspace, column, beside);
         if (into !== null && kept.away !== null)
             root.noteAway(kept.away, into);
         going.back.push({ id: window.id, at });
@@ -3837,9 +4462,7 @@ Singleton {
         } else if (session.kitty) {
             Niri.spawn(["kitten", "@", "--to", session.kitty.socket, "focus-window",
                 "--match", `id:${session.kitty.window}`]);
-        } else if (session.held) {
-            attach(session.held, root.goesTo(session));
-        } else {
+        } else if (!session.held || !attach(session.held, root.goesTo(session))) {
             unopened(session);
             return false;
         }
@@ -4093,6 +4716,18 @@ Singleton {
     function aPortalsName(named) {
         return /^pi-session\.0(\d{5})+$/.test(String(named ?? ""));
     }
+    // The address a portal's window was opened on, read back out of its
+    // name, in capitals, or "" for a name that is no portal's or whose
+    // letters make no address.
+    function portalOpenedOn(named) {
+        if (!aPortalsName(named))
+            return "";
+        const coded = String(named).slice("pi-session.0".length);
+        const letters = [];
+        for (let at = 0; at < coded.length; at += 5)
+            letters.push(String.fromCharCode(Number(coded.slice(at, at + 5))));
+        return PiSource.capitals(letters.join(""));
+    }
     // The void's line's Ctrl+] on a session that runs on another machine,
     // with no window here: the portal on it, in a new window of the
     // sessions' kitty where Go To would open its join, rather than a bare
@@ -4164,6 +4799,139 @@ Singleton {
         const still = Object.assign({}, attaching);
         delete still[named];
         attaching = still;
+    }
+
+    // Whether the window with the keys shows `session`: its own window,
+    // or a portal showing its cell, `cell` being what focusCell read for
+    // this pass. Asked with none, for one session alone, it reads the
+    // cell itself, two files on the shell's own thread: a pass over the
+    // sessions reads focusCell once and hands it to each, so all are
+    // answered from one moment. It's asked at the
+    // moment of a want and never bound: nothing tells the engine the
+    // file or the portal changed, so a held answer would go stale as he
+    // moves. A cell he watches through the portal had no window here,
+    // so what asks «is he looking at it» answered no for every room's
+    // session and yes for a session of this machine in the same state
+    // (Joel, 2026-12-10: "cloud machines and non cloud machines need to
+    // be treated the same").
+    function focusShows(session, cell) {
+        if (session.window && String(session.window.id) === String(Niri.current))
+            return true;
+        const address = PiSource.capitals(String(session.address ?? ""));
+        return address !== "" && (cell ?? focusCell()) === address;
+    }
+    // The window niri says has the keys, as niri lists it, or else as the
+    // windows daemon's records have it; none for none.
+    function focusedWindow() {
+        const current = String(Niri.current);
+        return Niri.windows[current]
+            ?? Object.values(windowsKept).find(window => String(window.id) === current);
+    }
+    // The file the portal in `window` says its cell in, by name, or ""
+    // for a window no portal's file is read for. One the launcher opened
+    // is known by the address in its name (portalNamed), in the capitals
+    // every address is minted in, as the portal was given it. Any other
+    // is known by the pid of the kitty drawing it, where he typed `portal`
+    // in a terminal of his own, as every join of his on 2026-12-10 began;
+    // never the sessions' kitty's, whose one pid draws every window the
+    // launcher opens, each portal among them writing over that name, nor
+    // a window opened under a session's class while that kitty's pid
+    // isn't known, nor one whose pid niri doesn't say. While that pid
+    // isn't known no window is read as one the launcher opened, since
+    // any program can name a window as a portal's and drawnHere then
+    // takes every window for the sessions' kitty's: a bell for a cell he
+    // looks at, until the pid is read, rather than one spared wrongly.
+    // `kitty` is that pid as its asker takes it, "" for unknown.
+    function portalFile(window, kitty) {
+        const named = String(window?.opened ?? "");
+        const pid = String(window?.pid ?? "");
+        if (aPortalsName(named) && kitty !== "" && pid === kitty)
+            return portalOpenedOn(named);
+        const ours = named.startsWith("pi-") || pid === kitty;
+        return ours || !SessionWindows.aPid(pid) ? "" : `kitty-${pid}`;
+    }
+    // The cell the portal in the window with the keys shows now, in
+    // capitals, or "" where that window holds no portal the shell can
+    // tell of. What this asks of the portal, which its writer is held to
+    // (modules/portal, agreed with its owner 2026-12-10, in no tree
+    // yet): it keeps its file only while its terminal has the keys, and
+    // writes it again as he moves from cell to cell inside, so a tab
+    // beside the portal's, or a window held open after its join ended,
+    // shows none; and it writes before it first draws, so a window with
+    // no line shows none, one the launcher opened included. Its line is
+    // believed only whole, and only while the pid it names is a program
+    // the kernel names a portal: a portal killed before it took its file
+    // away names a pid another program is given in time, as a
+    // recording's does (Recorder.qml), and a line naming any pid that
+    // runs would be believed for good. The name is one any program can
+    // give itself, so it says a portal likely still runs and not that
+    // this one wrote the line: a pid handed on is believed again only of
+    // a program wearing the name. Read as it's asked, a small file and a
+    // line of /proc, once for a pass over the sessions and never
+    // watched: a watch on a folder of files that come and go would run
+    // for every move he makes. Asked while the sessions' terminal's pid
+    // isn't known, it reads that pid's file for this ask alone and takes
+    // none as the one windows are judged by (kittyPidNow): an ask comes
+    // from inside a pass over the sessions, where a pid taken would make
+    // `running` and `stopped` again under the pass. A window opened as a
+    // portal's while the file still says none is said unread.
+    readonly property string portalProgram: "portal"
+    function focusCell() {
+        const window = focusedWindow();
+        const kitty = sessionsKittyPid !== "" || window === undefined
+            ? sessionsKittyPid : kittyPidNow();
+        const name = portalFile(window, kitty);
+        if (name === "") {
+            if (kitty === "" && aPortalsName(String(window?.opened ?? "")))
+                portalUnread(window);
+            return "";
+        }
+        const text = readNow(`${Quickshell.env("XDG_RUNTIME_DIR")}/portal/shows/${name}`);
+        const said = SessionWindows.shown(text);
+        const comm = said === null ? "" : readNow(`/proc/${said.pid}/comm`);
+        const portals = comm === `${portalProgram}\n`;
+        const cell = portals ? PiSource.capitals(said.cell) : "";
+        if (cell === "" && text !== "")
+            portalTold(name, SessionWindows.disbelieved(said, comm, portals));
+        else if (portalToldFor[name] !== undefined)
+            portalToldFor[name] = SessionWindows.believed(portalToldFor[name]);
+        return cell;
+    }
+    // Says that a portal's file wasn't believed, and why: he hears only
+    // a bell for a cell on his screen, and a portal laid out under
+    // another name, or writing another line, would else leave no word
+    // of why. Each kind of reason is said once for a file until it is
+    // next read believed or empty, as a portal leaves it whenever its
+    // terminal lacks the keys, so a fault that comes back is said again;
+    // and a file is given eight lines at most while the shell runs
+    // (SessionWindows' told). The line's own words are never said,
+    // being any program's.
+    readonly property var portalToldFor: ({})
+    function portalTold(name, reason) {
+        const next = SessionWindows.told(portalToldFor[name], reason.kind);
+        portalToldFor[name] = next.kept;
+        if (next.says !== null)
+            console.info(`sessions: the portal's file ${name} ${reason.why}, so its window `
+                + `shows no cell${next.says}`);
+    }
+    // Says once while the shell runs that a window opened as a portal's
+    // was read for no cell for want of the sessions' terminal's pid, by
+    // niri's number for the window: its name is its program's to choose,
+    // so nothing of it is said or kept.
+    property bool portalUnreadSaid: false
+    function portalUnread(window) {
+        if (portalUnreadSaid)
+            return;
+        portalUnreadSaid = true;
+        console.info(`sessions: window ${Number(window.id)}, opened as a portal's, is read for no `
+            + "cell, the sessions' terminal's pid not being known");
+    }
+    // A file's words as they stand at the ask, or "" for none.
+    function readNow(path) {
+        const file = hostListing.createObject(root, { path }) as FileView;
+        const text = file.text();
+        file.destroy();
+        return text;
     }
 
     // Views a hosted session in a new window of the sessions' kitty, by its
@@ -5072,16 +5840,24 @@ Singleton {
     // `into` a place kept for it (viewKept, as a sleeper wakes), which
     // opens without the focus, or where niri opens one. The node names the
     // window within moments of its joining; until it does, asking again
-    // opens nothing more.
+    // opens nothing more. An id that is no plain word joins nothing, said:
+    // it comes from a session's record, and one led by a dash would pass
+    // to mycelium as a flag. It answers whether a window joins it, now or
+    // by an ask of moments ago, so what called it can say it didn't.
     readonly property int attachPatience: 5000
     property var attaching: ({})
     function attach(id, into) {
+        if (!SessionStarts.holdNamed(id)) {
+            console.warn("sessions: no window joins a hold whose id is no plain word: "
+                + Viewers.wordsSaid(String(id), folderShown));
+            return false;
+        }
         if (!holds || Date.now() - (attaching[id] ?? 0) < attachPatience)
-            return;
+            return true;
         attaching = Object.assign({}, attaching, { [id]: Date.now() });
-        root.inSessions("pi-session", ["zsh", "-lic", 'exec mycelium --realm "$0" attach "$1"',
-            realm, id], into ?? null);
+        root.inSessions("pi-session", SessionStarts.joining(realm, id), into ?? null);
         Report.say(`attached session ${id}`);
+        return true;
     }
 
     // Where a session may start: each machine the realm's node places work
@@ -5154,9 +5930,13 @@ Singleton {
     // answers the words that join it, run in a new window of the sessions'
     // kitty. With `on` empty the node places it, as Wherever It Fits does.
     // The folder is the quest's, found at the same place under the home of
-    // the machine it starts on, or that machine's home. With `quest` empty
-    // it starts on none, as Machines' Start a Session Here does; `among`
-    // names the realm whose node is asked, this machine's when left out.
+    // the machine it starts on, or none (""), which the node begins at that
+    // machine's home: its caller names none for a machine that's lent, which
+    // holds none of his folders (RealmMachines.js's startsIn). One the node
+    // places names the folder, and is placed only where it is. With `quest`
+    // empty it starts on none, as Machines' Start a Session Here does;
+    // `among` names the realm whose node is asked, this machine's when
+    // left out.
     // One the node starts runs `pi` by its name, through the login shell
     // of the machine it lands on: the pi this machine's account names is
     // this machine's, and the node may place one asked of no machine here.
@@ -5168,10 +5948,7 @@ Singleton {
         if (!holds || starting.running)
             return;
         starting.asked = { on: on, quest: quest };
-        starting.command = ["mycelium", "--realm", among || realm, "start"]
-            .concat(on !== "" ? ["--need", `machine=${on}`] : [])
-            .concat(["--folder", folder, "--"],
-                quest !== "" ? ["env", `QUEST_WORKFLOW_AUTOLOAD_ID=${quest}`] : [], ["pi"]);
+        starting.command = SessionStarts.elsewhere(among || realm, on, quest, folder);
         starting.running = true;
     }
     Process {
@@ -5217,13 +5994,24 @@ Singleton {
     // it, and one unsent never left the shell, both apart from a refusal.
     signal unsteered(var session, string why, string act)
     function steer(address, fields, then) {
-        visit(address);
+        // He was at none by a name out of an address's shape, which
+        // names no session (PiSource.capitals).
+        visit(PiSource.capitals(address));
         steerUnasked(address, fields, then);
     }
     // The same of the shell's own, which is no going there of Joel's: a
     // session reopened told to carry on.
     function steerUnasked(address, fields, then) {
-        const upper = String(address).toUpperCase();
+        const upper = PiSource.capitals(address);
+        // One out of an address's shape names no session: nothing is
+        // sent, no row is told it was refused, and its caller hears it
+        // was neither put nor sent.
+        if (upper === "") {
+            console.warn("sessions: no steer is sent by an address out of an address's shape");
+            if (then)
+                then(false, null, false);
+            return;
+        }
         const sent = PiSource.reaches();
         PiSource.steer(upper, fields, answer => {
             const put = steered(upper, answer, fields?.act ?? "");
@@ -5234,7 +6022,14 @@ Singleton {
     // Says what became of a steer by the node's answer, the agents
     // daemon's to an act it did by one included, and whether it was put.
     function steered(address, answer, act) {
-        const upper = String(address).toUpperCase();
+        const upper = PiSource.capitals(address);
+        // A name out of an address's shape names no session, so its
+        // refusal is said of none: in capitals a long s reads as the S
+        // of another's, whose row would be told it was refused.
+        if (upper === "") {
+            Report.say(`unsteered a name out of an address's shape: ${answer?.error?.message ?? ""}`);
+            return false;
+        }
         const machine = answer?.steered?.machine;
         if (machine) {
             Report.say(`steered ${upper} on ${machine}`);
@@ -5244,7 +6039,7 @@ Singleton {
         Report.say(`unsteered ${upper}: ${why}`);
         if (act === "wake")
             root.wakesRefused += 1;
-        unsteered(running.find(one => String(one.address).toUpperCase() === upper)
+        unsteered(running.find(one => PiSource.capitals(one.address) === upper)
             ?? parkedAs(upper) ?? { address: upper }, why, String(act ?? ""));
         return false;
     }
@@ -5362,23 +6157,47 @@ Singleton {
         return String(rang(session)?.known ?? "");
     }
     onStoppedChanged: {
+        // What the window with the keys shows, read once a pass and only
+        // for a want that is new: a file's read, so never in a binding.
+        let cell = null;
         for (const session of stopped) {
             const known = key(session);
             if (told[known])
                 continue;
             told[known] = true;
             const since = Date.parse(rang(session).since ?? "");
-            const window = session.window ? String(session.window.id) : "";
-            if (window === String(Niri.current) || (since < began))
+            if (since < began)
+                continue;
+            // He's looking at it: in its own window, or in a portal that
+            // shows its cell, which a session of a room has no other way
+            // to be looked at here (Joel, 2026-12-10: "cloud machines and
+            // non cloud machines need to be treated the same"). Asked
+            // of the window alone, a room's want rang while its words
+            // stood before him, where a session's of this machine did not.
+            cell = cell ?? focusCell();
+            if (focusShows(session, cell))
                 continue;
             rung = known;
-            // Never while notices are held, and Arrivals holds its card.
-            if (Options.sounds.wants !== "" && !Quiet.on) {
-                Niri.spawn([Options.sounds.player, "--volume=0.5", Options.sounds.wants]);
-                console.info(SessionLines.wantBellRung(session.address,
-                    session.presence?.wants?.kind, wordsShown));
-            }
+            // Never while notices are held, and Arrivals holds its card; nor while his
+            // desktop marks him away or the shell itself says him away, its keys still
+            // (Away.qml), when the row stands as ever and only the sound is held.
+            // An answer he didn't wait for makes its own softer sound, held the same way,
+            // where the presence speaks of the want that rang (SessionLines' wantRung).
+            const wants = SessionLines.wantRung(session.presence?.wants, rang(session).since);
+            const sound = SessionLines.wantSound(wants, Options.sounds);
+            const bell = SessionLines.wantBell(sound, Quiet.on, markedAway, Away.now);
+            if (bell === "rung")
+                Niri.spawn([Options.sounds.player, "--volume=0.5", sound]);
+            if (bell !== "")
+                console.info(SessionLines.wantSounded(bell, session.address, wants, wordsShown));
         }
+    }
+    // Whether his desktop marks him away from it, as the node says of this machine's own
+    // record (PiSource's markKind): false until a node has answered and while it says no
+    // mark. A mark read stays as read while the node isn't answering.
+    readonly property bool markedAway: {
+        void PiSource.markKind?.revision;
+        return SessionLines.markedAway(Object.values(PiSource.markKind?.held ?? {}), machine);
     }
     // Once Joel is in the window of what rang, he's been brought to it.
     Connections {
@@ -5933,9 +6752,12 @@ Singleton {
         if (keptPlaces[id]?.slept === true)
             keepPlaces(Object.assign({}, keptPlaces, { [id]: Object.assign({}, keptPlaces[id],
                 { at: Date.now(), asked: true }) }));
-        if (!session?.address)
+        // One at a name out of an address's shape is no session to wake,
+        // as one with no address is: nothing is sent, and no row is told
+        // a wake was refused.
+        const upper = PiSource.capitals(session?.address);
+        if (upper === "")
             return;
-        const upper = String(session.address).toUpperCase();
         PiSource.steer(upper, { act: "wake" }, answer => {
             if (!reopensUnwoken(session, answer))
                 steered(upper, answer, "wake");
@@ -6070,7 +6892,7 @@ Singleton {
     // (wantSeen).
     signal visited(string address)
     function visit(address) {
-        const upper = String(address ?? "").toUpperCase();
+        const upper = PiSource.capitals(address);
         if (upper === "")
             return;
         wantSeen(upper);

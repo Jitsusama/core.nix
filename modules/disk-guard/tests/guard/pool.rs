@@ -297,6 +297,59 @@ fn linked() -> (tempfile::TempDir, std::path::PathBuf) {
 
 #[test]
 #[cfg(target_os = "linux")]
+fn a_root_is_placed_by_one_look_that_follows_no_link() {
+    use disk_guard::linux::placed;
+    let (_made, at) = linked();
+    let below = at.join("real/below");
+    assert_eq!(
+        placed(&below).unwrap(),
+        Some(pool(&below).unwrap()),
+        "a folder reached through no link is on its own disk"
+    );
+    assert_eq!(placed(&at.join("link")).unwrap(), None, "a link");
+    let through = at.join("link/below");
+    assert_eq!(placed(&through).unwrap(), None, "a path through one");
+    assert!(placed(&at.join("never made")).is_err(), "a path not there");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_root_that_isnt_there_lies_where_the_nearest_folder_above_it_does_and_no_link_leads() {
+    use disk_guard::linux::{lies_on_btrfs, nearest_unlinked};
+    let (_made, at) = linked();
+    // Which folder a root lies by, whatever disk the case runs on.
+    let nearest = |root: &Path| nearest_unlinked(root).map(|held| inode_of(&held));
+    let within = Some(inode_at(&at));
+    let real = Some(inode_at(&at.join("real")));
+    assert_eq!(nearest(&at.join("real/never/made")), real, "the nearest");
+    assert_eq!(nearest(&at.join("real")), real, "itself, where it is there");
+    assert_eq!(nearest(&at.join("link")), within, "not a link");
+    assert_eq!(
+        nearest(&at.join("link/below/never")),
+        within,
+        "nor a folder that is there beyond one"
+    );
+    // With no folder above it that answers, as a path from no folder
+    // has none, a root is taken as lost and not as lying elsewhere.
+    let unplaced = Path::new("never made by any case/below");
+    assert_eq!(nearest(unplaced), None, "none answers");
+    assert!(lies_on_btrfs(unplaced), "so the night isn't a silent one");
+    // Whatever disk the case runs on: only a VM's is sure to be Btrfs.
+    let here = on_btrfs(&at);
+    let never = at.join("real/never/made");
+    assert_eq!(lies_on_btrfs(&never), here, "by the folder above it");
+    // A link above it aimed at a disk no count reads isn't followed:
+    // the root lies where the link does.
+    std::os::unix::fs::symlink("/proc", at.join("aimed")).unwrap();
+    let aimed = at.join("aimed/never/made");
+    assert_eq!(lies_on_btrfs(&aimed), here, "not where a link leads");
+    assert_eq!(lies_on_btrfs(&at.join("aimed")), here, "nor a link itself");
+    let nowhere = Path::new("/proc/never/made");
+    assert!(!lies_on_btrfs(nowhere), "/proc is no Btrfs disk");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
 fn a_root_that_is_a_link_is_said_to_be_one() {
     use disk_guard::linux::{Rooted, rooted};
     let (_made, at) = linked();
@@ -333,7 +386,8 @@ fn a_root_that_isnt_there_is_an_error_that_says_so() {
 
 #[test]
 #[cfg(target_os = "linux")]
-fn a_disk_isnt_held_through_a_link_or_past_one() {
+fn a_disk_isnt_held_through_a_link_past_one_or_where_nothing_is_and_each_is_no_root() {
+    use disk_guard::counting::said::{Answer, answer};
     use disk_guard::linux::held_disk;
     let (_made, at) = linked();
     for through in ["link", "link/below"] {
@@ -342,7 +396,17 @@ fn a_disk_isnt_held_through_a_link_or_past_one() {
         let said = refused.to_string();
         let named = format!("{} is reached through a link", asked.display());
         assert!(said.starts_with(&named), "{through} refused: {said}");
+        // What a night goes by: the disk is left to its next root.
+        assert_eq!(answer(&refused), Some(Answer::NoRoot), "{through}");
     }
+    // A root removed between a night's look and its count: none to
+    // count through, and still not found to whoever asks by hand.
+    let absent = at.join("real/absent");
+    let refused = held_disk(&absent).map(|_| ()).unwrap_err();
+    assert_eq!(answer(&refused), Some(Answer::NoRoot), "{refused}");
+    assert_eq!(refused.kind(), std::io::ErrorKind::NotFound, "{refused}");
+    let named = format!("{} isn't there", absent.display());
+    assert!(refused.to_string().starts_with(&named), "{refused}");
 }
 
 /// The device and inode of what `held` is a handle on.
@@ -396,10 +460,61 @@ fn a_path_is_searched_through_itself_where_a_folder_and_the_folder_it_was_found_
 
 #[test]
 #[cfg(target_os = "linux")]
+fn a_disk_is_read_only_by_its_own_options_and_not_by_the_mounts_it_is_reached_through() {
+    use disk_guard::linux::{filesystem_read_only, held_read_only};
+    // A writable disk, a read-only view of it as a Nix store is mounted,
+    // a disk read-only itself, a mount point with a space in it, a disk
+    // the kernel made read-only under a mount still writable, and a
+    // subvolume whose name ends as the option would.
+    let mountinfo = "\
+        29 1 0:27 /@ / rw,relatime shared:1 - btrfs /dev/mapper/system rw,compress=zstd:1\n\
+        61 29 0:27 /@nix/store /nix/store ro,relatime shared:9 - btrfs /dev/mapper/system rw,ssd\n\
+        88 29 7:1 / /mnt/read-only ro,relatime - btrfs /dev/loop1 ro,discard=async\n\
+        90 29 7:2 / /mnt/a\\040-\\040b rw - ext4 /dev/loop2 rw,errors=remount-ro\n\
+        92 29 7:3 / /mnt/aborted rw,relatime - btrfs /dev/loop3 ro,ssd\n\
+        94 29 0:27 /a,ro /mnt/named rw - btrfs /dev/mapper/system rw,subvolid=260,subvol=/a,ro\n";
+    let asked = |mount: u64| filesystem_read_only(mountinfo, mount);
+    assert_eq!(asked(29), Some(false), "a disk that can be written");
+    assert_eq!(
+        asked(61),
+        Some(false),
+        "the same disk through a read-only mount"
+    );
+    assert_eq!(asked(88), Some(true), "a disk read-only itself");
+    assert_eq!(
+        asked(90),
+        Some(false),
+        "an option that only holds `ro`, past a spaced name"
+    );
+    assert_eq!(asked(92), Some(true), "a disk made read-only, mounted rw");
+    assert_eq!(asked(94), Some(false), "a name that ends in the option");
+    assert_eq!(asked(2), None, "a mount with no line");
+    assert_eq!(
+        filesystem_read_only("29 1 0:27 / / rw", 29),
+        None,
+        "a line cut short"
+    );
+    // The folder cases are made in is written to, so its disk isn't.
+    let made = tempfile::tempdir().unwrap();
+    let flags = rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::DIRECTORY;
+    let held = rustix::fs::open(made.path(), flags, rustix::fs::Mode::empty()).unwrap();
+    assert!(!held_read_only(&held), "a folder a case just made");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
 fn a_disk_held_by_its_real_path_is_the_one_its_sysfs_folder_names() {
     use disk_guard::linux::{btrfs_sysfs, held_disk};
     let (_made, at) = linked();
     fs::write(at.join("real/below/file"), "").unwrap();
+    if btrfs_sysfs(&at).unwrap().is_none() {
+        // Said as its neighbours say it: the VM test counts every disk
+        // through this, a file root among them.
+        eprintln!(
+            "held only to answer none: {} has no Btrfs sysfs folder",
+            at.display()
+        );
+    }
     for plain in ["real/below", "real/below/", "real/below/file"] {
         let path = at.join(plain);
         let held = held_disk(&path).unwrap();

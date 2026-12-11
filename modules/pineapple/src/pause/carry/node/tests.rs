@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::{
     ACT_SAID, Act, Answer, CUT, Failed, Gift, HERE_SAID, NODE_SAID, Reached, WORDS_MOST, asked,
-    copy, read, run_failed, told,
+    by_hand, copy, read, run_failed,
 };
 
 /// How `answer` to an act reads: which way, and for a failure
@@ -219,7 +219,7 @@ fn a_copy_holds_what_a_guard_reads_under_the_name_kept_here_with_its_words_cut()
 }
 
 #[test]
-fn a_refused_resume_or_end_tells_the_drop_as_a_person_types_it_and_a_stop_does_not() {
+fn a_refused_resume_or_end_names_the_drop_as_a_person_types_it_and_a_stop_names_none() {
     let refused = || Failed {
         why: "its node refused".to_owned(),
         never_ran: false,
@@ -236,28 +236,42 @@ fn a_refused_resume_or_end_tells_the_drop_as_a_person_types_it_and_a_stop_does_n
         refused: false,
         ..refused()
     };
-    let by_hand = |typed: &str| {
-        format!(
-            "its node refused; the stop holds there while this is refused, and should that \
-             last, a person ends it by mycelium{typed}, from a machine whose mycelium has \
-             the act"
-        )
+    let holds = "the stop holds there while this is refused, and should that last, a \
+                 person ends it by mycelium";
+    let drop_by = |typed: &str| {
+        Some(format!(
+            "{holds}{typed}, typed on the machine that made it, whose word alone its \
+             node takes"
+        ))
     };
     assert_eq!(
         (
-            told(refused(), Gift::Resume, &odd, "stop-all-1"),
-            told(refused(), Gift::Removal, &plain, "slack-C1-1.000000"),
-            told(refused(), Gift::Stop, &plain, "stop-all-1"),
-            told(unrefused, Gift::Resume, &plain, "stop-all-1"),
+            by_hand(&refused(), Gift::Resume, &odd, "stop-all-1"),
+            by_hand(&refused(), Gift::Removal, &plain, "slack-C1-1.000000"),
+            by_hand(&refused(), Gift::Stop, &plain, "stop-all-1"),
+            by_hand(&unrefused, Gift::Resume, &plain, "stop-all-1"),
         ),
         (
-            by_hand(" --realm 'work'\\''s' stops drop -- 'room one' stop-all-1"),
-            by_hand(" stops drop -- room-1 slack-C1-1.000000"),
-            "its node refused".to_owned(),
-            "its node refused".to_owned(),
+            drop_by(" --realm 'work'\\''s' stops drop -- 'room one' stop-all-1"),
+            drop_by(" stops drop -- room-1 slack-C1-1.000000"),
+            None,
+            None,
         ),
-        "a refused resume or end tells the drop with its realm, machine and name, each \
-         as a shell takes it; a refused stop, and a failure that was no refusal, are \
-         told as they were said"
+        "a refused resume or end names the drop with its realm, machine and name, each \
+         as a shell takes it, and where it is typed; a refused stop, and a failure \
+         that was no refusal, name none"
+    );
+    let unwhole = at("r\u{e9}sum\u{e9}", None);
+    assert_eq!(
+        by_hand(&refused(), Gift::Resume, &unwhole, "stop-all-1"),
+        Some(format!(
+            "{holds} stops drop, typed on the machine that made it, and after a -- with \
+             the machine's name and the stop's whole, neither taken from a name this \
+             line marks, the machine being (perhaps not to the letter) \
+             'r\u{e9}sum\u{e9}' and the stop stop-all-1"
+        )),
+        "a machine whose name the line can't say to the letter has the drop named \
+         without its words, and each name said marked after it, since the line \
+         says them unmarked ahead"
     );
 }

@@ -6,7 +6,9 @@ web kit mounted where every site reads them, so a theme or font it can't reach
 there is logged. In headless Chromium j and k, and the arrows, step its cursor
 from site to site and hold it at the ends, g twice (and not once) and G go to
 the first and the last, Return opens the site the cursor is on, ? and F1 open
-its list of keys and Escape closes it, the keys its head shows answer a tap,
+its list of keys and Escape closes it, its head shows one "?" and no key or
+switch, a key tapped in the list that "?" opens closes it and steps, the kit's
+script opens the list where the browser has no command for it,
 the arrows on the theme switch choose a look and leave the cursor where it was,
 and the look chosen holds on the next visit. Its mark is drawn in each look's
 own tint from the kit. It passes the web-design skill's page checks at a
@@ -132,10 +134,34 @@ def test_g_twice_and_capital_g_go_to_the_first_and_the_last(tab: Page) -> None:
     pressing(tab, "g g", NAMES[0])
 
 
-def test_the_keys_the_head_shows_answer_a_tap(tab: Page) -> None:
-    """A tap on the head's j steps the cursor as the key does."""
-    tab.locator(".page-head .keys kbd", has_text="j").click()
+def test_the_head_shows_one_question_mark_and_no_keys_or_switch(tab: Page) -> None:
+    """The head names no key and holds no switch: its "?" is all it shows of either."""
+    head = tab.locator(".page-head")
+    expect(head.locator("kbd"), "the head still names a key").to_have_count(0)
+    expect(head.locator(".switch"), "the head still holds the switch").to_have_count(0)
+    expect(head.locator("button.help"), 'the head shows no one "?"').to_have_text("?")
+
+
+def test_a_key_tapped_in_the_list_closes_it_and_steps(tab: Page) -> None:
+    """The head's "?" opens the list of keys, and a tap on its j closes it and steps."""
+    keys = tab.locator("#keys")
+    tab.locator(".page-head button.help").click()
+    expect(keys, "the head's \"?\" didn't open the list of keys").to_be_visible()
+    keys.locator("dt kbd", has_text="j").click()
+    expect(keys, "a tap on j left the list of keys open over the step").to_be_hidden()
     expect(tab.locator(CURSOR), "a tap on j left the cursor").to_have_text(NAMES[1])
+
+
+def test_the_question_mark_opens_the_list_where_the_browser_has_no_command(tab: Page) -> None:
+    """A browser from before the invoker commands leaves the press to the kit's script."""
+    # Such a browser has no commandForElement and does nothing with the attributes,
+    # so the page is visited again without the one and its "?" loses the other.
+    tab.add_init_script("delete HTMLButtonElement.prototype.commandForElement")
+    tab.goto(tab.url)
+    control = tab.locator(".page-head button.help")
+    control.evaluate('control => control.removeAttribute("command")')
+    control.click()
+    expect(tab.locator("#keys"), "the kit's script didn't open the list of keys").to_be_visible()
 
 
 def test_a_documents_keys_answer_a_tap_under_a_hero(browser: Browser, home: str) -> None:
@@ -180,13 +206,15 @@ def test_question_mark_and_f1_open_the_keys_and_escape_closes_them(tab: Page) ->
 
 
 def test_the_arrows_on_the_switch_choose_a_look_and_leave_the_cursor(tab: Page) -> None:
-    """On the theme switch the arrows are its own, a look kept to the next visit."""
+    """On the switch in the list of keys the arrows are its own, a look kept to the next visit."""
     pressing(tab, "j", NAMES[1])
+    tab.keyboard.press("?")
     # Down is the cursor's key too, so only the switch's taking it keeps the cursor.
-    tab.locator('.switch input[value="system"]').focus()
+    tab.locator('#keys .switch input[value="system"]').focus()
     tab.keyboard.press("ArrowDown")
     root = tab.locator("html")
     expect(root, "the arrow didn't choose the dark look").to_have_attribute("data-theme", "dark")
+    tab.keyboard.press("Escape")
     expect(tab.locator(CURSOR), "the arrow on the switch moved the cursor").to_have_text(NAMES[1])
     pressing(tab, "j", NAMES[2])
     # Visited afresh rather than reloaded, since a reload lets Chromium put the

@@ -65,7 +65,9 @@
   # nothing to confine a linking run to, since a Mac has no scopes. Both
   # run the machine's own Nix, which on a Mac whose Nix nix-darwin doesn't
   # manage isn't where the guard looks by default; Linux's account keeps
-  # that default, where NixOS always puts Nix.
+  # that default, where NixOS always puts Nix. A Mac's guards measure
+  # what holds the disk at any hour, a Mac sleeping through the night's,
+  # and Linux's keep the guard's own hours by naming none.
   the-mac-guards-its-disk =
     let
       daemon = macWorkstation.config.launchd.daemons.disk-guard.serviceConfig;
@@ -93,7 +95,7 @@
       ];
     in
     holds "the-mac-guards-its-disk"
-      "A Mac's guards don't run under launchd, their config names Linux's paths or systemd-run, a cache is looked for where a Mac's programs don't keep it, a Mac's own sources are missing, a keep holds off its snapshot thinning, or the account's guard runs a Nix the machine's doesn't."
+      "A Mac's guards don't run under launchd, their config names Linux's paths or systemd-run, a cache is looked for where a Mac's programs don't keep it, a Mac's own sources are missing, a keep holds off its snapshot thinning, the account's guard runs a Nix the machine's doesn't, or a Mac's guard measures what holds its disk only by night or Linux's at hours the modules name."
       (
         builtins.elemAt daemon.ProgramArguments 1 == "system"
         && (user.nix.bin or null) == system.nix.bin
@@ -122,6 +124,10 @@
         && !(user.sources ? homebrew)
         && builtins.elemAt brewing.homebrew.command 1 == "cleanup"
         && !((account macWorkstation).systemd.user.services ? disk-guard)
+        && system.holders.hours == null
+        && user.holders.hours == null
+        && !(((account workstation).jitsusama.disk-guard.settings.holders or { }) ? hours)
+        && !((workstation.config.jitsusama.disk-guard.settings.holders or { }) ? hours)
       );
 
   # A machine's own programs, which its own sources run, come first on the
@@ -221,10 +227,17 @@
   # from whatever owns it, so one that moves there moves here: the work
   # trees, the quests' scratch, the checkouts, the package stores and
   # the containers from where the account's guard reclaims, the caches
-  # and the agents' packages from the account's own settings. The call
+  # and the agents' packages from the account's own settings, pi's
+  # session logs from the folder pi's module makes and closes. The call
   # transcriber's is the graphical role's, which a workstation needn't
   # have, so it is held as written. Where the machine gives cargo's
   # builds a filesystem of their own, the file behind it is a class too.
+  # What programs keep beside their caches is named as well: pi's state
+  # folder by its five largest keepers and then folder by folder, the
+  # folder its code is compiled into read from where pi's module has
+  # node compile, which is also the folder the account's guard empties
+  # as the first of its caches; every other
+  # program's state and data by its folder; and an account's toolchains.
   disk-account-names-what-a-home-holds =
     let
       inherit (workstation.config.jitsusama.disk-guard.settings.account) classes;
@@ -232,18 +245,25 @@
       reclaimed = home.jitsusama.disk-guard.settings.sources;
       each = name: roots: classes.${name}.roots == roots && classes.${name}.each;
       whole = name: roots: classes.${name}.roots == roots && !(classes.${name}.each or false);
+      at = folder: "${home.home.homeDirectory}/${folder}";
+      logs = at ".pi/agent/sessions";
+      pi = "${home.xdg.stateHome}/pi/agentic-harness.pi";
+      compiled = home.home.sessionVariables.NODE_COMPILE_CACHE;
+      made = home.home.activation.piKeepsItsFolderPrivate.data;
     in
     holds "disk-account-names-what-a-home-holds"
-      "A workstation's account of its disks no longer names the agents' work trees, the quests' scratch, the checkouts, the caches, the agents' packages, the package stores, the containers, the call transcriber's models or cargo's builds as classes of their own, the first five folder by folder, or names one where its owner doesn't keep it."
+      "A workstation's account of its disks no longer names the agents' work trees, the quests' scratch, the checkouts, the caches, the agents' packages, pi's session logs, the package stores, the containers, the call transcriber's models or cargo's builds as classes of their own, the first five folder by folder, or names one where its owner doesn't keep it; or it no longer names pi's state by its keepers and then by folder, programs' state and data by folder, or an account's toolchains; or the account's guard no longer empties, as the first of its caches, the folder pi's module has node compile into."
       (
         reclaimed.installs.roots == (
           classes.checkouts.roots ++ classes."agents' work trees".roots ++ classes."quests' scratch".roots
         )
-        && each "checkouts" [ "${home.home.homeDirectory}/src" ]
+        && each "checkouts" [ (at "src") ]
         && each "agents' work trees" [ "${home.xdg.stateHome}/pi/agentic-harness.pi/work/trees" ]
         && each "quests' scratch" [ reclaimed.workspaces.path ]
         && each "caches" [ home.xdg.cacheHome ]
         && each "agents' packages" [ home.jitsusama.pi-packages.root ]
+        && whole "pi's session logs" [ logs ]
+        && lib.hasInfix "mkdir -p ${lib.escapeShellArg logs}" made
         && whole "call transcriber's models" [ "${home.xdg.cacheHome}/call-transcripts" ]
         && whole "package stores" [
           reclaimed.go-mod.path
@@ -252,6 +272,24 @@
         ]
         && whole "accounts' containers" [ (dirOf reclaimed.podman.path) ]
         && whole "cargo's builds" [ workstation.config.jitsusama.cargo.builds.image ]
+        && whole "pi's tool results" [ "${pi}/tool-results" ]
+        && whole "pi's hosted conversations" [ "${pi}/host-engine" ]
+        && whole "pi's review rounds" [ "${pi}/review" ]
+        && whole "pi's compiled code" [ compiled ]
+        &&
+          reclaimed.pi-compiled == {
+            kind = "cache";
+            path = compiled;
+            rank = 5;
+          }
+        && whole "pi's mesh records" [ "${pi}/mesh-workflow" ]
+        && each "pi's other state" [ pi ]
+        && each "programs' state" [ home.xdg.stateHome ]
+        && each "programs' data" [ home.xdg.dataHome ]
+        && whole "toolchains" [
+          (at ".rustup")
+          (at ".debug")
+        ]
       );
 
   # What a home holds is declared to fit the machine. One without
@@ -280,6 +318,14 @@
         && builtins.length shared.checkouts.roots == 2
         && lib.all (class: !(class.each or false)) (builtins.attrValues shared)
         && !(none ? checkouts)
+        && alone ? "pi's session logs"
+        && builtins.length shared."pi's session logs".roots == 2
+        && !(none ? "pi's session logs")
+        # Nor any other class of a home's, whichever are added: none
+        # with a root in one, and none left with no root at all.
+        && lib.all (class: class.roots != [ ] && !(lib.any (lib.hasPrefix "/home/") class.roots)) (
+          builtins.attrValues none
+        )
         && none ? "Nix store"
       );
 
@@ -292,20 +338,32 @@
       # The text names store paths, which reading it as JSON refuses.
       given =
         machine: builtins.unsafeDiscardStringContext machine.config.jitsusama.disk-guard.configFile.text;
-      classes =
+      read =
         account:
         (builtins.fromJSON (
           given (bareNixos [
             self.nixosModules.workstation
             { jitsusama.disk-guard.settings.account = account; }
           ])
-        )).account.classes;
+        )).account;
+      classes = account: (read account).classes;
       off = classes { classes = lib.mkForce { }; };
       less = classes { classes.caches = null; };
+      # The store's holders are let go the same two ways.
+      holders = account: (read account).store.holders;
+      unread = holders { store.holders = lib.mkForce { }; };
+      fewer = holders { store.holders."build results" = null; };
     in
     holds "disk-account-is-turned-off-as-the-guide-says"
-      "Forcing a machine's account classes to none no longer leaves it none to count, or a class set to null is still given to the guard."
-      (off == { } && !(less ? caches) && less ? checkouts);
+      "Forcing a machine's account classes, or its store's holders, to none no longer leaves it none, or a class or a kind of holder set to null is still given to the guard."
+      (
+        off == { }
+        && !(less ? caches)
+        && less ? checkouts
+        && unread == { }
+        && !(fewer ? "build results")
+        && fewer ? "the system's generations"
+      );
 
   # The guard reads each realm's ledgers where that realm's node keeps
   # them: the home realm's in mycelium's own state, a further realm's in

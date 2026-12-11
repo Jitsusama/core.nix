@@ -31,6 +31,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::acts;
+use crate::address::{asked_by, capitals};
 use crate::clock;
 use crate::joels::{self, JoelCan};
 use crate::receipts;
@@ -79,17 +80,23 @@ impl Wants {
         if said["ask"] != "not-now" {
             return None;
         }
-        let address = said["address"].as_str().unwrap_or("").to_uppercase();
-        if address.is_empty() {
-            return Some(Err("not-now names no session's address".to_owned()));
-        }
+        // Only by an address of an address's shape, as an act is asked
+        // (acts.rs): the long s reads as S in Unicode's capitals.
+        let address = match asked_by("not-now", &said["address"]) {
+            Ok(address) => address,
+            Err(why) => return Some(Err(why)),
+        };
         let Some(seen) = said["known"].as_str().filter(|seen| !seen.is_empty()) else {
             return Some(Err("not-now names no ask Joel saw".to_owned()));
         };
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let known = held
             .iter()
-            .find(|one| one["address"].as_str().unwrap_or("").to_uppercase() == address)
+            .find(|one| {
+                one["address"]
+                    .as_str()
+                    .is_some_and(|own| capitals(own) == address)
+            })
             .and_then(|one| one["known"].as_str())
             .map(str::to_owned);
         Some(match (known, seen) {
@@ -251,16 +258,46 @@ const WHOLE_AT_MOST: usize = 4000;
 /// What a want asks in full, as the harness keeps it beside its short
 /// line (`asked`: paragraphs, list lines and indentation kept), so Talk and
 /// For You show the whole question with its choices (Joel's bar of
-/// 2026-11-24, that any surface he is in answers a question in full); none
+/// 2026-11-24, that any surface he is in answers a question in full), and
+/// its session's drawer reads it under what it needs him for; none
 /// where it says no more than its short line, trimmed, or past
 /// `WHOLE_AT_MOST`.
-fn whole(wants: &Value) -> &str {
+///
+/// None too where it is a payload and no words (`a_payload`), whatever
+/// kind its want says. The drawer alone refused one, so a secret's
+/// payload under a kind spelt another way, which `joels::asks_joel`
+/// takes for a want of his, was still served here as the want's whole
+/// question, the item it names and the command it's for drawn where he
+/// answers (a council, 2026-12-11). Every reader asks here, so the
+/// refusal is here.
+pub fn whole(wants: &Value) -> &str {
     let said = wants["said"].as_str().unwrap_or("").trim();
     wants["asked"]
         .as_str()
         .filter(|asked| !asked.trim().is_empty() && asked.trim() != said)
         .filter(|asked| asked.chars().count() <= WHOLE_AT_MOST)
+        .filter(|asked| !a_payload(asked))
         .unwrap_or("")
+}
+
+/// Whether what a want asks in full is no words of its session's but a
+/// payload: JSON that is an object, or a list holding one, as the node
+/// reads a secret ask. It is read as the kit puts words on a line, so
+/// a letter unseen or a blank that is no space, standing before its
+/// brace, hides nothing: read as written, a byte-order mark ahead of
+/// it failed the reading and the payload was drawn with the mark
+/// dropped (a council, 2026-12-11). A sentence in quotes, a list of
+/// words and prose that opens with a brace are words still.
+fn a_payload(asked: &str) -> bool {
+    fn holds_an_object(read: &Value) -> bool {
+        match read {
+            Value::Object(_) => true,
+            Value::Array(items) => items.iter().any(holds_an_object),
+            _ => false,
+        }
+    }
+    serde_json::from_str::<Value>(&terminal_kit::layout::spaced(asked))
+        .is_ok_and(|read| holds_an_object(&read))
 }
 
 /// Whether a want stops its session on Joel's keys now, a question or a
@@ -384,10 +421,20 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
     if said["ask"] != "answer" {
         return None;
     }
-    let address = said["address"].as_str().unwrap_or("").to_uppercase();
+    // Only by an address of an address's shape, as an act is asked
+    // (acts.rs): this is the steer that carries Joel's answer, and the
+    // long s reads as S in Unicode's capitals.
+    let address = match asked_by("answer", &said["address"]) {
+        Ok(address) => address,
+        Err(why) => return Some(Err(why)),
+    };
     let Some(offered) = wants
         .iter()
-        .find(|one| one["address"].as_str().unwrap_or("").to_uppercase() == address)
+        .find(|one| {
+            one["address"]
+                .as_str()
+                .is_some_and(|own| capitals(own) == address)
+        })
         .map(|one| &one["answers"])
     else {
         return Some(Err(format!(
@@ -458,6 +505,20 @@ mod tests {
 
     fn served(sessions: &[Value]) -> Vec<Value> {
         served_at(sessions, &PutOff::default(), 0)
+    }
+
+    /// Each want record's session and the whole question it serves, "?"
+    /// where it serves none as words.
+    fn wholes(wants: &[Value]) -> Vec<(&str, &str)> {
+        wants
+            .iter()
+            .map(|one| {
+                (
+                    one["address"].as_str().unwrap_or(""),
+                    one["whole"].as_str().unwrap_or("?"),
+                )
+            })
+            .collect()
     }
 
     fn served_at(sessions: &[Value], put_off: &PutOff, now_ms: u128) -> Vec<Value> {
@@ -602,6 +663,29 @@ mod tests {
             "and one naming no session is refused"
         );
         assert_eq!(
+            held.put_off(&json!({"ask": "not-now", "address": "\u{17f}kiff",
+                "known": "SKIFF approval-1"})),
+            Some(Err(
+                "not-now names \"\\u{17f}kiff\", which has no address's shape, so it's for no \
+                 session"
+                    .to_owned()
+            )),
+            "as is one naming it by a long s, which only Unicode's capitals read as SKIFF"
+        );
+        let mut odd = served(&[asking(
+            "SKIFF",
+            "running",
+            &json!({"kind": "approval", "id": "approval-1"}),
+        )]);
+        odd[0]["address"] = json!("\u{17f}kiff");
+        held.hold(odd.iter());
+        assert_eq!(
+            held.put_off(&json!({"ask": "not-now", "address": "SKIFF",
+                "known": "SKIFF approval-1"})),
+            Some(Err("SKIFF wants nothing of Joel to put off".to_owned())),
+            "nor is a want held at a long s the one SKIFF is asked for"
+        );
+        assert_eq!(
             held.put_off(&json!({"ask": "answer"})),
             None,
             "another ask is none of this"
@@ -695,17 +779,8 @@ mod tests {
             ),
         ]);
         let most = "\u{e9}".repeat(WHOLE_AT_MOST);
-        let whole: Vec<(&str, &str)> = wants
-            .iter()
-            .map(|one| {
-                (
-                    one["address"].as_str().unwrap_or(""),
-                    one["whole"].as_str().unwrap_or("?"),
-                )
-            })
-            .collect();
         assert_eq!(
-            whole,
+            wholes(&wants),
             [
                 ("SKIFF", asked),
                 ("MAST", most.as_str()),
@@ -719,6 +794,43 @@ mod tests {
         assert_eq!(
             wants[0]["asked"], "Which tide do we sail on?",
             "its short line is still what it asked"
+        );
+    }
+
+    /// A whole ask that is a payload is served to no reader: the one a
+    /// node reads to release a secret, under a kind spelt another way,
+    /// behind a letter unseen or a blank that is no space, or in a
+    /// list. One that only looks like one is words, and served.
+    #[test]
+    fn a_whole_ask_that_is_a_payload_is_never_served() {
+        let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
+        let marked = format!("\u{feff}\u{2800}{payload}\u{200b}\n");
+        let listed = format!("[1, [{payload}]]");
+        let quoted = "\"Left, or right after the gate?\"";
+        let (list, braced) = ("[\"left\", \"right\"]", "{ left } or { right }?");
+        let rows = [
+            ("SKIFF", "secret_ask", payload, ""),
+            ("MAST", "question", marked.as_str(), ""),
+            ("BUOY", "question", listed.as_str(), ""),
+            ("KELP", "approval", " {\"target\": \"somewhere\"}\n", ""),
+            ("REEF", "question", quoted, quoted),
+            ("KEEL", "question", list, list),
+            ("HELM", "question", braced, braced),
+        ];
+        let wants = served(&rows.map(|(address, kind, asked, _)| {
+            let want = json!({"kind": kind, "said": "a secret for gh", "asked": asked,
+                "since": "2026-12-11T05:00:00Z"});
+            asking(address, "running", &want)
+        }));
+        assert_eq!(
+            wholes(&wants),
+            rows.map(|(address, _, _, served)| (address, served)),
+            "a payload is served as a want's whole question, or words that are none are held back"
+        );
+        let said = Value::Array(wants).to_string();
+        assert!(
+            !said.contains("op://") && !said.contains("argv"),
+            "a secret's item or its command is somewhere in the want records: {said}"
         );
     }
 
@@ -892,6 +1004,32 @@ mod tests {
                 Some(Err(_))
             ),
             "a session asking nothing is refused"
+        );
+        assert_eq!(
+            answer_of(
+                &json!({"ask": "answer", "address": "\u{17f}kiff", "value": "high",
+                    "want": "question@2026-11-13T05:00:00.000Z"}),
+                &wants,
+                0
+            ),
+            Some(Err(
+                "answer names \"\\u{17f}kiff\", which has no address's shape, so it's for no \
+                 session"
+                    .to_owned()
+            )),
+            "as is one asked by a long s, which only Unicode's capitals read as SKIFF"
+        );
+        let mut odd = skiff_asks();
+        odd[0]["address"] = json!("\u{17f}kiff");
+        assert_eq!(
+            answer_of(
+                &json!({"ask": "answer", "address": "SKIFF", "value": "high",
+                    "want": "question@2026-11-13T05:00:00.000Z"}),
+                &odd,
+                0
+            ),
+            Some(Err("SKIFF asks Joel nothing he can answer here".to_owned())),
+            "nor is a want served at a long s the one SKIFF is asked for"
         );
         assert_eq!(
             answer_of(

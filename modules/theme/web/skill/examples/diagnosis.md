@@ -60,10 +60,13 @@ every page, so the argument can be read from the drawings alone.
 - **Rows in place of paragraphs.** A short label in the mono and one or two
   sentences beside it, parted by hairlines: "You see", "You find", "Missing".
   The labels recur, so a reader learns them once and scans.
-- **The pages as a numbered thread.** Under the standing line of every page is
+- **The pages as a numbered thread.** Every page carries
   the same italic line of five numbered stops, the page being read underlined
   in gold. There's no bar and no menu, and each page closes by handing to the
-  next.
+  next. It shipped with the thread under the standing line, between the
+  title and the drawing; a site modelled on it sets the thread where each
+  page hands on, under its words, and lets the eyebrow say which page of
+  how many this is (`rulings.md`, The First Screen).
 - **Interfaces sketched, never described.** Where the site proposes something
   he would use, it draws the screen: hairline frames, short grey strokes
   standing for text, real words only where they decide, and numbered badges
@@ -79,39 +82,44 @@ every page, so the argument can be read from the drawings alone.
 
 ## The First Screen
 
-At 1440 px the mark, the eyebrow, the title, the lede, the standing line and
-the thread of pages stack on one centre axis, and the one drawing runs full
+At 1440 px the mark, the eyebrow, the title, the lede and the standing line
+stack on one centre axis, and the one drawing runs full
 width under them. At 390 px the stack is the same, and the drawing's mono
-notes go while its names grow. Trimmed, and shown as it shipped, faults
-included: no skip link opens it, no line says its keys, and the thread's
-numerals are set at 0.72rem, under the floor of 12 px. What It Got Wrong says
-so. A site modelled on it opens with the kit's `.skip` and draws its thread
-with the kit's `.pages` instead:
+notes go while its names grow. Trimmed, and shown as a site modelled on it
+is built: it opens with the kit's `.skip` and the one "?" that opens its
+Keys list, and its thread, drawn with the kit's `.pages`, closes the page.
+As it shipped it had no skip link and no Keys list, its thread stood
+between the standing line and the drawing, and the thread's numerals were
+set at 0.72rem, under the floor of 12 px. What It Got Wrong says so:
 
 ```html
+<a class="skip" href="#main">Skip to the page</a>
 <header class="page-head">
+  <button type="button" class="help" aria-label="? Keys and look"
+    aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
   <svg class="mark" viewBox="0 0 220 140" role="img"
     aria-label="Threads running to one knot">
     <path class="thread hot" d="M110 70 Q61.6 55.4 29.2 52.9"/> ...
     <circle class="cell" cx="29.2" cy="52.9" r="3.2"/> ...
     <circle class="hub" cx="110" cy="70" r="9"/></svg>
-  <p class="eyebrow">the forest floor<span class="sep">·</span>read saturday
-    5 december</p>
+  <p class="eyebrow">the forest floor<span class="sep">·</span>one of five
+    <span class="sep">·</span>read saturday 5 december</p>
   <h1>Today, <em>Still a Funnel.</em></h1>
   <p class="lede">Nine counts of where your work system is not yet a
     mycelium, each with the way to read it again tomorrow.</p>
   <p class="standing"><span class="glyph" aria-hidden="true"></span>Seven
     messages in ten pass through four cells.</p>
-  <p class="stops">
-    <span class="stop here"><span class="num">01</span>where it stands</span>
-    <a href="model.html"><span class="num">02</span>what a mycelium does</a>
-    <a href="talk.html"><span class="num">03</span>how you talk to it</a>
-    <a href="sequence.html"><span class="num">04</span>the order of changes</a>
-    <a href="map.html"><span class="num">05</span>the map, redrawn</a></p>
 </header>
 <figure class="hero"><svg viewBox="-520 -395 1040 800" role="img"
   aria-label="One machine in the middle, eleven others each joined to it
   by one thread, and two dashed threads from one to its siblings"> ...
+<!-- the page's parts, then, where it hands on to the next page: -->
+<nav aria-label="Pages"><ol class="pages">
+  <li><a href="index.html" aria-current="page">where it stands</a></li>
+  <li><a href="model.html">what a mycelium does</a></li>
+  <li><a href="talk.html">how you talk to it</a></li>
+  <li><a href="sequence.html">the order of changes</a></li>
+  <li><a href="map.html">the map, redrawn</a></li></ol></nav>
 ```
 
 The CSS that sets it, trimmed:
@@ -132,10 +140,9 @@ h1 em, h2 em { font-style: italic; font-weight: 400; color: var(--spore); }
 .standing .glyph { width: 0.62em; height: 0.62em; border-radius: 50%;
   background: linear-gradient(90deg, var(--ember) 50%, transparent 50%);
   border: 1px solid var(--ember); }
-.stops { font-style: italic; max-width: 46rem; line-height: 2; }
-.stops .num { font-family: var(--data); font-style: normal;
-  font-size: 0.72rem; letter-spacing: 0.12em; color: var(--spore); }
-.stops .here { color: var(--thread); border-bottom: 1px solid var(--spore); }
+/* The thread is the kit's .pages, held to one line that scrolls sideways
+   on a phone rather than wrapping to a third. */
+.pages { flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; }
 ```
 
 ## Type and Colour
@@ -301,11 +308,19 @@ him. A site modelled on this one starts where it ended.
   them. Build with the kit's fonts beside the page, run the skill's
   `svgtext.js` before sending, and place names by a rule that tests their
   boxes.
-- **Gates not run.** It shipped with no key line, no three-way switch and no
-  skip link, with labels at 11 px under the floor of 12, and without the
+- **Gates not run.** It shipped with no skip link and no Keys list, so no
+  way to its keys or to the other look, with labels at 11 px under the
+  floor of 12, and without the
   probes run on it. He loved it in spite of what it skipped, never because of
-  it. A site modelled on it runs every gate: the key line, the three-way
-  switch, the skip link, the floor of 12 px and the probes.
+  it. A site modelled on it runs every gate: the skip link, the Keys list
+  behind one "?" with the switch in it, the floor of 12 px and the probes.
+  That it drew no line of key help and no switch on the page is no fault:
+  since 11 December 2026 no page does.
+- **The thread between the title and the drawing.** Five pages' names stood
+  under the standing line on every page, ahead of the one drawing. A row
+  like it was
+  turned down on 11 December 2026 (`rulings.md`, The First Screen): the
+  thread goes under the page's words, where the page hands on.
 - **A count that said worse than was so.** A figure read from one machine's
   view undercounted what another could see, and was corrected. Every count now
   names the view and the minute it was read from.

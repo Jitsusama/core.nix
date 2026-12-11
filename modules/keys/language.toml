@@ -72,9 +72,13 @@ player = "something that plays, as a video"
 prompt = "a line of words written to be handed over: a reply, a new name, a save name"
 secret = "a one-line password field, always in insert and never leaving it"
 
-# In normal and visual mode no arrow does anything, with Shift or without,
-# alone or in a chord: Vim's letters move (Joel, 2026-11-05: "remove them
-# and rely only on vi right feeling things"). On a line, the find, the
+# In normal and visual mode an arrow is its letter's motion and nothing
+# else: Down, Up, Left and Right move as j, k, h and l do (Joel,
+# 2026-11-05: "In normal mode, in a buffer, arrows move the cursor";
+# 2026-12-10: "hjkl really don't work for me", on a layout with those
+# letters on no row). So no act here names one: the check gives each act
+# with such a letter its arrow, and refuses a surface's act an arrow held
+# or in a sequence the leader doesn't begin. On a line, the find, the
 # command line or a prompt, the arrows are acts of their own below, moving
 # the caret and choosing in the menu, as Vim's insert keeps them.
 
@@ -848,6 +852,14 @@ range = true
 command = "history"
 short = "his"
 kinds = ["list", "page"]
+
+# A page others write has the pictures it names on the web fetched only
+# once asked, by this (modules/reader/src/web.rs); Neovim has no command
+# by any of its names.
+[acts.pictures]
+command = "pictures"
+short = "pic"
+kinds = ["page"]
 
 # Files gathered across folders for one answer, as Vim's arglist; the
 # gathered; another folder; a new folder.

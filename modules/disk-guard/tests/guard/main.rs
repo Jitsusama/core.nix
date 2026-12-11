@@ -1,5 +1,7 @@
 //! The guard's scenarios, one binary so they build once.
 
+#[cfg(target_os = "linux")]
+mod account_kept_files;
 mod accounting;
 mod activity;
 mod age;
@@ -21,6 +23,10 @@ mod coredumps;
 mod counting;
 #[cfg(target_os = "linux")]
 mod counting_by_night;
+#[cfg(target_os = "linux")]
+mod counting_held;
+#[cfg(target_os = "linux")]
+mod counting_kinds;
 mod counting_said;
 mod counting_times;
 #[cfg(target_os = "linux")]
@@ -46,12 +52,23 @@ mod generations;
 mod git;
 mod holders;
 #[cfg(target_os = "linux")]
+mod holders_by_night;
+mod holders_clears;
+mod holders_folds;
+#[cfg(target_os = "linux")]
+mod holders_owed;
+mod holders_rest;
+mod holders_short;
+#[cfg(target_os = "linux")]
 mod host;
 #[cfg(target_os = "linux")]
 mod host_deletes;
 mod journal;
 mod keeps;
 mod least;
+#[cfg(target_os = "linux")]
+mod least_beats;
+mod least_turns;
 mod ledger;
 #[cfg(target_os = "linux")]
 mod linux;
@@ -62,6 +79,8 @@ mod macos;
 #[cfg(target_os = "linux")]
 mod marks;
 mod memorystatus;
+#[cfg(target_os = "linux")]
+mod mounted_again;
 mod moving;
 mod nix_builds;
 #[cfg(target_os = "linux")]
@@ -71,6 +90,8 @@ mod notices;
 #[cfg(target_os = "linux")]
 mod opens;
 mod pace;
+mod parked;
+mod parked_wakes;
 mod pass;
 #[cfg(target_os = "linux")]
 mod pass_keeps;
@@ -103,6 +124,9 @@ mod socket;
 mod state;
 #[cfg(target_os = "linux")]
 mod steps;
+mod store_counted;
+mod store_holders;
+mod store_kept;
 mod store_roots;
 mod survey;
 mod survey_commands;
@@ -122,18 +146,27 @@ mod unread;
 mod unregistered;
 mod variants;
 mod vouch;
+mod waiting;
 #[cfg(target_os = "linux")]
 mod wont_run;
 mod words;
 mod workspaces;
 #[cfg(target_os = "linux")]
 mod writers;
+mod written;
 
 /// A config whose passes never rest, so a scenario never waits out a
-/// commit. How a pass rests is `pace.rs`'s to show, on a clock of its own.
+/// commit, and whose measure of what holds the disks begins at any hour,
+/// so none waits for the night of whoever runs it. That is a Mac's
+/// measure, where the modules set no hours, and not Linux's, which
+/// waits for the night: a case of a measure begun "at once" here says
+/// so of a guard with no hours. How a pass rests is `pace.rs`'s to
+/// show, on a clock of its own, and which hour a measure waits for is
+/// `holders_by_night.rs`'s, on hours it sets itself.
 #[cfg(target_os = "linux")]
 fn unpaced(mut config: disk_guard::config::Config) -> disk_guard::config::Config {
     config.pacing.rest = disk_guard::units::Span(std::time::Duration::ZERO);
+    config.holders.hours = None;
     config
 }
 

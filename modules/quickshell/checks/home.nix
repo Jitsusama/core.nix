@@ -61,6 +61,7 @@
       cp ${../launcher/ForYouKeys.js} ForYouKeys.js
       cp ${../launcher/LookForm.js} LookForm.js
       cp ${../launcher/Looks.js} Looks.js
+      cp ${../launcher/MeshAddress.js} MeshAddress.js
       cp ${../launcher/Order.js} Order.js
       cp ${../launcher/Raised.js} Raised.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
@@ -78,7 +79,8 @@
   # it opened, and a look a session raised as its want, as a cloud room's
   # does, is read back as a look that leads to that session, as
   # modules/quickshell/tests/look-cells.qml holds Looks.js and LookWants.js
-  # to it in Qt's own engine.
+  # to it in Qt's own engine, with For You's own words copied beside it as
+  # on.json, the drawer's words for a room's file being held to those shipped.
   a-look-leads-to-its-cell =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -88,16 +90,37 @@
     pkgs.runCommandLocal "a-look-leads-to-its-cell" { } ''
       cp ${../tests/look-cells.qml} look-cells.qml
       cp ${../launcher/ForYou.js} ForYou.js
+      cp ${../launcher/LookCopies.js} LookCopies.js
       cp ${../launcher/LookForm.js} LookForm.js
       cp ${../launcher/LookWants.js} LookWants.js
       cp ${../launcher/Shows.js} Shows.js
       cp ${../launcher/Looks.js} Looks.js
+      cp ${../launcher/MeshAddress.js} MeshAddress.js
       cp ${../launcher/Order.js} Order.js
       cp ${../launcher/Raised.js} Raised.js
+      cp ${../../../tests/lib/Beside.js} Beside.js
+      cp ${(import ../launcher/words.nix).places.on} on.json
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
-      export FONTCONFIG_FILE=${noFonts}
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml look-cells.qml
+      touch $out
+    '';
+
+  # The whole file a look from another machine names is copied out of its
+  # quest's folder by the script the shell links only where no part of its
+  # path is a link, it is a plain file of at most 5 MiB and its bytes are
+  # the ones the look named, through each of those
+  # (modules/quickshell/tests/look-whole-doors.sh), and a copy an earlier
+  # Open made is left as it was where it isn't. The whole is cut at a
+  # minute.
+  a-looks-whole-file-is-copied-through-no-link =
+    let
+      linked = (account graphical).xdg.configFile."quickshell/look-whole.sh".source;
+    in
+    pkgs.runCommandLocal "a-looks-whole-file-is-copied-through-no-link" { } ''
+      ${pkgs.coreutils}/bin/timeout 60 ${pkgs.bash}/bin/bash \
+        ${../tests/look-whole-doors.sh} ${pkgs.bash}/bin/sh ${linked}
       touch $out
     '';
 
@@ -194,7 +217,8 @@
   # settle is put back as it read and said in the journal, and one it
   # settles stays as its stream then tells it, the same look in the
   # daemon's own words leaving the act's text, and a served look whose
-  # session is gone is never settled, Now telling the launcher once, the
+  # session is gone is never settled, Now telling the launcher its word
+  # once and asking it once who hears, the
   # daemon stood in on its socket by the case itself
   # (modules/quickshell/tests/now-look-unwritten.qml).
   # With reports off, the journal names the look's file by its letters and

@@ -8,7 +8,11 @@
 //! pause's record names the machine as asked before it is, so the
 //! stop's resume undoes it there as on any machine the press reached
 //! (src/pause/undoing.rs), a resume typed meanwhile included, which
-//! waits for the lock and then finds the machine named.
+//! waits for the lock and then finds the machine named. Once the
+//! machine answers that it holds the stop the record names it so
+//! (`held`), which is what ends the asking: until then each look a
+//! minute after the last asks again, an ask the stop's run answers as
+//! standing already where an earlier one landed unheard.
 
 use std::fs;
 use std::io;
@@ -16,6 +20,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
+use super::beyond::HELD;
 use super::carry::stands;
 use super::reach::{self, Reached};
 use super::{PAUSED, Plan, Runs, Took, beyond, try_lock, write_paused};
@@ -75,11 +80,19 @@ pub(super) fn asked(
     }
     let mut one = beyond::elsewhere(plan, runs, machine, &said, "stop", since, sent);
     // A machine the stop can't have landed on is kept as not asked, as
-    // the press keeps it, and is asked again at a later look.
+    // the press keeps it. One that answered that it holds the stop is
+    // named so, beside whichever the press named: no press is under
+    // way while this holds the folder, so a record with no such note
+    // is a press cut off, or one that couldn't write it, and what is
+    // noted here is the whole of what is known.
     note(&mut paused, machine, one.reached);
+    if one.recorded {
+        hold(&mut paused, &machine.machine);
+    }
     if let Err(why) = write_paused(state, &id, &paused) {
         one.failed.push(format!(
-            "couldn't note how it took the stop, so it is resumed until it can be: {why}"
+            "couldn't note how it took the stop, so it is resumed until it can be, and \
+             asked again a minute on: {why}"
         ));
     }
     Ok(Some(one))
@@ -104,12 +117,46 @@ fn note(paused: &mut Value, machine: &Reached, asked: bool) {
     paused["machines"] = json!(machines);
 }
 
+/// Names `machine` in `paused` as holding the stop, once.
+fn hold(paused: &mut Value, machine: &str) {
+    let mut held = paused[HELD].as_array().cloned().unwrap_or_default();
+    if !held.iter().any(|one| one.as_str() == Some(machine)) {
+        held.push(json!(machine));
+    }
+    paused[HELD] = json!(held);
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
-    use super::note;
+    use super::{hold, note};
     use crate::pause::reach::Reached;
+
+    #[test]
+    fn a_machine_is_named_once_as_holding_the_stop_beside_those_named_before() {
+        let mut paused = json!({"held": ["mac"]});
+
+        hold(&mut paused, "mini");
+        hold(&mut paused, "mini");
+        hold(&mut paused, "mac");
+
+        assert_eq!(
+            paused["held"],
+            json!(["mac", "mini"]),
+            "a machine named again is named once, after those the press named"
+        );
+
+        let mut cut_off = json!({"machines": []});
+
+        hold(&mut cut_off, "mini");
+
+        assert_eq!(
+            cut_off["held"],
+            json!(["mini"]),
+            "and a record whose press noted no such list gains one"
+        );
+    }
 
     #[test]
     fn a_machine_is_noted_once_in_each_realm_it_is_asked_in() {

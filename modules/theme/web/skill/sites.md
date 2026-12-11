@@ -55,9 +55,13 @@ that is awesome" (2026-11-11).
   `<link rel="stylesheet" href="/local-sites/kit/switch.css">` and
   `<script type="module" src="/local-sites/kit/document.js"></script>`,
   and no `site.js`. Its parts are `.part` sections, each opening with an
-  h2; its list of keys is the dialog `#keys`; j, k and ? where its header
-  shows them, `header .keys kbd`, can be pressed as well as typed; and its
-  switch is the kit's radios (`craft.md`, Dark, Light and the Switch). So
+  h2; its list of keys is the dialog `#keys`, which its one "?" control
+  opens by `commandfor` with no script (`craft.md`, The Keys, the "?" and
+  the Keys List); and its
+  switch is the kit's radios, in that list (`craft.md`, Dark, Light and
+  the Switch). A document from before 11 December 2026 shows j, k and ? in
+  a line in its header, `header .keys kbd`, which the kit still makes
+  pressable; a new one draws no such line. So
   every document learns what the kit does next, and the home names each
   one still loading a script of its own as it builds.
 - **Every page has a way home.** Each page opens with one quiet strip,
@@ -195,23 +199,32 @@ is the theme's web kit: `theme.css`, `base.css`, `parts.css` and the fonts.
 
 **The head every live page opens with** is the kit's, so the pages read
 as one family; before it each drew its own, five eyebrows in five faces.
-Its parts come in this order, each said once:
+It drew a quiet row, a key line with the switch under it, until his
+verdict of 11 December 2026 that such a row takes too much room
+(`rulings.md`, The First Screen); now it shows of its keys the one "?"
+every page shows (`craft.md`, The Keys, the "?" and the Keys List), and
+the `heads-are-the-kits` check holds every live page to that. Its parts
+come in this order, each said once:
 
 ```html
 <header class="page-head">
+  <button type="button" class="help" aria-label="? Keys and look"
+    aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
   <p class="eyebrow">your sites<span class="sep">·</span>on this machine</p>
   <h1>Every Site, <em>Here</em></h1>
   <p class="lede">Seven sites, each live, and two asking something of you.</p>
   <p class="standing"><span class="glyph" aria-hidden="true"></span>
     <span id="status" role="status">Reaching its daemon.</span></p>
-  <div class="quiet">
-    <p class="keys"><kbd data-tap>j</kbd> and <kbd data-tap>k</kbd> step from
-      site to site, and <kbd>?</kbd> lists every key</p>
-    <!-- the three-way switch, centred under the key line -->
-  </div>
 </header>
 ```
 
+- **The "?"** is the first thing in the head and drawn in the page's top
+  corner by `head.css`, on the strip's line, a target's size and muted,
+  in the same place on every page. It opens the page's list of keys,
+  `<dialog class="keypanel" id="keys">`, by the browser's own command, and
+  that list holds the switch under its keys, in a `<div class="look">`
+  after an `<h3>Look</h3>`, and a Close. No keycap and no switch stands in
+  the head.
 - **The eyebrow** is two short phrases, what this is · whose or where,
   never a sentence or three clauses.
 - **The title** is Title Case, Joel's word (`rulings.md`), with one italic
@@ -223,13 +236,12 @@ Its parts come in this order, each said once:
   the page builds itself. Each writes only when the words change, so a
   screen reader hears a change and never a repeat. Only it is a live
   region; a lede rewritten as the feed moves is not one.
-- **The quiet row** holds the key line and the switch under it, as Joel's
-  Crossing has them. On a phone the line's words wait for the first key
-  pressed outside a field, which `listen` marks; a page answering its keys
-  its own way calls `watchForKeys`. Keycaps that act when tapped keep the
-  line showing: mark them `data-tap` in the markup, so the line is there at
-  first paint, and make them act with `pressable`. A `?` or a help button
-  alone doesn't keep it.
+- **A key a finger may want** is tapped in the list: `pressable` makes
+  each key the list names that acts a button, a whole target on touch, and
+  `closing` has it close the list first, since an open list is modal and
+  the page under it takes no focus. An act a phone needs in one tap that
+  is no link already gets a real button where it acts in the page's body,
+  never a keycap in the head.
 
 `head.css` reads each part only inside `.page-head`, so linking it changes
 nothing until a page moves its head into one; check that move with
@@ -360,23 +372,29 @@ one job, as Slack Water does (`examples/tracker.md`):
 **Dark and light.** Both looks are in `theme.css`, chosen by the reader's
 system, dark when it says nothing. Give every site the three-way switch he
 asked for, "a 3way with icons toggle, auto/dark/light, and make sure it looks
-spiffy" (2026-10-02): Light, Match System and Dark, small and set into
-the page's composition (the Crossing's sits centred under its key line), applied
+spiffy" (2026-10-02): Light, Match System and Dark, in the Keys list under
+the keys, never drawn on the page, applied
 before the first paint so nothing flashes (`craft.md` has it). A site
 that is dark only sets `data-theme="dark"` on `<html>`.
 
 **The keys and the switch, as omni-ref had them**: "i like how [it] updated
 itself with different light styles and the ? help, i think that should be
 good general guidance for any page we create" (2026-11-08). He liked what
-they do, not a place for them: set them into the page's own composition,
-never as a strip of chrome across the top (`examples/what-went-wrong.md`).
-Every page, either kind, has:
+they do, not a place for them, and when a page gave them one, a line of
+key help and the switch under its contents, he said they "take way too
+much space and feel out of place" (2026-12-11). Every page, either kind,
+has:
 
-- **One quiet line saying how to move**: "j and k step from part to part,
-  and ? lists every key", small and muted, the keys drawn as keycaps, under
-  the contents on a page to read, in the head's quiet row on an interface.
-- **? opens a Keys list** and closes it again: j next part, k previous, g
-  first, G last, ? this list, Escape closing it too. An interface's list adds
-  its own keys after these.
-- **The three-way switch, under that line**, Match System chosen until the
+- **Keys that work unannounced**: j next part, k previous, g first, G
+  last. No line on the page says so.
+- **One quiet "?"**, a control a target's size in the head's corner, the
+  whole of what the page shows of its keys, at a desk and on a phone
+  (`craft.md`, The Keys, the "?" and the Keys List).
+- **? opens a Keys list** and closes it again, by the key or by that
+  control, Escape closing it too. An interface's list adds its own keys
+  after the five.
+- **The three-way switch, in that list**, Match System chosen until the
   reader picks, and remembered across visits.
+
+The live sites' head shows the same "?", as The Kit says above, and
+`help.js` holds an interface to all four as it does a page to read.

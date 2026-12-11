@@ -10,6 +10,7 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
+use crate::address::shaped;
 use crate::session::is_set;
 
 /// Who has something Joel can do now, by every name a session's presence
@@ -52,6 +53,14 @@ impl JoelCan {
 /// shell's and the locked node's to one spelling (checks.nix).
 const SECRET_ASK: &str = "secret-ask";
 
+/// Whether a want asks for a secret. Its whole ask is then no words of
+/// its session's but what the node reads to release it, the item it
+/// names and the command it's for, so nothing that draws a want's
+/// whole ask may draw this one's (drawer.rs).
+pub fn asks_a_secret(wants: &Value) -> bool {
+    wants.get("kind").and_then(Value::as_str) == Some(SECRET_ASK)
+}
+
 /// Whether a session's want is truly on Joel (the shell's Waiting.asksJoel). A yes it
 /// waits for, or a run stuck without him, only his keys answer. An action
 /// stands only while its quest, or the session itself, has something he
@@ -91,7 +100,7 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
     };
     match wants.get("kind").and_then(Value::as_str) {
         Some("action") => names("owns")
-            .chain(names("addresses"))
+            .chain(names("addresses").filter(|name| shaped(name)))
             .any(|name| joel_can.contains(name)),
         Some(SECRET_ASK) => false,
         _ => true,
@@ -147,6 +156,11 @@ mod tests {
         assert!(
             !asks_joel(Some(&presence), &can(&["QEST-B"])),
             "another's isn't his"
+        );
+        let odd = json!({"wants": {"kind": "action"}, "addresses": ["A-B"]});
+        assert!(
+            !asks_joel(Some(&odd), &can(&["A-B"])),
+            "nor one for a name that's no address"
         );
     }
 

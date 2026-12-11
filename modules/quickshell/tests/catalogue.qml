@@ -577,6 +577,57 @@ QtObject {
         expect("one only told late isn't refused", Reached.refused([""]), "");
         expect("two refusals say the first", Reached.refused(["", "couldn't", "no answer"]),
             "couldn't");
+        // Who hears that an act did nothing: a walk before what is up, a
+        // launcher up or opening before his talk line, and shut last.
+        const standing = flags => Reached.heard(Object.assign({ walking: false, late: false,
+            why: "a why", open: false, opening: false, talk: false }, flags)).by;
+        expect("a walk hears, whatever is up",
+            [{}, { open: true }, { opening: true }, { talk: true },
+                { open: true, opening: true, talk: true }]
+                .map(up => standing(Object.assign({ walking: true }, up))),
+            Array(5).fill("walk"));
+        expect("one whose act ran after it answered is said late, and one with no word "
+            + "to be told is said unworded, late or not",
+            [{ late: true }, { why: "" }, { late: true, why: "" },
+                { late: true, open: true }]
+                .map(how => standing(Object.assign({ walking: true }, how))),
+            ["late", "unworded", "unworded", "late"]);
+        expect("a launcher open or still opening stays, over his talk line too",
+            [{ open: true }, { opening: true }, { open: true, talk: true },
+                { opening: true, talk: true }, { open: true, late: true, why: "" }]
+                .map(standing),
+            Array(5).fill("stayed"));
+        expect("over his talk line alone the word waits, and shut the launcher opens",
+            [{ talk: true }, {}, { late: true }, { why: "" }].map(standing),
+            ["waits", "opened", "opened", "opened"]);
+        // A launcher a link opened, no key of his taken since, isn't his
+        // yet: the word waits and its foot stands (Y2YBTS's ruling,
+        // 2026-12-10 [fe2dd214]). Shut, what opened one before is nothing.
+        expect("over a launcher up that a link opened the word waits, a walk's still "
+            + "its walk's, and shut the launcher opens as ever",
+            [{ open: true, linked: true }, { opening: true, linked: true },
+                { open: true, talk: true, linked: true },
+                { open: true, linked: true, walking: true }, { linked: true },
+                { talk: true, linked: true }].map(standing),
+            ["waits", "waits", "waits", "walk", "opened", "waits"]);
+        // Where the word is said to him, by who hears: a walk's nowhere.
+        expect("a word is said as the launcher is or comes open where it stayed or "
+            + "opens, at his next opening where it waits, and nowhere for a walk's",
+            ["stayed", "opened", "waits", "walk", "late", "unworded", "", undefined]
+                .map(by => Reached.saidAt(by)),
+            ["open", "open", "next", "", "", "", "", ""]);
+        // The word a walk is told: why it did nothing, or what it was
+        // where no why is said, so a walk is never told nothing for an
+        // act that has a word (#9472's round).
+        const told = (why, what) => Reached.heard({ walking: true, late: false, why, what,
+            open: false, opening: false, talk: false });
+        expect("a walk is told why, what it was where no why is said or none is a word, "
+            + "and nothing, said unworded, where neither is",
+            [told("a why", "an act"), told("", "an act"), told(undefined, "an act"),
+                told(7, "an act"), told("", ""), told(undefined, undefined), told("a why")]
+                .map(one => `${one.by}:${one.word}`),
+            ["walk:a why", "walk:an act", "walk:an act", "walk:an act", "unworded:",
+                "unworded:", "walk:a why"]);
         // What `launcher do` is answered: done, refused, or unavailable where
         // the act's daemon had no answer to give, which may be asked again.
         const names = ["Asks", "Whimbrel"];

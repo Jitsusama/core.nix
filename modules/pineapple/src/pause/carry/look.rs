@@ -1,7 +1,9 @@
 //! One look of the carrier as the daemon runs it every few seconds, and
 //! the journal lines it makes: each stop given or not, told as [`Told`]
-//! says, why the machines couldn't all be listed, told as [`Unlisted`]
-//! says, and why the waits couldn't be kept when that changes. It hands
+//! says, each machine left out of a stop on everything, each stop on
+//! everything left alone a minute under a held lock, why the
+//! machines couldn't all be listed, told as [`Unlisted`] says, and why
+//! the waits couldn't be kept when that changes. It hands
 //! its lines to the caller rather than printing them, and takes its clock
 //! and its runs from the caller, so a case can step the clock between two
 //! looks and see what each says, and when, and what each leaves on disk.
@@ -89,6 +91,12 @@ impl Looking {
         for line in self.unlisted.tells(&listing, at) {
             tell(line);
         }
+        // Told ahead of what was given: a machine left out of a stop
+        // pressed here is asked it by the press's road in the same
+        // look, which reads rightly only after why no copy was given.
+        for one in self.carrier.take_left_out() {
+            tell(one.line());
+        }
         for one in gives {
             if self.told.tells(&one, at) {
                 let wait = self
@@ -97,6 +105,9 @@ impl Looking {
                     .unwrap_or(0);
                 tell(carried_line(&one, wait));
             }
+        }
+        for one in self.carrier.take_passed_over() {
+            tell(one.line());
         }
         if let Some(line) = unkept {
             tell(line);
@@ -294,9 +305,12 @@ fn carried_line(one: &Carried, wait: u64) -> String {
         }
         Some(why) => format!(
             "<4>couldn't give {machine} {what} {name}, tried again in {}, told again \
-             hourly while it fails the same way: {}",
+             hourly while it fails the same way: {}{}",
             waited(wait),
-            one_line(why, BROKE)
+            one_line(why, BROKE),
+            one.by_hand
+                .as_ref()
+                .map_or_else(String::new, |drop| format!("; {drop}"))
         ),
     }
 }
@@ -351,6 +365,7 @@ mod tests {
             machine: machine.to_owned(),
             gift: Gift::Stop,
             failed: Some(why.to_owned()),
+            by_hand: None,
         };
         let why = "mycelium: nowhere\n<3>forged\r\n\u{1b}[2Kwiped\0\u{85}\u{202e}\u{2028}\
                    \u{200b}(exit status: 255)";
@@ -399,6 +414,36 @@ mod tests {
     }
 
     #[test]
+    fn the_words_a_refused_resume_is_ended_by_are_told_whole_after_a_failure_cut_short() {
+        let drop = "a person ends it by mycelium stops drop -- room joel-1, typed there";
+        let refused = Carried {
+            name: "joel-1".to_owned(),
+            machine: "room".to_owned(),
+            gift: Gift::Resume,
+            failed: Some(format!("{} (exit status: 65)", "\u{e9}".repeat(30_000))),
+            by_hand: Some(drop.to_owned()),
+        };
+
+        let line = carried_line(&refused, AGAIN_MS);
+
+        assert!(
+            line.ends_with(&format!("(exit status: 65); {drop}")) && line.chars().count() < 1_000,
+            "what the node said is cut where it is long, and the way out by hand \
+             follows it whole, so the words a person types are never cut: {} \
+             characters",
+            line.chars().count()
+        );
+        let plain = Carried {
+            by_hand: None,
+            ..refused
+        };
+        assert!(
+            carried_line(&plain, AGAIN_MS).ends_with("(exit status: 65)"),
+            "and a failure with no way out by hand ends with why it failed"
+        );
+    }
+
+    #[test]
     fn a_part_past_the_bound_keeps_its_start_and_end_by_character() {
         let wide = "\u{e9}";
         assert_eq!(
@@ -421,6 +466,7 @@ mod tests {
             machine: "gone".to_owned(),
             gift,
             failed: why.map(str::to_owned),
+            by_hand: None,
         }
     }
 

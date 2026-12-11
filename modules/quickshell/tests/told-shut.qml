@@ -50,6 +50,27 @@ QtObject {
             { words: "", loose: false, lapsed: 1 });
         Expect.same("one told a quarter hour before is said still",
             opened([{ told: asleep, at: 0 }], 15 * minute).words, "Quest B is asleep");
+        // What waited for an opening of his own joins what waits for any as
+        // his chord opens the launcher: each where its time puts it, the
+        // later told of two about the same staying, to lapse as any does.
+        const own = kept([{ told: came, at: minute }]);
+        const joinedTo = (tells, at) => shown(ToldShut.due(ToldShut.joined(kept(tells), own),
+            at).said).join(" | ");
+        Expect.same("what waited for his own opening is said beside what waited for any",
+            joinedTo([{ told: asleep, at: 0 }], 2 * minute),
+            "Quest B is asleep | Quest A came after all");
+        Expect.same("and takes the place of an older word about the same",
+            joinedTo([{ told: coming, at: 0 }], 2 * minute), "Quest A came after all");
+        Expect.same("one that waited for his own past a quarter hour lapses as any",
+            joinedTo([{ told: asleep, at: 10 * minute }], 16 * minute + 1), "Quest B is asleep");
+        Expect.same("an older word of his gives way to a newer about the same",
+            joinedTo([{ told: coming, at: 2 * minute }], 3 * minute), "Quest A may yet come");
+        Expect.same("and stands before a newer word about another, Return's end the newer's",
+            joinedTo([{ told: asleep, at: 2 * minute }], 3 * minute),
+            "Quest A came after all | Quest B is asleep");
+        const alone = kept([{ told: asleep, at: 0 }]);
+        Expect.same("with none waiting for his own, what waits is as it was",
+            ToldShut.joined(alone, []), alone);
         Expect.same("only the lapsed word goes",
             opened([{ told: asleep, at: 0 }, { told: came, at: 10 * minute }], 20 * minute),
             { words: "Quest A came after all", loose: false, lapsed: 1 });
@@ -274,6 +295,24 @@ QtObject {
                 ToldShut.saidShut(cameSince, { up: false, walked: true }, { keys: [] },
                     2 * minute)],
             [true, null, null]);
+        // Told as a walked act runs (Launcher.qml's tellOnOpen), its refusal the
+        // commoner road.
+        const refusal = ToldShut.tell([["Ebb Tide", "not reopened"]], true, "Ebb Tide",
+            2 * minute);
+        Expect.same("one told shut as a walked act runs waits for none, where his own waits",
+            [ToldShut.toldShut(cameSince, refusal, true) === cameSince,
+                ToldShut.toldShut(cameSince, refusal, false).map(one => [one.about, one.at])],
+            [true, [["Quest B", minute], ["Ebb Tide", 2 * minute]]]);
+        Expect.same("and one a walked act told on an open launcher isn't kept as said outright",
+            [ToldShut.outrightOf(refusal, true), ToldShut.outrightOf(refusal, false) === refusal],
+            [null, true]);
+        // A walker that opens the launcher, walks an act refused there and
+        // shuts it again, no key of his between.
+        const shutOnWalked = walked => ToldShut.shutSaid({ state: noneSaid, offered: null,
+            outright: ToldShut.outrightOf(refusal, walked) }, refusal.told, true, cameSince);
+        Expect.same("so the launcher shut on it leaves nothing, where his own waits again",
+            [shutOnWalked(true) === cameSince, shutOnWalked(false).map(one => one.about)],
+            [true, ["Ebb Tide", "Quest B"]]);
         Expect.same("a lapsed tell counts its words",
             opened([{ told: tally(1, 3), at: 0, about: "reopen them all" }],
                 15 * minute + 1).lapsed,

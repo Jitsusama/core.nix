@@ -185,9 +185,9 @@ fn a_room_that_took_a_stop_and_no_link_reaches_for_its_next_copy_is_still_owed_i
 
     assert_eq!(
         noted(&state, NAME),
-        Some(Value::Null),
+        Some(json!({})),
         "the room holds the copy it took before, so a later one no link carried \
-         leaves it noted as holding the stop or not, never as lacking it"
+         leaves it noted as holding some copy, never as lacking the stop"
     );
     keep(&state, NAME, &resumed(&wider));
     here.unreached = None;
@@ -333,17 +333,19 @@ fn a_resume_a_rooms_node_refuses_tells_the_drop_that_ends_the_stop_there_by_hand
 
     let said = format!(
         "mycelium: refused: the record of that id there was sent at {}, later than this \
-         one's 5000 (exit status: 65); {HOLDS}stops drop -- room {NAME}{BY_HAND}",
+         one's 5000 (exit status: 65)",
         5 * AGAIN_MS
     );
     assert_eq!(
         to_room(gives),
         vec![Carried {
             failed: Some(said),
+            by_hand: Some(format!("{HOLDS}stops drop -- room {NAME}{BY_HAND}")),
             ..gave(NAME, "room", Gift::Resume)
         }],
         "a resume the room's node refuses is told with the words a person ends the \
-         stop there by, naming the machine and the stop"
+         stop there by, naming the machine and the stop and where they are typed, \
+         kept apart from what the node said"
     );
     let _ = fs::remove_dir_all(&state);
 }

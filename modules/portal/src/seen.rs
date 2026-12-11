@@ -9,13 +9,13 @@
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::cells;
 use crate::last;
 use crate::node;
+use crate::wrote;
 
 /// The most of the file that is read, in bytes: past what the most
 /// cells kept could fill, each an address and an instant.
@@ -62,7 +62,11 @@ impl Seen {
     pub fn read(&mut self) {
         let Some(file) = &self.file else { return };
         let mut kept = String::new();
-        let read = File::open(file).and_then(|file| file.take(LONGEST).read_to_string(&mut kept));
+        // A link there is no file of the portal's: what it names
+        // isn't read, so it is never written back where another
+        // could read it.
+        let read =
+            wrote::opened(file).and_then(|file| file.take(LONGEST).read_to_string(&mut kept));
         if read.is_err() {
             return;
         }
@@ -72,7 +76,11 @@ impl Seen {
         let whole = kept.rsplit_once('\n').map_or("", |(whole, _)| whole);
         for line in whole.lines() {
             let mut words = line.split_whitespace();
-            if let Some(address) = words.next() {
+            // A first word that is no plain address is nothing this
+            // wrote, and what's read is written back at the next
+            // cell seen: the line is left out, so no word of
+            // another's making is ever written as his.
+            if let Some(address) = words.next().filter(|word| node::plain(word)) {
                 // No second word is a cell seen before it took any
                 // turn. One that isn't an instant is nothing this
                 // wrote: read as no turn it would list its cell as
@@ -114,6 +122,29 @@ impl Seen {
             return;
         }
         self.read();
+        self.write();
+    }
+
+    /// Notes what was seen of the cell at `from` as seen of it at
+    /// `to`, the address the node holds its session under now: a cell
+    /// named anew is the one he was in, and a turn it takes since is
+    /// still news of it. Where `to` has a turn seen already the later
+    /// of the two stands. `from` names no cell any more, so it's
+    /// dropped rather than left to fill the file; another window of
+    /// the realm's that has it in hand and follows nothing writes it
+    /// back, where it's let go with the oldest once the file is full.
+    pub fn follows(&mut self, from: &str, to: &str) {
+        self.read();
+        let Some(turn) = self.turns.remove(from) else {
+            return;
+        };
+        self.take(to, turn);
+        self.write();
+    }
+
+    /// Writes what's held over the realm's file, the cells whose
+    /// last turns are latest first and no more of them than it keeps.
+    fn write(&self) {
         let Some(file) = &self.file else { return };
         let mut cells: Vec<(&String, &String)> = self.turns.iter().collect();
         cells.sort_by(|one, other| other.1.cmp(one.1).then(one.0.cmp(other.0)));
@@ -213,6 +244,47 @@ mod tests {
     }
 
     #[test]
+    fn what_he_saw_of_a_cell_is_seen_of_it_at_the_address_it_takes() {
+        let state = State::of("seen-follows");
+        let mut seen = home(&state);
+        seen.saw("GATE01", Some(NINE));
+        seen.saw("MIRROR", Some(TEN));
+        seen.saw("ROOMS1", Some(NINE));
+        seen.follows("GATE01", "GATE02");
+        assert!(
+            seen.changed("GATE02", Some(TEN)),
+            "what he saw stayed behind"
+        );
+        assert!(!seen.changed("GATE02", Some(NINE)), "the turn he saw");
+        assert!(
+            !seen.changed("GATE01", Some(TEN)),
+            "the old address is kept"
+        );
+        // Shown under its new address already, at a later turn: the
+        // later of the two stands, whichever way they meet.
+        seen.follows("ROOMS1", "MIRROR");
+        assert!(!seen.changed("MIRROR", Some(TEN)), "the earlier turn won");
+        seen.follows("MIRROR", "ROOMS2");
+        seen.saw("ROOMS3", Some(NINE));
+        seen.follows("ROOMS2", "ROOMS3");
+        assert!(!seen.changed("ROOMS3", Some(TEN)), "the later turn lost");
+        // A cell no window has shown has nothing to follow it.
+        seen.follows("NEARBY", "LANES2");
+        assert!(!seen.changed("LANES2", Some(TEN)), "seen of no cell");
+        // The realm's next window reads the same, and the file holds
+        // no address that names no cell.
+        let next = home(&state);
+        assert!(next.changed("GATE02", Some(TEN)), "it wasn't written");
+        let file = state.0.join("portal/seen/home");
+        let kept = fs::read_to_string(file).expect("the file kept");
+        let cells: Vec<_> = kept
+            .lines()
+            .filter_map(|line| line.split(' ').next())
+            .collect();
+        assert_eq!(cells, ["ROOMS3", "GATE02"], "{kept:?}");
+    }
+
+    #[test]
     fn a_cell_before_him_unchanged_writes_nothing() {
         let state = State::of("seen-once");
         let mut seen = home(&state);
@@ -252,15 +324,39 @@ mod tests {
         // A line whose turn doesn't read as one is left out, as is a
         // last line that doesn't end; a line with no turn is a cell
         // seen before it took any.
-        let odd = format!("\n \nGATE01 yesterday\nDRAWER\nMIRROR {NINE}\nROOMS1 {NINE}");
+        let odd = format!(
+            "\n \nGATE01 yesterday\nDRAWER\nMIRROR {NINE}\nROOMS1 {NINE}\n\
+            echo${{IFS}}hi\n../GATE02 {NINE}\nROOMS2 {NINE}"
+        );
         fs::write(folder.join("home"), odd).expect("an odd file");
         let seen = home(&state);
         assert!(!seen.changed("GATE01", Some(TEN)), "a turn unread was one");
         assert!(seen.changed("DRAWER", Some(NINE)), "no turn wasn't none");
         assert!(seen.changed("MIRROR", Some(TEN)), "a whole line unread");
-        assert!(!seen.changed("ROOMS1", Some(TEN)), "a line that didn't end");
+        assert!(seen.changed("ROOMS1", Some(TEN)), "a whole line unread");
+        assert!(!seen.changed("ROOMS2", Some(TEN)), "a line that didn't end");
+        // A first word that is no address is held as no cell, so the
+        // next write leaves it behind.
+        let mut seen = seen;
+        seen.saw("GATE01", Some(TEN));
+        let kept = fs::read_to_string(folder.join("home")).expect("the file");
+        let mut cells: Vec<&str> = kept
+            .lines()
+            .filter_map(|line| line.split(' ').next())
+            .collect();
+        cells.sort_unstable();
+        assert_eq!(cells, ["DRAWER", "GATE01", "MIRROR", "ROOMS1"]);
         fs::write(folder.join("home"), [0xff, b'\n']).expect("no words");
         assert!(!home(&state).changed("GATE01", Some(TEN)), "not words");
+        // A link where the file goes is not read through: a file of
+        // his that holds bare words is no cells he saw.
+        let his = state.0.join("his-own");
+        fs::write(&his, "GATE01\nMIRROR\n").expect("a file of his");
+        fs::remove_file(folder.join("home")).expect("the file");
+        std::os::unix::fs::symlink(&his, folder.join("home")).expect("a link");
+        assert!(!home(&state).changed("MIRROR", Some(TEN)), "read through");
+        fs::remove_file(folder.join("home")).expect("the link");
+        fs::write(folder.join("home"), [0xff, b'\n']).expect("no words");
         // An address that isn't one word is never written.
         let mut seen = home(&state);
         seen.saw("two words", Some(NINE));

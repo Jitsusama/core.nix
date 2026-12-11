@@ -230,6 +230,11 @@ pub enum Source {
     /// trees' builds spent. `rosters`, when given, is pi's hosts' rosters,
     /// one JSON file per host listing the conversations it holds: a quest
     /// one of them names is worked on even while its host is down.
+    /// `parked`, when given, is the harness's markers of the sessions it
+    /// parked, one JSON file named for each session and naming the
+    /// `quest` it had loaded: a session one of this boot and the last
+    /// week awake is named for goes on, and so does its quest
+    /// (`parks::read`).
     /// `shared` is the folders of mycelium's ledgers, one for each realm
     /// the machine joins, each holding a JSON file per shared quest naming
     /// the folders of its scratch it shares: none of those is offered, nor
@@ -243,6 +248,8 @@ pub enum Source {
         sessions: Option<PathBuf>,
         #[serde(default)]
         rosters: Option<PathBuf>,
+        #[serde(default)]
+        parked: Option<PathBuf>,
         #[serde(default)]
         shared: Vec<PathBuf>,
     },
@@ -409,12 +416,14 @@ impl Source {
                 trees,
                 sessions,
                 rosters,
+                parked,
                 shared,
             } => [path, quests]
                 .into_iter()
                 .chain(trees)
                 .chain(sessions)
                 .chain(rosters)
+                .chain(parked)
                 .chain(shared)
                 .map(PathBuf::as_path)
                 .collect(),
@@ -499,11 +508,14 @@ fn check_command(command: &[String]) -> Result<(), String> {
 /// absolute path, or with no name or the name of the count's own row for
 /// what lies under no root, which is told from a class by its name, and
 /// a budget on a class the account doesn't declare, or on each folder
-/// of one that counts none apart.
+/// of one that counts none apart, a root two classes declare, and a
+/// kind of the store's holders that would hold nothing or can't be
+/// told apart.
 fn plain_classes(account: &Counting) -> Result<(), String> {
     let Counting {
         classes, budgets, ..
     } = account;
+    account.store.check()?;
     // A budget on a class renamed or dropped would hold nothing, with
     // nothing saying so. The count's own rows are held as classes are.
     let own = [crate::accounting::NO_CLASS, crate::accounting::SWAP];
@@ -522,12 +534,26 @@ fn plain_classes(account: &Counting) -> Result<(), String> {
             ));
         }
     }
+    // Of two classes on one root one would count nothing, with only a
+    // note in the account to say so: a machine that names a folder
+    // core's modules already do is told as it is built.
+    let mut declared: BTreeMap<&Path, &String> = BTreeMap::new();
     for (name, class) in classes {
         if name.trim().is_empty() || name == crate::accounting::NO_CLASS {
             return Err(format!("a class of the account can't be named {name:?}"));
         }
         if let Some(root) = class.roots.iter().find(|root| !plain_absolute(root)) {
             return Err(format!("{} is not a plain absolute path", root.display()));
+        }
+        for root in &class.roots {
+            let other = declared.insert(root, name).filter(|other| *other != name);
+            if let Some(other) = other {
+                return Err(format!(
+                    "{} is a root of both {other:?} and {name:?}, and is counted as one \
+                     class's alone: declare it in one, or set the other class to null",
+                    root.display()
+                ));
+            }
         }
     }
     Ok(())
@@ -798,6 +824,10 @@ pub struct Counting {
     /// to one.
     #[serde(default)]
     pub budgets: Budgets,
+    /// The kinds of holder the Nix store's roots are sorted into, so
+    /// the account says what keeps the store.
+    #[serde(default)]
+    pub store: crate::store_holders::Declared,
 }
 
 /// What a disk's account is held to. A share is of the disk's size.
@@ -838,12 +868,13 @@ impl Default for Counting {
             classes: BTreeMap::new(),
             hours: Counting::hours(),
             budgets: Budgets::default(),
+            store: crate::store_holders::Declared::default(),
         }
     }
 }
 
 /// Where the guard looks for what holds a disk, beside its sources.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Holders {
     /// Folders whose every folder is a holder, so what no source names,
@@ -851,6 +882,34 @@ pub struct Holders {
     /// clears nothing for being here.
     #[serde(default)]
     pub roots: Vec<PathBuf>,
+    /// The local hours a measure of what holds the disks may begin in,
+    /// as `HH:MM-HH:MM`, once in each; null for any hour, when it goes
+    /// by how far the disks moved. It tells what holds a disk and takes
+    /// nothing, so no state of a disk asks it by day: it read 7 GB in
+    /// three minutes beside the person at the machine, twice on 10
+    /// December. One a clear asked for begins at once, at any hour.
+    #[serde(default = "Holders::hours")]
+    pub hours: Option<Hours>,
+}
+
+impl Holders {
+    /// The night, as for linking the store's files, from seven minutes
+    /// later: what a timer starts by the quarter hour reads the disk
+    /// from its first second, and so do the night's count and linking
+    /// from theirs. On 11 December a measure and a sweep of trees
+    /// began in one second and read 13 GB between them.
+    fn hours() -> Option<Hours> {
+        Hours::parse("01:37-07:00").ok()
+    }
+}
+
+impl Default for Holders {
+    fn default() -> Holders {
+        Holders {
+            roots: Vec::new(),
+            hours: Holders::hours(),
+        }
+    }
 }
 
 #[derive(Deserialize)]

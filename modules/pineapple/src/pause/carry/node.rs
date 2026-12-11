@@ -96,8 +96,8 @@
 //! is noted before a give's first lot is put, and once the give has
 //! answered for each lot after it, so a clock stepped back misorders
 //! nothing by itself; `note.rs` says what more it takes. Joel's stop
-//! on everything, which isn't carried from here, notes its stamp so
-//! in its pause's record before any machine is asked
+//! on everything, whose press asks each machine before the carrier
+//! does, notes its stamp so in its pause's record before any is asked
 //! (src/pause/beyond.rs), and each try of its resume's once the try
 //! has answered (src/pause/undoing.rs).
 //! Where the note is lost, as with a state folder
@@ -133,8 +133,8 @@
 //! copy would stand, its machine stopped, until the mycelium here was
 //! brought forward again, or the person dropped the copy by hand with
 //! `mycelium [--realm REALM] stops drop -- MACHINE ID`, the id
-//! being the name the stop is kept under here, from a
-//! machine whose mycelium has the act. A
+//! being the name the stop is kept under here, typed on the machine
+//! that made the room, whose word alone its node takes. A
 //! pineapple from before this road leaves a copy standing the same
 //! way, since the run is all it asks.
 
@@ -145,9 +145,9 @@ use serde_json::{Map, Value, json};
 
 use super::super::reach::{self, Reached};
 use super::super::words::followed;
-use super::super::{AT_ONCE, Runs, quoted, unstarted};
+use super::super::{AT_ONCE, Runs, unstarted};
 use super::look::BROKE;
-use super::{Failed, Gift, Here, taken_away};
+use super::{Failed, Gift, Here, left, taken_away};
 
 /// mycelium's word for the acts on a machine's stops, said before
 /// `keep`, the one act asked from here.
@@ -414,46 +414,34 @@ pub(in crate::pause) fn read(answer: Result<String, String>, unstarted: &str) ->
     })
 }
 
-/// Why `gift`, of the stop kept under `name`, failed at `target`, as
-/// its journal line tells it: what was said, and, where the machine's
-/// node refused a resume or an end, the way out by hand. Such a
-/// refusal is asked again each minute and waits no longer for lasting,
-/// since its answer comes from a node in reach and costs next to
-/// nothing, and a longer wait would hold the machine's agents as long
-/// after its cause cleared; what it lacked was the words to end it by
-/// should it last, as where the copy the node holds is stamped far
-/// ahead of this machine's clock. A refused stop is left as said: its
-/// machine runs on, which the row says, and a drop would stop nothing.
-pub(super) fn told(failed: Failed, gift: Gift, target: &Reached, name: &str) -> String {
+/// What the journal line of `gift`, of the stop kept under `name`,
+/// that `failed` at `target` says after why it failed: the way out by
+/// hand, where the machine's node refused a resume or an end, and
+/// nothing otherwise. Such a refusal is asked again each minute and
+/// waits no longer for lasting, since its answer comes from a node in
+/// reach and costs next to nothing, and a longer wait would hold the
+/// machine's agents as long after its cause cleared; what it lacked
+/// was the words to end it by should it last, as where the copy the
+/// node holds is stamped far ahead of this machine's clock. The drop
+/// is worded where a machine left out has it worded (`left.rs`), and
+/// said apart from why the give failed, which the line cuts where it
+/// is long (`carried_line` in `look.rs`), so the words to type are
+/// never cut. A refused stop has none: its machine runs on, which the
+/// row says, and a drop would stop nothing.
+pub(super) fn by_hand(failed: &Failed, gift: Gift, target: &Reached, name: &str) -> Option<String> {
     if !failed.refused || gift == Gift::Stop {
-        return failed.why;
+        return None;
     }
-    let realm = target
-        .realm
-        .as_deref()
-        .map(|realm| format!(" --realm {}", typed(realm)))
-        .unwrap_or_default();
-    format!(
-        "{}; the stop holds there while this is refused, and should that last, a person \
-         ends it by mycelium{realm} stops drop -- {} {}, from a machine whose mycelium \
-         has the act",
-        failed.why,
-        typed(&target.machine),
-        typed(name)
-    )
+    let drop = left::dropped(HOLDS, target.realm.as_deref(), &target.machine, name);
+    Some(match left::marked(&target.machine, name) {
+        Some(marked) => format!("{drop}, {marked}"),
+        None => drop,
+    })
 }
 
-/// `word` as a person types it at a shell: as it is where it holds
-/// only letters, digits, dots, dashes and underscores, and in single
-/// quotes otherwise.
-fn typed(word: &str) -> String {
-    let plain = |one: char| one.is_ascii_alphanumeric() || "._-".contains(one);
-    if !word.is_empty() && word.chars().all(plain) {
-        word.to_owned()
-    } else {
-        quoted(word)
-    }
-}
+/// What a refused resume or end says ahead of its drop.
+const HOLDS: &str = "the stop holds there while this is refused, and should that last, a \
+                     person ends it by";
 
 /// Whether `why` is the client here saying it couldn't start, so
 /// nothing was sent: it opens as `unstarted` does and names neither a

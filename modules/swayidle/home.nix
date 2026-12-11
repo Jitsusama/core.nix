@@ -141,7 +141,12 @@ in
   # the mark takes it for as long as it is up: rhythm writes each minute
   # of it into the record it learns his nights from, night-shift holds a
   # night's job to its daytime bars, and session-backup and mycelium's
-  # shares keep to the pace for someone there. One death while he is
+  # shares keep to the pace for someone there. The night's balance of
+  # the disk's chunks (../disko/chunks-given-back.sh) waits for it to
+  # come down, saying so and ending well, so a mark that stayed up for
+  # nights would leave chunks ungiven as long with no unit failed: all
+  # but data chunks once under a fifth of the room wanted is in none,
+  # which it balances whoever is there. One death while he is
   # away costs them two minutes and the pause before the next watcher,
   # ten seconds at most (below). rhythm looks each minute and takes a
   # mark seen twice for a stray, so it takes such a death for one five

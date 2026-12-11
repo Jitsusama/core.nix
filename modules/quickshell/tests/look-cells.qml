@@ -10,9 +10,16 @@
 // session goes by (cellNamed); when a Go says its session moved on
 // (movedOn); when a served look is settled once it opened; and a look a
 // session raised as its want, as a cloud room's does, read back as a look
-// (LookWants.js). How For You weighs a look is for-you.qml's.
+// (LookWants.js), with the drawer's words for a room's file held to those
+// shipped, For You's own copied beside this file as on.json and read by
+// tests/lib/Beside.js. How For You weighs a look is for-you.qml's.
+// Long because a want's look is read from the records the cell cases
+// build, in the one run of the files its check copies; a want's cases are
+// the first to go to a file of their own if it grows past this.
 import QtQuick
+import "Beside.js" as Beside
 import "ForYou.js" as ForYou
+import "LookCopies.js" as LookCopies
 import "LookWants.js" as LookWants
 import "Looks.js" as Looks
 
@@ -69,6 +76,15 @@ QtObject {
         expect("gone, the quest's own session before another on it",
             Looks.cellOf({ session: "s-0", quest: "QEST-1-ABCDEF" }, [helper], [own]).address,
             "ABCDEF");
+        // A quest's last part is its own session's address only where it has
+        // an address's shape: a long s there isn't the session at the S.
+        const oddQuest = "QEST-1-\u017fBCDEF";
+        expect("a quest named by a long s has no own session, so the first on it",
+            Looks.cellOf({ session: "s-0", quest: oddQuest },
+                [{ address: "FFFFFF", presence: { session: "s-7", quest: oddQuest } },
+                    { address: "SBCDEF", presence: { session: "s-9", quest: oddQuest } }], [])
+                .address,
+            "FFFFFF");
         expect("nothing held, none", Looks.cellOf(lookLeft, undefined, undefined), null);
         // As the agents daemon names it (cells.rs): the cell a look names goes
         // to the live session it is now, running or parked; ended with none
@@ -607,7 +623,8 @@ QtObject {
             one.presence.wants.ask = { look: look };
             return LookWants.look(one);
         };
-        expect("never a path, a page off the web, another scheme, or a room's file or terminal",
+        expect("offering nothing, never a path, a page off the web, another scheme, or a room's"
+            + " file or terminal",
             [LookWants.look(asking("approval", "Look: Hull", "Open: /home/room/hull.md")),
                 LookWants.look(asking("approval", "Look: Hull", "Open: http://e.com")),
                 LookWants.look(asking("approval", "Look: Hull", "Open: steam://run/1")),
@@ -616,6 +633,219 @@ QtObject {
             [null, null, null, null, null]);
         expect("a carried look saying no kind is read by its target",
             carrying({ title: "Hull", target: "https://github.com/o/r/pull/9" }).kind, "pr");
+        // A room's file whose want carries its words is a look here, which a copy of them
+        // written on this machine opens: it was a row of choices with nothing to read them
+        // against (WCJQSG, 2026-12-10).
+        const words = "# Hull\n\n\tTwo texts for your yes.\n";
+        const file = { kind: "file", title: " Hull ", target: "/home/room/hull.md", text: words };
+        const sent = more => carrying(Object.assign({}, file, more));
+        const copy = sent({});
+        expect("a room's file carrying its words is a look of a file, none of the room's to open",
+            [copy.kind, copy.title, copy.target, copy.text, copy.cut, copy.form, copy.cell],
+            ["file", "Hull", "", words, false, "md", "F8BA0979"]);
+        expect("cut where its want says so, and ending as its path does, of two this machine picks",
+            [sent({ cut: true }).cut, sent({ cut: "yes" }).cut, sent({ target: "/r/run.sh" }).form,
+                sent({ target: "/r/README.MARKDOWN" }).form, sent({ target: undefined }).form,
+                sent({ target: "/r/md" }).form],
+            [true, false, "txt", "md", "txt", "txt"]);
+        expect("never one of no words, words that are no text, more than is sent, or no title",
+            [sent({ text: "" }), sent({ text: " \n\t" }), sent({ text: 7 }),
+                sent({ text: undefined }), sent({ text: "x".repeat(32001) }),
+                sent({ title: " " })],
+            [null, null, null, null, null, null]);
+        expect("as many characters as the harness sends is one",
+            sent({ text: "x".repeat(32000) }).text.length, 32000);
+        const posting = raised("2026-11-08T13:15:00.000Z");
+        posting.presence.wants.ask = { look: file, choices: [{ value: "post", label: "Post It" },
+            { value: "hold", label: "Hold It" }] };
+        const texts = LookWants.look(posting);
+        expect("with choices it waits on him with them, and opening it answers nothing",
+            [texts.kind, texts.asks, texts.offers.map(one => one.value),
+                LookWants.openAnswers(texts), LookWants.looks([posting]).waiting.length,
+                LookWants.asking([posting]).length],
+            ["file", true, ["post", "hold"], null, 1, 0]);
+        expect("its file here is named by its id alone, all but plain characters as dashes",
+            [LookWants.copied(copy, "/bin/reader").name,
+                LookWants.copied({ id: "want:../../etc/x y:approval@$(id)", form: "md" },
+                    "reader").name,
+                LookWants.copied({ id: "a/b\n\u202ec", form: "sh; rm" }, "reader").name,
+                LookWants.copied({}, "reader").name, LookWants.copied(null, "reader").name,
+                LookWants.copied({ id: "x".repeat(400), form: "txt" }, "reader").name.length],
+            ["quickshell-look-want-F8BA0979-approval-2026-11-08T13-10-00.000Z.md",
+                "quickshell-look-want-..-..-etc-x-y-approval---id-.md",
+                "quickshell-look-a-b--c.txt", "quickshell-look-.txt", "quickshell-look-.txt",
+                140]);
+        // What opens the copy is said with its name, so the two can't part: markdown is the
+        // reader's, by its own program, and a file opened by its ending alone went to what
+        // the desktop took its first bytes for (#9420's round).
+        const plain = Object.assign({}, copy, { form: "txt" });
+        expect("a markdown copy is read by the reader's own program, and plain text, or"
+            + " markdown on a machine with no reader, is plain text opened as that",
+            [LookWants.copied(copy, "/bin/reader"), LookWants.copied(copy, ""),
+                LookWants.copied(copy, undefined), LookWants.copied(copy, " "),
+                LookWants.copied(plain, "/bin/reader")]
+                .map(one => [one.name.split(".").pop(), one.by]),
+            [["md", ["/bin/reader"]], ["txt", ["xdg-open"]], ["txt", ["xdg-open"]],
+                ["txt", ["xdg-open"]], ["txt", ["xdg-open"]]]);
+        // Its drawer says a copy opens, and its Open writes one, by one test: a look's file,
+        // which any session writes, naming a text had the drawer say a copy where Open
+        // opened what the file points at (#9420's round).
+        const filesOwn = { kind: "file", target: "/home/joel/hull.md", text: words, cut: true };
+        expect("a copy opens only for a file whose want carries its words, never a look's file"
+            + " naming a text, a look of another kind, or one of no words",
+            [copy, texts, filesOwn, Object.assign({}, copy, { kind: "page" }),
+                Object.assign({}, copy, { text: undefined }), seen, null]
+                .map(one => LookWants.opensCopy(one)),
+            [true, true, false, false, false, false, false]);
+        expect("and its drawer says a copy of it, or only its start where its room cut it",
+            [copy, sent({ cut: true }), texts, filesOwn, seen]
+                .map(one => LookWants.opensSaid(one)),
+            ["opensCopy", "opensStart", "opensCopy", "", ""]);
+        const shippedOn = Beside.json(Qt.resolvedUrl("on.json")).things
+            .find(one => one.id === "on:waiting").said;
+        expect("what its drawer is told to say is a word For You ships, each its own",
+            [copy, sent({ cut: true })].map(one => shippedOn[LookWants.opensSaid(one)]),
+            ["a copy of its file, written here",
+                "the start of its file, cut short where it was sent"]);
+        expect("and one that couldn't be written is said as that, in words For You ships",
+            [shippedOn.copyUnwritten],
+            ["its file's copy couldn't be written here, so nothing opened"]);
+        // A look names its whole file where its words were cut or it has none, as a
+        // copy under a quest's folder the node's share brings home (LookCopies.js): four
+        // pictures a room made were carried home by hand (WCJQSG, 2026-12-11).
+        const quest = "QEST-20261109-XY9H5C";
+        const sum = "ab".repeat(32);
+        const copyNamed = { quest, path: "attachments/looks/0123456789ab-hull.md", sha256: sum };
+        const onQuest = look => {
+            const one = raised("2026-11-08T13:20:00.000Z");
+            one.presence.quest = quest;
+            one.presence.wants.ask = { look: look,
+                choices: [{ value: "seen", label: "Just See" }] };
+            return LookWants.look(one);
+        };
+        const long = onQuest(Object.assign({}, file, { cut: true, bytes: 90000, copy: copyNamed }));
+        expect("a cut file naming its copy in its session's quest's folder names its whole file",
+            [long.kind, long.cut, long.whole],
+            ["file", true, { quest, path: copyNamed.path, sum, picture: false }]);
+        const shot = { kind: "file", title: "Shot", target: "/home/room/shot.PNG", binary: true,
+            bytes: 4096, copy: { quest, path: "attachments/looks/0123456789ab-shot.PNG",
+                sha256: sum } };
+        const picture = onQuest(shot);
+        expect("a room's picture, which carries no words, is a look of its whole file alone, and "
+            + "each drawer says which opens",
+            [picture.kind, picture.text, picture.whole?.picture ?? null, picture.shows,
+                LookWants.opensCopy(picture), LookCopies.opensSaid(picture),
+                LookCopies.opensSaid(long), LookCopies.opensSaid(copy)],
+            ["file", "", true, true, true, "opensPicture", "opensWhole", ""]);
+        const resummed = look => onQuest(Object.assign({}, look,
+            { copy: Object.assign({}, look.copy, { sha256: "cd".repeat(32) }) }));
+        expect("its whole file's sum tells a look from another under its id that carries the "
+            + "same words, or none, so a long file revised past its start is another look",
+            [long.reads.endsWith(` whole:${sum}`), picture.reads,
+                LookWants.saysOf(long) === LookWants.saysOf(resummed(Object.assign({}, file,
+                    { cut: true, bytes: 90000, copy: copyNamed }))),
+                LookWants.saysOf(picture) === LookWants.saysOf(resummed(shot)),
+                LookWants.saysOf(long) === LookWants.saysOf(onQuest(Object.assign({}, file,
+                    { cut: true, bytes: 90000, copy: copyNamed })))],
+            [true, `whole:${sum}`, false, false, true]);
+        const leads = more => onQuest(Object.assign({}, shot, more));
+        expect("one of no words leads to its session where it isn't said to be no text, names "
+            + "no copy or one of another quest, or its copy is no picture by its name",
+            [leads({ binary: undefined }), leads({ copy: undefined }),
+                leads({ copy: Object.assign({}, shot.copy, { quest: "QEST-20261023-Y2YBTS" }) }),
+                leads({ copy: Object.assign({}, shot.copy, { path: "attachments/x.pdf" }) })]
+                .map(one => [one.kind, one.whole]),
+            [["terminal", null], ["terminal", null], ["terminal", null], ["terminal", null]]);
+        const wholeOf = more => LookCopies.whole(Object.assign({}, copyNamed, more), quest);
+        expect("a copy is held to its shape before any of it is joined to a path: its quest an "
+            + "id and its session's own, its sum SHA-256 in small hex, and its path steps "
+            + "down within the folder, none empty, up, in place, or of a character unseen",
+            [wholeOf({}) !== null, wholeOf({ path: `${"a/".repeat(999)}xy` }) !== null,
+                LookCopies.whole(Object.assign({}, copyNamed, { quest: "XY9H5C" }), "XY9H5C")
+                    !== null,
+                LookCopies.whole(Object.assign({}, copyNamed, { quest: "xy9h5c" }), "xy9h5c"),
+                LookCopies.whole(Object.assign({}, copyNamed, { quest: "XY9H5" }), "XY9H5"),
+                LookCopies.whole(Object.assign({}, copyNamed, { quest: "XY9H5C\n" }), "XY9H5C\n"),
+                wholeOf({ quest: "QEST-20261109-xy9h5c" }),
+                wholeOf({ quest: "../QEST-20261109-XY9H5C" }), wholeOf({ quest: 7 }),
+                wholeOf({ sha256: sum.toUpperCase() }), wholeOf({ sha256: sum.slice(1) }),
+                wholeOf({ sha256: undefined }), wholeOf({ path: "" }),
+                wholeOf({ path: "/etc/passwd" }), wholeOf({ path: "attachments/../../x" }),
+                wholeOf({ path: "attachments/./x" }), wholeOf({ path: "attachments//x" }),
+                wholeOf({ path: "attachments\\x" }), wholeOf({ path: "attachments/x\u202e.md" }),
+                wholeOf({ path: "attachments/x\n" }), wholeOf({ path: `${"a/".repeat(1000)}x` }),
+                wholeOf({ path: 7 }), LookCopies.whole(copyNamed, "QEST-20261023-Y2YBTS"),
+                LookCopies.whole(null, quest), LookCopies.whole(undefined, quest)],
+            [true, true, true].concat(Array(22).fill(null)));
+        const copiedAs = (one, reader) => LookCopies.wholeCopied(one,
+            LookWants.copied(one, reader).name, reader);
+        const stem = "quickshell-look-want-F8BA0979-approval-2026-11-08T13-20-00.000Z-whole";
+        expect("its whole file here is named beside its carried copy, a picture keeping its "
+            + "own ending in small letters and opened as the desktop opens one, and words "
+            + "read as its carried copy is",
+            [copiedAs(picture, "/bin/reader"), copiedAs(long, "/bin/reader"), copiedAs(long, ""),
+                LookCopies.wholeCopied({ whole: { path: "notes/run.sh", picture: false } },
+                    "quickshell-look-x.txt", "/bin/reader")],
+            [{ name: `${stem}.png`, by: ["xdg-open"] }, { name: `${stem}.md`, by: ["/bin/reader"] },
+                { name: `${stem}.txt`, by: ["xdg-open"] },
+                { name: "quickshell-look-x-whole.txt", by: ["xdg-open"] }]);
+        expect("how its copy ended says what opens: the whole, else the words its want "
+            + "carried, else nothing; and the journal is told why",
+            [[0, true], [0, false], [3, true], [6, false], [-1, true]]
+                .map(([code, worded]) => LookCopies.fellTo(code, worded))
+                .concat([3, 4, 5, 6, 7, 124, -1].map(code => LookCopies.whySaid(code))),
+            ["whole", "whole", "start", "none", "start",
+                "it isn't in the quest's folder here yet", "a part of its path is a link",
+                "it is past 5 MiB", "its bytes aren't the ones the look named",
+                "its copy couldn't be written", "its copy took too long and was ended",
+                "the copier ended -1"]);
+        expect("he's told a file isn't here yet only where none was found, and any other "
+            + "ending as one that couldn't be opened, for the start opened or for nothing",
+            [[3, "none"], [6, "none"], [124, "none"], [3, "start"], [4, "start"], [-1, "start"]]
+                .map(([code, fell]) => LookCopies.shortSaid(code, fell)),
+            ["wholeAway", "wholeUnopened", "wholeUnopened", "startAway", "startUnopened",
+                "startUnopened"]);
+        expect("a drawer shows how a look's words begin: six lines with something on them, 480 "
+            + "letters, no character unseen, and an ellipsis where more follows",
+            [LookCopies.firstLines(words), LookCopies.firstLines("a\nb\nc\nd\ne\nf\ng"),
+                LookCopies.firstLines("x".repeat(600)), LookCopies.firstLines("a\u202eb\u0007c\n"),
+                LookCopies.firstLines(""), LookCopies.firstLines(undefined),
+                LookCopies.firstLines("a\u2028b\u2029c")],
+            ["# Hull\nTwo texts for your yes.", "a\nb\nc\nd\ne\nf\u2026",
+                `${"x".repeat(480)}\u2026`, "abc", "", "", "abc"]);
+        expect("and what a drawer, the foot and a walk are told of a whole file are words For "
+            + "You ships",
+            [shippedOn.opensWhole, shippedOn.opensPicture, shippedOn.wholeAway,
+                shippedOn.wholeUnopened, shippedOn.startAway, shippedOn.startUnopened,
+                shippedOn.wholeOpening],
+            ["its whole file once its quest has brought it here, else its start",
+                "its picture, once its quest has brought it here",
+                "its file isn't on this machine yet; Open again goes to its session",
+                "its file couldn't be opened here; Open again goes to its session",
+                "only its start opened, since its whole file isn't on this machine yet",
+                "only its start opened, since its whole file couldn't be opened here",
+                "its whole file is being copied out here, and opens once that's done"]);
+        // A carried look points at nothing, so its words tell it from another raised under
+        // its id: a choice on a row held still went for words he never opened.
+        const revised = raised("2026-11-08T13:15:00.000Z");
+        revised.presence.wants.ask = { look: Object.assign({}, file,
+            { text: words.replace("Two", "Six") }), choices: posting.presence.wants.ask.choices };
+        const keptTexts = { [texts.id]: { sent: 1, taken: true, says: LookWants.saysOf(texts) } };
+        expect("a file's words tell it from another under its id, as long or with two letters"
+            + " changed about, traded one up and thirty-one down or in the other case, and no"
+            + " other look says more than it did",
+            [LookWants.look(revised).id === texts.id,
+                LookWants.saysOf(LookWants.look(revised)) === LookWants.saysOf(texts),
+                sent({ text: "ab" }).reads === sent({ text: "ba" }).reads,
+                sent({ text: "Aa" }).reads === sent({ text: "BB" }).reads,
+                sent({ text: "ab" }).reads === sent({ text: "AB" }).reads,
+                sent({ text: "ab" }).reads, JSON.parse(LookWants.saysOf(texts)).length,
+                JSON.parse(LookWants.saysOf(seen)).length],
+            [true, false, false, false, false, "2:187ef4436122d1cc2f40dc2b92f0eba0", 7, 6]);
+        expect("so an answer kept for the one is let go once the other is heard, and stands"
+            + " while the same words are",
+            [otherNow([revised], keptTexts, {}), otherNow([posting], keptTexts, {})],
+            [[texts.id], []]);
         // One that asks nothing back is a thing to read wherever it points: what nothing here
         // opens leads to its session, where it can be read, and opening it answers it as seen.
         const showing = (look, ask) => {
@@ -633,14 +863,62 @@ QtObject {
             [there.title, there.kind, there.target, there.cell, there.asks,
                 LookWants.openAnswers(there)],
             ["Hull", "terminal", "F8BA0979", "F8BA0979", false, "seen"]);
+        expect("where its want carries its words it is a look of a file, seen as its copy opens",
+            [shown(file).kind, shown(file).asks, LookWants.openAnswers(shown(file)),
+                LookWants.looks([showing(file)]).reading.map(one => one.kind)],
+            ["file", false, "seen", ["file"]]);
         expect("as is a page off the web, and one of no look, titled by its words",
             [shown({ kind: "page", title: "Hull", target: "http://e.com" }).kind,
                 LookWants.look(worded).title, LookWants.look(worded).kind],
             ["terminal", "Probe 7 Look", "terminal"]);
-        expect("never one taking his words, one with a choice of its own, or one untitled",
-            [shown(hull, { allowOther: true }), shown(hull, { choices: [{ value: "Post It" }] }),
+        expect("never one taking his words beside no choice of its own, or one untitled",
+            [shown(hull, { allowOther: true }),
                 shown({ kind: "file", title: " ", target: "/h" })],
-            [null, null, null]);
+            [null, null]);
+        // A room's ask is a look of its own window with choices: said as what its session
+        // asks, its row read the session's name and "needs your yes" (XL4N3E, 2026-12-10).
+        const offered = [{ value: "keep", label: "Keep It", description: "It stays." },
+            { value: "drop", label: "Drop It" }];
+        const itsOwn = { kind: "terminal", title: "Test Row", target: "01a2-its-session" };
+        const roomAsk = showing(itsOwn, { choices: offered });
+        roomAsk.presence.wants.asked = "It ran.\nIt needs a yes.\nOpen: 01a2-its-session";
+        // Known by the look it carries, whatever its words, and by nothing less.
+        roomAsk.presence.wants.said = "Pick one";
+        const led = LookWants.look(roomAsk) ?? { offers: [] };
+        expect("a room's look of its own window with choices leads to its session, saying its"
+            + " title, what happened, why, and each choice with what follows it",
+            [led.title, led.kind, led.target, led.cell, led.asks, led.happened, led.matters,
+                led.offers.map(one => `${one.label}: ${one.follows}`),
+                led.want === undefined ? "none" : LookWants.openAnswers(led)],
+            ["Test Row", "terminal", "F8BA0979", "F8BA0979", true, "It ran.", "It needs a yes.",
+                ["Keep It: It stays.", "Drop It: "], null]);
+        expect("so it waits among his looks, its session listed no second time as one asking",
+            [LookWants.looks([roomAsk]).waiting.map(one => one.title),
+                LookWants.asking([roomAsk]).length], [["Test Row"], 0]);
+        const pathed = raised("2026-11-08T13:20:00.000Z");
+        pathed.presence.wants.asked = worded.presence.wants.asked;
+        pathed.presence.wants.ask = { choices: offered };
+        const gated = asking("approval", "May I push?", "Push main?");
+        gated.presence.wants.ask = { choices: offered };
+        const lookless = asking("approval", "Look: at the plan", "Push main?");
+        lookless.presence.wants.ask = { look: { title: "Plan" }, choices: offered };
+        expect("as does a room's path with choices, a file of more words than are sent, and one"
+            + " offering that it was seen beside a choice, before it or after; never one"
+            + " worded as a look that carries none, a gate's approval with choices, one"
+            + " carrying a look of no kind or of no title, one that also takes his words, one"
+            + " whose choices say no value, nor one whose title is blank",
+            [shown(hull, { choices: offered }),
+                shown(Object.assign({}, file, { text: "x".repeat(32001) }), { choices: offered }),
+                shown(itsOwn, { choices: [just, offered[0]] }),
+                shown(itsOwn, { choices: [offered[0], just] }),
+                LookWants.look(pathed), LookWants.look(gated), LookWants.look(lookless),
+                shown({ kind: "terminal" }, { choices: offered }),
+                shown(itsOwn, { choices: offered, allowOther: true }),
+                shown(itsOwn, { choices: [{ label: "Keep It" }] }),
+                shown({ kind: "terminal", title: " " }, { choices: offered })]
+                .map(one => one?.kind ?? null),
+            ["terminal", "terminal", "terminal", "terminal", null, null, null, null, null, null,
+                null]);
         expect("so its session is none that asks, and it is listed to read",
             [LookWants.asking([showing(hull)]).length,
                 LookWants.looks([showing(hull)]).reading.map(one => one.kind)],

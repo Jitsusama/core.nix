@@ -10,6 +10,36 @@
 // What a session's key begins with, before its id.
 const SESSION_KEY = /^session:/;
 
+// The shape of a mesh address, as the agents daemon holds one (its
+// session.rs) and TalkOver.js one it's handed: a session writes its own
+// presence, and what it goes by is shown, matched and steered by here,
+// so one with a line break in it, or whose capitals read as another's,
+// is no address at all.
+const ADDRESS = /^[A-Za-z0-9]{1,12}$/u;
+
+// Whether `address` has an address's shape.
+function shaped(address) {
+    return typeof address === "string" && ADDRESS.test(address);
+}
+
+// A session's presence as the shell reads it: going by only those of its
+// addresses that have an address's shape, and by none where its first,
+// its own, hasn't, so one whose own is refused is passed over as one
+// naming none is, never read as a name it only lists after. Itself where
+// every one fits, so what's kept of it stays the same thing. Its list is
+// one only where it's an array, as the daemon takes it: the node's
+// records are parsed from its JSON (Daemon.qml), so a real list is one,
+// and anything else a session wrote in its place, an object with a
+// length of its own choosing among them, is walked by nobody.
+function going(presence) {
+    const named = Array.isArray(presence.addresses) ? presence.addresses : [];
+    const fitting = named.filter(shaped);
+    if (named.length > 0 && fitting.length === named.length) {
+        return presence;
+    }
+    return Object.assign({}, presence, { addresses: shaped(named[0]) ? fitting : [] });
+}
+
 // Where one of the node's records goes, as `sorted` says, and what it is
 // there: `{ into, entry }`, `into` one of live, resting or ending, or
 // null for one passed over. The node says how each stands (its
@@ -18,8 +48,8 @@ const SESSION_KEY = /^session:/;
 // and nothing for one passed over.
 function placed(key, session) {
     const id = String(session.id ?? key.replace(SESSION_KEY, ""));
-    const { presence } = session;
-    if (!presence || (presence.addresses ?? []).length === 0) {
+    const presence = session.presence ? going(session.presence) : null;
+    if (presence === null || presence.addresses.length === 0) {
         return { into: null, entry: null };
     }
     const changed = Date.parse(session.at ?? "") || 0;
