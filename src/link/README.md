@@ -29,7 +29,7 @@ largest pieces.
 | `presence/told/` | What is told of this machine's sessions | `interest.rs`, `paced.rs`, `patch.rs`, `stubs.rs`, `started.rs`, `returns.rs`, `held_once.rs`, `left_out.rs`, `built.rs` | `send_presence`, `fewer`, `retell` |
 | `messages/heard/` | The messages the other end sends | `waiting.rs`, `last_words.rs`, `filed.rs`, `late.rs`, `set_aside.rs` | `hear_message`, `message_refused`, `take_waiting`, `tell_refused` |
 | `messages/sent/` | The messages sent and those held back | `usable.rs`, `ahead.rs`, `fared.rs` | `send_messages`, `HeldBack`, `take_have`, `read_its_own_back` |
-| `asks/` | What one machine's node asks of another's over a link, both halves, a folder for each thing asked: starts, runs, carries, lends, builds, quests, senses and talks | `starts.rs`, `carried.rs`, `node_away.rs`, `steers.rs`, `runs.rs`, `entries.rs`, `hands.rs`, `secret.rs`, `stands.rs`, `unbegun.rs`, `weigh.rs`, `stops.rs`, `starts_of.rs`, `brake.rs`, `beside.rs`, `stood.rs`, `too_old.rs`, `hyphae.rs`, `stand_in.rs` | `ask`, `Handing`, `answer_arrival`, `Runs`, `take_build`, `senses_here`, `follow_again` |
+| `asks/` | What one machine's node asks of another's over a link, both halves, a file or a folder for each thing asked: starts, runs, carries, lends, builds, quests, senses and talks | `starts.rs`, `carried.rs`, `node_away.rs`, `steers.rs`, `runs.rs`, `entries.rs`, `hands.rs`, `secret.rs`, `stands.rs`, `unbegun.rs`, `weigh.rs`, `stops.rs`, `starts_of.rs`, `brake.rs`, `beside.rs`, `stood.rs`, `too_old.rs`, `hyphae.rs`, `stand_in.rs` | `ask`, `Handing`, `answer_arrival`, `Runs`, `take_build`, `senses_here`, `follow_again` |
 | `sending/` | What waits to be written and the pace it goes at, a share's files among it | `outbox.rs`, `share_pace.rs` | `share`, `exchange_with`, `hand_over` |
 | `tests/` | The cases of `mod.rs`, until each moves beside what it holds | none | its `mod tests` |
 
@@ -51,6 +51,10 @@ note names it. What else a move must see to:
 
 - A file that holds a case moves once the proof for moved cases is
   main, so code moves first and the files above follow.
+- A case of `mod.rs` reaches a moved item through its `use super::*`
+  only while `mod.rs` itself still names the item: the head greps
+  the cases for each name it moves, and gives their own `use` block
+  what they alone name.
 - A doc's link that named a module of `mod.rs` no longer resolves
   from the new file, and nothing the gate runs says so: the head gives
   the link its full path at the doc's end, in a commit of its own.

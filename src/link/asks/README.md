@@ -1,0 +1,16 @@
+# What One Node Asks of Another's
+
+What one machine's node asks of another's over a link, a file or a
+folder for each thing asked.
+
+- `senses.rs`: what a room asks to be told of an outside source its
+  maker's machine reads, as the machine that reads it answers. The
+  ask as it crosses, its bounds, what a link holds of the asks,
+  whether the fences a room says are handed to the node, and the
+  end's answer to one. The room's own half has not moved in: in the
+  folder above, `starts.rs` sends the ask and waits on its answer,
+  and the end's file frames it and holds the asks made of an end too
+  old to answer, which the link keeps here beside those it answers.
+
+Starts, runs, carries, lends, builds, quests and talks move in by the
+map in the folder above.
