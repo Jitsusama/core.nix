@@ -7,6 +7,7 @@
 // `a-look-leads-to-its-cell` check runs it in Qt's own engine (tests/look-cells.qml).
 .pragma library
 .import "ForYou.js" as ForYou
+.import "LookCopies.js" as LookCopies
 .import "LookForm.js" as LookForm
 .import "Looks.js" as Looks
 .import "Raised.js" as Raised
@@ -126,11 +127,11 @@ function copied(one, reader) {
 
 // The look the want carries: its own `ask.look`, else from its words, "Look: <title>" and a
 // last line "Open: <target>"; null where it says neither.
-function pointedBy(wants) {
+function pointedBy(wants, quest) {
     const given = wants.ask?.look;
     if (given !== undefined && given !== null) {
         if (given.kind === "file") {
-            return carried(given);
+            return carried(given) ?? LookCopies.wordless(given, quest);
         }
         // A path, diff or terminal a room points at is the room's, so a want naming one
         // points at nothing here (leadsThere), and its words aren't read for another.
@@ -205,7 +206,8 @@ function look(session) {
     if (wants?.kind !== "approval" || address === "") {
         return null;
     }
-    const pointed = pointedBy(wants) ?? leadsThere(wants, address);
+    const quest = String(session.presence.questInfo?.id ?? session.presence.quest ?? "");
+    const pointed = pointedBy(wants, quest) ?? leadsThere(wants, address);
     const asks = keyOf(wants);
     if (pointed === null || asks === "") {
         return null;
@@ -214,7 +216,6 @@ function look(session) {
     // askedOf writes them.
     const lines = String(wants.asked ?? "").split("\n").map(line => line.trim());
     const told = lines.filter(line => line !== "" && !line.startsWith(OPENS));
-    const { presence } = session;
     const raised = Raised.count(wants.ask?.raised);
     const one = Object.assign(pointed, {
         v: 1,
@@ -227,11 +228,12 @@ function look(session) {
         resolved: null,
         offers: offersOf(wants),
         cell: address,
-        quest: String(presence.questInfo?.id ?? presence.quest ?? ""),
+        quest,
         file: "",
+        whole: pointed.kind === "file" ? LookCopies.whole(wants.ask?.look?.copy, quest) : null,
         want: Object.assign({ address, asks }, raised === null ? {} : { raised })
     });
-    one.words = LookForm.wordsOf(one);
+    one.words = LookForm.wordsOf(LookCopies.summed(one));
     // One that only shows him something asks nothing back, as one offering nothing does; one
     // that also takes his words asks, as the daemon says its session does.
     one.shows = Shows.only(wants);

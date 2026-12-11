@@ -19,7 +19,9 @@ use crate::resume;
 /// after a minute, or after longer where only machines out of reach
 /// are left ([`wait`]). A record that can't be written after is one more
 /// step this machine couldn't take, said last: nothing keeps what was
-/// undone then, so the next undo starts from the record as it was.
+/// undone then, so the next undo starts from the record as it was,
+/// and no sooner than the try that record notes, which the step says
+/// where it is more than a minute off ([`UNTIL_NOTED`]).
 pub(super) fn undo(
     plan: &Plan,
     state: &Path,
@@ -28,9 +30,11 @@ pub(super) fn undo(
     at: u64,
     runs: &mut dyn Runs,
 ) -> Vec<Took> {
+    let beside = noted_far_off(paused, at);
     let mut took = steps(plan, state, paused, host, at, runs);
     if let Err(why) = write_paused(state, &id_of(paused), paused) {
-        took[0].failed.push(mark_unwritten(&why.to_string()));
+        let what = if beside { UNWRITTEN_BESIDE } else { UNWRITTEN };
+        took[0].failed.push(couldnt(what, &why.to_string()));
     }
     took
 }
@@ -79,12 +83,10 @@ impl Unmarked {
         let id = id_of(paused);
         let read = paused.clone();
         if let Some(left) = self.0.get(&id).filter(|left| left.read == read) {
-            // What that undo would have written says when it is tried
-            // again, where it left anything; the writing alone, a
-            // minute on.
-            let due = left.unwritten["retry_at"].as_u64();
-            let due = due.unwrap_or_else(|| left.tried.saturating_add(RETRY_MS));
-            if left.tried <= at && at < due {
+            // The writing is a step left here, so it and all else that
+            // undo left are tried a minute on, whatever wait its record
+            // would have said for machines out of reach.
+            if left.tried <= at && at < left.tried.saturating_add(RETRY_MS) {
                 return None;
             }
             paused.clone_from(&left.unwritten);
@@ -96,9 +98,13 @@ impl Unmarked {
         };
         if let Err(why) = write_paused(state, &id, paused) {
             took[0].failed.push(mark_unwritten(&why.to_string()));
+            // As after any step left here, the wait for machines out
+            // of reach starts at the minute over once it is written.
+            let mut unwritten = paused.clone();
+            unwritten["retry_wait"] = Value::Null;
             let left = Left {
                 read,
-                unwritten: paused.clone(),
+                unwritten,
                 tried: at,
             };
             self.0.insert(id, left);
@@ -115,28 +121,69 @@ impl Unmarked {
     }
 }
 
+/// Strikes out of `paused` the wait an undo noted, and the try it
+/// noted where that is more than a minute past `at`, its stop found
+/// standing again, as a resume a power loss took back leaves it: the
+/// undo of the resume to come waits from the minute, and is tried at
+/// the first look where the try noted may be an hour off. A try
+/// within the minute is left, so a record that reads whole and torn
+/// by turns is still undone a minute apart at most. A look calls
+/// this before it holds anything again, so what is written is the
+/// record as read but for the strike, and whatever the look writes
+/// after carries it. Where it can't be written `paused` is struck
+/// all the same, so a write the look makes after, as of work it
+/// freezes, doesn't put the try back beside it; where the look
+/// writes nothing, the next that finds the stop standing strikes
+/// again. Nothing is written where there is nothing to strike.
+pub(super) fn rested(state: &Path, paused: &mut Value, at: u64) {
+    let off = noted_far_off(paused, at);
+    if !off && paused["retry_wait"].is_null() {
+        return;
+    }
+    if off {
+        paused["retry_at"] = Value::Null;
+    }
+    paused["retry_wait"] = Value::Null;
+    // Untold where it fails: the strike is kept here for what the
+    // look writes after, and is made again at the next look.
+    let _ = write_paused(state, &id_of(paused), paused);
+}
+
+/// Whether the try `paused` notes is more than a minute past `at`:
+/// one a look waits out where a resume typed would have tried, and
+/// so the one a stop standing again has struck.
+fn noted_far_off(paused: &Value, at: u64) -> bool {
+    let noted = paused["retry_at"].as_u64();
+    noted.is_some_and(|due| due > at.saturating_add(RETRY_MS))
+}
+
 /// The longest what an undo left waits to be tried again, in
 /// milliseconds: an hour.
 const RETRY_MOST_MS: u64 = 60 * RETRY_MS;
 
-/// How long after `now` what an undo left of `paused` is tried again,
-/// in milliseconds: a minute, or, where `far` says all it left is
-/// machines no link reached, twice what the try before waited, an
-/// hour at most. Asking such a machine again mends nothing until it is
-/// back in reach, and mycelium says a room gone for good is nowhere
-/// just as it says a laptop asleep is, so none is given up on and each
-/// would cost an ask a minute for ever. The wait grows only at a try
-/// that came once the one before it had run out: a resume typed
-/// sooner tries at once and leaves the wait as long as it was. A
-/// machine back in reach is so asked within the hour, and at once by
-/// a resume typed; anything else left brings the wait back to the
-/// minute.
-fn wait(paused: &Value, far: bool, now: u64) -> u64 {
+/// How long what the undo tried at `tried` left of `paused` waits to
+/// be tried again, in milliseconds: a minute, or, where `far` says
+/// all it left is machines no link reached, twice what the try before
+/// waited, an hour at most. Asking such a machine again mends nothing
+/// until it is back in reach, and mycelium says a room gone for good
+/// is nowhere just as it says a laptop asleep is, so none is given up
+/// on and each would cost an ask a minute for ever. The wait grows
+/// only at a try that began once the one before it had run out: a
+/// resume typed sooner tries at once and leaves the wait as long as
+/// it was, however long its asks then take. A machine back in reach
+/// is so asked within the hour, and at once by a resume typed;
+/// anything else left brings the wait back to the minute. The wait
+/// noted is read as it is kept, between a minute and an hour whatever
+/// it says, so one written by another hand or another build is never
+/// a try at every look. A daemon from before the wait leaves the one
+/// noted as it is while it tries each minute, so one rolled back and
+/// forward again takes up the wait it left, an hour at most.
+fn wait(paused: &Value, far: bool, tried: u64) -> u64 {
     let before = paused["retry_wait"].as_u64().filter(|_| far);
     let Some(before) = before else {
         return RETRY_MS;
     };
-    let served = paused["retry_at"].as_u64().is_some_and(|due| due <= now);
+    let served = paused["retry_at"].as_u64().is_some_and(|due| due <= tried);
     let grown = if served {
         before.saturating_mul(2)
     } else {
@@ -152,7 +199,7 @@ pub(super) const UNTIL_REACHED: &str = ", tried again each minute, or, once only
 
 /// What [`UNTIL_REACHED`] is said as after another machine's part of
 /// the same line said it whole.
-const AS_REACHED: &str = ", tried again as that one is";
+const AS_REACHED: &str = ", tried again as a machine out of reach is";
 
 /// The id of the stop `paused` records.
 fn id_of(paused: &Value) -> String {
@@ -223,9 +270,28 @@ fn own(read: &io::Result<String>, id: &str) -> Option<Value> {
 /// What an undo couldn't do where all it couldn't was keep its record.
 const UNWRITTEN: &str = "write down what was undone";
 
+/// As [`UNWRITTEN`], which it opens with, of a resume typed whose
+/// record, left as it was, notes a try more than a minute off.
+const UNWRITTEN_BESIDE: &str = "write down what was undone, beside a try its record notes";
+
+/// What all a resume typed left waits on where its record couldn't
+/// be written and notes such a try: the daemon minds nothing of an
+/// undo that wasn't its own, and its looks wait out the try the
+/// record names, however far off: a wait is an hour at most, but
+/// nothing bounds a try another hand or a clock since stepped back
+/// left noted, so the words name no bound.
+pub(super) const UNTIL_NOTED: &str = ", and no look tries again until the try its record notes";
+
 /// That a record of what was undone couldn't be written, and `why`.
 fn mark_unwritten(why: &str) -> String {
     couldnt(UNWRITTEN, why)
+}
+
+/// Whether `step` says a typed resume's record couldn't be written
+/// beside a try it notes ([`UNWRITTEN_BESIDE`]).
+pub(super) fn waits_noted(step: &str) -> bool {
+    step.strip_prefix("couldn't ")
+        .is_some_and(|what| what.starts_with(UNWRITTEN_BESIDE))
 }
 
 /// Whether `step`, one an undo is told it couldn't take, is only that
@@ -323,11 +389,21 @@ const UNTIL_NAMED: &str = until_named!(", and no try finds one");
 /// cause, which a try each minute may yet mend.
 const BESIDE_NAMED: &str = until_named!(", tried again each minute, and no try finds a mycelium");
 
-/// What [`UNTIL_NAMED`] and [`BESIDE_NAMED`] are said as after another
-/// machine's part of the same line said one of them whole.
+/// As [`BESIDE_NAMED`], under a stop whose record notes a try more
+/// than a minute off: it opens as [`UNTIL_NOTED`] does, since no look
+/// tries the step beside before that try, each minute or otherwise.
+const NOTED_NAMED: &str = until_named!(
+    ", and no look tries again until the try its record notes, nor does a try find a mycelium"
+);
+
+/// What [`UNTIL_NAMED`], [`BESIDE_NAMED`] and [`NOTED_NAMED`] are said
+/// as after another machine's part of the same line said one of them
+/// whole.
 const UNTIL_SUCH: &str = ", and no try finds one until such a plan is read";
 const BESIDE_SUCH: &str =
     ", tried again each minute, and no try finds a mycelium until such a plan is read";
+const NOTED_SUCH: &str = ", and no look tries again until the try its record notes, nor does a \
+                          try find a mycelium until such a plan is read";
 
 /// `wait`, one [`waits`] answered, as a line that has said the plan a
 /// try must read says it again: the want of a mycelium is one cause
@@ -338,8 +414,24 @@ pub(super) fn said_again(wait: &'static str) -> &'static str {
     match wait {
         UNTIL_NAMED => UNTIL_SUCH,
         BESIDE_NAMED => BESIDE_SUCH,
+        NOTED_NAMED => NOTED_SUCH,
         UNTIL_REACHED => AS_REACHED,
         wait => wait,
+    }
+}
+
+/// `wait`, one [`waits`] answered of a machine's steps, as it is said
+/// under a stop whose record notes a try more than a minute off, and
+/// none where that try is all there is to say of them
+/// ([`UNTIL_NOTED`]). No look tries a step of such a stop before the
+/// try, a machine out of reach or a step beside one left for want of
+/// a mycelium included, so neither is said tried each minute; a wait
+/// that names no minute is said as it is.
+pub(super) fn beside_noted(wait: &'static str) -> Option<&'static str> {
+    match wait {
+        UNTIL_REACHED => None,
+        BESIDE_NAMED => Some(NOTED_NAMED),
+        wait => Some(wait),
     }
 }
 
@@ -368,7 +460,9 @@ pub(super) fn waits(failed: &[String], held: bool) -> Option<&'static str> {
         return Some(HELD_BACK);
     }
     match failed.iter().filter(|step| unnamed(step)).count() {
-        0 if failed.iter().all(|step| beyond::out_of_reach(step)) => Some(UNTIL_REACHED),
+        0 if !failed.is_empty() && failed.iter().all(|step| beyond::out_of_reach(step)) => {
+            Some(UNTIL_REACHED)
+        }
         0 => None,
         all if all == failed.len() => Some(UNTIL_NAMED),
         _ => Some(BESIDE_NAMED),
@@ -549,7 +643,7 @@ fn steps(
         // it is a turn or more past its stop's sending on each. Longer
         // than a minute where only machines out of reach are left.
         let now = reach::now_from(runs, at);
-        let wait = wait(paused, far, now);
+        let wait = wait(paused, far, at);
         paused["retry_wait"] = if far { json!(wait) } else { Value::Null };
         paused["retry_at"] = json!(now.saturating_add(wait));
     }
@@ -557,129 +651,4 @@ fn steps(
 }
 
 #[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use serde_json::json;
-
-    use super::{Plan, RETRY_MS, Reached, Took, UNTIL_REACHED, Unmarked, beyond, waits};
-    use crate::pause::{Runs, System};
-
-    /// A mycelium that reaches no machine, and how often it was asked.
-    struct Nowhere(usize);
-
-    impl Runs for Nowhere {
-        fn run(&mut self, _: &std::path::Path, _: &[String]) -> Result<String, String> {
-            self.0 += 1;
-            Err("mycelium: unreached: no link reaches room now (exit status: 69)".to_owned())
-        }
-    }
-
-    #[test]
-    fn a_machines_steps_wait_as_out_of_reach_only_where_each_of_them_is() {
-        let far = "couldn't reach it to resume there: no link".to_owned();
-        let near = "couldn't resume there: refused".to_owned();
-        assert_eq!(
-            (
-                waits(std::slice::from_ref(&far), false),
-                waits(&[far, near], false)
-            ),
-            (Some(UNTIL_REACHED), None),
-            "a machine with a step that answered beside one out of reach is tried \
-             each minute, as any step is"
-        );
-    }
-
-    #[test]
-    fn an_undo_whose_record_cant_be_written_waits_as_long_as_it_would_have_written() {
-        let state =
-            std::env::temp_dir().join(format!("pineapple-undoing-far-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&state);
-        std::fs::create_dir_all(state.join("stops")).expect("a folder for the stop");
-        let resumed = json!({"id": "stop-all-1", "resumed": {"at": 5, "by": "joel"}});
-        std::fs::write(state.join("stops/stop-all-1.json"), resumed.to_string())
-            .expect("the stop, resumed");
-        // A file where the pause's folder would be takes no record.
-        std::fs::write(state.join("paused"), "").expect("a file in the folder's place");
-        let plan = Plan {
-            mycelium: Some("/mycelium".into()),
-            ..Plan::default()
-        };
-        let record = json!({"id": "stop-all-1", "undone": null, "sent": 1, "machines": [
-            {"machine": "room", "realm": null, "asked": true},
-        ]});
-        let mut runs = Nowhere(0);
-        let mut minded = Unmarked::default();
-
-        let tries: Vec<(bool, usize)> = [0, 1, 2, 3]
-            .into_iter()
-            .flat_map(|minutes| [minutes * RETRY_MS + 5, minutes * RETRY_MS + 6])
-            .skip(1)
-            .map(|at| {
-                let mut paused = record.clone();
-                let tried = minded.undo(&plan, &state, &mut paused, "here", at, &mut runs);
-                (tried.is_some(), runs.0)
-            })
-            .collect();
-
-        assert_eq!(
-            tries,
-            [
-                (true, 1),
-                (false, 1),
-                (true, 2),
-                (false, 2),
-                (false, 2),
-                (false, 2),
-                (true, 3)
-            ],
-            "an undo that left only a room out of reach, and couldn't be written, is \
-             tried again when its record would have said: a minute on, and then two \
-             minutes after that, with no try between"
-        );
-        let _ = std::fs::remove_dir_all(&state);
-    }
-
-    #[test]
-    fn a_taking_names_its_stop_where_nothing_is_asked_of_any_machine() {
-        let state = std::env::temp_dir().join(format!("pineapple-undoing-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&state);
-        // Neither path runs a program, so nothing is given long to.
-        let mut runs = System {
-            limit: Duration::ZERO,
-        };
-        let plan = Plan::default();
-        let mut paused = json!({"id": "stop-all-1", "undone": 5});
-        let marking = Unmarked::default().undo(&plan, &state, &mut paused, "here", 6, &mut runs);
-        let marked: Vec<(&str, &str)> = marking
-            .iter()
-            .flatten()
-            .map(|one| (one.machine.as_str(), one.stop.as_str()))
-            .collect();
-        let at = Reached {
-            machine: "mac".to_owned(),
-            realm: Some("work".to_owned()),
-            asked: true,
-        };
-        let said = json!({"id": "stop-all-2"});
-        let unreached = beyond::elsewhere(&plan, &mut runs, &at, &said, "stop", 1, 1);
-        assert_eq!(
-            (marked, unreached),
-            (
-                vec![("here", "stop-all-1")],
-                Took {
-                    machine: "mac".to_owned(),
-                    failed: vec!["this machine names no mycelium to reach it".to_owned()],
-                    recorded: false,
-                    reached: false,
-                    realm: Some("work".to_owned()),
-                    stop: "stop-all-2".to_owned(),
-                }
-            ),
-            "an undo with only its writing left, and a machine a plan with no mycelium \
-             can't reach, are each taken for the stop they were of, by its id, as every \
-             other taking is"
-        );
-        let _ = std::fs::remove_dir_all(&state);
-    }
-}
+mod tests;

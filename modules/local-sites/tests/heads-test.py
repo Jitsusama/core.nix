@@ -337,12 +337,7 @@ def test_a_banner_marked_inside_the_head_is_a_second() -> None:
 
 def test_a_header_inside_the_head_is_a_second_banner() -> None:
     """A header in a header is in no section, so it's heard as a banner too."""
-    faults = heads.head_faults(
-        changed(
-            "<!-- the three-way switch, centred under the key line -->",
-            '<header class="switch"></header>',
-        )
-    )
+    faults = heads.head_faults(changed("?</button>", '?<header class="switch"></header></button>'))
     assert faults == [
         (
             'it draws a <header class="switch"> inside its head as well:'
@@ -642,7 +637,7 @@ def test_a_head_inside_a_section_is_named(section: str) -> None:
         ('<p class="eyebrow">', '<p class="eyebrow">'),
         ('<p class="lede">', '<p class="lede">'),
         ('<p class="standing">', '<p class="standing">'),
-        ('<div class="quiet">', '<div class="quiet">'),
+        ('command="show-modal">', '<button class="help">'),
     ],
 )
 def test_a_hidden_part_is_named(old: str, name: str) -> None:
@@ -673,7 +668,7 @@ def test_a_heading_in_the_head_before_its_title_is_named() -> None:
         ('<p class="eyebrow">', '<p class="eyebrow">'),
         ("<h1>", "<h1>"),
         ('<p class="lede">', '<p class="lede">'),
-        ('<div class="quiet">', '<div class="quiet">'),
+        ('command="show-modal">', '<button class="help">'),
     ],
 )
 def test_a_part_screen_readers_never_hear_is_named(old: str, name: str) -> None:
@@ -723,14 +718,14 @@ def test_parts_out_of_order_are_named() -> None:
     )
     faults = heads.head_faults(moved)
     assert len(faults) == 1, faults
-    assert faults[0].startswith('its head holds <p class="lede">, <p class="eyebrow">'), faults
+    assert faults[0].startswith('its head holds <p class="lede">, <button class="help">'), faults
 
 
 def test_a_part_drawn_apart_is_named() -> None:
     """A site's own row inside the head is a part the family doesn't have."""
     faults = heads.head_faults(changed("</header>", "<p>Mine too</p></header>"))
     assert len(faults) == 1, faults
-    assert ', <div class="quiet">, <p>: hold ' in faults[0], faults
+    assert ', <p class="standing">, <p>: hold ' in faults[0], faults
 
 
 def test_an_eyebrow_of_three_phrases_is_named() -> None:
@@ -933,26 +928,45 @@ def test_markup_is_nested_as_a_browser_nests_it(markup: str, tag: str, parent: s
     assert element.parent.tag == parent, f"<{tag}> sits under <{element.parent.tag}>"
 
 
-# What the gate says of a quiet row its key line doesn't open.
-NO_KEYS = 'its quiet row doesn\'t open with a <p class="keys">: put the key line first in it'
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("?</button>", "Keys</button>"),
+        ("?</button>", "? <kbd>j</kbd> <kbd>k</kbd></button>"),
+        ('aria-label="? Keys and look"', 'aria-label="Keys and look"'),
+        ('aria-label="? Keys and look"', ""),
+        ('commandfor="keys" ', ""),
+        ('commandfor="keys"', 'commandfor=" "'),
+        (' command="show-modal"', ""),
+        ('command="show-modal"', 'command="toggle-popover"'),
+    ],
+)
+def test_a_question_mark_that_is_not_the_kits_is_named(old: str, new: str) -> None:
+    """The "?" shows its mark alone, is named from it, and opens the list of keys itself."""
+    assert heads.head_faults(changed(old, new)) == [heads.CONTROL]
 
 
-def test_a_quiet_row_with_no_key_line_is_named() -> None:
-    """The key line opens the quiet row, with the switch under it."""
-    head = re.sub(r'<p class="keys">.*?</p>', "", written(), count=1, flags=re.DOTALL)
-    assert heads.head_faults(head) == [NO_KEYS]
+@pytest.mark.parametrize(
+    "row",
+    [
+        '<p class="keys"><kbd>j</kbd> and <kbd>k</kbd> step from site to site</p>',
+        '<div class="switch" role="radiogroup" aria-label="Theme"></div>',
+        '<div class="quiet"><p class="keys"><kbd>?</kbd> lists every key</p></div>',
+    ],
+)
+def test_a_line_of_keys_or_a_switch_in_the_head_is_named(row: str) -> None:
+    """The head shows of its keys the "?" alone: the keys and the switch are in the list."""
+    faults = heads.head_faults(changed("</header>", f"{row}</header>"))
+    assert len(faults) == 1, faults
+    assert ': hold <button class="help">, <p class="eyebrow">, <h1>, ' in faults[0], faults
 
 
-def test_a_hidden_key_line_is_no_key_line() -> None:
-    """A key line marked hidden doesn't open the quiet row it isn't drawn in."""
-    head = changed('<p class="keys">', '<p class="keys" hidden>')
-    assert heads.head_faults(head) == [NO_KEYS]
-
-
-def test_a_key_line_under_the_switch_is_named() -> None:
-    """A switch drawn above the key line turns the quiet row over."""
-    head = changed('<div class="quiet">', '<div class="quiet"><div class="switch"></div>')
-    assert heads.head_faults(head) == [NO_KEYS]
+def test_a_head_with_no_question_mark_is_named() -> None:
+    """A head with nothing to open the list of keys leaves a finger no way to the switch."""
+    head = re.sub(r"<button.*?</button>", "", written(), count=1, flags=re.DOTALL)
+    faults = heads.head_faults(head)
+    assert len(faults) == 1, faults
+    assert faults[0].startswith('its head holds <p class="eyebrow">, <h1>, '), faults
 
 
 @pytest.fixture

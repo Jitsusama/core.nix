@@ -30,11 +30,17 @@
   Sessions worked out and then set each a part of their own under it; and a want's bell is
   held, the journal saying so, while the node says his desktop marks him away, and rung as
   ever before that and once it marks him here, told as a change, that watch asking only
-  for a mark's moves; and marked here, a call a session holds until he's back rings as
+  for a mark's moves; and it is held too, the journal saying which, while the shell itself
+  says him away, his mark saying here or nothing; and marked here, a call a session holds until he's back rings as
   any want does; and a want first heard while he looks at its session, in its own window or
   in a portal showing its cell, rings nothing, and rings where that portal shows another
   cell, where the line naming its cell is no running portal's, in a terminal that holds no
-  portal and with no window holding the keys; and the window with the keys shows a session
+  portal and with no window holding the keys; and an answer he didn't wait for, a want its
+  harness marks so, makes its own softer sound in the bell's place, held as the bell is while
+  he's marked away, silent while notices are held and said apart in the journal, a want
+  marked anything else, an ask for his yes marked so, or a mark its presence says of another
+  moment than the want that rang, ringing as an ask does; and the window with the keys shows
+  a session
   where it is that session's own,
   or a portal's whose file says it shows that session's cell now, the file found by the
   address the launcher opened the portal on or by the pid of a kitty of his own, its line

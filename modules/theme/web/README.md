@@ -34,13 +34,21 @@ What the theme module gives a website, on every machine:
   a deploy and after it, names each look the deploy lost; `pixels.js`
   names a page wider than its window and a shift as it arrives; `floor.js`,
   beside it, text under its floor; `orphans.js` a block ending on a word
-  alone; `words.js` faint text; and `names.js` a control named apart from
-  what it shows.
+  alone; `words.js` faint text; `names.js` a control named apart from
+  what it shows and a drawing's numbers that lead nowhere; `help.js` a
+  page whose keys take room, beyond one quiet "?" that opens its
+  Keys list; and `first.js` a first screen that doesn't reach what
+  explains the page, or spends room on a reader's way around it.
 - `gate-test.py` holds `gate.js`'s masthead to the mark drawn in the head
   or just before it, as `gate-probe-finds-the-sites-mark` runs it, and
   `gate-escape-test.py` holds it to focus coming back after Escape, on a
   page that draws itself again too, as `gate-probe-finds-focus-come-back`
   does.
+- `help-test.py` holds `help.js` to a page's keys taking no room, and
+  `gate.js` to asking no page for a key line, as
+  `help-probe-keeps-the-keys-off-the-page` runs it.
+- `first-test.py` holds `first.js` to a first screen at a desk's window and
+  a phone's, as `first-probe-measures-the-first-screen` runs it.
 - `layout-test.py` holds `layout.js`'s squeeze to cells whose words wrap,
   as `layout-probe-names-a-squeeze-that-wraps` runs it.
 - `homes-test.py` holds `homes.js` to its cases in headless Chromium, as the

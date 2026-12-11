@@ -226,6 +226,8 @@ ShellRoot {
                 homed();
             else if (stage === "tardy")
                 tardy();
+            else if (stage === "pressed")
+                pressed();
             else if (stage === "renamed")
                 renamed();
         } catch (error) {
@@ -1289,8 +1291,40 @@ ShellRoot {
                 && spawned.length === 1 && spawned[0].endsWith(joins(root.classed, "h-7")),
                 `${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
             Expect.expect("and it counts as told nothing, being told nothing",
-                !Sessions.carryingOn.told.some(told => told.id === "s-held"),
-                JSON.stringify(Sessions.carryingOn.told));
+                !Sessions.carryingOn.told.some(told => told.id === "s-held")
+                && Sessions.carryingOn.pending.length === 0,
+                JSON.stringify(Sessions.carryingOn));
+            return true;
+        }
+    }, {
+        // Held already, at his press, which tells every one it reaches: it
+        // is begun by nobody still, and waits to be told to carry on once
+        // it runs here, where it was told nothing (KP0L6A, 2026-12-11).
+        asks() {
+            root.listings = [holdOf("h-8", "s-pressed")];
+            Sessions.carryingOn.told.push({ id: "s-pressed", at: Date.now() / 1000 });
+            root.classed = Sessions.reopened({ id: "s-pressed" }, "/tmp", Sessions.carryOn,
+                null);
+        },
+        holds(spawned) {
+            // Asked to wait a second time, and one told already asked to
+            // wait: neither is queued, since none is told twice and an
+            // entry that can't come due would wait for ever.
+            Sessions.carryOnLater({ id: "s-pressed" }, null);
+            Sessions.carryingOn.told.push({ id: "s-told", at: Date.now() / 1000 });
+            Sessions.carryOnLater({ id: "s-told" }, null);
+            Sessions.carryingOn.told = Sessions.carryingOn.told.filter(
+                told => told.id !== "s-told");
+            const waits = Sessions.carryingOn.pending.map(one => one.id);
+            // It never runs in this case, so it's taken off before the next.
+            Sessions.carryingOn.pending = [];
+            Expect.expect("one a hold here resumes, at his press, is begun by nobody, joined, "
+                + "and waits to be told to carry on once it runs",
+                root.nodeAsks.join("; ") === "mycelium --realm harbour holds"
+                && spawned.length === 1 && spawned[0].endsWith(joins(root.classed, "h-8"))
+                && waits.join() === "s-pressed"
+                && !Sessions.carryingOn.told.some(told => told.id === "s-pressed"),
+                `${waits.join()} ${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
             return true;
         }
     }, {
@@ -1339,6 +1373,65 @@ ShellRoot {
             Expect.expect("one the node says stands is begun by nobody, its window joining it",
                 root.nodeAsks.length === 3 && root.nodeAsks[2] === "mycelium --realm harbour holds"
                 && spawned.length === 1 && spawned[0].endsWith(joins(root.classed, "h-3")),
+                `${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
+            return true;
+        }
+    }, {
+        // The same at his press, as when he presses while the node begins
+        // what it kept: the start refused, its hold listed after, it is
+        // joined and waits to be told to carry on, as one a hold resumed
+        // at the first listing does. A council found it told nothing.
+        asks() {
+            root.startSaid = nodeRefuses("s-raced is being reopened on skiff already");
+            root.listings = ["", holdOf("h-9", "s-raced")];
+            Sessions.carryingOn.told.push({ id: "s-raced", at: Date.now() / 1000 });
+            root.classed = Sessions.reopened({ id: "s-raced" }, "/tmp", Sessions.carryOn,
+                null);
+        },
+        holds(spawned) {
+            const waits = Sessions.carryingOn.pending.map(one => one.id);
+            Sessions.carryingOn.pending = [];
+            Expect.expect("one the node says stands, at his press, is joined and waits to be "
+                + "told to carry on once it runs",
+                spawned.length === 1 && spawned[0].endsWith(joins(root.classed, "h-9"))
+                && waits.join() === "s-raced"
+                && !Sessions.carryingOn.told.some(told => told.id === "s-raced"),
+                `${waits.join()} ${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
+            return true;
+        }
+    }, {
+        // The node refused in words and a hold of it is listed after, at
+        // his press: begun by another, it waits to be told all the same.
+        asks() {
+            root.startSaid = nodeRefuses("no machine can take it");
+            root.listings = ["", holdOf("h-10", "s-anothers")];
+            root.classed = Sessions.reopened({ id: "s-anothers" }, "/tmp", Sessions.carryOn,
+                null);
+        },
+        holds(spawned) {
+            const waits = Sessions.carryingOn.pending.map(one => one.id);
+            Sessions.carryingOn.pending = [];
+            Expect.expect("one the node refused in words, held by another's start since, at "
+                + "his press is joined and waits to be told to carry on",
+                spawned.length === 1 && spawned[0].endsWith(joins(root.classed, "h-10"))
+                && waits.join() === "s-anothers",
+                `${waits.join()} ${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
+            return true;
+        }
+    }, {
+        // One offered by its hold alone, as the daemon makes an entry of
+        // one the node holds in no window, whose hold is listed no more:
+        // its entry names no fence, so no start is asked and none begun.
+        asks() {
+            root.listings = [holdOf("h-other", "s-other")];
+            root.classed = Sessions.reopened({ id: "s-unfenced", held: "h-gone" }, "/tmp",
+                Sessions.carryOn, null);
+        },
+        holds(spawned) {
+            Expect.expect("one offered by a hold that is listed no more is begun by nobody, "
+                + "no start asked of the node and no holder of its own",
+                root.nodeAsks.join("; ") === "mycelium --realm harbour holds"
+                && spawned.length === 0 && Sessions.carryingOn.pending.length === 0,
                 `${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
             return true;
         }
@@ -2130,6 +2223,74 @@ ShellRoot {
         homedJudged();
         Expect.expect("the walk ends once the node says no window comes for one given up on",
             root.nodeAsks.length === 3, root.nodeAsks.join("; "));
+        stage = "pressed";
+    }
+    // His press reaches those the node began after a boot, held here in no
+    // window: each is joined in a window and told to carry on through its
+    // inbox, as his press tells one it begins, while one a boot's own walk
+    // brings is joined in a window classed as spawned and told nothing
+    // (KP0L6A, 2026-12-11). Each had a window as the boot ended, kept as
+    // unplaced, so it comes back in one.
+    property bool pressedTold: false
+    property bool pressedWalked: false
+    property bool pressedBegun: false
+    property int pressedFrom: 0
+    function pressed() {
+        if (!root.pressedTold) {
+            root.pressedTold = true;
+            Watch.tell(root.watch, { changed: [
+                Object.assign(begunHeld("s-press", "PRESS", "hold-p"),
+                    { told: "0000000000000021" }),
+                Object.assign(begunHeld("s-rest", "REST", "hold-r"),
+                    { told: "0000000000000022" })] });
+            return;
+        }
+        if (!find("PRESS") || !find("REST"))
+            return;
+        if (!root.pressedWalked) {
+            root.pressedWalked = true;
+            root.pressedFrom = Niri.spawns.length;
+            root.steers = [];
+            Sessions.reopenAll([{ id: "s-press", cwd: "/tmp", way: "boot" },
+                { id: "s-rest", cwd: "/tmp", way: "boot", quiet: true, focused: false,
+                    untold: true }],
+                (one, cwd) => Expect.fail(`${one.id}'s ${cwd} gone`),
+                kept({ "s-press": { unplaced: true }, "s-rest": { unplaced: true } }),
+                Sessions.carryOn);
+            return;
+        }
+        // niri opens the window that joins each, beside Joel.
+        const waiting = Sessions.reopening?.waiting;
+        const drawn = { "s-press": 76, "s-rest": 77 }[waiting?.id];
+        if (drawn && waiting.classed && waiting.opened === null
+            && Niri.spawns.some(spawn => spawn.includes(waiting.classed))) {
+            const window = { id: drawn, pid: drawnBy(drawn, waiting.classed), workspace_id: 40,
+                session: true, opened: waiting.classed,
+                layout: { pos_in_scrolling_layout: [1, drawn - 71] } };
+            Niri.windows = Object.assign({}, Niri.windows, { [drawn]: window });
+            Niri.revision += 1;
+            Niri.windowOpenedOrChanged(window);
+        }
+        // The walk begins once the screens are looked at, and what it
+        // tells may wait its turn on the uplink, so it's judged once it
+        // has begun and ended with none left to tell.
+        root.pressedBegun = root.pressedBegun || Sessions.reopening !== null;
+        if (!root.pressedBegun || Sessions.reopening !== null
+            || Sessions.carryingOn.pending.length > 0)
+            return;
+        const classed = spawn => ["pi-spawned", "pi-session"]
+            .filter(kind => spawn.includes(` ${kind}.`)).join();
+        const joins = hold => Niri.spawns.slice(root.pressedFrom)
+            .filter(spawn => spawn.endsWith(`harbour ${hold}`)).map(classed);
+        const carried = root.steers.filter(one => one.steer?.text === Sessions.carryOn)
+            .map(one => one.address);
+        Expect.expect("his press joins one the node holds in no window and tells it to carry on, "
+            + "and one a boot's own walk brings is joined unfocused and told nothing",
+            JSON.stringify([joins("hold-p"), joins("hold-r"), carried,
+                piFor("s-press").length + piFor("s-rest").length])
+            === JSON.stringify([["pi-session"], ["pi-spawned"], ["PRESS"], 0]),
+            `${JSON.stringify([joins("hold-p"), joins("hold-r"), carried])}\n`
+            + Niri.spawns.slice(root.pressedFrom).join("\n"));
         console.log("a hosted viewer reopens where it was, and a pi is begun through the node, in "
             + `${Math.round((Date.now() - root.begunAt) / 1000)} s`);
         Qt.exit(0);

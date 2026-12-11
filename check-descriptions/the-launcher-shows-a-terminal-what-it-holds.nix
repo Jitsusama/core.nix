@@ -1,7 +1,9 @@
 ''
   a step of `launcher show` names its row by its name in any case, a hyphen for a space, or the
   one name it starts, a miss offers the nearest names, and a row and its drawer reach the
-  terminal as the words the launcher draws, a getter's and an empty fact left out, and a
+  terminal as the words the launcher draws, a getter's and an empty fact left out, a side
+  that stays said item by item, each as much kept as the launcher ranks it, only where the
+  items join to the side, and one whose every item may go by its string alone, and a
   drawer's acts leave out one that only the step inside reaches; and the launcher's showing
   report says how the held place's own search of its daemon stands by its place and its turns,
   the deepest step held that has a source, and nothing at home or where that source names no

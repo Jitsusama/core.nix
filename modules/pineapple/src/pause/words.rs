@@ -83,12 +83,12 @@ fn plain(said: &str, gap: &str) -> String {
 /// nothing. No character that stood between two words is taken out
 /// without a blank left there, so a name that differs from a
 /// record's by a character the kit keeps from a terminal, a soft
-/// hyphen or a selector isn't said as the record's; a name holding
-/// any of these is said near enough to find it by, not to the
-/// letter. A mark drawn onto the letter before it, and any other
-/// character neither rule names, is said as it comes, whatever a
-/// terminal makes of it. The list of stops draws its words
-/// through the kit, which changes nothing of what this answers, so a
+/// hyphen, a selector or a vowel's filler isn't said as the
+/// record's; a name holding any of these is said near enough to find
+/// it by, not to the letter. A mark drawn onto the letter before it,
+/// and any other character neither rule names, is said as it comes,
+/// whatever a terminal makes of it. The list of stops draws its
+/// words through the kit, which changes nothing of what this answers, so a
 /// press's warning, a look's of what a stop paused and a resume's
 /// line say a path as the list does, to the character, and none pads
 /// a line to where a terminal wraps it into a row of its own.
@@ -100,9 +100,12 @@ pub(super) fn closed(said: &str) -> String {
 /// being shown: a control character, which can end a journal line or
 /// move a terminal's cursor, or one that is never drawn but changes how
 /// the rest reads, a direction mark, override or isolate, a zero-width
-/// one, a line or paragraph separator, or a tag.
+/// one, a line or paragraph separator, or a tag; or one that is a
+/// [`noncharacter`], which hides the whole line from who reads the
+/// journal.
 fn breaks(character: char) -> bool {
     character.is_control()
+        || noncharacter(character)
         || matches!(
             character,
             '\u{061C}'
@@ -114,6 +117,17 @@ fn breaks(character: char) -> bool {
                 | '\u{FFF9}'..='\u{FFFB}'
                 | '\u{E0000}'..='\u{E007F}'
         )
+}
+
+/// Whether Unicode sets `character` aside as never a character: the
+/// last two of each plane and the thirty-two from U+FDD0. journald
+/// keeps a line holding one, and journalctl shows the line as
+/// `[NNB blob data]` in place of its words unless asked for all of
+/// it, as it does one holding a control character other than a tab,
+/// so a name holding one would hide the only line that tells of it.
+fn noncharacter(character: char) -> bool {
+    let code = u32::from(character);
+    (0xFDD0..=0xFDEF).contains(&code) || code & 0xFFFE == 0xFFFE
 }
 
 /// What stands where [`cut`] took the middle of a part out.
@@ -183,14 +197,25 @@ fn sequence(from: &str) -> Option<usize> {
 }
 
 /// Whether a character is never drawn though it [`breaks`] nothing: a
-/// soft hyphen, or a selector of how the character before it is drawn.
+/// soft hyphen, a selector of how the character before it is drawn,
+/// a filler that stands for a Hangul letter that isn't there, the
+/// vowel's being one the kit lets by to shape that script and which
+/// draws nothing after a letter of another, or the Braille pattern
+/// of no dots. The kit blanks or splits on each of the last but the
+/// vowel's filler, so naming them here changes nothing [`closed`]
+/// answers: it has a line of nothing else say nothing ([`says`]).
 fn unseen(character: char) -> bool {
     matches!(
         character,
         '\u{AD}'
+            | '\u{115F}'
+            | '\u{1160}'
             | '\u{180B}'..='\u{180D}'
             | '\u{180F}'
+            | '\u{2800}'
+            | '\u{3164}'
             | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FFA0}'
             | '\u{E0100}'..='\u{E01EF}'
     )
 }
@@ -385,6 +410,11 @@ mod tests {
                 "\u{ad}\u{fe0f} \u{e0100}\nits node is gone",
                 "its node is gone",
                 "a line of characters never drawn that break nothing is passed over too",
+            ),
+            (
+                "\u{115f}\u{1160} \u{3164}\u{ffa0}\u{2800}\nits node is gone",
+                "its node is gone",
+                "as is one of fillers and a pattern of no dots, each drawn as a blank",
             ),
             (
                 "its\u{1b}[31\nlater",
@@ -587,6 +617,48 @@ mod tests {
                 couldnt("stop", &told),
                 format!("couldn't stop: {told}"),
                 "so nothing more is cut of it: {first}, {second}"
+            );
+        }
+    }
+
+    /// Whether journalctl shows a line holding the character of this
+    /// code as `[NNB blob data]` in place of its words: systemd's own
+    /// rule for a message it prints (`utf8_is_printable_newline` in
+    /// its src/basic/utf8.c), which a probe of each arm and of what
+    /// stands beside it agreed with on systemd 262.
+    fn hides_its_line(code: u32) -> bool {
+        let control =
+            (code < 0x20 && code != 0x09 && code != 0x0A) || (0x7F..=0x9F).contains(&code);
+        control || (0xFDD0..0xFDF0).contains(&code) || code % 0x1_0000 >= 0xFFFE
+    }
+
+    #[test]
+    fn no_character_that_hides_a_line_from_who_reads_the_journal_is_kept_in_one() {
+        let kept: Vec<char> = (0..=0x0010_FFFF)
+            .filter(|code| hides_its_line(*code))
+            .filter_map(char::from_u32)
+            .filter(|one| one_line(&format!("a{one}b"), " ") != "a b")
+            .collect();
+        assert!(
+            kept.is_empty(),
+            "journalctl shows a line holding a control character but a tab, or one \
+             Unicode sets aside as no character, as blob data, so each breaks what \
+             another machine says as a line's end does; these were kept: {kept:?}"
+        );
+        for beside in [
+            '\u{fdcf}',
+            '\u{fdf0}',
+            '\u{fffc}',
+            '\u{fffd}',
+            '\u{1fffd}',
+            '\u{20000}',
+            '\u{10fffd}',
+        ] {
+            let said = format!("a{beside}b");
+            assert_eq!(
+                one_line(&said, " "),
+                said,
+                "what stands beside one set aside is a character, and is told as it comes"
             );
         }
     }

@@ -221,21 +221,91 @@ function markedAway(records, machine) {
 
 // What becomes of a want's bell: "rung"; "held" while he's marked away,
 // since it rang twice in his sleep on 2026-12-10 with nobody to hear it;
-// or "" where no sound is set or notices are held, which says nothing.
-// One held is never rung later: For You lists what gathered, and a bell
-// for each as he sits down is the ringing he asked to be rid of.
-function wantBell(sound, quiet, away) {
+// "stilled" while the shell itself says him away, its keys still (`still`,
+// Away.qml's word); or "" where no sound is set or notices are held, which
+// says nothing. The mark alone was asked, and it says only that he told a
+// session of this machine he was leaving: on 2026-12-11 it read "here",
+// unwritten for fifteen hours, and the bell rang at 06:25Z with the shell
+// saying him away, against his "when i am away it should be silenced"
+// (2026-12-10). One held is never rung later: For You lists what gathered,
+// and a bell for each as he sits down is the ringing he asked to be rid of.
+function wantBell(sound, quiet, away, still) {
     if (sound === "" || quiet) {
         return "";
     }
-    return away ? "held" : "rung";
+    if (away) {
+        return "held";
+    }
+    return still ? "stilled" : "rung";
+}
+
+// Why a sound was held, by what became of it (wantBell), as its line ends:
+// the mark's words first, as they were before the shell's own away held
+// one too, so a count of either reads the journal apart.
+function heldSince(bell) {
+    return bell === "stilled" ? "since his desktop's keys have been still"
+        : "since his desktop marks him away";
 }
 
 // The want bell held for a session, said as one rung is, so the journal
-// counts what asked for him while he was gone.
-function wantBellHeld(address, kind, shown) {
+// counts what asked for him while he was gone, and by which away
+// (`bell`, wantBell's word, the mark's where none is given).
+function wantBellHeld(address, kind, shown, bell) {
     return `sessions: held the want bell for ${Viewers.idSaid(address, shown)} `
-        + `(${wantSaid(kind, shown)}), since his desktop marks him away`;
+        + `(${wantSaid(kind, shown)}), ${heldSince(bell)}`;
+}
+
+// Whether a want is an answer Joel didn't wait for: a reply to a line he
+// wrote that landed where no window showed it, which the harness files
+// as a want of its own and marks (`answer`). Read only where it is
+// exactly true, so a harness that says none, or anything else there,
+// asks as it always did, and only on a question, the one kind the
+// harness marks: a presence is its session's own to write, and the mark
+// on an ask for his yes would sound that softer, the one mix-up the two
+// sounds are there to end.
+function answers(wants) {
+    return wants?.answer === true && wants?.kind === "question";
+}
+
+// The want a bell is for, as its session's presence says it, its mark
+// believed only where the presence speaks of the very want that rang,
+// by its stamp (`since`, the daemon's record's): what rings is the
+// daemon's record and the mark is the presence's, two feeds read apart,
+// and an answer's mark still standing as the ask raised over it rings
+// would sound that ask softer. Where the two differ it rings as an ask
+// does, the side to err on.
+function wantRung(wants, since) {
+    if ((wants ?? null) === null || wants.since === since) {
+        return wants;
+    }
+    return Object.assign({}, wants, { answer: false });
+}
+
+// The sound a new want makes, of those the machine sets (`sounds`): the
+// bell, or for an answer he didn't wait for its own softer one, since it
+// asks only to be read and rang as a call does (Joel, 2026-12-11: "softer
+// sound makes sense, and a slightly different one"). "" where the
+// machine sets none for it.
+function wantSound(wants, sounds) {
+    return String((answers(wants) ? sounds?.answered : sounds?.wants) ?? "");
+}
+
+// What the journal says of a new want's sound, `bell` being what became
+// of it (wantBell): an answer's by its own words, so the two sounds are
+// counted apart, and "" where nothing became of it. It says whose place
+// the sound took and not how it sounds, which is the machine's to set.
+function wantSounded(bell, address, wants, shown) {
+    if (bell === "") {
+        return "";
+    }
+    const held = bell !== "rung";
+    if (!answers(wants)) {
+        return held ? wantBellHeld(address, wants?.kind, shown, bell)
+            : wantBellRung(address, wants?.kind, shown);
+    }
+    const whose = Viewers.idSaid(address, shown);
+    return held ? `sessions: held the answer's sound for ${whose}, ${heldSince(bell)}`
+        : `sessions: sounded an answer for ${whose}, in the want bell's place`;
 }
 
 // One begun held with no window, and whose word that was: its

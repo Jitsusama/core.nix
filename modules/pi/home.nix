@@ -233,7 +233,9 @@ in
       that wants the same loud, low, dog-safe sound: `ding`, a WAV of a
       bell on G3 that dies away over about three seconds; `want`, the
       same bell struck twice, which the shell plays when a session first
-      wants Joel; and `player`, PipeWire's pw-play, which plays either as
+      wants Joel; `answer`, that bell struck once and quieter, which the
+      shell plays for an answer he didn't wait for; and `player`,
+      PipeWire's pw-play, which plays any of them as
       `player ding`. Read it rather
       than setting it; a Mac rings with its own sound and has no use for it.
     '';

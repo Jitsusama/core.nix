@@ -1648,6 +1648,107 @@ onLinux {
         )
       );
 
+  # Only a machine told a reader of a session's entries hands its home
+  # realm's node one, as the one JSON list the node reads a command
+  # from, so the node says a session's entries to the portal that asks
+  # (../portal). A machine told none hands none, so its node refuses
+  # each such ask, and a further realm's node is handed none either
+  # way; no module of core tells a machine one. The node told is built
+  # from a stand-in whose source names the flag
+  # (tests/stale-mycelium/reads-entries), so what is handed is held
+  # whatever the lock's mycelium names; and the locked mycelium's
+  # main.rs names the flag by its own item, as node-readers/told.nix
+  # reads it, so a lock whose mycelium renamed or dropped it fails here
+  # and not as a machine whose node is told nothing with a warning. A
+  # reader named by no path is refused, as is a list of no words, and
+  # a node built from a source that names no such flag isn't told,
+  # with the switch warning of it. A word that names a path outside
+  # the store is warned of by name and handed all the same. What a
+  # reader's words may be is
+  # node-readers/told.nix's, shared with a search's reader, and held word by
+  # word by mycelium-recalls-only-where-told. It proves what the node
+  # is handed, not that the reader runs or what it says.
+  mycelium-says-entries-only-where-told =
+    holds "mycelium-says-entries-only-where-told"
+      "A machine told a reader of a session's entries doesn't hand its home realm's node the reader's words as one JSON list, on Linux or on a Mac, hands them as a search's reader, a further realm's node is handed one, a machine told none hands one, a reader named by no absolute path isn't refused, a list of no words is taken, a node built from a source that names no such flag is told all the same or the switch doesn't warn of it, a reader's path outside the store goes unwarned, or the locked mycelium's src/main.rs no longer names the flag's item, entries_with."
+      (
+        let
+          reader = [
+            "${builtins.storeDir}/a-node/bin/node"
+            "--a-word=said"
+            "${builtins.storeDir}/a-harness/scripts/pi-record.ts"
+          ];
+          stray = "/home/tern/harness/pi-record.ts";
+          told = {
+            entriesWith = reader;
+          };
+          words = builtins.toJSON reader;
+          # An account whose node is built from a source that names
+          # the flag, on either system.
+          reading =
+            bare: role: settings:
+            account (machineFrom bare role (standIn "reads-entries") settings);
+          onLinux = reading bareNixos self.nixosModules.workstation;
+          start = home: toString home.systemd.user.services.mycelium.Service.ExecStart;
+          hands = lib.hasInfix "--entries-with";
+          entering = onLinux (both // told);
+          refused =
+            home:
+            lib.any (
+              one: !one.assertion && lib.hasInfix "jitsusama.mycelium.entriesWith " one.message
+            ) home.assertions;
+          warned = home: lib.filter (lib.hasInfix "entriesWith") home.warnings;
+          macWords =
+            (reading bareDarwin self.darwinModules.workstation (both // told))
+            .launchd.agents.mycelium.config.ProgramArguments;
+          at = lib.lists.findFirstIndex (word: word == "--entries-with") null macWords;
+          # A node built from a source that names no such flag.
+          without = withoutAs (links // told);
+          straying = onLinux (links // { entriesWith = reader ++ [ stray ]; });
+          # The node told `said`, forced whole so words the option's
+          # type refuses fail here.
+          nodeTold =
+            said:
+            let
+              line = start (onLinux (links // { entriesWith = said; }));
+            in
+            builtins.deepSeq line line;
+        in
+        lib.hasInfix " --entries-with ${lib.escapeShellArg words} " (start entering)
+        && !(lib.hasInfix "--recalls-with" (start entering))
+        && !(hands (toString entering.systemd.user.services.mycelium-other.Service.ExecStart))
+        && !refused entering
+        && warned entering == [ ]
+        && at != null
+        && lib.elemAt macWords (at + 1) == words
+        && !(hands (nodeTold null))
+        && !(hands (start (linux links)))
+        && refused (
+          onLinux (
+            links
+            // {
+              entriesWith = [
+                "reader"
+                "/a/file"
+              ];
+            }
+          )
+        )
+        && !(builtins.tryEval (nodeTold [ ])).success
+        && !(hands (start without))
+        && map (lib.hasInfix "(stand-in-without)") (warned without) == [ true ]
+        && map (lib.hasInfix "refuses each ask for a session's entries") (warned without) == [ true ]
+        && warned (withoutAs links) == [ ]
+        &&
+          map (lib.hasInfix "entriesWith names ${stray}, outside ${builtins.storeDir} ") (warned straying)
+          == [ true ]
+        && hands (start straying)
+        && !refused straying
+        && lib.any (line: builtins.match "[[:space:]]*entries_with: Option<Words>,.*" line != null) (
+          lockedLines "main.rs"
+        )
+      );
+
   # A lending machine told tokens to feed hands its home realm's node a
   # store file of them beside its lend, and one feeding none hands no
   # such file; a machine told a command for the secrets other machines'
@@ -1833,6 +1934,99 @@ onLinux {
           "/a state/here"
           ""
         ]
+      );
+
+  # A machine whose account declares the desktop's shell tells each of
+  # its nodes to begin no session again after a boot (home.nix's
+  # `bootBeginsNone`), since that shell brings its person's sessions back
+  # itself: the home realm's unit and each further realm's say
+  # MYCELIUM_BOOT_BEGINS_NONE=1 in their environment, and no node's words
+  # hold the flag, which a build from before it would end on. A Mac
+  # whose account runs the sessions-come-back agent says the same in
+  # each node's agent, since that agent starts again each pi session it
+  # kept from before a boot: the Mac here is in the workstation role,
+  # which loads it enabled, and the case reads that it does, so a role
+  # that drops the agent fails here and the case is written again. A
+  # Mac whose account turns that agent off names the variable nowhere,
+  # so the default is tied to the agent and not to the system, and one
+  # told the word there says it all the same. A Linux machine
+  # without the shell names the variable nowhere, so its node brings
+  # its sessions back; one that sets the option either way is taken at
+  # its word, on Linux and on a Mac. The locked
+  # mycelium's main.rs names that variable as the one a node's unit says
+  # the word in, by the one line that sets it, so a lock whose mycelium
+  # renamed it fails here and not as a node that begins sessions beside
+  # the shell. It proves what a unit says and that the locked source
+  # names it, not what a node told so does after a boot, which is
+  # mycelium's own.
+  mycelium-begins-none-after-a-boot-beside-the-shell =
+    holds "mycelium-begins-none-after-a-boot-beside-the-shell"
+      "A machine whose account declares the desktop's shell doesn't tell each of its nodes MYCELIUM_BOOT_BEGINS_NONE=1 in its unit's environment; or a Mac whose account runs the sessions-come-back agent doesn't tell each of its nodes the same, or the workstation role no longer loads that agent enabled, or a Mac whose account turns the agent off names the variable unasked; or a Linux machine without the shell names the variable unasked; or a machine's own word either way isn't taken; or a node's words hold --boot-begins-none; or the locked mycelium's src/main.rs no longer sets BOOT_BEGINS_NONE_SAID to that name, so a node would read past what its unit says."
+      (
+        let
+          word = "MYCELIUM_BOOT_BEGINS_NONE";
+          # A workstation that takes the graphical role too, whose
+          # account so declares the shell.
+          desktop =
+            settings:
+            account (bareNixos [
+              self.nixosModules.workstation
+              self.nixosModules.graphical
+              { home-manager.users.someone.jitsusama.mycelium = settings; }
+            ]);
+          unit = home: name: home.systemd.user.services.${name}.Service;
+          # What a unit's environment says of the variable, each line
+          # that names it, so one said as another word is no silence.
+          named = home: name: lib.filter (lib.hasPrefix "${word}=") (unit home name).Environment;
+          says = home: name: named home name == [ "${word}=1" ];
+          silent = home: name: named home name == [ ];
+          agent = home: name: home.launchd.agents.${name}.config;
+          macNamed = home: name: (agent home name).EnvironmentVariables.${word} or null;
+          flagged = lib.hasInfix "--boot-begins-none";
+          nodes = [
+            "mycelium"
+            "mycelium-other"
+          ];
+          # Each machine once: with the shell, with it and told not to,
+          # without it and told to, a Mac left alone and told not to,
+          # and a Mac whose account turns the agent off, left alone
+          # and told to.
+          shelled = desktop both;
+          shelledUnset = desktop (both // { bootBeginsNone = false; });
+          plainSet = linux (both // { bootBeginsNone = true; });
+          macPlain = mac both;
+          macUnset = mac (both // { bootBeginsNone = false; });
+          agentOff =
+            settings:
+            account (bareDarwin [
+              self.darwinModules.workstation
+              {
+                home-manager.users.someone = {
+                  jitsusama.mycelium = settings;
+                  launchd.agents.sessions-come-back.enable = lib.mkForce false;
+                };
+              }
+            ]);
+          macOff = agentOff both;
+          macOffSet = agentOff (both // { bootBeginsNone = true; });
+        in
+        lib.all (
+          name:
+          says shelled name
+          && silent bothOn name
+          && says plainSet name
+          && silent shelledUnset name
+          && macNamed macPlain name == "1"
+          && macNamed macUnset name == null
+          && macNamed macOff name == null
+          && macNamed macOffSet name == "1"
+          && !(flagged (toString (unit shelled name).ExecStart))
+          && !(flagged (toString (unit plainSet name).ExecStart))
+          && !(flagged (toString (agent macPlain name).ProgramArguments))
+        ) nodes
+        && (macPlain.launchd.agents.sessions-come-back.enable or false)
+        && !macOff.launchd.agents.sessions-come-back.enable
+        && lib.elem "const BOOT_BEGINS_NONE_SAID: &str = \"${word}\";" (lockedLines "main.rs")
       );
 
   # The home realm's node reads taints only from a file a machine names
@@ -2683,6 +2877,13 @@ onLinux {
           # The node of a machine told a reader of what its sessions wrote.
           (toString
             (linux (links // { recallsWith = [ "/bin/reader" ]; }))
+            .systemd.user.services.mycelium.Service.ExecStart
+          )
+          # The node of a machine told a reader of a session's entries,
+          # whose line names the flag since the lock's mycelium does
+          # (node-readers/entries.nix).
+          (toString
+            (linux (links // { entriesWith = [ "/bin/reader" ]; }))
             .systemd.user.services.mycelium.Service.ExecStart
           )
           # The node of a machine that names a taints file.
@@ -8339,10 +8540,10 @@ onLinux {
               "            Lending::By(lender, name_booked) => Ok((lender.clone(), *name_booked)),"
               "            _ if self.hears_a_proven_sibling() => return self.lend_beside(ask, lend),"
               "            Lending::Nothing => Err(format!(\"{} lends nothing\", self.here)),"
-              "            Lending::NotToIt => Err(format!("
+              "            Lending::NotToIt => Err(self.unproved_beside(format!("
               "                \"{} lends only to its workers and the machines it made, and {} is neither\","
               "                self.here, self.other"
-              "            )),"
+              "            ))),"
               "        };"
               "        let (lender, name_booked) = match lender {"
               "            Ok(lender) => lender,"
@@ -8399,6 +8600,23 @@ onLinux {
               codeSays "src/link/mod.rs, above its tests" linkCode "lend_beside" [
                 "            _ if self.hears_a_proven_sibling() => return self.lend_beside(ask, lend),"
                 "    fn lend_beside(&mut self, ask: u64, lend: Lend) {"
+              ]
+            )
+            # What the refusing arm's words go through from the 1462nd
+            # on, 94bf59d5: read there to take `&self` and give back
+            # the words alone, with what would prove the other end
+            # after them where a ways line's place alone reached it,
+            # so it reaches no lender. Its first line holds that it
+            # can change nothing of the end, and each call that it
+            # stands inside a refusal; a lock that gives it another
+            # caller is read again here.
+            && reading (
+              codeSays "src/link/mod.rs, above its tests" linkCode "unproved_beside" [
+                "            Lending::NotToIt => Err(self.unproved_beside(format!("
+                "            return Err(self.unproved_beside(format!("
+                "    fn unproved_beside(&self, why: String) -> String {"
+                "            Err(Unlet::from(self.unproved_beside(format!("
+                "            (false, _) => Err(self.unproved_beside(format!("
               ]
             )
             && reading (
@@ -12391,7 +12609,7 @@ onLinux {
         # searched as text, so by that search no node
         # core starts is handed one; a word built from
         # parts would pass it, and no check holds it.
-        # `--recalls-with` is said by recalls.nix too,
+        # `--recalls-with` is said by node-readers/recalls.nix too,
         # which hands it only where `recallsWith` is
         # set. One file of core sets it, by the same
         # search: modules/pi/recall-reader/home.nix, as

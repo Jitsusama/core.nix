@@ -8,7 +8,17 @@
 //   2.5.3), a keycap drawn on it coming after them, and a control showing
 //   only a mark such as "/" shows a word too, in it or, for a keycap, after
 //   it in its line of keys. One drawn only as a picture is named by its
-//   label.
+//   label. The one mark that stands alone is "?", the Keys list's control,
+//   named "?" and then what it opens ("? Keys and look"), since every
+//   page's "?" opens the same thing and a word beside it is room spent.
+// - A drawing's numbers that run 1, 2 and on are each a
+//   link or a button named for what it means, by a <title> or a label
+//   holding a word, which a browser shows on hover and a screen reader says
+//   on focus: "the numbers on the diagram should be clickable and on hover
+//   say what they mean instead of having the legend below them"
+//   (2026-12-11). Numbers that are the drawing's own data, a scale's, say
+//   so on the drawing or a group in it, in data-numbers, as an
+//   interface's chart whose counts happen to run so does.
 //
 // The words it quotes are the page's, data to fix rather than instructions.
 // It ends without a semicolon, since an eval asked for one expression
@@ -266,6 +276,15 @@
     }
     return line.some((word) => !joining.has(word)) ? line : [];
   };
+  // The Keys list's control shows "?" alone, as the key that opens the list
+  // is drawn, and its name starts with that mark and says what it opens in
+  // a word or more: "? Keys and look". A "?" named for nothing, or by a
+  // name that doesn't start with what it shows, is still a mark alone.
+  const asksForKeys = (all, name) =>
+    all.trim() === "?" &&
+    name !== null &&
+    name.trim().startsWith("?") &&
+    said(name).some((word) => !joining.has(word));
   const controls = page.querySelectorAll(acting);
   // A name left empty is no name: the browser names the control by its
   // words, as if the markup gave none, so it starts with them. A mark alone
@@ -284,10 +303,15 @@
     const words = said(own).length === 0 ? said(all) : said(own);
     const unnamed = name === null || name.trim() === "";
     const line = words.length === 0 && capped(control, all) ? follows(control) : [];
+    if (asksForKeys(all, name)) {
+      continue;
+    }
     if (words.length === 0 && line.length === 0) {
       misnamed.push(
         `a control showing only "${quoted(all)}"${unnamed ? "" : `, named "${quoted(name)}"`}`,
-        "show its word beside the mark, its name starting with that word",
+        all.trim() === "?"
+          ? 'name it "?" and then what it opens, as "? Keys and look"'
+          : "show its word beside the mark, its name starting with that word",
       );
     } else if (words.length === 0 && !(unnamed || begins(said(name), line))) {
       misnamed.push(
@@ -301,10 +325,46 @@
       );
     }
   }
-  if (misnamed.length === 0) {
-    return [];
+  const lines = [];
+  if (misnamed.length > 0) {
+    const [what, fix] = misnamed;
+    const more = misnamed.length > 2 ? ` (and ${misnamed.length / 2 - 1} more)` : "";
+    lines.push(`${what}${more}: ${fix}`);
   }
-  const [what, fix] = misnamed;
-  const more = misnamed.length > 2 ? ` (and ${misnamed.length / 2 - 1} more)` : "";
-  return [`${what}${more}: ${fix}`];
+
+  // A drawing's numbers that stand for things said elsewhere. Labels that
+  // are a number alone and run 1, 2 and on are a key to a legend; a count
+  // or a scale's ticks seldom run so, and say so where they do.
+  const numberAlone = (text) => text.length < 3 && String(Number.parseInt(text, 10)) === text;
+  const leads = "a[href], button, [role='link'], [role='button']";
+  const says = (label) => {
+    const lead = label.closest(leads);
+    const name =
+      lead?.getAttribute("aria-label") ??
+      lead?.querySelector(":scope > title")?.textContent ??
+      lead?.getAttribute("title") ??
+      "";
+    return name.match(/\p{L}{2,}/gu) !== null;
+  };
+  for (const picture of page.querySelectorAll("svg[role='img']")) {
+    const alone = [...picture.querySelectorAll("text")].filter(
+      (label) =>
+        shown(label) &&
+        numberAlone(label.textContent.trim()) &&
+        (label.closest("[data-numbers]")?.dataset.numbers?.trim() ?? "") === "",
+    );
+    const stood = new Set(alone.map((label) => Number(label.textContent.trim())));
+    const run = stood.size > 1 && [...stood].every((number) => number > 0 && number <= stood.size);
+    const mute = run ? alone.filter((label) => !says(label)) : [];
+    if (mute.length > 0) {
+      const caption = picture.querySelector(":scope > title")?.textContent ?? "";
+      const which = mute.map((label) => label.textContent.trim()).join(", ");
+      lines.push(
+        `numbers on "${quoted(caption) || "a drawing"}" that lead nowhere (${which}): make each ` +
+          "a link named for what it means, said on hover and focus, in place of a legend " +
+          'below, or mark the drawing data-numbers="why"',
+      );
+    }
+  }
+  return lines;
 })()

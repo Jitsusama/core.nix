@@ -398,8 +398,11 @@ let
   # What the home realm's node may do to ease the machine (eases.nix).
   eases = import ./eases.nix { inherit config lib mycelium; };
   # What the home realm's node runs to answer a search of what this
-  # machine's sessions wrote (recalls.nix).
-  recalls = import ./recalls.nix { inherit config lib mycelium; };
+  # machine's sessions wrote (node-readers/recalls.nix).
+  recalls = import ./node-readers/recalls.nix { inherit config lib mycelium; };
+  # What the home realm's node runs to say the entries of a session's
+  # log on this machine (node-readers/entries.nix).
+  entries = import ./node-readers/entries.nix { inherit config lib mycelium; };
   # What the home realm's node runs for a secret a session on another
   # machine asks of this one (secret-asks.nix).
   secretAsks = import ./secret-asks.nix { inherit config lib; };
@@ -452,6 +455,7 @@ let
     ++ agentsSocket.args
     ++ gates.args
     ++ recalls.args
+    ++ entries.args
     ++ secretAsks.args
     ++ taints.args
     ++ lib.optionals isLinux builders
@@ -738,6 +742,58 @@ in
         here with takeKey unset is refused.
       '';
     };
+    # The word is a term mycelium's lead set for a desktop's nodes, so
+    # neither this default nor a desktop's own setting takes it off
+    # without a line of his (KP0L6A, 2026-12-11 [8f0ad883]).
+    bootBeginsNone = lib.mkOption {
+      type = lib.types.bool;
+      # Whether the account declares what brings its person's sessions
+      # back after a boot itself, each through the node: on Linux the
+      # desktop's shell (modules/quickshell's Sessions.qml), a systemd
+      # unit; on a Mac the login's sessions-come-back agent
+      # (modules/sessions-come-back), which the workstation role loads
+      # for an account in a realm and which brings back its pi
+      # sessions. The shell is read by its unit's name and the agent
+      # by whether it is enabled, so a Mac that drops the agent or
+      # turns it off stops the word with it; a Mac's node that begins
+      # sessions again after a boot would otherwise begin each beside
+      # that agent (KP0L6A, 2026-12-11 [767abc3e]).
+      default =
+        (isLinux && config.systemd.user.services ? quickshell)
+        || (isDarwin && (config.launchd.agents.sessions-come-back.enable or false));
+      defaultText = lib.literalExpression "whether the account declares what brings sessions back";
+      example = false;
+      description = ''
+        Whether each of this machine's nodes, the home realm's and each
+        further realm's, begins no session again after a boot. A node
+        that knows the word begins again the sessions the boot before
+        it ended, each held with no window; the desktop's shell brings
+        its person's sessions back too, and mycelium's own help for the
+        word says that shell can't yet give a window to one the node
+        began. So a machine whose account declares that shell's unit
+        tells its nodes to begin none: each session the boot ended is
+        kept and told as ever, and the shell, or a hand, begins it. A
+        Mac whose account runs the sessions-come-back agent is told
+        the same, since that agent starts again each pi session it
+        kept from before a boot; a session that isn't pi's is begun
+        again by neither there, as on a Mac before the word. By
+        default set on those two and unset elsewhere,
+        so a machine nobody sits at, such as a room, has its node bring
+        its sessions back; a machine that declares the shell's unit and
+        runs no shell sets it false.
+        The word is said in each node's environment, as
+        `MYCELIUM_BOOT_BEGINS_NONE`, rather than as a flag: a build from
+        before the flag reads past it, where a flag would end that build
+        as it starts, so a node its link starts as an older build is
+        told safely. Such a build leaves the word in the environment of
+        what it starts, where a newer one takes it out. On Linux, where
+        no switch restarts a node, it takes hold at each node's next
+        start; on a Mac the switch that sets or unsets it restarts each
+        node. It comes off once the shell's press reaches a session the
+        node began, and until then no machine that runs the shell
+        unsets it; it comes off a Mac only together with that agent.
+      '';
+    };
     lend = lib.mkOption {
       type = lib.types.nullOr lend;
       default = null;
@@ -841,6 +897,7 @@ in
   // agentsSocket.options
   // gates.options
   // recalls.options
+  // entries.options
   // secretAsks.options
   // here.options
   // taints.options
@@ -854,6 +911,7 @@ in
     { inherit (agentsSocket) assertions; }
     { inherit (gates) assertions; }
     { inherit (recalls) assertions warnings; }
+    { inherit (entries) assertions warnings; }
     { inherit (secretAsks) assertions; }
     { inherit (here) warnings; }
     { inherit (taints) warnings; }

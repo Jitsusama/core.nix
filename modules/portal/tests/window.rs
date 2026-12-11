@@ -25,9 +25,11 @@ use support::{Folder, StandIn, cell, start};
 use test_pace::Timed;
 
 const PORTAL: &str = env!("CARGO_BIN_EXE_portal");
+/// A terminal's eighty by twenty-four over the row under the line,
+/// so the line is the row it was: the twenty-fourth.
 const SIZE: Size = Size {
     columns: 80,
-    rows: 24,
+    rows: 25,
     square: (0, 0),
 };
 /// How long an idle host may take over any one step.
@@ -39,10 +41,14 @@ const READ: Duration = Duration::from_millis(700);
 /// shell the portal is run from as a person's shell sets one.
 const ITS_OWN: &str = "before the portal";
 
-/// Whether the portal's line names Normal, alone or before what else
-/// it says.
+/// Whether the portal's line reads as Normal's: it names no mode, as
+/// his editor's names none there, where it names Insert and a
+/// selection by their words. A screen not drawn yet reads so too, so
+/// each wait on it follows one for what the cell shows.
 fn names_normal(line: &str) -> bool {
-    line == "NOR" || line.starts_with("NOR ")
+    !["insert", "visual"]
+        .iter()
+        .any(|mode| line.starts_with(mode))
 }
 
 /// The portal running in a terminal of the test's own.
@@ -249,7 +255,7 @@ impl Running {
         self.press(KeyCode::Esc, KeyModifiers::NONE);
         self.until("normal mode named", |rows| names_normal(&rows[23]));
         self.type_in(":q");
-        self.until("the command typed", |rows| rows[23].starts_with("CMD :q"));
+        self.until("the command typed", |rows| rows[24] == ":q");
         self.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(self.ended(), Some(0), "closing it isn't a failure");
     }
@@ -430,12 +436,15 @@ fn a_terminal_that_can_t_tell_shift_escape_is_named_the_chord_it_delivers() {
     assert!(names_normal(&rows[23]), "it didn't open in Normal");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
     running.until("the chord named once the cell has the keys", |rows| {
-        rows[23] == "Ctrl+\\ Ctrl+N normal"
+        rows[23] == "insert Ctrl+\\ Ctrl+N normal"
     });
     // Escape stays the cell's there, said back by it, and the keys too.
     running.press(KeyCode::Esc, KeyModifiers::NONE);
     let rows = running.until("Escape said back by the cell", |rows| rows[1] == "^[");
-    assert_eq!(rows[23], "Ctrl+\\ Ctrl+N normal", "the keys stayed its");
+    assert_eq!(
+        rows[23], "insert Ctrl+\\ Ctrl+N normal",
+        "the keys stayed its"
+    );
     // And the chord it names is one it takes.
     running.press(KeyCode::Char('\\'), KeyModifiers::CONTROL);
     running.press(KeyCode::Char('n'), KeyModifiers::CONTROL);
@@ -450,13 +459,14 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
     let running = running("echo the held cell; cat");
     let rows = running.until("the cell over the line", |rows| rows[0] == "the held cell");
     // It opens with the keys the window's, as a terminal's buffer
-    // opens in his editor, and i gives them to the cell.
-    assert_eq!(rows[23], "NOR", "the line under the cell as it opens");
+    // opens in his editor, where the line names no mode, and i gives
+    // them to the cell.
+    assert_eq!(rows[23], "", "the line under the cell as it opens");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
-    // At rest, with no cell needing him, the line says only the chord
-    // that gives Normal: the cell's own program says which it is and
-    // how it stands.
-    running.until("the line at rest", |rows| rows[23] == "Esc normal");
+    // At rest, with no cell needing him, the line says only the mode,
+    // as his editor's names Insert: the cell's own program says which
+    // it is and how it stands.
+    running.until("the line in Insert", |rows| rows[23] == "insert");
 
     running.type_in("typed here");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -471,8 +481,8 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         .expect("the stand-in hears");
     // All of the line's right side, after the squares that part its
     // two: nothing of the cell shown is said beside it.
-    running.until("a cell elsewhere needing him, and the key to it", |rows| {
-        rows[23].ends_with("  \u{25cf} 1 needs you \u{b7} Alt+n next")
+    running.until("a cell elsewhere needing him", |rows| {
+        rows[23].ends_with("  \u{25cf} 1 needs you")
     });
 
     // Shift+Escape is the cell's Escape, which says it back as a
@@ -496,7 +506,7 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         names_normal(&rows[23]) && !rows[23].contains("Gate on a Room")
     });
     running.type_in(":q");
-    running.until("the command typed", |rows| rows[23].starts_with("CMD :q"));
+    running.until("the command typed", |rows| rows[24] == ":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(running.ended(), Some(0), "closing it isn't a failure");
     assert_eq!(
@@ -526,8 +536,8 @@ fn alt_n_as_a_terminal_sends_it_opens_the_next_cell_that_needs_him_and_types_int
     let running = asked(&["gate", "room"], cells, sessions, None);
     running.until("the gate", |rows| rows[0] == "the gate");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
-    running.until("the gate at rest, and the key to the mirror", |rows| {
-        rows[0] == "the gate" && rows[23].ends_with("  \u{25cf} 1 needs you \u{b7} Alt+n next")
+    running.until("the gate at rest, and the mirror counted", |rows| {
+        rows[0] == "the gate" && rows[23].ends_with("  \u{25cf} 1 needs you")
     });
     // The chord as the terminal sends it in the modes the portal
     // asked for, read back by the portal's own reader of its keys.
@@ -625,7 +635,7 @@ fn it_tells_the_journal_that_it_opened_what_its_line_said_and_how_it_ended() {
     running.type_in(":nonesuch");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until("the line refusing it", |rows| {
-        rows[23].contains("no command nonesuch")
+        rows[24].starts_with("no command nonesuch")
     });
     running.type_in(":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -785,7 +795,7 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
             .any(|row| row.trim() == "now       The glass is clear")
     });
     assert!(
-        !names_normal(&rows[23]) && !rows[23].contains("Esc "),
+        names_normal(&rows[23]) && !rows[23].contains("Esc "),
         "the line names a mode under the finder, or a chord that is the finder's: {:?}",
         rows[23]
     );
@@ -1010,13 +1020,12 @@ fn with_no_cell_named_it_opens_the_first_that_needs_him_and_joins_with_the_keys_
         "a finder floats over the cell that needs him: {rows:?}"
     );
     assert!(!running.read(), "the portal ended");
-    // Given the keys, the line says where the cell stands among those
-    // that need him, the room long gone before it, and names no key
-    // to the next: the one other that needs him is the one that
-    // couldn't be joined.
+    // Given the keys, the line counts the one other that needs him,
+    // the room long gone, and names no key to the next: that other
+    // is the one that couldn't be joined.
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
-    running.until("its place among those that need him", |rows| {
-        !names_normal(&rows[23]) && rows[23].ends_with("  \u{25cf} 2 of 2 need you")
+    running.until("the one other that needs him", |rows| {
+        !names_normal(&rows[23]) && rows[23].ends_with("  \u{25cf} 1 more needs you")
     });
     running.type_in("yes");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -1086,7 +1095,7 @@ fn with_no_cell_named_and_none_that_needs_him_it_opens_the_cell_he_was_in_last()
     bare.type_in("ino");
     bare.press(KeyCode::Enter, KeyModifiers::NONE);
     let rows = bare.until("the cell he was in last", |rows| {
-        rows[0] == "the gate" && rows[23] == "NOR"
+        rows[0] == "the gate" && rows[23].is_empty()
     });
     assert!(
         !rows
@@ -1096,7 +1105,7 @@ fn with_no_cell_named_and_none_that_needs_him_it_opens_the_cell_he_was_in_last()
     );
     assert!(!bare.read(), "the portal ended");
     bare.press(KeyCode::Char('i'), KeyModifiers::NONE);
-    bare.until("the gate given the keys", |rows| rows[23] == "Esc normal");
+    bare.until("the gate given the keys", |rows| rows[23] == "insert");
     bare.type_in("yes");
     bare.press(KeyCode::Enter, KeyModifiers::NONE);
     let rows = bare.until("what the cell heard", |rows| {
@@ -1164,7 +1173,7 @@ fn with_no_cell_named_it_opens_on_the_cell_that_has_waited_on_him_longest() {
     };
     // By name the gate would be first, and by the turn each took last
     // too; the mirror has waited on him the longer.
-    let cells = json!([
+    let mut cells = json!([
         turned(
             "GATE01",
             "π - Gate on a Room - core.nix",
@@ -1179,16 +1188,22 @@ fn with_no_cell_named_it_opens_on_the_cell_that_has_waited_on_him_longest() {
     let mut sessions = two_sessions_and_one_gone();
     sessions[0]["wants"] = json!({"kind": "question", "since": "2026-12-08T09:30:00Z"});
     sessions[1]["wants"] = json!({"kind": "question", "since": "2026-12-08T09:29:59.900Z"});
+    cells[1]["asks"] = json!("Hold the mirror up?");
     let running = asked(&[], cells, sessions, None);
-    running.until("the mirror", |rows| rows[0] == "the mirror");
+    // What it asks is under the line once it shows, the keys the
+    // window's, so he needn't look up its screen for it, and the
+    // line counts the other all the while.
+    let counted = "  \u{25cf} 1 more needs you";
+    running.until("the mirror and what it asks", |rows| {
+        rows[0] == "the mirror"
+            && names_normal(&rows[23])
+            && rows[23].ends_with(counted)
+            && rows[24] == "Hold the mirror up?"
+    });
     assert!(!running.read(), "the portal ended");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
-    // The line counts it first of the two, in the order next goes by,
-    // and the waits were read before the window opened: it says none
-    // is unread.
     running.until("the cell that has waited longest", |rows| {
-        rows[0] == "the mirror"
-            && rows[23].ends_with("  \u{25cf} 1 of 2 need you \u{b7} Alt+n next")
+        rows[0] == "the mirror" && rows[23].ends_with(counted) && rows[24].is_empty()
     });
 }
 

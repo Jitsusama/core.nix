@@ -10,7 +10,14 @@
   launcher hands what waits on a frame runs each in turn, one that throws said in a line by
   its kind and where, never its message, and the rest run still, how many threw given, by
   which Return over a selection keeps the launcher and counts as opened only the rows that
-  didn't throw, the launcher's source held to that; and a row asked to run once
+  didn't throw, the launcher's source held to that; and what waited on one frame runs in the
+  turn that hears its swap only while that turn has room, the first always, those left given
+  back in order for a later turn, one that throws holding none back, the clock the case's
+  own; what a turn left runs ahead of what the next swap brings, told it was carried, a shut
+  from outside running it once and one that shuts as it runs run once with those its turn
+  left at once after it, each case naming what ran in order; and the launcher's source held
+  to hand a swap's to that rule, ask a turn of the loop's own clock for what's left, take it
+  all as it shuts and end a carried drawer's clock at its swap; and a row asked to run once
   the launcher is gone waits with the rows asked before it, one asked with the launcher shut
   joining a closed frame or a moment waited for already and beginning neither again, one
   asked with it up waiting for a closed frame afresh, the launcher's source held to ask that

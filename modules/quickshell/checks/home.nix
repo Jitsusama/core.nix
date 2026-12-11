@@ -90,6 +90,7 @@
     pkgs.runCommandLocal "a-look-leads-to-its-cell" { } ''
       cp ${../tests/look-cells.qml} look-cells.qml
       cp ${../launcher/ForYou.js} ForYou.js
+      cp ${../launcher/LookCopies.js} LookCopies.js
       cp ${../launcher/LookForm.js} LookForm.js
       cp ${../launcher/LookWants.js} LookWants.js
       cp ${../launcher/Shows.js} Shows.js
@@ -103,6 +104,23 @@
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml look-cells.qml
+      touch $out
+    '';
+
+  # The whole file a look from another machine names is copied out of its
+  # quest's folder by the script the shell links only where no part of its
+  # path is a link, it is a plain file of at most 5 MiB and its bytes are
+  # the ones the look named, through each of those
+  # (modules/quickshell/tests/look-whole-doors.sh), and a copy an earlier
+  # Open made is left as it was where it isn't. The whole is cut at a
+  # minute.
+  a-looks-whole-file-is-copied-through-no-link =
+    let
+      linked = (account graphical).xdg.configFile."quickshell/look-whole.sh".source;
+    in
+    pkgs.runCommandLocal "a-looks-whole-file-is-copied-through-no-link" { } ''
+      ${pkgs.coreutils}/bin/timeout 60 ${pkgs.bash}/bin/bash \
+        ${../tests/look-whole-doors.sh} ${pkgs.bash}/bin/sh ${linked}
       touch $out
     '';
 

@@ -9,7 +9,7 @@ use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 use serde_json::Value;
 use terminal_kit::layout::{cut, width};
 
-use super::{By, Told, Window};
+use super::{By, Told, UNDER, Window};
 use crate::cell::Joined;
 use crate::cells::{self, Cell, Order, Standing};
 use crate::finder::{self, Choice, Found, Lists, Shows};
@@ -19,11 +19,13 @@ use crate::modes::{Mode, Step};
 use crate::reach::Asked;
 
 mod answers;
+mod became;
 mod bringing;
 mod buffers;
 mod ending;
 mod following;
 mod levels;
+mod pointing;
 mod rows;
 mod sprouting;
 
@@ -159,7 +161,7 @@ impl<Out: Write> Window<Out> {
                 }
             }
             Step::Pages(halves) => {
-                let page = finder::page(self.columns, self.rows.saturating_sub(1));
+                let page = finder::page(self.columns, self.rows.saturating_sub(UNDER));
                 let rows = (i32::from(page) * halves / 2).abs().max(1) * halves.signum();
                 choice.by(rows, found);
             }
@@ -180,7 +182,7 @@ impl<Out: Write> Window<Out> {
         if self.sought().is_none() {
             return false;
         }
-        let fits = finder::fits(self.columns, self.rows.saturating_sub(1));
+        let fits = finder::fits(self.columns, self.rows.saturating_sub(UNDER));
         if !fits {
             // The first part is all a narrow line has room to say.
             self.modes
@@ -403,6 +405,10 @@ impl<Out: Write> Window<Out> {
                 self.modes.note = Some(vec![row.only_read()]);
                 return;
             }
+            Some(Found::Look(look)) => {
+                self.points(&look);
+                return;
+            }
             None => return,
         };
         self.forgets();
@@ -608,6 +614,14 @@ impl<Out: Write> Window<Out> {
                 // (Joel, 2026-12-10: "i want buffers to start in
                 // normal mode"): i, a or Return gives them to it.
                 self.modes.keep();
+                // A buffer shown in the place of one whose session
+                // ended says so before anything its own cell asks.
+                match self.gone.take() {
+                    Some((_, says)) => self.modes.note = Some(says),
+                    // One he opened himself is as any other again.
+                    None => self.lapsed.retain(|ended| *ended != self.cell.address),
+                }
+                self.says_its_ask();
                 if self.by == By::Return {
                     // A cell he chose from a list is where he is.
                     self.where_he_was.keep(&self.cell.address);
@@ -671,7 +685,7 @@ impl<Out: Write> Window<Out> {
             lit: self.rows_lit(),
             moving: matches!(self.modes.mode, Mode::Listed(_)),
         };
-        let rows = self.rows.saturating_sub(1);
+        let rows = self.rows.saturating_sub(UNDER);
         let caret = finder::draw(frame, rows, &shows, &self.theme);
         finder::unsearched(frame, rows, &shows, self.finding.unsearched, &self.theme);
         caret

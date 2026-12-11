@@ -42,8 +42,10 @@ answers: every later choice is judged against them.
    the second).
 2. **Who reads it, and in what moment?** A CEO with two minutes, an
    engineer weighing a proposal, Joel mid-task with forty windows open.
-   What do they already know, and what's the one thing they must leave
-   with?
+   Name every kind of reader, since a page he shares is seldom his alone:
+   "this page is not written for me, it is written for me, [a colleague]
+   and the compliance folk" (2026-12-11). What does each already know, and
+   what's the one thing they must leave with?
 3. **What's the one sentence?** The title is that sentence, three to six
    words, with a turn: "The log *is* the record.", "Start new, *drain
    old.*", "A machine of your own, *in moments.*", "38 open, *6
@@ -58,10 +60,12 @@ answers: every later choice is judged against them.
    painted buoy for where the keys go"). A page with no world falls back
    to the kit's defaults, and that's the engineered page.
 5. **What's the one drawing?** The figure that explains the idea at a
-   glance, drawn in the world's own terms. It's on the first screen or
-   just under it. A page with words alone has failed before it starts. A
+   glance, drawn in the world's own terms. It starts on the first screen,
+   at a desk's window and a phone's. A page with words alone has failed
+   before it starts. A
    page arguing that something should change draws it twice, how it
-   stands today beside what it becomes, and a page proposing something he
+   stands today beside what it becomes, so that what differs is the first
+   thing seen, and a page proposing something he
    would look at or use sketches that thing (`examples/diagnosis.md`).
 
 ## The Process
@@ -82,9 +86,14 @@ answers: every later choice is judged against them.
    the figure's style, and the words for states. Write them as the
    stylesheet's opening comment before any rule.
 3. **Draw the first screen whole**, before any other part: the crest or
-   mark, the eyebrow, the title with its turn, the lede, the standing line,
-   the way through (contents, places), and the one drawing. Look at it at
-   1440 and 390 beside the model's first screen. If it doesn't stand next
+   mark, the eyebrow, the title with its turn, the lede, the standing line
+   and the one drawing, and nothing else. No row of stops, no line of key
+   help and no switch between the looks: the keys work unannounced, one
+   quiet "?" opens the Keys list that holds them and the switch, and a
+   site of several pages names its pages in one run above the title or
+   under the page's words (`rulings.md`, The First Screen). Look at it at
+   1440 by 900 and 390 by 844 beside the model's first screen: the drawing
+   starts inside both. If it doesn't stand next
    to the model, redesign it now, while it's cheap.
 4. **Walk the rest** in the order a sceptical reader asks, each part
    opening with its point, carrying its own figure, and ending on the
@@ -106,27 +115,36 @@ answers: every later choice is judged against them.
 
 ## What His Loved Sites Share
 
-Whatever the world, these held on every one of them, but for the key line the
-Forest Floor shipped without, which its study counts as a fault, and none of
-the five he turned down had them:
+Whatever the world, these held on every one of them, and none of
+the five he turned down had them. The one part said here as a ruling
+rather than as what they did is how a page shows its contents and its
+keys, which his verdict of 11 December 2026 changed:
 
 - **Type is the design.** A huge, soft, wonky serif title with an italic
   turn in the tint; an italic lede; small tracked mono only for eyebrows,
   numbers and labels. Rank by weight and voice before size.
 - **A composed first screen.** Centred and symmetrical for a page to read
-  (crest, eyebrow, title, lede, standing line, contents), or a split of
+  (crest, eyebrow, title, lede, standing line, the drawing), or a split of
   claim beside proof (the Spring), or a sentence over the work (Slack
   Water).
-  Never a generic header bar with the page underneath.
+  Never a generic header bar with the page underneath, and never a head so
+  tall the reader scrolls to reach the point.
 - **Drawn, not boxed.** Inline SVG in the world's metaphor, hairlines and
   space instead of cards, ornament at thresholds and joins.
 - **Their own colour.** A tint and a ground turned to the subject (gold on
   forest, azure on night, teal for water, buoy orange on slack water, spore
   gold on loam),
   with every state a colour and always a word.
-- **Navigation as typography.** An italic line of numbered stops, or two
-  named groups of italic links, or a quiet row of place words. The keys
-  are there, said in one quiet line set into the composition.
+- **Navigation as typography, and little of it.** Two named groups of
+  italic links, a quiet row of place words, or a thread of numbered pages,
+  where a site has several pages to name; a page read in one scroll has
+  none, its headings being its contents. Some of the five ran their
+  parts as a contents line and said their keys in a quiet line, and none
+  had a "?"; the Forest Floor shipped with no line of key help and no
+  switch, and he loved it. A page built to this skill that carried a row
+  of stops, a key line and the switch he turned down on 11 December 2026
+  (`rulings.md`, The First Screen), so none of the three is copied now:
+  the keys work unannounced, behind one quiet "?".
 - **A voice.** Titles with a turn, ledes that are the whole argument, leads
   that hand over to the next part, folds that ask the reader's question,
   and a little whimsy at the thresholds.
@@ -166,7 +184,7 @@ Load each when its step needs it, not before.
 | `craft.md` | the CSS for a technique: faces' axes, the switch, folds, side sheets, replays, diagrams |
 | `sites.md` | making, placing or publishing a site: the local home, links home, the kit |
 | `gates.md` | verifying, after the design is judged |
-| `checks.md` | running the verification, with `gate.js`, `layout.js`, `map.js`, `homes.js`, `svgtext.js`, `looks.js`, `pixels.js`, `floor.js`, `orphans.js`, `words.js` and `names.js` |
+| `checks.md` | running the verification, with `gate.js`, `help.js`, `layout.js`, `map.js`, `homes.js`, `svgtext.js`, `looks.js`, `pixels.js`, `first.js`, `floor.js`, `orphans.js`, `words.js` and `names.js` |
 
 The kit (`~/.local/share/jitsusama/web/`, `sites.md`) gives a site its
 colours, faces, space ladder and a sensible base. It's a palette to

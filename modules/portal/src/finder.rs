@@ -28,6 +28,7 @@ use crate::frame::{Caret, Float, Frame, Looks, Shape, Style};
 use crate::help;
 use crate::line::{marked, standing_mark};
 use crate::lines::{self, Line};
+use crate::looks::{Kind, Look};
 use crate::outline::Part;
 use crate::quests::Quest;
 use crate::receptors::Receptor;
@@ -98,12 +99,14 @@ pub enum Lists {
     /// The cells he opened, each under the number it was given, as
     /// `:ls` lists his editor's buffers.
     Buffers,
+    /// What cells point him at: a page, a pull request, a file.
+    Looks,
 }
 
 impl Lists {
     /// The lists a level in from the one that names them, in the order
     /// it names them.
-    pub const WITHIN: [Self; 10] = [
+    pub const WITHIN: [Self; 11] = [
         Self::Cells,
         Self::Needing,
         Self::Changed,
@@ -114,6 +117,7 @@ impl Lists {
         Self::Search,
         Self::Keys,
         Self::Buffers,
+        Self::Looks,
     ];
 
     /// What the float's title calls it, which is its row a level out.
@@ -133,6 +137,7 @@ impl Lists {
             Self::Search => "Search",
             Self::Keys => "Keys",
             Self::Buffers => "Buffers",
+            Self::Looks => "Looks",
         }
     }
 
@@ -149,7 +154,8 @@ impl Lists {
             | Self::Outline
             | Self::Search
             | Self::Keys
-            | Self::Buffers => Some(Self::All),
+            | Self::Buffers
+            | Self::Looks => Some(Self::All),
             Self::Quest => Some(Self::Quests),
         }
     }
@@ -169,6 +175,9 @@ impl Lists {
             Self::Search => "what each cell says, asks, did, murmured and was told",
             Self::Keys => "every key here, under where it works",
             Self::Buffers => "the cells you opened, by number: what :b and :bn go between",
+            // Only a cell on another machine says a look to the
+            // node today: one laid on this machine isn't listed.
+            Self::Looks => "what cells point you at, newest first",
         }
     }
 
@@ -206,6 +215,10 @@ impl Lists {
             Self::Keys => "no key answers that",
             Self::Buffers if typed.trim().is_empty() => "no buffer: Return on a cell makes one",
             Self::Buffers => "no buffer answers that",
+            // True as well of a node that hasn't listed its sessions
+            // yet: it doesn't say none points him at anything.
+            Self::Looks if typed.trim().is_empty() => "no look has come from the node",
+            Self::Looks => "no look answers that",
             Self::All => "nothing answers that",
         }
     }
@@ -230,6 +243,8 @@ pub enum Found {
     Line(Line),
     /// A place keys work in, or a key under it, which is only read.
     Help(help::Row),
+    /// Something a cell points him at, which is only said.
+    Look(Look),
 }
 
 impl Found {
@@ -243,7 +258,8 @@ impl Found {
             | Self::Receptor(_)
             | Self::Said(_)
             | Self::Part(_)
-            | Self::Help(_) => None,
+            | Self::Help(_)
+            | Self::Look(_) => None,
         }
     }
 }
@@ -278,6 +294,7 @@ impl Keyed for Found {
             Self::Part(part) => &part.key,
             Self::Line(line) => &line.key,
             Self::Help(row) => &row.key,
+            Self::Look(look) => &look.key,
         }
     }
 
@@ -449,9 +466,9 @@ pub fn round<'a>(cell: &'a Cell, waits: &'a Waits) -> (bool, &'a str, (String, &
 }
 
 /// The cells that need Joel, in the ring's order (`round`). Next goes
-/// through them in this order and the line counts the cell shown's
-/// place and their number from it, so neither can say another order
-/// or another set than the other.
+/// through them in this order and the line names its chord while
+/// one of them is left for it, so neither can say another set than
+/// the other.
 pub fn needing(held: &Held, waits: &Waits) -> Vec<Cell> {
     let mut needing = cells::needing(held);
     needing.sort_by(|one, other| round(one, waits).cmp(&round(other, waits)));
@@ -774,7 +791,7 @@ fn counted(count: usize) -> String {
 /// The styles a float draws in, each on the floats' shade.
 pub(crate) struct Inks {
     pub(crate) shade: Style,
-    strong: Style,
+    pub(crate) strong: Style,
     pub(crate) text: Style,
     pub(crate) muted: Style,
     rule: Style,
@@ -782,8 +799,8 @@ pub(crate) struct Inks {
     /// The chosen row's ground, under its name and under its address,
     /// which is a hint and so drawn in text there, since muted words
     /// can't be read on the selection.
-    chosen: Style,
-    chosen_name: Style,
+    pub(crate) chosen: Style,
+    pub(crate) chosen_name: Style,
     /// A row just copied, for the moment his editor lights what it
     /// yanked: the chosen row's colours turned about, so the chosen
     /// row flashes too.
@@ -1007,6 +1024,9 @@ fn worded(found: &Found) -> (Option<Standing>, &str, String) {
             let holds = row.pressed.is_none().then(|| counted(row.holds));
             (None, &row.says, holds.unwrap_or_default())
         }
+        // A look waits on him as a cell that needs him does, and
+        // its row ends in the cell that points him at it.
+        Found::Look(look) => (Some(Standing::NeedsYou), &look.title, cut(&look.by, TO)),
     }
 }
 
@@ -1026,6 +1046,8 @@ fn row<'a>(found: &'a Found, shows: &Shows<'a>) -> Row<'a> {
         // How long ago he said them stands before the cell they
         // went to.
         Found::Said(talk) => (Some(talk.ago.as_str()).filter(|ago| !ago.is_empty()), None),
+        // As how long a look has waited stands before its cell.
+        Found::Look(look) => (Some(look.ago.as_str()).filter(|ago| !ago.is_empty()), None),
         _ => (None, None),
     };
     let numbered = match found {
@@ -1049,6 +1071,12 @@ fn row<'a>(found: &'a Found, shows: &Shows<'a>) -> Row<'a> {
 /// whatever its words hold.
 pub fn reads(found: &Found) -> String {
     let (_, name, hint) = worded(found);
+    // A look is copied for what it points at, which is what he
+    // takes elsewhere: the cell that wants it is of the moment.
+    let hint = match found {
+        Found::Look(look) => look.target.clone(),
+        _ => hint,
+    };
     let read = format!("{}  {hint}", one_line(name));
     read.trim_end().to_owned()
 }
@@ -1245,6 +1273,10 @@ fn preview(
             keyed(frame, (first, top), across, row, inks);
             return;
         }
+        Some(Found::Look(look)) => {
+            pointed(frame, (first, top), across, look, theme, inks);
+            return;
+        }
         None => return,
     };
     frame.write(first, top, &cut(&cell.name, room), inks.strong, across);
@@ -1367,6 +1399,45 @@ fn spoken(
         &talk.words,
         inks,
     );
+}
+
+/// Draws the preview of a look: what it is, its kind and the cell
+/// that points him at it, and then what it points at: an address on
+/// the web whole, where the row has room, or the first lines of a
+/// file's words that say something, which is all of the file a
+/// preview holds. One that asks him to pick says so in its kind's
+/// place, since nothing here answers it.
+fn pointed(
+    frame: &mut Frame,
+    (first, top): (u16, u16),
+    across: u16,
+    look: &Look,
+    theme: &Theme,
+    inks: &Inks,
+) {
+    let room = usize::from(across);
+    frame.write(first, top, &cut(&look.title, room), inks.strong, across);
+    let kind = match (look.kind, look.cut, look.asks) {
+        (_, _, true) => "asks you to pick, in its cell",
+        (Kind::File, true, _) => "file, its start",
+        (kind, ..) => kind.word(),
+    };
+    let stood = (Standing::NeedsYou, kind, look.by.as_str());
+    stands(frame, (first, top + 1), across, stood, theme, inks);
+    if look.kind != Kind::File {
+        whole(
+            frame,
+            (first, top + 3, top + PREVIEW),
+            across,
+            &look.target,
+            inks,
+        );
+        return;
+    }
+    let said = look.lines().filter(|line| !line.trim().is_empty());
+    for (row, line) in (top + 3..top + PREVIEW).zip(said) {
+        frame.write(first, row, &cut(&line, room), inks.text, across);
+    }
 }
 
 /// Draws the preview of a row of the key list. A key is said by its
@@ -2704,6 +2775,7 @@ mod tests {
             Lists::Search => 9,
             Lists::Keys => 124,
             Lists::Buffers => 8,
+            Lists::Looks => 11,
             _ => 1012,
         };
         let each = [
@@ -2717,13 +2789,14 @@ mod tests {
             Found::List(Lists::Search, 9),
             Found::List(Lists::Keys, 124),
             Found::List(Lists::Buffers, 8),
+            Found::List(Lists::Looks, 11),
         ];
         assert_eq!(lists("", holds), each);
         assert_eq!(lists("NEED  you", holds), each[1..2]);
         assert_eq!(lists("cells lanes", holds), [], "a word no title holds");
         let shows = Shows {
             lists: Lists::All,
-            all: 10,
+            all: 11,
             ..resting(&each, None)
         };
         let (rows, _) = drawn(80, 24, &shows);
@@ -2733,7 +2806,7 @@ mod tests {
             let gap = " ".repeat(60 - words.len() - end.len());
             format!("{words}{gap}{end}")
         };
-        assert_eq!(rows[3].trim(), across("Portal", "10 of 10"));
+        assert_eq!(rows[3].trim(), across("Portal", "11 of 11"));
         assert_eq!(rows[6].trim(), across("Cells", "1,012"));
         assert_eq!(rows[7].trim(), across("Needs you", "2"));
         assert_eq!(rows[8].trim(), across("Changed", "7"));
@@ -3076,6 +3149,94 @@ mod tests {
         };
         let (rows, _) = drawn(80, 24, &typed);
         assert_eq!(rows[6].trim(), "nothing you said answers that");
+    }
+
+    #[test]
+    fn a_look_is_a_row_of_what_it_is_and_its_cell_and_its_preview_says_what_it_points_at() {
+        let pull = "https://git.example/tern/nest/pull/12";
+        let wanting = |id: &str, minute: u8, look: Value| {
+            json!({"key": format!("session:{id}"), "wants": {"ask": {"look": look},
+                "since": format!("2026-12-08T11:{minute:02}:00Z")}})
+        };
+        let words = "# The plan\n\nfirst the mirror\nthen the gate\nand last the rooms\n";
+        let mut picks = wanting(
+            "s3",
+            0,
+            json!({"title": "Keep the old bar?", "target": pull}),
+        );
+        picks["wants"]["ask"]["choices"] = json!([{"value": "keep"}, {"value": "drop"}]);
+        let sessions = [
+            wanting(
+                "s1",
+                58,
+                json!({"title": "Mirror rebuilt", "kind": "pr", "target": pull}),
+            ),
+            wanting(
+                "s2",
+                30,
+                json!({"title": "The plan", "kind": "file", "cut": true,
+                "target": "/work/plan.md", "text": words}),
+            ),
+            picks,
+        ];
+        // Noon on that day, in seconds since 1970.
+        let looks = crate::looks::among(&sessions, 1_796_731_200, |id| {
+            (id == "s1").then(|| ("MIRROR".to_owned(), "The Mirror Builds".to_owned()))
+        });
+        let found: Vec<Found> = looks.into_iter().map(Found::Look).collect();
+        let shows = Shows {
+            lists: Lists::Looks,
+            all: 3,
+            chosen: 0,
+            ..resting(&found, None)
+        };
+        let (rows, _) = drawn(80, 24, &shows);
+        // Each row is what the look is, marked as what waits on him
+        // is, and ends in how long it has and the cell that wants it.
+        let across = |words: &str, end: &str| {
+            let gap = " ".repeat(60 - words.len() - end.len());
+            format!("{words}{gap}{end}")
+        };
+        let row = |at: usize| rows[at].trim().to_owned();
+        assert_eq!(
+            row(6),
+            across("W Mirror rebuilt", "2 min  The Mirror Builds")
+        );
+        assert_eq!(row(7), across("W The plan", "30 min  s2"));
+        assert_eq!(row(8), across("W Keep the old bar?", "1 h  s3"));
+        // The preview says what the chosen one is, its kind and its
+        // cell, and then the address it points at, whole.
+        let said = |shows: &Shows| {
+            let (rows, _) = drawn(80, 24, shows);
+            let said = rows[14..20].iter().map(|row| row.trim().to_owned());
+            said.collect::<Vec<String>>()
+        };
+        let stood = "W pull request \u{b7} The Mirror Builds";
+        assert_eq!(said(&shows), ["Mirror rebuilt", stood, "", pull, "", ""]);
+        // A file's is the first of its lines that say something, as
+        // many as the preview holds, and that they're its start.
+        let file = Shows { chosen: 1, ..shows };
+        let stood = "W file, its start \u{b7} s2";
+        let lines = ["# The plan", "first the mirror", "then the gate"];
+        assert_eq!(said(&file)[..3], ["The plan", stood, ""]);
+        assert_eq!(said(&file)[3..], lines);
+        // One that asks him to pick says so, and where it's answered.
+        let asks = Shows { chosen: 2, ..shows };
+        assert_eq!(said(&asks)[1], "W asks you to pick, in its cell \u{b7} s3");
+        // What he copies of a look's row is what it points at.
+        assert_eq!(reads(&found[0]), format!("Mirror rebuilt  {pull}"));
+        let none = Shows {
+            found: &[],
+            ..shows
+        };
+        let (rows, _) = drawn(80, 24, &none);
+        assert_eq!(rows[6].trim(), "no look has come from the node");
+        let typed = Shows {
+            typed: "pager",
+            ..none
+        };
+        let (rows, _) = drawn(80, 24, &typed);
+        assert_eq!(rows[6].trim(), "no look answers that");
     }
 
     /// What a finder shows of cells that need him, each asking what

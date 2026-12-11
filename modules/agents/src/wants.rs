@@ -258,16 +258,46 @@ const WHOLE_AT_MOST: usize = 4000;
 /// What a want asks in full, as the harness keeps it beside its short
 /// line (`asked`: paragraphs, list lines and indentation kept), so Talk and
 /// For You show the whole question with its choices (Joel's bar of
-/// 2026-11-24, that any surface he is in answers a question in full); none
+/// 2026-11-24, that any surface he is in answers a question in full), and
+/// its session's drawer reads it under what it needs him for; none
 /// where it says no more than its short line, trimmed, or past
 /// `WHOLE_AT_MOST`.
-fn whole(wants: &Value) -> &str {
+///
+/// None too where it is a payload and no words (`a_payload`), whatever
+/// kind its want says. The drawer alone refused one, so a secret's
+/// payload under a kind spelt another way, which `joels::asks_joel`
+/// takes for a want of his, was still served here as the want's whole
+/// question, the item it names and the command it's for drawn where he
+/// answers (a council, 2026-12-11). Every reader asks here, so the
+/// refusal is here.
+pub fn whole(wants: &Value) -> &str {
     let said = wants["said"].as_str().unwrap_or("").trim();
     wants["asked"]
         .as_str()
         .filter(|asked| !asked.trim().is_empty() && asked.trim() != said)
         .filter(|asked| asked.chars().count() <= WHOLE_AT_MOST)
+        .filter(|asked| !a_payload(asked))
         .unwrap_or("")
+}
+
+/// Whether what a want asks in full is no words of its session's but a
+/// payload: JSON that is an object, or a list holding one, as the node
+/// reads a secret ask. It is read as the kit puts words on a line, so
+/// a letter unseen or a blank that is no space, standing before its
+/// brace, hides nothing: read as written, a byte-order mark ahead of
+/// it failed the reading and the payload was drawn with the mark
+/// dropped (a council, 2026-12-11). A sentence in quotes, a list of
+/// words and prose that opens with a brace are words still.
+fn a_payload(asked: &str) -> bool {
+    fn holds_an_object(read: &Value) -> bool {
+        match read {
+            Value::Object(_) => true,
+            Value::Array(items) => items.iter().any(holds_an_object),
+            _ => false,
+        }
+    }
+    serde_json::from_str::<Value>(&terminal_kit::layout::spaced(asked))
+        .is_ok_and(|read| holds_an_object(&read))
 }
 
 /// Whether a want stops its session on Joel's keys now, a question or a
@@ -475,6 +505,20 @@ mod tests {
 
     fn served(sessions: &[Value]) -> Vec<Value> {
         served_at(sessions, &PutOff::default(), 0)
+    }
+
+    /// Each want record's session and the whole question it serves, "?"
+    /// where it serves none as words.
+    fn wholes(wants: &[Value]) -> Vec<(&str, &str)> {
+        wants
+            .iter()
+            .map(|one| {
+                (
+                    one["address"].as_str().unwrap_or(""),
+                    one["whole"].as_str().unwrap_or("?"),
+                )
+            })
+            .collect()
     }
 
     fn served_at(sessions: &[Value], put_off: &PutOff, now_ms: u128) -> Vec<Value> {
@@ -735,17 +779,8 @@ mod tests {
             ),
         ]);
         let most = "\u{e9}".repeat(WHOLE_AT_MOST);
-        let whole: Vec<(&str, &str)> = wants
-            .iter()
-            .map(|one| {
-                (
-                    one["address"].as_str().unwrap_or(""),
-                    one["whole"].as_str().unwrap_or("?"),
-                )
-            })
-            .collect();
         assert_eq!(
-            whole,
+            wholes(&wants),
             [
                 ("SKIFF", asked),
                 ("MAST", most.as_str()),
@@ -759,6 +794,43 @@ mod tests {
         assert_eq!(
             wants[0]["asked"], "Which tide do we sail on?",
             "its short line is still what it asked"
+        );
+    }
+
+    /// A whole ask that is a payload is served to no reader: the one a
+    /// node reads to release a secret, under a kind spelt another way,
+    /// behind a letter unseen or a blank that is no space, or in a
+    /// list. One that only looks like one is words, and served.
+    #[test]
+    fn a_whole_ask_that_is_a_payload_is_never_served() {
+        let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
+        let marked = format!("\u{feff}\u{2800}{payload}\u{200b}\n");
+        let listed = format!("[1, [{payload}]]");
+        let quoted = "\"Left, or right after the gate?\"";
+        let (list, braced) = ("[\"left\", \"right\"]", "{ left } or { right }?");
+        let rows = [
+            ("SKIFF", "secret_ask", payload, ""),
+            ("MAST", "question", marked.as_str(), ""),
+            ("BUOY", "question", listed.as_str(), ""),
+            ("KELP", "approval", " {\"target\": \"somewhere\"}\n", ""),
+            ("REEF", "question", quoted, quoted),
+            ("KEEL", "question", list, list),
+            ("HELM", "question", braced, braced),
+        ];
+        let wants = served(&rows.map(|(address, kind, asked, _)| {
+            let want = json!({"kind": kind, "said": "a secret for gh", "asked": asked,
+                "since": "2026-12-11T05:00:00Z"});
+            asking(address, "running", &want)
+        }));
+        assert_eq!(
+            wholes(&wants),
+            rows.map(|(address, _, _, served)| (address, served)),
+            "a payload is served as a want's whole question, or words that are none are held back"
+        );
+        let said = Value::Array(wants).to_string();
+        assert!(
+            !said.contains("op://") && !said.contains("argv"),
+            "a secret's item or its command is somewhere in the want records: {said}"
         );
     }
 

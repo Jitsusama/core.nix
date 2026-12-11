@@ -19,9 +19,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+pub mod owed;
 mod walks;
 pub use walks::{
-    CLEARS, COSTLY, Clears, Folded, LastWalk, RESTS, SAID, SLOW, Sizing, Unkept, forget,
+    CLEARS, COSTLY, Clears, Folded, LastWalk, RESTS, SAID, SLOW, Sizing, Taken, Unkept, forget,
     left_short, size, took,
 };
 
@@ -302,6 +303,8 @@ pub struct Measured {
     pub walked: usize,
     pub costliest: Vec<(PathBuf, LastWalk)>,
     pub short: Vec<(PathBuf, String)>,
+    /// How many of the short wouldn't open for a fault: there still.
+    pub unopened: usize,
 }
 
 impl Measured {
@@ -365,6 +368,7 @@ pub fn measure(places: Vec<Place>, kept: &mut Sized, asking: &Asking) -> Option<
                         .map(|last| (path.clone(), last.clone())),
                 );
                 measured.short.push((path, why));
+                measured.unopened += 1;
                 continue;
             }
         };

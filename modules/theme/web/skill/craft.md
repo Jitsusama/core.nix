@@ -208,7 +208,10 @@ arrives, and the reader's choice before the first paint:
 </script>
 ```
 
-The switch: three real radios in a `role="radiogroup"` labelled "Theme",
+The look follows the reader's system, and the switch that overrides it is
+in the Keys list, under the keys, never drawn on the page (`rulings.md`,
+The First Screen). The switch: three real radios in a `role="radiogroup"`
+labelled "Theme",
 each in a label drawn as its mark, with its name for a screen reader in
 `.sr` and a visible name on hover (`title`). Real radios bring the
 browser's own keys: one tab stop reaches the group and arrows choose
@@ -242,31 +245,51 @@ applied before paint, a sweep on change: "nope, this is good, thanks!",
 page off the local sites, with no kit to load, carries the switch's
 styles and script itself.
 
-## The Key Line and the Keys List
+## The Keys, the "?" and the Keys List
 
-As omni-ref had them, set into the page's composition as the Crossing
-(`examples/tour.md`) sets them: under the contents, centred, above the switch, small and muted, never
-as a strip of chrome at the top. It's drawn at every width, and never in
-a footer, the length of the page away. On a device whose only pointer is
-coarse and can't hover, its words wait for the first key pressed outside
-a field, then stay for the visit: a phone has no keys, and the audit of 22 Nov found
-Code and the machines page telling one to press j and k. A tablet with a
-keyboard still sees the line the moment it types, which is why this was
-never a plain `(hover: none)`. Keycaps drawn as buttons that act when
-tapped (`data-tap`, made to act by `pressable`) are the touch way in, so a
-line holding them always shows, each a whole target; a `?` or a help
-button alone doesn't keep it. The
-kit's `head.css` and `keys.ts` do both, so a page using the kit's head
-writes nothing for it:
+The keys work unannounced: j, k, g, G and ? answer, and no line on the page
+says so. A page built to the older rule set a line of keycaps and the
+switch under its contents, and he turned it down: they "take way too much
+space and feel out of place" (2026-12-11). All a page shows of its keys is
+one quiet control, the first thing in its head:
 
 ```html
-<p class="keys"><kbd>j</kbd> and <kbd>k</kbd> step from part to part, and
-  <kbd>?</kbd> lists every key</p>
+<header class="head">
+  <button type="button" class="help" aria-label="? Keys and look"
+    aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
+  <!-- the mark, the eyebrow, the title, the lede, the standing line -->
+</header>
 ```
+
+```css
+.head { position: relative; }
+.help { position: absolute; inset-block-start: var(--inset);
+  inset-inline-end: var(--inset); inline-size: var(--target);
+  block-size: var(--target); border: 0; background: none;
+  font-family: var(--mono); color: var(--muted); }
+.help:hover { color: var(--strong); }
+```
+
+- **It is a target's size and no larger**, in the muted colour with no box
+  round it, and it scrolls away with the head: never fixed over the page,
+  never a bar. On a site with a line of pages it may end that line instead.
+- **Its name starts with the mark it shows and says what it opens**, "?
+  Keys and look", which `names.js` allows for this control alone.
+- **It is the touch way in.** A phone has no keys, so the page shows one
+  nothing to press but this, and no line of keycaps to tap. The list it
+  opens there says the keys for a reader who adds a keyboard, and holds
+  the switch, which is what a finger came for.
+- **It opens the list without script**: `commandfor` names the dialog and
+  `command="show-modal"` opens it, the browser's own doing, so a page whose
+  script doesn't run still reaches its switch. A browser from before the
+  invoker commands needs the page's script to open it on a press, and
+  only there, since a press answered twice opens the list and closes it;
+  the ? key is the script's either way.
 
 ? opens the list and ? closes it; Escape closes it too, since it holds no
 work, and focus goes back where it was. A native `<dialog>`, opened with
-`showModal()`, gives the focus and the Escape for free:
+`showModal()`, gives the focus and the Escape for free. The switch sits
+under the keys, with a Close a finger can reach:
 
 ```html
 <dialog class="keypanel" id="keys" aria-labelledby="keys-h">
@@ -278,17 +301,73 @@ work, and focus goes back where it was. A native `<dialog>`, opened with
     <div><dt><kbd>G</kbd></dt><dd>End</dd></div>
     <div><dt><kbd>?</kbd></dt><dd>Show or hide this list; Escape closes it</dd></div>
   </dl>
+  <h3 id="look-h">Look</h3>
+  <div class="switch" role="radiogroup" aria-label="Theme">...</div>
+  <form method="dialog"><button>Close</button></form>
 </dialog>
 ```
 
-A part is each numbered section the head lists; j and k scroll its heading
-to the top and move focus to it, so a screen reader follows. Without script
-the keys do nothing, so the line shows only once the head's script has set
-`class="js"` on `<html>`, before the first paint, and never promises a key
-that won't answer. On a local site the kit's `document.js` answers these
-keys, g only when pressed twice, and a tap on j, k or ? where the header
-shows them (`sites.md`, A document on the kit); a page writes the line and
-the list, never the keys' script.
+A part is each section under an h2; j and k scroll its heading
+to the top and move focus to it, so a screen reader follows. `gate.js`
+presses ? and asks that it open the list; `help.js` presses the control and
+asks the same of it, that the list hold the switch, and that nothing else
+on the page names a key.
+On a local site the kit's `document.js` answers the
+keys, g only when pressed twice, and wires the switch wherever its radios
+sit, so a document writes the control, the list and the switch in it, and
+no script. It makes j and k in that list buttons too, each closing the
+list before it steps, for a finger that wants one, and it opens the list
+on a press of the control where the browser has no command for it. The live sites' head
+shows the same "?" and no more of its keys (`sites.md`).
+
+## Numbers on a Drawing
+
+A number on a drawing stands for something there was no room to name. It
+says what where it stands, and leads to more: "the numbers on the diagram
+should be clickable and on hover say what they mean instead of having the
+legend below them" (2026-12-11). Each is a link in the SVG, named for what
+it means by a `<title>`, with one line kept under the drawing that says the
+same on hover and on focus:
+
+```html
+<figure class="keyed">
+  <svg viewBox="0 0 640 280" role="img" aria-labelledby="flow-t">
+    <title id="flow-t">A change passes three gates before it lands.</title>
+    <a href="#gate-review" aria-describedby="flow-says">
+      <title>1, the review: two people read every change</title>
+      <circle class="badge" cx="120" cy="90" r="14"/>
+      <text x="120" y="95" text-anchor="middle">1</text>
+    </a>
+    <!-- 2 and 3 the same -->
+  </svg>
+  <p class="says" id="flow-says" aria-live="polite">Rest on a number, or
+    press it.</p>
+  <figcaption>Drawn from the pipeline as it ran on 9 December.</figcaption>
+</figure>
+```
+
+- **The link's `<title>` is its name and the browser's own hover text**, so
+  it holds without script: the number, then what it stands for in a
+  sentence's worth of words. `names.js` fails a drawing whose numbers run 1,
+  2 and on with one that is no link or is named by its number alone.
+- **The line under the drawing is room kept**, a line tall at every width,
+  so filling it moves nothing. Script copies the resting or focused
+  number's title into it and leaves it there until another is chosen;
+  nothing opens over the drawing, which he turned down as hover cards
+  (2026-11-04).
+- **A press goes to the part that says more**, by its id. On a phone, where
+  nothing hovers, the press is the whole of it, so the part it lands on
+  opens with that number and its name.
+- **Each number is a target**: the link's hit area reaches 44 px though the
+  badge is drawn smaller (a transparent circle under it), and focus shows
+  the one ring.
+- **No legend below repeats them.** Rows under a sketch that decide
+  something (`writing.md`, Words That Label and Decide) are the page's
+  words and stay, each opening with its number so the link has somewhere
+  to land.
+- **Numbers that are the drawing's own data**, a scale's ticks or counts
+  that happen to run 1, 2, 3, say so on the drawing or a group in it:
+  `data-numbers="a scale of days"`.
 
 ## Disclosure That Looks Like a Door
 
@@ -487,8 +566,8 @@ at a time.
   either the drawing again narrow or, when it's only boxes in a row, a
   list or a table. A container query shows one and sets the other to
   `display: none`, so a reader hears it once, in the same words.
-- **Its keys are Vim's**, as the deck's own already are: the key line says
-  "h and l step from slide to slide"; Keys lists h j k l, Space, the
+- **Its keys are Vim's**, as the deck's own already are: h and l step
+  from slide to slide, unannounced; Keys lists h j k l, Space, the
   overview, the speaker's view and full screen, and Escape closing Keys
   leaves the overview shut. q does nothing.
 - **It is dated as a record**: one muted "A talk, as of" line on its title

@@ -950,6 +950,36 @@ QtObject {
                 + "back there",
                 "sessions: Joel went to a workspace with no window, so the reopening gives "
                     + "nothing back"]);
+        // His press as a boot's own walk still goes: each that walk holds
+        // queued and untold is taken over where it stood, each it began
+        // untold is told, and a list that isn't his press takes none. On
+        // 2026-12-11 a hand-over's list joining the walk took its entries.
+        const bootHeld = id => ({ one: { id, untold: true, quiet: true }, told: "", by: "boot" });
+        const pressed = id => ({ one: { id }, told: "carry on", by: "press" });
+        const walkHolds = [bootHeld("b1"), bootHeld("b2"), pressed("p0"), bootHeld("b3")];
+        const shape = his => [his.queue.map(entry => `${entry.one.id}:${entry.by}`).join(" "),
+            his.taken.join(" "), his.tells.map(entry => entry.one.id).join(" ")];
+        expect("his press takes over each queued untold where it stood, and tells those begun",
+            shape(GivingBack.takenOver(walkHolds, [pressed("b3"), pressed("b0"), pressed("b1"),
+                pressed("p0"), pressed("p9")], true, ["b0", "b7"])),
+            ["b1:press b2:boot p0:press b3:press", "b1 b3", "b0"]);
+        expect("a list that isn't his press takes none over and tells none",
+            shape(GivingBack.takenOver(walkHolds, [pressed("b3"), pressed("b0")], false, ["b0"])),
+            ["b1:boot b2:boot p0:press b3:boot", "", ""]);
+        expect("nor does a list untold itself, as a boot's own walk's",
+            shape(GivingBack.takenOver(walkHolds, [bootHeld("b3"), bootHeld("b0")], true, ["b0"])),
+            ["b1:boot b2:boot p0:press b3:boot", "", ""]);
+        expect("the journal says what his press took over and told, and nothing of neither",
+            [GivingBack.tookSaid(["b1", "b3"], ["b0"], id => `<${id}>`),
+                GivingBack.tookSaid([], ["b0"], id => id),
+                GivingBack.tookSaid(["b1"], [], id => id), GivingBack.tookSaid([], [], id => id)],
+            ["sessions: his press joins the boot's own walk, taking over 2 it held queued, each "
+                + "opened and told as his press does (<b1>, <b3>), and telling 1 it had begun "
+                + "untold to carry on once each runs (<b0>)",
+                "sessions: his press joins the boot's own walk, and telling 1 it had begun "
+                    + "untold to carry on once each runs (b0)",
+                "sessions: his press joins the boot's own walk, taking over 1 it held queued, "
+                    + "each opened and told as his press does (b1)", ""]);
         // What Reopen Them All's lists find gone, counted by the walk
         // Sessions joins each to: its own while it may still find one of
         // its tally's folders gone, else one of the list's own. Each
@@ -1695,18 +1725,68 @@ QtObject {
                 marked([], "dory")],
             [true, true, true, false, false, false, false, false, false, false, false, false,
                 false, false, false]);
-        // The bell rings unless he's marked away, and is neither rung nor
-        // said held where no sound is set or notices are held, which
-        // outrank the mark, so a line never says a bell held that was
-        // never going to ring.
+        // The bell rings unless he's marked away or the shell itself says
+        // him away, its keys still, the mark's word first where both do,
+        // and is neither rung nor said held where no sound is set or
+        // notices are held, which outrank both, so a line never says a
+        // bell held that was never going to ring.
         expect("the want bell is rung, held while he's away, or never due",
             [SessionLines.wantBell("bell.oga", false, false),
                 SessionLines.wantBell("bell.oga", false, true),
                 SessionLines.wantBell("bell.oga", true, false),
                 SessionLines.wantBell("bell.oga", true, true),
                 SessionLines.wantBell("", false, false),
-                SessionLines.wantBell("", false, true)],
-            ["rung", "held", "", "", "", ""]);
+                SessionLines.wantBell("", false, true),
+                SessionLines.wantBell("bell.oga", false, false, false),
+                SessionLines.wantBell("bell.oga", false, false, true),
+                SessionLines.wantBell("bell.oga", false, true, true),
+                SessionLines.wantBell("bell.oga", true, false, true),
+                SessionLines.wantBell("", false, false, true)],
+            ["rung", "held", "", "", "", "", "rung", "stilled", "held", "", ""]);
+        // An answer he didn't wait for makes its own sound, only where the
+        // harness marks it exactly so, and the journal says it apart, so
+        // the two sounds can be counted.
+        const set = { wants: "bell.oga", answered: "answer.oga" };
+        const reply = { kind: "question", answer: true };
+        const sinceAway = ", since his desktop marks him away";
+        const sinceStill = ", since his desktop's keys have been still";
+        expect("an answer he didn't wait for makes its own sound, said apart",
+            [SessionLines.wantSound(reply, set),
+                SessionLines.wantSound({ kind: "question" }, set),
+                SessionLines.wantSound({ kind: "question", answer: "true" }, set),
+                SessionLines.wantSound(undefined, set),
+                SessionLines.wantSound(reply, { wants: "bell.oga" }),
+                SessionLines.wantSounded("rung", "a/b", reply, 80),
+                SessionLines.wantSounded("held", "a/b", reply, 80),
+                SessionLines.wantSounded("rung", "a/b", { kind: "ask" }, 80),
+                SessionLines.wantSounded("held", "a/b", undefined, 80),
+                SessionLines.wantSounded("stilled", "a/b", reply, 80),
+                SessionLines.wantSounded("stilled", "a/b", { kind: "ask" }, 80),
+                SessionLines.wantSounded("", "a/b", reply, 80)],
+            ["answer.oga", "bell.oga", "bell.oga", "bell.oga", "",
+                "sessions: sounded an answer for \"a/b\", in the want bell's place",
+                `sessions: held the answer's sound for "a/b"${sinceAway}`,
+                "sessions: rang the want bell for \"a/b\" (ask)",
+                `sessions: held the want bell for "a/b" (a want)${sinceAway}`,
+                `sessions: held the answer's sound for "a/b"${sinceStill}`,
+                `sessions: held the want bell for "a/b" (ask)${sinceStill}`,
+                ""]);
+        // And on a question alone: any other kind that carries the mark,
+        // or none, rings as an ask does.
+        expect("an answer's mark is believed on a question alone",
+            ["approval", "action", "blocked", undefined].map(kind =>
+                SessionLines.wantSound({ kind: kind, answer: true }, set)),
+            ["bell.oga", "bell.oga", "bell.oga", "bell.oga"]);
+        // Its mark is believed only of the want that rang, by its stamp:
+        // the presence's own where they agree, and its mark put out
+        // where they differ or it says no stamp, the rest as it was.
+        const stamped = Object.assign({ since: "2026-12-11T04:00:00.000Z" }, reply);
+        expect("an answer's mark is believed only of the want that rang",
+            [SessionLines.wantRung(stamped, stamped.since) === stamped,
+                SessionLines.wantRung(stamped, "2026-12-11T04:00:01.000Z"),
+                SessionLines.wantSound(SessionLines.wantRung(reply, stamped.since), set),
+                SessionLines.wantRung(undefined, stamped.since) === undefined],
+            [true, { since: stamped.since, kind: "question", answer: false }, "bell.oga", true]);
         // Every address is said, twenty to a line, so none past the
         // twentieth is only a count; one line says no part.
         const offLine = "sessions: left off what waits on Joel, out of his reach: ";
@@ -2235,6 +2315,50 @@ QtObject {
             [SessionStarts.resuming("'/a b/pi'", "s-1", false, ""),
                 SessionStarts.resuming("pi", "s-2", true, "m-1:high")],
             ["'/a b/pi' --session s-1", "pi --session-id s-2 --model m-1:high"]);
+
+        // Which of the last boot's sessions the shell's start brings back
+        // by itself (Sessions.qml's bootBrings): those held here, once,
+        // opened unfocused, as it first starts in a boot; null while
+        // nothing is decided, and none once it is decided with none to bring.
+        const ended = [{ id: "s-sat", way: "boot" }, { id: "s-adrift", way: "boot" },
+            { id: "s-held", way: "boot", focused: true },
+            { id: "s-far", way: "boot", machine: "lighthouse" }];
+        const booted = fields => SessionStarts.bootsOwn(Object.assign({ before: "b-1",
+            boot: "b-2", done: false, heard: true, lost: ended, counted: 4,
+            rows: { "s-adrift": { gone: true } }, restoring: "b-1",
+            kept: { "s-sat": { workspace: 1 } } }, fields));
+        const none = { go: [], waits: "" };
+        expect("a first start in a boot brings back what the boot before ended, each "
+            + "unfocused, told nothing and as none he asked for, whatever its entry says, but one "
+            + "whose folder is gone and one another machine holds", booted({}),
+            { go: [{ id: "s-sat", way: "boot", quiet: true, focused: false, untold: true },
+                { id: "s-held", way: "boot", focused: false, quiet: true, untold: true }],
+                waits: "" });
+        expect("and leaves each as it was listed", ended[0], { id: "s-sat", way: "boot" });
+        expect("a shell started again in the same boot decides nothing",
+            booted({ before: "b-2" }), null);
+        expect("nor the first shell to note a boot, which found none noted",
+            booted({ before: "" }), null);
+        expect("nor one that can't say which boot this is", booted({ boot: "" }), null);
+        expect("nor one that decided already", booted({ done: true }), null);
+        expect("nor one the node hasn't answered, which knows none running or parked here",
+            booted({ heard: false }), null);
+        expect("nor one the daemon hasn't named the boot it restores to, with any or none, "
+            + "nor one it names another boot than the one noted to",
+            [booted({ restoring: "" }), booted({ restoring: "", lost: [], counted: undefined }),
+                booted({ restoring: "b-0" })], [null, null, null]);
+        expect("while the daemon's list is still arriving, short or uncounted, none is decided",
+            [booted({ counted: 5 }), booted({ counted: undefined }),
+                booted({ lost: ended.slice(0, 2) })], [null, null, null]);
+        expect("with none of the boot's left it is decided that none comes, whatever was kept, "
+            + "so one listed later isn't brought",
+            [booted({ lost: [], counted: 0 }), booted({ lost: [], counted: undefined }),
+                booted({ lost: [], counted: 0, kept: {} })], [none, none, none]);
+        expect("as it is with every folder gone",
+            booted({ lost: ended.slice(1, 2), counted: 1 }), none);
+        const unkept = { go: [], waits: "the boot before this one kept no places" };
+        expect("where the boot before kept no places they wait for his press, which is said",
+            [booted({ kept: {} }), booted({ kept: undefined })], [unkept, unkept]);
 
         // What the node is asked where a session is begun again through
         // it, and how its answers and its holds are read (Sessions.qml's

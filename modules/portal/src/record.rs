@@ -42,9 +42,13 @@ use terminal_kit::layout::{cut, one_line};
 
 use crate::wrote;
 
+mod broken;
+mod far;
 mod log;
+mod marked;
 mod shown;
 
+pub use far::Far;
 pub use log::Log;
 pub use shown::{Inks, Shown};
 

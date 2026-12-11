@@ -89,6 +89,28 @@ onLinux {
   gate-probe-finds-focus-come-back = probed "gate-probe-finds-focus-come-back" ./gate-escape-test.py {
     FONTCONFIG_FILE = noFonts;
   };
+  # The keys probe (help-test.py), from the page turned down on 11 December
+  # 2026 for the room its key line and switch took: a page of either kind passes
+  # with one quiet "?" that opens a Keys list holding the switch, and is
+  # asked for each of a line of key help, a switch drawn on the page, a
+  # Keys list at rest and a "?" that is missing, doubled or dead, and the
+  # first probe asks no page for a key line. Its radios need the fontconfig.
+  help-probe-keeps-the-keys-off-the-page =
+    probed "help-probe-keeps-the-keys-off-the-page" ./help-test.py
+      {
+        FONTCONFIG_FILE = noFonts;
+      };
+  # The first-screen probe (first-test.py), at a desk's window and a
+  # phone's, from the same page: the first thing that explains starts
+  # inside the first screen with nothing that only helps a reader move
+  # ahead of it, no key help or switch stands there, a run of links holds
+  # to two lines and one such run, the "?" stays a quiet mark, and a wide
+  # window holds more than one narrow column.
+  first-probe-measures-the-first-screen =
+    probed "first-probe-measures-the-first-screen" ./first-test.py
+      {
+        FONTCONFIG_FILE = noFonts;
+      };
   # The homes probe (homes-test.py): a pattern's names learned from the
   # page's links on the sites alone, each row and record the system reader
   # drops named, a kind's first claim kept, and a shortened name's tail read
@@ -125,7 +147,9 @@ onLinux {
   # a page wider than its window, a part arriving that shifts the words,
   # text under 12 px and a drawing's label under 9 px, faint text, and a
   # control named apart from what it shows, each from what the live sites
-  # did on 22 November 2026.
+  # did on 22 November 2026, with the "?" that opens a Keys list as the
+  # one mark that may stand alone, and a drawing's numbers that lead
+  # nowhere from the page of 11 December.
   pixels-probe-holds-every-pixel = probed "pixels-probe-holds-every-pixel" ./pixels-test.py {
     FONTCONFIG_FILE = noFonts;
   };

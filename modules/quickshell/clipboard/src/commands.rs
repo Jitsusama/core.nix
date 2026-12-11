@@ -12,7 +12,7 @@ const FLAGS: [&str; 8] = [
     "--vocabulary",
     "--keep",
     "--largest",
-    "--pictures",
+    "--files",
     "--largest-picture",
     "--room",
     "--emoji",
@@ -27,7 +27,7 @@ pub fn help() -> Help {
     )
     .example(
         "clipboard-history --socket c.sock --vocabulary w.json",
-        "keeps 200 copies, and no pictures",
+        "keeps 200 copies until it ends, and no pictures",
     )
     .example(
         "clipboard-history --socket c.sock --vocabulary w.json \\\n  --keep 0",
@@ -37,7 +37,7 @@ pub fn help() -> Help {
     .option("--vocabulary FILE", "the launcher's words.json")
     .option("--keep N", "how many copies it keeps; 200")
     .option("--largest BYTES", "the largest text kept; 1 MiB")
-    .option("--pictures DIR", "where pictures are kept; none without")
+    .option("--files DIR", "where copies are kept through a restart")
     .option("--largest-picture BYTES", "the largest picture; 64 MiB")
     .option("--room BYTES", "the room its pictures take; 256 MiB")
     .option("--emoji LIST", "the launcher's emoji, served as rows")
@@ -52,7 +52,7 @@ pub struct Settings {
     pub vocabulary: PathBuf,
     pub keep: usize,
     pub largest: usize,
-    pub pictures: Option<PathBuf>,
+    pub files: Option<PathBuf>,
     pub largest_picture: usize,
     pub room: usize,
     pub emoji: Option<PathBuf>,
@@ -71,7 +71,7 @@ pub fn settings(args: &[String]) -> Result<Settings, Failure> {
     let (mut socket, mut vocabulary) = (None, None);
     let mut keep = 200;
     let mut largest = 1 << 20;
-    let mut pictures = None;
+    let mut files = None;
     let mut largest_picture = 64 << 20;
     let mut room = 256 << 20;
     let mut emoji = None;
@@ -106,7 +106,7 @@ pub fn settings(args: &[String]) -> Result<Settings, Failure> {
             "--vocabulary" => vocabulary = Some(PathBuf::from(value()?)),
             "--keep" => keep = count(value()?, "a count")?,
             "--largest" => largest = count(value()?, "bytes")?,
-            "--pictures" => pictures = Some(PathBuf::from(value()?)),
+            "--files" => files = Some(PathBuf::from(value()?)),
             "--largest-picture" => largest_picture = count(value()?, "bytes")?,
             "--room" => room = count(value()?, "bytes")?,
             "--emoji" => emoji = Some(PathBuf::from(value()?)),
@@ -130,7 +130,7 @@ pub fn settings(args: &[String]) -> Result<Settings, Failure> {
         vocabulary,
         keep,
         largest,
-        pictures,
+        files,
         largest_picture,
         room,
         emoji,
@@ -165,7 +165,7 @@ mod tests {
     fn each_of_the_units_two_lines_reads_as_it_did() {
         let (exit, said, kept) = read(
             "--socket /run/user/1000/clipboard-history.sock --vocabulary /nix/w.json \
-             --keep 50 --pictures /run/user/1000/clipboard-history --emoji /nix/emoji.json",
+             --keep 50 --files /run/user/1000/clipboard-history --emoji /nix/emoji.json",
         );
         assert_eq!(
             exit,
@@ -179,7 +179,7 @@ mod tests {
                 vocabulary: PathBuf::from("/nix/w.json"),
                 keep: 50,
                 largest: 1 << 20,
-                pictures: Some(PathBuf::from("/run/user/1000/clipboard-history")),
+                files: Some(PathBuf::from("/run/user/1000/clipboard-history")),
                 largest_picture: 64 << 20,
                 room: 256 << 20,
                 emoji: Some(PathBuf::from("/nix/emoji.json")),
@@ -193,7 +193,7 @@ mod tests {
             "the unit keeping none was refused: {said}"
         );
         assert!(
-            none.is_some_and(|none| none.keep == 0 && none.pictures.is_none()),
+            none.is_some_and(|none| none.keep == 0 && none.files.is_none()),
             "--keep 0 kept something"
         );
     }

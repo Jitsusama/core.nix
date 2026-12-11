@@ -6,7 +6,8 @@
 # said to open none, as the walk has it, and no other is said left by the walk, queued or
 # begun; and one handed over to open no window that's parked here is said woken as it is,
 # its window with it; and a want's bell is said held once, while his desktop marks him away,
-# and rung twice, before that and after; and a portal's file that says something and isn't
+# and rung twice, before that and after; and an answer he didn't wait for is said sounded and
+# held by words of its own; and a portal's file that says something and isn't
 # believed is said once for each kind of reason until it is read believed or empty, by its
 # own name, eight lines a file at most, its line's own words never repeated; and a window
 # opened as a portal's, unread for want of the sessions terminal's pid, is said so once.
@@ -48,12 +49,31 @@ heard "a hand-over's word to open none left, for the one above and no other" 1 \
   "was handed over to open no window, but"
 heard "the want bell held each time his desktop marks him away" 2 \
   "sessions: held the want bell for LIVE01 (a want), since his desktop marks him away"
-# Three as first heard and as he's marked here again, and four where the
-# window with the keys shows another cell, no running portal's, or none.
-heard "the want bell rung, as first heard, marked here again and not looked at" 7 \
+# Once as it was first heard, this run's shell saying him away from its
+# start, and once with his mark saying here and the shell away again.
+heard "the want bell held each time the shell itself says him away" 2 \
+  "sessions: held the want bell for LIVE01 (a want), since his desktop's keys have been still"
+# Three as the shell says him here and as he's marked here again, and four
+# where the window with the keys shows another cell, no running portal's,
+# or none.
+heard "the want bell rung, the shell saying him here, marked here again and not looked at" 7 \
   "sessions: rang the want bell for LIVE01 (a want)"
-heard "the want bell rung for a call held until he's back, him marked here, its kind said" 2 \
+# Two for a call held until he's back, and one for an ask for his yes
+# that says an answer's mark, which only a question is believed on.
+heard "the want bell rung for two calls held for him and an ask for his yes marked an answer" 3 \
   "sessions: rang the want bell for LIVE01 (approval)"
+heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
+  "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
+# An answer he didn't wait for is said by its own words, sounded and held,
+# so the two sounds are counted apart; a want marked no answer rings, as
+# does an answer whose presence speaks of another moment than the want
+# that rang.
+heard "an answer he didn't wait for sounded in the bell's place, him marked here" 1 \
+  "sessions: sounded an answer for LIVE01, in the want bell's place"
+heard "the answer's sound held while his desktop marks him away" 1 \
+  "sessions: held the answer's sound for LIVE01, since his desktop marks him away"
+heard "the want bell rung for a want that is marked no answer, its kind said" 3 \
+  "sessions: rang the want bell for LIVE01 (question)"
 unbelieved="sessions: the portal's file FARAWY isn't believed, "
 heard "a portal's line that is no line, once, though another reason came between" 1 \
   "${unbelieved}its line being no cell, a space, a pid and its end, so its window shows no cell"

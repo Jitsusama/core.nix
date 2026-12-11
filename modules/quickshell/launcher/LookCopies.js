@@ -1,0 +1,155 @@
+// The whole file behind a look another machine raised, where its want says a copy of it lies
+// under a quest's folder (the harness's look-want.ts `copy`, said where the look's words were
+// cut or it has none, as a picture hasn't): the node's share brings a quest's folder home, so
+// the file is here under a path this machine makes itself, and Now.qml's Open copies it out
+// through look-whole.sh and opens that. A room's look carried only the start of a long file
+// and nothing of a picture, and four pictures a room made were carried home by hand (WCJQSG,
+// 2026-12-11). What the want says is a session's word, so each part is held to its shape
+// here before any is joined to a path, and the bytes are held to their sum by the script.
+// Kept apart from the view, so the `a-look-leads-to-its-cell` check runs it in Qt's own engine
+// (tests/look-cells.qml).
+.pragma library
+
+// A quest's id, as the harness mints one, long or, as each is from 9 Dec 2026, its six
+// letters alone (QuestId.js's SHAPE, said again here since look-cells copies this file
+// without that one's folder); the only words joined to the quests' folder.
+const QUEST = /^(?:QEST-\d{8}-)?[0-9A-Z]{6}$/u;
+// A file's sum as the harness says it: SHA-256, in small hex.
+const SUM = /^[0-9a-f]{64}$/u;
+// The longest path within a quest's folder the harness names.
+const PATH_MOST = 2000;
+// What a picture's name ends in, as the harness copies one (look-want.ts).
+const PICTURE = /\.(?<ending>png|jpe?g|gif|webp|avif|heic|bmp|ico)$/iu;
+const MARKDOWN = /\.(?:md|markdown)$/iu;
+// How the name of a look's carried copy ends, which its whole file's copy puts aside.
+const ENDING = /\.[a-z]+$/u;
+// The space a cut leaves at its end; Qt's engine has no trimEnd.
+const TRAILING = /\s+$/u;
+// The most lines and letters of a look's words its drawer shows before it's opened.
+const LINES_SHOWN = 6;
+const LETTERS_SHOWN = 480;
+
+// Whether `code` is a character no path part or shown word may hold: a control, or one
+// that sets how text runs or hides in it, as the marks that turn its direction do.
+function unseen(code) {
+    return code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0xad || code === 0x61c
+        || (code >= 0x200b && code <= 0x200f) || (code >= 0x2028 && code <= 0x202e)
+        || (code >= 0x2060 && code <= 0x206f) || code === 0xfeff;
+}
+
+// Whether `part` is one step of a path within a folder: a name, never empty, a step up or
+// in place, nor holding a backslash or a character unseen.
+function plainPart(part) {
+    return part !== "" && part !== "." && part !== ".." && !part.includes("\\")
+        && !Array.from(part).some(letter => unseen(letter.codePointAt(0)));
+}
+
+// The whole file a look's `copy` names, for a look raised by a session on `quest`: which
+// quest's folder it lies in, its `path` within, the `sum` of its bytes and whether it is a
+// `picture` by its name; null where any part is out of shape, or the quest isn't the one
+// its session says it is on. That quest is the session's own word too, as the copy is, so
+// it fences nothing: what holds is the sum, since only bytes the session could already
+// name are ever copied, and the copy never travels back (HBZALA, 2026-12-11). One lying in
+// another quest's folder, as its parent's, is left to its carried words by that.
+function whole(copy, quest) {
+    const path = typeof copy?.path === "string" ? copy.path : "";
+    if (typeof copy?.quest !== "string" || !QUEST.test(copy.quest) || copy.quest !== quest
+        || typeof copy.sha256 !== "string" || !SUM.test(copy.sha256)
+        || path.length > PATH_MOST || !path.split("/").every(plainPart)) {
+        return null;
+    }
+    return { quest: copy.quest, path, sum: copy.sha256, picture: PICTURE.test(path) };
+}
+
+// The look a room's picture is, which carries no words: one with only its whole file to
+// open, where its want says it isn't text, names a copy in shape for a session on `quest`,
+// and that copy is a picture by its name; null for anything else with no words, which
+// leads to its session as before, since nothing here is asked to open a file of no
+// known kind.
+function wordless(given, quest) {
+    const called = String(given?.title ?? "").trim();
+    const found = whole(given?.copy, quest);
+    if (called === "" || given?.binary !== true || found === null || !found.picture) {
+        return null;
+    }
+    return { title: called, target: "", kind: "file", text: "", cut: false, form: "",
+        reads: `whole:${found.sum}` };
+}
+
+// How the copy of look `one`'s whole file is named and opened, as LookWants.js's copied
+// answers for its carried words: a picture keeps its own ending, in small letters, and
+// is opened by what the desktop opens pictures with; words are read in the reader where
+// they're markdown and it's here (`reader`), else as plain text. `named` is the name
+// LookWants.js's copied gives the look's carried copy, whose ending is put aside for
+// this one's, behind a word that tells the two files apart.
+function wholeCopied(one, named, reader) {
+    const stem = String(named).replace(ENDING, "");
+    const picture = PICTURE.exec(String(one?.whole?.path ?? ""));
+    if (one?.whole?.picture === true && picture !== null) {
+        return { name: `${stem}-whole.${picture[1].toLowerCase()}`, by: ["xdg-open"] };
+    }
+    const reads = MARKDOWN.test(String(one?.whole?.path ?? ""))
+        && typeof reader === "string" && reader.trim() !== "";
+    return { name: `${stem}-whole.${reads ? "md" : "txt"}`, by: reads ? [reader] : ["xdg-open"] };
+}
+
+// Which of the drawer's words say what look `one`'s Open opens where it names a whole
+// file: a picture, or the whole of its words; "" for a look naming none.
+function opensSaid(one) {
+    if (!one?.whole) {
+        return "";
+    }
+    return one.whole.picture ? "opensPicture" : "opensWhole";
+}
+
+// What tells look `one` from another raised under its id gains the sum of the whole file
+// it names (LookWants.js's saysOf reads `reads`): a long file revised past the start its
+// want carries is another look, though every carried word is the same.
+function summed(one) {
+    const sum = one?.whole?.sum;
+    if (typeof sum === "string" && !String(one.reads ?? "").includes(sum)) {
+        one.reads = `${one.reads ?? ""} whole:${sum}`;
+    }
+    return one;
+}
+
+// What became of an Open of a look's whole file, by how look-whole.sh ended (`code`) and
+// whether the look carries words of its own (`worded`): "whole" where the file opened;
+// "start" where it didn't and the carried words open in its place, which are only its
+// start where the look was cut; and "none" where nothing can open.
+function fellTo(code, worded) {
+    if (code === 0) {
+        return "whole";
+    }
+    return worded ? "start" : "none";
+}
+
+// Why look-whole.sh left a file unopened, by how it ended, for the journal's line.
+function whySaid(code) {
+    return { 3: "it isn't in the quest's folder here yet", 4: "a part of its path is a link",
+        5: "it is past 5 MiB", 6: "its bytes aren't the ones the look named",
+        7: "its copy couldn't be written", 124: "its copy took too long and was ended" }[code]
+        ?? `the copier ended ${code}`;
+}
+
+// Which of the launcher's words tell him what an Open that fell short did (`fell`, as
+// fellTo says it), by how the copier ended: only one that found no file (3) says it isn't
+// here yet, which waiting may mend; any other says it couldn't be opened here.
+function shortSaid(code, fell) {
+    return `${fell === "start" ? "start" : "whole"}${code === 3 ? "Away" : "Unopened"}`;
+}
+
+// The first lines of a look's carried words, for its drawer, so what it is can be read
+// before it's opened: at most LINES_SHOWN lines with something on them and LETTERS_SHOWN
+// letters, each line's unseen characters left out, an ellipsis after where more follows.
+function firstLines(text) {
+    const lines = String(text ?? "").split("\n")
+        .map(line => Array.from(line).filter(letter => !unseen(letter.codePointAt(0)))
+            .join("").trim())
+        .filter(line => line !== "");
+    const shown = lines.slice(0, LINES_SHOWN).join("\n");
+    const short = shown.length > LETTERS_SHOWN ? shown.slice(0, LETTERS_SHOWN).replace(TRAILING, "")
+        : shown;
+    const more = lines.length > LINES_SHOWN || short.length < shown.length;
+    return short === "" || !more ? short : `${short}\u2026`;
+}
