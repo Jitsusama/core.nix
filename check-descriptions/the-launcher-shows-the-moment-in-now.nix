@@ -126,10 +126,10 @@
   that finds no file opening nothing and his next asking no copy and leading to its
   session, its drawer saying its file opens; a look that asks nothing blocks no session
   and its side says none, read from a presence or the looks folder, where one that asks
-  blocks the session that left it while that session wants Joel; what a session asks is
-  said on its row as the agents daemon serves it, one it holds back by its words that it
-  can't be shown and one not served yet by its session's name, never by its presence's own
-  line; and a send refused over
+  blocks the session that left it while that session wants Joel; a session's ask listed
+  as what it asks is named, where Deal With It fills its prompt, by the line the agents
+  daemon serves, or by its session's name where the daemon serves none, and not by its
+  presence's own line; and a send refused over
   an answer an hour out is warned of in the journal with how long it's been out, where one
   refused inside the node's answering is said there with no warning
 ''

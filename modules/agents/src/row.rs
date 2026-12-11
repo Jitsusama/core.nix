@@ -275,19 +275,25 @@ pub fn about(works: &str, titles: &[&str]) -> String {
 /// session that asks him named itself by the presence's own line, read
 /// in the shell as it is written, so a payload held back on every row
 /// of this daemon's was drawn there all the same (Y2YBTS, 2026-12-11).
+/// A held line is served as no ask, not as the words that it can't be
+/// shown: the shell names the row by its session then, and what it
+/// types to the session as his never quotes this daemon's own words
+/// as what was asked (a council, the same day).
 fn asked_and_noted(
     presence: Option<&Value>,
     asks: bool,
     title: &str,
     words: &Words,
 ) -> (String, String) {
-    let asked = presence
+    let wants = presence
         .and_then(|presence| presence.get("wants"))
-        .filter(|_| asks)
-        .map_or_else(String::new, |wants| crate::drawer::wanted(wants, words));
-    if !asked.is_empty() {
-        return (asked.clone(), asked);
+        .filter(|_| asks);
+    let noted = wants.map_or_else(String::new, |wants| crate::drawer::wanted(wants, words));
+    if !noted.is_empty() {
+        let held = wants.is_some_and(crate::wants::held);
+        return (if held { String::new() } else { noted.clone() }, noted);
     }
+    let asked = String::new();
     let working = about(
         text(presence, "/worksOn").unwrap_or(""),
         &[title, text(presence, "/questInfo/title").unwrap_or("")],
@@ -1055,17 +1061,26 @@ mod tests {
     }
 
     /// What a row serves as what its session asks him is weighed as its
-    /// note is: the line on one line, the words that it can't be shown
-    /// for a held one, and nothing where its line draws nothing, the
-    /// want isn't his or it wants nothing, so For You's row of the ask
-    /// names itself by no letter this daemon held back.
+    /// note is: the line on one line, and nothing where the line is held
+    /// back, draws nothing, the want isn't his or it wants nothing, so
+    /// For You's row of the ask names itself by no letter this daemon
+    /// held back, nor by the daemon's own words in the ask's place. Read
+    /// off the record the daemon serves, where the shell reads it.
     #[test]
     fn what_a_row_serves_as_asked_is_weighed_as_its_note_is() {
         let payload = r#"{"kind":"secret-ask","item":"op://v/i/f"}"#;
         let asked = |wants: Value| {
             let record = json!({"presence": {"addresses": ["P"], "wants": wants,
                 "worksOn": "x"}});
-            made(&record, Place::default(), &given()).asked
+            let row = made(&record, Place::default(), &given());
+            let mut served = crate::served::Served::default();
+            served.take(crate::served::made(
+                &[crate::row::Shown::Session(Box::new(row))],
+                "",
+            ));
+            served.get("row:agents:P").expect("its row")["row"]["held"]["asked"]
+                .as_str()
+                .map(str::to_owned)
         };
         assert_eq!(
             [
@@ -1075,13 +1090,7 @@ mod tests {
                 asked(json!({"kind": "secret-ask", "said": payload})),
                 asked(Value::Null),
             ],
-            [
-                "May I push main?",
-                "what it asks can't be shown here",
-                "",
-                "",
-                ""
-            ],
+            ["May I push main?", "", "", "", ""].map(|one| Some(one.to_owned())),
             "what is served as asked for a line of two lines, a held line, one that draws \
              nothing, a held line that isn't his, and no want at all"
         );

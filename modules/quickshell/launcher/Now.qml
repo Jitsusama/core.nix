@@ -3148,7 +3148,8 @@ Provider {
     // its window and how it stands are (wantsKept).
     function wantRow(made, session) {
         // What it asked, as the agents daemon weighed it for its row (Agents.qml's
-        // askedOf), or the session by its name. Read here from its presence as written,
+        // askedOf), or the session by its name where the daemon serves no ask of it,
+        // a line it holds back among them. Read here from its presence as written,
         // a line the daemon holds back on every row of its own, a secret's payload or
         // one past what it reads, was drawn on this one (Y2YBTS, 2026-12-11).
         const asked = String(source("agents")?.askedOf?.(session.address) || session.title);
