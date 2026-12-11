@@ -24,6 +24,7 @@
   the window is given to say as the page is left being that an ask standing ended there, or
   why a set had ended it in a line naming the page left, kept no longer, none of those lines
   advising an ask, and what it is given as a set fails being that the page could not be read
-  whatever ended the ask,
+  whatever ended the ask, in a line advising none at once, an ask made by a name found by it
+  as he leaves, at a set and as its ending is told, wherever the name leads since,
   and a link written as a file's address set as words with nothing to follow
 ''
