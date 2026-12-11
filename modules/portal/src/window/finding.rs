@@ -622,8 +622,9 @@ impl<Out: Write> Window<Out> {
                     None => self.lapsed.retain(|ended| *ended != self.cell.address),
                 }
                 self.says_its_ask();
-                if self.by == By::Return {
-                    // A cell he chose from a list is where he is.
+                if matches!(self.by, By::Return | By::Made) {
+                    // A cell he chose from a list is where he is,
+                    // and so is one of work he started.
                     self.where_he_was.keep(&self.cell.address);
                 }
                 self.title_by_the_cell()?;
