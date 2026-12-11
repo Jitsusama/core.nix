@@ -51,6 +51,39 @@ fn names_normal(line: &str) -> bool {
         .any(|mode| line.starts_with(mode))
 }
 
+/// Whether the screen reads as Normal's: its line names no mode and
+/// nothing is typed on the row under it, where a command, a search
+/// or a place says itself by what it opens with. The line alone reads
+/// the same over each of those. A passing note is said on that row
+/// too, and one that opened as a prompt does would read as typed:
+/// none does.
+fn in_normal(rows: &[String]) -> bool {
+    let typed = [":", "/", "?", "in: "];
+    names_normal(&rows[23]) && !typed.iter().any(|prompt| rows[24].starts_with(prompt))
+}
+
+#[test]
+fn normal_is_told_from_a_mode_named_and_from_what_is_typed_under_the_line() {
+    let screen = |line: &str, under: &str| {
+        let mut rows = vec![String::new(); 25];
+        rows[23] = line.to_owned();
+        rows[24] = under.to_owned();
+        rows
+    };
+    for (line, under) in [("", ""), ("3 lines back", "2 lines yanked")] {
+        assert!(
+            in_normal(&screen(line, under)),
+            "{line:?} over {under:?} doesn't read as Normal"
+        );
+    }
+    for line in ["insert", "visual", "visual line  2 lines"] {
+        assert!(!in_normal(&screen(line, "")), "{line:?} reads as Normal");
+    }
+    for under in [":", ":q", "/gate", "?gate", "in: core.nix"] {
+        assert!(!in_normal(&screen("", under)), "{under:?} reads as Normal");
+    }
+}
+
 /// The portal running in a terminal of the test's own.
 struct Running {
     terminal: Joined,
@@ -253,7 +286,7 @@ impl Running {
     /// Takes the keys from the cell and closes the window by `:q`.
     fn closes(&self) {
         self.press(KeyCode::Esc, KeyModifiers::NONE);
-        self.until("normal mode named", |rows| names_normal(&rows[23]));
+        self.until("normal mode named", in_normal);
         self.type_in(":q");
         self.until("the command typed", |rows| rows[24] == ":q");
         self.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -433,7 +466,7 @@ fn a_terminal_that_can_t_tell_shift_escape_is_named_the_chord_it_delivers() {
         "attach": ["sh", "-c", "echo the held cell; cat"]});
     let running = asked_in("xterm-256color", &["gate", "room"], cells, session, None);
     let rows = running.until("the cell over the line", |rows| rows[0] == "the held cell");
-    assert!(names_normal(&rows[23]), "it didn't open in Normal");
+    assert!(in_normal(&rows), "it didn't open in Normal");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
     running.until("the chord named once the cell has the keys", |rows| {
         rows[23] == "insert Ctrl+\\ Ctrl+N normal"
@@ -448,7 +481,7 @@ fn a_terminal_that_can_t_tell_shift_escape_is_named_the_chord_it_delivers() {
     // And the chord it names is one it takes.
     running.press(KeyCode::Char('\\'), KeyModifiers::CONTROL);
     running.press(KeyCode::Char('n'), KeyModifiers::CONTROL);
-    running.until("the line naming Normal", |rows| names_normal(&rows[23]));
+    running.until("the line naming Normal", in_normal);
     running.type_in(":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(running.ended(), Some(0));
@@ -765,7 +798,7 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
     ]));
     running.until("the cell", |rows| rows[0] == "ready");
     running.press(KeyCode::Esc, KeyModifiers::NONE);
-    running.until("normal mode named", |rows| names_normal(&rows[23]));
+    running.until("normal mode named", in_normal);
     running.type_in(" f");
     running.until("the finder over the cell", |rows| {
         rows.iter()
@@ -851,7 +884,7 @@ fn minus_and_return_go_out_and_in_through_what_the_finder_lists_to_a_cell_that_n
     );
     running.until("the cell", |rows| rows[0] == "the gate");
     running.press(KeyCode::Esc, KeyModifiers::NONE);
-    running.until("normal mode named", |rows| names_normal(&rows[23]));
+    running.until("normal mode named", in_normal);
     running.type_in(" f");
     let lists = |title: &'static str| {
         move |rows: &[String]| rows.iter().any(|row| row.trim_start().starts_with(title))
@@ -938,7 +971,7 @@ fn the_finder_lists_a_cell_he_was_in_that_took_a_turn_since_until_a_window_shows
     let out_a_level = |running: &Running| {
         running.until("the gate he named", |rows| rows[0] == "the gate");
         running.press(KeyCode::Esc, KeyModifiers::NONE);
-        running.until("normal mode named", |rows| names_normal(&rows[23]));
+        running.until("normal mode named", in_normal);
         running.type_in(" f");
         running.until("the finder over the cell", |rows| {
             !row(rows, "Cells  ").is_empty()
@@ -1390,7 +1423,7 @@ fn asked_to_hold_a_window_he_closed_goes_at_once() {
     let running = held("echo ready; sleep 300");
     running.until("the cell", |rows| rows[0] == "ready");
     running.press(KeyCode::Esc, KeyModifiers::NONE);
-    running.until("normal mode named", |rows| names_normal(&rows[23]));
+    running.until("normal mode named", in_normal);
     running.type_in(":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(running.ended(), Some(0));
@@ -1440,7 +1473,7 @@ fn closing_it_doesn_t_wait_on_a_join_that_ignores_the_hang_up() {
     let running = running("trap '' HUP; echo deaf; sleep 300");
     running.until("the cell", |rows| rows[0] == "deaf");
     running.press(KeyCode::Esc, KeyModifiers::NONE);
-    running.until("normal mode named", |rows| names_normal(&rows[23]));
+    running.until("normal mode named", in_normal);
     running.type_in(":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(running.ended(), Some(0));
@@ -1451,7 +1484,7 @@ fn the_leader_s_verbs_float_once_it_has_waited_and_one_of_them_closes_the_window
     let running = running("echo ready; sleep 300");
     running.until("the cell", |rows| rows[0] == "ready");
     running.press(KeyCode::Esc, KeyModifiers::NONE);
-    running.until("normal mode named", |rows| names_normal(&rows[23]));
+    running.until("normal mode named", in_normal);
     running.type_in(" ");
     // No key follows the leader, so only the window waking itself
     // draws them.
