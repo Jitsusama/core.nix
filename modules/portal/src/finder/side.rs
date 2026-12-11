@@ -4,9 +4,10 @@
 //! passed it on: "most of the text is cut off and it doesn't give me
 //! good deetail"). It says what the look is, how it stands and for
 //! how long, what happened and why that matters to him, what
-//! opening it is called, each answer it offers on a row of its own
-//! with what follows that answer under it, the cell that points him
-//! at it by its whole name, and then what it points at, whole.
+//! Return does on the row he is on, each answer it offers on a row
+//! of its own with what follows that answer under it, the cell that
+//! points him at it by its whole name, and then what it points at,
+//! whole.
 //!
 //! Every other row of the finder has six rows of preview. A look's
 //! side takes as many as it has words for: beside the list all the
@@ -27,8 +28,22 @@ use crate::theme::Theme;
 /// The squares what follows an answer is set in from its label.
 const UNDER: u16 = 2;
 
-/// What Return does on a look whose answers are picked from here.
+/// What Return does on a look whose answers are picked from here,
+/// and on the row of its own list that opens it where its session
+/// calls opening it nothing.
 const LISTS: &str = "pick an answer";
+const OPENS: &str = "open it";
+
+/// Which row a look's side is drawn for, since what Return does
+/// there is the row's and not the look's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum On {
+    /// The look's own row in the list of looks.
+    Listed,
+    /// A row of the look's own list, a level in: the choice it is,
+    /// or none on the row that opens the look.
+    Within(Option<usize>),
+}
 
 /// Where a look's side may be drawn.
 #[derive(Clone, Copy, Debug)]
@@ -116,8 +131,28 @@ fn kind(look: &Look) -> &'static str {
     }
 }
 
-/// Every row a look's side has to say, `room` squares across.
-fn said(look: &Look, room: usize) -> Vec<Row> {
+/// What Return does with a look on the row the side is drawn for:
+/// in the list of looks it opens it, or lists its answers where
+/// they're picked from here; a level in it opens it or picks the
+/// row's answer. Nothing where its session calls opening it
+/// nothing and it is opened from the list.
+fn returns(look: &Look, on: On) -> Option<String> {
+    let act = look.offers.act.as_deref();
+    let does = match on {
+        On::Listed if answer::offered(look) => LISTS.to_owned(),
+        On::Listed => act?.to_owned(),
+        On::Within(None) => act.unwrap_or(OPENS).to_owned(),
+        On::Within(Some(nth)) => {
+            let choice = look.offers.choices.get(nth)?;
+            format!("pick \"{}\"", choice.label)
+        }
+    };
+    Some(format!("Return: {does}"))
+}
+
+/// Every row a look's side has to say on the row it is drawn for,
+/// `room` squares across.
+fn said(look: &Look, on: On, room: usize) -> Vec<Row> {
     let rows = Vec::new();
     let mut side = Laying { rows, room };
     side.say(Tone::Strong, 0, &look.title);
@@ -135,12 +170,12 @@ fn said(look: &Look, room: usize) -> Vec<Row> {
         side.say(Tone::Text, 0, told);
     }
     side.part();
-    // Return opens a look but one whose answers it lists, a level
-    // in, where the first row opens it.
-    let listed = answer::offered(look).then_some(LISTS);
-    if let Some(act) = listed.or(look.offers.act.as_deref()) {
-        side.say(Tone::Text, 0, &format!("Return: {act}"));
+    if let Some(does) = returns(look, on) {
+        side.say(Tone::Text, 0, &does);
     }
+    // Its answers are a part of their own: under what Return does
+    // they read as what it does, which a level in is one of them.
+    side.part();
     for choice in &look.offers.choices {
         side.say(Tone::Strong, 0, &choice.label);
         if let Some(follows) = &choice.follows {
@@ -178,10 +213,16 @@ fn held(mut rows: Vec<Row>, have: usize) -> Vec<Row> {
     rows
 }
 
-/// Draws the side of a look in `at`.
-pub(super) fn pointed(frame: &mut Frame, at: Room, look: &Look, theme: &Theme, inks: &Inks) {
+/// Draws the side of a look in `at`, for the row it is drawn on.
+pub(super) fn pointed(
+    frame: &mut Frame,
+    at: Room,
+    (look, on): (&Look, On),
+    theme: &Theme,
+    inks: &Inks,
+) {
     let Room { first, across, .. } = at;
-    let rows = said(look, usize::from(across));
+    let rows = said(look, on, usize::from(across));
     // It stands where a preview does while a preview's rows hold
     // it, and grows up from the foot into the rows left empty.
     let needs = u16::try_from(rows.len()).unwrap_or(u16::MAX).max(PREVIEW);
@@ -248,7 +289,7 @@ mod tests {
 
     #[test]
     fn a_look_that_says_no_more_is_what_it_is_its_age_its_cell_and_what_it_points_at() {
-        let side = read(&said(&look(&json!({})), 60));
+        let side = read(&said(&look(&json!({})), On::Listed, 60));
         let stood = "W page \u{b7} 12 min ago";
         let plain = [
             "The bar at narrow widths",
@@ -259,7 +300,7 @@ mod tests {
         ];
         assert_eq!(side, plain);
         // One whose instant can't be read says no age.
-        let undated = read(&said(&look(&json!({"at": "then"})), 60));
+        let undated = read(&said(&look(&json!({"at": "then"})), On::Listed, 60));
         assert_eq!(undated[1], "W page");
     }
 
@@ -270,7 +311,7 @@ mod tests {
             "matters": "At 76 columns it showed the folder alone.",
             "choices": [{"label": "Keep It", "description": "It stays as it is from now on."},
                 {"label": "Roll It Back"}]});
-        let side = read(&said(&look(&told), 30));
+        let side = read(&said(&look(&told), On::Listed, 30));
         let whole = [
             "The bar at narrow widths",
             "W asks you to pick",
@@ -283,6 +324,7 @@ mod tests {
             "folder alone.",
             "",
             "Return: pick an answer",
+            "",
             "Keep It",
             "  It stays as it is from",
             "  now on.",
@@ -298,26 +340,56 @@ mod tests {
             "a row passed the side"
         );
         // An answer is said strongly and what follows it quietly.
-        let rows = said(&look(&told), 30);
-        assert_eq!(rows[11], Row::Said(Tone::Strong, 0, "Keep It".to_owned()));
+        let rows = said(&look(&told), On::Listed, 30);
+        assert_eq!(rows[12], Row::Said(Tone::Strong, 0, "Keep It".to_owned()));
         let follows = "It stays as it is from".to_owned();
-        assert_eq!(rows[12], Row::Said(Tone::Muted, UNDER, follows));
+        assert_eq!(rows[13], Row::Said(Tone::Muted, UNDER, follows));
         // One whose session nothing here can tell says where its
         // answer is given, and what Return does with it still.
         let mut afar = look(&told);
         afar.address = None;
-        let side = read(&said(&afar, 30));
+        let side = read(&said(&afar, On::Listed, 30));
         assert_eq!(side[1], "W asks you to pick, in its");
         assert_eq!(side[10], "Return: Try the Bar");
     }
 
     #[test]
+    fn a_level_in_the_side_says_what_return_does_on_the_row_he_is_on() {
+        let told = json!({"asks": true, "act": "Try the Bar",
+            "choices": [{"label": "Keep It"}, {"label": "Roll It Back"}]});
+        let does = |look: &Look, on: On| {
+            let side = read(&said(look, on, 60));
+            let at = side.iter().position(|row| row.starts_with("Return: "));
+            at.map(|at| side[at..at + 3].join("|"))
+        };
+        // The list of looks goes in; the level's first row opens
+        // the look, by what its session calls that, and each row
+        // under it picks its own answer. The answers stand apart
+        // from what Return does, the same on every row.
+        let asked = look(&told);
+        let listed = "Return: pick an answer||Keep It";
+        assert_eq!(does(&asked, On::Listed).as_deref(), Some(listed));
+        let opens = "Return: Try the Bar||Keep It";
+        assert_eq!(does(&asked, On::Within(None)).as_deref(), Some(opens));
+        let picks = "Return: pick \"Roll It Back\"||Keep It";
+        assert_eq!(does(&asked, On::Within(Some(1))).as_deref(), Some(picks));
+        // A row past its answers says nothing of Return.
+        assert_eq!(does(&asked, On::Within(Some(2))), None);
+        // One whose session calls opening it nothing still says so
+        // on the row that opens it.
+        let uncalled = look(&json!({"asks": true, "choices": [{"label": "Keep It"}]}));
+        let opens = "Return: open it||Keep It";
+        assert_eq!(does(&uncalled, On::Within(None)).as_deref(), Some(opens));
+    }
+
+    #[test]
     fn a_look_that_wants_words_alone_says_where_they_re_given() {
-        let side = read(&said(&look(&json!({"asks": true, "words": true})), 60));
+        let wants = look(&json!({"asks": true, "words": true}));
+        let side = read(&said(&wants, On::Listed, 60));
         let stood = "W wants your words, answered in its cell \u{b7} 12 min ago";
         assert_eq!(side[1], stood);
         // One that asks no more than to be opened is what it is.
-        let opened = read(&said(&look(&json!({"asks": true})), 60));
+        let opened = read(&said(&look(&json!({"asks": true})), On::Listed, 60));
         assert_eq!(opened[1], "W page \u{b7} 12 min ago");
     }
 
