@@ -12,5 +12,9 @@
   none that walk holds and tells none it began; and his press as the boot's walk still goes
   takes over the one that walk holds queued, which is then told to carry on and opened as
   his press opens one, and the one that walk began telling it nothing waits to be told to
-  carry on once it runs
+  carry on once it runs; and each portal the daemon kept open as that boot ended is opened
+  again once, after the walk has settled or at once where no walk begins, by the portal's
+  own words on the cell it showed, classed by that cell in the sessions' terminal, on its
+  kept screen with no activation token and no focus asked, one whose kept cell is no address
+  opened by nothing
 ''
