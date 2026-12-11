@@ -1942,11 +1942,20 @@ fn fwupd(connection: &zbus::blocking::Connection) -> Vec<Value> {
         };
         offered.insert(id.to_owned(), said);
     }
-    // fwupd answers an empty history with an error, which is no history.
-    let history = proxy
-        .call::<_, _, Dicts>("GetHistory", &())
-        .map(|entries| entries.iter().map(as_json).collect::<Vec<_>>())
-        .unwrap_or_default();
+    // fwupd answers an empty history with an error of its own, which is
+    // no history. Any other is a history unread: read as none in silence,
+    // an update waiting for the restart went from the list with no word
+    // why (a council, 2026-12-11), so the journal says it.
+    let history = match proxy.call::<_, _, Dicts>("GetHistory", &()) {
+        Ok(entries) => entries.iter().map(as_json).collect::<Vec<_>>(),
+        Err(zbus::Error::MethodError(name, _, _)) if firmware::is_no_history(name.as_str()) => {
+            Vec::new()
+        }
+        Err(why) => {
+            eprintln!("<4>fwupd's history wasn't read, so no update waiting is known: {why}");
+            Vec::new()
+        }
+    };
     records.extend(firmware::records(
         &devices,
         &offered,
