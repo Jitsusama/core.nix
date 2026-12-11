@@ -215,8 +215,8 @@ enum Carried {
         #[serde(default)]
         after: u64,
         /// The fence each unit's cell runs in on the room. A link
-        /// built before 11 December 2026 drops it unread, so its
-        /// room is told only what the table opens to every cell.
+        /// built before the word drops it unread, so its room is
+        /// told only what the table opens to every cell.
         #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
         fences: std::collections::BTreeMap<String, crate::declared::Kind>,
     },

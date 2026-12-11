@@ -3835,9 +3835,10 @@ The lines are:
     runs in on the room, by the unit, `"none"`, `"fence"` or
     `"strict"`, none where left out; an end says it as its node
     hands it, and an end built before the word reads past it. A
-    fence of any other word fails the frame whole, so a fence named
-    later is to come with a word of its own that an older end reads
-    past. An end sends it
+    fence of any other word fails the frame whole, which ends the
+    link, as any frame does whose kind its end knows and whose body
+    it can't read (below), so a fence named later is to come with a
+    word of its own that an older end reads past. An end sends it
     only to one saying `senses`, and one heard from an end that
     didn't say it is dropped unanswered, which the log says once a
     link. An end sends it as its own node asks,
@@ -3889,8 +3890,10 @@ The lines are:
     agent or the person, doesn't enter it: the room's node says the
     fence, and that node is the same whoever asked. A machine made
     before its maker's node last started is booked again from that
-    node's book as it starts, so it is handed fences after; a machine
-    a hand dialled by its own way is booked by no make, so it never
+    node's book as it starts, so it is handed fences after, where its
+    line in that book reads, names a realm and names a provider the
+    node still asks; one whose line doesn't is booked by nothing, as
+    is a machine a hand dialled by its own way, so neither ever
     is. A link's numbers start over
     as it opens again, so `opened` tells one link's asks from the
     next's, unless that clock was set back between the two or both
@@ -11864,8 +11867,8 @@ start}`, `{"Steer": {"address", "steer", "checked"}}`, `{"Hypha":
 {"quest", "document", "by"}}` for a quest asked of that machine,
 `{"Senses": {"source", "units", "after", "fences"?}}` for what a room
 asks that machine to tell it of a source, `fences` left out where its
-node hands none and dropped unread by a link built before 11
-December 2026, `{"Run": run}` for a command to run
+node hands none and dropped unread by a link built before the
+word, `{"Run": run}` for a command to run
 there, `{"Take": {"kind", "path", "passed"?}}` for a build that machine
 is asked to take, `passed` being `true` where the node proved the build
 and passes it on, `{"Stays": {"lift"?}}` for a mark that machine is
