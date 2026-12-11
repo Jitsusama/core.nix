@@ -90,6 +90,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
 use daemon_serve::serve::{Shared as Served, Wanted, accept, listen};
+use machine::firmware::answers::Answers;
 use machine::interface::{APART, DOMAIN, KINDS, MADE, act_of, error, kind_of, place_of, refused};
 use machine::words::Words;
 use machine::{
@@ -1844,6 +1845,7 @@ fn logind(connection: &zbus::blocking::Connection, slept: &Value) -> Value {
 fn firmware_loop(shared: &Arc<Shared>) {
     let mut bus: Option<zbus::blocking::Connection> = None;
     let mut last = None;
+    let mut answers = Answers::default();
     loop {
         if !due_while_watched(shared, "firmware", FIRMWARE_EVERY, &mut last) {
             if let Some(connection) = bus.take() {
@@ -1859,7 +1861,8 @@ fn firmware_loop(shared: &Arc<Shared>) {
             }
         }
         let stopped = lock(&shared.daemon).acting.unread.clone();
-        let said = bus.as_ref().map(fwupd).filter(|said| !said.is_empty());
+        let said = bus.as_ref().map(|bus| fwupd(bus, &mut answers));
+        let said = said.filter(|said| !said.is_empty());
         firmware_said(&mut lock(&shared.daemon), said, &stopped);
     }
 }
@@ -1918,12 +1921,14 @@ static UNKNOWN_SAID: AtomicU64 = AtomicU64::new(0);
 /// What fwupd offers each device that takes updates, by its id, asked
 /// one by one; `told` is whether fwupd took that its asker shows a
 /// held device, without which what it answers of a hidden one is no
-/// answer (`firmware::declined`). A problem the daemon's table doesn't
-/// know is said in the journal on the way, once.
+/// answer (`firmware::answers::offered`). A problem the daemon's table doesn't
+/// know is said in the journal on the way, once, and so is an ask
+/// that went unanswered, once an error's name (`answers`).
 fn offered_by(
     proxy: &zbus::blocking::Proxy<'_>,
     devices: &[Value],
     told: bool,
+    answers: &mut Answers,
 ) -> BTreeMap<String, firmware::Offered> {
     let mut offered = BTreeMap::new();
     for device in devices {
@@ -1933,7 +1938,10 @@ fn offered_by(
         for bit in firmware::unknown_first(device["Problems"].as_u64(), &UNKNOWN_SAID) {
             eprintln!(
                 "<4>fwupd names a problem this daemon's table doesn't know, bit {bit}, of \
-                 device {id}: said as problem-{bit} where its device is listed"
+                 device {id:?}: said as problem-{bit} where its device is listed, and a \
+                 hidden device fwupd knows no firmware for is left off the list for it; \
+                 PROBLEMS in firmware.rs wants the bit's name from this fwupd's \
+                 FwupdDeviceProblem"
             );
         }
         let flags = device["Flags"].as_u64();
@@ -1941,22 +1949,26 @@ fn offered_by(
         if !firmware::takes_updates(flags) {
             continue;
         }
-        let shown = firmware::shown_to_its_asker(told, flags);
-        let said = match proxy.call::<_, _, Vec<Dict>>("GetUpgrades", &(id,)) {
+        let heard = match proxy.call::<_, _, Vec<Dict>>("GetUpgrades", &(id,)) {
             Ok(releases) => Ok(releases.first().map(as_json)),
             Err(zbus::Error::MethodError(name, why, _)) => {
                 let why = why.unwrap_or_else(|| name.to_string());
-                Err(firmware::declined(Some(name.as_str()), why, shown))
+                Err((Some(name.to_string()), why))
             }
-            Err(why) => Err(firmware::declined(None, why.to_string(), shown)),
+            Err(why) => Err((None, why.to_string())),
         };
+        if let Some(line) = answers.unanswered_first(id, &heard) {
+            eprintln!("<4>{line}");
+        }
+        let said = firmware::answers::offered(told, flags, heard);
         offered.insert(id.to_owned(), said);
     }
     offered
 }
 
-/// Every record fwupd's answers make, the host's first.
-fn fwupd(connection: &zbus::blocking::Connection) -> Vec<Value> {
+/// Every record fwupd's answers make, the host's first, a device whose
+/// ask went unanswered carrying its last real answer (`answers`).
+fn fwupd(connection: &zbus::blocking::Connection, answers: &mut Answers) -> Vec<Value> {
     type Dicts = Vec<Dict>;
     let Ok(proxy) = fwupd_proxy(connection) else {
         return vec![];
@@ -1989,7 +2001,7 @@ fn fwupd(connection: &zbus::blocking::Connection) -> Vec<Value> {
         return records;
     };
     let devices: Vec<Value> = devices.iter().map(as_json).collect();
-    let offered = offered_by(&proxy, &devices, told.is_ok());
+    let offered = offered_by(&proxy, &devices, told.is_ok(), answers);
     // fwupd answers an empty history with an error of its own, which is
     // no history. Any other is a history unread: read as none in silence,
     // an update waiting for the restart went from the list with no word
@@ -2009,6 +2021,7 @@ fn fwupd(connection: &zbus::blocking::Connection) -> Vec<Value> {
         &offered,
         &firmware::history(&history),
     ));
+    answers.carry(&mut records);
     records
 }
 
