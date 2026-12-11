@@ -601,6 +601,10 @@ pub(super) struct Sensing {
     /// Each unit a cell was refused at the last gathering as its
     /// maker shut it, with the strictest fence of those refused it.
     refused_last: Mutex<BTreeMap<String, Kind>>,
+    /// Told as the machine that made this room says again that a
+    /// unit kept as shut is shut, so when it is next asked of again
+    /// is read anew ([`Self::shut_said_again`]).
+    shut_said: Notify,
     /// Each unit each cell here sensed at the last gathering, by its
     /// session, so a cell that comes to sense a unit anew is told.
     sensed_last: Mutex<BTreeSet<(String, String)>>,
@@ -871,6 +875,7 @@ impl Sensing {
             serves_more: Arc::default(),
             shut_by_maker: Mutex::default(),
             refused_last: Mutex::default(),
+            shut_said: Notify::new(),
             sensed_last: Mutex::default(),
             rousings: Rousings::default(),
         }
@@ -996,7 +1001,7 @@ impl Sensing {
         let mut kept = (self.shut_by_maker)
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        let (mut moved, mut newly) = (false, Vec::new());
+        let (mut moved, mut again, mut newly) = (false, false, Vec::new());
         let said = tokio::time::Instant::now();
         for unit in shut {
             let Some(&fence) = fences.get(unit) else {
@@ -1007,6 +1012,7 @@ impl Sensing {
             match kept.get_mut(unit) {
                 Some(held) if held.fence <= fence => {
                     held.said = said;
+                    again = true;
                     continue;
                 }
                 Some(held) => *held = Shut { fence, maker, said },
@@ -1019,6 +1025,9 @@ impl Sensing {
             moved = true;
         }
         drop(kept);
+        if again {
+            self.shut_said.notify_one();
+        }
         self.tray.let_go_of_shut(&newly);
         moved
     }
@@ -1110,7 +1119,7 @@ impl Sensing {
     /// the cells refused it: that machine is asked of each again, so
     /// one it opens since is told ([`Self::opened_by_maker`]). Its
     /// cells stay refused till then, so none is told twice.
-    fn asked_again(&self) -> Vec<(Unit, Kind)> {
+    pub(super) fn asked_again(&self) -> Vec<(Unit, Kind)> {
         let due = tokio::time::Instant::now().checked_sub(SHUT_ASKED_AGAIN);
         let Some(due) = due else {
             return Vec::new();
@@ -1127,6 +1136,14 @@ impl Sensing {
             .filter(|(unit, _)| kept.get(unit).is_some_and(|held| held.said <= due))
             .filter_map(|(unit, fence)| Some((Unit::parse(&unit).ok()?, fence)))
             .collect()
+    }
+
+    /// Waits till the machine that made this room says again that a
+    /// unit kept as shut is shut ([`Self::shut_by_maker`]), which
+    /// moves when it is next asked of again
+    /// ([`Self::shut_asked_again_at`]) and wakes nothing else.
+    pub(super) async fn shut_said_again(&self) {
+        self.shut_said.notified().await;
     }
 
     /// When the next unit kept as shut comes to be asked of again

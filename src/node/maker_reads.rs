@@ -45,7 +45,7 @@
 //! it senses it once more
 //! ([`super::sensing::Sensing::opened_by_maker`]).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -86,7 +86,10 @@ struct Asking {
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Asks the machine that made this one to read what cells here
     /// sense, a task a source, until the node ends; each made again
-    /// as what it is asked of moves. Where this node reads no machine
+    /// as what it is asked of moves, and as a unit of its source
+    /// comes to be asked of again though its ask reads the same
+    /// ([`super::sensing::Sensing::asked_again`]), since the task
+    /// stopped asking of it as it was said to be shut. Where this node reads no machine
     /// as its maker, as at the machine the person works at, nothing
     /// is asked.
     pub(super) async fn read_through_maker(self) {
@@ -99,10 +102,16 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let mut again = false;
         loop {
             let wanted = self.asked_of_maker();
+            let due: BTreeSet<String> = if again {
+                let units = self.sensing.asked_again().into_iter();
+                units.map(|(unit, _)| unit.source().to_owned()).collect()
+            } else {
+                BTreeSet::new()
+            };
             asking.retain(|source, held| {
                 let stands = wanted.as_ref().is_some_and(|(maker, asked)| {
                     *maker == held.maker && asked.get(source) == Some(&held.to)
-                }) && !(again && held.task.is_finished());
+                }) && !due.contains(source);
                 if !stands {
                     held.task.abort();
                 }
@@ -127,6 +136,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             again = false;
             tokio::select! {
                 () = until(self.sensing.shut_asked_again_at()) => again = true,
+                () = self.sensing.shut_said_again() => {}
                 gone = told.changed() => if gone.is_err() { break },
                 gone = receptors.changed() => if gone.is_err() { break },
                 gone = taken(&mut links) => {
