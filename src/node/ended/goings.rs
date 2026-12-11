@@ -125,8 +125,8 @@ pub(super) struct Noticed {
     /// Those of them whose id a session listed with its presence
     /// emptied went by at the last look ([`Self::shown_again`]).
     hid: HashSet<(String, String)>,
-    /// Those of them passed on as ended while such a session went
-    /// by their id ([`Self::told_hid`]).
+    /// Those of them a cell here was told of
+    /// ([`Self::told_hid`]).
     told: HashSet<(String, String)>,
 }
 
@@ -157,7 +157,7 @@ impl Noticed {
 
     /// Keeps which of the goings known are hid at this look: each
     /// whose id `hides` answers for ([`Self::shown_again`]), but
-    /// one passed on as ended while hid ([`Self::told_hid`]).
+    /// one told ([`Self::told_hid`]).
     pub(super) fn hid_by(&mut self, hides: &dyn Fn(&str) -> bool) {
         let Self {
             since, hid, told, ..
@@ -167,18 +167,28 @@ impl Noticed {
         *hid = since.keys().filter(hides).cloned().collect();
     }
 
-    /// The going of `id` from `machine` was passed on as ended while
-    /// hid: its machine's node said so, asked. Its clock is left as
-    /// it is from here, whenever what hides it goes: it is told, so
-    /// nothing waits to land for it, and a clock begun again would
-    /// outlast the day a telling is kept and tell it twice. A going
-    /// of that id known anew is no such going
-    /// ([`Self::since`]).
+    /// The going of `id` from `machine` was told to a cell here,
+    /// hid then or not. Its clock is left as it is from here,
+    /// whether what hides it stands, comes to stand or goes: it is
+    /// told, so nothing waits to land for it, and a clock begun
+    /// again would outlast the day a telling is kept and tell it
+    /// twice. Until 11 December 2026 only a going hid as this was
+    /// said of it was kept so, and it was said of one passed on as
+    /// ended alone: one told on another word, and hid later, began
+    /// its clock again.
+    /// A going of that id known anew is no such going
+    /// ([`Self::since`]), and one this keeps no going for is let
+    /// go at the next look ([`Self::hid_by`]).
     pub(super) fn told_hid(&mut self, machine: &str, id: &str) {
         let key = (machine.to_owned(), id.to_owned());
-        if self.hid.remove(&key) {
-            self.told.insert(key);
-        }
+        self.hid.remove(&key);
+        self.told.insert(key);
+    }
+
+    /// Whether a cell here was told of the going of `id` from
+    /// `machine` this keeps ([`Self::told_hid`]).
+    pub(super) fn told(&self, machine: &str, id: &str) -> bool {
+        self.told.contains(&(machine.to_owned(), id.to_owned()))
     }
 
     /// Each of `gone` with when this node first knew it gone: `now`

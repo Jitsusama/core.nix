@@ -12292,7 +12292,7 @@ impl<S: Store> Shared<S> {
                         notice.stretches.len(),
                         ended::finding::counted(&notice, &lanes)
                     );
-                    if let Err(error) = self.lost.told.sent(&notice, now) {
+                    if let Err(error) = self.lost.sent(&notice, &lanes, now) {
                         said!(
                             "what {} was told of its lost lanes can't be kept, so this node \
                              started again tells it of them once more: {error}",

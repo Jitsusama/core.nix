@@ -85,6 +85,7 @@
 //! [`super::finding`]'s.
 
 use std::collections::HashMap;
+use std::io;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
@@ -95,7 +96,7 @@ use crate::node::ended::CARRIED_WITHIN;
 use crate::node::ended::confirmed::{Confirming, There};
 use crate::node::ended::goings::{Goings, Noticed};
 pub use crate::node::ended::relayed::{Relayed, relayed_in};
-use crate::node::idle::{Stretch, Told};
+use crate::node::idle::{Notice, Stretch, Told};
 use crate::node::own_hold;
 use crate::record::{Session, State};
 
@@ -331,7 +332,7 @@ impl Telling {
     /// ([`crate::store::Stubbed`]). A going such a file hid is
     /// known anew at the look that finds the file gone
     /// ([`Noticed::shown_again`]), as it was then, but one told
-    /// under it ([`Self::told_shut_out`]).
+    /// ([`Self::sent`]).
     pub fn gone_since(
         &self,
         gone: Vec<Session>,
@@ -377,13 +378,39 @@ impl Telling {
         known
     }
 
-    /// The lane of `session` on `machine`, shut out, was passed on
-    /// as ended, its machine's node saying so: the going keeps the
-    /// clock it has once what shuts it out goes
-    /// ([`Noticed::told_hid`]).
-    pub(super) fn told_shut_out(&self, machine: &str, session: &str) {
+    /// Whether a cell here was told of the going of `session` from
+    /// `machine` ([`Self::sent`]): its lane is then one some cell
+    /// knows lost, whatever shuts it out since.
+    pub(super) fn told_a_cell(&self, machine: &str, session: &str) -> bool {
+        let noticed = self.noticed.lock().unwrap_or_else(PoisonError::into_inner);
+        noticed.told(machine, session)
+    }
+
+    /// Keeps what `notice`, sent, told its cell ([`Told::sent`]),
+    /// and the going of each of `lanes` it told of as told: that
+    /// going keeps the clock it has though a presence that shuts
+    /// it out stands, comes to stand or goes
+    /// ([`Noticed::told_hid`]). Until 11 December 2026 only a lane
+    /// shut out was kept so, as it was passed on to be told, which
+    /// one its machine's node said ended is alone: one told on
+    /// another word, or unasked, before such a presence stood was
+    /// known anew when the presence went, and asked of and told a
+    /// second time once its telling was let go.
+    ///
+    /// # Errors
+    ///
+    /// What kept the telling from being written ([`Told::sent`]).
+    pub fn sent(&self, notice: &Notice, lanes: &[Lost], now: jiff::Timestamp) -> io::Result<()> {
         let mut noticed = self.noticed.lock().unwrap_or_else(PoisonError::into_inner);
-        noticed.told_hid(machine, session);
+        for lane in lanes {
+            if let Some((session, _)) = &lane.session
+                && notice.stretches.contains(&lane.stretch())
+            {
+                noticed.told_hid(&lane.machine, session);
+            }
+        }
+        drop(noticed);
+        self.told.sent(notice, now)
     }
 
     /// The goings it knows, `gone` taken in as one more look
