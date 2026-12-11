@@ -3925,4 +3925,47 @@ mod tests {
             "in fixed words"
         );
     }
+
+    // Our council 000157 (F18), 11 December 2026: a node's answer of
+    // its sessions' returns was read whole or not at all, so one word
+    // of one session in a shape this build can't read, as a state a
+    // later build adds, cost every session the answer named its
+    // words, and the end that asked read the node as failing. Such a
+    // word is read as none said, as a frame's is and a record's: it
+    // costs that word alone.
+    #[test]
+    fn a_word_of_a_return_this_build_cant_read_costs_that_word_and_no_other() {
+        let said = serde_json::json!({"Returns": {
+            "lane01": {
+                "held_before": ["hold01"],
+                "returning": {"state": "later", "was": "hold01"},
+            },
+            "lane02": {
+                "held_before": "hold01",
+                "returning": {"state": "asked", "was": "hold02"},
+            },
+            "lane03": {"held_before": ["hold03", 4, "hold02"], "returning": 7},
+        }});
+        let read = match serde_json::from_value::<Response>(said) {
+            Ok(Response::Returns(read)) => read,
+            other => panic!("the answer is read as one of returns: {other:?}"),
+        };
+        let was = |lane: &str| read[lane].returning.as_ref().map(|back| back.was.as_str());
+        let holds = |lane: &str| read[lane].held_before.join(" ");
+        assert_eq!(
+            (holds("lane01").as_str(), was("lane01")),
+            ("hold01", None),
+            "a state this build doesn't know costs the return and not the holds beside it"
+        );
+        assert_eq!(
+            (holds("lane02").as_str(), was("lane02")),
+            ("", Some("hold02")),
+            "holds that are no list cost the holds and not the return beside them"
+        );
+        assert_eq!(
+            (holds("lane03").as_str(), was("lane03")),
+            ("hold03 hold02", None),
+            "and what is no string among the holds is left out alone"
+        );
+    }
 }
