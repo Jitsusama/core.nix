@@ -112,6 +112,7 @@ fn told(line: Line, boot: &str, lying: &[hold::Held], unasked: &str) -> Option<K
         state: state.to_owned(),
         begins: None,
         cause: None,
+        ran: None,
     })
 }
 
@@ -132,6 +133,7 @@ fn unkept(hold: &hold::Held, session: String, seat: Option<&Session>) -> KeptHol
         state: KeptHold::UNKEPT.to_owned(),
         begins: None,
         cause: None,
+        ran: None,
     }
 }
 
@@ -197,6 +199,7 @@ impl<S: Store> Shared<S> {
                 _ => return Some(told),
             };
             (told.begins, told.cause) = self.who_begins(state, fence, &mut runs);
+            told.ran = told.begins.map(|_| fence);
             Some(told)
         };
         let mut said: Vec<KeptHold> = lines.into_iter().filter_map(tells).collect();

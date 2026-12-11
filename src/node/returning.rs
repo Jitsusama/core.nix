@@ -331,6 +331,7 @@ impl<S: Store> Shared<S> {
             said: said.map(|said| one_line(&said, SAID_MOST)),
             begins: None,
             cause: None,
+            ran: None,
         }
     }
 
@@ -369,7 +370,8 @@ impl<S: Store> Shared<S> {
     /// What the book says of each session's return now, each
     /// saying who begins it ([`Self::who_begins`]) by what this
     /// machine declares as this is asked: so at each judgement, and
-    /// a launcher declared since the last one moves the row.
+    /// a launcher declared since the last one moves the row. One
+    /// that says who begins it says the fence it ran in beside it.
     pub(super) fn returns_now(&self) -> HashMap<String, Returning> {
         let mut says = self.returns.all();
         let fences = self.returns.fences.lock();
@@ -379,6 +381,7 @@ impl<S: Store> Shared<S> {
         for (session, one) in &mut says {
             let fence = fences.get(session).copied().unwrap_or(Kind::Strict);
             (one.begins, one.cause) = self.who_begins(one.state, fence, &mut runs);
+            one.ran = one.begins.map(|_| fence);
         }
         says
     }
@@ -446,6 +449,7 @@ impl<S: Store> Shared<S> {
             said: Some(one_line(said, SAID_MOST)),
             begins: None,
             cause: None,
+            ran: None,
         };
         if self.returns.say(&line.session, returning) {
             self.returns_moved();
@@ -465,9 +469,9 @@ impl<S: Store> Shared<S> {
     /// What this node's rows say of the return, and of the holds it
     /// stood in before, of each session of this machine among
     /// `asked` ([`crate::wire::Request::Returns`]): as the row says
-    /// them, but for the node's own sentence, and who begins it and
-    /// why, which are left here: only one on this machine acts on
-    /// those, and no link carries them.
+    /// them, but for the node's own sentence, and who begins it,
+    /// why and in what fence it ran, which are left here: only one
+    /// on this machine acts on those, and no link carries them.
     /// One whose row says neither, one of another machine and one
     /// this node holds no row of are left out. What it gives: an
     /// end of a link, which reads no row, says both beside the
@@ -500,6 +504,7 @@ impl<S: Store> Shared<S> {
                         said: None,
                         begins: None,
                         cause: None,
+                        ran: None,
                         ..says
                     }),
                     unread: Vec::new(),

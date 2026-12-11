@@ -8,6 +8,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::declared::Kind;
 use crate::group::Group;
 
 /// Something said to one or more groups. Written once and never changed:
@@ -210,6 +211,17 @@ pub struct Returning {
         deserialize_with = "word_or_none"
     )]
     pub cause: Option<Cause>,
+    /// The fence it ran in, as the line its node keeps says it,
+    /// strict where the line says none: said wherever `begins`
+    /// is, and as `begins` its own machine's word alone. One
+    /// that begins it begins it in no looser fence, and a reader
+    /// that can't read the word begins nothing by itself.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "word_or_none"
+    )]
+    pub ran: Option<Kind>,
 }
 
 /// A session as its presence says it stands. Only the machine it runs on

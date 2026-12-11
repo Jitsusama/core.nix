@@ -2940,6 +2940,14 @@ pub struct KeptHold {
         deserialize_with = "crate::record::word_or_none"
     )]
     pub cause: Option<Cause>,
+    /// The fence it ran in, said wherever `begins` is
+    /// ([`Returning::ran`]).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::record::word_or_none"
+    )]
+    pub ran: Option<Kind>,
 }
 
 impl KeptHold {
