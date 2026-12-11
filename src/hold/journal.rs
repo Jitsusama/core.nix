@@ -822,4 +822,59 @@ mod tests {
             "whole, in one datagram"
         );
     }
+
+    // A keeper's row: the entry was sent as a holder's are, on a socket
+    // that waits, and before the fault is returned, so a journal whose
+    // socket is full and whose reader is stuck held the window's own
+    // line back, where before the window showed the fault at once.
+    #[test]
+    fn a_broken_attach_is_not_held_by_a_journal_that_reads_nothing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("journal");
+        let journal = UnixDatagram::bind(&socket).expect("a journal listening");
+        // A sender stops at what it may itself have unread, well before
+        // the journal holds all it will, so the journal is full only once
+        // a sender that has sent nothing is turned away.
+        let mut fillers = Vec::new();
+        let mut count = 0;
+        loop {
+            let filler = UnixDatagram::unbound().expect("a socket to fill it by");
+            filler
+                .set_nonblocking(true)
+                .expect("a filler that stops where it would wait");
+            let before = count;
+            while filler.send_to(&[b'x'; 1024], &socket).is_ok() {
+                count += 1;
+                assert!(count < 1_000_000, "a journal that reads nothing fills");
+            }
+            fillers.push(filler);
+            if count == before {
+                break;
+            }
+        }
+        let (done, ended) = std::sync::mpsc::channel();
+        let full = SystemJournal::at(&socket);
+        let sender = std::thread::spawn(move || {
+            full.broke(&broke("tern", "reset"));
+            let _ = done.send(());
+        });
+        let came_back = ended.recv_timeout(Duration::from_secs(5));
+        // A sender that waits is let go, so its thread ends either way.
+        journal
+            .set_nonblocking(true)
+            .expect("a journal that says when it holds no more");
+        let mut entry = vec![0; 4096];
+        while !sender.is_finished() {
+            let _ = journal.recv(&mut entry);
+            std::thread::yield_now();
+        }
+        sender.join().expect("a sender that ends");
+        // Held till here, so nothing they sent left the journal early.
+        drop(fillers);
+        assert_eq!(
+            came_back,
+            Ok(()),
+            "it came back at once, the journal having taken {count} and no more"
+        );
+    }
 }
