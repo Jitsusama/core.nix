@@ -13,7 +13,12 @@
 //! own size free (freed.rs), and the journal says what that took and
 //! what the load then cost the machine. The asking takes time, a minute
 //! at the most asks, so the memory available is read again after it:
-//! a load starts only with the margin the gate passed it by.
+//! a load starts only with the margin the gate passed it by. A summary
+//! turned back there has asked for cache and not loaded, which is
+//! weighed against a load begun with too little beside it: that one
+//! fails, and a third failure is the summary's last, where this one
+//! waits and finds the room it made still free at its next try unless
+//! other programs took it.
 
 use std::io::{BufRead, Write};
 use std::path::Path;
@@ -166,8 +171,8 @@ fn enough(needed: u64, memory: &mut dyn Memory, when: &str) -> Result<(), Unload
 /// Makes what can be of the room a model of `size` bytes loads into,
 /// its size and [`SPARE`] free, out of `memory`, and says in the journal
 /// as it begins and what it came to, so a room the daemon cut short
-/// shows too. The model loads after it either way; whether cache was
-/// asked for is given back.
+/// shows too. The model loads after it either way; whether the kernel
+/// took an ask, which is what takes time, is given back.
 fn make_room(size: u64, memory: &mut dyn Memory) -> bool {
     let room = size + SPARE;
     let before = match memory.free() {
@@ -221,22 +226,25 @@ fn room_begun(room: u64, free: u64) -> String {
     )
 }
 
-/// What the journal says of a room once made: how many asks it took,
-/// the idle cache above the floors that the first was weighed by, how
-/// long it took, and the memory free before and after; where it was
-/// left short, by how much and why. With the line a load ends in, what
-/// a summary does to the machine is read from the journal alone.
+/// What the journal says of a room once made: how many asks it took
+/// and how many groups met one, the idle cache above the floors that
+/// the first was weighed by, how long it took, and the memory free
+/// before and after; where it was left short, by how much and why; and
+/// each group that was asked no more, with why. With the line a load
+/// ends in, what a summary does to the machine is read from the
+/// journal alone.
 fn room_said(room: u64, made: &Made, took: Duration) -> String {
     let took = took.as_secs_f64();
     let asks = format!(
-        "{} asks of its group's idle cache{}, in {took:.1} s",
+        "{} asks, which {} groups met{}, in {took:.1} s",
         made.asks,
+        made.gave,
         made.idle.map_or_else(String::new, |idle| format!(
-            ", {} MiB of it above the floors",
+            ", of the {} MiB of idle cache above the floors",
             mib(idle)
         ))
     );
-    match &made.short {
+    let room = match &made.short {
         None => format!(
             "the summarizer's room of {} MiB is free after {asks}, the memory free {} MiB \
              before and {} MiB after",
@@ -251,7 +259,10 @@ fn room_said(room: u64, made: &Made, took: Duration) -> String {
             mib(room),
             mib(made.before)
         ),
-    }
+    };
+    made.out.iter().fold(room, |said, why| {
+        format!("{said}; {why}, so it was asked no more")
+    })
 }
 
 /// What the journal says once the model is loaded, or has failed to
@@ -348,6 +359,33 @@ mod tests {
     }
 
     #[test]
+    fn a_summary_turned_back_after_its_asks_finds_its_room_free_at_the_next_try() {
+        let mut memory = Stood::with(15 * GIB, 4 * GIB);
+        memory.available = vec![26 * GIB, 26 * GIB - 1, 26 * GIB];
+        let (first, _) = loaded_into(&mut memory, Ok("the model"));
+        assert!(
+            matches!(first, Err(Unloaded::Short(_))),
+            "the first try loaded with too little available: {first:?}"
+        );
+        let (second, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(second, Ok("the model"));
+        assert_eq!(
+            did,
+            [
+                "available",
+                "ask",
+                "ask",
+                "available",
+                "available",
+                "reclaimed",
+                "load",
+                "reclaimed"
+            ],
+            "the second try asked again for a room the first had made"
+        );
+    }
+
+    #[test]
     fn a_room_free_already_is_asked_for_nothing_and_the_gate_read_once() {
         let mut memory = Stood::with(17 * GIB, 4 * GIB);
         let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
@@ -418,14 +456,8 @@ mod tests {
         assert_eq!(loaded, Ok("the model"));
         assert_eq!(
             did,
-            [
-                "available",
-                "ask",
-                "available",
-                "reclaimed",
-                "load",
-                "reclaimed"
-            ]
+            ["available", "ask", "reclaimed", "load", "reclaimed"],
+            "an ask the kernel refused, which took no time, had the gate read again"
         );
     }
 
@@ -450,16 +482,23 @@ mod tests {
         let made = Made {
             asks: 6,
             given: 6 * GIB,
+            gave: 2,
             idle: Some(9 * GIB),
             before: 11 * GIB,
             after: 17 * GIB + (5 << 20),
             short: None,
+            out: vec![
+                "agents.slice's floor was taken from across an ask of it".to_owned(),
+                "jobs.slice gave less than it was asked for".to_owned(),
+            ],
         };
         assert_eq!(
             room_said(17 * GIB, &made, Duration::from_millis(7240)),
-            "the summarizer's room of 17408 MiB is free after 6 asks of its group's idle cache, \
-             9216 MiB of it above the floors, in 7.2 s, the memory free 11264 MiB before and \
-             17413 MiB after"
+            "the summarizer's room of 17408 MiB is free after 6 asks, which 2 groups met, of \
+             the 9216 MiB of idle cache above the floors, in 7.2 s, the memory free 11264 MiB \
+             before and 17413 MiB after; agents.slice's floor was taken from across an ask \
+             of it, so it was asked no more; jobs.slice gave less than it was asked for, so \
+             it was asked no more"
         );
     }
 
@@ -468,26 +507,30 @@ mod tests {
         let mut made = Made {
             asks: 9,
             given: 9 * GIB,
+            gave: 3,
             idle: Some(9 * GIB + GIB / 2),
             before: GIB,
             after: 10 * GIB,
-            short: Some("its group having given the idle cache it could".to_owned()),
+            short: Some("its groups having given the idle cache they could".to_owned()),
+            out: Vec::new(),
         };
         assert_eq!(
             room_said(17 * GIB, &made, Duration::from_millis(9940)),
-            "the summarizer loads with 10240 MiB of its room of 17408 MiB free after 9 asks of \
-             its group's idle cache, 9728 MiB of it above the floors, in 9.9 s, the memory \
-             free 1024 MiB before, its group having given the idle cache it could"
+            "the summarizer loads with 10240 MiB of its room of 17408 MiB free after 9 asks, \
+             which 3 groups met, of the 9728 MiB of idle cache above the floors, in 9.9 s, \
+             the memory free 1024 MiB before, its groups having given the idle cache they \
+             could"
         );
         made.asks = 0;
+        made.gave = 0;
         made.idle = None;
         made.after = GIB;
-        made.short = Some("its group's idle cache not to be read: no group".to_owned());
+        made.short = Some("its groups' idle cache not to be read: no group".to_owned());
         assert_eq!(
             room_said(17 * GIB, &made, Duration::ZERO),
-            "the summarizer loads with 1024 MiB of its room of 17408 MiB free after 0 asks of \
-             its group's idle cache, in 0.0 s, the memory free 1024 MiB before, its group's \
-             idle cache not to be read: no group"
+            "the summarizer loads with 1024 MiB of its room of 17408 MiB free after 0 asks, \
+             which 0 groups met, in 0.0 s, the memory free 1024 MiB before, its groups' idle \
+             cache not to be read: no group"
         );
     }
 
