@@ -51,6 +51,19 @@ pub fn one_line(said: &str, gap: &str) -> String {
     cut(plain(said, gap), SAID_MOST)
 }
 
+/// `word` as a person types it at a shell: as it is where it holds
+/// only letters, digits, dots, dashes and underscores, and in single
+/// quotes otherwise.
+#[must_use]
+pub fn typed(word: &str) -> String {
+    let plain = |one: char| one.is_ascii_alphanumeric() || "._-".contains(one);
+    if !word.is_empty() && word.chars().all(plain) {
+        word.to_owned()
+    } else {
+        super::quoted(word)
+    }
+}
+
 /// `said` with each run of characters that [`breaks`] told as `gap`,
 /// whole however long it is.
 fn plain(said: &str, gap: &str) -> String {
@@ -576,6 +589,35 @@ mod tests {
                 "so nothing more is cut of it: {first}, {second}"
             );
         }
+    }
+
+    #[test]
+    fn a_word_is_typed_bare_only_where_no_shell_reads_more_into_it() {
+        assert_eq!(
+            [
+                "stop-all-1",
+                "a.b_C",
+                "",
+                "a room",
+                "it's",
+                "a;b",
+                "$HOME",
+                "caf\u{e9}"
+            ]
+            .map(super::typed),
+            [
+                "stop-all-1",
+                "a.b_C",
+                "''",
+                "'a room'",
+                "'it'\\''s'",
+                "'a;b'",
+                "'$HOME'",
+                "'caf\u{e9}'"
+            ],
+            "letters, digits, dots, dashes and underscores of the plain alphabet stay \
+             bare; an empty word, and one holding anything else, is one word in quotes"
+        );
     }
 
     #[test]

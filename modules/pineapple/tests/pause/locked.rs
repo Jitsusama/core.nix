@@ -76,7 +76,7 @@ impl Runs for Probing {
 
 /// The pause folder's lock under `state`, held as by a stop or a resume
 /// that hangs.
-fn held(state: &Path) -> fs::File {
+pub(super) fn held(state: &Path) -> fs::File {
     fs::create_dir_all(state.join("paused")).expect("the pause folder");
     let lock = fs::File::options()
         .create(true)

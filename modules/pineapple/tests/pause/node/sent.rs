@@ -403,7 +403,7 @@ fn a_copy_is_sent_after_the_last_though_the_note_cant_be_written() {
 
 /// The fake machine under a clock that reads a millisecond later each
 /// time it is read, as a real one does between a note and a put.
-struct Ticking<Fake>(Fake, Cell<u64>);
+pub(super) struct Ticking<Fake>(pub(super) Fake, pub(super) Cell<u64>);
 
 impl<Fake: Runs> Runs for Ticking<Fake> {
     fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {
