@@ -2619,6 +2619,47 @@ echo 'plain weak calm still spare upper twin more' > src/lib.rs
 commit 'fix(src): hold more'
 expect 0 seemed-here seemed-bared "Tests that stood, changed: 1." \
   "a test that stood and gains what only seemed its attribute is named"
+# Lines the two readings part on are no bar by themselves: a case
+# that keeps them as it moves is moved, and a test that stands
+# under them while another of its file changes is not named.
+git checkout -q -b from-alike main
+printf '%s\n' '/* why */ #[should_panic]' '#[ignore]' '#[test]' 'fn upper() {' \
+  '    let _ = vec![1, 2];' '}' > tests/from.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): one stands under lines read two ways'
+git checkout -q -b to-alike from-alike
+printf '%s\n' 'mod a {' '}' > tests/from.rs
+printf '%s\n' '/* why */ #[should_panic]' '#[ignore]' '#[test]' 'fn upper() {' \
+  '    let _ = vec![1, 2];' '}' > tests/to.rs
+commit 'refactor(tests): move the case with the lines over it'
+expect 0 from-alike to-alike "Cases that only changed file: 1." \
+  "a case that keeps the lines the two readings part on is moved"
+git checkout -q -b alike-here main
+printf '%s\n' '/* why */ #[should_panic]' '#[ignore]' '#[test]' 'fn upper() {' \
+  '    let _ = 1;' '}' '#[test]' 'fn twin() {' '    let _ = 7;' '}' > tests/alike.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): two, the upper under lines read two ways'
+git checkout -q -b alike-twin alike-here
+relaid tests/alike.rs '    let _ = 7;' '    let _ = 8;'
+commit 'test(tests): ask more of the twin'
+echo 'plain weak calm still spare upper twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 alike-here alike-twin "Tests that stood, changed: 1." \
+  "a test that stands under lines the two readings part on is not named for them"
+# Where a test stands each keeping is asked too: one that gains
+# an attribute the first reading alone keeps is named.
+git checkout -q -b first-here main
+printf '%s\n' '#[ignore]' '#[test]' 'fn upper() {' '    let _ = 1;' '}' > tests/first.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): one that is not run'
+git checkout -q -b first-more-here first-here
+printf '%s\n' '#[should_panic]' '/* why "/*" so */ */' '#[ignore]' '#[test]' 'fn upper() {' \
+  '    let _ = 1;' '}' > tests/first.rs
+commit 'test(tests): ask the one to panic'
+echo 'plain weak calm still spare upper twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 first-here first-more-here "Tests that stood, changed: 1." \
+  "a test that stood and gains an attribute the first reading alone keeps is named"
 # A bracket the first reading left open over one test is shut at
 # that test's attribute: no line under the test is a word of the
 # next.
