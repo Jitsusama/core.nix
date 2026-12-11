@@ -304,6 +304,9 @@ struct Read {
     /// What the machine's guard kept of what keeps the store, if it
     /// read it.
     store: Option<crate::store_kept::Kept>,
+    /// The quests this account's guard reads, which say whether an
+    /// owner of the store's roots has ended.
+    quests: super::store::Quests,
     /// When the account's guard began its last measure of what holds
     /// the disks that ended whole, if one has: how old the sizes its
     /// status says are.
@@ -318,11 +321,13 @@ impl Read {
     /// The disk `path` is on as it is now, and what the guards kept.
     fn of(env: &Env, path: &Path) -> std::io::Result<Read> {
         let swaps = env.processes.join("swaps");
+        let store = crate::store_kept::load(&env.system_state);
         Ok(Read {
             account: Account::read(path, &swaps, &env.system_state)?,
             peaks: crate::swap::load(&env.state),
             written: crate::written::load(&env.system_state),
-            store: crate::store_kept::load(&env.system_state),
+            quests: super::store::Quests::of(env, store.as_ref()),
+            store,
             // A ledger that isn't there or won't read is a guard that
             // measured nothing, as the guard itself takes it.
             measured: crate::ledger::load(&env.state).last().map(|last| last.at),
@@ -337,6 +342,9 @@ impl Read {
         answer["written"] = super::written::json(&self.written).into();
         // None kept is said as null, as one that won't be said is.
         answer["store"] = serde_json::to_value(&self.store).unwrap_or_default();
+        if let Some(kept) = &self.store {
+            super::store::say_ended(&mut answer["store"], kept, &self.quests);
+        }
         answer["holders_measured_at"] = self.measured.into();
         answer["holders_owed_since"] = self.owed.into();
         super::budgets::json(env, &self.account, &mut answer);
@@ -384,9 +392,12 @@ pub fn swapped_at_a_glance(env: &Env) -> u64 {
     files.iter().map(|swap| swap.used).sum()
 }
 
-/// The files `answer` reads that a guard keeps or the machine declares,
-/// so whoever holds an answer ready can see when one moved without
-/// reading the disk again.
+/// The files `answer` reads that a guard keeps or the machine or the
+/// account declares, so whoever holds an answer ready can see when one
+/// moved without reading the disk again. The quests' READMEs, which
+/// say whether an owner of the store's roots has ended, are none of
+/// them, being a file a quest: that word is as fresh as the last
+/// answer read whole.
 #[must_use]
 pub fn kept_files(env: &Env) -> Vec<std::path::PathBuf> {
     vec![
@@ -398,6 +409,7 @@ pub fn kept_files(env: &Env) -> Vec<std::path::PathBuf> {
         env.state.join(crate::least::FILE),
         env.state.join(crate::ledger::FILE),
         env.system_config.clone(),
+        env.config.clone(),
     ]
 }
 
@@ -423,6 +435,7 @@ pub(super) fn account(
         peaks,
         written,
         store,
+        quests,
         ..
     } = read;
     let whole = account.lines().iter().map(|(_, bytes)| bytes).sum();
@@ -497,7 +510,7 @@ pub(super) fn account(
         blocks.push(layout::paragraph(&most, 0, context.room.for_prose()));
     }
     blocks.extend(super::written::blocks(&written, context));
-    blocks.extend(super::store::blocks(store.as_ref(), context));
+    blocks.extend(super::store::blocks(store.as_ref(), &quests, context));
     out.write_all(layout::joined(blocks).as_bytes())
         .map_err(failed)
 }

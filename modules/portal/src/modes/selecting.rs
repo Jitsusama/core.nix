@@ -562,7 +562,7 @@ mod tests {
     #[test]
     fn every_key_of_vim_s_that_begins_typing_gives_the_cell_the_keys() {
         let gave = [Does::Scroll(Move::Bottom)];
-        for types in ["I", "A", "gi"] {
+        for types in ["I", "A", "gi", "gI"] {
             let mut modes = normal();
             let keys: Vec<Event> = types.chars().map(letter).collect();
             assert_eq!(pressed(&mut modes, &keys), gave, "{types} from Normal");
@@ -586,13 +586,24 @@ mod tests {
             assert_eq!(modes.selects(), None, "{begins}{types} left it standing");
             assert_eq!(modes.mode, Mode::Cell, "{begins}{types} kept the keys");
         }
-        // The pair types nothing there, as his editor's doesn't.
-        let mut modes = normal();
-        let did = pressed(&mut modes, &[letter('v'), letter('g'), letter('i')]);
-        assert_eq!(did, [Does::Select(Span::Letters)], "g i did something");
-        assert_eq!(noted(&modes), ["g i not here", "y yanks", "Esc ends"]);
-        assert_eq!(modes.mode, Mode::Normal, "g i typed over a selection");
-        assert_eq!(modes.selects(), Some(Span::Letters), "g i ended it");
+        // Neither pair types anything there, as his editor's doesn't.
+        for second in ['i', 'I'] {
+            let mut modes = normal();
+            let did = pressed(&mut modes, &[letter('v'), letter('g'), letter(second)]);
+            assert_eq!(
+                did,
+                [Does::Select(Span::Letters)],
+                "g {second} did something"
+            );
+            let said = format!("g {second} not here");
+            assert_eq!(noted(&modes), [said.as_str(), "y yanks", "Esc ends"]);
+            assert_eq!(
+                modes.mode,
+                Mode::Normal,
+                "g {second} typed over a selection"
+            );
+            assert_eq!(modes.selects(), Some(Span::Letters), "g {second} ended it");
+        }
     }
 
     #[test]

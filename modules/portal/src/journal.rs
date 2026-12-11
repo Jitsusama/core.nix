@@ -124,6 +124,19 @@ impl Journal {
         self.send(Weight::Said, &message, &fields);
     }
 
+    /// Says whose the keys came to be over `cell`, the cell's where
+    /// `its` and the window's where not, and `by` what kind of thing
+    /// the window had just heard. Words typed at the window are each
+    /// said not to be here, and these lines say what took the keys
+    /// from the cell before them.
+    pub fn types_to(&self, cell: &Cell, its: bool, by: &str) {
+        let to = if its { "the cell" } else { "the window" };
+        let message = format!("over {} he types to {to}, by {by}", named(cell));
+        let said = [("PORTAL_TYPES_TO", to.to_owned()), ("PORTAL_BY", kept(by))];
+        let fields = [of(cell).as_slice(), &said].concat();
+        self.send(Weight::Said, &message, &fields);
+    }
+
     /// Says that another portal than this window's is installed now,
     /// the file `found`, the once it's first read so. The line says
     /// so for as long as it is; this is where when it came is read.
@@ -347,6 +360,32 @@ pub(crate) mod tests {
         // And the same cell drawn again is said no more.
         journal.drawn(&rooms, None);
         assert_eq!(next(&heard), None, "a cell shown still was said again");
+        gone(&folder);
+    }
+
+    #[test]
+    fn whose_the_keys_came_to_be_is_said_with_what_they_changed_hands_by() {
+        let (heard, journal, folder) = listening("typed-to");
+        let gate = cell("GATE01", "Gate on a Room");
+        journal.types_to(&gate, false, "the pointer");
+        assert_eq!(
+            next(&heard).as_deref(),
+            Some(
+                "MESSAGE=over GATE01 (Gate on a Room) he types to the window, by the pointer\n\
+                 PRIORITY=6\nSYSLOG_IDENTIFIER=portal\nPORTAL_CELL=GATE01\n\
+                 PORTAL_NAME=Gate on a Room\nPORTAL_TYPES_TO=the window\n\
+                 PORTAL_BY=the pointer\n"
+            ),
+            "the keys taken as the journal reads it"
+        );
+        journal.types_to(&gate, true, "a key");
+        let given = next(&heard).expect("an entry");
+        assert!(
+            given.starts_with(
+                "MESSAGE=over GATE01 (Gate on a Room) he types to the cell, by a key\n"
+            ) && given.ends_with("\nPORTAL_TYPES_TO=the cell\nPORTAL_BY=a key\n"),
+            "the keys given was said as {given:?}"
+        );
         gone(&folder);
     }
 

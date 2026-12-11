@@ -24,6 +24,7 @@ a folder.
 | `locked-node-recalls-ask.mjs`                    | that test's ask of the node's socket, as the portal asks one     |
 | `memory-tune.nix`, `-vm-test.py`                 | nine memory settings set with no password; a busy account's new pipe whole |
 | `memory-tune-pipes.py`                           | that test's stand-in account, holding pipes open and asking for one more |
+| `named-acts.nix`, `-vm-test.py`                  | a node's account doing its machine's named acts as root, no more |
 | `niri-off-cpu.nix`, `-vm-test.py`                | an account in wheel tracing its own niri, and nobody else        |
 | `offload-lines.nix`, `-vm-test.py`               | root's Nix given only the builders nix-offload's lines trust     |
 | `offload-lines-gcloud.sh`                        | that test's stand-in gcloud, saying what it lent                 |
@@ -51,6 +52,8 @@ a folder.
 - `slices/`: what the kernel gives each slice, from disk latency and memory
   floors to agents' work shared by quest and by tier (`default.nix`, with
   its foreground program timing how late it wakes), a disk named with a
-  model shared by it (`measured-disk.nix`), and a pi host's busy command
-  sent to jobs while a session beside it wakes on time, and builds, jobs
-  and agents braked through a call PipeWire hears (`hosts.nix`).
+  model shared by it (`measured-disk.nix`), what the kernel answers an
+  account asking its own slices for idle cache (`asked-cache.nix`), and a
+  pi host's busy command sent to jobs while a session beside it wakes on
+  time, and builds, jobs and agents braked through a call PipeWire hears
+  (`hosts.nix`).

@@ -815,6 +815,28 @@
       "glyph": "link"
     },
     {
+      "id": "verb:on:look:read",
+      "act": "do",
+      "in": "on",
+      "name": "Read It",
+      "verb": "read",
+      "glyph": "done",
+      "said": {
+        "outside": "a look is read only at your own Return in the launcher"
+      }
+    },
+    {
+      "id": "verb:on:look:pick",
+      "act": "do",
+      "in": "on",
+      "name": "Pick an Answer",
+      "verb": "pick",
+      "glyph": "reply",
+      "said": {
+        "outside": "a look's answers are stepped into only at your own Return in the launcher"
+      }
+    },
+    {
       "id": "verb:on:look:answer",
       "command": "answer",
       "in": "on",

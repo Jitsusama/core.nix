@@ -2,9 +2,9 @@
 // command says them (`shown`, modules/disk-guard/src/units.rs), in binary
 // units to a tenth with no comma and a tie rounded to the even digit, so
 // the page and `disk-guard account` agree to the digit and a budget set as
-// 135 GiB reads as 135; the moments its figures were read and counted; and
-// the sentence that opens the page. Nothing here touches the page, so every
-// case is proven in node.
+// 135 GiB reads as 135; the moments its figures were read and counted; the
+// sentence that opens the page; and which disk the page's address names.
+// Nothing here touches the page, so every case is proven in node.
 
 import {
   type Account,
@@ -348,6 +348,109 @@ function sinceSaid(mark: Mark): string {
     : `Past it on each of the ${since.days} days its use is kept for, the oldest ${dayOf(since.oldest)}.`;
 }
 
+/** `names` as a sentence lists them: "a", "a and b", "a, b and c". */
+function listed(names: readonly string[]): string {
+  const last = names.at(-1) ?? "";
+  return names.length < 2 ? last : `${names.slice(0, -1).join(", ")} and ${last}`;
+}
+
+/** The part of the page's address that names a disk, before its mount. */
+const DISK = "#disk=";
+/**
+ * The longest name the address may give a disk, in the units a string counts. A path is
+ * 4,096 bytes at the most where the kernel takes one, and each such unit is a byte of it
+ * or more, so no mount is refused for its length, and one test bounds what every later
+ * reading of the name costs.
+ */
+const NAME_MOST = 4096;
+/**
+ * What no name the address gives a disk may hold: a control (Cc), a mark of format (Cf),
+ * the overrides and isolates of direction among them, or a line break (Zl, Zp). None
+ * shows as itself, and an override of direction turns what follows it to the end of the
+ * line the name is said on: the rest of the name, and the page's own full stop in among
+ * its letters. The sentence after that line is a block apart, and stands as written
+ * either way.
+ */
+const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+/**
+ * The slashes a name ends on, tried only where a run of them opens, so a name of nothing
+ * but slashes is read once and no more.
+ */
+const ENDING = /(?<!\/)\/+$/u;
+
+/**
+ * The mount `hash` names, or nothing where it names no disk or one that can't be read. A
+ * disk is mounted at a path from the root, so a name names one only where it opens on
+ * `/`, is no longer than a path can be and holds no character of UNSEEN's four
+ * categories. Those are not every character a reader can't see: a variation selector
+ * passes, and so does a space at a name's end, so a name that reads letter for letter as
+ * a told disk's may still be none's, and be said back as a disk with no account. The
+ * address is anyone's to write, and these bound what a link can do with it. They refuse
+ * no link its words: a name that passes them is a link's choosing all the same, and
+ * where the daemon tells no disk of it the page says it back under its title, cut
+ * (`mountSaid`), with the account off the page until the reader follows a link to a
+ * disk that is told or the address comes to hold no fragment (`wantedAt`). Any other
+ * name leaves the page as it is, with none named. The daemon keys a disk by the kernel's
+ * spelling of its mount, which ends on no slash, so the slashes a name ends on are
+ * dropped, `/` itself kept: `#disk=/home/` names `/home`, and never a disk not told
+ * beside a link to the one it is.
+ */
+function namedBy(hash: string): string | undefined {
+  if (!hash.startsWith(DISK)) {
+    return undefined;
+  }
+  try {
+    const mount = decodeURIComponent(hash.slice(DISK.length));
+    const names = mount.startsWith("/") && mount.length <= NAME_MOST && !UNSEEN.test(mount);
+    return names ? mount.replace(ENDING, "") || "/" : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The page's address for the disk at `mount`. */
+function addressOf(mount: string): string {
+  return `${DISK}${encodeURIComponent(mount)}`;
+}
+
+/**
+ * The disk asked for once the page's address has come to be `hash`: `wanted` is the one
+ * asked for until then, and `told` whether the page holds an account to show for it. An
+ * address that names a disk asks for that one. Any other leaves the one asked for, as
+ * the skip link's `#main` does, so following one never swaps the disk under the reader.
+ * One alone forgets it: an address that has come to hold no fragment while no told disk
+ * has the name asked for. The page says such a name back as the disk its address names,
+ * and it was a link's to choose, so it goes with the address that carried it, and the
+ * page shows the first disk, as a load of that address would. The name is weighed so
+ * only as the address changes, and not when an account goes later: a told disk kept
+ * through an address with no fragment stays the one asked for once its account goes. The
+ * page then says no account of it, still as the disk its address names under an address
+ * that names none, and shows it again once it is told again, where a load of that
+ * address would show the first disk.
+ */
+function wantedAt(hash: string, wanted: string | undefined, told: boolean): string | undefined {
+  return hash === "" && !told ? undefined : (namedBy(hash) ?? wanted);
+}
+
+/**
+ * The most characters of a mount the page's address names that the lede says back. The
+ * name is whatever follows `#disk=` in a link from anywhere, of any length, and it is said
+ * at the lede's largest step. Sixty-four say whole any mount a machine is likely to have,
+ * a disk mounted by its filesystem's own name of 36 characters under a folder of an
+ * account's among them, and hold any other words to a few lines.
+ */
+const MOUNT_MOST = 64;
+
+/**
+ * `mount` as the lede says it back: cut to MOUNT_MOST characters, never inside one, with
+ * three stops where it was cut, as the daemons' own client cuts a daemon's words
+ * (modules/daemon-serve/src/watch.rs, `bounded`).
+ */
+function mountSaid(mount: string): string {
+  const characters = [...mount];
+  return characters.length > MOUNT_MOST ? `${characters.slice(0, MOUNT_MOST).join("")}...` : mount;
+}
+
 /**
  * How the sites' server says a daemon it couldn't reach, the one reason it opens with the
  * socket it asks at, by its whole path: "<socket> doesn't answer: <why>", why being the
@@ -399,6 +502,14 @@ function unheardSaid(reason: string | undefined): string {
 }
 
 /**
+ * What the page's middle says on a machine that runs no daemon, where none will. It names
+ * no command: a machine without the daemon needn't have the guard's either.
+ */
+const NONE_HERE = "The disk's account shows on a machine that runs its daemon.";
+/** What the standing line says with no disk drawn while the sites' server itself is away. */
+const SERVER_AWAY = "Not reaching the sites' server. Trying again.";
+
+/**
  * What the standing line says of a watch that broke with no disk drawn, by the server's
  * `reason`. The kit's words for a feed that stopped end "This is how it stood then", and
  * here nothing stood; and the server's line for a socket it couldn't reach opens with the
@@ -419,6 +530,7 @@ function unheardStands(reason = UNSAID): string {
 
 export type { Headline, Standing };
 export {
+  addressOf,
   capital,
   counted,
   dayOf,
@@ -426,7 +538,12 @@ export {
   headline,
   inWords,
   lede,
+  listed,
+  mountSaid,
+  NONE_HERE,
+  namedBy,
   runsNone,
+  SERVER_AWAY,
   setPoint,
   share,
   sinceSaid,
@@ -438,5 +555,6 @@ export {
   unheardSaid,
   unheardStands,
   unreached,
+  wantedAt,
   when,
 };

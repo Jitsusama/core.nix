@@ -432,7 +432,11 @@ if less; record a new one after moving to a new series.
   that takes that removal moves `package.nix` on. Point BORE at its patch
   for that series, and update the hash and this document. The
   configuration check fails until the patch applies and every setting
-  holds.
+  holds, and `tests/vm/admin/slices/asked-cache.nix`, which asks nixpkgs's
+  build of the series what it answers an account's asks for idle cache,
+  fails until its own `linuxPackages_7_3` moves too. While nixpkgs has no
+  package for the series there is nothing to move it to, so name the
+  series it stands on by hand there, as its comment says.
 
 ## What's Left Out, and Why
 

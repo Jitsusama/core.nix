@@ -21,6 +21,12 @@ onLinux {
   vm-a-measured-disk-shares-by-its-model = import ./slices/measured-disk.nix {
     inherit self pkgs;
   };
+  # Whether the kernel takes an account's own ask of a slice for idle
+  # cache, and what it answers, shows only with real cgroups handed down
+  # to the account's manager.
+  vm-an-account-asks-its-slices-for-cache = import ./slices/asked-cache.nix {
+    inherit self pkgs;
+  };
   # Whether a host's runaway leaves the sessions beside it shows only with
   # the account's real slices, its sorter and the kernel's OOM scores; and
   # whether a call brakes builds, jobs and agents, each to the share the
@@ -62,6 +68,9 @@ onLinux {
   # Whether polkit lets an administrator tune the work slices shows only
   # with polkit and systemd.
   vm-admins-tune-the-work-slices = import ./work-slices.nix { inherit self pkgs; };
+  # Whether polkit lets a node's account start the units of the acts its
+  # machine names, as root, and no other shows only with polkit and systemd.
+  vm-a-node-does-only-its-machine-s-named-acts = import ./named-acts.nix { inherit self pkgs; };
   # Whether polkit lets an administrator tune the kernel's memory, and
   # only to the values listed, shows only with polkit, systemd and a kernel.
   # So does what a new pipe holds for an account busy with two thousand.

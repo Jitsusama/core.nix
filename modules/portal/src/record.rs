@@ -61,6 +61,21 @@ const CALL: usize = 200;
 /// What a page that starts later than the talk did says first.
 const MISSING: &str = "The talk before this is in a log that wasn't read here.";
 
+/// What a page says first while the talk before it is being read:
+/// a record another machine holds is read from its newest, so he
+/// reads where the session is before the rest has crossed.
+const COMING: &str = "The talk before this is still being read.";
+
+/// What it says first where the node went on giving none of it.
+const UNREAD: &str = "The talk before this couldn't be read, and is asked for again.";
+
+/// What it says first while a record is said from its start: a
+/// node or a reader from before the words that ask for the newest
+/// says the whole log, and he waits on all of it for where the
+/// session is, so the page says why rather than only being slow.
+const WHOLE: &str = "This talk is still being read, oldest first: a machine it comes through \
+    can't give its newest first yet.";
+
 /// What a line of the page is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -124,6 +139,9 @@ pub struct Page {
     lines: Vec<Line>,
     /// Whether the talk began before the first entry given.
     later: bool,
+    /// What the page says of the talk before the first entry given,
+    /// while that is being read.
+    coming: Option<&'static str>,
 }
 
 impl Page {
@@ -179,6 +197,23 @@ impl Page {
         self.lines = self.branch();
     }
 
+    /// Says that the talk before the first entry given is being read
+    /// still, or where `stalled` that it couldn't be: the page's
+    /// first line says so, until a page made from all of it takes
+    /// this one's place.
+    pub fn starts_unread(&mut self, stalled: bool) {
+        self.coming = Some(if stalled { UNREAD } else { COMING });
+        self.lines = self.branch();
+    }
+
+    /// Says that the record is being said from its start, its newest
+    /// last, or that it no longer is: the page's first line says so
+    /// while it is `still` read.
+    pub fn comes_whole(&mut self, still: bool) {
+        self.coming = still.then_some(WHOLE);
+        self.lines = self.branch();
+    }
+
     /// The lines of the branch the newest entry ends, from the first
     /// entry it leads back to: the record's first, or one that
     /// follows an entry never given.
@@ -194,10 +229,11 @@ impl Page {
             back.push((id, entry));
             at = entry.follows.as_deref();
         }
-        let missing = self.later.then(|| Line {
+        let said = self.coming.or(self.later.then_some(MISSING));
+        let missing = said.map(|said| Line {
             kind: Kind::Missing,
             at: String::new(),
-            text: MISSING.to_owned(),
+            text: said.to_owned(),
         });
         let back = back.iter().rev();
         let held = back.flat_map(|(id, entry)| entry.lines(id));

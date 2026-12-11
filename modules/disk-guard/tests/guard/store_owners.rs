@@ -1,0 +1,476 @@
+//! Who owns each root no kind names, by its link's shape: the owners,
+//! what each keeps with all its roots, and what is kept of them.
+
+use disk_guard::store_holders::{
+    self, Declared, Dump, Held, Holder, Kind, Owner, Root, Shape, Store, owner,
+};
+use disk_guard::store_kept::{Kept, LISTED, Owned};
+use regex_lite::Regex;
+use std::fmt::Write as _;
+use std::path::Path;
+
+/// A store of the paths given, each as its name, its size and what it
+/// refers to, read as Nix would dump it.
+fn store(paths: &[(&str, u64, &[&str])]) -> Store {
+    let mut dump = Dump::new(false);
+    for (name, size, references) in paths {
+        let mut lines = format!("/nix/store/{name}\nff\n{size}\n\n{}\n", references.len());
+        for reference in *references {
+            writeln!(lines, "/nix/store/{reference}").unwrap();
+        }
+        dump.take(lines.as_bytes()).unwrap();
+    }
+    dump.end().unwrap()
+}
+
+/// A root at `link` keeping the path named `name`.
+fn root(link: &str, name: &str) -> Root {
+    Root {
+        link: link.to_owned(),
+        path: format!("/nix/store/{name}"),
+    }
+}
+
+/// What keeps `store`, with nothing standing its sums down.
+fn held(store: &Store, roots: &[Root], kinds: &[Kind]) -> Held {
+    store_holders::held(store, roots, kinds, &|| false).expect("nothing stood it down")
+}
+
+/// An owner's shape, its name, its roots, and what they keep alone
+/// and with another.
+fn said(owners: &[Owner]) -> Vec<(Shape, &str, usize, u64, u64)> {
+    fn said(owner: &Owner) -> (Shape, &str, usize, u64, u64) {
+        let Holder {
+            name,
+            roots,
+            alone,
+            shared,
+        } = &owner.held;
+        (owner.shape, &**name, *roots, *alone, *shared)
+    }
+    owners.iter().map(said).collect()
+}
+
+#[test]
+fn a_roots_owner_is_the_quest_its_link_names_else_its_tree_else_its_folder() {
+    let quest = |id: &str| (Shape::Quest, id.to_owned());
+    let tree = |folder: &str| (Shape::Tree, folder.to_owned());
+    let folder = |folder: &str| (Shape::Folder, folder.to_owned());
+    let workspaces = "/home/u/.cache/pi/harness/quest-workspace";
+    let cases = [
+        (
+            format!("{workspaces}/QEST-20261115-S99IA2/ten/roots/main.bundle"),
+            quest("S99IA2"),
+        ),
+        // A quest's short id names it only straight under the
+        // workspaces' folder: six capitals elsewhere are any folder's.
+        // Either way it is the one owner, said by its id's end.
+        (format!("{workspaces}/S99IA2/roots/built"), quest("S99IA2")),
+        (
+            "/home/u/src/README/result".to_owned(),
+            folder("/home/u/src/README"),
+        ),
+        // A quest's tree is the quest's.
+        (
+            format!("{workspaces}/QEST-20261025-16V6F4/trees/core/result"),
+            quest("16V6F4"),
+        ),
+        (
+            "/home/u/roots/QEST-20261025-16V6F4".to_owned(),
+            quest("16V6F4"),
+        ),
+        // An id of another shape is a folder's name.
+        (
+            "/home/u/QEST-2026102-16V6F4/result".to_owned(),
+            folder("/home/u/QEST-2026102-16V6F4"),
+        ),
+        (
+            "/home/u/QEST-20261025-16v6f4/result".to_owned(),
+            folder("/home/u/QEST-20261025-16v6f4"),
+        ),
+        (
+            "/home/u/work/trees/root/src/scm/delta/.dev/shell-envs/linux".to_owned(),
+            tree("/home/u/work/trees/root"),
+        ),
+        // A tree is named whole however deep it lies: only a folder
+        // is cut.
+        (
+            "/home/u/.local/state/pi/work/trees/core/result".to_owned(),
+            tree("/home/u/.local/state/pi/work/trees/core"),
+        ),
+        // A link straight under the trees' folder lies in no tree.
+        (
+            "/home/u/work/trees/result".to_owned(),
+            folder("/home/u/work/trees"),
+        ),
+        (
+            "/var/lib/update-to-main/evaluated/built-1394".to_owned(),
+            folder("/var/lib/update-to-main/evaluated"),
+        ),
+        // A folder deeper than five parts is cut there.
+        (
+            "/home/u/.local/state/tec/cache/area/name/sha/0f".to_owned(),
+            folder("/home/u/.local/state/tec"),
+        ),
+        (
+            "/home/u/.local/state/nix/profiles/profile-5-link".to_owned(),
+            folder("/home/u/.local/state/nix"),
+        ),
+        ("/result".to_owned(), folder("/")),
+    ];
+    for (link, owned) in cases {
+        assert_eq!(owner(&link), owned, "the owner of {link}");
+    }
+}
+
+/// Three builds an updater keeps, which share all but a little and
+/// the first of which it keeps by two links, a tool a demo keeps, a
+/// library both reach, and the system.
+fn updaters() -> (Store, Vec<Root>) {
+    let store = store(&[
+        ("closure", 40, &["libc"]),
+        ("built-1", 1, &["closure"]),
+        ("built-2", 1, &["closure"]),
+        ("built-3", 1, &["closure"]),
+        ("tmux", 5, &["libc"]),
+        ("libc", 2, &[]),
+        ("system", 100, &[]),
+        ("system-with-it", 100, &["closure"]),
+    ]);
+    let roots = vec![
+        root("/var/lib/updater/evaluated/built-1", "built-1"),
+        root("/var/lib/updater/evaluated/built-2", "built-2"),
+        root("/home/u/demo/gcroots/tmux", "tmux"),
+        root("/var/lib/updater/evaluated/built-3", "built-3"),
+        root("/var/lib/updater/evaluated/built-1-again", "built-1"),
+    ];
+    (store, roots)
+}
+
+#[test]
+fn an_owners_roots_are_one_holder_that_keeps_alone_what_they_share_among_themselves() {
+    let (store, mut roots) = updaters();
+    let held_by = |roots: &[Root]| {
+        let system = Kind {
+            name: "the system".to_owned(),
+            links: vec![Regex::new("^/run/current-system$").unwrap()],
+        };
+        held(&store, roots, &[system])
+    };
+    let held = held_by(&roots);
+    assert_eq!(
+        said(&held.owners),
+        [
+            (Shape::Folder, "/var/lib/updater/evaluated", 4, 43, 2),
+            (Shape::Folder, "/home/u/demo/gcroots", 1, 5, 2),
+        ],
+        "each owner by all its roots, the one keeping most alone first"
+    );
+    // Root by root, two of the same four keep a byte each alone, and
+    // the two that name one path nothing.
+    let lone: Vec<(u64, u64)> = held
+        .others
+        .iter()
+        .map(|root| (root.alone, root.shared))
+        .collect();
+    assert_eq!(
+        lone,
+        [(5, 2), (1, 42), (1, 42), (0, 43), (0, 43)],
+        "{:?}",
+        held.others
+    );
+    // What a kind keeps too is no owner's alone.
+    roots.push(root("/run/current-system", "system-with-it"));
+    assert_eq!(
+        said(&held_by(&roots).owners),
+        [
+            (Shape::Folder, "/home/u/demo/gcroots", 1, 5, 2),
+            (Shape::Folder, "/var/lib/updater/evaluated", 4, 3, 42),
+        ],
+        "an owner kept alone what the system keeps too"
+    );
+}
+
+#[test]
+fn every_owner_is_kept_where_only_the_roots_keeping_most_alone_are() {
+    let names: Vec<String> = (0..LISTED + 5)
+        .map(|at| format!("result-{at:02}"))
+        .collect();
+    let paths: Vec<(&str, u64, &[&str])> = names.iter().map(|name| (&**name, 7, &[][..])).collect();
+    let store = store(&paths);
+    let roots: Vec<Root> = names
+        .iter()
+        .enumerate()
+        .map(|(at, name)| root(&format!("/home/u/src/{at:02}/result"), name))
+        .collect();
+    let held = held(&store, &roots, &[]);
+    let kept = Kept::of(&held, &Declared::default(), Path::new("/nix/store"), 9.0);
+    assert_eq!(kept.other_roots.len(), LISTED, "{kept:?}");
+    assert_eq!(kept.owners.len(), LISTED + 5, "an owner was left out");
+    let first = Owned {
+        shape: Shape::Folder,
+        name: "/home/u/src/00".to_owned(),
+        roots: 1,
+        alone_bytes: 7,
+        shared_bytes: 0,
+    };
+    assert_eq!(kept.owners[0], first, "{kept:?}");
+    // As it is kept, and read again: an owner's shape is a plain word.
+    let text = serde_json::to_string(&kept).unwrap();
+    assert!(text.contains(r#""shape":"folder""#), "{text}");
+    assert_eq!(serde_json::from_str::<Kept>(&text).unwrap(), kept);
+    // What an earlier guard kept names no owner.
+    let mut earlier: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let fields = earlier.as_object_mut().unwrap();
+    assert!(fields.remove("owners").is_some(), "none is kept: {text}");
+    let earlier: Kept = serde_json::from_value(earlier).expect("an earlier guard's is read");
+    assert_eq!(earlier.owners.len(), 0, "{earlier:?}");
+}
+
+#[cfg(target_os = "linux")]
+mod said {
+    use crate::cli::{Machine, write_file};
+    use crate::written::said::account;
+    use disk_guard::store_holders::Shape;
+    use disk_guard::store_kept::{FILE, Kept, Owned};
+    use serde_json::Value;
+    use std::fmt::Write as _;
+    use terminal_kit::layout::Room;
+
+    const GIB: u64 = 1 << 30;
+
+    /// What a machine's guard kept of a store whose roots no kind
+    /// names have these owners, each a GiB alone.
+    fn kept(owners: &[(Shape, &str)]) -> Kept {
+        let owned = |(shape, name): &(Shape, &str)| Owned {
+            shape: *shape,
+            name: (*name).to_owned(),
+            roots: 3,
+            alone_bytes: GIB,
+            shared_bytes: 0,
+        };
+        Kept {
+            store: "/nix/store".into(),
+            owners: owners.iter().map(owned).collect(),
+            ..Kept::default()
+        }
+    }
+
+    /// Writes into `machine`'s folder of quests the README of one with
+    /// this `status` that lists these `trees`.
+    fn quest(machine: &Machine, id: &str, status: &str, trees: &[&str]) {
+        let trees = trees.iter().fold(String::new(), |mut listed, tree| {
+            writeln!(listed, "  - path: /home/u/trees/{tree}").unwrap();
+            listed
+        });
+        let readme = format!("---\nstatus: {status}\ntrees:\n{trees}---\n# A quest\n");
+        write_file(
+            &machine.root.join("quests").join(id).join("README.md"),
+            &readme,
+        );
+    }
+
+    /// A machine whose guard kept `kept`, in an account whose guard
+    /// reads quests: one concluded and one retired, each listing a tree
+    /// of its own and both one more, and one at work that lists a tree
+    /// of each of them too, so it comes after one that is over and
+    /// before the other, and a tree named as the concluded one's begins.
+    fn keeping(kept: &Kept) -> Machine {
+        let machine = Machine::new();
+        let text = serde_json::to_string(kept).unwrap();
+        write_file(&machine.env.system_state.join(FILE), &text);
+        let config = format!(
+            r#"{{ "version": 1, "scope": "user", "sources": {{ "workspaces": {{
+                 "kind": "workspaces", "path": "{}", "quests": "{}" }} }} }}"#,
+            machine.root.join("workspaces").display(),
+            machine.root.join("quests").display()
+        );
+        write_file(&machine.env.config, &config);
+        // A quest may list a folder under its tree.
+        let over = ["done/src/app", "both-over", "over-first"];
+        quest(&machine, "QEST-20261115-AAAAAA", "concluded", &over);
+        let going = ["going", "one-over", "over-first", "done-again"];
+        quest(&machine, "QEST-20261120-BBBBBB", "active", &going);
+        let retired = ["both-over", "one-over"];
+        quest(&machine, "QEST-20261121-DDDDDD", "retired", &retired);
+        machine
+    }
+
+    /// The owners a kept store names, with whether each has ended as
+    /// the account's quests say.
+    const OWNERS: [(Shape, &str, &str); 10] = [
+        (Shape::Quest, "AAAAAA", "yes"),
+        (Shape::Quest, "DDDDDD", "yes"),
+        (Shape::Quest, "BBBBBB", "no"),
+        (Shape::Quest, "CCCCCC", "not said"),
+        // A tree whose name another's begins is no part of that one.
+        (Shape::Tree, "/home/u/trees/done", "yes"),
+        (Shape::Tree, "/home/u/trees/both-over", "yes"),
+        // A tree a quest at work lists hasn't ended, whoever else did,
+        // whether the one at work comes first among them or last.
+        (Shape::Tree, "/home/u/trees/one-over", "no"),
+        (Shape::Tree, "/home/u/trees/over-first", "no"),
+        (Shape::Tree, "/home/u/trees/stray", "not said"),
+        (Shape::Folder, "/var/lib/updater/evaluated", "not said"),
+    ];
+
+    /// The owners of `OWNERS`, as a kept store names them.
+    fn owners() -> Vec<(Shape, &'static str)> {
+        OWNERS.iter().map(|owner| (owner.0, owner.1)).collect()
+    }
+
+    /// An owner's shape, as the account says it.
+    fn shape(shape: Shape) -> &'static str {
+        match shape {
+            Shape::Quest => "quest",
+            Shape::Tree => "tree",
+            Shape::Folder => "folder",
+        }
+    }
+
+    /// Each owner the account's JSON tells, by its name, with whether
+    /// it has ended.
+    fn told(machine: &Machine) -> Vec<(String, String)> {
+        let (_, out, _) = machine.run(&format!("account --json {}", machine.root.display()));
+        let answer: Value = serde_json::from_str(&out).unwrap();
+        let owners = answer["store"]["owners"].as_array();
+        let word = |owner: &Value, field: &str| owner[field].as_str().unwrap_or("").to_owned();
+        owners
+            .expect("the owners are listed")
+            .iter()
+            .map(|owner| (word(owner, "name"), word(owner, "ended")))
+            .collect()
+    }
+
+    #[test]
+    fn an_account_says_each_owner_of_other_roots_and_whether_its_quests_say_it_ended() {
+        let machine = keeping(&kept(&owners()));
+        let said = account(&machine);
+        let rows: Vec<String> = OWNERS
+            .iter()
+            .map(|(by, name, ended)| format!("{name} {} 3 1.0 GiB 0 B {ended}", shape(*by)))
+            .collect();
+        let table = format!(
+            "OWNER OF OTHER ROOTS BY ITS ROOTS ALONE WITH OTHERS ENDED {} The store's sizes",
+            rows.join(" ")
+        );
+        assert!(said.contains(&table), "{table:?} isn't in: {said}");
+        let (_, out, _) = machine.run(&format!("account --json {}", machine.root.display()));
+        let answer: Value = serde_json::from_str(&out).unwrap();
+        let store = &answer["store"];
+        let told: Vec<(&str, &str, &str)> = store["owners"]
+            .as_array()
+            .expect("the owners are listed")
+            .iter()
+            .map(|owner| {
+                let word = |field: &str| owner[field].as_str().unwrap_or("no word");
+                (word("shape"), word("name"), word("ended"))
+            })
+            .collect();
+        let owed: Vec<(&str, &str, &str)> = OWNERS
+            .iter()
+            .map(|(by, name, ended)| (shape(*by), *name, *ended))
+            .collect();
+        assert_eq!(told, owed, "{store}");
+        assert_eq!(store["owners"][0]["roots"], 3, "{store}");
+        assert_eq!(store["owners"][0]["alone_bytes"], GIB, "{store}");
+        assert_eq!(store["owners"][0]["shared_bytes"], 0, "{store}");
+    }
+
+    #[test]
+    fn an_account_whose_guard_reads_no_quests_says_no_owner_has_ended_or_not() {
+        let machine = keeping(&kept(&owners()));
+        std::fs::remove_file(&machine.env.config).unwrap();
+        let said = account(&machine);
+        let row = "AAAAAA quest 3 1.0 GiB 0 B not said DDDDDD quest 3 1.0 GiB 0 B not said";
+        assert!(said.contains(row), "{row:?} isn't in: {said}");
+        assert!(
+            !said.contains("0 B yes") && !said.contains("0 B no "),
+            "{said}"
+        );
+        assert!(!said.contains("couldn't be read"), "{said}");
+    }
+
+    // A quest still at work whose README was half written dropped out
+    // of the quests, and a tree it listed read as ended by the others.
+    #[test]
+    fn a_quest_whose_readme_wont_read_says_nothing_of_itself_or_of_any_tree_not_going() {
+        let machine = keeping(&kept(&owners()));
+        let torn = machine.root.join("quests/QEST-20261122-CCCCCC/README.md");
+        write_file(
+            &torn,
+            "status: active\ntrees:\n  - path: /home/u/trees/done\n",
+        );
+        let ended: Vec<(String, String)> = told(&machine);
+        let owed: Vec<(String, String)> = OWNERS
+            .iter()
+            .map(|(by, name, ended)| {
+                // A tree the quests read say is over may be the unread
+                // one's; one a quest going lists is going whatever.
+                let ended = match (by, *ended) {
+                    (Shape::Tree, "yes") => "not said",
+                    (_, ended) => ended,
+                };
+                ((*name).to_owned(), ended.to_owned())
+            })
+            .collect();
+        assert_eq!(ended, owed, "with a quest unread");
+    }
+
+    #[test]
+    fn a_config_that_wont_read_is_said_with_why_where_an_owner_could_have_ended() {
+        let machine = keeping(&kept(&owners()));
+        write_file(&machine.env.config, r#"{ "version": 1, "scope": "#);
+        let said = account(&machine);
+        let unread = format!(
+            "This account's quests couldn't be read, so no owner is said to have ended or \
+             not: {}: ",
+            machine.env.config.display()
+        );
+        assert!(said.contains(&unread), "{unread:?} isn't in: {said}");
+        assert!(
+            told(&machine).iter().all(|(_, ended)| ended == "not said"),
+            "an owner was said ended or not by quests nobody read"
+        );
+        // A store whose owners are folders asks nothing of the quests,
+        // so it has nothing to say of a config that names them.
+        let folders = kept(&[(Shape::Folder, "/var/lib/updater/evaluated")]);
+        let text = serde_json::to_string(&folders).unwrap();
+        write_file(&machine.env.system_state.join(FILE), &text);
+        let said = account(&machine);
+        assert!(said.contains("OWNER OF OTHER ROOTS"), "{said}");
+        assert!(!said.contains("couldn't be read"), "{said}");
+    }
+
+    // In a terminal a long owner's name took the room, and the last
+    // column, whether it has ended, was cut to `not…`.
+    #[test]
+    fn an_owner_with_a_long_name_is_shortened_and_still_says_whether_it_ended() {
+        let long = "/home/u/.local/state/pi/agentic/work/trees/a-tree-with-a-long-name-of-its-own";
+        let machine = keeping(&kept(&[(Shape::Tree, long), (Shape::Quest, "AAAAAA")]));
+        let line = format!("account {}", machine.root.display());
+        let (code, out, err) = machine.run_in(&line, Room::Cells(72));
+        assert_eq!((code, err.as_str()), (0, ""), "{out}");
+        let rows: Vec<&str> = out
+            .lines()
+            .skip_while(|line| !line.starts_with("OWNER OF OTHER ROOTS"))
+            .take_while(|line| !line.is_empty())
+            .collect();
+        assert_eq!(rows.len(), 3, "the labels and two owners: {out}");
+        // What an owner is told by gives way first, being the least
+        // of what is said of it.
+        assert!(
+            rows[0].ends_with("ENDED") && !rows[0].contains("BY ITS"),
+            "{out}"
+        );
+        assert!(
+            rows[1].starts_with("/home/") && rows[1].contains('\u{2026}'),
+            "the name isn't shortened in its middle: {out}"
+        );
+        assert!(rows[1].ends_with("  0 B  not said"), "{out}");
+        assert!(rows[2].ends_with("  0 B  yes"), "{out}");
+        for row in &rows {
+            assert!(row.chars().count() <= 72, "a row runs past the room: {row}");
+        }
+    }
+}

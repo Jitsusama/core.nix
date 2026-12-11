@@ -98,7 +98,8 @@ and `gate.js` finds each one missing before it's published (`checks.md`).
   of two lines at most, with no key help and no switch (`first.js`).
 
 An interface keeps every part but the figures, which its rows and charts
-replace.
+replace, and is held as it stands at rest besides (`rest.js`;
+`interface.md`, What Every Interface Holds).
 
 ## Judging Without Him
 

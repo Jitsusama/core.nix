@@ -1370,8 +1370,10 @@ Provider {
         // from here, a walk's Clear or Open told a session he saw what no key of his
         // opened (#9723's round).
         if (LookStands.stood(one)) {
-            if (LookStands.seenSettles(one))
+            if (LookStands.seenSettles(one)) {
                 answerLook(one, LookStands.seen(one), state !== "cleared");
+                lookLeaves(one);
+            }
             return;
         }
         const was = lookTexts[one.file] ?? "";
@@ -1408,10 +1410,23 @@ Provider {
     // session is gone opened nothing, so it stays as it was. Whether it
     // opened, so a caller settling it elsewhere settles only what opened.
     // Nor did one whose session's window can't be raised or opened
-    // (Sessions.goTo), which stays as it was too.
+    // (Sessions.goTo), which stays as it was too. One that asks nothing and
+    // would open only its session's window opens none: its side was the
+    // read (LookStands.js's readsWhole), and it's settled as one opened is,
+    // so it leaves his list at this press. Only his own Return reads: a
+    // walk's Open of one shows nobody anything, so it opens and settles
+    // nothing and is told so, Go To a step in still leading to its session.
     function openLook(one) {
         if (one.kind === "terminal") {
-            if (!goToCell(one))
+            const reads = LookStands.readsWhole(one);
+            if (reads && !Sprouting.fromJoel(provider.launcher ?? null)) {
+                const outside = (Words.of("verb:on:look:read").said ?? {}).outside
+                    || "not read from outside the launcher";
+                provider.launcher?.walkRefused?.(outside);
+                console.info(`Now: look ${Presented.quoted(one.id)} wasn't read: ${outside}`);
+                return false;
+            }
+            if (!reads && !goToCell(one))
                 return false;
         } else if (LookWants.opensCopy(one) || LookStands.opensWhole(one)) {
             // One its session's presence says, naming its whole file here, carries no
@@ -1456,13 +1471,61 @@ Provider {
         // leaves his list, and its session is told once its machine is back (answerLook).
         if (one.want !== undefined) {
             const seen = LookWants.openAnswers(one);
-            if (seen !== null)
+            if (seen !== null) {
                 answerLook(one, { value: seen, label: one.offers[0].label }, true);
+                lookLeaves(one);
+            }
             return true;
         }
+        const read = LookStands.readsWhole(one);
         if (one.state === "waiting" || one.state === "quiet")
             settleLook(one, "opened", waitingSaid("openedHow", {}));
+        // Read at its side, it goes whatever settling it came to.
+        if (read)
+            lookLeaves(one);
         return true;
+    }
+
+    // A look he read or cleared that waits only on its session hearing so leaves his list
+    // at that press, kept out as what d takes out of its row is (ForYouGone.js), so through
+    // a shell started again and whatever its session does after: one a session's presence
+    // says stood until that session said it no more, and one raised as a want until its
+    // session lowered it, so a seat that was slow, parked or deaf to the word kept on his
+    // list a row he had read, with nothing he could do to it (Joel, 2026-12-11: "it just
+    // goes to the pi session, and does nothing, and never goes away"). With it go the
+    // looks its session's presence says of the same thing (LookStands.js's twins), which
+    // stood in its place the moment its want was lowered. Each is kept out under the row
+    // that holds it now, else the one it would stand in. Only at his own Return, as its
+    // answer goes: a walk takes nothing off his list.
+    // A want's look heard now under its id that reads otherwise than the row
+    // he pressed is another its session raised over it, which he never saw
+    // and his answer was refused for (answerLook): it stays. Each row keeps
+    // out what it kept before that it holds still, beside the one added.
+    function lookLeaves(one) {
+        if (!Sprouting.fromJoel(provider.launcher ?? null))
+            return;
+        if (one.want !== undefined && LookWants.saysOf(LookWants.heardAs(wantLooksHeard, one))
+            !== LookWants.saysOf(one))
+            return;
+        const held = heldIn(bandsWhole(Date.now()), null);
+        const listed = looksSplit.waiting.concat(looksSplit.reading);
+        let gone = givenGone;
+        for (const look of [one].concat(LookStands.twins(one, listed))) {
+            const name = ForYouAsks.lookNamed(look);
+            const holding = Object.keys(held).filter(key => held[key].includes(name));
+            const own = `on:waitingOnYou:kind:${Looks.asksNothing(look) ? "read" : "look"}`;
+            const before = gone;
+            for (const key of holding.length > 0 ? holding : [own]) {
+                const still = ForYouAsks.among(held[key] ?? []);
+                gone = ForYouGone.heldTaken(gone, key, (ForYouGone.heldThen(gone, key) ?? [])
+                    .filter(still).concat([name]), keysClock());
+            }
+            // Said once, where it wasn't out already: read and settled both ask this.
+            if (JSON.stringify(gone) !== JSON.stringify(before))
+                console.info(`Now: look ${Presented.quoted(look.id)} leaves his list as he `
+                    + "read it, whatever its session says of it after");
+        }
+        givenLeaves(gone);
     }
 
     // Says that look `one`'s copy couldn't be written, so nothing opened, where he
@@ -1779,7 +1842,10 @@ Provider {
             return [];
         const talk = [talkTo(cell)].filter(act => act !== null);
         const reachable = agents.windowedOf(cell) || !!Sessions.parkedAs(cell.address);
-        const acts = one.kind === "terminal" || !reachable ? talk : talk.concat([thing({
+        // One that asks nothing opens no window at Return (LookStands.js's readsWhole), so
+        // Go To is offered here for it, for when he wants the window.
+        const leads = one.kind === "terminal" && !LookStands.readsWhole(one);
+        const acts = leads || !reachable ? talk : talk.concat([thing({
             // Under Go To's own word, so the : line names it as a want's is.
             key: `verb:on:waiting:go:on:look:${one.id}`,
             verb: Words.verb("verb:on:waiting:go"),
@@ -1790,7 +1856,8 @@ Provider {
             later: true,
             run: () => provider.goToCell(one)
         })]);
-        const beside = LookForm.presses(one, acts.map(act => act.name), lookOpenName(one));
+        const names = acts.map(act => act.name);
+        const beside = leads ? LookForm.presses(one, names, lookOpenName(one)) : names;
         return source("ask") === null ? acts : acts.concat([explainAct(
             `verb:on:waiting:explain:on:look:${one.id}`, cell, beside)]);
     }
@@ -1799,8 +1866,15 @@ Provider {
     // look's own words where it says them, else Go To for a terminal's and
     // Open for any other's.
     function lookOpenName(one) {
-        const opens = one.kind === "terminal" ? "verb:on:waiting:go" : "verb:on:look:open";
-        return LookForm.actOf(one, lookActNames) || Words.name(opens);
+        return LookForm.actOf(one, lookActNames) || Words.name(lookOpens(one));
+    }
+    // The launcher's word for what Return does on a look: reads one that asks nothing
+    // and would open only its session's window, which then leaves his list
+    // (LookStands.js's readsWhole); goes to a terminal's session; opens any other.
+    function lookOpens(one) {
+        if (LookStands.readsWhole(one))
+            return "verb:on:look:read";
+        return one.kind === "terminal" ? "verb:on:waiting:go" : "verb:on:look:open";
     }
 
     // Explain It on `cell`, under `key`: the machine's quick model asked
@@ -1972,6 +2046,11 @@ Provider {
             console.info(`Now: look ${Presented.quoted(id)} reads otherwise than when he `
                 + "answered it, its session having raised another under its id: it's on his "
                 + "list as the look it now is");
+            // One he read left his list by its id (lookLeaves), so the look it now is
+            // is put back, as a link puts back one taken out with its row.
+            for (const kind of ["read", "look"])
+                givenLeaves(ForYouGone.heldBack(givenGone, `on:waitingOnYou:kind:${kind}`,
+                    `look:${id}`));
         }
         lookAnswers = left;
     }
@@ -2354,9 +2433,9 @@ Provider {
 
     // The names of the launcher's own acts on a look, which neither its act
     // nor a choice may pass for (LookForm.js's actOf and poses).
-    readonly property var lookActNames: ["verb:on:look:open", "verb:on:look:answer",
-        "verb:on:look:clear", "verb:on:waiting:go", "verb:on:waiting:explain",
-        "verb:agent:talk"].map(id => Words.name(id))
+    readonly property var lookActNames: ["verb:on:look:open", "verb:on:look:read",
+        "verb:on:look:answer", "verb:on:look:clear", "verb:on:waiting:go",
+        "verb:on:waiting:explain", "verb:agent:talk"].map(id => Words.name(id))
 
     // The choices a look offers while it waits, but for one named as the
     // launcher's own acts are, which a look's writer could word to pass for
@@ -2375,10 +2454,17 @@ Provider {
     // A look's row: its title, who asks in its note, its kind's mark, and
     // at its side what it asks, else the strongest reason it's there, or,
     // in History, how it went and when. Return opens it, or goes to a
-    // terminal's session, and never answers: an answer is one Return only
+    // terminal's session, or, where it asks nothing and would open only
+    // its session's window, is the reading of it, the launcher staying up
+    // for the next (lookOpens), and never answers: an answer is one Return only
     // once Joel has stepped into what asks (modules/keys/language.toml's
     // answer), and nothing holds a look's writer to putting the safe choice
-    // first. Its acts, stepped into with Tab as any row holding rows is
+    // first. One that waits on a pick of his is stepped into at Return
+    // (pickFrom), resting on its choices with Open the row after them:
+    // Return there opened what it points at time after time, answered
+    // nothing, and nothing said the row leaves only at a pick (Joel,
+    // 2026-12-11: "i visit this, 20 times, and it doesn't go away").
+    // Its acts, stepped into with Tab as any row holding rows is
     // (QueryKeys.js's into), hold its choices first, then Open, then Talk
     // and Go To on the cell behind it (cellActs), then Clear It, an ending
     // act d does and Return never does (attachments/what-needs-me-table.md's
@@ -2388,7 +2474,8 @@ Provider {
         const say = forYouSaid(now);
         const waits = one.state === "waiting";
         const choices = lookChoices(one, now);
-        const opens = one.kind === "terminal" ? "verb:on:waiting:go" : "verb:on:look:open";
+        const opens = lookOpens(one);
+        const reads = LookStands.readsWhole(one);
         const answering = choice => ({
             verb: Words.verb("verb:on:look:answer"),
             stays: true,
@@ -2398,12 +2485,21 @@ Provider {
         // that pressed it still holds (`now`), where answerLook refuses an answer from outside;
         // the rest wait for the launcher to be gone.
         const wanted = one.want !== undefined;
-        const returns = {
+        // A read opens nothing, so it runs at once with the launcher up, as Clear It does.
+        const when = reads ? { stays: true } : { later: !wanted, now: wanted };
+        // One that waits on a pick he can make now steps in (pickFrom); one that only shows
+        // him something, its one choice that he saw it, is answered as it opens. Only one
+        // that waits offers any (lookOffers). Its verb is its own, so the row stays an act
+        // to what reads a row by its verb (Catalogue.js's kindOf): a place's mark, drawer
+        // and walk aren't a look's.
+        const returns = !Looks.asksNothing(one) && choices.length > 0 ? {
+            verb: Words.verb("verb:on:look:pick"),
+            stays: true,
+            run: () => provider.pickFrom(one, row)
+        } : Object.assign({
             verb: Words.verb(opens),
-            later: !wanted,
-            now: wanted,
             run: () => provider.openLook(one)
-        };
+        }, when);
         // A choice's drawer says what follows it, where the look says, so
         // Joel reads what his Return does before he presses it.
         const followsOf = choice => choice.follows === "" || !LookForm.secondForm(one) ? {} : {
@@ -2418,7 +2514,7 @@ Provider {
             name: choice.label,
             glyph: Words.glyph("verb:on:look:answer"),
             hue: "action"
-        }, answering(choice), followsOf(choice)))).concat([thing({
+        }, answering(choice), followsOf(choice)))).concat([thing(Object.assign({
             key: `verb:on:look:open:${one.id}`,
             verb: Words.verb(opens),
             // What Joel presses, in the look's own words where it says them;
@@ -2427,15 +2523,13 @@ Provider {
             name: provider.lookOpenName(one),
             glyph: Words.glyph(opens),
             hue: "action",
-            later: !wanted,
-            now: wanted,
             run: () => provider.openLook(one)
         // One raised as a want has no file to clear: it goes as its session lowers it.
         // One of those that asks ends with Put It Off, as what its session asks does: its
         // want rings still, and a row in what needs him is one he can take out (wantPutOff).
         // Nor has one a presence says that waits on a choice or his words (LookStands.js).
-        })], provider.cellActs(one), waits && one.want === undefined && LookStands.clears(one)
-            ? [thing(Object.assign({
+        }, when))], provider.cellActs(one),
+            waits && one.want === undefined && LookStands.clears(one) ? [thing(Object.assign({
             key: `verb:on:look:clear:${one.id}`,
             verb: Words.verb("verb:on:look:clear"),
             name: Words.name("verb:on:look:clear"),
@@ -2446,7 +2540,7 @@ Provider {
         }, Words.ending("verb:on:look:clear")))] : [],
             waits && one.want !== undefined && one.asks ? [putOffWant(one.want.address,
                 `on:look:${one.id}`, Sessions.wantKnown(one.want.address))] : []);
-        return member(Object.assign({
+        const row = member(Object.assign({
             thing: true,
             key: `on:look:${one.id}`,
             forYou: { kind: "look", source: "looks" },
@@ -2459,6 +2553,26 @@ Provider {
             verbs: inside,
             targets: inside
         }, returns));
+        return row;
+    }
+
+    // His Return on a look that waits on a pick: landed on, as a row that changes
+    // something is (Launcher.qml's land), then stepped into. Landed first, so that
+    // Return doubled, a key bounced or pressed twice for one, does nothing on the
+    // choice it comes to rest on (landedJustNow), which is the writer's first and may
+    // not be the safe one. Only his own Return steps in: for a walk from outside it
+    // would raise the launcher on that choice, under his next Return, so it is refused
+    // and told why, as an answer is (answerLook); a walk naming its Open still opens.
+    function pickFrom(one, row) {
+        if (!Sprouting.fromJoel(provider.launcher ?? null)) {
+            const outside = (Words.of("verb:on:look:pick").said ?? {}).outside ?? "";
+            provider.launcher?.walkRefused?.(outside);
+            console.info(`Now: look ${Presented.quoted(one.id)} wasn't stepped into: ${outside}`);
+            return false;
+        }
+        provider.launcher?.land?.(row);
+        provider.launcher?.enter(row);
+        return true;
     }
 
     // What a look's row says at its side: the answer given, while it may

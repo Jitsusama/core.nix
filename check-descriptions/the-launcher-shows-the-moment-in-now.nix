@@ -135,5 +135,15 @@
   refused inside the node's answering is said there with no warning; and the hour its looks
   are split by turns as the clock says a minute while the launcher is shut, to the hour of
   the minute said, so the opening after splits none again, where a minute's turn leaves it
-  while the launcher is open or drawing a kept opening, and its shut turns it
+  while the launcher is open or drawing a kept opening, and its shut turns it; and his
+  Return on a look that asks nothing and would open only its session's window goes to no
+  window, tells its session he saw it and takes it off his list, the launcher staying,
+  where it stays out while its session says it still, a walk's Open of one taking
+  nothing off, and a page of this machine's own sites a room's look points at is opened
+  and leaves the same way; and his Return on a look that waits on his pick steps in to its
+  answers, the launcher staying, opening nothing and answering nothing, its Open the row
+  after them, landed on before it is stepped into so that Return doubled answers nothing,
+  a walk ending on its row stepping into nothing and told why, the row an act with its own
+  mark still, where a look asking nothing, or one whose every choice is held back, still
+  opens at Return
 ''

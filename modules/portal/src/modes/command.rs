@@ -178,7 +178,7 @@ pub(super) fn zone(words: &str) -> Option<&str> {
 /// in=, i would never be able to remember that"), so it is where
 /// the work begins and the words stay whole. A slash alone opens
 /// none: a word of the work may open with one.
-fn homed(words: &str) -> Option<&str> {
+pub(super) fn homed(words: &str) -> Option<&str> {
     let first = words.split(' ').next()?;
     let below = first.strip_prefix("~/")?;
     (!below.is_empty()).then_some(first)
@@ -556,7 +556,7 @@ impl Modes {
     fn sprouts(&mut self, asks: bool, after: &str) -> Vec<Does> {
         let Some(asked) = sprout(after) else {
             // Vim's own words for it, E471.
-            let takes = ":Sprout WORDS, or ++in=FOLDER WORDS";
+            let takes = ":Sprout [//zone or ~/folder] WORDS";
             self.note = Some(parts(&["argument required", takes]));
             return vec![];
         };
@@ -878,7 +878,7 @@ mod tests {
         for line in ["Sprout", "sprout  ", "Sp ++in=reef", "Sp ++in= mend it"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
-            let takes = ":Sprout WORDS, or ++in=FOLDER WORDS";
+            let takes = ":Sprout [//zone or ~/folder] WORDS";
             assert_eq!(noted(&modes), ["argument required", takes], ":{line}");
         }
         // Small letters short of the whole word are no command, and

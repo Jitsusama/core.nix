@@ -11,7 +11,9 @@
 //! fails it: it is asked once more.
 
 use crate::garbage::{LIST_TIMEOUT, streamed};
-use crate::store_holders::{Declared, Dump, Held, Holder, Listing, Root, Store, held};
+use crate::store_holders::{
+    Declared, Dump, Held, Holder, Listing, Owner, Root, Shape, Store, held,
+};
 use serde::{Deserialize, Serialize};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -56,6 +58,30 @@ impl Said {
     }
 }
 
+/// One owner of roots no kind names as it is kept: its shape, its
+/// name by that shape (a quest's id, a tree's folder or a folder's
+/// path), and what all its roots keep as one holder.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Owned {
+    pub shape: Shape,
+    pub name: String,
+    pub roots: usize,
+    pub alone_bytes: u64,
+    pub shared_bytes: u64,
+}
+
+impl Owned {
+    fn of(owner: &Owner) -> Owned {
+        Owned {
+            shape: owner.shape,
+            name: owner.held.name.clone(),
+            roots: owner.held.roots,
+            alone_bytes: owner.held.alone,
+            shared_bytes: owner.held.shared,
+        }
+    }
+}
+
 /// What keeps a store, as it is kept for every account to read. Sizes
 /// are Nix's, of each path unpacked.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -73,6 +99,10 @@ pub struct Kept {
     /// How many more such roots there are, and what they keep alone.
     pub more_roots: usize,
     pub more_alone_bytes: u64,
+    /// The owners of the roots no kind names, every one of them: none
+    /// where an earlier guard kept this.
+    #[serde(default)]
+    pub owners: Vec<Owned>,
     /// What no root keeps, which a collection would take.
     pub unrooted_paths: usize,
     pub unrooted_bytes: u64,
@@ -101,6 +131,7 @@ impl Kept {
             other_roots: held.others.iter().take(LISTED).map(said).collect(),
             more_roots: more.clone().count(),
             more_alone_bytes: more.map(|holder| holder.alone).sum(),
+            owners: held.owners.iter().map(Owned::of).collect(),
             unrooted_paths: held.unrooted_paths,
             unrooted_bytes: held.unrooted,
             shared_bytes: held.by_many,

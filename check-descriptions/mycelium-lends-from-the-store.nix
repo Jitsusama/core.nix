@@ -26,7 +26,10 @@
   the one whose prefix is the
   longest that starts its name, and none where no prefix starts it or more than one lend
   says that prefix, by its function read whole from its first line; the lender's
-  main file and the file that looks at what a machine is handed each name that function in
+  main file, read here and below as one with the seven files its code was moved to, each
+  mounted and its names brought by lines of the main file read as one run, none of the eight
+  marking a test of its own, and the file that looks at what a machine is handed each name
+  that function in
   one line, asking it of the name the function that line stands in is given, and read the
   lends it holds in none and a lend's prefix or name in one line each, which asks only whether
   the lend names the machine whole, the first refusing the request,
@@ -45,14 +48,19 @@
   as many lines as counted, neither file opening a block comment, the two lines of the main
   file that hold one's opening read whole, each function that takes it, and each that hands
   it on as true unasked, named before a bracket in as many lines of code as counted in each of
-  the lender's ten files, tests and comments aside, the five of them whose name is no plain word
+  the lender's seventeen files, tests and comments aside, the five of them whose name is no
+  plain word
   in as many by the name alone, so that none is called in a line more with a word of its own,
   nor taken under another name where its name is no plain word, the three of them that are the
   folder's own beginning as lines read whole, so that none is called from outside it, the word
-  a link tells the lender said in eleven lines of the link's main file and no other, each read
-  whole, the first setting it from a name a make booked that the way's pin held ahead, the
+  a link tells the lender said in sixteen lines of the link's main file and the sixteen files
+  its code was moved to, those files named one by one, mounted by lines read with the line
+  over each, holding no line of conditional compiling in any spelling, no test and no tests'
+  module, and read with the main file as one in a set
+  order, and in no other file of the link's, each line read whole, the first setting it from
+  a name a make booked that the way's pin held ahead, the
   holder one of them keeps it in for carries back made in one run, named in the lines of
-  that file's code this check reads and in no code of another file of the link's, each read
+  those files' code this check reads and in no code of another file of the link's, each read
   by the line, its word said in ten lines and read in three, the three runs that weigh it and
   the five of the holder's they lean on each read whole, the third of those runs named in
   four lines of that file's code above its tests and in no other file of the link's, the
@@ -66,8 +74,12 @@
   lays an ask in a listing and puts a change in place, the two names the mark and the listing
   are filed under, and each line of the share's that calls for or names their folder, no
   file of the link's mounting
-  another by a path or an include, that file calling the lender's answer in one line,
-  with that word, and the file that
+  another by a path or an include, those files calling the lender's answer in one line,
+  with that word, no other file of the link's naming that answer, the word or what it passes
+  through, none but the file that hands a machine its look naming the look and none but the
+  one whose own it is naming the answer to a room beside, each line of theirs that brings a
+  name from the lender's folder read, and each
+  of them that names the exchange's places bringing them by a line of its own, and the file that
   hands a machine its look calling the look in one, what carries the word between them read above
   each file's tests, two of the three functions it passes through as runs and the third down
   to the arm that refuses, each line that names the two read whole, the one that lends for a
@@ -108,8 +120,10 @@
   said twice stands, which the function that reads a lend's text asks only where its JSON
   was no lend, and the one file of the seven that reads a lend for health asks of every
   file it reads, for a place alone; the
-  lender's folder holds nothing, file, folder or link, but those three, seven counted, and
-  its tests' file and folder, which its main file takes only under test, and none of the ten says
+  lender's folder holds nothing, file, folder or link, but those three, the seven read with
+  the main file, seven counted, the page that says what each holds and
+  its tests' file and folder, which its main file takes only under test, and none of the
+  seventeen says
   path before an equals sign, as an attribute that takes a file by one does alone or within
   another, or says include; the seven name the
   function in no line, nor the function that reads a lend's file, nor the one
@@ -150,9 +164,11 @@
   includes one, in four spellings, and where a test's raw text ends in another line than
   its closing one, in none, opens beside other code, or has code between its end and its
   module's; the frame that asks another machine for a session's entries is said, comments
-  apart, in seven lines of three files of the link's folder and in no other file of it, each
-  read whole, none of them making one, so that an end of the locked mycelium that starts to
-  send the ask in that spelling is a line more, a frame made outside that folder or under
+  apart, in eight lines of the link's main file, the files its code was moved to and two
+  files more of the link's folder, and in no other file of it, each
+  read whole, seven taking one heard or passing it by and the last making one, as an end of
+  this lock does to ask, so that a second place of the locked mycelium that sends the ask in
+  that spelling is a line more, a frame made outside that folder or under
   another spelling not being read; and the lender joins a relative upstream
   onto its runtime folder; the budget kinds
   the lend takes, and the one it writes where none is said, are the lowercased variants of
