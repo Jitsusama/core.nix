@@ -137,12 +137,31 @@
 # on since, the heads to lay are every rider from the tip back to
 # main's line, those of each main taken out among them, and land
 # says main was set back and lays nothing. Until the change after
-# 10 December 2026's eighth it laid them, and they landed. A tip
-# this checkout has no record of making is held to main as the
-# landing last read it where the tip holds that, and to nothing
-# where it doesn't; its heads are laid again onto any main that
-# moved, so a main set back before such a landing read it is not
-# seen.
+# 10 December 2026's eighth it laid them, and they landed. The
+# making fetches main again before it lays, so it asks the same of
+# the main it read: one set back and moved on since the landing's
+# read has no head laid onto it either, where until the change
+# after 11 December 2026's fourth the tip's own heads were laid
+# and a train of them pushed to be built and landed, one cut on
+# what was taken out among them, with no word that main had been
+# set back. A tip this checkout has no record of making is held to
+# main as the landing last read it where the tip holds that, and to
+# nothing where it doesn't; its heads are laid again onto any main
+# that moved, so a main set back before such a landing read it is
+# not seen.
+#
+# The record's word for a tip is a commit's own id. One that names
+# a commit this checkout lacks, or one the tip doesn't hold, is no
+# record. Any other word, a tag's id or a name or the id of what is
+# no commit, ends the landing before anything is laid or pushed:
+# make the train again, which records its main. On a main that has
+# not moved that is the same tip, and it lands on its pass; on one
+# that has, it is another tip, and its checks are built there. Until
+# the change after 11 December 2026's fourth a tag's id was read as
+# the commit it names and any other such word as no record, so this
+# is tighter than the copy before in one way: a landing whose record
+# read such a word went on, one reading a tag's id that names the
+# very main the tip was made on among them, and is now refused.
 #
 # Heads are laid again so for as long as a pass carries, thirty
 # minutes from the landing's start, which MERGE_TRAIN_LASTS, a number
@@ -324,6 +343,16 @@ make_train() {
   local signing
   signing=$(signs)
   main=$(git rev-parse "${main_ref}")
+  # A landing lays a passed tip's heads again here, onto main as this
+  # fetch read it, which need not be main as the landing read it. Set
+  # back and moved on between the two, it is refused of the very main
+  # the heads would be laid onto, before one is laid or a train pushed.
+  # The heads are the passed tip's own, so what would go back is what
+  # one of them holds.
+  if [[ -n ${laying_again} ]]; then
+    ends_set_back "${laying_again}" "${main}" \
+      "It was set back since this landing last read it, and a head of ${laying_again:0:12} that holds what was taken out would put it back."
+  fi
   tip=${main}
   # Dated now, or as main's tip where its clock is ahead, so main's date
   # never steps back.
@@ -435,8 +464,9 @@ make_train() {
 }
 # The tip of the train made last, for a landing that makes one again.
 last_train=""
-# Set while a landing lays a passed tip's heads again, where a train
-# found already pushed has no checks of its own to count.
+# The passed tip whose heads a landing is laying again, set only
+# while it does, where a train found already pushed has no checks of
+# its own to count.
 laying_again=""
 # How many pushes a landing lost to a main that moved under the tip
 # pushed, each after whatever check that tip owed had run to its end.
@@ -513,44 +543,95 @@ trains_made="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trai
 # line each, the last said of a tip standing, shared by its trees.
 trains_on="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trains-on"
 
+# The word this checkout's record keeps for `tip`, the last said of
+# it, after a plus sign, and nothing where the record says nothing
+# of it: so a line that keeps no word is told from no line.
+recorded() {
+  local tip=$1 said="" each main
+  [[ -f ${trains_on} ]] || return 0
+  while read -r each main; do
+    [[ ${each} != "${tip}" ]] || said="+${main}"
+  done < "${trains_on}"
+  printf '%s' "${said}"
+}
+
+# The record's word for `tip` is a commit's own id, as the making
+# writes it, or the landing ends here with nothing laid or pushed. A
+# word naming a commit this checkout lacks is let by, and is no
+# record, as one the tip doesn't hold is. Any other word, a tag's id
+# or a name or the id of what is no commit, says nothing a push can
+# be held to: read as the commit it names, it is leased as one; read
+# as no record, the push is held to whatever main the landing read,
+# a main set back among them. The train made again records its main:
+# on a main that hasn't moved it is the same tip, which then lands on
+# its pass; on one that has, it is another, and nothing writes a
+# sound word for the passed one, so its checks are built anew.
+ends_odd_record() {
+  local tip=$1 word seen shown
+  word=$(recorded "${tip}")
+  [[ -n ${word} ]] || return 0
+  word=${word#+}
+  shown=${word:0:64}
+  [[ -n ${shown} ]] || shown="no word"
+  if [[ ${word} =~ ^[0-9a-f]{40,64}$ ]]; then
+    if seen=$(git rev-parse --verify -q "${word}^{commit}"); then
+      [[ ${seen} != "${word}" ]] || return 0
+    elif ! git cat-file -e "${word}" 2> /dev/null; then
+      return 0
+    fi
+  fi
+  echo "merge-train: this checkout's record of the main ${tip:0:12} was" \
+    "made on reads ${shown}, which isn't a commit's own id, so" \
+    "nothing landed: make the train again, which records the main it" \
+    "is made on. Where main has moved since, that is another tip, and" \
+    "its checks are built there." >&2
+  exit 1
+}
+
 # The main this checkout made `tip` on, by its record, where that
 # names a commit the tip holds, and nothing otherwise. The word kept
 # is read as a commit once and said as git names that commit, so
 # each ask made of it after is of the one commit, whatever else a
 # word of that length might name.
 made_on() {
-  local tip=$1 on="" each main
-  [[ -f ${trains_on} ]] || return 0
-  while read -r each main; do
-    [[ ${each} != "${tip}" ]] || on=${main}
-  done < "${trains_on}"
+  local tip=$1 on
+  on=$(recorded "${tip}")
+  on=${on#+}
   [[ ${on} =~ ^[0-9a-f]{40,64}$ ]] || return 0
   on=$(git rev-parse --verify -q "${on}^{commit}") || return 0
   git merge-base --is-ancestor "${on}" "${tip}" 2> /dev/null || return 0
   echo "${on}"
 }
 
-# Main, as last read, doesn't hold the main this checkout made `tip`
-# on, by its record: it was set back. What `riders_of` would have
-# laid again is every rider from the tip back to main's line as it
-# is, so the rider of each main taken out with the tip's own, and a
-# head of the tip's cut on what was taken out holds it besides. None
-# is laid onto main and the landing ends here, saying so. A tip this
-# checkout has no record of making says nothing of the main it was
-# made on, and goes on as it always did.
+# Main as `now` names it doesn't hold the main this checkout made
+# `tip` on, by its record: it was set back. No head is laid onto it
+# and the landing ends here, saying so, and saying `would`, what
+# laying them would have put back, which differs by where it is
+# asked: at the landing's read the heads to lay are every rider from
+# the tip back to main's line as it is, the rider of each main taken
+# out with the tip's own; at the making's read they are the tip's
+# own alone; and a tip with no rider to lay would have had none
+# laid, so nothing is said there. A tip this checkout has no record
+# of making says nothing of the main it was made on, and goes on as
+# it always did.
 ends_set_back() {
-  local tip=$1 on now
+  local tip=$1 now=$2 would=$3 on moved=" and has moved on since"
   on=$(made_on "${tip}")
   [[ -n ${on} ]] || return 0
-  if git merge-base --is-ancestor "${on}" "${main_ref}"; then
+  if git merge-base --is-ancestor "${on}" "${now}"; then
     return 0
   fi
-  now=$(git rev-parse "${main_ref}")
-  echo "merge-train: main was set back under ${tip:0:12} and has moved on" \
-    "since: it reads ${now:0:12}, which doesn't hold ${on:0:12}, the" \
+  # At the landing's read main holds something the tip lacks, so it
+  # has moved on. At the making's it may only have been set back, to
+  # a commit the tip holds, and isn't said to have moved.
+  if git merge-base --is-ancestor "${now}" "${tip}"; then
+    moved=""
+  fi
+  now=$(git rev-parse "${now}")
+  echo "merge-train: main was set back under ${tip:0:12}${moved}:" \
+    "it reads ${now:0:12}, which doesn't hold ${on:0:12}, the" \
     "main ${tip:0:12} was made on, so no head is laid onto main again" \
-    "and nothing landed. Laid again, the riders of each main taken" \
-    "out would ride with its own and put back what was taken out." \
+    "and nothing landed.${would:+ ${would}}" \
     "Where that stays out, make the train again on main as it is," \
     "naming its own heads alone, each cut again first where it holds" \
     "what was taken out. Where main is put forward again, land" \
@@ -1132,8 +1213,9 @@ land_train() {
     heads=$(riders_of "${main_ref}" "${tip}")
     if [[ -z ${heads} ]]; then
       # A main set back past a commit that isn't a train's merge reads
-      # so too, and is said as what it is.
-      ends_set_back "${tip}"
+      # so too, and is said as what it is; nothing could be laid.
+      ends_odd_record "${tip}"
+      ends_set_back "${tip}" "${main_ref}" ""
       echo "merge-train: main moved under ${tip:0:12}, which isn't a train made" \
         "on a main of main's own line, so it can't be made again from its" \
         "heads: make the train on main, naming each head." >&2
@@ -1153,15 +1235,21 @@ land_train() {
         "there's nothing to land."
       return
     fi
+    # The record is read from here on, so its word is judged here,
+    # after both looks for a tip already landed, which are said as
+    # landed whatever the record reads, and before anything is laid
+    # or pushed.
+    ends_odd_record "${tip}"
     # Set back and then moved on: nothing is laid onto such a main.
-    ends_set_back "${tip}"
+    ends_set_back "${tip}" "${main_ref}" \
+      "Laid again, the riders of each main taken out would ride with its own and put back what was taken out."
     echo "merge-train: main moved under ${tip:0:12}, so its heads are laid" \
       "again, in their order, onto main as it is now." >&2
     # Made in this shell, never one of its own, so whatever stops the
     # making stops the landing, saying why; what it says of the train
     # made is for one who builds it, and is said here only where the
     # pass doesn't carry.
-    laying_again=yes
+    laying_again=${tip}
     make_train "${riding[@]}" > /dev/null
     laying_again=""
     made_again=$((made_again + 1))
@@ -1175,6 +1263,10 @@ land_train() {
         "train/${tip:0:12}, then land that." >&2
       exit 1
     fi
+  else
+    # Main is the tip's own or behind it: the push is held by the
+    # record, so its word is judged before that.
+    ends_odd_record "${tip}"
   fi
   local among signed_as
   among=$(signed_among "${main_ref}" "${tip}")

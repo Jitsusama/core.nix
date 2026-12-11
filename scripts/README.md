@@ -214,10 +214,21 @@ Programs run beside the repository rather than built into the command:
   been taken out of main. A main set back and then moved on is
   refused the same and no head is laid onto it again, where until
   the change after that day's eighth the riders of each main taken
-  out were laid with the tip's own, and landed.
+  out were laid with the tip's own, and landed. The making reads
+  main again before it lays a head, and asks the same of the main it
+  read, where until the change after 11 December 2026's fourth a
+  main set back and moved on between the landing's read and the
+  making's had the tip's own heads laid onto it and a train of them
+  pushed to be built, with no word that main had been set back.
   A tip the checkout has no record of making is held to main as the
   landing last read it where the tip holds that, and to nothing where
-  it doesn't, and a main set back before that read is not seen. Run
+  it doesn't, and a main set back before that read is not seen. A
+  record whose word for the tip is a tag's id, a name, or anything
+  else that is not a commit's own id ends the landing before
+  anything is laid or pushed: make the train again, which records
+  its main. On a main that has not moved that is the same tip, and
+  it lands on its pass; on one that has, it is another tip, and its
+  checks are built there. Run
   main's copy, as the gate is run. No train waits to fill and nobody's
   go is asked; heads ready in the same minute may be named together
   and ride one tip, on one run of the checks.
