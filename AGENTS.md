@@ -230,9 +230,20 @@ How this repository keeps Joel's repository standard:
   the checks at. Where main moves once more as it lands, or under a
   tip that held it when asked, `land` lays the heads again: three
   times more at most after a push main refused, and otherwise for
-  as long as the pass carries. Its push is held to the main the tip
-  was made on, so a main set back since refuses it and nothing
-  lands, and where such a main has moved on since, no head is laid
+  as long as the pass carries. Laying them again, it lays after them
+  the heads of each other landing that has said on origin it has
+  begun (the branch `landing/TIP`, which that landing pushes once its
+  own gate has read its own pass, and takes down as it ends), so one
+  push lands them all, each its own merge. Those ride on that word
+  and on no pass kept on the landing machine, as its last line says
+  by count and by head: whoever's `land` pushed the tip builds the
+  checks a merge waits for once, at that tip, and says how they end
+  to each rider's writer, and a writer whose head another's landing
+  carried is told the merge that laid it and says its own landing
+  line of that merge. `MERGE_TRAIN_RIDES_ALONE=1` has a landing
+  neither say that word nor carry on another's. Its push is held
+  to the main the tip was made on, so a main set back since refuses
+  it and nothing lands, and where such a main has moved on since, no head is laid
   onto it again: a landing from the checkout that made the tip puts
   back nothing taken out of the main the tip was made on, though a
   train made anew of a head that holds it would. Nothing built a main

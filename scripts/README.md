@@ -190,7 +190,27 @@ Programs run beside the repository rather than built into the command:
   that only shrinks, it says no build would change that. A gate that
   ends neither well nor as a refusal of its own, 1 or 3, judged
   nothing, since git failed under it or it was stopped: `land` says
-  so, and to land the tip again. Where main
+  so, and to land the tip again. A tip made again also lays, after
+  its own heads, those of each other landing that has begun: a
+  landing says so as origin's branch `landing/TIP`, at its passed
+  tip, once the gate has said yes to its own kept pass, and takes
+  it down as it ends. Each making reads those branches, oldest tip
+  first, and leaves out, saying why, a tip dated ahead or more
+  than twenty-five minutes back, one with a head main holds, one
+  the gate's `--owes` doesn't answer for here, and one that clashes
+  with a head before it. The gate is asked with each such tip named
+  (`--remade PASSED SHA RIDING...`), one type-check answers for the
+  join, and the last line says by count and by head what rode on a
+  pass said on origin and not kept here: whoever pushed the tip
+  builds its checks once and tells each rider's writer how they
+  end. A tip that carries and gets no yes, or doesn't type-check,
+  is laid once more with none carried. A landing whose heads
+  another carried ends well, naming the merge that laid each. Until
+  the change after 11 December 2026's sixth each landing laid its
+  own heads alone, every main that landed stopped every other
+  landing's type-check, and two landings were made again six times
+  in a quarter hour each. `MERGE_TRAIN_RIDES_ALONE=1` turns both the
+  saying and the carrying off. Where main
   moves once more while that tip is judged, type-checked or pushed,
   or under a tip that held main as `land` read it, it lays the heads
   again, for as long as a pass carries: thirty minutes from the
