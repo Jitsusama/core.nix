@@ -7,7 +7,8 @@ What `../sprout.rs` keeps apart from itself for its length:
   name too; what its lane is told first and runs as; and what its
   asker is answered of that lane.
 - `beside.rs`: where a sprout begins, here in a folder of its asker's
-  tree or on a room beside this one, and the fence it declares there.
+  tree or with no repository, or on a room beside this one, and the
+  fence it declares there.
 - `tests.rs`: a lane sprouted through the worker socket. Its words and
   folder are judged, it starts on this machine within the asking hold's
   tree in the strict fence, it counts toward the asking session, and its

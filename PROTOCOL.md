@@ -22222,6 +22222,24 @@ log says so once, with why, and the book alone names a sprout's
 parent until it can. A sprout on a connection holding a presence is
 refused.
 
+A folder that is the word `none` alone, in any case, asks for no
+repository where the hold's tree holds nothing so named; a folder,
+link or file so named there is meant before the word, and a path
+that only ends in it names a folder as ever. The lane then begins
+on this machine below no tree, in a folder of its own, named by a
+sprout's id beside mycelium's state in its sessions' home, which
+this node makes as it does for a `"Sprout"` of its own: each part it
+makes closed to other accounts, nothing made through a link. Where
+its launcher runs sessions as another account, as a room's does,
+nothing is made and the lane begins in that account's home, as that
+room's sessions with no tree do. Its session is told after its words
+that it has no repository, and the node's log says who asked and
+that the lane has none. `mycelium sprout --in none` sends the word
+as said where nothing is so named in the folder it is asked from,
+and a folder so named there whole, as any. A node from before this
+refuses the word as a folder its tree hasn't, and with a room named
+the word is a folder still, refused as one.
+
 A sprout begins strict wherever a person's things may be. A room's
 image starts no session strict, a lane's level there being its
 fence, so on a room a sprout begins in the agent fence instead: a
