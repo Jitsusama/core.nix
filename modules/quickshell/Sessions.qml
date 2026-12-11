@@ -3102,7 +3102,7 @@ Singleton {
             { wants: wanting.some(session => session.presence?.session === one.id) }));
         const due = Reopening.carryOnsDue(asked, told, machineQueue.text(), now / 1000);
         for (const one of due) {
-            steerUnasked(runs(one.id).address, carryOnSteer(one.id, now));
+            steerUnasked(runs(one.id).address, carryOnSteer());
             carryingOn.told.push({ id: one.id, at: now / 1000 });
         }
         const telling = due.map(one => one.id);
@@ -3190,7 +3190,7 @@ Singleton {
     // (carryOnLater), as one woken is (wakeReopened).
     function carryOnJoined(session, next) {
         if (carryOnNow(next.one, next.kept))
-            steerUnasked(session.address, carryOnSteer(next.one.id, Date.now()));
+            steerUnasked(session.address, carryOnSteer());
         else
             carryOnLater(next.one, next.kept);
     }
@@ -3210,12 +3210,16 @@ Singleton {
     // itself, so these words carry no header of their own. No `by` names
     // the launcher: the node refuses one on a steer that is no ordered
     // carry, so until it passes one the session reads the node as the
-    // sayer.
+    // sayer. And it carries no id: an id opens a talk at the node, which
+    // the launcher lists under what he said to a session, and a machine's
+    // line is no talk of his. So nothing says back that a session took it,
+    // which the launcher never read (XL4N3E, 2026-12-11: with no id the
+    // harness writes no record of it).
     readonly property string carryOnSteered: "The machine restarted, and Reopen Them All "
         + "reopened this session. Carry on from where you left off: your plan's next open "
         + "item."
-    function carryOnSteer(id, at) {
-        return { text: carryOnSteered, id: `carry-on-${at}-${id}`, from: "machine" };
+    function carryOnSteer() {
+        return { text: carryOnSteered, from: "machine" };
     }
     // Each kept place found on its own screen as it's connected now, or a
     // gone screen's after the one in use's (Places.js), then in order.
@@ -3977,7 +3981,7 @@ Singleton {
         console.info(`sessions: waking ${id}, parked here, kept at ${root.keptSaid(at)}`);
         const telling = root.toTell(next) === root.carryOn;
         if (telling && !wokenByViewing(session) && carryOnNow(next.one, next.kept)) {
-            steerUnasked(session.address, carryOnSteer(id, Date.now()));
+            steerUnasked(session.address, carryOnSteer());
             return;
         }
         wake(session, true);
