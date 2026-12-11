@@ -2046,6 +2046,7 @@ async fn lines_wait_out_a_first_turn(named: bool) {
                 std::sync::OnceLock::new()
             }),
             booked: named.then(|| room(number)),
+            heard: Arc::default(),
             worker: true,
         })
         .collect();

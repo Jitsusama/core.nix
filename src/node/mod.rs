@@ -5656,6 +5656,9 @@ fn dialled(made: &Made) -> Program {
         // for its name isn't taken.
         named: Arc::new(std::sync::OnceLock::from(made.machine.clone())),
         booked: Some(made.machine.clone()),
+        // Nothing is heard over it yet, so its first hello has the
+        // longer bound though it is named ahead.
+        heard: Arc::default(),
         // A machine made for the person is theirs, a peer as any
         // machine of the realm is; one an agent's make asked for is a
         // worker, so no agent makes a peer for itself.
@@ -81313,6 +81316,7 @@ esac
             place: "wren-place".to_owned(),
             named: Arc::default(),
             booked: None,
+            heard: Arc::default(),
             worker: true,
         };
 
@@ -81411,6 +81415,7 @@ esac
                     place: room(number),
                     named: Arc::default(),
                     booked: None,
+                    heard: Arc::default(),
                     worker: true,
                 };
                 tokio::spawn(keep_linked(
