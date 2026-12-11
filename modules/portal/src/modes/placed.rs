@@ -9,10 +9,12 @@
 //! the last by Shift+Tab; the keys that go through a command's
 //! names go through them, and what he typed after the word stays.
 //!
-//! A zone is written as the line reads one, bare; any other place
-//! is written after `++in=`, which is what has the line take it for
-//! a place, so he needn't remember it. A word he opened with
-//! `++in=` keeps it.
+//! A zone and a folder of his home are written as the line reads
+//! one said first, bare (Joel, 11 December 2026, of `++in=`: "i
+//! would never be able to remember that"); any other place is
+//! written after `++in=`, which is what has the line take it for a
+//! place, so he needn't remember it. A word he opened with `++in=`
+//! keeps it.
 //!
 //! The places that fit are listed over the word as he types it
 //! too, none written, as the prompt lists them and as his editor's
@@ -44,10 +46,15 @@ pub(super) fn names(line: &str) -> bool {
 }
 
 /// A place as the line has it written where he typed the word
-/// `bare`: a zone as it is, any other after `++in=`.
+/// `bare`: one the line reads as a place said first, a zone or a
+/// folder of his home, as it is, and any other after `++in=`.
 fn written(place: String, bare: bool) -> String {
-    let zoned = bare && command::zone(&place) == Some(place.as_str());
-    if zoned { place } else { format!("{IN}{place}") }
+    let first = command::zone(&place).or_else(|| command::homed(&place));
+    if bare && first == Some(place.as_str()) {
+        place
+    } else {
+        format!("{IN}{place}")
+    }
 }
 
 impl Modes {
@@ -261,38 +268,59 @@ mod tests {
         tab(&mut modes);
         let places = ["//system/reef", "~/src/reef", "/srv/reef"];
         modes.places_found("//re", false, found(&places));
-        // A zone is written as the line reads one; any other place
-        // after `++in=`, which is what has the line take it for one.
+        // A zone and a folder of his home are written as the line
+        // reads one said first; any other place after `++in=`,
+        // which is what has the line take it for one.
         assert_eq!(line(&modes), "Sprout //system/reef mend it");
         assert_eq!(noted(&modes), ["1 of 3"]);
         // The menu lists each as it would be written, over where
         // his word begins.
-        let written = ["//system/reef", "++in=~/src/reef", "++in=/srv/reef"];
+        let written = ["//system/reef", "~/src/reef", "++in=/srv/reef"];
         let over = (written.map(str::to_owned).to_vec(), 7, "//re".to_owned());
         assert_eq!(listed(&modes), over);
         let steps = [
-            (key(KeyCode::Tab, NONE), "++in=~/src/reef", "2 of 3"),
+            (key(KeyCode::Tab, NONE), "~/src/reef", "2 of 3"),
             (key(KeyCode::Char('n'), CONTROL), "++in=/srv/reef", "3 of 3"),
             (key(KeyCode::Tab, NONE), "//system/reef", "1 of 3"),
             (key(KeyCode::BackTab, NONE), "++in=/srv/reef", "3 of 3"),
-            (
-                key(KeyCode::Char('p'), CONTROL),
-                "++in=~/src/reef",
-                "2 of 3",
-            ),
+            (key(KeyCode::Char('p'), CONTROL), "~/src/reef", "2 of 3"),
         ];
         for (step, place, which) in steps {
             assert_eq!(pressed(&mut modes, from_ref(&step)), [], "{step:?}");
             assert_eq!(line(&modes), format!("Sprout {place} mend it"));
             assert_eq!(noted(&modes), [which], "after {step:?}");
         }
-        // Return starts the work in the one written, its words whole.
+        // Return starts the work in the one written, its words
+        // whole: a folder of his home said first among them, as a
+        // zone is.
         let started = Does::Sprout {
-            words: "mend it".to_owned(),
+            words: "~/src/reef mend it".to_owned(),
             place: Some("~/src/reef".to_owned()),
         };
         let ran = pressed(&mut modes, &[key(KeyCode::Enter, NONE)]);
         assert_eq!(ran, [started]);
+    }
+
+    #[test]
+    fn a_place_is_written_bare_only_where_the_line_reads_it_said_first() {
+        // His home alone, another's home and a folder from the
+        // root are no place to the line said first, so each keeps
+        // the `++in=` that has the line take it for one; and so
+        // does any place where he typed `++in=` himself.
+        let writes = [
+            ("//system/reef", true, "//system/reef"),
+            ("~/src/reef", true, "~/src/reef"),
+            ("~", true, "++in=~"),
+            ("~/", true, "++in=~/"),
+            ("~tern/src", true, "++in=~tern/src"),
+            ("/srv/reef", true, "++in=/srv/reef"),
+            ("~/src/reef", false, "++in=~/src/reef"),
+            ("//system/reef", false, "++in=//system/reef"),
+        ];
+        for (place, bare, line) in writes {
+            let wrote = super::written(place.to_owned(), bare);
+            assert_eq!(wrote, line, "{place}, bare {bare}");
+        }
     }
 
     #[test]
@@ -334,7 +362,7 @@ mod tests {
         // holds a space, which Tab wouldn't write, isn't.
         let places = ["//system/reef", "~/src/reef", "~/src/reef two"];
         modes.places_fit("//re", found(&places));
-        let both = ["//system/reef", "++in=~/src/reef"];
+        let both = ["//system/reef", "~/src/reef"];
         assert_eq!(listed(&modes), over(&both, 7, "//re"));
         assert_eq!(line(&modes), "Sprout //re", "listing them wrote one");
         assert_eq!(noted(&modes), [""; 0]);

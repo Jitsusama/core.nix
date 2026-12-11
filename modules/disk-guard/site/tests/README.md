@@ -27,8 +27,8 @@ say where anything is:
 - no `path`, and no `path` of a swap file, whose sizes stay;
 - no `roots` of a class, and no `name` of a class's folder, whose sizes
   stay, the largest first;
-- no `name` of a root in the store's `other_roots`, and no `store`, the
-  store's own path;
+- no `name` of a root in the store's `other_roots` nor of an owner in
+  its `owners`, and no `store`, the store's own path;
 - no `item` of a budget, the folder it is on;
 - `count_notes` as how many notes the count had, and `budgets_unread` as
   true or false, where the command's answer holds sentences that open on

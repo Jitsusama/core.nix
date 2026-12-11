@@ -75,6 +75,72 @@ and the Ways Into It.
   arriving, a chart's islands. Never on the controls, and a change for meaning
   never costs it: "it lost a lot of whimsy" (2026-11-05).
 
+## What Every Interface Holds
+
+"I reeally want all interfaces to follow certain invariants. I don't know
+what they are yet totally, but I have aesthetics that are close to
+universal." And: "I really don't like a lot of chrome, wasted space, busy
+space. i care about effective communication, joy, whimsy, but also
+utility." (2026-12-11)
+
+He hasn't named them. The four below are a reading, not his list: each is
+something he had already said, that the Your Sites home he loves holds
+(`rulings.md`, What He's Loved), that can be measured at a desk's window
+and a phone's, and that a live page broke when all eight were measured
+that day. `rest.js` holds an interface to each as it stands at rest, before
+anything is pressed, hovered or opened (`checks.md`, The Gate).
+
+- **Nothing on the working surface explains itself.** What a mark means
+  shows on the mark, at hover, focus and tap, and in the Keys list: numbers
+  "should be clickable and on hover say what they mean instead of having
+  the legend below them" (2026-12-11). A paragraph under a drawing or over
+  a list that only says how to read it is a legend, however well it's
+  written; five of the eight stood one. A sentence of fact isn't: it holds
+  a figure, a time, or a link to the thing it's about.
+- **A window says each thing once.** "No redundancy: nothing told twice,
+  and everything where it makes sense and only there" (the brief, in the
+  aesthetic skill). A row's sentence drawn again in the drawer beside it,
+  or a drawing's caption list repeating the part under it, is told twice.
+  Two rows saying alike things of different things aren't, and neither is
+  a name: a drawer's heading names what's open, as its row does.
+- **The first thing to act on is whole in the first window.** He wants no
+  "large header areas that require you to scroll to see any content"
+  (2026-12-11). The first row, or the walked map, shows whole on arrival
+  at both sizes; a map taller than half a window starts above its middle.
+  Two pages' first row was cut by a phone's window, and one's began under
+  it at both sizes.
+- **No drawn word stands on another.** "text overflowing into other text"
+  (2026-11-07). A drawing's words are set by hand, so each keeps its own
+  room at every width and at every length its data can run to: an age of
+  "1122 days, 23 hours ago" ran under the next card's label.
+
+What the home shows is no fault, so none of these is a rule. It's among the
+barest of the eight; its column is 688 px of a 1440 px window; its first
+row begins three quarters of the way down. Bareness, a narrow column and a
+tall threshold are how it was made, and the wide-window rule stays a page
+to read's (`rulings.md`, The First Screen). Where he has called room
+wasted, it cost an eye's jump or a scroll: a row whose facts sat far from
+its title "wastes way too much horizontal space" (2026-11-05), and a
+large head makes him "scroll to see any content" (2026-12-11). Empty room
+that costs neither is the page breathing.
+
+Two more wait on his word and are judged by eye until then, since no line
+a probe could hold has been said:
+
+- **What stands as a control at rest.** The home shows the way home, the
+  "?" and its numbered beds, and nothing else to press that isn't a row.
+  `sites.md` allows a real button in the body for an act a phone needs, and
+  a row may link to what it mentions, so a count of controls proves
+  nothing. Ask of each control what it's for when nothing has been asked
+  of the page yet; a row of boxed buttons over a drawing rarely has an
+  answer.
+- **One cursor across a family.** The home marks its row with a sprig and
+  the name in gold; three of its siblings fill a band, as the launcher's
+  rows do edge to edge (the aesthetic skill). He loves the page that holds
+  the first and ruled on the second's padding, and hasn't seen the two
+  side by side. Within one site, pick one and keep it; across the live
+  sites, it's the kit's to settle.
+
 ## Replays
 
 "playback needs to have speed, progress, and i should be able to scroll up

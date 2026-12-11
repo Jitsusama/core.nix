@@ -39,9 +39,10 @@ nothing and clears nothing.
   field, by name ([`src/serve/told.rs`][told]), and leaves out the
   disk's `path` (the key says the mount), a class's `roots`, each
   item's `name` (its sizes stay, largest first), a swap file's `path`,
-  the store's `store`, the `name` of each of its `other_roots` and the
-  `item` of a budget. `count_notes` is how many notes the count left and
-  `budgets_unread` is true or false, where the command says sentences.
+  the store's `store`, the `name` of each of its `other_roots` and of
+  each of its `owners`, and the `item` of a budget. `count_notes` is
+  how many notes the count left and `budgets_unread` is true or false,
+  where the command says sentences.
   Class names, `made_by`, `for`, the store's kinds and the drives' names
   stay: they're the machine's declared words and the kernel's. A word
   that holds a `/` is told as nothing, as is text under a size's name.
@@ -71,9 +72,10 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
   as the command does, though at most once a second however many ask.
 - While a watch of a disk it serves is open it looks once a minute: one
   `statvfs` a disk, the kernel's list of swap files, and the time, size
-  and identity of the eight files the answer reads (what the guards
-  kept, and the machine's declared classes, a link into a store where
-  every file is dated the same), and since when the guard's memory says
+  and identity of the nine files the answer reads (what the guards
+  kept, the account's own guard's config, and the machine's declared
+  classes, a link into a store where every file is dated the same),
+  and since when the guard's memory says
   a measure is owed. It reads whole again only where a file or that
   figure moved, what a disk or swap holds moved a tenth of a GiB from
   the last whole read, or a disk that answers the look gave that read
@@ -121,7 +123,7 @@ every disk each time. A look reads the one figure from it.
   the time, what a disk holds at a glance and, where a case is of when
   a disk is read, the account itself. None waits on the wall but the one
   proving the loop looks by itself.
-- The guard's own suite holds that each of the eight files moves a field
+- The guard's own suite holds that each of the nine files moves a field
   of the account
   (`modules/disk-guard/tests/guard/account_kept_files.rs`): add a file
   the account reads to `cli::account_kept_files`, and to that case.

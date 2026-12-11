@@ -412,10 +412,17 @@ mod said {
             "KEEPS THE STORE ROOTS ALONE WITH OTHERS MADE BY, AND FOR",
             "the system 2 60.0 GiB 6.0 GiB a switch \u{b7} the system that runs",
             "the system that runs other roots 42 51.0 GiB 0 B quests 12 20.0 GiB 6.0 GiB more \
-             than one kind 6.0 GiB no root 16.0 GiB Of the other roots, those that keep most \
-             alone, each by its link, with what no other root at all keeps and what another \
-             root keeps too: OTHER ROOT ALONE WITH ANOTHER ROOT /home/u/src/00/result 9.0 GiB \
-             2.0 GiB /home/u/src/01/result 1.0 GiB 2.0 GiB /home/u/src/02/result 1.0 GiB 0 B",
+             than one kind 6.0 GiB no root 16.0 GiB Of the other roots, each owner as its \
+             links' paths alone tell it: the quest one names, else the tree it lies under, \
+             else its folder. Alone is what no kind and no other owner keeps, and an owner \
+             has ended where this account's quests say so: OWNER OF OTHER ROOTS BY ITS ROOTS \
+             ALONE WITH OTHERS ENDED /home/u/src/00 folder 1 9.0 GiB 2.0 GiB not said \
+             /home/u/src/01 folder 1 1.0 GiB 2.0 GiB not said",
+            "/home/u/src/41 folder 1 512.0 MiB 0 B not said Of the other roots, those that \
+             keep most alone, each by its link, with what no other root at all keeps and \
+             what another root keeps too: OTHER ROOT ALONE WITH ANOTHER ROOT \
+             /home/u/src/00/result 9.0 GiB 2.0 GiB /home/u/src/01/result 1.0 GiB 2.0 GiB \
+             /home/u/src/02/result 1.0 GiB 0 B",
             "/home/u/src/39/result 1.0 GiB 0 B 2 more such roots 1.0 GiB The store's sizes \
              are Nix's own",
             "which kind to look at, not what letting one go would free",
@@ -428,6 +435,11 @@ mod said {
         assert_eq!(store["unrooted_bytes"], 16 * GIB, "{store}");
         assert_eq!(store["other_roots"][0]["name"], "/home/u/src/00/result");
         assert_eq!(store["more_roots"], 2, "{store}");
+        assert_eq!(
+            store["owners"].as_array().map(Vec::len),
+            Some(42),
+            "{store}"
+        );
         assert_eq!(store.get("keeps_outputs"), None, "said only where so");
     }
 
@@ -454,6 +466,7 @@ mod said {
         let said = account(&keeping(Some(&kept(0, true))));
         assert!(said.contains("more than one kind 6.0 GiB"), "{said}");
         assert!(!said.contains("OTHER ROOT"), "{said}");
+        assert!(!said.contains("OWNER OF OTHER ROOTS"), "{said}");
         assert!(!said.contains("Of the other roots"), "{said}");
     }
 

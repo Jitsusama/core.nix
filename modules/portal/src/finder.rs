@@ -722,6 +722,9 @@ pub struct Shows<'a> {
     /// Whether the keys move the choice rather than type: the caret is
     /// then a block at the chosen row, as his editor's is on a line.
     pub moving: bool,
+    /// The row of what the chosen look's side says that its first
+    /// row shows, once he has paged it: none for its top (side.rs).
+    pub side: usize,
 }
 
 /// Where the float lies, and what it holds.
@@ -803,6 +806,48 @@ pub fn fits(columns: u16, rows: u16) -> bool {
 #[must_use]
 pub fn page(columns: u16, rows: u16, lists: Lists) -> u16 {
     laid(columns, rows, lists).map_or(0, |laid| laid.list.1)
+}
+
+/// Where the chosen row's side is drawn in a float laid so over a
+/// list of `found` rows, where the float has one. A look's side may
+/// take the rows a short list leaves empty under it, a row of shade
+/// between them, and beside the list it has the float's rows already.
+fn sided(laid: &Laid, found: usize) -> Option<side::Room> {
+    let (from, row, across) = laid.preview?;
+    let first = laid.float.left + STEP.0;
+    let listed = laid.list.1;
+    let found = u16::try_from(found).unwrap_or(u16::MAX);
+    let prompt = laid.float.top + STEP.1 + 1;
+    let under = prompt + 2 + found.clamp(1, listed) + 1;
+    Some(side::Room {
+        first: from,
+        across,
+        top: row,
+        free: if from == first { under } else { row },
+        end: laid.float.top + laid.float.down - STEP.1,
+    })
+}
+
+/// The row a look's side begins at some `pages` on from the row
+/// `from`, back where they're fewer than none, as the float is laid
+/// in a window of `columns` whose cell has `rows`: the last page
+/// stops with the side's last line on its last row, and a side that
+/// holds all it says begins at its top. Nothing where `chosen`, of
+/// a list of `found` rows, is no look, or the float has no side.
+#[must_use]
+pub fn paged(
+    (columns, rows): (u16, u16),
+    lists: Lists,
+    (found, chosen): (usize, &Found),
+    (from, pages): (usize, i32),
+) -> Option<usize> {
+    let at = sided(&laid(columns, rows, lists)?, found)?;
+    let look = match chosen {
+        Found::Look(look) => (look, side::On::Listed),
+        Found::Offer(Offer { look, pick }) => (look, side::On::Within(*pick)),
+        _ => return None,
+    };
+    Some(side::paged(at, look, from, pages))
 }
 
 /// A count as it's read, its thousands apart.
@@ -927,19 +972,7 @@ pub fn draw(frame: &mut Frame, rows: u16, shows: &Shows, theme: &Theme) -> Optio
         theme,
         &inks,
     );
-    if let Some((from, row, across)) = laid.preview {
-        // A look's side may take the rows a short list leaves
-        // empty under it, a row of shade between them, and beside
-        // the list it has the float's rows already.
-        let found = u16::try_from(shows.found.len()).unwrap_or(u16::MAX);
-        let under = prompt + 2 + found.clamp(1, listed) + 1;
-        let room = side::Room {
-            first: from,
-            across,
-            top: row,
-            free: if from == first { under } else { row },
-            end: laid.float.top + laid.float.down - STEP.1,
-        };
+    if let Some(room) = sided(&laid, shows.found.len()) {
         preview(frame, room, shows, theme, &inks);
     }
     if shows.moving {
@@ -1318,13 +1351,14 @@ fn preview(frame: &mut Frame, at: side::Room, shows: &Shows, theme: &Theme, inks
             return;
         }
         Some(Found::Look(look)) => {
-            side::pointed(frame, at, (look, side::On::Listed), theme, inks);
+            side::pointed(frame, at, (look, side::On::Listed, shows.side), theme, inks);
             return;
         }
         // A look's own list is of that look: its side stays, but
         // for what Return does on the row he is on.
         Some(Found::Offer(Offer { look, pick })) => {
-            side::pointed(frame, at, (look, side::On::Within(*pick)), theme, inks);
+            let on = side::On::Within(*pick);
+            side::pointed(frame, at, (look, on, shows.side), theme, inks);
             return;
         }
         None => return,
@@ -1852,6 +1886,7 @@ mod tests {
             unread: false,
             lit: None,
             moving: false,
+            side: 0,
         }
     }
 
@@ -2365,6 +2400,7 @@ mod tests {
             unread: false,
             lit: None,
             moving: false,
+            side: 0,
         };
         let (rows, caret) = drawn(140, 30, &shows);
         // Four fifths of 140 is 112 across, from 14, and of 30 is 24
@@ -2506,6 +2542,7 @@ mod tests {
             unread: false,
             lit: None,
             moving: false,
+            side: 0,
         };
         let (rows, caret) = drawn(33, 8, &shows);
         assert_eq!((rows.concat().as_str(), caret), ("", None));
@@ -2536,6 +2573,7 @@ mod tests {
             unread: false,
             lit: None,
             moving: false,
+            side: 0,
         };
         // Thirty-four columns by eleven rows of cell hold three of list.
         let (rows, _) = drawn(34, 11, &shows);
@@ -2575,6 +2613,7 @@ mod tests {
             unread: false,
             lit: None,
             moving: false,
+            side: 0,
         };
         let (rows, caret) = drawn(34, 9, &shows);
         assert_eq!(rows[3].trim(), "> ed into a narrow prompt");

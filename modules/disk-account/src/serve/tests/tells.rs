@@ -62,6 +62,13 @@ fn account() -> Value {
                 "name": "/hidden/result", "roots": 1, "alone_bytes": 2, "shared_bytes": 1,
             }],
             "more_roots": 1, "more_alone_bytes": 1,
+            "owners": [{
+                "shape": "quest", "name": "hidden-quest", "roots": 3,
+                "alone_bytes": 2, "shared_bytes": 1, "ended": "yes",
+            }, {
+                "shape": "folder", "name": "/hidden/folder", "roots": 1,
+                "alone_bytes": 1, "shared_bytes": 0, "ended": "not said",
+            }],
             "unrooted_paths": 2, "unrooted_bytes": 3,
             "shared_bytes": 5, "keeps_outputs": true,
         },
@@ -123,6 +130,13 @@ fn tells() -> Value {
             }],
             "other_roots": [{"roots": 1, "alone_bytes": 2, "shared_bytes": 1}],
             "more_roots": 1, "more_alone_bytes": 1,
+            "owners": [{
+                "shape": "quest", "roots": 3, "alone_bytes": 2, "shared_bytes": 1,
+                "ended": "yes",
+            }, {
+                "shape": "folder", "roots": 1, "alone_bytes": 1, "shared_bytes": 0,
+                "ended": "not said",
+            }],
             "unrooted_paths": 2, "unrooted_bytes": 3,
             "shared_bytes": 5, "keeps_outputs": true,
         },
@@ -403,9 +417,10 @@ fn each_field_the_command_answers_is_told_or_named_as_left_out() {
             "swap_files[].path",
             "store.store",
             "store.other_roots[].name",
+            "store.owners[].name",
             "budgets[].item",
         ],
-        "what a record leaves out isn't the eight fields the guide names"
+        "what a record leaves out isn't the nine fields the guide names"
     );
     assert_eq!(
         lines().count(),

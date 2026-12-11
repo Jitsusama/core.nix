@@ -442,6 +442,9 @@ pub enum Does {
     /// The finder's list goes out a level, to the list that names
     /// each thing it lists.
     Out,
+    /// The side of the row the finder's choice rests on is paged: on
+    /// so many pages, or back where they're fewer than none.
+    Side(i32),
     /// The cell shown before this one is opened, as an editor goes to
     /// its alternate buffer.
     Back,
@@ -1302,6 +1305,26 @@ impl Modes {
         Some(does)
     }
 
+    /// Whether a key begins typing, as one of Vim's does on a line:
+    /// `i`, `a` and Return, `I` and `A` as the two (his portal's
+    /// journal of 11 December 2026 holds `I` twice and `g i` once
+    /// said not to be here as he went to type), and `i` or `I` after
+    /// a `g`, Vim's pairs to type on where he last typed and at a
+    /// line's first column, which over a cell are both its one
+    /// prompt. Either pair types nothing while he selects, as his
+    /// editor's doesn't, and is spent there as one of no work.
+    fn types(&self, first: Option<char>, key: &KeyEvent) -> bool {
+        let begins = match first {
+            Some('g') => matches!(key.code, KeyCode::Char('i' | 'I')) && self.selects.is_none(),
+            Some(_) => false,
+            None => matches!(
+                key.code,
+                KeyCode::Char('i' | 'a' | 'I' | 'A') | KeyCode::Enter
+            ),
+        };
+        begins && key.modifiers.difference(KeyModifiers::SHIFT).is_empty()
+    }
+
     fn normal(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         self.note = None;
         self.counts = false;
@@ -1359,6 +1382,9 @@ impl Modes {
             // And its pair for the last selection again, which takes
             // no count there either: one typed is spent.
             (Some('g'), KeyCode::Char('v')) if plain => vec![Does::Reselect],
+            // Every key of Vim's that begins typing on a line types
+            // here, since a cell has one place to type (`types`).
+            _ if self.types(first, key) => self.gives(key.code, now),
             // Vim's own keys from heading to heading of a page, which
             // here go from part to part of the cell's screen.
             (Some(way @ (']' | '[')), KeyCode::Char(again)) if plain && again == way => {
@@ -1414,7 +1440,6 @@ impl Modes {
                 self.selects = Span::begun_by(key);
                 self.selects.map(Does::Select).into_iter().collect()
             }
-            (_, KeyCode::Char('i' | 'a') | KeyCode::Enter) if plain => self.gives(key.code, now),
             (_, KeyCode::Char(':')) if plain => {
                 self.commands(None);
                 vec![]
@@ -1503,8 +1528,13 @@ impl Modes {
             return vec![];
         };
         let control = key.modifiers == KeyModifiers::CONTROL;
+        let shift = key.modifiers == KeyModifiers::SHIFT;
         let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         match key.code {
+            // The keys that page the preview of his editor's finder
+            // page the chosen row's side, here as over the list.
+            KeyCode::Down if shift => return vec![Does::Side(1)],
+            KeyCode::Up if shift => return vec![Does::Side(-1)],
             // Escape stops the typing, as it does in his editor, and
             // the list is then his to move through; Ctrl+C leaves a
             // line as Escape does. Neither closes the finder.
@@ -1554,6 +1584,7 @@ impl Modes {
         let count = self.count.take();
         let first = self.pair.take().map(|(first, _)| first);
         let control = key.modifiers == KeyModifiers::CONTROL;
+        let shift = key.modifiers == KeyModifiers::SHIFT;
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         let times = i32::try_from(count.unwrap_or(1)).unwrap_or(i32::MAX);
         // A count before `G` or `gg` names a row, as it names a line;
@@ -1643,6 +1674,10 @@ impl Modes {
                 self.counts_on(figure, count);
                 return vec![];
             }
+            // A page of the chosen row's side, or a count of them,
+            // by the keys his editor's finder pages its preview by.
+            (_, KeyCode::Down) if shift => return vec![Does::Side(times)],
+            (_, KeyCode::Up) if shift => return vec![Does::Side(-times)],
             (_, KeyCode::Down) => Step::By(times),
             (_, KeyCode::Up) => Step::By(-times),
             (_, KeyCode::Char('j')) if plain => Step::By(times),
@@ -2776,6 +2811,12 @@ mod tests {
             [on.clone(), on.clone(), on, back.clone(), back.clone(), back]
         );
         assert_eq!(modes.mode, Mode::Find("gaT".to_owned()), "a move typed");
+        // Shift held with an arrow pages the chosen row's side, the
+        // choice and what's typed staying as they are.
+        let (on, back) = (key(KeyCode::Down, SHIFT), key(KeyCode::Up, SHIFT));
+        let paged = pressed(&mut modes, &[on, back]);
+        assert_eq!(paged, [Does::Side(1), Does::Side(-1)]);
+        assert_eq!(modes.mode, Mode::Find("gaT".to_owned()), "a page typed");
         pressed(&mut modes, &[key(KeyCode::Backspace, NONE)]);
         assert_eq!(modes.mode, Mode::Find("ga".to_owned()));
         pressed(&mut modes, &[letter(' '), letter('x'), letter('y')]);
@@ -2858,6 +2899,11 @@ mod tests {
             let twice = [letter('2'), moves];
             assert_eq!(pressed(&mut modes, &twice), [Does::Choose(step)]);
         }
+        // And one before a key that pages the chosen row's side
+        // pages it that many, the choice staying where it is.
+        let (on, back) = (key(KeyCode::Down, SHIFT), key(KeyCode::Up, SHIFT));
+        let paged = pressed(&mut modes, &[on, letter('2'), back]);
+        assert_eq!(paged, [Does::Side(1), Does::Side(-2)]);
         // A count before G or g g names a row, and waits with the g.
         assert_eq!(
             pressed(&mut modes, &[letter('4'), letter('G')]),
@@ -3667,8 +3713,9 @@ mod tests {
             [Does::Go(Motion::Down, 1)],
             "a count ran on through a pair it had no part in"
         );
-        // A key with work of its own does none of it after a g.
-        for spent in ['w', 'j', 'i', ':', 'G', 'Z'] {
+        // A key with work of its own does none of it after a g: `a`
+        // types nothing there, though `g i` is a pair that does.
+        for spent in ['w', 'j', 'a', ':', 'G', 'Z'] {
             let mut modes = normal();
             assert_eq!(pressed(&mut modes, &[letter('g'), letter(spent)]), []);
             assert_eq!(modes.mode, Mode::Normal, "g {spent} left Normal");

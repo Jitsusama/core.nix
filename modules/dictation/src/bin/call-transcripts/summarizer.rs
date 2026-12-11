@@ -9,7 +9,9 @@
 //! and trying again once it's over; and holds a delay on sleep while it
 //! runs, stopping when the laptop is about to sleep and trying again a
 //! while after it wakes. The model's process waits itself for the memory
-//! it needs (ask.rs), and one that fails, as when the GPU runs out, is
+//! it needs (ask.rs), making what it can of it free a step at a time
+//! before it loads so that other programs wait on the load as little as
+//! may be (freed.rs), and one that fails, as when the GPU runs out, is
 //! tried again a few times. A summary stopped or failed writes nothing,
 //! since a summary of part of a call reads as the whole.
 //!

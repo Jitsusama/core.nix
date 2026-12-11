@@ -12,23 +12,21 @@ or elsewhere, key help and the switch on the first screen or under it or in
 a list not yet opened, a row of stops wherever it stands, one run of links or
 two, a run on two lines or three, and a wide window's widest row over half of
 it or under, measured as drawn. The probe's path
-comes from WEB_SKILL, as the check running this sets it, and its browser
-from probe_browser.py, loaded as a plugin.
+comes from WEB_SKILL, as the check running this sets it, and its browser,
+its two windows and the page it opens from probe_browser.py, loaded as a
+plugin.
 """
 
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import pytest
+from probe_browser import ORIGIN, PHONE, answered
 
 if TYPE_CHECKING:
-    from playwright.sync_api import Page, ViewportSize
+    from playwright.sync_api import Page
 
 PROBE = (Path(os.environ["WEB_SKILL"]) / "first.js").read_text()
-ORIGIN = "http://first.test/"
-DESK: ViewportSize = {"width": 1440, "height": 900}
-PHONE: ViewportSize = {"width": 390, "height": 844}
 # Every part a block of a set height, so a case says where each thing starts.
 STYLE = """
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -88,32 +86,9 @@ BETWEEN = "sits between the title and <figure>"
 ON_FIRST = "stands on the first screen"
 
 
-@pytest.fixture
-def desk(tab: Page) -> Page:
-    """Give the case's fresh tab the size of a desk's window."""
-    tab.set_viewport_size(DESK)
-    return tab
-
-
-@pytest.fixture
-def phone(tab: Page) -> Page:
-    """Give the case's fresh tab the size of a phone's window."""
-    tab.set_viewport_size(PHONE)
-    return tab
-
-
 def probed(tab: Page, body: str, kind: str = "", style: str = "") -> list[str]:
     """Open `body` as a page of `kind` and give what the probe answers."""
-    page = (
-        f'<!doctype html><html lang="en-CA"{kind}><head><title>A page</title>'
-        f"<style>{STYLE}{style}</style></head><body>{body}</body></html>"
-    )
-    sent = "text/html; charset=utf-8"
-    tab.route(ORIGIN, lambda route: route.fulfill(content_type=sent, body=page))
-    tab.goto(ORIGIN)
-    found = tab.evaluate(PROBE)
-    assert isinstance(found, list), f"the probe answered {found!r}, not a list of lines"
-    return [str(line) for line in found]
+    return answered(tab, PROBE, STYLE + style, body, kind)
 
 
 def composed(head: str = "", under: str = "", foot: str = "") -> str:
