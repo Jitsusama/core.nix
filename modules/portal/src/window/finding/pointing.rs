@@ -1,10 +1,12 @@
 //! What a look points at, opened where Joel is: Return on a look in
 //! the finder's list hands a page on the web to the desktop's opener
 //! (opener.rs), on a thread of its own, and the list stays for the
-//! next. Where the portal runs on no desktop, as through ssh, or the
-//! look points at something that's no page, the line says what it
-//! points at instead: an address whole, which his terminal opens
-//! under the mouse and `y` copies.
+//! next; a file on this machine that is words or a picture is
+//! handed over the same (looks/here.rs). Where the portal runs on
+//! no desktop, as through ssh, or the look points at something
+//! nothing here opens, the line says what it points at instead: an
+//! address whole, which his terminal opens under the mouse and `y`
+//! copies.
 //!
 //! A look that asks only to be seen is answered so once its page
 //! has opened, as his launcher answers one it opens
@@ -19,8 +21,9 @@ use crate::looks::{self, Look};
 use crate::opener::Open;
 
 impl<Out: Write> Window<Out> {
-    /// Has the page a look points at opened, and says so; or says
-    /// what it points at where nothing here opens it.
+    /// Has the page or the file here a look points at opened, and
+    /// says so; or says what it points at where nothing here opens
+    /// it.
     pub(super) fn points(&mut self, look: &Look) {
         let open = self.opener.zip(looks::opens(look)).map(|(with, target)| {
             let target = target.to_owned();
@@ -30,7 +33,7 @@ impl<Out: Write> Window<Out> {
             self.modes.note = Some(vec![looks::said(look)]);
             return;
         };
-        let said = format!("opening {}", open.target);
+        let said = format!("opening {}", looks::called(look));
         // A thread that has gone opens nothing: the address is said.
         let target = open.target.clone();
         let sent = self.browses.send(open).is_ok();

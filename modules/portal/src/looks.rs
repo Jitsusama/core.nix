@@ -15,9 +15,10 @@
 //! a portal is opened: a look a room laid is listed on the laptop,
 //! on the Mac and through ssh alike. Each is a word from outside:
 //! its title and its target are drawn on one line, and its target is
-//! never run by the portal. Only an address on the web is opened,
-//! on his Return, by the desktop's own opener (opener.rs); anything
-//! else is only ever said.
+//! never run by the portal. An address on the web is opened, on his
+//! Return, by the desktop's own opener (opener.rs), and so is a file
+//! of words or a picture that lies on the machine the portal runs
+//! on (here.rs); anything else is only ever said.
 
 use serde_json::Value;
 use terminal_kit::layout::one_line;
@@ -25,6 +26,7 @@ use terminal_kit::layout::one_line;
 use crate::cells;
 
 pub mod answer;
+mod here;
 
 pub use answer::Answer;
 
@@ -51,6 +53,9 @@ pub enum Kind {
     Page,
     /// A file whose words the want carries.
     File,
+    /// A file on the machine the portal runs on, where its session
+    /// runs too: its path names the file itself.
+    Here,
     /// Something on the session's own machine that the want carries
     /// nothing of: a path, a diff or a terminal there.
     There,
@@ -62,6 +67,7 @@ impl Kind {
             Self::Pull => "pull request",
             Self::Page => "page",
             Self::File => "file",
+            Self::Here => "file on this machine",
             Self::There => "on its machine",
         }
     }
@@ -170,7 +176,8 @@ struct Stood {
 /// The looks a session's presence says it or its quest has standing
 /// (`presence.looks`), as far as the most a harness says. One with
 /// no id or no title is none. It carries no file's words, so a file
-/// is on its machine unless a want of the session's carries them.
+/// is on its machine unless a want of the session's carries them,
+/// and is opened only where that machine is this one (here.rs).
 fn standing(session: &Value) -> Vec<Stood> {
     let text = |field: &Value| one_line(field.as_str().unwrap_or("")).trim().to_owned();
     let stood = |given: &Value| {
@@ -180,7 +187,10 @@ fn standing(session: &Value) -> Vec<Stood> {
             text(&given["target"]),
         );
         let said = text(&given["kind"]);
-        let kind = on_the_web(&said, &target).unwrap_or(Kind::There);
+        let kind = on_the_web(&said, &target).unwrap_or_else(|| {
+            let lies = here::lies(session, &said, &target);
+            if lies { Kind::Here } else { Kind::There }
+        });
         (!id.is_empty() && !title.is_empty()).then(|| Stood {
             id,
             title,
@@ -204,9 +214,11 @@ fn named(id: &str, target: &str) -> String {
     format!("look:{id} {target}")
 }
 
-/// What a want's look says: its title, its kind, its target and its
-/// words, from the look the want carries or else from its wording.
-fn pointed(wants: &Value) -> Option<(String, Kind, String, Option<String>, bool)> {
+/// What the want of a session says of its look: its title, its
+/// kind, its target and its words, from the look the want carries
+/// or else from its wording.
+fn pointed(session: &Value) -> Option<(String, Kind, String, Option<String>, bool)> {
+    let wants = &session["wants"];
     let text = |field: &Value| one_line(field.as_str().unwrap_or("")).trim().to_owned();
     let given = &wants["ask"]["look"];
     let (title, said, target) = if given.is_object() {
@@ -234,6 +246,7 @@ fn pointed(wants: &Value) -> Option<(String, Kind, String, Option<String>, bool)
         words.filter(|words| !words.trim().is_empty() && words.chars().count() <= TEXT_MOST);
     let kind = match (said.as_str(), on_the_web(&said, &target)) {
         ("file", _) if words.is_some() => Kind::File,
+        (file, None) if here::lies(session, file, &target) => Kind::Here,
         (_, Some(kind)) => kind,
         // A want that only words a look names one on the web.
         ("", None) if !given.is_object() => return None,
@@ -276,7 +289,7 @@ pub fn among(
     let wanted = |session: &Value| {
         let (key, address, by) = whose(session)?;
         let wants = &session["wants"];
-        let (title, kind, target, text, cut) = pointed(wants)?;
+        let (title, kind, target, text, cut) = pointed(session)?;
         let at = cells::instant(wants["since"].as_str().unwrap_or(""));
         let mut stood = standing(session).into_iter();
         let said = stood.find(|stood| stood.target == target);
@@ -329,10 +342,11 @@ pub fn among(
 
 /// What the line says of a look he asked to open that nothing here
 /// opens: an address on the web whole, which his terminal opens
-/// under the mouse, and of anything else where it is to be read.
+/// under the mouse, the path of a file on this machine, and of
+/// anything else where it is to be read.
 pub fn said(look: &Look) -> String {
     match look.kind {
-        Kind::Pull | Kind::Page => look.target.clone(),
+        Kind::Pull | Kind::Page | Kind::Here => look.target.clone(),
         Kind::File => {
             "nothing opens a file's words whole yet: its start is beside the list".to_owned()
         }
@@ -340,15 +354,31 @@ pub fn said(look: &Look) -> String {
     }
 }
 
-/// The address a look opens in a browser, where it points at a
-/// page on the web and its address is no longer than an opener is
-/// handed: nothing else of a look's names the same thing on the
-/// machine he is at. One whose host isn't plainly named is said
-/// and not opened.
+/// What of a look the desktop's opener is handed, where it is no
+/// longer than an opener takes: the address of a page on the web,
+/// or the path of a file on this machine that is words or a
+/// picture, by its name and by what it opens with, and stands
+/// there now, a plain file (here.rs). Nothing
+/// else of a look's names the same thing on the machine he is at.
+/// A page whose host isn't plainly named is said and not opened.
 pub fn opens(look: &Look) -> Option<&str> {
-    let page = matches!(look.kind, Kind::Pull | Kind::Page);
-    let fits = look.target.chars().count() <= crate::opener::MOST;
-    (page && fits && plain(&look.target)).then_some(look.target.as_str())
+    let target = look.target.as_str();
+    let opens = match look.kind {
+        Kind::Pull | Kind::Page => plain(target),
+        Kind::Here => here::reads(target) && here::stands(target) && here::holds(target),
+        Kind::File | Kind::There => false,
+    };
+    let fits = target.chars().count() <= crate::opener::MOST;
+    (opens && fits).then_some(target)
+}
+
+/// What a look being opened is called on the line: a page by its
+/// address, and a file here by its name alone, since its path is
+/// whole beside the list and a line has no room for most.
+pub fn called(look: &Look) -> &str {
+    let name = || std::path::Path::new(&look.target).file_name()?.to_str();
+    let named = (look.kind == Kind::Here).then(name).flatten();
+    named.unwrap_or(&look.target)
 }
 
 /// Whether an address names its host plainly. A browser goes to
@@ -617,10 +647,13 @@ mod tests {
         let file = json!({"title": "The plan", "kind": "file", "target": "/work/plan.md",
             "text": "# Plan\n", "cut": true});
         let mut carried = wanting("s1", "2026-12-08T11:00:00Z", &file);
+        carried["here"] = json!(true);
         carried["wants"]["ask"]["choices"] = json!([{"value": "keep"}, {"value": "drop"}]);
         carried["presence"] = json!({"fence": "strict", "looks": [{"id": "L9",
             "title": "Mirror rebuilt", "kind": "pr", "at": "2026-12-08T11:45:00Z",
-            "target": "https://git.example/tern/nest/pull/12"}]});
+            "target": "https://git.example/tern/nest/pull/12"},
+            {"id": "L8", "title": "Its notes", "kind": "file",
+            "at": "2026-12-08T10:00:00Z", "target": "/work/notes.md"}]});
         let worded = json!({"key": "session:s2", "kind": "session", "wants": {
             "since": "2026-12-08T11:30:00Z", "said": "Look: The tracker",
             "asked": "Open: https://tern.example/plan"}});
@@ -645,6 +678,7 @@ mod tests {
                 ("Mirror rebuilt", Kind::Pull, "15 min", false, false),
                 ("The tracker", Kind::Page, "30 min", false, false),
                 ("The plan", Kind::File, "1 h", true, true),
+                ("Its notes", Kind::Here, "2 h", false, false),
             ]
         );
     }
