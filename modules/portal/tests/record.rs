@@ -323,6 +323,40 @@ fn a_session_with_no_log_here_is_asked_of_the_node_and_written_on_as_it_says_mor
     running.until("It passed.");
 }
 
+/// Where a reader that knows the words that ask for less says it
+/// is caught up, a line as the node says one, in base64: having
+/// said e2 alone with an entry before it, and having said e1, the
+/// log's first.
+const NEWEST: &str = "\
+    eyJ0eXBlIjoiY2F1Z2h0LXVwIiwibGFzdCI6ImUyIiwiZmlyc3QiOiJlMiIsImVhcmxpZXIiOnRydWV9\
+    Cg==";
+const FIRST: &str = "\
+    eyJ0eXBlIjoiY2F1Z2h0LXVwIiwibGFzdCI6ImUxIiwiZmlyc3QiOiJlMSIsImVhcmxpZXIiOmZhbHNl\
+    fQo=";
+
+#[test]
+fn a_record_read_from_its_newest_is_written_again_whole_once_the_talk_before_is_read() {
+    // The newest entry, then the one before it, then nothing gained.
+    let pieces: [&[&str]; 3] = [&[REPLIED, NEWEST], &[TYPED, FIRST], &[]];
+    let (mut running, _folder) = asked_afar("newest", &pieces);
+    running.until("Run the gate");
+    let before = running.written.join("\n");
+    // The newest came a piece before the reader said more is
+    // before it, so it was written once without that said.
+    let (owed, newest) = (before.find("still being read"), before.rfind("It passed."));
+    assert!(
+        owed.is_some() && owed < newest,
+        "its newest first, under what is owed: {before:?}"
+    );
+    running.written.clear();
+    running.until("It passed.");
+    let whole = running.written.join("\n");
+    assert!(
+        !whole.contains("still being read"),
+        "nothing owed: {whole:?}"
+    );
+}
+
 #[test]
 fn a_record_the_node_is_still_saying_is_written_as_far_as_it_has_come() {
     let (mut running, _folder) = asked_afar("coming", &[&[TYPED, HOLD]]);
