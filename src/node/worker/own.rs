@@ -578,6 +578,9 @@ pub(super) struct Started {
     /// keeps that of it.
     #[serde(skip_serializing_if = "Option::is_none")]
     asked: Option<SaidAsked>,
+    /// What the book keeps of its asking ([`super::sprout::told`]).
+    #[serde(flatten)]
+    asking: super::sprout::Told,
 }
 
 /// Who asked a start at the socket of the node that counted it, as
@@ -660,6 +663,7 @@ pub(super) fn started<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) 
         held,
         by,
         at: kept.as_ref().map(|one| one.at),
+        asking: super::sprout::told(kept.as_ref().filter(|_| !marked)),
         relayed_from: kept.and_then(|one| one.relayed_from),
         asked,
     }))

@@ -99,6 +99,12 @@ to an area, each a module of `tests.rs` that shares its helpers:
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is
   listed and whatever its flag says.
+- `typed.rs`: what a sprout's line keeps of its asking. How the
+  asking hold stood, read from that hold's own record and kept only
+  where it counts its terminals; what the asking session said the
+  person typed, kept as said and dropped whole where it could not be
+  so, the lane starting all the same; and a session that says how
+  its own hold stood is refused.
 - `words.rs`: what a sprout may name beside its words and where it
   begins, below its own hold and beside. A model named ends the
   lane's command, and one that reads as a flag or a path is refused

@@ -1096,7 +1096,9 @@ pub struct Start {
 /// it; `words` is the SHA-256, in 64 lowercase hex digits, of the words
 /// and the link its seed carried as that node received it
 /// ([`crate::sprout::seed_hash`]), so a session told who asked can tell
-/// whether the seed it was handed is the one that was asked.
+/// whether the seed it was handed is the one that was asked. Where a
+/// cell's session asked it as a sprout through its worker socket, it
+/// says beside them how that session's hold stood ([`Asker`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Asked {
     /// Who asked, as the counting node read the asking process.
@@ -1105,6 +1107,113 @@ pub struct Asked {
     pub at: i64,
     /// The hash of its seed's words and link.
     pub words: String,
+    /// How the asking session's hold stood as that node counted it,
+    /// written among the words above, where that node read it.
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub asker: Option<Box<Asker>>,
+}
+
+/// How the hold a start's asker ran in stood as its node counted the
+/// start: `"joined": COUNT`, how many terminals were joined to it;
+/// `"unjoined_since": TIME`, since when none was, as that hold's
+/// record says both ([`crate::hold::Held`]); and `"typed"`, what the
+/// asking session said the person typed there ([`Typed`]). The first
+/// two are the node's own reading of a hold it keeps, so a session
+/// started by the ask can tell whether a terminal was on its asker
+/// when the line it is said to come of was typed. The third is the
+/// asker's word alone and proves nothing by itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Asker {
+    /// How many terminals were joined to the asking hold.
+    pub joined: u32,
+    /// Since when none was, as an RFC 3339 time, where it says one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unjoined_since: Option<String>,
+    /// What the asking session said the person typed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub typed: Option<Typed>,
+}
+
+impl Asker {
+    /// It where it could be so: a time that reads as one where it
+    /// says one, and what was typed only where that could be so
+    /// ([`Typed::fit`]), which costs it that word alone.
+    #[must_use]
+    pub fn fit(self) -> Option<Self> {
+        let timed = |since: &String| since.parse::<jiff::Timestamp>().is_ok();
+        let Self {
+            joined,
+            unjoined_since,
+            typed,
+        } = self;
+        unjoined_since.as_ref().is_none_or(timed).then(|| Self {
+            joined,
+            unjoined_since,
+            typed: typed.and_then(Typed::fit),
+        })
+    }
+}
+
+/// What a session asking a start says the person typed to it, which
+/// the start comes of: `{"line": HASH, "at": MILLISECONDS, "changes":
+/// [CHANGE, ...]}`. `line` is the SHA-256 of the typed line, in 64
+/// lowercase hex digits; `at` is when it was typed; `changes` are the
+/// changes its harness read out of that line, each as it names one,
+/// which no node reads. It is that session's word alone: a node
+/// carries it beside its own reading of the asking hold ([`Asker`])
+/// and judges nothing by it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Typed {
+    /// The hash of the line typed.
+    pub line: String,
+    /// When it was typed, in milliseconds since the epoch.
+    pub at: i64,
+    /// The changes read out of it.
+    pub changes: Vec<String>,
+}
+
+impl Typed {
+    /// The most changes one names.
+    pub const CHANGES_MOST: usize = 8;
+    /// The most bytes one change is named in.
+    pub const CHANGE_MOST: usize = 512;
+
+    /// It where it could be so: a line hashed to 64 lowercase hex
+    /// digits, typed at no time before the epoch, naming one change
+    /// to [`Self::CHANGES_MOST`], each in one byte to
+    /// [`Self::CHANGE_MOST`].
+    #[must_use]
+    pub fn fit(self) -> Option<Self> {
+        let named = |change: &String| (1..=Self::CHANGE_MOST).contains(&change.len());
+        let bounded = (1..=Self::CHANGES_MOST).contains(&self.changes.len());
+        (is_a_hash(&self.line) && self.at >= 0 && bounded && self.changes.iter().all(named))
+            .then_some(self)
+    }
+
+    /// What an ask says was typed: none where it says nothing, and
+    /// none too where what it says isn't one as this build writes it
+    /// ([`Self::fit`]) or says a word of its own twice, so that costs
+    /// the ask this word alone and never the start. A key this build
+    /// doesn't know is passed over.
+    ///
+    /// # Errors
+    ///
+    /// Only where what is said is held by no read at all, as
+    /// [`Maker::or_none`] says.
+    pub fn or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
+        Ok(said
+            .deserialize_any(OrNone::<TypedSaid>::default())?
+            .and_then(Self::fit))
+    }
+}
+
+/// Whether `said` is a SHA-256 as these words write one: 64 lowercase
+/// hex digits.
+fn is_a_hash(said: &str) -> bool {
+    said.len() == HASH_DIGITS
+        && said
+            .bytes()
+            .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// How many hex digits a SHA-256 is written in.
@@ -1116,14 +1225,23 @@ impl Asked {
     /// epoch, of words hashed to 64 lowercase hex digits.
     #[must_use]
     pub fn fit(self) -> Option<Self> {
-        let hashed = self.words.len() == HASH_DIGITS
-            && self
-                .words
-                .bytes()
-                .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'));
-        let Self { by, at, words } = self;
+        let hashed = is_a_hash(&self.words);
+        let Self {
+            by,
+            at,
+            words,
+            asker,
+        } = self;
         let by = by.fit()?;
-        (hashed && at >= 0).then_some(Self { by, at, words })
+        // How a hold stood is said only of a cell's ask.
+        let asker = asker.filter(|_| matches!(by, Maker::Cell(_)));
+        let asker = asker.and_then(|asker| asker.fit()).map(Box::new);
+        (hashed && at >= 0).then_some(Self {
+            by,
+            at,
+            words,
+            asker,
+        })
     }
 
     /// What a start or its line says of who asked it: none where it
@@ -1132,13 +1250,18 @@ impl Asked {
     /// another, so that costs the start or the line this word alone. A
     /// key this build doesn't know is passed over, and one of its own
     /// said twice makes it none, since two readers would keep either.
+    /// How its asker's hold stood ([`Asker`]) is read only where
+    /// `joined` is a count said once, and otherwise costs it that
+    /// alone.
     ///
     /// # Errors
     ///
     /// Only where what is said is held by no read at all, as
     /// [`Maker::or_none`] says.
     pub fn or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
-        Ok(said.deserialize_any(SaidAsked)?.and_then(Self::fit))
+        Ok(said
+            .deserialize_any(OrNone::<AskedSaid>::default())?
+            .and_then(Self::fit))
     }
 }
 
@@ -1152,15 +1275,51 @@ impl<'de> Deserialize<'de> for SaidBy {
     }
 }
 
-/// Reads what is said of who asked a start, whatever its shape
-/// ([`Asked::or_none`]).
-struct SaidAsked;
+/// What is said typed, read as [`Typed::or_none`] reads it.
+struct SaidTyped(Option<Typed>);
 
-impl<'de> serde::de::Visitor<'de> for SaidAsked {
-    type Value = Option<Asked>;
+impl<'de> Deserialize<'de> for SaidTyped {
+    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
+        Typed::or_none(said).map(Self)
+    }
+}
+
+/// The words of one thing said key by key, each kept as often as it
+/// was said, and what they make once all are read ([`OrNone`]).
+trait Keys: Default {
+    /// What the words make.
+    type Made;
+    /// What it is, for a reader told it was looked for.
+    const WHAT: &'static str;
+
+    /// Keeps the value said under `key`, or reads past one it doesn't
+    /// know.
+    fn key<'de, A: serde::de::MapAccess<'de>>(
+        &mut self,
+        key: &str,
+        said: &mut A,
+    ) -> Result<(), A::Error>;
+
+    /// What was said, where each word it needs was said once and as
+    /// what it is.
+    fn made(self) -> Option<Self::Made>;
+}
+
+/// Reads what is said of one thing, whatever its shape: a map key by
+/// key ([`Keys`]), and anything else as none.
+struct OrNone<S>(std::marker::PhantomData<S>);
+
+impl<S> Default for OrNone<S> {
+    fn default() -> Self {
+        Self(std::marker::PhantomData)
+    }
+}
+
+impl<'de, S: Keys> serde::de::Visitor<'de> for OrNone<S> {
+    type Value = Option<S::Made>;
 
     fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("who asked a start")
+        formatter.write_str(S::WHAT)
     }
 
     fn visit_unit<E>(self) -> Result<Self::Value, E> {
@@ -1193,31 +1352,136 @@ impl<'de> serde::de::Visitor<'de> for SaidAsked {
         Ok(None)
     }
 
-    /// One where `by`, `at` and `words` are each said once, as who
-    /// asks, a whole number and text.
     fn visit_map<A: serde::de::MapAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
-        let (mut by, mut at, mut words) = (Vec::new(), Vec::new(), Vec::new());
+        let mut words = S::default();
         while let Some(key) = said.next_key::<String>()? {
-            match key.as_str() {
-                "by" => by.push(said.next_value::<SaidBy>()?.0),
-                "at" => at.push(said.next_value::<serde_json::Value>()?.as_i64()),
-                "words" => match said.next_value::<serde_json::Value>()? {
-                    serde_json::Value::String(hash) => words.push(Some(hash)),
-                    _ => words.push(None),
-                },
-                _ => drop(said.next_value::<serde_json::Value>()?),
-            }
+            words.key(&key, &mut said)?;
         }
-        let ([Some(by)], [Some(at)], [Some(words)]) =
-            (by.as_mut_slice(), at.as_slice(), words.as_mut_slice())
-        else {
-            return Ok(None);
+        Ok(words.made())
+    }
+}
+
+/// One word, where it was said once and as what it is.
+fn once<T>(said: Vec<Option<T>>) -> Option<T> {
+    let mut said = said.into_iter();
+    match (said.next(), said.next()) {
+        (Some(one), None) => one,
+        _ => None,
+    }
+}
+
+/// What is said of who asked a start ([`Asked::or_none`]): one where
+/// `by`, `at` and `words` are each said once, as who asks, a whole
+/// number and text, and with them how the asker's hold stood where
+/// `joined` is said once, as a count.
+#[derive(Default)]
+struct AskedSaid {
+    by: Vec<Option<Maker>>,
+    at: Vec<Option<i64>>,
+    words: Vec<Option<String>>,
+    joined: Vec<Option<u32>>,
+    unjoined_since: Vec<Option<String>>,
+    typed: Vec<Option<Typed>>,
+}
+
+/// Text, where a value is text.
+fn text(said: serde_json::Value) -> Option<String> {
+    match said {
+        serde_json::Value::String(text) => Some(text),
+        _ => None,
+    }
+}
+
+impl Keys for AskedSaid {
+    type Made = Asked;
+    const WHAT: &'static str = "who asked a start";
+
+    fn key<'de, A: serde::de::MapAccess<'de>>(
+        &mut self,
+        key: &str,
+        said: &mut A,
+    ) -> Result<(), A::Error> {
+        let value = |said: &mut A| said.next_value::<serde_json::Value>();
+        match key {
+            "by" => self.by.push(said.next_value::<SaidBy>()?.0),
+            "at" => self.at.push(value(said)?.as_i64()),
+            "words" => self.words.push(text(value(said)?)),
+            "joined" => {
+                let count = value(said)?.as_u64();
+                self.joined
+                    .push(count.and_then(|count| u32::try_from(count).ok()));
+            }
+            "unjoined_since" => self.unjoined_since.push(text(value(said)?)),
+            "typed" => self.typed.push(said.next_value::<SaidTyped>()?.0),
+            _ => drop(value(said)?),
+        }
+        Ok(())
+    }
+
+    fn made(self) -> Option<Asked> {
+        let asker = || {
+            // Since when none was joined may go unsaid, and costs the
+            // hold's standing where it is said twice or as no text.
+            let since = self.unjoined_since;
+            let unjoined_since = if since.is_empty() {
+                None
+            } else {
+                Some(once(since)?)
+            };
+            Some(Box::new(Asker {
+                joined: once(self.joined)?,
+                unjoined_since,
+                // Said twice or unfit, it is none and the rest stands.
+                typed: once(self.typed),
+            }))
         };
-        Ok(Some(Asked {
-            by: by.clone(),
-            at: *at,
-            words: std::mem::take(words),
-        }))
+        Some(Asked {
+            by: once(self.by)?,
+            at: once(self.at)?,
+            words: once(self.words)?,
+            asker: asker(),
+        })
+    }
+}
+
+/// What is said typed ([`Typed::or_none`]): one where `line`, `at` and
+/// `changes` are each said once, as text, a whole number and a list
+/// of text.
+#[derive(Default)]
+struct TypedSaid {
+    line: Vec<Option<String>>,
+    at: Vec<Option<i64>>,
+    changes: Vec<Option<Vec<String>>>,
+}
+
+impl Keys for TypedSaid {
+    type Made = Typed;
+    const WHAT: &'static str = "what was typed";
+
+    fn key<'de, A: serde::de::MapAccess<'de>>(
+        &mut self,
+        key: &str,
+        said: &mut A,
+    ) -> Result<(), A::Error> {
+        let value = said.next_value::<serde_json::Value>()?;
+        match key {
+            "line" => self.line.push(text(value)),
+            "at" => self.at.push(value.as_i64()),
+            "changes" => self.changes.push(match value {
+                serde_json::Value::Array(changes) => changes.into_iter().map(text).collect(),
+                _ => None,
+            }),
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn made(self) -> Option<Typed> {
+        Some(Typed {
+            line: once(self.line)?,
+            at: once(self.at)?,
+            changes: once(self.changes)?,
+        })
     }
 }
 

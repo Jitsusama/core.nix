@@ -4078,7 +4078,7 @@ pub(super) async fn kept_of_a_start_placed_nowhere(dir: &Path) -> Value {
 async fn a_start_placed_nowhere_here_is_kept_as_unplaced_unless_the_room_refused_one_too() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     assert_eq!(
-        kept_of_a_start_placed_nowhere(&dir.path().join("alone")).await,
+        Box::pin(kept_of_a_start_placed_nowhere(&dir.path().join("alone"))).await,
         json!("unplaced"),
         "tern was asked nothing, and it was skiff's placement that had no tern"
     );

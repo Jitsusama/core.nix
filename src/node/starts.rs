@@ -372,10 +372,12 @@ pub struct Kept {
     /// said as it relayed it here ([`crate::wire::Asked`]): kept only
     /// of a start taken as its maker's, relayed over a link whose key
     /// proved the machine that made this one, which
-    /// [`Kept::relayed_from`] names. No line made of a start alone
-    /// keeps it ([`Kept::asked`]), so no asker's word is ever read as
-    /// one. One this build can't read is none, costing the line only
-    /// that.
+    /// [`Kept::relayed_from`] names; and, as this node said it, of a
+    /// sprout it counted for a session in a hold of its own, which
+    /// says how that hold stood ([`crate::wire::Asker`]). No line
+    /// made of a start alone keeps it ([`Kept::asked`]), so no asker's
+    /// word is ever read as one. One this build can't read is none,
+    /// costing the line only that.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",

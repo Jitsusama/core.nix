@@ -2932,6 +2932,17 @@ struct Sprouting {
     /// none, it is asked under a fresh name, said where the ask fails.
     #[arg(long)]
     once: Option<String>,
+    /// From a worker's session: what the person typed that this
+    /// start is asked for, as that session says it, in JSON:
+    /// `{"line": the SHA-256 of the typed line, "at": when it was
+    /// typed, in milliseconds, "changes": [what it asks a look at,
+    /// one to eight]}`. The lane is told it as that session's
+    /// word, beside how its hold stood then as the node read it;
+    /// one that could not be so is left out, as is one said by a
+    /// command the session fenced or started through a shell, and
+    /// the lane starts all the same.
+    #[arg(long)]
+    typed: Option<String>,
     /// Joins it from this terminal once it starts, rather than leaving it
     /// running in no window for Go To to open when it is wanted.
     #[arg(long)]
@@ -9058,6 +9069,14 @@ fn sprout(
     if let Some(worker) = below {
         return sprout_below(worker, asked);
     }
+    if asked.typed.is_some() {
+        // The node's own socket takes no such word yet: left out
+        // and said, never refused, since the start is what was asked.
+        tell!(
+            "mycelium sprout: --typed is left out, since only a sprout from a worker's \
+             session says it yet: the lane is asked all the same and is told nothing of what was typed"
+        );
+    }
     if asked.once.is_some() {
         let why = "--once names a sprout a worker's session asks, which the node's own socket \
                    takes no name for";
@@ -11784,8 +11803,10 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// an ask that fails or hears no answer says it, so asking again under
 /// it joins the lane that began rather than beginning a second; one
 /// below its own hold goes under a name only where `--once` gives one.
+/// What `--typed` says goes with it, and where the node is from
+/// before it took that and refuses the ask for it, the ask goes
+/// once more without ([`before_typed`]).
 fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
-    use std::io::BufRead as _;
     let fresh = mycelium::sprout::sprout_id;
     let once = match (&asked.on, &asked.once) {
         (_, Some(name)) => Some(name.clone()),
@@ -11837,18 +11858,17 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
              with --once {name} begins no second lane"
         );
     }
-    let mut stream = std::os::unix::net::UnixStream::connect(worker)?;
-    let mut line = ask.to_string();
-    line.push('\n');
-    stream.write_all(line.as_bytes())?;
-    let mut answer = String::new();
-    let read = io::BufReader::new(&stream)
-        .read_line(&mut answer)
-        .map_err(|error| again(&error))?;
-    if read == 0 {
-        return Err(again(&"the node hung up with no answer"));
+    let mut answer = answered_below(worker, &ask, &again)?;
+    if before_typed(&ask, &answer) {
+        tell!(
+            "mycelium sprout: the node here is from before a sprout said what was typed, so \
+             it is asked once more without it: the lane is told nothing of what was typed"
+        );
+        if let Some(sprout) = ask["Sprout"].as_object_mut() {
+            sprout.remove("typed");
+        }
+        answer = answered_below(worker, &ask, &again)?;
     }
-    let answer: serde_json::Value = serde_json::from_str(&answer).map_err(|error| again(&error))?;
     if asked.join && answer.get("Err").is_none() {
         tell!(
             "mycelium sprout: it started, held in no window: --join joins nothing from a \
@@ -11869,6 +11889,42 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     }
 }
 
+/// Asks the worker socket at `worker` the one line `ask`, on a
+/// connection of its own, and reads the line it answers; where none
+/// comes, or none that is JSON, the failure is as `again` says it.
+fn answered_below(
+    worker: &Path,
+    ask: &serde_json::Value,
+    again: &dyn Fn(&dyn std::fmt::Display) -> io::Error,
+) -> io::Result<serde_json::Value> {
+    use std::io::BufRead as _;
+    let mut stream = std::os::unix::net::UnixStream::connect(worker)?;
+    let mut line = ask.to_string();
+    line.push('\n');
+    stream.write_all(line.as_bytes())?;
+    let mut answer = String::new();
+    let read = io::BufReader::new(&stream)
+        .read_line(&mut answer)
+        .map_err(|error| again(&error))?;
+    if read == 0 {
+        return Err(again(&"the node hung up with no answer"));
+    }
+    serde_json::from_str(&answer).map_err(|error| again(&error))
+}
+
+/// Whether `answer` is how a node from before a sprout said what was
+/// typed refuses the `ask` that says it: as an ask it can't read,
+/// naming that key, so nothing of it began and the same ask without
+/// the key is the one that node takes. No other refusal is this, nor
+/// this one of an ask that said nothing typed.
+fn before_typed(ask: &serde_json::Value, answer: &serde_json::Value) -> bool {
+    let refused = answer.get("Err").and_then(serde_json::Value::as_str);
+    ask["Sprout"].get("typed").is_some()
+        && refused
+            .and_then(|why| why.strip_prefix(NO_SUCH_ASK))
+            .is_some_and(|why| why.starts_with(": unknown field `typed`"))
+}
+
 /// Whether `folder`, as `--in` names it from a worker's session, is
 /// the word that asks for no repository ([`mycelium::sprout::NONE`]),
 /// in any case and nothing more, where nothing is so named in the
@@ -11885,7 +11941,10 @@ fn says_none(folder: &Path) -> bool {
 /// begins, as the worker socket takes each: the name it goes under,
 /// `once`, its model, what its machine must be and the cell it comes
 /// from, each only where it is named, so a node from before it took
-/// one refuses the ask naming the field rather than dropping it.
+/// one refuses the ask naming the field rather than dropping it. And
+/// what its asker says the person typed, where `--typed` says it in
+/// JSON: any JSON goes, for the node to judge, and words that are
+/// none are left out and said, the lane asked all the same.
 fn named_too(
     asked: &Sprouting,
     once: Option<&str>,
@@ -11902,6 +11961,16 @@ fn named_too(
     }
     if let Some(from) = &asked.from {
         more.insert("from".to_owned(), from.as_str().into());
+    }
+    match asked.typed.as_deref().map(serde_json::from_str) {
+        Some(Ok(typed)) => {
+            more.insert("typed".to_owned(), typed);
+        }
+        Some(Err(error)) => tell!(
+            "mycelium sprout: --typed is left out, since it is no JSON ({error}): the lane is \
+             asked all the same and is told nothing of what was typed"
+        ),
+        None => {}
     }
     Ok(more)
 }
@@ -15811,6 +15880,131 @@ mod tests {
                 Some(clap::error::ErrorKind::ValueValidation),
                 "{model:?} names no model"
             );
+        }
+    }
+
+    /// What a worker socket answers a sprout it began.
+    const SPROUTED: &str = "{\"Ok\":{\"Sprouted\":{\"machine\":\"skiff\",\"held\":\"5e551011\"}}}";
+
+    /// What a node from before a sprout said what was typed answers
+    /// one that says it.
+    const BEFORE_TYPED: &str = "{\"Err\":\"not an ask of the worker socket: unknown field \
+                                `typed`, expected one of `words`, `folder`, `on`, `zone`, \
+                                `once`, `model`, `needs`, `from`\"}";
+
+    /// What a cell says the person typed, as `--typed` takes it.
+    fn typed_said() -> String {
+        let line = "7e".repeat(32);
+        format!("{{\"line\":\"{line}\",\"at\":1796999880000,\"changes\":[\"harbour#12\"]}}")
+    }
+
+    /// The sprout a worker's session asks in `words`.
+    fn sprout_asking(words: &[&str]) -> super::Sprouting {
+        let parsed = Command::try_parse_from(
+            ["mycelium", "--realm", "work", "sprout"]
+                .into_iter()
+                .chain(words.iter().copied()),
+        )
+        .expect("a sprout's words parse");
+        let Some(Action::Sprout(asked)) = parsed.action else {
+            panic!("{words:?} is a sprout");
+        };
+        asked
+    }
+
+    /// A worker socket in a folder of its own that answers one
+    /// connection with each of `answers`, in order, and then says
+    /// what each asked.
+    fn worker_answering(
+        answers: Vec<&'static str>,
+    ) -> (
+        tempfile::TempDir,
+        std::path::PathBuf,
+        std::thread::JoinHandle<Vec<serde_json::Value>>,
+    ) {
+        use std::io::{BufRead as _, Write as _};
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("worker.sock");
+        let listener =
+            std::os::unix::net::UnixListener::bind(&socket).expect("a socket to answer at");
+        let node = std::thread::spawn(move || {
+            let answered = |answer: &&str| {
+                let (stream, _) = listener.accept().expect("a seat connects");
+                let mut asked = String::new();
+                io::BufReader::new(&stream)
+                    .read_line(&mut asked)
+                    .expect("its ask");
+                (&stream)
+                    .write_all(format!("{answer}\n").as_bytes())
+                    .expect("it is answered");
+                serde_json::from_str(&asked).expect("an ask is JSON")
+            };
+            answers.iter().map(answered).collect()
+        });
+        (dir, socket, node)
+    }
+
+    // The person's word, 11 December 2026: seats a cell started for a
+    // review he typed for were held from posting it, each waiting on a
+    // second word of his. A cell says what he typed with the sprout it
+    // asks, for its node to keep on the lane's line.
+    #[test]
+    fn a_sprout_below_its_hold_says_what_its_asker_says_was_typed() {
+        let typed = typed_said();
+        let asked = sprout_asking(&["--typed", &typed, "review", "harbour#12"]);
+        let (_dir, socket, node) = worker_answering(vec![SPROUTED]);
+        super::sprout_below(&socket, asked).expect("it is asked and answered");
+        let asks = node.join().expect("the node's run");
+        let said: serde_json::Value = serde_json::from_str(&typed).expect("what was typed");
+        assert_eq!(asks[0]["Sprout"]["typed"], said, "{}", asks[0]);
+        assert_eq!(
+            asks[0]["Sprout"]["words"],
+            serde_json::json!(["review", "harbour#12"]),
+            "it is none of its words"
+        );
+
+        // A word that is no JSON is left out, and the lane is asked
+        // all the same.
+        let asked = sprout_asking(&["--typed", "he said so", "review", "harbour#12"]);
+        let (_dir, socket, node) = worker_answering(vec![SPROUTED]);
+        super::sprout_below(&socket, asked).expect("it is asked and answered");
+        let asks = node.join().expect("the node's run");
+        assert_eq!(asks.len(), 1, "one ask");
+        assert_eq!(asks[0]["Sprout"].get("typed"), None, "{}", asks[0]);
+    }
+
+    // A node from before a sprout said what was typed refuses one that
+    // says it, naming the key, and began nothing: the lane is asked
+    // once more without it, since a review that starts and is told
+    // nothing typed is nearer what the person asked than none.
+    #[test]
+    fn a_sprout_an_older_node_refuses_for_what_was_typed_is_asked_once_more_without_it() {
+        let typed = typed_said();
+        let words = ["--typed", &typed, "--once", "tea-1", "review", "harbour#12"];
+        let (_dir, socket, node) = worker_answering(vec![BEFORE_TYPED, SPROUTED]);
+        super::sprout_below(&socket, sprout_asking(&words)).expect("its second ask is answered");
+        let asks = node.join().expect("the node's run");
+        assert_eq!(asks.len(), 2, "asked, and once more");
+        let mut first = asks[0].clone();
+        let said = first["Sprout"]
+            .as_object_mut()
+            .and_then(|sprout| sprout.remove("typed"));
+        assert!(said.is_some(), "the first says it: {}", asks[0]);
+        assert_eq!(first, asks[1], "the second leaves that word alone out");
+
+        // Any other refusal is the lane's answer, and so is that one
+        // of an ask that said nothing typed: neither is asked again.
+        let stopped = "{\"Err\":\"the person stopped agents here\"}";
+        let untyped = &words[2..];
+        for (words, refusal) in [(&words[..], stopped), (untyped, BEFORE_TYPED)] {
+            let (_dir, socket, node) = worker_answering(vec![refusal]);
+            let failed = super::sprout_below(&socket, sprout_asking(words))
+                .expect_err("it is refused")
+                .to_string();
+            assert_eq!(node.join().expect("the node's run").len(), 1, "one ask");
+            let why = serde_json::from_str::<serde_json::Value>(refusal).expect("a refusal");
+            let why = why["Err"].as_str().expect("its words");
+            assert!(failed.starts_with(why), "{failed}");
         }
     }
 

@@ -4,8 +4,12 @@ What `../sprout.rs` keeps apart from itself for its length:
 
 - `asked.rs`: what a sprout asks, as the worker socket takes it: its
   words, where it begins, and the name, model, needs and cell it may
-  name too; what its lane is told first and runs as; and what its
-  asker is answered of that lane.
+  name too; what its lane is told first and runs as; what its
+  asker is answered of that lane; and what the node says of its
+  asking, how the asking hold stood and what its session says was
+  typed, kept only from a process its pi started itself and fenced
+  in nothing, as the start carries it and as the lane's seat is told
+  it.
 - `below.rs`: a lane begun below its asker's hold on this machine,
   answered the address its session is present as once one is, no
   later than a hundred seconds after its ask, and as it began where

@@ -241,3 +241,106 @@ async fn an_arrival_home_saying_who_asked_it_is_the_persons_as_one_saying_nothin
         "its arrival is the person's, keeping nothing of who it says asked: {booked}"
     );
 }
+
+// The person's word, 11 December 2026: a seat a cell started to do
+// a review he typed for waited for a second word from him, since a
+// start a cell makes carried nothing of his line. The node that
+// counts a cell's sprout says, with who asked, how the asking hold
+// stood and what its session said was typed, and a room keeps those
+// as it keeps who asked: of its maker's relay alone, each word that
+// can't be read costing the line that word and never the start.
+#[tokio::test]
+async fn a_room_keeps_how_the_asking_hold_stood_as_its_makers_node_says() {
+    let hash = "0a".repeat(32);
+    let typed = json!({"line": "7e".repeat(32), "at": ASKED_AT - 9, "changes": ["harbour#12"]});
+    let whole = json!({
+        "by": {"cell": "OSPREY"}, "at": ASKED_AT, "words": hash,
+        "joined": 0, "unjoined_since": "2026-12-11T15:38:00Z", "typed": typed,
+    });
+    let bare = json!({"by": {"cell": "OSPREY"}, "at": ASKED_AT, "words": hash});
+    let with = |more: Value| {
+        let mut said = bare.clone();
+        for (key, value) in more.as_object().expect("words").clone() {
+            said[key] = value;
+        }
+        said
+    };
+    let nine: Vec<String> = (0..9).map(|n| format!("harbour#{n}")).collect();
+    let long = "h".repeat(513);
+    for (said, kept) in [
+        (whole.clone(), whole.clone()),
+        (with(json!({"joined": 2})), with(json!({"joined": 2}))),
+        // What was typed is the asker's word, and one that could not
+        // be so is dropped whole: the hold's standing is kept.
+        (
+            with(json!({"joined": 1, "typed": {"line": "7e", "at": 1, "changes": ["a"]}})),
+            with(json!({"joined": 1})),
+        ),
+        (
+            with(
+                json!({"joined": 1, "typed": {"line": "7e".repeat(32), "at": 1, "changes": nine}}),
+            ),
+            with(json!({"joined": 1})),
+        ),
+        (
+            with(
+                json!({"joined": 1, "typed": {"line": "7e".repeat(32), "at": 1, "changes": [long]}}),
+            ),
+            with(json!({"joined": 1})),
+        ),
+        (
+            with(json!({"joined": 1, "typed": {"line": "7e".repeat(32), "at": 1, "changes": []}})),
+            with(json!({"joined": 1})),
+        ),
+        (
+            with(
+                json!({"joined": 1, "typed": {"line": "7e".repeat(32), "at": -1, "changes": ["a"]}}),
+            ),
+            with(json!({"joined": 1})),
+        ),
+        // No count of terminals, no standing: what was typed goes
+        // with it, since nothing beside it says where it was typed.
+        (with(json!({"typed": typed})), bare.clone()),
+        (with(json!({"joined": -1, "typed": typed})), bare.clone()),
+        (with(json!({"joined": "one"})), bare.clone()),
+        (
+            with(json!({"joined": 0, "unjoined_since": "this morning"})),
+            bare.clone(),
+        ),
+        (
+            with(json!({"joined": 0, "unjoined_since": 7})),
+            bare.clone(),
+        ),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+        let start = saying_asked(&declaring_none(&fenced), &said);
+        assert_eq!(
+            relayed_as(&link, dir.path(), (MAKER, true, true), start.clone()).await,
+            Ok("FENCED=fence"),
+            "its maker's relay begins, whatever {said} says"
+        );
+        assert_eq!(asked_last(dir.path()), kept, "of {said}");
+        // Of a room beside's relay nothing is kept, as of who asked.
+        assert_eq!(
+            relayed_as(&link, dir.path(), (BESIDE, true, false), start).await,
+            Ok("FENCED=strict"),
+            "a room beside's is an agent's start"
+        );
+        assert_eq!(asked_last(dir.path()), Value::Null, "which keeps none");
+    }
+    // Only a cell's hold is said to stand: the person asks from none.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let persons = json!({"by": "person", "at": ASKED_AT, "words": hash});
+    let mut more = persons.clone();
+    more["joined"] = json!(1);
+    more["typed"] = typed;
+    let start = saying_asked(&declaring_none(&fenced), &more);
+    assert_eq!(
+        relayed_as(&link, dir.path(), (MAKER, true, true), start).await,
+        Ok("FENCED=fence"),
+        "its maker's relay begins"
+    );
+    assert_eq!(asked_last(dir.path()), persons, "with who asked alone");
+}

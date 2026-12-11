@@ -384,6 +384,31 @@ impl Processes {
         self.lineage(pid).contains(&forebear)
     }
 
+    /// Whether process `pid` is one a pi started by itself and fenced
+    /// in nothing: the kernel names its parent `pi`, so no shell,
+    /// spawner or bubblewrap stands between them, and says it may
+    /// still gain privileges, which no command the harness fences
+    /// may, since bubblewrap and Landlock each bar that. False where
+    /// either can't be read, where the kernel says nothing of
+    /// privileges, and where the node reads no kernel's folder of
+    /// processes, as on a Mac. A pi that is itself barred, as one a
+    /// fence started whole, starts none that reads so. A command of a
+    /// session whose commands run in no fence reads so where it takes
+    /// its shell's place, and nothing holds such a session already.
+    #[must_use]
+    pub fn started_by_pi_unfenced(&self, pid: i32) -> bool {
+        let Self::Folder(procs) = self.kernel() else {
+            return false;
+        };
+        status_of(&procs.join(pid.to_string())).is_ok_and(|status| {
+            let gains = status
+                .lines()
+                .find_map(|line| line.strip_prefix("NoNewPrivs:"))
+                .is_some_and(|value| value.trim() == "0");
+            gains && named(&status).is_some_and(|(_, parent)| named_pi(procs, parent))
+        })
+    }
+
     /// Those of `pids` that no process has, by the kernel's word: an
     /// id it keeps no folder for where it tells of each process in
     /// one, or one its `ps`, asked once for them all, lists others

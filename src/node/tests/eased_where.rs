@@ -547,7 +547,8 @@ async fn looks_at_two_rooms(socket: &Path, to: &str, arose: &str) -> Vec<Value> 
 #[tokio::test]
 async fn a_start_placed_nowhere_for_one_room_leaves_the_look_to_carry_to_the_other() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let kept = carry_failed::kept_of_a_start_placed_nowhere(&dir.path().join("kept")).await;
+    let folder = dir.path().join("kept");
+    let kept = Box::pin(carry_failed::kept_of_a_start_placed_nowhere(&folder)).await;
     let arose = kept.as_str().expect("its record says where it arose");
     for (to, other) in [("tern", "osprey"), ("osprey", "tern")] {
         let socket = dir.path().join(to).join("work.sock");
