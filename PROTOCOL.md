@@ -9744,6 +9744,19 @@ as the step said it, its first and last 2000 characters where it is
 longer. It holds no `session`,
 so a reader of any age takes it for no carry. It names the carry
 the node carried on, never one of the same session ordered since.
+Where the node can tell where the failure arose, the line says so
+in a word of its own, `"where"`, written as the failure is raised
+and never read out of what the step said: `"here"` for a start
+this node refused or placed nowhere before it said it to any
+machine, and `"there"` for a start refused where it went or on the
+way there, for an arrival that machine's node answered began no
+session, and for a share that machine never came to hold. The
+carry's own failed line says the same word of such a share, and of
+nothing else. Any other failure keeps none. Only the node's look to
+ease its machine reads the word, as below; no word left in a
+handover holds it, nothing told to a cell does, and no carry shown
+to a client. A build before the word passes it over, and a line
+with none reads as it did.
 It keeps `asked` too: who asked the carry as the node judged them
 while it ran, `{"by", "charged", "unfenced"}`, the person or an
 agent and its fence, the session its starts count toward and the
@@ -11314,13 +11327,26 @@ line says no time that reads: no session started there, or none
 was seen running there, so the next would fare the same. A start
 the room refused in so many words, or answered began no session,
 holds as any failed start does, though its session runs here
-again. Its look says so of that machine where it carries nothing,
+again. The node keeps a start that began nowhere by one step,
+`start-unsent`, whoever refused it, so the line's `"where"` tells
+the two apart: one that arose `"here"`, which this node refused
+before it asked any machine (the person's stop of agents' starts,
+the limits pacing them, placement here answering nowhere), holds
+no machine and blames none. A `share` holds that machine only
+where its line says the failure arose `"there"`: the machine never
+came to hold the handover, so the next would wait as long and
+start here again; the look says the carry failed at its share.
+Its look says so of that machine where it carries nothing,
 and carries to another that takes one. The carries kept are read
 at each look, so a node started again holds the same from its
 first; the failure holds its half hour though the session be seen
-there after. A carry that failed at its `push`, its `share` or its
-`close` holds no machine, nor does one refused before it was kept,
-which keeps no failure. It would carry at most 48 in a day, or as
+there after, and a line dated ahead of the look's clock holds
+until its own time and the half hour. A carry that failed at its
+`push` or its `close` holds no machine, nor does a share that says
+nothing of where, nor a carry whose step went unsaid (`unsaid`),
+nor one refused before it was kept, which keeps no failure, nor
+one ordered more than a day before the look, which the look reads
+no more. It would carry at most 48 in a day, or as
 many as `--eases-carries-a-day N` tells it, none where that is 0;
 the five minutes after each carry hold whatever it is told, so no
 count buys more than twelve an hour. Its log says the count its looks

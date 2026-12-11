@@ -33,6 +33,7 @@ use std::time::Duration;
 
 use serde_json::{Map, Value};
 
+use super::{Arose, WHERE};
 use crate::record::Session;
 
 /// The kind of record a carry is in the daemon interface.
@@ -213,7 +214,8 @@ pub fn read(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Kept>> {
 /// The carries `file` keeps that were ordered since `since`, newest
 /// first, as [`read`] reads them, and for each that this machine's
 /// node kept as failed ([`failure`]), by its id, when the last such
-/// line says it was said. One whose line says no time that reads is
+/// line says it was said and where that same line says the failure
+/// arose ([`FailedSaid`]). One whose line says no time that reads is
 /// among the carries alone.
 ///
 /// # Errors
@@ -222,13 +224,52 @@ pub fn read(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Kept>> {
 pub fn read_failed(
     file: &Path,
     since: jiff::Timestamp,
-) -> io::Result<(Vec<Kept>, BTreeMap<String, jiff::Timestamp>)> {
+) -> io::Result<(Vec<Kept>, BTreeMap<String, FailedSaid>)> {
     let lines = lines_kept(file)?;
-    let said = said_of(&lines, FAILED, "said")
-        .into_iter()
-        .filter_map(|(id, said)| Some((id, said.parse().ok()?)))
-        .collect();
+    let said = last_failed(&lines);
     Ok((carries(lines, since), said))
+}
+
+/// What the last line a node kept of a carry's failure says
+/// ([`failure`]): when it was said, and where the failure arose,
+/// where the line says ([`arisen`]). A line a build before the word
+/// kept says none, and so does one whose word is neither.
+pub type FailedSaid = (jiff::Timestamp, Option<Arose>);
+
+/// By the carry's id, what the last of the node's own lines among
+/// `lines` that says it failed, and when, says ([`FailedSaid`]);
+/// none of a carry whose last such line says no time that reads.
+/// The word of where is that one line's own: an older line of the
+/// same carry speaks for nothing once a later one is kept.
+fn last_failed(lines: &[Value]) -> BTreeMap<String, FailedSaid> {
+    let last: HashMap<&str, (&str, &Value)> = lines
+        .iter()
+        .filter(|line| line.get("session").is_none())
+        .filter_map(|line| {
+            let id = line.get(FAILED).and_then(Value::as_str)?;
+            let said = line.get("said").and_then(Value::as_str)?;
+            Some((id, (said, line)))
+        })
+        .collect();
+    last.into_iter()
+        .filter_map(|(id, (said, line))| {
+            Some((id.to_owned(), (said.parse().ok()?, Arose::said(line))))
+        })
+        .collect()
+}
+
+/// The line `failure`, as [`failure`] makes it, saying besides where
+/// the failure `arose`, where the node that keeps it can tell: the
+/// field [`WHERE`], `here` or `there`. It is left as it was where
+/// the node can't tell. Only the node's look to ease its machine
+/// reads the word ([`read_failed`]); no carry as read holds it, so
+/// nothing shown or told of a carry does.
+#[must_use]
+pub fn arisen(mut failure: Value, arose: Option<Arose>) -> Value {
+    if let Some(arose) = arose {
+        failure[WHERE] = Value::from(arose.name());
+    }
+    failure
 }
 
 /// Each whole line `file` keeps that reads, in order; none where the

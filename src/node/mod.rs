@@ -6240,13 +6240,16 @@ struct StartsCame {
     /// of no machine ([`TREES_ALONE`]).
     nowhere: u32,
     /// Whether the start being asked now began nowhere by what is
-    /// known of it so far: placement here answered nowhere for it,
-    /// or the link it went to answered that nothing began where it
-    /// goes ([`Shared::start_went`]). It speaks of one start, the
-    /// one asked now: a carry asks its starts one after another on
-    /// its one task, so no second is out while this is read, and two
-    /// out at once would share it.
-    nowhere_yet: bool,
+    /// known of it so far, and where that arose: here, where
+    /// placement here answered nowhere for it or this node refused
+    /// it before it said it to any machine; there, where the link
+    /// it went to answered that nothing began where it goes, or no
+    /// link took it ([`Shared::start_went`]). None while nothing
+    /// says it began nowhere. It speaks of one start, the one asked
+    /// now: a carry asks its starts one after another on its one
+    /// task, so no second is out while this is read, and two out at
+    /// once would share it.
+    nowhere_yet: Option<crate::carry::Arose>,
     /// Whether any went to a link and may have begun where it goes:
     /// answered otherwise than that nothing began, or not at all, or
     /// asked again under a name an earlier ask went unanswered by.
@@ -6258,6 +6261,16 @@ struct StartsCame {
     /// keep it as left unanswered ([`kept::unanswered`]): what such
     /// a line would name, taken as one is kept.
     unkept: Option<String>,
+    /// Those that began nowhere by the doing of the machine it
+    /// goes to, or of the way there: no link took the ask, the
+    /// link's end refused it, or that machine's node declined it
+    /// ([`Shared::start_went`]). One refused or placed nowhere by
+    /// this node alone says nothing of that machine.
+    there: u32,
+    /// Where the carry's own failed line said its failure arose
+    /// ([`crate::carry::Arose::said`]), as a share the other
+    /// machine never came to hold says; none where it said none.
+    line_arose: Option<crate::carry::Arose>,
 }
 
 /// Those of a carry that begins now, as a test's carry does. A
@@ -6278,10 +6291,12 @@ impl StartsCame {
             since: began,
             asked: 0,
             nowhere: 0,
-            nowhere_yet: false,
+            nowhere_yet: None,
             sent: false,
             started: false,
             unkept: None,
+            there: 0,
+            line_arose: None,
         }
     }
 }
@@ -6310,7 +6325,7 @@ impl CarryStarts {
     /// nowhere, though it was refused for another reason.
     fn asking(&self) {
         let mut came = self.came();
-        came.nowhere_yet = false;
+        came.nowhere_yet = None;
         came.unkept = None;
     }
 
@@ -6329,17 +6344,53 @@ impl CarryStarts {
         self.came().unkept.take()
     }
 
-    /// Placement here answered nowhere for the start being asked.
+    /// Placement here answered nowhere for the start being asked:
+    /// it arose here, unless a link it went to before said it
+    /// began nothing there.
     fn placed_nowhere(&self) {
-        self.came().nowhere_yet = true;
+        (self.came().nowhere_yet).get_or_insert(crate::carry::Arose::Here);
     }
 
-    /// The start being asked went to a link, or would have, and what
-    /// came back proves nothing began where it goes; or this node
-    /// refused it as it admitted it, before it placed it anywhere
-    /// ([`refused_as_admitted`]).
+    /// This node refused the start being asked before it said it
+    /// to any machine, so it began nowhere: as it admitted it
+    /// ([`refused_as_admitted`]), or as the quest's own trees'
+    /// asked of no machine ([`TREES_ALONE`]). It arose here, unless
+    /// a link it went to before said it began nothing there.
     fn refused_unbegun(&self) {
-        self.came().nowhere_yet = true;
+        (self.came().nowhere_yet).get_or_insert(crate::carry::Arose::Here);
+    }
+
+    /// The start being asked went to a link, or would have, and
+    /// what came back proves nothing began where it goes
+    /// ([`Shared::start_went`]): it began nowhere, and that arose
+    /// where it goes, not here.
+    fn refused_there(&self) {
+        self.came().nowhere_yet = Some(crate::carry::Arose::There);
+    }
+
+    /// The carry's own line said it failed, saying `arose` of where.
+    fn failed_arose(&self, arose: Option<crate::carry::Arose>) {
+        self.came().line_arose = arose;
+    }
+
+    /// Where the carry's failure arose, for the line the node keeps
+    /// of it ([`kept::arisen`]). One `unsent`, each start it asked
+    /// begun nowhere ([`Self::none_left`]), arose where it went
+    /// once any one of those starts was refused there or on the way
+    /// there, and else here: one answer from that machine is its
+    /// own word that it takes none, whatever this node refused
+    /// besides. Any other failure arose where the carry's own
+    /// failed line said, which most say nothing of.
+    fn arose(&self, unsent: bool) -> Option<crate::carry::Arose> {
+        let came = self.came();
+        if !unsent {
+            return came.line_arose;
+        }
+        Some(if came.there > 0 {
+            crate::carry::Arose::There
+        } else {
+            crate::carry::Arose::Here
+        })
     }
 
     /// A start went to a link and what came back doesn't prove that
@@ -6353,10 +6404,11 @@ impl CarryStarts {
         let mut came = self.came();
         came.asked += 1;
         came.started |= started;
-        if !started && came.nowhere_yet {
+        if let (false, Some(arose)) = (started, came.nowhere_yet) {
             came.nowhere += 1;
+            came.there += u32::from(arose == crate::carry::Arose::There);
         }
-        came.nowhere_yet = false;
+        came.nowhere_yet = None;
     }
 
     /// Whether a start of the carry began. One that went to a link
@@ -20586,7 +20638,13 @@ impl<S: Store> Shared<S> {
                 &ordered,
                 &mut |line| {
                     heard.hear(line);
-                    failed = crate::carry::failed_at(line).or(failed.take());
+                    let last = crate::carry::failed_at(line);
+                    // Where its failure arose is kept as the line
+                    // says it, in its own word, never from its prose.
+                    if let (Some(_), Some(starts)) = (&last, &starting.carry_starts) {
+                        starts.failed_arose(crate::carry::Arose::said(line));
+                    }
+                    failed = last.or(failed.take());
                     said!("{names} carried by {by}: {line}");
                 },
             );
@@ -20966,8 +21024,9 @@ impl<S: Store> Shared<S> {
         } else {
             step
         };
+        let arose = (self.carry_starts.as_ref()).and_then(|starts| starts.arose(unsent));
         let here = FailedHere {
-            kept: self.keep_failed(sessions, to, began, (step, why)),
+            kept: self.keep_failed(sessions, to, began, (step, why), arose),
             ..FailedHere::default()
         };
         let left: Vec<(&str, &str)> = (sessions.iter())
@@ -21349,7 +21408,9 @@ impl<S: Store> Shared<S> {
     /// Keeps beside the line of each carry of `sessions` to `to` ordered
     /// from here since `began`, the oldest of each, which is the one
     /// carried on from then, that it failed at
-    /// `step`, which said `why` ([`kept::failure`]); where one can't be
+    /// `step`, which said `why` ([`kept::failure`]), and where that
+    /// failure `arose`, where the node can tell ([`kept::arisen`]);
+    /// where one can't be
     /// kept, the log says so, and that carry stands as it did before.
     /// It answers the id of each carry it kept so, having marked each
     /// as this run's own before its line is written, so no look takes
@@ -21360,6 +21421,7 @@ impl<S: Store> Shared<S> {
         to: &str,
         began: jiff::Timestamp,
         failed: (&str, &str),
+        arose: Option<crate::carry::Arose>,
     ) -> Vec<String> {
         let carries = kept::read(&self.carries, began).unwrap_or_default();
         let now = jiff::Timestamp::now();
@@ -21383,7 +21445,7 @@ impl<S: Store> Shared<S> {
                 .and_then(|carry| {
                     self.own_failed(&carry.id);
                     let failure = kept::failure(&carry.id, failed, asked.clone(), now);
-                    ordered::keep(&self.carries, &failure)
+                    ordered::keep(&self.carries, &kept::arisen(failure, arose))
                         .map(|()| ids.push(carry.id.clone()))
                         .map_err(|error| error.to_string())
                 });
@@ -23376,7 +23438,7 @@ impl<S: Store> Shared<S> {
     /// Notes, for a carry this node carries on, what became of a
     /// start naming `folder` asked of the link to `machine`, as
     /// `answered` says. It began nothing there
-    /// ([`CarryStarts::refused_unbegun`]) only by a reading this
+    /// ([`CarryStarts::refused_there`]) only by a reading this
     /// node already goes by, and by no guess:
     ///
     /// - no link took the ask, so nothing was said to that machine;
@@ -23403,7 +23465,7 @@ impl<S: Store> Shared<S> {
         };
         let refused = matches!(answered, Ok(Err(why)) if crate::wire::nothing_started(why));
         if refused || began_nowhere(answered, machine, folder) {
-            starts.refused_unbegun();
+            starts.refused_there();
         } else {
             starts.sent();
         }

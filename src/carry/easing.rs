@@ -267,19 +267,26 @@ pub fn records(
 }
 
 /// Those of the carries `kept` that this machine's node, `here`'s,
-/// made and kept as failed, each with the step it failed at and when
+/// made and kept as failed, each with the step it failed at, and when
 /// `said` holds that the node said so, by the carry's id, or else when
-/// the carry was ordered.
+/// the carry was ordered; with where `said` holds that the failure
+/// arose, where the node's line says.
 #[must_use]
-pub fn failed(kept: &[Kept], said: &BTreeMap<String, Timestamp>, here: &str) -> Vec<ease::Failed> {
+pub fn failed(
+    kept: &[Kept],
+    said: &BTreeMap<String, kept::FailedSaid>,
+    here: &str,
+) -> Vec<ease::Failed> {
     let by = ease::by(here);
     kept.iter()
         .filter(|one| one.said("by") == by && one.said("from") == here)
         .filter_map(|one| {
+            let last = said.get(&one.id);
             Some(ease::Failed {
                 to: one.said("to").to_owned(),
                 step: kept::failed_at(one)?.to_owned(),
-                at: said.get(&one.id).copied().unwrap_or(one.at),
+                at: last.map_or(one.at, |(at, _)| *at),
+                arose: last.and_then(|(_, arose)| *arose),
             })
         })
         .collect()

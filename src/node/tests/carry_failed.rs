@@ -3958,6 +3958,132 @@ async fn a_carry_with_two_asks_both_refused_as_nothing_started_brings_its_sessio
     comes_back(&skiff, dir.path(), (&session, began), &why).await;
 }
 
+/// What skiff's record keeps, on its node's last line that HARBOR's
+/// carry failed, of where that failure arose; null where it keeps
+/// none.
+pub(super) fn arose_kept(skiff: &Shared<Memory>) -> Value {
+    let kept = fs::read_to_string(&skiff.carries).expect("its record reads");
+    (kept.lines())
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .rfind(|line| line.get("failed").is_some() && line.get("session").is_none())
+        .map(|line| line["where"].clone())
+        .expect("the failure is kept")
+}
+
+// Our council on the hold of a machine a carry failed at (000295,
+// 11 December 2026), a term of the mover's turn-on: the node keeps
+// a start that began nowhere by one step, whoever refused it, so a
+// look to ease this machine held a room for a start this node
+// refused itself and said the carry failed there. The node now
+// keeps, beside that step, where the failure arose, as it counted
+// each start: a start the room's own end refused arose there.
+#[tokio::test]
+async fn a_start_the_room_beside_refused_is_kept_as_a_failure_arisen_there() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    harness_knows_unsent(&skiff);
+    let why = arrival_asked_of_tern(&skiff, Some(&nothing_started_on_tern())).await;
+    comes_back(&skiff, dir.path(), (&session, began), &why).await;
+    assert_eq!(
+        arose_kept(&skiff),
+        json!("there"),
+        "tern's end refused it, and the record says where"
+    );
+}
+
+// The same of a start the machine's own node declined before it
+// began anything, and of one no link took: neither is this node's
+// refusal, and each says the room takes none now.
+#[tokio::test]
+async fn a_start_declined_where_it_went_or_that_no_link_took_is_kept_as_arisen_there() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let declined = dir.path().join("declined");
+    let (skiff, session, began) = carried_on(&declined, "WCJQSG");
+    harness_knows_unsent(&skiff);
+    let said = format!("tern{DECLINED_NOW}it is being stopped");
+    let why = arrival_asked_of_tern(&skiff, Some(&said)).await;
+    comes_back(&skiff, &declined, (&session, began), &why).await;
+    assert_eq!(
+        arose_kept(&skiff),
+        json!("there"),
+        "tern's node declined it"
+    );
+    let untaken = dir.path().join("untaken");
+    let (skiff, session, began) = carried_on(&untaken, "WCJQSG");
+    harness_knows_unsent(&skiff);
+    tern_stands_ready(&skiff);
+    let why = tokio::time::timeout(PATIENCE, arrival_answered(&skiff))
+        .await
+        .expect("it is answered with no link to wait on")
+        .expect_err("no link reaches tern");
+    comes_back(&skiff, &untaken, (&session, began), &why).await;
+    assert_eq!(arose_kept(&skiff), json!("there"), "no link reached tern");
+}
+
+// And a start this node's own placement answered nowhere was said
+// to no machine: it arose here. Where a later ask of the same carry
+// came back refused by the room, the carry says there: one such
+// answer is the room's own word that it takes none.
+#[tokio::test]
+async fn a_start_placed_nowhere_here_is_kept_as_arisen_here_unless_the_room_refused_one_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let alone = dir.path().join("alone");
+    let (skiff, session, began) = carried_on(&alone, "WCJQSG");
+    harness_knows_unsent(&skiff);
+    let why = arrival_answered(&skiff)
+        .await
+        .expect_err("skiff knows no tern to start it on");
+    assert!(why.starts_with(NOWHERE), "by its own placement: {why}");
+    comes_back(&skiff, &alone, (&session, began), &why).await;
+    assert_eq!(arose_kept(&skiff), json!("here"), "tern was asked nothing");
+    let both = dir.path().join("both");
+    let (skiff, session, began) = carried_on(&both, "WCJQSG");
+    harness_knows_unsent(&skiff);
+    let nowhere = arrival_answered(&skiff)
+        .await
+        .expect_err("skiff knows no tern to start it on");
+    assert!(
+        nowhere.starts_with(NOWHERE),
+        "the first by placement: {nowhere}"
+    );
+    let why = arrival_asked_of_tern(&skiff, Some(&nothing_started_on_tern())).await;
+    comes_back(&skiff, &both, (&session, began), &why).await;
+    assert_eq!(
+        arose_kept(&skiff),
+        json!("there"),
+        "tern's end refused the second, and the record says there"
+    );
+}
+
+// What that word must leave be, each passing before it was written:
+// a carry that failed at a step the node reads nothing more of
+// keeps no word of where. Its push failed on this machine; and a
+// start a link answered otherwise than that nothing began may run
+// where it went, which the step says already.
+#[tokio::test]
+async fn a_carry_failed_at_its_push_or_at_a_start_that_may_run_keeps_no_word_of_where() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let pushed = dir.path().join("push");
+    let (skiff, session, began) = carried_on(&pushed, "WCJQSG");
+    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("push", "it failed"));
+    let _held = given_and_held(&pushed, Box::pin(failing)).await;
+    assert_eq!(
+        arose_kept(&skiff),
+        Value::Null,
+        "a push says nothing of where"
+    );
+    let asked = dir.path().join("start");
+    let (skiff, session, began) = carried_on(&asked, "WCJQSG");
+    harness_knows_unsent(&skiff);
+    let why = arrival_asked_of_tern(&skiff, Some("tern has no room for it")).await;
+    brings_none_back(&skiff, &asked, (&session, began), &why).await;
+    assert_eq!(
+        arose_kept(&skiff),
+        Value::Null,
+        "nor does a start that may run"
+    );
+}
+
 // An ask under a name an earlier carry's ask went out by, and was
 // never answered, goes where the first went. Whatever it is
 // answered, the first may have been handed on, and a later carry

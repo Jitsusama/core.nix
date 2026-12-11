@@ -5,8 +5,8 @@
 //! is let go.
 
 use super::carry_failed::{
-    QUEST, arrival_answered, carried_on, carry_fails, given_and_held, harness_knows_unsent,
-    said_to, stands_as, tern_stands_ready, told_kept,
+    QUEST, arose_kept, arrival_answered, carried_on, carry_fails, given_and_held,
+    harness_knows_unsent, said_to, stands_as, tern_stands_ready, told_kept,
 };
 use super::*;
 
@@ -102,6 +102,24 @@ async fn a_carrys_start_the_persons_stop_refused_here_began_nowhere() {
         (told_kept(&skiff, began), held_kept(&skiff, began)),
         (1, 1),
         "it is told of once and kept as owed a start here"
+    );
+}
+
+// Our council on the hold of a machine a carry failed at (000295,
+// 11 December 2026): that step was kept as any start that began
+// nowhere is, so a node easing its machine held tern for half an
+// hour and said its carry failed there, of a stop the person made
+// here and a room that was asked nothing. The record now keeps,
+// beside the step, that the failure arose here.
+#[tokio::test]
+async fn a_start_the_persons_stop_refused_is_kept_as_a_failure_arisen_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = eased(dir.path());
+    fails_at_a_start_the_stop_refused(&skiff, (&session, began)).await;
+    assert_eq!(
+        arose_kept(&skiff),
+        json!("here"),
+        "the stop is the person's, on this machine, and tern was asked nothing"
     );
 }
 

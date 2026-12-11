@@ -12,8 +12,8 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
 use super::carried::{carried, handed, heard, said};
 use super::carry_failed::{
-    QUEST, carried_on, carry_fails, given_and_held, harness_knows_unsent, joined, said_to,
-    stands_as, tern_stands_ready, told_kept, word_left,
+    QUEST, arose_kept, carried_on, carry_fails, given_and_held, harness_knows_unsent, joined,
+    said_to, stands_as, tern_stands_ready, told_kept, word_left,
 };
 use super::makers::{BESIDE, Keeps, MAKER, a_room};
 use super::starter_said::ends_link_with;
@@ -375,6 +375,35 @@ async fn a_carry_failed_at_its_answer_brings_its_session_back_once_where_it_went
     assert!(
         a_look_hands_nothing(&skiff, &mut lines).await,
         "and a carry no longer failed at its answer step is asked after no more"
+    );
+}
+
+// Our council on the hold of a machine a carry failed at (000295,
+// 11 December 2026): the line kept on that yes says the step of a
+// start that began nothing, as one this node refused itself does.
+// It is the room's own answer that the arrival began none there,
+// and the record now keeps beside the step that it arose there, so
+// a node easing this machine holds that room as it did while the
+// carry stood failed at its answer.
+#[tokio::test]
+async fn a_carry_brought_back_on_the_yes_of_where_it_went_is_kept_as_arisen_there() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, began) = failed_at_its_answer(dir.path(), "tern").await;
+    assert_eq!(
+        arose_kept(&skiff),
+        Value::Null,
+        "an answer says nothing of where"
+    );
+    let (mut lines, mut writing) = carried(&skiff, &terns_end()).await;
+    skiff.settle_carries();
+    let asked = heard(&mut lines).await;
+    let yes = json!({"ask": asked["ask"], "reply": {"Ok": "Noted"}});
+    said(&mut writing, &yes).await;
+    comes_back_unbegun(&skiff, dir.path(), began).await;
+    assert_eq!(
+        arose_kept(&skiff),
+        json!("there"),
+        "tern's node said none began there, and the record says where"
     );
 }
 
