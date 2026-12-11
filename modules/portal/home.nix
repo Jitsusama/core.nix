@@ -48,11 +48,13 @@ in
   # Its row among the launcher's programs, where a desktop holds them. It
   # asks for a terminal, which the launcher gives it, and wears the mark
   # the title of a terminal it runs in does (quickshell's ProgramGlyphs.js).
+  # It waits for a node that isn't answering yet, or holds no session, as
+  # one is in the first minutes of a boot (src/coming.rs).
   xdg.desktopEntries = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     portal = {
       name = "Portal";
       comment = "The cell of the mycelium that needs you";
-      exec = "${lib.getExe portal} --hold";
+      exec = "${lib.getExe portal} --hold --wait";
       terminal = true;
       categories = [ "Utility" ];
     };
