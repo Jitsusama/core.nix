@@ -8167,6 +8167,7 @@ mod tests {
         // Before anything is heard: the shell may ask as it opens.
         assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("GATE01"));
         assert_eq!(shown_under(&state, "GATE01").as_deref(), Some("GATE01"));
+        assert_eq!(runs_on(&state).as_deref(), Some("4242 GATE01\n"));
         opened.until("ready");
         let lost = Told::Terminal(Event::FocusLost, Instant::now());
         opened.window.hear(lost).expect("it hears");
@@ -8206,6 +8207,10 @@ mod tests {
         opened.until("ready");
         assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("GATE01"));
         assert_eq!(shown_under(&state, "GATE01"), None, "a cell he didn't name");
+        // The cell the window comes to be on while the focus is away
+        // is the one it runs on, and none he is said to look at.
+        let lost = Told::Terminal(Event::FocusLost, Instant::now());
+        opened.window.hear(lost).expect("it hears");
         // Typed once he could have read the list.
         typed_at(
             &mut opened,
@@ -8217,13 +8222,13 @@ mod tests {
             opened.window.cell.address, "MIRROR",
             "the finder opened none"
         );
+        assert_eq!(runs_on(&state).as_deref(), Some("4242 MIRROR\n"));
+        assert_eq!(shown_under(&state, "kitty-4242"), None, "said unlooked at");
+        let gained = Told::Terminal(Event::FocusGained, Instant::now());
+        opened.window.hear(gained).expect("it hears");
         assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("MIRROR"));
         assert_eq!(shown_under(&state, "MIRROR"), None, "nor is this one named");
-        // The cell the window came to be on is the one it runs on,
-        // with the focus gone too, and nothing is said once it ends.
-        let lost = Told::Terminal(Event::FocusLost, Instant::now());
-        opened.window.hear(lost).expect("it hears");
-        assert_eq!(runs_on(&state).as_deref(), Some("4242 MIRROR\n"));
+        // Nothing is said once it ends.
         drop(opened);
         assert_eq!(runs_on(&state), None, "a window gone is said to run");
     }
