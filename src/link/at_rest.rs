@@ -327,13 +327,15 @@ impl AtRest {
     /// Whether a way may yet bring `machine`'s link: no way to it
     /// stands aside ([`StoodAside::stands`]), or more ways that
     /// reach it are kept ([`Self::kept`]) than stand aside. What
-    /// names a machine dialled out of its rest waits for its link
-    /// only while this holds: a way that stands aside is dialled by
-    /// nothing but a take, so once each way to the machine does, no
-    /// dial of the rest is on its way, and what waited on waited the
-    /// whole of its patience for nothing (council 000138: F1, F7,
-    /// F11, F15). Each way is asked with the record let go, as
-    /// [`Self::forget`] asks them.
+    /// is asked over the link of a machine dialled out of its rest
+    /// ([`crate::link::starts::Asks`]) waits for that link only
+    /// while this holds, where the node's own wait as a start, a
+    /// run or a carry names the machine reads none of it: a way
+    /// that stands aside is dialled by nothing but a take, so once
+    /// each way to the machine does, no dial of the rest is on its
+    /// way, and what waited on waited the whole of its patience for
+    /// nothing (council 000138: F1, F7, F11, F15). Each way is asked
+    /// with the record let go, as [`Self::forget`] asks them.
     #[must_use]
     pub fn may_bring(&self, machine: &str) -> bool {
         let Some(aside) = self.0.aside.stand(machine) else {
@@ -357,8 +359,9 @@ impl AtRest {
     /// another, holds nothing of this one standing: one that never
     /// linked in this run of the node is such a way until its first
     /// hello. `machine` is run with the record let go, so it may be
-    /// any dial's, but it is run at each forgetting, so it must be
-    /// cheap.
+    /// any dial's, but it is run at each forgetting and at each
+    /// look of an ask that waits for a link dialled out of a rest
+    /// ([`Self::may_bring`]), so it must be cheap.
     #[must_use]
     pub fn kept(&self, machine: impl Fn() -> Option<String> + Send + Sync + 'static) -> Counted {
         let mut of = self.of();

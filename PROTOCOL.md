@@ -11884,12 +11884,15 @@ own link is kept names it in `stands`, it has rested an hour, or fewer
 than three rooms stand linked as ground, the one that rested longest
 first. For a minute after it is dialled so, each start, run, carry or
 ask that names it waits for its link as the first did, and the log's
-one line is not said again. Each waits only while a way may yet
-bring the link: where every way kept to the machine stands aside,
-its way in having said the machine is stopped, nothing dials one
-but a take, so the wait ends and what was asked is answered as of
-any machine no link reaches. No rest is asked of it in that minute
-either, and its row counts toward one only from the minute's end:
+one line is not said again. What is asked of it over its link
+waits only while a way may yet bring the link: where every way kept
+to the machine stands aside, its way in having said the machine is
+stopped, nothing dials one but a take, so that wait ends and what
+was asked is answered as of any machine no link reaches. The wait
+as a start, a run or a carry names it reads nothing of which ways
+stand aside, and ends as it did. No rest is asked of it in that
+minute either, and its row counts toward one only from the minute's
+end:
 its link comes up before its next word is read, and until then its
 row says what it said before the rest, which a look between the two
 took for a row that rests. The minute runs from the dial being asked
