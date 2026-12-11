@@ -3,6 +3,7 @@
 //! wrote for it.
 
 use crate::garbage::script;
+use crate::waiting::SetOnLeaving;
 use disk_guard::store_holders::{Declaration, Declared, Held, Holder, OTHER};
 use disk_guard::store_kept::{FILE, Kept, LISTED, STOOD_DOWN, Said, keep, load, read};
 use std::fs;
@@ -279,21 +280,29 @@ fn a_read_stood_down_asks_nothing_more_and_says_it_was_stood_down() {
     let began = dir.path().join("roots-began");
     let bound = Duration::from_secs(30);
     let over = AtomicBool::new(false);
+    // Timed from the ask: how long the stand-in takes to reach its
+    // roots is the machine's, and no part of how soon a read stands
+    // down.
+    let asked = std::sync::Mutex::new(None);
     let ended = std::thread::scope(|scope| {
         scope.spawn(|| {
+            // Asked to stand down however this leaves, so a wait taken
+            // as hung doesn't leave the read to its stand-in's ten
+            // minutes.
+            let _stop = SetOnLeaving(&stop);
             // Until the roots are being listed, or the read ended with
             // none listed, which the asserts below then say.
             crate::waiting::until("the roots to be being listed", || {
                 began.exists() || over.load(Ordering::Relaxed)
             });
-            stop.store(true, Ordering::Relaxed);
+            *asked.lock().unwrap() = Some(test_pace::Timed::start());
         });
-        let read = test_pace::Timed::start();
-        let ended = stopped_by(&nix, &stop);
-        over.store(true, Ordering::Relaxed);
-        assert!(read.within(bound), "it read on: {}", read.said(bound));
-        ended
+        let _over = SetOnLeaving(&over);
+        stopped_by(&nix, &stop)
     });
+    if let Some(asked) = asked.lock().unwrap().as_ref() {
+        assert!(asked.within(bound), "it read on: {}", asked.said(bound));
+    }
     assert!(began.exists(), "the roots were being listed");
     assert_eq!(ended.unwrap_err(), STOOD_DOWN);
 }
