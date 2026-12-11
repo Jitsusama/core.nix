@@ -57,7 +57,11 @@
 //! minute more, and the finding says what to read by hand. But
 //! one a cell was told of that a presence then shut out is asked
 //! once more after each such presence goes, where a cell is yet
-//! to be told, and nothing but the presence paces that. The ask
+//! to be told, and nothing but the presence paces that; and where
+//! that ask couldn't be put it is asked again over another link
+//! to its machine alone, never over the same again nor by
+//! dialling a machine at rest, so nothing but a link's coming
+//! paces that. The ask
 //! waits as long as a link gives any answer and no longer. One ask
 //! names the sessions of one machine, [`Stands::MOST`] at the most,
 //! as a node answers. A lane is held back only while its ask is
@@ -68,7 +72,8 @@
 //! yet to be told it waits for a link to its machine for as long
 //! as it is due, and so long too under a name its machine would
 //! refuse the whole ask for, since what was known of it is from
-//! before the presence.
+//! before the presence; the log says once that it waits, and
+//! once more where its ask couldn't be put.
 //!
 //! What a look can't do: a session its machine says runs is hushed
 //! for as long as this node lives, so one that dies there later
@@ -118,6 +123,9 @@ impl There {
 enum Asked {
     /// Put to its machine's link, and not yet answered.
     Out,
+    /// Put once more, of a lane left to be asked so, and not yet
+    /// answered.
+    Again,
     /// Answered that its session may run yet, or with no word that
     /// it ended of a lane told on that word alone
     /// ([`Lost::shut_out`]), which a look has said in the log: it
@@ -131,7 +139,27 @@ enum Asked {
     /// then shut it out, and what was kept of its ask, no word
     /// that it ended, was let go. It is told on nothing until
     /// that ask is answered.
-    Anew,
+    Anew(Anew),
+}
+
+/// How a lane left to be asked once more waits for that ask.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Anew {
+    /// For the first look at which its machine can be asked, and
+    /// no look has said in the log that it waits.
+    First,
+    /// For the same, and a look said that it waits.
+    Waits,
+    /// For a link other than the one numbered so, or for any where
+    /// none is, which the log said: an ask of it couldn't be put,
+    /// and one more over the same link, or by dialling a machine
+    /// at rest again, would be a retry nothing paces. The number
+    /// is of the link that reached its machine as what came back
+    /// was read, the one a dial made among them, and not what the
+    /// link itself says the ask went over: one that took over in
+    /// the instant between is taken for the one that carried
+    /// none, and the lane waits for the next.
+    Unput(Option<u64>),
 }
 
 /// An ask that came back with a reason, which no look has said in
@@ -142,8 +170,11 @@ struct Silent {
     machine: String,
     /// Why it said nothing.
     why: String,
-    /// The lanes the ask named, by stretch.
+    /// The lanes the ask named, by stretch, but those that wait.
     lanes: Vec<Stretch>,
+    /// The lanes it named that were asked once more, where it
+    /// couldn't be put: each waits for another link.
+    wait: Vec<Stretch>,
 }
 
 /// How each lane's ask stands, and the asks a look has yet to say
@@ -162,10 +193,10 @@ struct Kept {
 /// that its session may run.
 fn let_go(stood: Option<&Asked>) -> bool {
     match stood {
-        None | Some(Asked::Anew) => true,
+        None | Some(Asked::Anew(_)) => true,
         Some(Asked::Told(there)) => !there.confirmed(),
         Some(Asked::In(stands)) => read_as(stands).is_ok_and(|there| !there.confirmed()),
-        Some(Asked::Out | Asked::Hushed) => false,
+        Some(Asked::Out | Asked::Again | Asked::Hushed) => false,
     }
 }
 
@@ -190,6 +221,9 @@ impl Confirming {
     /// the look before, taken as one: an answer that lands while
     /// the look runs is read whole by the next, so no lane is told
     /// of an ask before the log says why it came back with nothing.
+    /// That holds for a lane whose ask is out as the look begins,
+    /// which the look leaves as it is: what the look keeps of any
+    /// other it writes over what it read as it began.
     fn at_look(&self, due: &[Lost]) -> (HashMap<Stretch, Asked>, Vec<Silent>) {
         let due: BTreeSet<Stretch> = due.iter().map(Lost::stretch).collect();
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
@@ -201,12 +235,16 @@ impl Confirming {
     /// `asked` stand, each a session's id and its lane's stretch,
     /// and keeps why it said nothing of any for the next look to
     /// say in the log ([`said_nothing`]). A lane let go meanwhile
-    /// is left let go.
+    /// is left let go. `over` is the number of the link that
+    /// reaches `machine` as this is read, none where none does:
+    /// a lane asked once more whose ask couldn't be put waits for
+    /// another than it.
     fn answered(
         &self,
         machine: &str,
         asked: &[(String, Stretch)],
         answered: Result<Reply, Unsent>,
+        over: Option<u64>,
     ) {
         let (stands, why) = match answered {
             Ok(Ok(Response::Stands(stands))) => (Ok(stands), None),
@@ -223,23 +261,34 @@ impl Confirming {
             Err(Unsent { why, sent: false }) => (Err(There::Unasked), Some(why)),
         };
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(why) = why {
-            kept.silent.push(Silent {
-                machine: machine.to_owned(),
-                why,
-                lanes: asked.iter().map(|(_, lane)| lane.clone()).collect(),
-            });
-        }
+        let (mut lanes, mut wait) = (Vec::new(), Vec::new());
         for (session, stretch) in asked {
             let Some(lane) = kept.lanes.get_mut(stretch) else {
+                lanes.push(stretch.clone());
                 continue;
             };
+            // Asked once more and the ask couldn't be put: no word
+            // came of it since the presence, so it waits on.
+            if let (Asked::Again, Err(There::Unasked)) = (&*lane, &stands) {
+                *lane = Asked::Anew(Anew::Unput(over));
+                wait.push(stretch.clone());
+                continue;
+            }
+            lanes.push(stretch.clone());
             *lane = match &stands {
                 Ok(stands) => stands
                     .get(session)
                     .map_or(Asked::Told(There::Unanswered), |one| Asked::In(one.clone())),
                 Err(there) => Asked::Told(there.clone()),
             };
+        }
+        if let Some(why) = why {
+            kept.silent.push(Silent {
+                machine: machine.to_owned(),
+                why,
+                lanes,
+                wait,
+            });
         }
     }
 }
@@ -295,23 +344,32 @@ fn told_of(asked: usize, shut: usize) -> String {
 /// lane afresh: a presence come or gone between made the line say
 /// other than what that look then did.
 fn said_nothing(silent: Vec<Silent>, due: &[Lost]) {
-    let shut_out: HashMap<Stretch, bool> = due
-        .iter()
-        .map(|lane| (lane.stretch(), lane.shut_out))
-        .collect();
+    let lost: HashMap<Stretch, &Lost> = due.iter().map(|lane| (lane.stretch(), lane)).collect();
     for Silent {
         machine,
         why,
         lanes,
+        wait,
     } in silent
     {
+        let why = crate::forage::one_line(&why);
+        for lane in wait.iter().filter_map(|lane| lost.get(lane)) {
+            said_waits(
+                lane,
+                ", over a link that comes after its ask couldn't be put",
+                &why,
+            );
+        }
+        if lanes.is_empty() {
+            continue;
+        }
         let left: Vec<bool> = lanes
             .iter()
-            .filter_map(|lane| shut_out.get(lane).copied())
+            .filter_map(|lane| lost.get(lane).map(|lane| lane.shut_out))
             .collect();
         let shut = left.iter().filter(|out| **out).count();
         said!(
-            "{}'s node said nothing of how the sessions of {} lanes stand there, {}: {}",
+            "{}'s node said nothing of how the sessions of {} lanes stand there, {}: {why}",
             machine.escape_debug(),
             if left.is_empty() {
                 lanes.len()
@@ -319,9 +377,30 @@ fn said_nothing(silent: Vec<Silent>, due: &[Lost]) {
                 left.len()
             },
             told_of(left.len(), shut),
-            crate::forage::one_line(&why)
         );
     }
+}
+
+/// Why a lane left to be asked once more is never asked, where its
+/// session's id is longer than an ask may name
+/// ([`Stands::named_within`]).
+const NAMED_TOO_LONG: &str = "an ask names no id as long as its session's, so none is put";
+
+/// Says in the log that `lane`, left to be asked once more, waits
+/// for that ask, `over` what where that is not any way its machine
+/// can be asked, in words that follow "until it is", and `why`:
+/// no cell is told of it on what was known before the presence
+/// that shut it out, so the line is all that says where its
+/// finding is.
+fn said_waits(lane: &Lost, over: &str, why: &str) {
+    let session = lane.session.as_ref().map_or("", |(id, _)| id.as_str());
+    said!(
+        "{}'s node is yet to be asked once more how the session {} stands there, so its \
+         lane, held {}, is told to nobody more until it is{over}: {why}",
+        lane.machine.escape_debug(),
+        session.escape_debug(),
+        lane.held.escape_debug()
+    );
 }
 
 /// Asks `machine`'s node, through `asks`, how the sessions of
@@ -337,7 +416,9 @@ async fn ask(
 ) {
     let sessions: BTreeSet<String> = lanes.iter().map(|(session, _)| session.clone()).collect();
     let answered = asks.stands(&machine, sessions.into_iter().collect()).await;
-    telling.there.answered(&machine, &lanes, answered);
+    let reached = asks.reached_by();
+    let over = (reached.iter()).find_map(|(one, link)| (*one == machine).then_some(*link));
+    telling.there.answered(&machine, &lanes, answered, over);
 }
 
 impl<S: Store> Shared<S> {
@@ -349,6 +430,33 @@ impl<S: Store> Shared<S> {
         let reached = || self.asks.reached().iter().any(|one| one == machine);
         tokio::runtime::Handle::try_current().is_ok()
             && (reached() || self.asks.at_rest().rests(machine))
+    }
+
+    /// Whether the node of `machine` can be asked once more of a
+    /// lane whose ask couldn't be put: a link reaches it that is
+    /// not the one numbered `not`, any where that is none. It is
+    /// asked over another link alone, never the same again and
+    /// never by dialling a machine at rest, so nothing but a
+    /// link's coming paces it.
+    fn reached_past(&self, machine: &str, not: Option<u64>) -> bool {
+        let reached = self.asks.reached_by();
+        tokio::runtime::Handle::try_current().is_ok()
+            && (reached.iter()).any(|(one, link)| one == machine && Some(*link) != not)
+    }
+
+    /// Why a lane of `machine`, left to be asked once more of its
+    /// `session`, can't be asked now, in words, or none where it
+    /// can: over a link, or by dialling the machine at rest. The
+    /// name is read first, since a link may come and a name too
+    /// long stays so.
+    fn unasked_anew(&self, machine: &str, session: &str) -> Option<String> {
+        if !Stands::named_within(&[session.to_owned()]) {
+            return Some(NAMED_TOO_LONG.to_owned());
+        }
+        if tokio::runtime::Handle::try_current().is_err() {
+            return Some("this look runs where no ask can be made".to_owned());
+        }
+        (!self.asks_reach(machine)).then(|| format!("no link reaches {}", machine.escape_debug()))
     }
 
     /// Of `lanes`, those held elsewhere that are due at this look,
@@ -374,7 +482,9 @@ impl<S: Store> Shared<S> {
     /// stood ([`super::lost::Telling::told_a_cell`]): that one is
     /// left out, asked nothing, and what is kept of its ask let
     /// go, so that it is asked once more after the presence goes
-    /// where a cell is yet to be told, and told on that answer.
+    /// where a cell is yet to be told, and told on that answer;
+    /// until then it waits, as the log says once
+    /// ([`Self::asks_anew`]).
     pub(in crate::node) fn lanes_asked_there(
         &self,
         lanes: Vec<Lost>,
@@ -402,27 +512,30 @@ impl<S: Store> Shared<S> {
                 && self.lost.told_a_cell(&lane.machine, &session)
                 && let_go(stood.as_ref())
             {
-                asking.keep(stretch, Asked::Anew);
+                // How it waited is kept through a presence that
+                // comes again: the link paces its ask, no presence.
+                if !matches!(stood, Some(Asked::Anew(_))) {
+                    asking.keep(stretch, Asked::Anew(Anew::First));
+                }
                 continue;
             }
             let there = match stood {
-                None | Some(Asked::Anew) => {
+                Some(Asked::Anew(waits)) => {
+                    if untold(&lane) && self.asks_anew(&lane, &session, waits) {
+                        let of_machine = asked.entry(lane.machine.clone()).or_default();
+                        of_machine.push((session, stretch));
+                    }
+                    continue;
+                }
+                None => {
                     // Each read once, so no arm below sees a link
                     // another saw differently.
-                    let due = untold(&lane);
-                    let asks = due && self.asks_reach(&lane.machine);
+                    let asks = untold(&lane) && self.asks_reach(&lane.machine);
                     let named = Stands::named_within(std::slice::from_ref(&session));
                     if asks && named {
                         asking.keep(stretch.clone(), Asked::Out);
                         let of_machine = asked.entry(lane.machine.clone()).or_default();
                         of_machine.push((session, stretch));
-                        continue;
-                    }
-                    // It waits for the ask it is owed: no word from
-                    // before the presence tells a cell of it, and
-                    // none can be had of a name its machine would
-                    // refuse the whole ask for.
-                    if due && stood.is_some() {
                         continue;
                     }
                     if !asks {
@@ -434,7 +547,7 @@ impl<S: Store> Shared<S> {
                     // Its machine would refuse the whole ask for it.
                     There::Unasked
                 }
-                Some(Asked::Out | Asked::Hushed) => continue,
+                Some(Asked::Out | Asked::Again | Asked::Hushed) => continue,
                 Some(Asked::Told(there)) => there,
                 Some(Asked::In(stands)) => match read_as(&stands) {
                     Ok(there) => there,
@@ -467,8 +580,41 @@ impl<S: Store> Shared<S> {
             lane.there = Some(there);
             told.push(lane);
         }
+        self.put_stands(asked);
+        told
+    }
+
+    /// Whether `lane`, left to be asked once more of its `session`
+    /// and waiting as `waits`, a cell yet to be told of it, is
+    /// asked at this look, which is then kept of it. Where it
+    /// can't be, the first such look says in the log that it
+    /// waits, and why: no word from before the presence tells a
+    /// cell of it, and none can be had of a name its machine
+    /// would refuse the whole ask for. Of one whose ask couldn't
+    /// be put the look that read that said so already
+    /// ([`said_nothing`]).
+    fn asks_anew(&self, lane: &Lost, session: &str, waits: Anew) -> bool {
+        let why = match waits {
+            Anew::Unput(not) if self.reached_past(&lane.machine, not) => None,
+            Anew::Unput(_) => return false,
+            Anew::First | Anew::Waits => self.unasked_anew(&lane.machine, session),
+        };
+        let Some(why) = why else {
+            self.lost.there.keep(lane.stretch(), Asked::Again);
+            return true;
+        };
+        if waits == Anew::First {
+            said_waits(lane, "", &why);
+            (self.lost.there).keep(lane.stretch(), Asked::Anew(Anew::Waits));
+        }
+        false
+    }
+
+    /// Puts each machine's ask of `asked`, its lanes by machine,
+    /// apart from the look, [`Stands::MOST`] lanes an ask.
+    fn put_stands(&self, asked: BTreeMap<String, Vec<(String, Stretch)>>) {
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            return told;
+            return;
         };
         for (machine, lanes) in asked {
             for lanes in lanes.chunks(Stands::MOST) {
@@ -477,6 +623,5 @@ impl<S: Store> Shared<S> {
                 drop(runtime.spawn(put));
             }
         }
-        told
     }
 }

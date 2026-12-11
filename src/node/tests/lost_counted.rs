@@ -369,3 +369,40 @@ async fn the_log_counts_a_told_lane_shut_out_again_while_asked_once_more_as_shut
     let told = told_lost(&store);
     assert_eq!(told.len(), 2, "the second cell is told once: {told:?}");
 }
+
+// Our council on the count at the look (000287, 11 December 2026):
+// no case read N where only some of the lanes an ask named are
+// lost lanes yet at the look. One of two is let go while the ask
+// is out: the line counts the one left, which is told as before.
+#[tokio::test]
+async fn the_log_counts_only_the_lanes_lost_yet_at_the_look_of_those_an_ask_named() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    for (held, id, lane) in [("y1", "0y01", "LANE01"), ("y2", "0y02", "LANE02")] {
+        booked(dir.path(), "tern", held, &json!({}));
+        gone_from_tern(&store, (id, lane), held);
+    }
+    names_skiff(&store, ("0y02", "LANE02"));
+
+    let (skiff, (mut lines, mut writing)) = skiff_linked(dir.path(), &store, &terns_end()).await;
+    let asked = heard(&mut lines).await;
+    assert_eq!(
+        asked["asked"],
+        json!({"Stands": {"sessions": ["0y01", "0y02"]}}),
+        "one ask names both"
+    );
+    store.remove_presence("0y02", "skiff").expect("let go");
+    said(&mut writing, &busy(&asked, "tern")).await;
+    looks_until(&skiff, 1, || !told_lost(&store).is_empty()).await;
+    assert_eq!(
+        said_nothing(),
+        [
+            "tern's node said nothing of how the sessions of 1 lanes stand there, so each is \
+             told as before it was asked, saying so: tern is busy"
+        ],
+        "the log counts the one lane left"
+    );
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "which is told: {told:?}");
+}
