@@ -813,7 +813,11 @@ named() {
 # The file is then told once more with `?` for a name: its tests
 # are read, and not as surely, so a name only one side holds
 # there is told as well, since a test cut whole or given another
-# name can't be told there from one a misreading lost. Until the
+# name can't be told there from one a misreading lost. A name a
+# side holds more than once there is told too: its pieces are
+# held as one text, and a string's copy of a test, read there as
+# a test, would stand in that text for one of them cut or wrapped
+# into the string. Until the
 # change after the one of 11 December 2026 that ended a run in
 # which cargo ran no test, a test with no such closing line ran on
 # to the next closing line as far in, through each test between,
@@ -832,6 +836,7 @@ stood_by() {
   }
   function ends(s) {
     held[s, named[s]] = held[s, named[s]] text[s]
+    pieces[s, named[s]]++
     if (!((s, named[s]) in seen)) {
       seen[s, named[s]] = 1
       order[s, ++count[s]] = named[s]
@@ -923,7 +928,10 @@ stood_by() {
     for (at = 1; at <= count["h"]; at++) {
       name = order["h", at]
       if (("b", name) in seen) {
-        if (held["b", name] != held["h", name]) print file "\t" name
+        if (held["b", name] != held["h", name] ||
+          (astray && (pieces["b", name] > 1 || pieces["h", name] > 1))) {
+          print file "\t" name
+        }
       } else if (astray) {
         print file "\t" name
       }
@@ -939,6 +947,7 @@ stood_by() {
     split("", count)
     split("", held)
     split("", seen)
+    split("", pieces)
     split("", order)
     split("", armed)
     split("", body)
@@ -1116,8 +1125,8 @@ stood_apart() {
       "an attribute left open over one: such a test is read to where the next" \
       "begins and keeps every line under it in its file, so it reads as changed" \
       "for a change anywhere below it; and a test there that only one side holds," \
-      "or that a \`test\` commit changed though a later commit may have laid it" \
-      "back, counts as changed."
+      "or whose name a side holds more than once, or that a \`test\` commit changed" \
+      "though a later commit may have laid it back, counts as changed."
   done <<< "${stood_marked}"
   while read -r name; do
     [[ -n ${name} ]] || continue
