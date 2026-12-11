@@ -290,9 +290,10 @@ ShellRoot {
             [Sessions.toTell(root.queued()), Sessions.lastBoot.map(one => one.untold)],
             ["", [false]]);
         // A list handed over, which nobody pressed, joins the walk: the
-        // one the walk holds queued and one it doesn't.
+        // one the walk holds queued, the one it began and one it doesn't.
         const home = Quickshell.env("HOME");
         Sessions.reopenAll([{ id: "s-held", cwd: home, way: "carried" },
+            { id: "s-sat", cwd: home, way: "carried" },
             { id: "s-handed", cwd: home, way: "carried" }],
             (one, cwd) => Expect.fail(`${one.id}'s ${cwd} gone`), undefined, "");
         stage = "handed";

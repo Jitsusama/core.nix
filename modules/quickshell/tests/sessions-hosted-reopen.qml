@@ -1307,6 +1307,14 @@ ShellRoot {
                 null);
         },
         holds(spawned) {
+            // Asked to wait a second time, and one told already asked to
+            // wait: neither is queued, since none is told twice and an
+            // entry that can't come due would wait for ever.
+            Sessions.carryOnLater({ id: "s-pressed" }, null);
+            Sessions.carryingOn.told.push({ id: "s-told", at: Date.now() / 1000 });
+            Sessions.carryOnLater({ id: "s-told" }, null);
+            Sessions.carryingOn.told = Sessions.carryingOn.told.filter(
+                told => told.id !== "s-told");
             const waits = Sessions.carryingOn.pending.map(one => one.id);
             // It never runs in this case, so it's taken off before the next.
             Sessions.carryingOn.pending = [];
@@ -1365,6 +1373,65 @@ ShellRoot {
             Expect.expect("one the node says stands is begun by nobody, its window joining it",
                 root.nodeAsks.length === 3 && root.nodeAsks[2] === "mycelium --realm harbour holds"
                 && spawned.length === 1 && spawned[0].endsWith(joins(root.classed, "h-3")),
+                `${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
+            return true;
+        }
+    }, {
+        // The same at his press, as when he presses while the node begins
+        // what it kept: the start refused, its hold listed after, it is
+        // joined and waits to be told to carry on, as one a hold resumed
+        // at the first listing does. A council found it told nothing.
+        asks() {
+            root.startSaid = nodeRefuses("s-raced is being reopened on skiff already");
+            root.listings = ["", holdOf("h-9", "s-raced")];
+            Sessions.carryingOn.told.push({ id: "s-raced", at: Date.now() / 1000 });
+            root.classed = Sessions.reopened({ id: "s-raced" }, "/tmp", Sessions.carryOn,
+                null);
+        },
+        holds(spawned) {
+            const waits = Sessions.carryingOn.pending.map(one => one.id);
+            Sessions.carryingOn.pending = [];
+            Expect.expect("one the node says stands, at his press, is joined and waits to be "
+                + "told to carry on once it runs",
+                spawned.length === 1 && spawned[0].endsWith(joins(root.classed, "h-9"))
+                && waits.join() === "s-raced"
+                && !Sessions.carryingOn.told.some(told => told.id === "s-raced"),
+                `${waits.join()} ${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
+            return true;
+        }
+    }, {
+        // The node refused in words and a hold of it is listed after, at
+        // his press: begun by another, it waits to be told all the same.
+        asks() {
+            root.startSaid = nodeRefuses("no machine can take it");
+            root.listings = ["", holdOf("h-10", "s-anothers")];
+            root.classed = Sessions.reopened({ id: "s-anothers" }, "/tmp", Sessions.carryOn,
+                null);
+        },
+        holds(spawned) {
+            const waits = Sessions.carryingOn.pending.map(one => one.id);
+            Sessions.carryingOn.pending = [];
+            Expect.expect("one the node refused in words, held by another's start since, at "
+                + "his press is joined and waits to be told to carry on",
+                spawned.length === 1 && spawned[0].endsWith(joins(root.classed, "h-10"))
+                && waits.join() === "s-anothers",
+                `${waits.join()} ${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
+            return true;
+        }
+    }, {
+        // One offered by its hold alone, as the daemon makes an entry of
+        // one the node holds in no window, whose hold is listed no more:
+        // its entry names no fence, so no start is asked and none begun.
+        asks() {
+            root.listings = [holdOf("h-other", "s-other")];
+            root.classed = Sessions.reopened({ id: "s-unfenced", held: "h-gone" }, "/tmp",
+                Sessions.carryOn, null);
+        },
+        holds(spawned) {
+            Expect.expect("one offered by a hold that is listed no more is begun by nobody, "
+                + "no start asked of the node and no holder of its own",
+                root.nodeAsks.join("; ") === "mycelium --realm harbour holds"
+                && spawned.length === 0 && Sessions.carryingOn.pending.length === 0,
                 `${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
             return true;
         }

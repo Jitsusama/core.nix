@@ -644,8 +644,19 @@ Singleton {
             const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
             if (root.holdResumes(holding)) {
                 console.info(`sessions: ${one.id} not begun, since ${root.holdSaid(holding)} `
-                    + `here resumes it already${root.untold(one.id, opens, true)}`);
+                    + `here resumes it already${root.untold(one, opens)}`);
                 root.joinsHeld(one.id, holding, opens);
+                return;
+            }
+            // One offered by its hold alone (the daemon's unjoined.rs)
+            // names no fence, which only the restore list knew: with its
+            // hold gone it is begun by nobody here, since a pi begun from
+            // it would come back unfenced, and the node asks its own again.
+            if (typeof one.held === "string") {
+                console.info(`sessions: ${one.id} not begun, since the hold it was offered by `
+                    + "is listed no more, and its entry names no fence to begin it in");
+                if (opens.window)
+                    root.noWindowComes(one.id);
                 return;
             }
             const { env, words } = resumeWords(one);
@@ -683,17 +694,19 @@ Singleton {
     // Joel or a peer speaks to it: it counts as untold, so the carry-ons
     // behind it aren't held back for it, and the journal's line says so
     // with what this gives. But his press tells every one it reaches,
-    // whoever began it (KP0L6A, 2026-12-11): one a hold here resumes
-    // already (`held`) that Reopen Them All would have told to carry on is
-    // told so through its inbox once it runs here, at its turn on the
-    // uplink, as one the walk queued behind a busy uplink always was.
-    function untold(id, opens, held) {
+    // whoever began it (KP0L6A, 2026-12-11): one that Reopen Them All
+    // would have told to carry on is told so through its inbox once it
+    // runs here, at its turn on the uplink, as one the walk queued behind
+    // a busy uplink always was. That holds whichever way the shell came
+    // to find it begun: a hold here resuming it already, the node saying
+    // another start of it lands, or a hold found after the node refused.
+    function untold(one, opens) {
         if (typeof opens.told !== "string" || opens.told === "")
             return "";
-        carryingOn.told = carryingOn.told.filter(told => told.id !== id);
-        if (held !== true || opens.told !== root.carryOn)
+        carryingOn.told = carryingOn.told.filter(told => told.id !== one.id);
+        if (opens.told !== root.carryOn)
             return ", and is told nothing";
-        root.carryOnLater({ id }, null);
+        root.carryOnLater(one, null);
         return ", and is told to carry on once it runs here";
     }
     // What follows the node's answer to a start (SessionStarts.begunSaid).
@@ -709,7 +722,7 @@ Singleton {
         }
         if (said.stands !== undefined) {
             console.info(`sessions: ${one.id} not begun, as its node says: `
-                + `${Viewers.wordsSaid(said.stands, folderShown)}${root.untold(one.id, opens)}`);
+                + `${Viewers.wordsSaid(said.stands, folderShown)}${root.untold(one, opens)}`);
             opens.stood = !said.racing;
             root.listedAgain(one, opens, said.racing ? relistTries : 0);
             return;
@@ -724,7 +737,8 @@ Singleton {
     // none, is a pi begun, and a second would share its log. That pi was
     // told what this ask carried, so it stays counted as told; where the
     // node refused in words it began none, so a hold found was begun by
-    // another and told nothing (untold). Where the start's ask was ended
+    // another and told nothing, which his press mends (untold). Where the
+    // start's ask was ended
     // unanswered (`said.late`) the node may begin it yet, as one that
     // waits up to a minute for room does (WT3NC4, 2026-12-10 [a019d27a]),
     // so the holds are listed again at the walk's pace for as long as
@@ -745,7 +759,7 @@ Singleton {
             root.lateStarts = root.lateStarts.filter(late => late !== opens);
             if (root.holdResumes(holding)) {
                 const told = said.late === true || said.unread === true ? ""
-                    : root.untold(one.id, opens);
+                    : root.untold(one, opens);
                 console.info(`sessions: ${one.id} not begun by a holder of its own, though `
                     + `its node's answer wasn't a start (${Viewers.wordsSaid(said.failed,
                         folderShown)}), since ${root.holdSaid(holding)} here resumes it `
@@ -902,6 +916,8 @@ Singleton {
         if (!waiting || waiting.opened !== null || waiting.id !== id)
             return;
         reopening.begun = reopening.begun.filter(known => known !== id);
+        if (Array.isArray(reopening.untold))
+            reopening.untold = reopening.untold.filter(known => known !== id);
         root.landingLeft(reopening);
         reopening.waiting = null;
         reopenPatience.stop();
@@ -3054,8 +3070,13 @@ Singleton {
         carryingOn.told.push({ id: one.id, at: now });
         return true;
     }
+    // One waiting already, or told within the hour, isn't queued again:
+    // none is told twice (Reopening.carryOnsDue), so a second entry of it
+    // would never come due and would hold back every one behind it.
     function carryOnLater(one, kept) {
-        carryingOn.pending.push(pendingOf(one, kept));
+        const same = known => known.id === one.id;
+        if (!carryingOn.pending.some(same) && !carryingOn.told.some(same))
+            carryingOn.pending.push(pendingOf(one, kept));
         carryOnSoon();
     }
     function runsHere(id) {

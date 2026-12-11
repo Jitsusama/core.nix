@@ -556,18 +556,7 @@ impl Inputs {
     /// last boot's though the file names it no more.
     pub(crate) fn reopens(&self) -> Vec<Value> {
         let arranged = self.arrangement.arranged(self.restoring());
-        let sessions: Vec<Session> = self
-            .sessions
-            .records()
-            .map(|(_, one)| Session(one))
-            .collect();
-        let paired = windows::records(&sessions, &self.windows, &HashSet::<&str>::new());
-        let shown: HashSet<&str> = paired
-            .iter()
-            .filter_map(|one| one["address"].as_str())
-            .collect();
-        let awaited = self.arrangement.awaited(self.restoring());
-        let held = unjoined::held_unshown(sessions.iter().copied(), &awaited, &shown);
+        let held = self.held_unshown();
         let unjoined: HashSet<&str> = held.iter().filter_map(|one| one["id"].as_str()).collect();
         let viewing: HashSet<&str> = self
             .windows
@@ -612,6 +601,32 @@ impl Inputs {
         let place = reopen::worded(&mut offered, &wording);
         offered.extend(place);
         offered
+    }
+
+    /// Those the node holds here in no window whose window the boot
+    /// being restored kept a place of and this boot hasn't kept one of
+    /// (unjoined.rs), each as an entry the restore list would name.
+    fn held_unshown(&self) -> Vec<Value> {
+        let sessions: Vec<Session> = self
+            .sessions
+            .records()
+            .map(|(_, one)| Session(one))
+            .collect();
+        let paired = windows::records(&sessions, &self.windows, &HashSet::<&str>::new());
+        let shown: HashSet<&str> = paired
+            .iter()
+            .filter_map(|one| one["address"].as_str())
+            .collect();
+        let awaited = self.arrangement.awaited(self.restoring(), &self.boot);
+        unjoined::held_unshown(sessions.iter().copied(), &awaited, &shown)
+    }
+
+    /// The restore list as it's offered: the file's own with those the
+    /// node holds here in no window after them. What he forgets is
+    /// held against this, since a row made of the node's record is one
+    /// the file names no more.
+    pub(crate) fn restore_offered(&self) -> Option<Value> {
+        unjoined::listed(self.restore.as_ref(), &self.held_unshown())
     }
 
     /// Recent's sessions, leaving out those Agents shows elsewhere: one

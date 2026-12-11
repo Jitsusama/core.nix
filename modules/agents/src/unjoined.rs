@@ -18,6 +18,15 @@
 //!   entries never carry here (`listed` takes it off them).
 //! - It's the last boot's, so Not Now puts it off with the rest, and it's
 //!   offered no more once a window joins it.
+//! - One held with no window as the last boot ended has no place kept,
+//!   so no row is made of it and no press reaches it: it rests until he
+//!   or a peer speaks to it (KP0L6A, 2026-12-11: his press reaches those
+//!   with a kept place in the restored arrangement).
+//! - An entry says no `env`, which only the file knew, so the shell
+//!   joins one's hold or leaves it, and never begins a pi from it: one
+//!   begun so would come back with no fence (Sessions.qml's begunAgain).
+//! - A hold whose id is no plain word is one no window can join (the
+//!   shell's SessionStarts.holdNamed), so none is offered for it.
 
 use std::collections::HashSet;
 
@@ -42,7 +51,7 @@ pub fn held_unshown<'a, S: std::hash::BuildHasher, T: std::hash::BuildHasher>(
         .filter(|one| one.opened().is_empty() && !shown.contains(one.address()))
         .filter(|one| arranged.contains(one.id()))
         .filter_map(|one| {
-            let hold = one.0.get(HELD)?.as_str().filter(|hold| !hold.is_empty())?;
+            let hold = one.0.get(HELD)?.as_str().filter(|hold| plain(hold))?;
             Some(json!({
                 "id": one.id(), "address": one.address(), "title": one.named().0,
                 "quest": one.quest(), "questTitle": one.quest_title(),
@@ -52,12 +61,25 @@ pub fn held_unshown<'a, S: std::hash::BuildHasher, T: std::hash::BuildHasher>(
         .collect()
 }
 
+/// Whether `hold` is a plain word led by a letter or a digit, as the
+/// shell holds a hold's id to before a window joins it.
+fn plain(hold: &str) -> bool {
+    let word = |letter: char| letter.is_ascii_alphanumeric() || "._-".contains(letter);
+    hold.starts_with(|first: char| first.is_ascii_alphanumeric()) && hold.chars().all(word)
+}
+
 /// `restore` as the harness keeps it with `held` after its own, for
 /// reopen.rs to offer as one list, or none where there's no file: no
 /// boot is named then, so none is the last. An entry of the file's own
 /// says no hold here, and one the file still names isn't listed twice.
+/// A file that is no object, as a bare list is, stands as it was read:
+/// it names no boot, so nothing of it is offered, and nothing is laid
+/// into it.
 pub fn listed(restore: Option<&Value>, held: &[Value]) -> Option<Value> {
     let mut whole = restore?.clone();
+    if !whole.is_object() {
+        return Some(whole);
+    }
     let mut entries = whole["sessions"].as_array().cloned().unwrap_or_default();
     for one in &mut entries {
         if let Some(fields) = one.as_object_mut() {
@@ -125,6 +147,8 @@ mod tests {
             ),
             ("held by none", json!({"held": null}), true),
             ("a hold with no name", json!({"held": ""}), true),
+            ("a hold led by a dash", json!({"held": "--host"}), true),
+            ("a hold of two words", json!({"held": "hold 7"}), true),
             ("on another machine", json!({"here": false}), true),
             ("parked", json!({"standing": "parked"}), true),
             ("closed", json!({"standing": "closed"}), true),
@@ -177,5 +201,12 @@ mod tests {
             Some(json!({"boot": "the-last", "sessions": [{"id": "s-1", "held": "hold-1"}]})),
             "a file that lists none takes them all the same"
         );
+        for bare in [json!([]), json!("the-last"), json!(7)] {
+            assert_eq!(
+                listed(Some(&bare), &more),
+                Some(bare.clone()),
+                "a file that is no object stands as read, with none laid into it"
+            );
+        }
     }
 }
