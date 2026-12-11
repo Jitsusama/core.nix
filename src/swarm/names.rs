@@ -7,8 +7,8 @@
 //! out from the teams' titles alone, so it stays put as sessions come and
 //! go. A title's own short name comes first: the words before its colon,
 //! when there are three at most, that no other team's title holds, a
-//! version left out ("Deploy v3: How Kelp and Beacon Ship" is `deploy`,
-//! "Kelp Part Deux: ..." is `part-deux`, since the other holds Kelp). Else
+//! version left out ("Galley v3: How Kelp and Beacon Ship" is `galley`,
+//! "Kelp Tide Pool: ..." is `tide-pool`, since the other holds Kelp). Else
 //! a word written in lower case, as a name a person writes that way is
 //! ("Bootstrap skiff to replace the old dinghy" is `skiff`). Else its
 //! leading words up to its first small one, two at most ("Quick Wins That

@@ -1177,7 +1177,7 @@ pub(crate) fn picked<'a: 'n, 'n, T>(
     first: bool,
     naming: impl Fn(&'a T) -> Naming<'n>,
 ) -> Picked<'a, T> {
-    // A short name's words may be typed apart, as `part deux`, and its
+    // A short name's words may be typed apart, as `tide pool`, and its
     // dashes spelt as the keyboard's hyphen or as the quest wrote them.
     let joined = drawn_form(
         &asked.split_whitespace().collect::<Vec<_>>().join("-"),

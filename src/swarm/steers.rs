@@ -192,7 +192,7 @@ fn holding(swarm: &Swarm, hold: impl Fn(&str) -> bool) -> Vec<Named<'_>> {
 /// session whose title holds it as typed, as a page draws them alike.
 fn named<'a>(swarm: &'a Swarm, asked: &str) -> Result<Named<'a>, String> {
     let shorts = shorts_of(swarm);
-    // A short name's words may be typed apart, as `part deux`. Short
+    // A short name's words may be typed apart, as `tide pool`. Short
     // names and titles are matched as the swarm's pages draw them,
     // cleaned on both sides, with each dash the keyboard's hyphen, as
     // `picked` matches them, so the name a page shows steers the team it
