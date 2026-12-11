@@ -1,0 +1,142 @@
+# The acts a machine lets its node do as root, each under a name: one
+# command with its words fixed, written here and nowhere else. A session
+# on any machine of the realm asks for one by its name alone and passes
+# nothing, the node runs the words this file hands the declaration
+# (`declared`), and the machine does the act as root by its own road: a
+# unit only the node's account may start on NixOS (nixos.nix beside
+# this), and on a Mac one line of sudoers naming one program that takes
+# no argument. So root runs only what the machine's own configuration
+# names, and a person no longer types a command as root to let a session
+# go on.
+#
+#   jitsusama.mycelium = {
+#     account = "someone";
+#     acts.frees-the-builder = {
+#       command = [ "${pkgs.some-tool}/bin/some-tool" "--once" ];
+#       says = "starts the builder again";
+#     };
+#   };
+#
+# An act may be asked twice, and by any session the node answers, so each
+# is a command that is harmless run again and whenever it is asked.
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.jitsusama.mycelium;
+  onMac = pkgs.stdenv.hostPlatform.isDarwin;
+  # As mycelium takes an act's name: small letters, digits and dashes,
+  # one to sixty-four of them, opening with a letter or digit.
+  named = name: builtins.match "[a-z0-9][a-z0-9-]{0,63}" name != null;
+  unit = name: "mycelium-act-${name}.service";
+  # What the node's account runs, taking nothing from whoever asks: a
+  # start of the act's unit that waits for its end and never asks for a
+  # password, or on a Mac sudo, which never asks either, on the act's
+  # one program.
+  road =
+    name: act:
+    if onMac then
+      [ "${act.asRoot}" ]
+    else
+      [
+        "${config.systemd.package}/bin/systemctl"
+        "start"
+        "--wait"
+        "--no-ask-password"
+        (unit name)
+      ];
+in
+{
+  options.jitsusama.mycelium = {
+    acts = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule (
+          { name, config, ... }:
+          {
+            options = {
+              command = lib.mkOption {
+                type = lib.types.nonEmptyListOf lib.types.str;
+                example = lib.literalExpression ''[ "''${pkgs.some-tool}/bin/some-tool" "--once" ]'';
+                description = ''
+                  What root runs: a program in the store, then each word it
+                  is given, as they are. No shell reads them and whoever
+                  asks for the act adds none.
+                '';
+              };
+              says = lib.mkOption {
+                type = lib.types.singleLineStr;
+                example = "starts the builder again";
+                description = "What the act does, in one line, as a session choosing it reads it.";
+              };
+              program = lib.mkOption {
+                type = lib.types.package;
+                internal = true;
+                readOnly = true;
+                description = "The command and its words as one program of the store that takes no argument.";
+              };
+              asRoot = lib.mkOption {
+                type = lib.types.package;
+                internal = true;
+                readOnly = true;
+                description = "What a Mac's node runs for the act: sudo, never asking, on that one program.";
+              };
+            };
+            config = {
+              program = pkgs.writeShellScript "mycelium-act-${name}" "exec ${lib.escapeShellArgs config.command}";
+              asRoot = pkgs.writeShellScript "mycelium-acts-${name}" "exec /usr/bin/sudo -n ${config.program}";
+            };
+          }
+        )
+      );
+      default = { };
+      description = ''
+        What this machine's node may do as root, by name: each a fixed
+        command a session asks for by its name and passes nothing to. An
+        act may be asked twice and by any session the node answers, so
+        name only what is harmless run again.
+      '';
+    };
+
+    actsDeclared = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
+      internal = true;
+      readOnly = true;
+      description = "Each act as the machine's declaration says it to the node: the words to run and what it does.";
+    };
+  };
+
+  config = {
+    assertions = [
+      {
+        assertion = cfg.acts == { } || cfg.account != null;
+        message = "jitsusama.mycelium.acts needs the account whose node does them, in jitsusama.mycelium.account.";
+      }
+      {
+        assertion = lib.all named (lib.attrNames cfg.acts);
+        message = "Each name in jitsusama.mycelium.acts is 1 to 64 of a-z, 0-9 and -, opening with a letter or digit.";
+      }
+      {
+        assertion = lib.all (act: lib.hasPrefix "${builtins.storeDir}/" (lib.head act.command)) (
+          lib.attrValues cfg.acts
+        );
+        message = "Each command in jitsusama.mycelium.acts opens with a program in the store, by its whole path.";
+      }
+    ];
+
+    jitsusama.mycelium.actsDeclared = lib.mapAttrs (name: act: {
+      runs = road name act;
+      does = act.says;
+    }) cfg.acts;
+
+    # One line for each act, naming its one program with no argument
+    # (`""`), so the account runs that as root and nothing beside it.
+    security.sudo.extraConfig = lib.mkIf (onMac && cfg.acts != { }) (
+      lib.concatStrings (
+        lib.mapAttrsToList (_: act: "${cfg.account} ALL=(root) NOPASSWD: ${act.program} \"\"\n") cfg.acts
+      )
+    );
+  };
+}
