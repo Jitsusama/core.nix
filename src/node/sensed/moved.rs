@@ -6,9 +6,9 @@
 //! is then read whole ([`Tray::moved_after`]), each record with its
 //! cell's address and the units it was told of since. A sense refused
 //! moves nothing here: it tells of no unit. Nor does a record a lane
-//! alone moved since ([`super::found::Sayer::Lanes`]), though the units
-//! read with a record moved by the node's own word may be ones a lane
-//! told it of.
+//! alone moved since ([`super::found::Sayer::Lanes`]) until the node's
+//! own word finds the lane's move again, though the units read with a
+//! record moved by the node's own word may be ones a lane told it of.
 
 use tokio::sync::watch;
 

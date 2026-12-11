@@ -111,6 +111,9 @@ struct Kept {
     /// The node's count as it last moved, which no other unit held
     /// moved at.
     moved: u64,
+    /// Whether a lane alone said its last move, which no word of the
+    /// node's own has found since ([`found::Sayer::Lanes`]).
+    lanes_alone: bool,
 }
 
 /// Lets go of each of `units` no receptor said within a [`SAID_WITHIN`]
