@@ -13,13 +13,13 @@ use super::told_lost::{ended_here, started};
 use super::*;
 
 /// A time `days` ago, as a line of the file says one.
-fn seen(days: i64) -> String {
+pub(super) fn seen(days: i64) -> String {
     let at = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(24 * days);
     at.to_string()
 }
 
 /// Lays `lines` as the file of ends kept in `dir`.
-fn laid(dir: &Path, lines: &[Value]) {
+pub(super) fn laid(dir: &Path, lines: &[Value]) {
     let said: String = lines.iter().map(|line| line.to_string() + "\n").collect();
     fs::write(dir.join("ends-work.jsonl"), said).expect("the file");
 }
@@ -283,7 +283,7 @@ async fn a_node_starts_over_a_line_that_left_at_the_last_time_there_is() {
 
 /// The id of a session begun `ago` before now, as pi mints one, and
 /// as a node does for a fork: a UUID version 7.
-fn minted(ago: jiff::SignedDuration, mark: u8) -> String {
+pub(super) fn minted(ago: jiff::SignedDuration, mark: u8) -> String {
     let at = (jiff::Timestamp::now() - ago).as_millisecond();
     crate::fork::new_id(u64::try_from(at).expect("after 1970"), [mark; 10])
 }
@@ -291,7 +291,7 @@ fn minted(ago: jiff::SignedDuration, mark: u8) -> String {
 /// Skiff as a room's node, started in `dir`: what it starts runs as
 /// another account than its own, so every presence here was said on
 /// its worker socket, and it has looked once already.
-fn room(dir: &Path, store: &Memory) -> Shared<Memory> {
+pub(super) fn room(dir: &Path, store: &Memory) -> Shared<Memory> {
     let mut skiff = started(dir, store);
     skiff.launches_as = Some(rustix::process::geteuid().as_raw());
     looks(&skiff);
@@ -303,7 +303,7 @@ fn room(dir: &Path, store: &Memory) -> Shared<Memory> {
 /// way a room's node keeps a presence said on its worker socket: its
 /// owner is the node's, and its wake file, which names its hold, is
 /// the node's word, by the process that said it.
-fn said_in(
+pub(super) fn said_in(
     (store, folder): (&Memory, &Path),
     (hold, command): (&str, &[&str]),
     (session, says): (&str, &Value),

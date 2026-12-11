@@ -289,6 +289,15 @@ areas sharing one would hide one from a reader:
   ends no seat the node sees in a hold that lives here or running in
   none, one kept as ended that runs again in any living hold is
   forgotten, and a host's hold's end ends no conversation it ran.
+- `end_how.rs`: how the hold a session ended in ended, said with its
+  end. An end says whether its hold was ended as asked, exited and
+  with what code, was killed and by what signal, or ended before its
+  program started, of the hold the node last saw the session in, and
+  a node started again says the same by its file. One noted with no
+  how is given one once, by the newest hold begun before it whose
+  command takes the session up, its times unmoved, and keeps it; one
+  noted longer ago than an outcome is kept is given none. On a room
+  it is how the session's own seat's hold ended and no other's.
 - `stands_asked.rs`: how one session stands, answered by its id at
   the node's own socket. It runs here, is parked to be woken or is
   coming back through a turn, was carried only where its start was

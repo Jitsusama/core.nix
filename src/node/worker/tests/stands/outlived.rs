@@ -394,10 +394,15 @@ async fn an_end_a_node_before_noted_keeps_the_rules_it_was_noted_by() {
         let began = json!({"began": back(mins(9 * 24 * 60)).to_string()});
         fs::write(&file, format!("{began}\n{noted}\n")).expect("the ends are laid");
         room.ends = Arc::new(every::kept_in(&file));
+        // Its seat's hold ended as asked, which its end is told once,
+        // the rest as it was noted.
+        let mut told = noted.clone();
+        told["how"] = json!("asked");
+        told["how_from"] = json!("seat");
         for look in 1..=2 {
             looks(&room);
             let kept = line_of(&file, &seat);
-            assert_eq!(kept.as_ref(), Some(&noted), "{case}, look {look}");
+            assert_eq!(kept.as_ref(), Some(&told), "{case}, look {look}");
         }
     }
 }

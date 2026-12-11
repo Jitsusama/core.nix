@@ -89,6 +89,7 @@ pub use cell::{KIND as CELL_KIND, records as cell_records};
 mod crossing;
 mod cut;
 pub mod demand;
+mod end_how;
 mod ended;
 mod enters;
 mod entries;
@@ -12334,17 +12335,18 @@ impl<S: Store> Shared<S> {
         } else {
             &every::OWN
         };
-        match self.ends.look(&stand, &gone, &away, &left, (now, rules)) {
-            Ok(true) => self.said.ended_moved(),
-            Ok(false) => {}
-            Err(error) => {
-                let why = format!(
-                    "the sessions this node saw end for good can't be kept, so one started \
-                     again knows of fewer: {error}"
-                );
-                if self.unreadable.first(&why) {
-                    said!("{why}");
-                }
+        let looked = self.ends.look(&stand, &gone, &away, &left, (now, rules));
+        let (moved, kept) = self.hows_kept(looked, (sessions, &over), now);
+        if moved {
+            self.said.ended_moved();
+        }
+        if let Err(error) = kept {
+            let why = format!(
+                "the sessions this node saw end for good can't be kept, so one started \
+                 again knows of fewer: {error}"
+            );
+            if self.unreadable.first(&why) {
+                said!("{why}");
             }
         }
     }
@@ -32587,6 +32589,8 @@ mod tests {
     mod every_end;
     // And what that record can't know, held where a fault lived.
     mod every_end_known;
+    // And how the hold each ended in ended, said with its end.
+    mod end_how;
     // And how one session stands, answered by its id.
     mod stands_asked;
     // And a machine that holds this one off for a while.
