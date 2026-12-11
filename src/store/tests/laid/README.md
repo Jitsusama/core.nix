@@ -69,3 +69,8 @@ of it that shares its helpers:
   by itself with stamps of files its cases lay. It opens no
   store and shares none of those helpers; its opening note says
   what it does not run.
+- `symlinked.rs`: a symbolic link under a session's own name that
+  leads to a misnamed presence file in its folder, met by a
+  store's reading of every presence and by a put for the file's
+  name, with helpers of `misnamed.rs`. Its opening note says what
+  it does not run.

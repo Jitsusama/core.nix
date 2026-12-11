@@ -4,11 +4,12 @@
 //! session's own name, and one for the look at the name after.
 //!
 //! Not run here: the three looks a store itself takes, which
-//! `misnamed.rs` runs on a folder that stands still; a look taken
-//! through a folder, each stamp here being taken by path; stamps
-//! of two folders; and a stamp that counts no link, whose cases
-//! sit in `folder.rs`'s own tests, where a count can be set by
-//! hand.
+//! `misnamed.rs` runs on a folder that stands still and
+//! `symlinked.rs` with a symbolic link at the session's own name;
+//! a look taken through a folder, each stamp here being taken by
+//! path; stamps of two folders; and a stamp that counts no link,
+//! whose cases sit in `folder.rs`'s own tests, where a count can
+//! be set by hand.
 
 use std::fs;
 use std::io;
