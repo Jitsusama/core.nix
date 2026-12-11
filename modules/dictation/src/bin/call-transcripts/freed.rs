@@ -523,24 +523,27 @@ fn weighed_in(folder: &Path) -> Result<(u64, u64), String> {
     let stat = folder.join("memory.stat");
     let idle = idle_in(&said_by(&stat)?)
         .ok_or_else(|| format!("{} doesn't say its idle cache", stat.display()))?;
-    let mut kept = 0_u64;
-    for group in inside(folder)? {
-        kept = kept.saturating_add(kept_by(&group)?);
-    }
+    let kept = kept_by(&inside(folder)?)?;
     Ok((idle, idle.saturating_sub(kept).min(spare)))
 }
 
-/// The idle cache that the floors of the group in `folder`, one inside
+/// The idle cache that the floors of `groups`, each listed inside
 /// another, keep from an ask of that other.
-fn kept_by(folder: &Path) -> Result<u64, String> {
-    match weighed_in(folder) {
-        Ok((idle, above)) => Ok(idle.saturating_sub(above)),
-        // A group that ended since it was listed keeps none: its files
-        // went with it, which is why they weren't read, and its cache
-        // stays in the count of the group it was in, under no floor.
-        Err(_) if !folder.exists() => Ok(0),
-        Err(why) => Err(why),
+fn kept_by(groups: &[PathBuf]) -> Result<u64, String> {
+    let mut kept = 0_u64;
+    for group in groups {
+        kept = kept.saturating_add(match weighed_in(group) {
+            Ok((idle, above)) => idle.saturating_sub(above),
+            // A group that ended since it was listed keeps none: its
+            // files went with it, which is why they weren't read, and
+            // its cache stays in the count of the group it was in,
+            // under no floor. Only a folder the kernel says isn't there
+            // is read so: one that can't be looked at may still stand.
+            Err(_) if matches!(group.try_exists(), Ok(false)) => 0,
+            Err(why) => return Err(why),
+        });
     }
+    Ok(kept)
 }
 
 /// The groups inside the group in `folder` that count their own
@@ -909,7 +912,12 @@ mod tests {
         let made = made(16 * GIB, &mut memory);
         assert_eq!(
             (made.asks, made.given, made.after, made.short.as_deref()),
-            (6, 6 * GIB, 9 * GIB, Some(GAVE)),
+            (
+                6,
+                6 * GIB,
+                9 * GIB,
+                Some("no group being left to ask for idle cache")
+            ),
             "the load takes what's short either way, so what's idle is better given gently"
         );
         assert_eq!(memory.asked, [GIB; 6]);
@@ -1491,14 +1499,27 @@ mod tests {
             Ok(figures(&[("agents.slice", 10000)])),
             "more was counted than the group holds above its own floor"
         );
+        // A unit listed inside it and gone before it's read keeps none,
+        // and the floors of those beside it are kept all the same.
+        let ended = unit.join("ended.scope");
         assert_eq!(
-            kept_by(&unit.join("ended.scope")),
-            Ok(0),
-            "a unit that ended as its group was weighed kept the whole group from the asking"
+            kept_by(&[ended.clone(), inner.clone(), ended]),
+            Ok(3000),
+            "a unit that ended as its group was weighed kept the whole group from the \
+             asking, or hid what the floors beside it keep"
+        );
+        // One that can't be looked at isn't known to be gone.
+        let hidden = unit.join("memory.stat").join("hidden.scope");
+        let why = kept_by(std::slice::from_ref(&hidden))
+            .expect_err("a group that can't be looked at was read as one that ended");
+        assert!(
+            why.starts_with(&format!("reading {}/", hidden.display())),
+            "said otherwise: {why}"
         );
         // A floor inside it that can't be read may keep anything.
         fs::remove_file(inner.join("memory.min")).unwrap();
-        let why = kept_by(&inner).expect_err("a floor that can't be read was read as none");
+        let why = kept_by(std::slice::from_ref(&inner))
+            .expect_err("a floor that can't be read was read as none");
         assert!(
             why.starts_with(&format!("reading {}/memory.min: ", inner.display())),
             "said otherwise: {why}"
