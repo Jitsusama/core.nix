@@ -110,13 +110,6 @@ impl Reach {
         node::close(&self.node, &cell.address).map(|()| session)
     }
 
-    /// The folder a cell works in, where the node says this machine
-    /// runs it: where new work asked from that cell is asked from
-    /// (sprout.rs). None where the node doesn't say.
-    pub fn works_in(&self, cell: &Cell) -> Option<PathBuf> {
-        sprout::folder(&self.session(cell).ok()?)
-    }
-
     /// How a join asks this node.
     fn asks(&self) -> Asks<'_> {
         Asks {
@@ -248,7 +241,8 @@ pub enum Answered {
 /// One thing asked of new work.
 #[derive(Debug)]
 pub enum Sprouting {
-    /// To start it, asked from the cell the window shows.
+    /// To start it; the cell is the one the window showed as it
+    /// was asked, which the answer is given back with.
     Start(Sprout, Cell),
     /// Which session holds what was started, where the node that
     /// started it said no address.
@@ -263,9 +257,8 @@ pub enum Sprouting {
 /// Starts the thread that has the node's command start new work,
 /// and gives where to send it. Every one sent is asked, in the order
 /// sent, however slow the node: he said each, so none gives way.
-/// The work is asked from the folder the node says the cell shown
-/// works in, where it runs here (sprout.rs); a node that doesn't
-/// say leaves it asked from where the portal stands. The places new
+/// The work is asked from his home folder whichever cell is shown
+/// (sprout.rs). The places new
 /// work can begin in are the node's to list, read the first time one
 /// is completed or named and kept while the window lives.
 pub fn sprouting(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Sender<Sprouting> {
@@ -273,9 +266,8 @@ pub fn sprouting(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Se
     each(
         move |asked| match asked {
             Sprouting::Start(new, from) => {
-                let folder = reach.works_in(&from);
                 let within = asked_in(&kept, || Places::here(reach.asks()), &new);
-                let started = sprout::start(reach.asks(), &within, folder.as_deref());
+                let started = sprout::start(reach.asks(), &within);
                 Answered::Sprouted(Box::new(from), new, started)
             }
             // Tab has the node asked where none are kept; a letter
