@@ -428,18 +428,22 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
 /// line (`wants::whole`), its paragraphs kept: each line as the kit
 /// draws words from outside, nothing in it that redraws a screen or
 /// turns text round, and no blank at a line's end or at either end of
-/// it all. "" where it asks nothing more than its line.
+/// it all. "" where it asks nothing more than its line, as given or
+/// once drawn, since the line is said above it already.
 fn asked(presence: Option<&Value>) -> String {
     let Some(wants) = presence.and_then(|presence| presence.get("wants")) else {
         return String::new();
     };
-    terminal_kit::layout::drawn(wants::whole(wants))
+    let whole = terminal_kit::layout::drawn(wants::whole(wants))
         .lines()
         .map(str::trim_end)
         .collect::<Vec<_>>()
-        .join("\n")
-        .trim()
-        .to_owned()
+        .join("\n");
+    let whole = whole.trim();
+    if whole == wants["said"].as_str().unwrap_or("").trim() {
+        return String::new();
+    }
+    whole.to_owned()
 }
 
 /// The fact `id` names, taken from those told, or none where none said it.
@@ -904,7 +908,7 @@ mod tests {
             alone(&presence)
         };
         let drawn = asks(json!(
-            "It's on main. \t\n\nTwo ways\u{202e} on:\r\n  - left\n  - right\n\nWhich way?\n"
+            "\n It's on main. \t\n\nTwo ways\u{202e} on:\r\n  - left\n  - right\n\nWhich way?\n"
         ));
         let drawer = &drawn["drawer"];
         let whole = "It's on main.\n\nTwo ways on:\n  - left\n  - right\n\nWhich way?";
@@ -928,6 +932,10 @@ mod tests {
                 "an ask that says no more than its line",
             ),
             (Value::Null, "a want with no whole ask"),
+            (
+                json!("Which\u{200b} way?"),
+                "an ask that is its line once drawn",
+            ),
             (json!("\u{200b}\n"), "an ask of nothing seen"),
         ] {
             let drawn = asks(asked);
