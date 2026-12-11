@@ -3,6 +3,7 @@
 use super::{AGED, AsRead, CLEARED, Cleared, Owed, WAITED};
 use crate::holders::Holder;
 use crate::hours::Hours;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Disks healthy at each step a measure read through.
@@ -567,7 +568,13 @@ fn a_holder_cleared_says_what_its_measure_waits_for_once_owed_two_days_for_the_c
     let said = |owed: &Owed, now: f64, hours: Option<Hours>| {
         let mut holders = [holder("/a"), holder("/z")];
         owed.marks(&mut holders, None, now, hours);
-        holders.map(|holder| holder.says)
+        let marked = holders.clone().map(|holder| holder.says);
+        // The heartbeat and the command line mark each holder anew,
+        // with no word of what is owed.
+        crate::holders::mark(&mut holders, &BTreeMap::new(), &[], None);
+        let anew = holders.map(|holder| holder.says);
+        assert_eq!(anew, marked, "a holder marked anew says otherwise");
+        marked
     };
     let comes = "after it was sized: it's sized again at the next measure.";
     let [soon, _] = said(&owed, 100.0 + WAITED - 1.0, Some(hours));
@@ -578,9 +585,7 @@ fn a_holder_cleared_says_what_its_measure_waits_for_once_owed_two_days_for_the_c
     let [late, beside] = said(&owed, 100.0 + WAITED, Some(hours));
     assert!(
         late.contains("A clear was asked of it on 1970-01-01 at 00:01 UTC, and it isn't sized")
-            && late.ends_with(
-                "waits for the measure's hours, 01:30-07:00, or for a disk short of room."
-            )
+            && late.ends_with("for a clear alone it waits for the measure's hours, 01:30-07:00.")
             && !late.contains("next measure"),
         "a holder whose clear is owed its measure two days doesn't say what that waits \
          for, with the day and the hours: {late}"
@@ -595,6 +600,21 @@ fn a_holder_cleared_says_what_its_measure_waits_for_once_owed_two_days_for_the_c
             && !unkept.contains("waits for the measure's hours"),
         "a guard with no hours says hours keep its clear waiting: {unkept}"
     );
+    // One tried since, reading yet, cut short or failed, waits for
+    // no hours: a machine awake in them was told it never was.
+    let mut begun = owed.clone();
+    begun.begins(100.0 + WAITED - 60.0);
+    let mut failed = owed.clone();
+    failed.fails(150.0);
+    for tried in [&begun, &failed] {
+        let [kept, _] = said(tried, 100.0 + WAITED, Some(hours));
+        let [unkept, _] = said(tried, 100.0 + WAITED, None);
+        assert!(
+            kept.ends_with("it isn't sized since: no measure tried since has ended whole.")
+                && kept == unkept,
+            "a holder whose clear's measure was tried says it waits: {kept}, or: {unkept}"
+        );
+    }
     // A disk pressed since owes its own, which the status warns of
     // by itself: the folder's line says as it did.
     owed.notes(true, 100.0 + WAITED);
@@ -640,6 +660,30 @@ fn that_a_clear_alone_waited_a_week_is_kept_as_said_until_what_it_is_owed_change
     assert!(
         ended.is_nothing(),
         "a measure ended whole leaves a word of the week's line: {ended:?}"
+    );
+    // Kept as said only of a debt a week old as the clock reads:
+    // one dated again, the clock set back, or said of on a clock
+    // that ran ahead for a step, is owed its line when the week is
+    // up. One more clear changes nothing owed, and its holder says it.
+    let mut set_back = said.clone();
+    assert!(
+        set_back.notes(false, 50.0) && !set_back.aged && set_back.since == Some(50.0),
+        "a measure owed anew, the clock set back, keeps the week's line as said"
+    );
+    let mut ran_ahead = said.clone();
+    assert!(
+        ran_ahead.notes(false, 100.0 + AGED - 1.0) && !ran_ahead.aged,
+        "the week's line said on a clock that ran ahead stays said, or isn't saved"
+    );
+    let mut more = said.clone();
+    assert!(
+        !more.notes(false, 100.0 + AGED + 5.0) && more.aged,
+        "a step past the week lets go of the week's line"
+    );
+    more.clears(Path::new("/b"), 100.0 + AGED + 6.0);
+    assert!(
+        more.notes(false, 100.0 + AGED + 7.0) && more.aged && more.for_clear,
+        "one more clear owed the same measure has the week's line said again"
     );
     let mut settled = said;
     assert!(

@@ -495,6 +495,21 @@ fn a_clears_ask_whose_file_stays_on_healthy_disks_owes_its_hours_one_measure() {
     );
 }
 
+/// What the status file says of the holder at `path` once `beat`, a
+/// guard's heartbeat, has written it.
+fn beaten_says(home: &Home, mut beat: Box<dyn FnMut() + Send>, path: &std::path::Path) -> String {
+    beat();
+    let status = home.status();
+    let holders = status["holders"].as_array();
+    let told = holders.and_then(|holders| {
+        let path = path.to_str()?;
+        holders.iter().find(|told| told["path"] == path)
+    });
+    let says = told.and_then(|told| told["says"].as_str());
+    says.expect("the heartbeat's status lost the holder")
+        .to_owned()
+}
+
 // A machine asleep through its hours each night never reads what a
 // clear by hand changed on healthy disks. Its holder said «it's
 // sized again at the next measure» for as long as the disks stayed
@@ -524,10 +539,19 @@ fn a_clear_alone_never_read_in_its_hours_says_so_on_its_holder_and_once_in_the_l
         "a clear owed its hours under two days doesn't say its measure comes: {soon}"
     );
     let late = says(&guard, day + 2.0 * DAY + 5.0);
-    let waits = format!("it waits for the measure's hours, {night}, or for a disk short of room.");
+    let waits = format!("for a clear alone it waits for the measure's hours, {night}.");
     assert!(
         late.contains("and it isn't sized since") && late.ends_with(&waits),
         "a clear owed its hours two days says its measure comes still: {late}"
+    );
+    // The heartbeat marks what the last step wrote anew, with no word
+    // of what is owed: the file says the same after it.
+    let beat = guard.beating();
+    step_at(&mut guard, day + 2.0 * DAY + 5.0).unwrap();
+    let beaten = beaten_says(&home, beat, path);
+    assert!(
+        beaten.ends_with(&waits),
+        "a heartbeat says the measure of a clear owed its hours two days comes: {beaten}"
     );
     // Awake by day alone, a week on, and started again the day after.
     let heard = hearing(&mut guard);
@@ -541,7 +565,11 @@ fn a_clear_alone_never_read_in_its_hours_says_so_on_its_holder_and_once_in_the_l
     let heard_again = hearing(&mut again);
     step_at(&mut again, week + DAY).unwrap();
     step_at(&mut again, week + DAY + 5.0).unwrap();
-    heard_only(&heard, &["hasn't been measured in the week since"]);
+    let one = format!(
+        "changed in {} hasn't been measured in the week since",
+        disk_guard::quoted(path)
+    );
+    heard_only(&heard, &[&one]);
     heard_only(&heard_again, &[]);
     assert_eq!(
         (

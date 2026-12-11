@@ -127,6 +127,14 @@ pub struct Holder {
     /// was sized, in wall seconds: its size is from before that clear.
     #[serde(default)]
     pub cleared: Option<f64>,
+    /// What the measure owed for that clear waits for, where it has
+    /// been owed two days for the clear alone (`Owed::marks`). Kept
+    /// here, so each writer of the status file says it: handed to
+    /// what a holder says by the guard's step alone, the heartbeat
+    /// and the command line, which mark each holder anew, wrote
+    /// «it's sized again at the next measure» back over it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub late: Option<String>,
     pub says: String,
 }
 
@@ -601,9 +609,10 @@ pub fn holders(
                 over: over(place, *bytes),
                 as_of: noted.sized_at.get(&place.path).copied(),
                 cleared: None,
+                late: None,
                 says: String::new(),
             };
-            holder.says = says(&holder, home, None);
+            holder.says = says(&holder, home);
             holder
         })
         .collect()
@@ -619,7 +628,7 @@ pub fn mark(holders: &mut [Holder], keeps: &Keeps, clearing: &[PathBuf], home: O
         holder.clearing = clearing
             .iter()
             .any(|asked| asked.starts_with(&holder.path) || holder.path.starts_with(asked));
-        holder.says = says(holder, home, None);
+        holder.says = says(holder, home);
     }
 }
 
@@ -627,8 +636,8 @@ pub fn mark(holders: &mut [Holder], keeps: &Keeps, clearing: &[PathBuf], home: O
 /// how much of it the guard clears, the budget it's past, how much it
 /// grew in a day, when its size is of where the measure rested it, and
 /// that a clear was asked of it since, with what the measure owed for
-/// that clear waits for where it is `late` (`Owed::marks`).
-fn says(holder: &Holder, home: Option<&Path>, late: Option<&str>) -> String {
+/// that clear waits for where the holder is kept as `late`.
+fn says(holder: &Holder, home: Option<&Path>) -> String {
     let said = held(holder, home);
     let said = match holder.over {
         Some(budget) => format!(
@@ -654,7 +663,7 @@ fn says(holder: &Holder, home: Option<&Path>, late: Option<&str>) -> String {
         ),
         None => said,
     };
-    owed::cleared_since(said, holder.cleared.map(dated), late)
+    owed::cleared_since(said, holder.cleared.map(dated), holder.late.as_deref())
 }
 
 /// The day and minute `at`, in wall seconds, falls on in UTC, as

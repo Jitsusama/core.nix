@@ -1981,13 +1981,19 @@ or launchd, and [`home.nix`][2] the account's.
   or the status, however long it waits: its folder's mark says it,
   with its date, and where no holder is sized, so none is there to
   mark, the plain line below goes on each day. Owed two days, the
-  mark says what the measure waits for, its hours or a disk short of
-  room, and no longer that it comes:
-  on a machine asleep through its hours each night that stood untrue
-  on the one line the account and the page show. Owed a week, the log
-  says so the once, plainly, with the last folder cleared and
-  `holders.hours`, kept as said (`aged`) until what is owed changes.
-  Neither warns, raises a band or begins a measure.
+  mark says what the measure waits for, its hours, or that none
+  tried since has ended whole, and no longer that it comes: on a
+  machine asleep through its hours each night that stood untrue on
+  the one line the account and the page show. A disk short of room
+  is not among them: by day it begins none, and owes its own. The
+  holder keeps the words (`late`), so the heartbeat and the command
+  line, which mark each holder anew, say them as the step did. Owed
+  a week, the log says so the once, plainly, with the oldest folder
+  cleared, quoted, and how the tries since went, as the warning says
+  them; other hours are offered only where they mend it. That it was
+  said is kept (`aged`) until what is owed changes, or reads under a
+  week old on a clock set right. Neither warns, raises a band or
+  begins a measure.
   With `holders.hours` null, as a Mac has it, which sleeps through its
   night, a measure goes by the disks' movement instead: at most every
   half hour, never sooner than a hundred times as long as the last
@@ -1995,7 +2001,7 @@ or launchd, and [`home.nix`][2] the account's.
   while the disks' use has moved less than a gibibyte since the last,
   only every six hours. A clear by hand on healthy disks waits on that
   spacing as any does, counted as the disks having moved, and the log
-  says once for each clear, as its ask ends, from when it is measured;
+  says at each step a clear's ask ends at from when it is measured;
   a disk already short of room since the last whole measure, as the
   clear is made, still has it read at once. The clear stays unread,
   and so counted, until a measure begins after it, whatever is owed

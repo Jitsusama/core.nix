@@ -21,7 +21,8 @@ pub const WAITED: f64 = 2.0 * super::RESTS;
 
 /// How long a measure may be owed for a clear alone before the guard
 /// says so, the once and plainly, in seconds: a week, which a machine
-/// awake in its hours on any night of it never reaches.
+/// awake in its hours on any night of it never reaches where the
+/// measure it begins ends whole.
 pub const AGED: f64 = 7.0 * super::RESTS;
 
 /// How many folders cleared by hand are kept as sized before their
@@ -114,7 +115,7 @@ pub struct Owed {
     pub cleared: Vec<Cleared>,
     /// Whether the guard said that the measure owed for a clear alone
     /// has waited a week (`AGED`): said once for as long as it is
-    /// owed, whatever restarts fall between.
+    /// owed and reads a week old, whatever restarts fall between.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub aged: bool,
 }
@@ -156,6 +157,12 @@ impl Owed {
             ahead |= cleared.at > now;
             cleared.at = cleared.at.min(now);
         }
+        // The week's line is kept as said only of a debt a week old
+        // as the clock reads now. Said on a clock that ran ahead, or
+        // of a debt dated again above, it stayed spent, and the week
+        // that came after said nothing.
+        let young = self.aged && self.since.is_none_or(|since| now - since < AGED);
+        self.aged &= !young;
         let changed = if pressed {
             self.presses(now)
         } else if self.asked && (self.since.is_none() || self.for_clear) {
@@ -165,7 +172,19 @@ impl Owed {
         } else {
             false
         };
-        ahead || changed
+        ahead || changed || young
+    }
+
+    /// When the last measure tried since one was owed failed, and
+    /// when the last begun since began, in wall seconds. The later
+    /// of the two says how the last try went, so a failure older
+    /// than the last begun is none.
+    pub fn tried(&self) -> (Option<f64>, Option<f64>) {
+        let since = self.since.unwrap_or(f64::NEG_INFINITY);
+        let began = self.began.filter(|began| *began >= since);
+        let failed = self.failed.filter(|failed| *failed >= since);
+        let failed = failed.filter(|failed| began.is_none_or(|began| *failed >= began));
+        (failed, began)
     }
 
     /// Notes that a disk is pressed at `now`, in wall seconds, and
@@ -199,11 +218,16 @@ impl Owed {
     /// the same however often it's done, as `super::mark` is.
     ///
     /// A measure owed for a clear alone two days or more at `now`, in
-    /// wall seconds, is late, and each holder marked says what it
-    /// waits for by the `hours` the guard keeps its measures to: the
-    /// hours, or a disk short of room. A guard with none is late only
-    /// where it was down or asleep the while, and measures as the
-    /// spacing allows. Under two days the night may yet come.
+    /// wall seconds, is late, and each holder marked keeps and says
+    /// what it waits for by the `hours` the guard keeps its measures
+    /// to: the hours, and nothing of a disk short of room, which
+    /// begins none by day and owes its own. A guard with none is
+    /// late only where it was down or asleep the while, and measures
+    /// as the spacing allows. Where one was tried since, begun or
+    /// failed, it says that none ended whole: said to wait for its
+    /// hours, a measure reading in them, or cut short each night,
+    /// was told as one that never came. Under two days the night may
+    /// yet come.
     pub fn marks(
         &self,
         holders: &mut [Holder],
@@ -213,13 +237,14 @@ impl Owed {
     ) {
         let alone = self.since.filter(|_| self.for_clear);
         let late = alone.is_some_and(|since| now - since >= WAITED);
-        let late = late.then(|| match hours {
-            Some(hours) => format!(
-                "for a clear alone it waits for the measure's hours, {hours}, or for a disk \
-                 short of room"
-            ),
-            None => "its measure keeps to no hours, and begins once the least spacing \
-                     between measures allows"
+        let (failed, began) = self.tried();
+        let late = late.then(|| match (failed.or(began), hours) {
+            (Some(_), _) => "no measure tried since has ended whole".to_owned(),
+            (None, Some(hours)) => {
+                format!("for a clear alone it waits for the measure's hours, {hours}")
+            }
+            (None, None) => "its measure keeps to no hours, and begins once the least \
+                             spacing between measures allows"
                 .to_owned(),
         });
         for holder in holders {
@@ -231,7 +256,8 @@ impl Owed {
                 })
                 .map(|cleared| cleared.at)
                 .reduce(f64::max);
-            holder.says = super::says(holder, home, late.as_deref());
+            holder.late = late.clone().filter(|_| holder.cleared.is_some());
+            holder.says = super::says(holder, home);
         }
     }
 

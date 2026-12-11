@@ -649,7 +649,7 @@ fn spaced_though_a_disk_fills(as_it_began: bool, restarted: bool) {
     }
     step_at(&mut guard, NIGHT + 600.0).unwrap();
     // One more inside the same spacing says its own line, with the
-    // same date: the line is said once for each clear. Made where the
+    // same date: the line is said at each step an ask ends at. Made where the
     // newest kept is the one of the measure's own step, that one
     // would no longer be the one read.
     if !as_it_began {
@@ -676,6 +676,13 @@ fn spaced_though_a_disk_fills(as_it_began: bool, restarted: bool) {
         (guard, heard)
     };
     step_at(&mut guard, spaced - 5.0).unwrap();
+    // The guard started again says none of its own: no ask ends
+    // at a step of its.
+    assert_eq!(
+        said(&heard, "least spacing").len(),
+        if restarted { 0 } else { clears },
+        "a clear's wait was said again inside the spacing, its guard started again: {restarted}"
+    );
     assert_eq!(
         began(&home),
         Some(NIGHT + 5.0),
