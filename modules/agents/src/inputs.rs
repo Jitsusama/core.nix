@@ -49,6 +49,7 @@ use crate::starts_stopped::{self, Stood};
 use crate::summary;
 use crate::talks::{self, Talk};
 use crate::top;
+use crate::unjoined;
 use crate::wants;
 use crate::windows;
 
@@ -548,9 +549,26 @@ impl Inputs {
     /// Reopen's own record last while any is. One pi's host runs
     /// is back only once its viewer is open, or at once when the boot
     /// being restored kept no place of its window (`arranged`), since it
-    /// had none to bring back.
+    /// had none to bring back. One the node holds here in no window is
+    /// back only once a window joins it, where that boot kept a place
+    /// of its window that this boot hasn't kept one of since
+    /// (unjoined.rs, arrangement.rs's awaited): it is offered as the
+    /// last boot's though the file names it no more.
     pub(crate) fn reopens(&self) -> Vec<Value> {
         let arranged = self.arrangement.arranged(self.restoring());
+        let sessions: Vec<Session> = self
+            .sessions
+            .records()
+            .map(|(_, one)| Session(one))
+            .collect();
+        let paired = windows::records(&sessions, &self.windows, &HashSet::<&str>::new());
+        let shown: HashSet<&str> = paired
+            .iter()
+            .filter_map(|one| one["address"].as_str())
+            .collect();
+        let awaited = self.arrangement.awaited(self.restoring());
+        let held = unjoined::held_unshown(sessions.iter().copied(), &awaited, &shown);
+        let unjoined: HashSet<&str> = held.iter().filter_map(|one| one["id"].as_str()).collect();
         let viewing: HashSet<&str> = self
             .windows
             .records()
@@ -567,6 +585,7 @@ impl Inputs {
                 one["here"] == true
                     && matches!(standing, Some("running" | "parked"))
                     && (!hosted || viewing.contains(id) || !arranged.contains(id))
+                    && !unjoined.contains(id)
             })
             .filter_map(|(_, one)| {
                 let presence = &one["presence"];
@@ -582,7 +601,8 @@ impl Inputs {
         // still runs them, by the words its record joins them by.
         let far = shut::far(self.sessions.records().map(|(_, one)| one));
         let kept = self.kept.running(&far);
-        let mut offered = reopen::offered(self.restore.as_ref(), &self.boot, &kept, &here);
+        let restore = unjoined::listed(self.restore.as_ref(), &held);
+        let mut offered = reopen::offered(restore.as_ref(), &self.boot, &kept, &here);
         let there = |folder: &str| std::path::Path::new(folder).is_dir();
         let wording = reopen::Wording {
             words: &self.words,
@@ -2287,6 +2307,85 @@ mod tests {
             served_of(&inputs).get("reopen:agents:s-viewed").is_none(),
             "and is back once its viewer is open"
         );
+    }
+
+    // After the boot of 2026-12-10 the node began each kept session held
+    // with no window; the harness drops one from restore.json as its pi
+    // starts, so the file offered none of them a window.
+    #[test]
+    fn one_the_node_holds_in_no_window_is_offered_until_a_window_has_joined_it() {
+        let folder = std::env::temp_dir().join(format!("agents-unjoined-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("a folder to keep places in");
+        let path = folder.join("arrangement.json");
+        let mut inputs = inputs();
+        inputs.boot = "this-one".into();
+        inputs.restore = Some(json!({"boot": "the-last", "sessions": []}));
+        inputs.arrangement = Arrangement::of(&json!({"v": 1, "boots": {"the-last": {
+            "s-held": {"workspace": 2, "column": 1}, "s-other": {"workspace": 3, "column": 1}
+        }}}));
+        let held = |window: Value| {
+            json!({"changed": [
+                {"key": "session:h", "standing": "running", "here": true, "held": "hold-7",
+                 "window": window,
+                 "presence": {"addresses": ["HELD01"], "session": "s-held", "cwd": "/tmp/",
+                     "questInfo": {"id": "QEST-9", "title": "Chart the Reef"}}},
+                {"key": "session:n", "standing": "running", "here": true, "held": "hold-8",
+                 "presence": {"addresses": ["NEW001"], "session": "s-new", "cwd": "/tmp",
+                     "questInfo": {"id": "QEST-9", "title": "Chart the Reef"}}}
+            ]})
+        };
+        inputs.sessions.took(&held(Value::Null));
+        let offered = |inputs: &Inputs| {
+            let served = served_of(inputs);
+            (
+                served
+                    .get("reopen:agents:s-held")
+                    .map(|one| (one["way"].clone(), one["session"]["held"].clone())),
+                served.get("reopen:agents:s-new").is_some(),
+                served
+                    .get(reopen::TO_REOPEN)
+                    .map(|one| one["toReopen"]["side"].clone()),
+            )
+        };
+        assert_eq!(
+            offered(&inputs),
+            (
+                Some((json!("boot"), json!("hold-7"))),
+                false,
+                Some(json!("1 session"))
+            ),
+            "the one the boot kept a place of is the last boot's, by its hold, though another \
+             runs on its quest; one begun since isn't"
+        );
+        inputs.kept.put_off = "the-last".into();
+        assert_eq!(offered(&inputs), (None, false, None), "Not Now puts it off");
+        inputs.kept.put_off = String::new();
+        inputs
+            .sessions
+            .took(&held(json!({"id": 7, "app_id": "pi-session.7"})));
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:7", "id": 7, "pid": 4, "opened": "pi-session.7", "order": 1,
+             "workspace": 2}
+        ]}));
+        assert_eq!(offered(&inputs), (None, false, None), "a window joined it");
+        inputs.keep_places(&path);
+        inputs.sessions.took(&held(Value::Null));
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:9", "id": 9, "pid": 5, "opened": "firefox", "order": 1}
+        ]}));
+        assert_eq!(
+            offered(&inputs),
+            (None, false, None),
+            "its window closed again by hand, it isn't offered a second time"
+        );
+        assert_eq!(
+            inputs.arrangement.arranged("the-last").len(),
+            2,
+            "and the boot before keeps both places all the same"
+        );
+        // Only this case's own folder, which the next run makes afresh.
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]

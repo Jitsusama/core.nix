@@ -175,6 +175,12 @@ impl<'a> Session<'a> {
         (title, folder)
     }
 
+    /// The folder it runs in, whole, as its presence says it, with no
+    /// slash at its end, or none said.
+    pub fn folder(self) -> &'a str {
+        self.said("cwd").unwrap_or("").trim_end_matches('/')
+    }
+
     /// How the node says it stands this boot.
     pub fn lives(self) -> Lives {
         match self.0.get("standing").and_then(Value::as_str) {
