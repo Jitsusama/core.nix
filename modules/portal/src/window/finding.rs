@@ -608,6 +608,13 @@ impl<Out: Write> Window<Out> {
                 // (Joel, 2026-12-10: "i want buffers to start in
                 // normal mode"): i, a or Return gives them to it.
                 self.modes.keep();
+                // A buffer shown in the place of one whose session
+                // ended says so before anything its own cell asks.
+                match self.gone.take() {
+                    Some((_, says)) => self.modes.note = Some(says),
+                    // One he opened himself is as any other again.
+                    None => self.lapsed.retain(|ended| *ended != self.cell.address),
+                }
                 self.says_its_ask();
                 if self.by == By::Return {
                     // A cell he chose from a list is where he is.

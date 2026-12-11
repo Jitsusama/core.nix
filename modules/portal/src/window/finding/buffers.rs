@@ -17,7 +17,7 @@ use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Found, Lists};
 use crate::modes::{Does, Mode, Step};
 use crate::reach::Asked;
-use crate::window::{By, Window};
+use crate::window::{By, Ended, Window};
 
 mod fits;
 
@@ -692,13 +692,54 @@ impl<Out: Write> Window<Out> {
             }
             return;
         }
-        let listed = |cell: &&Cell| self.buffers.number(&cell.address).is_some();
-        let before = self.before.as_ref().filter(listed);
-        let before = before.and_then(|cell| cells::at(&self.held, &cell.address));
-        match before.or_else(|| self.buffered().into_iter().next()) {
+        match self.other_buffer() {
             Some(cell) => self.ask_to_open(cell, By::Back),
             None => self.notes(&[&deleted, "no other buffer to show"]),
         }
+    }
+
+    /// The buffer the window turns to from the cell shown: the one
+    /// shown before it, or else the first of the others, and never
+    /// one whose join ended by itself under this window.
+    fn other_buffer(&self) -> Option<Cell> {
+        let other =
+            |cell: &Cell| cell.address != self.cell.address && !self.lapsed.contains(&cell.address);
+        let listed = |cell: &&Cell| other(cell) && self.buffers.number(&cell.address).is_some();
+        let before = self.before.as_ref().filter(listed);
+        let before = before.and_then(|cell| cells::at(&self.held, &cell.address));
+        before.or_else(|| self.buffered().into_iter().find(other))
+    }
+
+    /// Turns the window to another buffer where the session shown
+    /// ended by itself, as his editor keeps its window when a
+    /// terminal's job ends: the buffer that ended stays listed, as
+    /// his editor's does, so he can still read what it was, and the
+    /// line says which ended once the other is shown. Gives back the end
+    /// where the window ends by it after all: a join that failed,
+    /// which says why on a screen that would be gone, and one with no
+    /// other buffer to show. He lost a window of four buffers to one
+    /// session's end (2026-12-11).
+    pub(in crate::window) fn outlives(&mut self, went: Ended) -> Option<Ended> {
+        let session_ended = matches!(
+            went,
+            Ended::Went {
+                code: Some(0 | 3),
+                ..
+            }
+        );
+        let Some(other) = self.other_buffer().filter(|_| session_ended) else {
+            return Some(went);
+        };
+        let address = self.cell.address.clone();
+        let mut says = vec![format!("{} ended", cut(&self.cell.name, NAMED))];
+        let number = self.buffers.number(&address);
+        says.extend(number.map(|number| format!(":bd {number} unlists it")));
+        // No bare portal opens on a session that is no more.
+        self.where_he_was.forget(&address);
+        self.lapsed.push(address);
+        self.gone = Some((went, says));
+        self.ask_to_open(other, By::Back);
+        None
     }
 
     /// Says a note on the line and leaves the keys whose they are.
