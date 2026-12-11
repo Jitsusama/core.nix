@@ -230,16 +230,17 @@ struct Before {
 }
 
 impl Before {
-    /// The addresses `body` names, read from it only where this is
-    /// the first making to hold that very body.
-    fn named(&mut self, body: &Arc<Value>) -> Arc<[String]> {
+    /// The addresses `body`, a presence of `session`, names, read
+    /// from it only where this is the first making to hold that very
+    /// body.
+    fn named(&mut self, session: &str, body: &Arc<Value>) -> Arc<[String]> {
         let making = self.making;
         let named = self
             .names
             .entry(Arc::as_ptr(body).addr())
             .or_insert_with(|| Named {
                 body: Arc::clone(body),
-                names: addresses(body).into(),
+                names: addresses(session, body).into(),
                 making,
             });
         debug_assert!(
@@ -413,7 +414,7 @@ fn make(
             made.push(None);
             continue;
         };
-        let own = own_of(&before.named(&presence.body), &held);
+        let own = own_of(&before.named(&presence.session, &presence.body), &held);
         let was = before.stubs.get(&presence.session);
         let stands = was.filter(|was| {
             std::ptr::eq(was.body.as_ptr(), Arc::as_ptr(&presence.body))
@@ -851,7 +852,7 @@ pub fn beside(
     for (machine, sessions) in of {
         left += sessions.len().saturating_sub(MOST_FROM);
         for (session, presence) in sessions.into_iter().take(MOST_FROM) {
-            let own = own_of(&addresses(&presence.body), &held);
+            let own = own_of(&addresses(&presence.session, &presence.body), &held);
             let mut stub = stub_of(presence, machine, &own);
             if let Some(said) = stub.as_object_mut() {
                 said.remove(FENCE);
@@ -1308,7 +1309,7 @@ fn lapses_at(since: i64, linked: Option<i64>) -> i64 {
 fn held_by(presences: &[Presence], now: i64, before: &mut Before) -> HashMap<String, usize> {
     let mut held = HashMap::new();
     for presence in (presences.iter()).filter(|presence| super::kept_standing(presence)) {
-        let names = before.named(&presence.body);
+        let names = before.named(&presence.session, &presence.body);
         for name in names.iter() {
             if super::holds_name(presence, name, now) {
                 *held.entry(name.clone()).or_default() += 1;
@@ -1329,22 +1330,23 @@ fn own_of(names: &[String], held: &HashMap<String, usize>) -> Vec<String> {
     names.iter().filter(alone).cloned().collect()
 }
 
-/// The addresses `body` names, in an address's shape alone, upper case,
-/// each once.
-fn addresses(body: &Value) -> Vec<String> {
+/// The addresses `body`, a presence of `session`, is judged by
+/// ([`crate::forage::judged_by`]), upper case, each once, in the order
+/// it said them. A stub lists them so, and the node that holds only
+/// the stub judges it by the same list its session's own node does:
+/// laid by spelling, the one a session signs with was no longer first,
+/// and of more than are judged the stub's node kept another 64.
+fn addresses(session: &str, body: &Value) -> Vec<String> {
     #[cfg(test)]
     super::built::one("names");
-    let mut named: Vec<String> = body
-        .get("addresses")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .filter(|address| crate::forage::is_address(address))
-        .map(str::to_ascii_uppercase)
-        .collect();
-    named.sort();
-    named.dedup();
+    let listed = body.get("addresses").unwrap_or(&Value::Null);
+    let mut named: Vec<String> = Vec::new();
+    for address in crate::forage::judged_by(session, listed) {
+        let address = address.to_ascii_uppercase();
+        if !named.contains(&address) {
+            named.push(address);
+        }
+    }
     named
 }
 
