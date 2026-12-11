@@ -41,8 +41,8 @@ use crate::placement::{DeclaredFence, FenceFrom, Need, Work};
 use crate::record::{Session, State};
 use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
-pub(super) use asked::{Lane, Sprouting};
-use asked::{command, first_words};
+pub(super) use asked::{Lane, Sprouting, Told, told};
+use asked::{command, first_words, stood};
 pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
 use beside::{Begins, begins, fenced_as};
 
@@ -61,7 +61,8 @@ const WORDS_MOST: usize = 8192;
 /// one line. It waits for no room: one refused now is refused. A lane
 /// begun here is answered once a session of it is present, with that
 /// session's address, or with none where none is present by the time
-/// its answer must leave ([`below::present`]). One that
+/// its answer must leave ([`below::present`]). Its start says how
+/// the asking hold stood and what was said typed ([`stood`]). One that
 /// names a room beside this one ([`begins`]) is placed there by the
 /// same start, which asks it of that room through the link reaching
 /// it, saying which cell asked and declaring the agent fence, under
@@ -116,6 +117,13 @@ pub(super) async fn sprout<S: Store>(
         },
         folder,
         strict: true,
+        asked: stood(
+            shared,
+            (&hold, &session.address),
+            &first,
+            client,
+            asked.typed.clone(),
+        ),
         command: command(first, beside, asked.model.as_ref()),
         may_cost: false,
         carries: false,
@@ -125,7 +133,6 @@ pub(super) async fn sprout<S: Store>(
         owner: None,
         zone,
         made_by: beside.then(|| Maker::Cell(session.address.clone())),
-        asked: None,
         starter: None,
     };
     // Asked as the node, vouched for as the session the kernel named, as

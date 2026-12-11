@@ -2077,7 +2077,9 @@ fn rather_a_cutter(asked: &Start) -> bool {
 /// says who asked it; where an agent's start has no cell; and where
 /// its command hands its session no one seed to hash. What the ask
 /// itself said there is never read, so whichever this says replaces
-/// it.
+/// it. A sprout this node itself asks for a session of its own is
+/// said apart, since its command hands that session no seed
+/// ([`Shared::sprout_asked`]).
 fn said_asking(
     (by, started_by): (By, Option<&str>),
     at: i64,
@@ -2090,7 +2092,14 @@ fn said_asking(
     }
     let by = starts::found_asking(by, started_by)?;
     let words = sprout::seed_hash(command)?;
-    Asked { by, at, words }.fit()
+    let asker = None;
+    Asked {
+        by,
+        at,
+        words,
+        asker,
+    }
+    .fit()
 }
 
 /// `asked`, the person's start past room, as it is asked of the cloud:
@@ -24049,7 +24058,7 @@ impl<S: Store> Shared<S> {
             .shows_a_session(&asked.command)
             .then(|| (quest.clone(), cut::waits_for(&asked, SPROUT_PRESENT_WITHIN)));
         let at = jiff::Timestamp::now().as_millisecond();
-        asked.asked = said_asking((by, started_by.as_deref()), at, &asked.command, relayed);
+        self.says_asked(&mut asked, (by, started_by.as_deref()), at, relayed);
         let once = asked.once.take();
         let (mut lead, again) = match &once {
             Some(said) => {
@@ -24089,6 +24098,7 @@ impl<S: Store> Shared<S> {
             relay_proven: relayed.is_some_and(|(_, proven)| proven),
             quest,
             sprouted_from: self.vouched_sprouted_from(),
+            asked: (asked.asked.clone()).filter(|said| said.asker.is_some()),
             ..starts::Kept::asked(at, by, &asked)
         };
         // After the join, so an ask again under its name is answered the
@@ -24156,6 +24166,42 @@ impl<S: Store> Shared<S> {
     fn vouched_sprouted_from(&self) -> Option<String> {
         let vouched = self.vouched.as_ref()?;
         vouched.sprouted_from.clone()
+    }
+
+    /// Has `asked` say who asked it as this node counts it at `at`,
+    /// whatever the ask itself said: a sprout this node itself asks
+    /// as [`Self::sprout_asked`] says it, and any other start as
+    /// [`said_asking`] does.
+    fn says_asked(
+        &self,
+        asked: &mut Start,
+        who: (By, Option<&str>),
+        at: i64,
+        relayed: Option<(&str, bool)>,
+    ) {
+        let sprouted = self.sprout_asked(asked.asked.take(), who, at);
+        asked.asked = sprouted.or_else(|| said_asking(who, at, &asked.command, relayed));
+    }
+
+    /// What this node says asked a sprout it asks itself, for a
+    /// session the kernel showed it below a hold of its own: what
+    /// the sprout `said` of it as it read that hold, the hash of what
+    /// its lane is told first and how the hold stood
+    /// ([`crate::wire::Asker`]), with
+    /// who asked as this start judged its asker and when it counts
+    /// it, `at`. None of any other start, so whatever an ask that
+    /// came by a socket or a link says of its asker is dropped
+    /// ([`said_asking`]); and none where the sprout read no hold or
+    /// its asker is no cell.
+    fn sprout_asked(
+        &self,
+        said: Option<crate::wire::Asked>,
+        (by, started_by): (By, Option<&str>),
+        at: i64,
+    ) -> Option<crate::wire::Asked> {
+        self.vouched_sprouted_from()?;
+        let by = starts::found_asking(by, started_by)?;
+        crate::wire::Asked { by, at, ..said? }.fit()
     }
 
     /// Whether a start of `command` shows a session of its hold soon

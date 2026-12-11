@@ -895,8 +895,6 @@ const SEED_MOST: usize = 4000;
 /// 1; or where either is said and isn't text.
 #[must_use]
 pub fn seed_hash(command: &[String]) -> Option<String> {
-    use sha2::Digest as _;
-    use std::fmt::Write as _;
     let mut seeds = command
         .iter()
         .filter_map(|word| word.strip_prefix(SEED_VARIABLE)?.strip_prefix('='));
@@ -914,7 +912,19 @@ pub fn seed_hash(command: &[String]) -> Option<String> {
         Some(serde_json::Value::String(said)) => Some(said.as_str()),
         Some(_) => None,
     };
-    let (words, link) = (text("words")?, text("link")?);
+    Some(hash_of(text("words")?, text("link")?))
+}
+
+/// The hash [`seed_hash`] says of a seed whose words are `words` and
+/// whose link is `link`, empty where it has none: the SHA-256, in
+/// lowercase hex, of the first, a line feed, then the second. A node
+/// says it too of a sprout a session asked through its worker
+/// socket, of what that lane is told first and no link, since such
+/// a lane's command carries no seed.
+#[must_use]
+pub fn hash_of(words: &str, link: &str) -> String {
+    use sha2::Digest as _;
+    use std::fmt::Write as _;
     let mut hash = sha2::Sha256::new();
     hash.update(words);
     hash.update(b"\n");
@@ -923,7 +933,7 @@ pub fn seed_hash(command: &[String]) -> Option<String> {
     for byte in hash.finalize() {
         let _ = write!(said, "{byte:02x}");
     }
-    Some(said)
+    said
 }
 
 /// A sprout's seed as it goes to its session, and what it leaves out.
