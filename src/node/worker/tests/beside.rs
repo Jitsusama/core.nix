@@ -21,7 +21,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 
-use super::super::hyphae::{Unanswered, far, hung_then_beside, unnamed};
+use super::super::hyphae::machines::{Unanswered, far, hung_then_beside, unnamed};
 use super::far::{
     LATER, PLAN, asking, dialled, handed, hanging, hanging_to_wait, heard, read_of, record_of, said,
 };
