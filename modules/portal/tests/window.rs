@@ -675,7 +675,7 @@ fn kitty_in(home: &Folder) -> Receiver<String> {
     let (tell, told) = mpsc::channel();
     std::thread::spawn(move || {
         for asking in listener.incoming() {
-            let Ok(mut asking) = asking else { return };
+            let mut asking = asking.expect("kitty's socket takes who asks");
             let mut sent = Vec::new();
             let mut part = [0; 256];
             while !sent.ends_with(b"\x1b\\") {
