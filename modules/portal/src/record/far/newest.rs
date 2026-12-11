@@ -57,8 +57,12 @@ pub(super) enum Wants {
 /// What is kept of a record read from its newest while the talk
 /// before that is still to come.
 pub(super) struct Earlier {
-    /// The earliest entry read, which the next ask names.
-    before: String,
+    /// The entry each answer began at, the last being the earliest
+    /// read, which the next ask names. A log that holds an entry
+    /// twice is read before its newer holder, so a block may begin
+    /// where one did already, and walking on from it would go round
+    /// for ever.
+    walked: Vec<String>,
     /// The entries read before those the page shows, a block an
     /// ask, the newest block first.
     blocks: Vec<Vec<String>>,
@@ -93,11 +97,8 @@ impl Far {
     pub(super) fn begun(&mut self, first: String, earlier: bool) {
         self.lean = true;
         if earlier {
-            let blocks = Vec::new();
-            self.earlier = Some(Earlier {
-                before: first,
-                blocks,
-            });
+            let (walked, blocks) = (vec![first], Vec::new());
+            self.earlier = Some(Earlier { walked, blocks });
             self.page.starts_unread(false);
         } else {
             self.given = None;
@@ -139,23 +140,26 @@ impl Far {
     /// # Errors
     ///
     /// As an ask's, and where the node said no entry before those
-    /// read: the page stands, and the same block is asked for again.
+    /// read, or a block that begins where one did already: the page
+    /// stands, and the same block is asked for again.
     pub(super) fn back(&mut self) -> io::Result<bool> {
-        let Some(before) = self.earlier.as_ref().map(|earlier| earlier.before.clone()) else {
+        let walked = self.earlier.as_ref().map(|earlier| earlier.walked.clone());
+        let Some(before) = walked.as_ref().and_then(|walked| walked.last()) else {
             return Ok(false);
         };
         let asked = self.asks(&Wants::Before(before.clone()), &mut |_| Ok(()))?;
         if let Some(failed) = asked.failed {
             return Err(io::Error::other(failed));
         }
-        let first = asked.first.filter(|first| asked.whole && *first != before);
+        let further = |first: &String| walked.iter().flatten().all(|walked| walked != first);
+        let first = asked.first.filter(|first| asked.whole && further(first));
         let (Some(first), Some(earlier)) = (first, self.earlier.as_mut()) else {
             let none = "the node said none of the entries before those read";
             return Err(io::Error::other(none));
         };
         earlier.blocks.push(asked.block);
         if asked.earlier {
-            earlier.before = first;
+            earlier.walked.push(first);
             return Ok(false);
         }
         let blocks = self.earlier.take().map(|earlier| earlier.blocks);
@@ -339,6 +343,29 @@ mod tests {
         assert!(!far.owed(), "nothing asked for at once");
         let coming = format!("Missing : {COMING}");
         assert_eq!(said(far.page()), [&coming, "Person e3: Three"], "it stands");
+    }
+
+    #[test]
+    fn a_block_that_begins_where_one_did_already_is_none_of_the_talk_before() {
+        let (two, three) = (entry(&typed("e2", "Two")), entry(&replied("e3", "Three")));
+        let answers = vec![
+            answer(&[three.clone(), caught("e3", true)]),
+            answer(&[two, caught("e2", true)]),
+            answer(&[]),
+            // A log that holds an entry twice is read before its
+            // newer holder, and so says a block read already.
+            answer(&[three, caught("e3", true)]),
+            answer(&[]),
+        ];
+        let node = Node::of("record-far-twice", answers);
+        let mut far = read(&node.socket()).expect("the node says the record's newest");
+        assert_eq!(far.more().ok(), Some(false), "a block further back");
+        let why = far.more().expect_err("a block read already").to_string();
+        let unread = "the node said none of the entries before those read";
+        assert_eq!(why, unread, "which is no block of the talk before");
+        assert!(!far.owed(), "nothing asked for at once");
+        let coming = format!("Missing : {COMING}");
+        assert_eq!(said(far.page()), [&coming, "Model e3: Three"], "it stands");
     }
 
     #[test]
