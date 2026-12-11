@@ -2117,8 +2117,10 @@ mod tests {
         // the address the session always has, though it stands among
         // the oldest, in both makings; and that a name is judged as
         // said and only then laid in capitals and said once, so one
-        // said again in small letters among the newest costs the stub
-        // that place, as it costs the session's own node.
+        // said again in small letters among the newest costs a home
+        // node's stub that place, as it costs the session's own node.
+        // A room's row is cut from the list already said once, so the
+        // name said twice costs it none of its eight.
         let lane_of = "20261205-0a1b2c3dkest0002";
         let mut said = vec!["SIGN01".to_owned(), "KEST0002".to_owned()];
         said.extend((1..=67).map(|n| format!("PAST{n:02}")));
@@ -2179,6 +2181,63 @@ mod tests {
                 "SIGN01", "KEST0002", "PAST02", "PAST03", "PAST04", "PAST05", "PAST06", "PAST07"
             ]),
             "the row lists other than the first, its own and the newest six"
+        );
+    }
+
+    #[test]
+    fn a_rooms_row_is_cut_from_the_names_its_session_alone_goes_by() {
+        // Proves a room takes out the addresses another standing
+        // session goes by before it cuts a row to what its maker
+        // keeps, so the row is filled from the older names the
+        // session alone goes by. Cut first, a session whose newest
+        // names another goes by too is told by fewer than eight,
+        // though it holds more its maker could reach it by. Council
+        // 000177 (F5): the two steps swapped passed every case.
+        let lane_of = "20261205-0a1b2c3dkest0002";
+        let mut said = vec!["SIGN01".to_owned(), "KEST0002".to_owned()];
+        said.extend((1..=10).map(|n| format!("PAST{n:02}")));
+        let said: Vec<&str> = said.iter().map(String::as_str).collect();
+        let presences = [
+            lane(lane_of, "kestrel", &said),
+            lane("k2", "kestrel", &["ZULU01", "PAST08", "PAST09", "PAST10"]),
+        ];
+
+        let (to_a_maker, _) = beside(&presences, "osprey", &BTreeSet::new());
+
+        assert_eq!(
+            to_a_maker[lane_of]["addresses"],
+            json!([
+                "SIGN01", "KEST0002", "PAST02", "PAST03", "PAST04", "PAST05", "PAST06", "PAST07"
+            ]),
+            "the row isn't the first, its own and the newest six of those it alone goes by"
+        );
+    }
+
+    #[test]
+    fn a_rooms_row_leads_with_the_first_name_its_session_alone_goes_by() {
+        // Proves which address leads a room's row where another
+        // standing session goes by the one its session signs with: the
+        // next it lists, kept as the first is, with its own and the
+        // newest of the rest. The page at first said «the first its
+        // session lists» of every row.
+        let lane_of = "20261205-0a1b2c3dkest0002";
+        let mut said = vec!["SIGN01".to_owned(), "NEXT01".to_owned()];
+        said.extend((1..=9).map(|n| format!("PAST{n:02}")));
+        said.push("KEST0002".to_owned());
+        let said: Vec<&str> = said.iter().map(String::as_str).collect();
+        let presences = [
+            lane(lane_of, "kestrel", &said),
+            lane("k2", "kestrel", &["SIGN01"]),
+        ];
+
+        let (to_a_maker, _) = beside(&presences, "osprey", &BTreeSet::new());
+
+        assert_eq!(
+            to_a_maker[lane_of]["addresses"],
+            json!([
+                "NEXT01", "PAST04", "PAST05", "PAST06", "PAST07", "PAST08", "PAST09", "KEST0002"
+            ]),
+            "the row isn't the first left, the newest six and its own, with no shared name"
         );
     }
 

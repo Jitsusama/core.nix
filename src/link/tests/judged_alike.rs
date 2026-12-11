@@ -76,3 +76,36 @@ fn a_presence_lists_the_addresses_it_is_judged_by() {
     assert!(!listed("PAST01"), "the oldest, among the first 64");
     assert!(!listed(LANE), "its id is no address it lists");
 }
+
+#[test]
+fn the_addresses_kept_are_the_first_its_own_and_the_newest_at_each_count() {
+    // Proves the one rule a presence is judged by and a room's row is
+    // cut by keeps, at each count, the first address a session lists,
+    // its own and the newest of the rest, and under a count of two
+    // those two all the same. Council 000177 (F4, F9, F14): the rule
+    // took a count and no case held it but through its two callers.
+    let said = said();
+    let all: Vec<&str> = said.iter().map(String::as_str).collect();
+    let kept = |most: usize| forage::kept_of(LANE, &all, most);
+
+    for most in [0, 1, 2] {
+        assert_eq!(
+            kept(most),
+            [SIGNED, OWN],
+            "at {most}: other than the two kept whatever the count"
+        );
+    }
+    assert_eq!(
+        kept(8),
+        [
+            SIGNED, OWN, "PAST65", "PAST66", "PAST67", "PAST68", "PAST69", "PAST70"
+        ],
+        "at eight: other than the first, its own and the newest six"
+    );
+    assert_eq!(
+        kept(64),
+        judged(),
+        "at sixty-four: other than what a presence is judged by"
+    );
+    assert_eq!(kept(72), all, "at as many as it lists: one is let go");
+}
