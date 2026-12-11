@@ -1001,7 +1001,7 @@ impl<Out: Write> Window<Out> {
         };
         let says = Says {
             mode,
-            named: &self.cell.name,
+            named: self.record_names().unwrap_or(&self.cell.name),
             standing: self.cell.standing,
             // A note on the line names the chord to Normal in its own
             // words where it says one, and twice is once too many.
@@ -11773,8 +11773,13 @@ mod tests {
         opened.type_in("gg");
         assert_eq!(opened.window.modes.note, None, "a note is said still");
         let rows = opened.rows();
-        let named = rows[14] == "record of Gate on a Room \u{b7} :q goes back";
-        assert!(names_normal(&rows[13]) && named, "{:?}", &rows[13..]);
+        let named = rows[13].starts_with("Gate on a Room  ");
+        let said = rows[14] == "record \u{b7} :q goes back";
+        assert!(
+            names_normal(&rows[13]) && named && said,
+            "{:?}",
+            &rows[13..]
+        );
         // What closes the window closes the record, as it closes a
         // finder, and the cell is there as it was left.
         opened.type_in(":q");
@@ -11923,6 +11928,15 @@ mod tests {
         assert_eq!(opened.window.record_says(), None, "the record stayed");
     }
 
+    /// What the bar opens with: the name two squares of nothing end,
+    /// or the row's end where the bar says nothing after it.
+    fn bar_names(opened: &Opened) -> String {
+        let rows = opened.rows();
+        let bar = rows.len().checked_sub(2).and_then(|at| rows.get(at));
+        let named = bar.and_then(|bar| bar.split("  ").next());
+        named.unwrap_or_default().trim_end().to_owned()
+    }
+
     /// What the line says of the record shown while it says nothing
     /// else, its parts as one.
     fn record_said(opened: &Opened) -> String {
@@ -11954,20 +11968,21 @@ mod tests {
         let gate = rows.iter().any(|row| row.contains("at GATE01"));
         assert!(!gate, "the cell is shown with the record: {rows:?}");
         assert_eq!(opened.window.cell.address, "GATE01", "the cell under");
-        let mirror = "record of The Mirror Builds \u{b7} :q goes back";
-        assert_eq!(record_said(&opened), mirror);
+        // The bar opens with the session he reads, not the cell
+        // under it, and the row under says the once that it's a
+        // record.
+        let record = "record \u{b7} :q goes back";
+        assert_eq!(record_said(&opened), record);
+        assert_eq!(bar_names(&opened), "The Mirror Builds");
         // His Escape is for what he reads, and the cell under isn't
-        // it: nothing is sent, and the line says so and whose record
-        // this is. Then it says what the record is again.
+        // it: nothing is sent, and the line says so and why. Then
+        // it says what the record is again.
+        let whose = "the record is another session's";
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
-        notes(
-            &opened,
-            &["nothing cancelled", "record of The Mirror Builds"],
-        );
+        notes(&opened, &["nothing cancelled", whose]);
         // Anything else sent there goes nowhere too, and is said
         // as what it is: only an Escape would have cancelled, however
         // the terminal spells one.
-        let whose = "record of The Mirror Builds";
         for (sent, said) in [
             (&b"this\n"[..], "nothing sent"),
             (b"\x1b[27u", "nothing cancelled"),
@@ -11981,7 +11996,7 @@ mod tests {
             notes(&opened, &[said, whose]);
         }
         opened.type_in("j");
-        assert_eq!(under(&opened), mirror, "what the line says after");
+        assert_eq!(under(&opened), record, "what the line says after");
         // The number of the cell shown, or none, is that cell's own
         // record, which takes the other's place; what's sent over it
         // is the cell's, which heard nothing sent over the mirror's.
@@ -11990,8 +12005,8 @@ mod tests {
             opened.until("all said in s2");
             runs(&mut opened, own);
             opened.until("all said in s1");
-            let says = "record of Gate on a Room \u{b7} :q goes back";
-            assert_eq!(record_said(&opened), says, ":{own}");
+            assert_eq!(record_said(&opened), record, ":{own}");
+            assert_eq!(bar_names(&opened), "Gate on a Room", ":{own}");
         }
         let rest = opened
             .window
@@ -12019,11 +12034,12 @@ mod tests {
         );
         runs(&mut opened, "Record 2");
         opened.until("all said in s2");
-        let mirror = "record of The Mirror Builds \u{b7} :q goes back";
-        assert_eq!(record_said(&opened), mirror);
+        assert_eq!(record_said(&opened), "record \u{b7} :q goes back");
+        assert_eq!(bar_names(&opened), "The Mirror Builds");
         runs(&mut opened, "q");
         opened.until("at GATE01");
         assert_eq!(opened.window.record_says(), None, ":q kept the record");
+        assert_eq!(bar_names(&opened), "Gate on a Room", "the cell again");
         // A record nobody gave is said by the name of the session
         // asked for, never the cell's under it.
         let refused = "that session runs on kestrel, and no link carries a session's entries yet";
