@@ -272,12 +272,14 @@ pub fn about(works: &str, titles: &[&str]) -> String {
 /// 2026-12-11). Only a session that asks him is read, where each
 /// row's line was weighed at every making and most thrown away.
 ///
-/// What it works on is held to one line the same way. It is a
-/// session's words as its want's line is and stands in the same
-/// place, after which machine and under whom, and it went out as
-/// written: a break or a mark that turns text round in it bent the
-/// row as the line once did, on every row that asks nothing (two
-/// readers of a later council, 2026-12-11).
+/// What it works on is put on one line as the kit holds words from
+/// outside to one. It is a session's words as its want's line is
+/// and stands in the same place, after which machine and under whom,
+/// and it went out as written: a break or a mark that turns text
+/// round in it bent the row as the line once did, on every row that
+/// asks nothing (two readers of a later council, 2026-12-11). It is
+/// not cut as the line is: the shell cuts a row's note to its width,
+/// and a case on niri holds that the note says it whole.
 ///
 /// The ask is served apart too (`Row::asked`): For You's row of a
 /// session that asks him named itself by the presence's own line, read
@@ -309,7 +311,7 @@ fn asked_and_noted(
         text(presence, "/worksOn").unwrap_or(""),
         &[title, text(presence, "/questInfo/title").unwrap_or("")],
     );
-    (asked, crate::drawer::one_line(&working))
+    (asked, terminal_kit::layout::spaced(&working))
 }
 
 /// What a session does, as its row says it: what it wants of Joel, its
@@ -1077,7 +1079,8 @@ mod tests {
     /// Beside a payload it is still noted as one that can't be shown
     /// and served as no ask. What a session works on is noted on one
     /// line too, nothing in it that turns text round, where it asks
-    /// nothing and where its line draws nothing.
+    /// nothing and where its line draws nothing; and whole however
+    /// long, since the shell cuts a note to the row's width.
     #[test]
     fn a_held_line_beside_words_is_noted_as_them_and_work_is_on_one_line() {
         let payload = r#"{"kind":"secret-ask","item":"op://v/i/f"}"#;
@@ -1089,23 +1092,26 @@ mod tests {
         };
         let held = |asked: &str| json!({"kind": "approval", "said": payload, "asked": asked});
         let bent = "mends\n\u{202e}the  reef";
+        let long = "reef ".repeat(60);
         assert_eq!(
             [
                 row(held("Which\n\u{202e}tide?"), "x"),
                 row(held(payload), "x"),
                 row(Value::Null, bent),
                 row(json!({"kind": "approval", "said": "\u{200b}\n"}), bent),
+                row(Value::Null, &long),
             ],
             [
                 ("Which tide?", "Which tide?"),
                 ("what it asks can't be shown here", ""),
                 ("mends the reef", ""),
                 ("mends the reef", ""),
+                (long.trim_end(), ""),
             ]
             .map(|(note, asked)| (note.to_owned(), asked.to_owned())),
             "what a row notes and serves as asked: a held line beside words, one beside a \
              payload, work said on two lines with a mark that turns text round by a session \
-             that asks nothing, and by one whose line draws nothing"
+             that asks nothing, by one whose line draws nothing, and work longer than a line is cut to"
         );
     }
 

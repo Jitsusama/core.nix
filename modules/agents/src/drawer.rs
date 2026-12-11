@@ -365,7 +365,7 @@ fn line(presence: Option<&Value>, part: &str) -> Option<(String, Option<i64>)> {
 /// of a cut. A line of unseen letters alone was said and drew nothing,
 /// and one that turns text round bent what the drawer drew after it (a
 /// council, 2026-12-11).
-pub(crate) fn one_line(said: &str) -> String {
+fn one_line(said: &str) -> String {
     let whole = terminal_kit::layout::spaced(said);
     if whole.chars().count() <= LINE {
         return whole;
