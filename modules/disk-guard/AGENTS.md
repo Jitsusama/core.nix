@@ -1995,10 +1995,11 @@ or launchd, and [`home.nix`][2] the account's.
   while the disks' use has moved less than a gibibyte since the last,
   only every six hours. A clear by hand on healthy disks waits on that
   spacing as any does, counted as the disks having moved, and the log
-  says once, as the clear's ask ends, from when it is measured; a disk
-  short of room since the last whole measure still has it read at
-  once. The clear stays unread, and so counted, until a measure
-  begins after it, whatever is owed since (`Owed::clear_kept`):
+  says once for each clear, as its ask ends, from when it is measured;
+  a disk already short of room since the last whole measure, as the
+  clear is made, still has it read at once. The clear stays unread,
+  and so counted, until a measure begins after it, whatever is owed
+  since (`Owed::clear_kept`):
   counted only while a measure was owed for it alone, a disk pressed
   inside the spacing kept the folder's old size for up to six hours.
   One made in the step a measure began is made after it, and dated
