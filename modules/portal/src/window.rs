@@ -8388,6 +8388,27 @@ mod tests {
     }
 
     #[test]
+    fn an_ask_writes_none_of_its_control_characters_to_his_terminal() {
+        let chord = (KeyCode::Char('n'), KeyModifiers::ALT);
+        let mut opened = opened_in(ONCE, (80, 15));
+        opened.until("ready");
+        opened.gives();
+        // The words are another machine's, and a session's to write:
+        // an escape that clears, a bell, the one-byte start of a
+        // sequence and a return to the row's start among them.
+        let mut lanes = says("NEARBY", "lanes Are Woven", "needs-you");
+        lanes["asks"] = json!("\u{1b}[2J\u{7}Weave\u{9b}31m them\rnow?");
+        node_says(&mut opened, &[lanes]);
+        opened.waits(&[]);
+        opened.struck_at(chord.0, chord.1, Instant::now() + Duration::from_secs(60));
+        opened.hears_joined("NEARBY", "echo at NEARBY; sleep 30");
+        opened.until("at NEARBY");
+        // What's left of each is its letters, which are words.
+        said_in_normal(&opened, "[2JWeave31m themnow?");
+        assert_eq!(opened.rows()[0], "at NEARBY", "the ask cleared the cell");
+    }
+
+    #[test]
     fn what_s_typed_as_a_window_opens_with_the_finder_over_a_cell_is_nobody_s() {
         let before = Instant::now();
         let mut opened = came_in(ONCE, (60, 15), Came::Listed);
