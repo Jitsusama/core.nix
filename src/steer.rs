@@ -27,8 +27,10 @@ use crate::record::{Session, State};
 /// The fields of a steer the harness reads, which are all that is written:
 /// `now` sends words into the turn under way, rather than after it, and
 /// `by` and `why` say who ordered an orchestrator's carry and for what,
-/// and `takes` what the machine it goes to says the program laying its
-/// work down there takes, as the node that tells it read it.
+/// `by` alone the program that wrote a steer from the machine
+/// ([`MACHINE`]), and `takes` what the machine an ordered carry goes to
+/// says the program laying its work down there takes, as the node that
+/// tells it read it.
 const FIELDS: [&str; 14] = [
     "text", "act", "to", "at", "from", "id", "want", "look", "value", "other", "now", "by", "why",
     TAKES,
@@ -78,8 +80,11 @@ pub fn acts() -> impl Iterator<Item = &'static str> {
 /// `{"act": "park", "at": <when>, "from": <who>}`, and nothing more.
 const PARK: &str = "park";
 
-/// The fields only an ordered carry carries.
-const ORDERING: [&str; 2] = ["by", "why"];
+/// The `from` of a steer a program of the machine's wrote, as the
+/// harness reads it: in these letters and no others. Only such a steer
+/// says `by` outside an ordered carry, naming that program
+/// ([`is_program`]).
+const MACHINE: &str = "machine";
 
 /// The fields only an answer carries.
 const ANSWERING: [&str; 4] = ["want", "look", "value", "other"];
@@ -186,14 +191,7 @@ impl Steer {
         } else if ANSWERING.iter().any(|field| body.contains_key(*field)) {
             return Err("only an answer names an ask, a look or a choice".to_owned());
         }
-        if act == Some(ordered::ACT) {
-            let why = body.get("why").and_then(Value::as_str).unwrap_or("");
-            if why.trim().is_empty() {
-                return Err("an ordered carry says why, as `why`".to_owned());
-            }
-        } else if ORDERING.iter().any(|field| body.contains_key(*field)) {
-            return Err("only an ordered carry says who ordered it and why".to_owned());
-        }
+        names_its_writer(&body, act)?;
         if body.contains_key(TAKES) && act != Some(ordered::ACT) {
             return Err(
                 "only an ordered carry says what its machine takes, as one line of `takes`"
@@ -427,6 +425,46 @@ pub fn its_holder_among(id: &str, holders: &[hold::Held]) -> Option<bool> {
 pub fn wake(file: &Path, address: &str) -> io::Result<()> {
     let said = serde_json::json!({ "steered": address, "at": named_now() });
     fs::write(file, format!("{said}\n"))
+}
+
+/// Why what `body` says of who wrote it and why isn't a steer's, if it
+/// isn't, for one whose act is `act`. An ordered carry says why, and
+/// who ordered it as its node lays it. No other steer says why, and one
+/// says `by` only where its `from` is [`MACHINE`] and `by` can name a
+/// program ([`is_program`]), as the harness keeps it of such a steer
+/// and of no other.
+fn names_its_writer(body: &Map<String, Value>, act: Option<&str>) -> Result<(), String> {
+    if act == Some(ordered::ACT) {
+        let why = body.get("why").and_then(Value::as_str).unwrap_or("");
+        if why.trim().is_empty() {
+            return Err("an ordered carry says why, as `why`".to_owned());
+        }
+        return Ok(());
+    }
+    let from_the_machine = body.get("from").and_then(Value::as_str) == Some(MACHINE);
+    if body.contains_key("why") || (body.contains_key("by") && !from_the_machine) {
+        return Err("only an ordered carry says who ordered it and why".to_owned());
+    }
+    if let Some(by) = body.get("by")
+        && !by.as_str().is_some_and(is_program)
+    {
+        return Err(
+            "a steer from the machine names the program that wrote it, as `by`: a \
+             lower-case letter, then at most 39 lower-case letters, digits or dashes"
+                .to_owned(),
+        );
+    }
+    Ok(())
+}
+
+/// Whether `name` can be a program's, as the harness holds the `by` of
+/// a steer from the machine: a lower-case letter, then at most 39
+/// lower-case letters, digits or dashes.
+fn is_program(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    name.len() <= 40
+        && bytes.next().is_some_and(|byte| byte.is_ascii_lowercase())
+        && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
 
 /// Whether `name` can be a machine's, as a hostname is: letters, digits,
