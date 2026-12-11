@@ -103,6 +103,7 @@ mod rousing;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -170,11 +171,16 @@ pub(super) const LONGEST_WHY: usize = 200;
 const SHUT_BY_MAKER_MOST: usize = crate::link::SENSES_MOST;
 
 /// How long after the machine that made a room last said a unit is
-/// shut that it is asked of the unit again while a cell here is
-/// refused it ([`Sensing::asked_again`]): its table, or its judgement
-/// of this room's fences, may have moved since without its starting
-/// again, as when its own fences were at fault for a time.
+/// shut, at the soonest, that it is asked of the unit again while a
+/// cell here is refused it ([`Sensing::asked_again`]): its table, or
+/// its judgement of this room's fences, may have moved since without
+/// its starting again, as when its own fences were at fault for a
+/// time.
 pub(super) const SHUT_ASKED_AGAIN: Duration = Duration::from_secs(10 * 60);
+
+/// How much longer than [`SHUT_ASKED_AGAIN`] it may be, drawn at each
+/// word ([`shut_due`]).
+const SHUT_DRAWN_OVER: Duration = Duration::from_secs(5 * 60);
 
 /// A unit the machine that made a room says is shut to the cells
 /// there held as strictly as `fence` ([`Sensing::shut_by_maker`]).
@@ -183,8 +189,24 @@ struct Shut {
     fence: Kind,
     /// The machine that said so.
     maker: String,
-    /// When it last said so.
-    said: tokio::time::Instant,
+    /// When it is asked of again, drawn as it last said so.
+    due: tokio::time::Instant,
+}
+
+/// When units the machine that made a room says now are shut are
+/// asked of again: [`SHUT_ASKED_AGAIN`] on and up to
+/// [`SHUT_DRAWN_OVER`] more, drawn evenly once a word, as every retry
+/// toward a room draws its waits, so rooms it refused in one instant,
+/// as when it started again, ask of it apart. A count beside the
+/// clock's nanoseconds keeps two draws in one tick apart.
+fn shut_due(said: tokio::time::Instant) -> tokio::time::Instant {
+    static DRAWN: AtomicU32 = AtomicU32::new(0);
+    let nanos = jiff::Timestamp::now().subsec_nanosecond().unsigned_abs();
+    let nth = DRAWN
+        .fetch_add(1, Ordering::Relaxed)
+        .wrapping_mul(0x9e37_79b9);
+    let drawn = super::maker_reads::mixed(nanos ^ nth) % 1000;
+    said + SHUT_ASKED_AGAIN + SHUT_DRAWN_OVER * drawn / 1000
 }
 
 /// Why a gathering stopped where the store's reading of the presences
@@ -987,8 +1009,8 @@ impl Sensing {
     /// after asks of it failed or a new link reaches it
     /// ([`Self::let_go_of_maker`]), or answers an ask of it without
     /// saying so ([`Self::opened_by_maker`]), as it is asked
-    /// [`SHUT_ASKED_AGAIN`] after it last said so; one said again is
-    /// kept as said now. At most
+    /// [`SHUT_ASKED_AGAIN`] or a little longer after it last said so
+    /// ([`shut_due`]); one said again is kept as said now. At most
     /// [`SHUT_BY_MAKER_MOST`] are, and one past them is asked of again
     /// as cells sense it. What the tray held of one newly kept is let
     /// go of ([`Tray::let_go_of_shut`]): it is no newer than the word.
@@ -1002,7 +1024,7 @@ impl Sensing {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let (mut moved, mut again, mut newly) = (false, false, Vec::new());
-        let said = tokio::time::Instant::now();
+        let due = shut_due(tokio::time::Instant::now());
         for unit in shut {
             let Some(&fence) = fences.get(unit) else {
                 continue;
@@ -1011,13 +1033,13 @@ impl Sensing {
             let maker = maker.to_owned();
             match kept.get_mut(unit) {
                 Some(held) if held.fence <= fence => {
-                    held.said = said;
+                    held.due = due;
                     again = true;
                     continue;
                 }
-                Some(held) => *held = Shut { fence, maker, said },
+                Some(held) => *held = Shut { fence, maker, due },
                 None if room => {
-                    kept.insert(unit.clone(), Shut { fence, maker, said });
+                    kept.insert(unit.clone(), Shut { fence, maker, due });
                 }
                 None => continue,
             }
@@ -1115,15 +1137,13 @@ impl Sensing {
     /// Each unit a cell here was refused at the last gathering as the
     /// machine that made this room said it is shut
     /// ([`Self::refused_by_maker`]), where it last said so
-    /// [`SHUT_ASKED_AGAIN`] or longer ago, with the strictest fence of
+    /// [`SHUT_ASKED_AGAIN`] or longer ago, as drawn then
+    /// ([`shut_due`]), with the strictest fence of
     /// the cells refused it: that machine is asked of each again, so
     /// one it opens since is told ([`Self::opened_by_maker`]). Its
     /// cells stay refused till then, so none is told twice.
     pub(super) fn asked_again(&self) -> Vec<(Unit, Kind)> {
-        let due = tokio::time::Instant::now().checked_sub(SHUT_ASKED_AGAIN);
-        let Some(due) = due else {
-            return Vec::new();
-        };
+        let now = tokio::time::Instant::now();
         let refused = (self.refused_last)
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -1133,7 +1153,7 @@ impl Sensing {
             .unwrap_or_else(PoisonError::into_inner);
         refused
             .into_iter()
-            .filter(|(unit, _)| kept.get(unit).is_some_and(|held| held.said <= due))
+            .filter(|(unit, _)| kept.get(unit).is_some_and(|held| held.due <= now))
             .filter_map(|(unit, fence)| Some((Unit::parse(&unit).ok()?, fence)))
             .collect()
     }
@@ -1155,7 +1175,7 @@ impl Sensing {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         kept.values()
-            .map(|held| held.said + SHUT_ASKED_AGAIN)
+            .map(|held| held.due)
             .filter(|due| *due > now)
             .min()
     }
@@ -6976,14 +6996,14 @@ mod tests {
             BTreeMap::new(),
             "and its maker is asked of it no more for now"
         );
-        tokio::time::advance(Duration::from_secs(10 * 60)).await;
+        tokio::time::advance(Duration::from_secs(15 * 60)).await;
         let judged = refused_by(&sensing, one());
         assert_eq!(
             units(&judged["aaaaaa"]),
             [""; 0],
-            "ten minutes on, its cell is refused still"
+            "fifteen minutes on, its cell is refused still"
         );
-        sensing.keep(judged, 602_000);
+        sensing.keep(judged, 902_000);
         let asked = sensing.asked_of_maker();
         let to = asked.get("changes").map(|to| (&to.units[..], &to.fences));
         assert_eq!(
@@ -6991,5 +7011,231 @@ mod tests {
             Some((shut, &fences)),
             "but its maker is asked of it again, at the fence it shut it at"
         );
+    }
+
+    // A maker that says a unit is shut again as it is asked of it
+    // again begins its ten to fifteen minutes again, drawn once, and
+    // wakes what asks it, so the unit is asked of so often while it
+    // stays shut and no faster.
+    #[tokio::test(start_paused = true)]
+    async fn a_unit_its_maker_shuts_again_is_asked_of_ten_minutes_after_the_last_word() {
+        let sensing = Sensing::at(None);
+        let twelve = format!("{TERN}/12");
+        let one = || {
+            let cell = taken("AAAAAA", &[&twelve], Kind::Strict);
+            BTreeMap::from([("aaaaaa".to_owned(), cell)])
+        };
+        let gather = |at: i64| sensing.keep(refused_by(&sensing, one()), at);
+        let woken = || async {
+            let woke = sensing.shut_said_again();
+            tokio::time::timeout(Duration::ZERO, woke).await.is_ok()
+        };
+        gather(1_000);
+        assert_eq!(
+            sensing.shut_asked_again_at(),
+            None,
+            "nothing kept, none due"
+        );
+        let fences = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
+        let shut = std::slice::from_ref(&twelve);
+        let drawn = |said| said + SHUT_ASKED_AGAIN..said + Duration::from_secs(15 * 60);
+        let first = tokio::time::Instant::now();
+        assert!(
+            sensing.shut_by_maker("osprey", shut, &fences),
+            "the first word keeps it"
+        );
+        let due = sensing.shut_asked_again_at().expect("one kept is due");
+        assert!(drawn(first).contains(&due), "due ten to fifteen minutes on");
+        assert!(
+            !woken().await,
+            "a unit newly kept wakes the gathering, not this"
+        );
+        gather(2_000);
+        tokio::time::advance(Duration::from_secs(6 * 60)).await;
+        let second = tokio::time::Instant::now();
+        assert!(
+            !sensing.shut_by_maker("osprey", shut, &fences),
+            "said again, what is kept is as it was"
+        );
+        assert!(woken().await, "but what asks the maker is woken");
+        let due = sensing.shut_asked_again_at().expect("one kept is due");
+        assert!(
+            drawn(second).contains(&due),
+            "to read that it is due ten to fifteen minutes after the last word"
+        );
+        tokio::time::advance(Duration::from_secs(5 * 60)).await;
+        gather(3_000);
+        assert_eq!(
+            sensing.asked_of_maker(),
+            BTreeMap::new(),
+            "eleven minutes after the first word, five after the last, it isn't asked"
+        );
+        let tick = Duration::from_millis(1);
+        tokio::time::advance(due - tick - tokio::time::Instant::now()).await;
+        gather(4_000);
+        assert_eq!(
+            sensing.asked_of_maker(),
+            BTreeMap::new(),
+            "a moment before the time drawn at the last word, it isn't"
+        );
+        tokio::time::advance(tick).await;
+        gather(5_000);
+        assert_eq!(
+            sensing.asked_of_maker()["changes"].units,
+            shut,
+            "at it, it is, as it was drawn once"
+        );
+        assert_eq!(
+            sensing.shut_asked_again_at(),
+            None,
+            "and one due already wakes nothing, so nothing spins on it"
+        );
+    }
+
+    // Only the maker's own answer, at the fence it shut a unit at or
+    // stricter, lets the unit go: an answer to a looser cell's ask
+    // says nothing of what a stricter cell may sense.
+    #[test]
+    fn a_shut_unit_is_opened_by_its_maker_answering_at_its_fence_or_stricter() {
+        let sensing = Sensing::at(None);
+        let twelve = format!("{TERN}/12");
+        let one = || {
+            let cell = taken("AAAAAA", &[&twelve], Kind::Strict);
+            BTreeMap::from([("aaaaaa".to_owned(), cell)])
+        };
+        sensing.keep(refused_by(&sensing, one()), 1_000);
+        let strict = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
+        let loose = BTreeMap::from([(twelve.clone(), Kind::None)]);
+        let asked = std::slice::from_ref(&twelve);
+        assert!(
+            sensing.shut_by_maker("osprey", asked, &strict),
+            "the word keeps it"
+        );
+        assert_eq!(
+            units(&refused_by(&sensing, one())["aaaaaa"]),
+            [""; 0],
+            "so its cell is refused it"
+        );
+        assert_eq!(
+            sensing.opened_by_maker("heron", asked, &strict),
+            0,
+            "another machine's answer opens nothing"
+        );
+        assert_eq!(
+            sensing.opened_by_maker("osprey", asked, &loose),
+            0,
+            "nor does its answer to a looser cell's ask"
+        );
+        assert_eq!(
+            units(&refused_by(&sensing, one())["aaaaaa"]),
+            [""; 0],
+            "so its cell is refused still"
+        );
+        assert_eq!(
+            sensing.opened_by_maker("osprey", asked, &strict),
+            1,
+            "its answer at the fence it shut it at opens it"
+        );
+        assert_eq!(
+            units(&refused_by(&sensing, one())["aaaaaa"]),
+            [twelve.as_str()],
+            "and its cell senses it once more"
+        );
+        assert_eq!(
+            sensing.opened_by_maker("osprey", asked, &strict),
+            0,
+            "and its next answer opens nothing more, none being kept"
+        );
+    }
+
+    // Where two cells are refused a unit, the maker is asked of it
+    // again at the stricter one's fence, whichever is gathered first,
+    // so its answer tells both; and what was refused is forgotten once
+    // nothing is kept shut, so a later word is asked of again only as
+    // a gathering refuses it.
+    #[tokio::test(start_paused = true)]
+    async fn a_shut_unit_is_asked_again_at_the_strictest_refused_fence_till_none_is_kept() {
+        let sensing = Sensing::at(None);
+        let twelve = format!("{TERN}/12");
+        let two = || {
+            BTreeMap::from([
+                (
+                    "aaaaaa".to_owned(),
+                    taken("AAAAAA", &[&twelve], Kind::Fence),
+                ),
+                (
+                    "bbbbbb".to_owned(),
+                    taken("BBBBBB", &[&twelve], Kind::Strict),
+                ),
+            ])
+        };
+        sensing.keep(refused_by(&sensing, two()), 1_000);
+        let loose = BTreeMap::from([(twelve.clone(), Kind::None)]);
+        let strict = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
+        let shut = std::slice::from_ref(&twelve);
+        assert!(
+            sensing.shut_by_maker("osprey", shut, &loose),
+            "shut at the loosest fence, it is kept"
+        );
+        let judged = refused_by(&sensing, two());
+        assert_eq!(
+            judged.values().map(units).collect::<Vec<_>>(),
+            [Vec::<String>::new(), Vec::new()],
+            "and both cells are refused it"
+        );
+        sensing.keep(judged, 2_000);
+        tokio::time::advance(Duration::from_secs(15 * 60)).await;
+        assert_eq!(
+            sensing.asked_of_maker()["changes"].fences,
+            strict,
+            "its maker is asked of it again at the stricter cell's fence"
+        );
+        assert_eq!(
+            sensing.opened_by_maker("osprey", shut, &strict),
+            1,
+            "its answer at that fence lets it go, so nothing is kept shut"
+        );
+        sensing.keep(refused_by(&sensing, BTreeMap::new()), 3_000);
+        assert!(
+            sensing.shut_by_maker("osprey", shut, &strict),
+            "said shut again with no cell left, it is kept"
+        );
+        tokio::time::advance(Duration::from_secs(15 * 60)).await;
+        assert_eq!(
+            sensing.asked_of_maker(),
+            BTreeMap::new(),
+            "but no gathering refused it since, so nothing is asked of again"
+        );
+    }
+
+    // A maker that starts again is asked by every room at once, and
+    // refuses them all in one second: each room asks it again apart,
+    // over the five minutes past the ten, so they don't come back to
+    // it together then, nor at each ten minutes after.
+    #[tokio::test(start_paused = true)]
+    async fn rooms_refused_a_unit_in_one_instant_ask_of_it_again_apart() {
+        let twelve = format!("{TERN}/12");
+        let fences = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
+        let shut = std::slice::from_ref(&twelve);
+        let rooms: Vec<Sensing> = (0..16).map(|_| Sensing::at(None)).collect();
+        let said = tokio::time::Instant::now();
+        for room in &rooms {
+            assert!(room.shut_by_maker("osprey", shut, &fences));
+        }
+        let due = || {
+            let dues = rooms.iter().map(Sensing::shut_asked_again_at);
+            let after = dues.map(|due| due.map(|due| due - said));
+            after.collect::<Option<Vec<Duration>>>()
+        };
+        let after = due().expect("each room keeps it, so each has it due");
+        assert_eq!(due(), Some(after.clone()), "drawn once, as it was said");
+        let soonest = SHUT_ASKED_AGAIN;
+        let latest = SHUT_ASKED_AGAIN + Duration::from_secs(5 * 60);
+        assert!(
+            after.iter().all(|after| (soonest..latest).contains(after)),
+            "each ten to fifteen minutes on: {after:?}"
+        );
+        let seconds: BTreeSet<u64> = after.iter().map(Duration::as_secs).collect();
+        assert!(seconds.len() > 1, "and not all in one second: {after:?}");
     }
 }
