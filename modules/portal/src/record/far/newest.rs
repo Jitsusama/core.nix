@@ -12,7 +12,10 @@
 //! those come, under a first line that says they are still read,
 //! and is made again from every entry in the order written once
 //! the record's first is read: so what he reads moves under him
-//! the once, and not at each block.
+//! the once, and not at each block. What the record gains is asked
+//! for beside each block, whether or not the block came, and a node
+//! that gives none of a block a few times running has the page say
+//! that the talk before couldn't be read, until one comes.
 //!
 //! The reader's answer says where what it said begins (`first`)
 //! and whether the log holds any entry before that (`earlier`). A
@@ -34,6 +37,11 @@ pub(super) const NEWEST: usize = 300;
 /// How many of the entries before those read are asked for at a
 /// time, which is the most a reader answers.
 const BLOCK: usize = 2000;
+
+/// How many times running the node may give no block of the talk
+/// before, ahead of the page saying that it couldn't be read: a
+/// link that drops is up again within a try or two.
+const STALLED: usize = 3;
 
 /// What an ask is for.
 pub(super) enum Wants {
@@ -58,10 +66,25 @@ pub(super) struct Earlier {
 
 impl Far {
     /// Whether more of the record is there to be asked for at once:
-    /// the talk before the entries read, where the node answered
-    /// when last asked.
+    /// the talk before the entries read, where the node gave the
+    /// block last asked for.
     pub fn owed(&self) -> bool {
-        self.earlier.is_some() && !self.stumbled
+        self.earlier.is_some() && self.stumbles == 0
+    }
+
+    /// Counts a block the node gave, or one it `failed` to, and
+    /// says whether the page's first line changed: it says that
+    /// the talk before couldn't be read once enough have failed
+    /// running, and that it is still read once one comes.
+    pub(super) fn stumbled(&mut self, failed: bool) -> bool {
+        let was = self.stumbles >= STALLED;
+        self.stumbles = if failed { self.stumbles + 1 } else { 0 };
+        let stalled = self.stumbles >= STALLED;
+        let turned = was != stalled && self.earlier.is_some();
+        if turned {
+            self.page.starts_unread(stalled);
+        }
+        turned
     }
 
     /// Takes the reader to answer an ask for less, its first answer
@@ -75,7 +98,7 @@ impl Far {
                 before: first,
                 blocks,
             });
-            self.page.starts_unread();
+            self.page.starts_unread(false);
         } else {
             self.given = None;
         }
@@ -151,9 +174,9 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::record::COMING;
     use crate::record::far::tests::{ENDED, Node, entering, entry, out, read};
     use crate::record::tests::said;
+    use crate::record::{COMING, UNREAD};
     use crate::wrote::{replied, typed};
 
     /// Where a reader that knows the words is caught up to: the
@@ -168,16 +191,22 @@ mod tests {
         vec![entering(), out(&lines.concat()), ENDED.to_owned()]
     }
 
+    /// An answer of a node that gave none of what was asked for.
+    fn dropped() -> Vec<String> {
+        let failed = json!({"Failed": "the link dropped"});
+        vec![entering(), failed.to_string()]
+    }
+
     #[test]
     fn a_record_is_its_newest_at_once_and_whole_once_the_talk_before_is_read() {
-        let failed = json!({"Failed": "the link dropped"}).to_string();
         let (one, two) = (entry(&typed("e1", "One")), entry(&replied("e2", "Two")));
         let (three, four) = (entry(&typed("e3", "Three")), entry(&replied("e4", "Four")));
         let five = entry(&typed("e5", "Five"));
         let answers = vec![
             answer(&[three, four, caught("e3", true)]),
             // The block before fails once, and is asked for again.
-            vec![entering(), failed],
+            dropped(),
+            answer(&[]),
             answer(&[two, caught("e2", true)]),
             // The record gains an entry while the talk before comes.
             answer(&[five]),
@@ -220,12 +249,77 @@ mod tests {
         let asked = [
             json!({"lean": true, "last": NEWEST}),
             before("e3"),
+            json!({"lean": true, "after": "e4"}),
             before("e3"),
             json!({"lean": true, "after": "e4"}),
             before("e2"),
             json!({"lean": true, "after": "e5"}),
         ];
         assert_eq!(node.asked(), asked, "what each ask was for");
+    }
+
+    #[test]
+    fn the_record_s_newest_go_on_coming_while_the_talk_before_can_t_be_read() {
+        let (one, two) = (entry(&replied("e1", "One")), entry(&typed("e2", "Two")));
+        let (three, four) = (entry(&replied("e3", "Three")), entry(&typed("e4", "Four")));
+        let answers = vec![
+            answer(&[three, caught("e3", true)]),
+            dropped(),
+            answer(&[four]),
+            dropped(),
+            answer(&[]),
+            dropped(),
+            answer(&[]),
+            answer(&[two, caught("e2", true)]),
+            answer(&[]),
+            answer(&[one, caught("e1", false)]),
+            answer(&[]),
+        ];
+        let node = Node::of("record-far-stalled", answers);
+        let mut far = read(&node.socket()).expect("the node says the record's newest");
+        let newest = ["Model e3: Three", "Person e4: Four"];
+        let under = |first: &str| {
+            [
+                format!("Missing : {first}"),
+                newest[0].into(),
+                newest[1].into(),
+            ]
+        };
+        assert!(far.more().is_err(), "no block came");
+        assert_eq!(said(far.page()), under(COMING), "what it gained came");
+        assert!(far.more().is_err(), "nor a second time");
+        assert_eq!(said(far.page()), under(COMING), "asked for again");
+        assert!(far.more().is_err(), "nor a third");
+        assert_eq!(
+            said(far.page()),
+            under(UNREAD),
+            "said, once it failed thrice"
+        );
+        assert!(!far.owed(), "and nothing is asked for at once");
+        assert_eq!(far.more().ok(), Some(true), "a block came");
+        assert_eq!(said(far.page()), under(COMING), "so it is read again");
+        assert!(far.owed(), "and the block before is asked for at once");
+        assert_eq!(far.more().ok(), Some(true), "the record's first is read");
+        let whole = ["Model e1: One", "Person e2: Two", newest[0], newest[1]];
+        assert_eq!(said(far.page()), whole, "and the page is whole");
+    }
+
+    #[test]
+    fn a_record_read_whole_once_its_node_answers_says_nothing_of_the_talk_before() {
+        let (one, two) = (entry(&replied("e1", "One")), entry(&typed("e2", "Two")));
+        let mut answers = vec![answer(&[two, caught("e2", true)])];
+        for _ in 0..STALLED {
+            answers.extend([dropped(), answer(&[])]);
+        }
+        answers.extend([answer(&[one, caught("e1", false)]), answer(&[])]);
+        let node = Node::of("record-far-healed", answers);
+        let mut far = read(&node.socket()).expect("the node says the record's newest");
+        for _ in 0..STALLED {
+            assert!(far.more().is_err(), "no block came");
+        }
+        assert_eq!(far.more().ok(), Some(true), "the record's first is read");
+        let whole = ["Model e1: One", "Person e2: Two"];
+        assert_eq!(said(far.page()), whole, "with no line that more comes");
     }
 
     #[test]
@@ -236,6 +330,7 @@ mod tests {
             // A reader that says more is before the entry asked
             // before, and none of it, would be asked for ever.
             answer(&[caught("e3", true)]),
+            answer(&[]),
         ];
         let node = Node::of("record-far-stuck", answers);
         let mut far = read(&node.socket()).expect("the node says the record's newest");
