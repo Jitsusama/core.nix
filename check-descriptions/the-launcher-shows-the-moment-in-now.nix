@@ -133,6 +133,7 @@
   presence's own line; a send refused over
   an answer an hour out is warned of in the journal with how long it's been out, where one
   refused inside the node's answering is said there with no warning; and the hour its looks
-  are split by turns as the clock turns a minute while the launcher is shut, so the opening
-  after splits none again, and holds still while it's open
+  are split by turns as the clock says a minute while the launcher is shut, to the hour of
+  the minute said, so the opening after splits none again, where a minute's turn leaves it
+  while the launcher is open or drawing a kept opening, and its shut turns it
 ''
