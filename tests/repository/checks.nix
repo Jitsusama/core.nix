@@ -232,6 +232,7 @@
       fi
       touch $out
     '';
+  stands-alone-waits = import ./stands-alone-waits.nix { inherit lib pkgs; };
 
   # No hardware address here could be a real device's, since one copied
   # beside the network a test names says where a machine has been

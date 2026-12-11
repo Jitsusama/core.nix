@@ -46,10 +46,12 @@ mod broken;
 mod far;
 mod log;
 mod marked;
+mod notes;
 mod shown;
 
 pub use far::Far;
 pub use log::Log;
+pub use notes::Notes;
 pub use shown::{Inks, Shown};
 
 /// The squares a call's line is kept to, cut at a word: a command

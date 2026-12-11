@@ -5,6 +5,7 @@
 //! the cell (Joel, 2026-12-05: "one
 //! window, one TUI"; "terminals cannot have left bars").
 //!
+//! - `band`: the room kitty leaves under a window's last row, taken for it.
 //! - `buffers`: the cells he opened, numbered as his editor's buffers.
 //! - `cells`: the node's cells, which one a name means, and what joins it.
 //! - `chords`: the portal's own keys, as the key map lists them.
@@ -46,6 +47,7 @@
 //! - `window`: the loop that hears the terminal, the cell and the node.
 //! - `words`: where Vim's word keys take a cursor on a cell's screen.
 
+mod band;
 mod brackets;
 pub mod buffers;
 pub mod cell;

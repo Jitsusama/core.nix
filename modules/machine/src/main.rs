@@ -84,13 +84,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
 use daemon_serve::serve::{Shared as Served, Wanted, accept, listen};
-use machine::firmware::answers::Answers;
+use machine::firmware::answers::{Answers, Asked, Failed, Heard, Said};
 use machine::interface::{APART, DOMAIN, KINDS, MADE, act_of, error, kind_of, place_of, refused};
 use machine::words::Words;
 use machine::{
@@ -1860,27 +1860,21 @@ fn firmware_loop(shared: &Arc<Shared>) {
                 std::thread::spawn(move || changes(&connection, &shared));
             }
         }
-        firmware_asked(shared, || bus.as_ref().map(|bus| fwupd(bus, &mut answers)));
+        firmware_asked(shared, || {
+            bus.as_ref().and_then(|bus| fwupd(bus, &mut answers))
+        });
     }
 }
 
-/// What fwupd said to one ask: the records its answers make, and
-/// whether it `listed` its devices. An ask it failed to list them for
-/// makes the host's record alone, which is some answer and not an
-/// empty one, yet speaks of no device.
-struct Said {
-    records: Vec<Value>,
-    listed: bool,
-}
-
-/// Asks fwupd by `ask` and keeps what it said, noting first which
-/// installs stood stopped and unread: the answer speaks of those, and
-/// of none stopped while the ask went. The three are one step so no
-/// caller asks first and notes after, by which an install stopped
-/// mid-ask is read by an answer from before it (a council, 2026-12-11).
+/// Asks fwupd by `ask` and keeps what it said, none where it wasn't
+/// reached, noting first which installs stood stopped and unread: the
+/// answer speaks of those, and of none stopped while the ask went.
+/// The three are one step so no caller asks first and notes after, by
+/// which an install stopped mid-ask is read by an answer from before
+/// it (a council, 2026-12-11).
 fn firmware_asked(shared: &Shared, ask: impl FnOnce() -> Option<Said>) {
     let stopped = lock(&shared.daemon).acting.unread.clone();
-    let said = ask().filter(|said| !said.records.is_empty());
+    let said = ask();
     firmware_said(&mut lock(&shared.daemon), said, &stopped);
 }
 
@@ -1938,137 +1932,76 @@ fn as_json(dict: &Dict) -> Value {
     Value::Object(dict.iter().map(|(k, v)| (k.clone(), plain(v))).collect())
 }
 
-/// The problem bits fwupd has named that the daemon's table doesn't
-/// know, kept so the journal says each once and not at every ask.
-static UNKNOWN_SAID: AtomicU64 = AtomicU64::new(0);
-
-/// What fwupd offers each device that takes updates, by its id, asked
-/// one by one; `told` is whether fwupd took that its asker shows a
-/// held device, without which what it answers of a hidden one is no
-/// answer (`firmware::answers::offered`). A problem the daemon's table doesn't
-/// know is said in the journal on the way, once, and so is an ask
-/// that went unanswered, once an error's name (`answers`).
-fn offered_by(
-    proxy: &zbus::blocking::Proxy<'_>,
-    devices: &[Value],
-    told: bool,
-    answers: &mut Answers,
-) -> BTreeMap<String, firmware::Offered> {
-    let mut offered = BTreeMap::new();
-    for device in devices {
-        let Some(id) = device["DeviceId"].as_str() else {
-            continue;
-        };
-        for bit in firmware::unknown_first(device["Problems"].as_u64(), &UNKNOWN_SAID) {
-            eprintln!(
-                "<4>fwupd names a problem this daemon's table doesn't know, bit {bit}, of \
-                 device {id:?}: said as problem-{bit} where its device is listed, and a \
-                 hidden device fwupd knows no firmware for is left off the list for it; \
-                 PROBLEMS in firmware.rs wants the bit's name from this fwupd's \
-                 FwupdDeviceProblem"
-            );
+/// How a call on the bus failed, as a round takes it: by its error's
+/// name where fwupd sent one, with the error's own words or, where it
+/// sent none, its name again.
+fn failed(error: zbus::Error) -> Failed {
+    match error {
+        zbus::Error::MethodError(name, why, _) => {
+            let name = name.to_string();
+            (Some(name.clone()), why.unwrap_or(name))
         }
-        let flags = device["Flags"].as_u64();
-        // fwupd offers only a device that takes updates anything.
-        if !firmware::takes_updates(flags) {
-            continue;
-        }
-        let heard = match proxy.call::<_, _, Vec<Dict>>("GetUpgrades", &(id,)) {
-            Ok(releases) => Ok(releases.first().map(as_json)),
-            Err(zbus::Error::MethodError(name, why, _)) => {
-                let why = why.unwrap_or_else(|| name.to_string());
-                Err((Some(name.to_string()), why))
-            }
-            Err(why) => Err((None, why.to_string())),
-        };
-        if let Some(line) = answers.unanswered_first(id, &heard) {
-            eprintln!("<4>{line}");
-        }
-        let said = firmware::answers::offered(told, flags, heard);
-        offered.insert(id.to_owned(), said);
+        other => (None, other.to_string()),
     }
-    offered
 }
 
-/// Every record fwupd's answers make, the host's first, a device whose
-/// ask went unanswered carrying its last real answer (`answers`); and
-/// whether fwupd listed its devices, without which the records speak
-/// of none.
-fn fwupd(connection: &zbus::blocking::Connection, answers: &mut Answers) -> Said {
-    type Dicts = Vec<Dict>;
-    let unlisted = |records| Said {
-        records,
-        listed: false,
-    };
-    let Ok(proxy) = fwupd_proxy(connection) else {
-        return unlisted(vec![]);
-    };
-    let text = |property: &str| proxy.get_property::<String>(property).ok();
-    // What the level is made of; an fwupd that can't say has none, and
-    // the journal says why.
-    let attributes: Vec<Value> = match proxy.call::<_, _, Dicts>("GetHostSecurityAttrs", &()) {
-        Ok(all) => all.iter().map(as_json).collect(),
-        Err(why) => {
-            eprintln!("<4>fwupd couldn't say its security attributes: {why}");
-            vec![]
-        }
-    };
-    let mut records = vec![firmware::host(
-        text("HostSecurityId").as_deref(),
-        &attributes,
-        text("HostProduct").as_deref(),
-        text("DaemonVersion").as_deref(),
-    )];
-    // Said on each ask, since fwupd keeps it by the connection's name and
-    // forgets it when fwupd starts again. One that won't take it answers
-    // that a device it holds back has nothing, which is then no answer,
-    // and the journal says so.
-    let told = proxy.call::<_, _, ()>("SetFeatureFlags", &(firmware::SHOWS_PROBLEMS,));
-    if let Err(why) = &told {
-        eprintln!("<4>fwupd wasn't told a held update is shown, so none is known of one: {why}");
+/// fwupd on the system bus, as a round asks it (`Asked`). It holds
+/// the calls alone, each answer made plain JSON and each failure
+/// named: what a round asks, in which order, and what it makes of the
+/// answers is the library's, where the cases reach it.
+struct OnBus<'a>(zbus::blocking::Proxy<'a>);
+
+impl OnBus<'_> {
+    /// What a call that takes nothing and answers a list said.
+    fn listed(&self, method: &str) -> Result<Vec<Value>, Failed> {
+        let all = self.0.call::<_, _, Vec<Dict>>(method, &());
+        all.map(|all| all.iter().map(as_json).collect())
+            .map_err(failed)
     }
-    // An fwupd that won't list its devices speaks of none: the host's
-    // record goes back alone and unlisted, so no install is judged by
-    // it. No answer kept is forgotten by it either: `carry` isn't
-    // reached, which over the host alone would forget every device's.
-    // It left no word in the journal, where each call beside it says
-    // why it failed (a council, 2026-12-11); its words are another
-    // program's, so they are said escaped and can break no line.
-    let devices = match proxy.call::<_, _, Dicts>("GetDevices", &()) {
-        Ok(devices) => devices,
-        Err(why) => {
-            let why = why.to_string();
-            let why = why.escape_debug();
-            eprintln!("<4>fwupd didn't list its devices, so Firmware lists none: {why}");
-            return unlisted(records);
-        }
-    };
-    let devices: Vec<Value> = devices.iter().map(as_json).collect();
-    let offered = offered_by(&proxy, &devices, told.is_ok(), answers);
-    // fwupd answers an empty history with an error of its own, which is
-    // no history. Any other is a history unread: read as none in silence,
-    // an update waiting for the restart went from the list with no word
-    // why (a council, 2026-12-11), so the journal says it.
-    let history = match proxy.call::<_, _, Dicts>("GetHistory", &()) {
-        Ok(entries) => entries.iter().map(as_json).collect::<Vec<_>>(),
-        Err(zbus::Error::MethodError(name, _, _)) if firmware::is_no_history(name.as_str()) => {
-            Vec::new()
-        }
-        Err(why) => {
-            eprintln!("<4>fwupd's history wasn't read, so no update waiting is known: {why}");
-            Vec::new()
-        }
-    };
-    records.extend(firmware::records(
-        &devices,
-        &offered,
-        &firmware::history(&history),
-    ));
-    answers.carry(&mut records);
-    Said {
-        records,
-        listed: true,
+}
+
+impl Asked for OnBus<'_> {
+    fn attributes(&self) -> Result<Vec<Value>, Failed> {
+        self.listed("GetHostSecurityAttrs")
     }
+
+    fn property(&self, name: &str) -> Option<String> {
+        self.0.get_property::<String>(name).ok()
+    }
+
+    fn told(&self) -> Result<(), Failed> {
+        let shows = (firmware::SHOWS_PROBLEMS,);
+        self.0
+            .call::<_, _, ()>("SetFeatureFlags", &shows)
+            .map_err(failed)
+    }
+
+    fn devices(&self) -> Result<Vec<Value>, Failed> {
+        self.listed("GetDevices")
+    }
+
+    fn upgrades(&self, id: &str) -> Heard {
+        let releases = self.0.call::<_, _, Vec<Dict>>("GetUpgrades", &(id,));
+        releases
+            .map(|releases| releases.first().map(as_json))
+            .map_err(failed)
+    }
+
+    fn history(&self) -> Result<Vec<Value>, Failed> {
+        self.listed("GetHistory")
+    }
+}
+
+/// What fwupd said to one round of asks (`Answers::round`), with what
+/// failed said in the journal; none where no proxy of it was made,
+/// which is an fwupd unreached.
+fn fwupd(connection: &zbus::blocking::Connection, answers: &mut Answers) -> Option<Said> {
+    let proxy = fwupd_proxy(connection).ok()?;
+    let (said, lines) = answers.round(&OnBus(proxy));
+    for line in lines {
+        eprintln!("<4>{line}");
+    }
+    Some(said)
 }
 
 /// What `UPower` says of each device it keeps, by its supply's name.
@@ -2767,7 +2700,6 @@ mod tests {
         assert!(!install_held(&shared), "a list's rows stayed as a watch's");
     }
 
-    // How an act ended is Firmware's to let go, as its own watch ends.
     /// A device's record as fwupd's answers make it, with what holds it
     /// back.
     fn fwupd_record(id: &str, problems: &[&str]) -> Value {
@@ -2783,8 +2715,9 @@ mod tests {
         }
     }
 
-    /// An answer of an fwupd reached that listed no devices: the
-    /// host's record alone, as `fwupd` makes of a failed `GetDevices`.
+    /// An answer of an fwupd reached that failed to list its devices:
+    /// the host's record alone, unlisted, which a case of
+    /// `Answers::round` holds a failed listing to.
     fn fwupd_unlisted() -> Said {
         Said {
             records: vec![firmware::host(None, &[], None, None)],
@@ -2792,6 +2725,7 @@ mod tests {
         }
     }
 
+    // How an act ended is Firmware's to let go, as its own watch ends.
     // Let go for Machine's rows too it went while Firmware was watched
     // whenever Machine wasn't, at the next watch of anything beginning
     // or ending; and an install stopped waiting for outlasts the watch
@@ -2916,7 +2850,10 @@ mod tests {
         firmware_said(&mut lock(&shared.daemon), going, &unread);
         let named = kept(&shared);
         // Read now, it is judged by what fwupd last listed, which an
-        // ask it lists nothing for leaves as it was.
+        // ask it lists nothing for leaves as it was. This slot alone
+        // holds that an unlisted answer is read by nothing: the one
+        // before it, still unread, is kept by `Acting::read` itself
+        // where its device is left out.
         firmware_said(&mut lock(&shared.daemon), unlisted(), &none);
         let failed = kept(&shared);
         firmware_said(&mut lock(&shared.daemon), None, &none);
@@ -2940,8 +2877,8 @@ mod tests {
             ),
             "what is kept after an fwupd that can't be reached, one that lists no \
              devices, an answer naming the update going, an fwupd that lists none and \
-             one unreached after that, and an answer naming none; and how many are \
-             unread after the first that lists none"
+             one unreached after that, both once it was read, and an answer naming \
+             none; and how many stood unread before the answer that named it"
         );
     }
 
@@ -2978,17 +2915,38 @@ mod tests {
             "how many ends are kept and unread: after an answer to an ask an install \
              stopped during, and after one to an ask begun since"
         );
-        // An ask that makes no records is an fwupd unreached.
-        firmware_asked(&shared, || {
-            Some(Said {
-                records: vec![],
-                listed: true,
-            })
-        });
+    }
+
+    // An fwupd unreached is held as the bare host, so the shell is
+    // told Firmware has nothing and isn't left waiting, and it judges
+    // no install: what was last listed stands.
+    #[test]
+    fn an_fwupd_unreached_is_held_as_a_bare_host_and_judges_no_install() {
+        let vocabulary: Value = serde_json::from_str(include_str!("../tests/words.json"))
+            .expect("the launcher's words parse");
+        let root = Root::new(std::env::temp_dir());
+        let shared = alone(&root, Some(Words::new(&vocabulary, ",", ".")));
+        let writing = fwupd_record("b10", &["update-in-progress"]);
+        let going = || Some(fwupd_listed(vec![writing.clone()]));
+        firmware_asked(&shared, going);
+        let key = "install:b10";
+        assert!(lock(&shared.daemon).acting.begin(key), "an install goes");
+        let stopped = Err(acts::refused("stopped", ""));
+        firmware_ended(&shared, key.to_owned(), &stopped, Duration::from_secs(1741));
+        firmware_asked(&shared, going);
+        firmware_asked(&shared, || None);
+        let mut daemon = lock(&shared.daemon);
+        let_go(&mut daemon);
         assert_eq!(
-            lock(&shared.daemon).firmware,
-            vec![firmware::host(None, &[], None, None)],
-            "what is held of an ask that made no records"
+            (
+                daemon.firmware.clone(),
+                daemon.acting.ended.keys().cloned().collect::<Vec<_>>()
+            ),
+            (
+                vec![firmware::host(None, &[], None, None)],
+                vec![key.to_owned()]
+            ),
+            "what is held of an fwupd unreached, and the installs kept through it"
         );
     }
 
