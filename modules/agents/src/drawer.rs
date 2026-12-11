@@ -756,7 +756,10 @@ fn asked(presence: Option<&Value>) -> String {
     };
     let read = wants::weighed(wants);
     let above = one_line(if read.held { read.whole } else { read.line });
-    let cut = !read.held && above != terminal_kit::layout::spaced(read.line);
+    // With no whole ask the fact above is the line to its cut, so a
+    // line past it is its own whole ask. A held line is read as none
+    // and is never past it.
+    let cut = above != terminal_kit::layout::spaced(read.line);
     let source = if cut && read.whole.is_empty() {
         read.line
     } else {
