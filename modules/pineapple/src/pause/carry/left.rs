@@ -17,6 +17,7 @@
 
 use super::Gift;
 use super::look::BROKE;
+use crate::pause::words::closed;
 use crate::pause::{one_line, typed};
 
 /// A machine left out of one of Joel's stops on everything, its node
@@ -55,10 +56,12 @@ impl LeftOut {
     /// named for after its resume, since the machine is asked the
     /// stop again in an hour and the drop would end a copy that
     /// stands rightly. Where making a name plain for the
-    /// line changed it, the words typed would name another machine
-    /// or stop, so the drop is named without them. Any other is told
-    /// plainly: one of Joel's own machines answers so each time it
-    /// is asked.
+    /// line changed it, or the name holds a character no terminal
+    /// draws, the words typed would name another machine or stop, so
+    /// the drop is named without them, with the realm it was asked in
+    /// where that can be told as it is, since a drop typed without it
+    /// is asked of mycelium's own. Any other is told plainly: one of
+    /// Joel's own machines answers so each time it is asked.
     pub(super) fn line(&self) -> String {
         let what = self.gift.said();
         let machine = one_line(&self.machine, " ");
@@ -87,19 +90,24 @@ impl LeftOut {
             "though it is noted as holding a copy it took from here, which may stand \
              there with nothing here to end it; a person ends such a copy by"
         };
-        let whole = |word: &str| one_line(word, " ") == word;
-        let realm = self.realm.as_deref().unwrap_or_default();
-        if !(whole(&self.machine) && whole(&self.name) && whole(realm)) {
+        let whole = |word: &str| one_line(word, " ") == word && closed(word) == word;
+        let asked = self.realm.as_deref();
+        let realm = asked.map_or_else(String::new, |realm| format!(" --realm {}", typed(realm)));
+        let told = asked.is_none_or(whole);
+        if !(whole(&self.machine) && whole(&self.name) && told) {
+            let within = match asked {
+                None => String::new(),
+                Some(_) if told => format!("{realm} ahead of stops, and with"),
+                Some(_) => {
+                    " --realm ahead of stops and the realm it was asked in, and with".to_owned()
+                }
+            };
             return format!(
                 "<4>{left}, {stands} mycelium stops drop, typed on the machine that made \
-                 it with the machine's name and the stop's whole, which this line \
-                 doesn't tell"
+                 it with{within} the machine's name and the stop's whole, which this \
+                 line doesn't tell"
             );
         }
-        let realm = self
-            .realm
-            .as_deref()
-            .map_or_else(String::new, |realm| format!(" --realm {}", typed(realm)));
         format!(
             "<4>{left}, {stands} mycelium{realm} stops drop -- {} {}, typed on the \
              machine that made it, whose word alone its node takes",
@@ -112,6 +120,7 @@ impl LeftOut {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pause::SAID_MOST;
 
     const ASKED_AGAIN: &str = "so no copy is given it from here, and it is asked again in an \
                                hour while the stop stands";
@@ -216,11 +225,36 @@ mod tests {
 
     #[test]
     fn a_drop_is_named_without_words_the_line_would_tell_as_other_than_they_are() {
+        const NAMES: &str = "the machine's name and the stop's whole, which this line \
+                             doesn't tell";
         let hidden = "room\u{200b}";
-        for (machine, name, realm) in [
-            (hidden, "stop-all-1", None),
-            ("room", "stop\nall", None),
-            ("room", "stop-all-1", Some(hidden)),
+        let soft = "ro\u{ad}om";
+        let drawn = "room\u{fe0f}";
+        let long = "r".repeat(SAID_MOST + 1);
+        for (machine, name, realm, within) in [
+            (hidden, "stop-all-1", None, ""),
+            (long.as_str(), "stop-all-1", None, ""),
+            ("room", "stop\nall", None, ""),
+            (soft, "stop-all-1", None, ""),
+            ("room", drawn, None, ""),
+            (
+                "room",
+                "stop-all-1",
+                Some(hidden),
+                " --realm ahead of stops and the realm it was asked in, and with",
+            ),
+            (
+                "room",
+                "stop-all-1",
+                Some(soft),
+                " --realm ahead of stops and the realm it was asked in, and with",
+            ),
+            (
+                hidden,
+                "stop-all-1",
+                Some("my realm"),
+                " --realm 'my realm' ahead of stops, and with",
+            ),
         ] {
             let odd = LeftOut {
                 name: name.to_owned(),
@@ -230,13 +264,14 @@ mod tests {
             };
             let line = odd.line();
             assert!(
-                line.ends_with(
+                line.ends_with(&format!(
                     "a person ends such a copy by mycelium stops drop, typed on the \
-                     machine that made it with the machine's name and the stop's whole, \
-                     which this line doesn't tell"
-                ),
-                "a name the line can't tell as it is would be typed as another's, so \
-                 no word of the drop is given for {machine:?} {name:?} {realm:?}: {line}"
+                     machine that made it with{within} {NAMES}"
+                )),
+                "a name the line can't tell as it is, cut short or holding a character \
+                 no terminal draws, would be typed as another's, so the drop is given \
+                 without it, and with the realm asked in where that is told as it is, \
+                 for {machine:?} {name:?} {realm:?}: {line}"
             );
         }
     }
