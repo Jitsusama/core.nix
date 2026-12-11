@@ -8,7 +8,7 @@ use std::path::Path;
 
 use super::refusal::{CUT_OFF, CUTS_UNREAD};
 use super::written::unparsed_as;
-use super::{EVERY, lock_file, plain_file, write_whole};
+use super::{EVERY, Lender, lock_file, plain_file, write_whole};
 
 /// The machines a lend is cut off from.
 pub enum Cut {
@@ -50,6 +50,8 @@ pub(super) fn cut_off_in(folder: &Path, machine: &str) -> Option<String> {
 /// fault and where, as [`unparsed`] does, never what was found. Only a
 /// plain file is read, so a pipe put in its place can't hold a lend or
 /// the node's health.
+///
+/// [`unparsed`]: super::written::unparsed
 pub(super) fn cuts(folder: &Path) -> io::Result<Vec<String>> {
     match plain_file::read(&folder.join("cuts.json")) {
         Ok(text) => serde_json::from_slice(&text)
@@ -114,4 +116,16 @@ pub fn uncut(folder: &Path, cut: &Cut) -> io::Result<Vec<String>> {
     }
     write_whole(folder, &folder.join("cuts.json"), &cuts)?;
     Ok(cuts)
+}
+
+impl Lender {
+    /// Why `machine` is cut off, as the cuts say now, where it is: cuts
+    /// that can't be read say so, and cut every machine off, since a
+    /// lend can't be told apart from one meant to have ended; why goes
+    /// to this machine's log.
+    pub(super) fn cut_off_why(&self, machine: &str) -> Option<String> {
+        std::iter::once(&self.folder)
+            .chain(&self.cut_beside)
+            .find_map(|folder| cut_off_in(folder, machine))
+    }
 }

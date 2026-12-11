@@ -81,7 +81,7 @@ pub fn answer_named(
 /// name, and refused where `sibling` is cut off, where this lender
 /// reads a file rather than a hand or holds none now, where the
 /// budget is a forge's, or where it would take `machine`'s day past
-/// one part in [`BESIDE_PART`] of what it may make or spend.
+/// one part in [`super::BESIDE_PART`] of what it may make or spend.
 #[must_use]
 pub fn answer_beside(
     lender: &Arc<Lender>,
@@ -365,6 +365,8 @@ pub(super) async fn lent(
 /// November, 15,455 calls let go so came to $81,554 of a day's $106,832
 /// tallied, against $14,363 for 64,720 answered, and nodes met a cap
 /// they hadn't spent.
+///
+/// [`Price::unanswered`]: super::Price::unanswered
 fn charged(ended: &Ended, used: &Used, spending: Spending) -> u64 {
     let said = used.meter.as_ref().and_then(Meter::usage);
     if used.meter.as_ref().is_some_and(Meter::unpriced) {

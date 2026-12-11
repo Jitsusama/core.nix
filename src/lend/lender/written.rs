@@ -2,12 +2,15 @@
 //! lender was handed read as a lend, and why either doesn't parse, said
 //! without a word of what was found there.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::lend::Hands;
 
 use super::allowed::spoken;
-use super::{Written, plain_file};
+use super::named::Vm;
+use super::refusal::{Refusal, refused, refused_elsewhere};
+use super::{Budget, Lender, Source, plain_file};
 
 /// What the sealed `file` lends, beside the JSON it says it as.
 pub(super) fn lend_of(
@@ -98,4 +101,55 @@ pub(super) fn unparsed_as(error: &serde_json::Error, what: &str) -> String {
         error.line(),
         error.column()
     )
+}
+
+/// What may be lent, as its file says it, each of its lends held to a
+/// prefix or a name ([`Written::of`]).
+#[derive(Debug)]
+pub(super) struct Written {
+    /// The machines lent to.
+    pub(super) vms: Vec<Vm>,
+    /// The budgets they may be lent through, by name.
+    pub(super) budgets: BTreeMap<String, Budget>,
+}
+
+impl Lender {
+    /// What may be lent, as the file says now. Why it isn't taken goes to
+    /// this machine's log alone, since the asker is another machine's
+    /// agent, and says where it doesn't parse but never what it found.
+    pub(super) fn written(&self) -> Result<Written, Refusal> {
+        let Source::File(file, _) = &self.source else {
+            let Some(hands) = self.held() else {
+                return Err(refused_elsewhere(
+                    503,
+                    "this machine holds no lend handed it now",
+                ));
+            };
+            // Checked as it was handed, so this fails only as no lend.
+            return handed_written(&hands, self.runtime.as_deref())
+                .map_err(|why| refused(503, why));
+        };
+        self.read().map_err(|why| {
+            said!(
+                "mycelium: this machine's lend, {}, isn't taken: {why}",
+                file.display()
+            );
+            refused(
+                503,
+                "this machine's lend isn't taken; its node's log says why".to_owned(),
+            )
+        })
+    }
+
+    /// What may be lent, as the file says now, or why it isn't taken: where
+    /// it doesn't parse, only what kind of fault and where, never what it
+    /// found, so it may be said beyond the log. Only a plain file is
+    /// read, so a pipe put in its place can't hold the node's health. A
+    /// lender handed its lend reads no file, and says so.
+    pub(super) fn read(&self) -> Result<Written, String> {
+        let Source::File(file, declarers) = &self.source else {
+            return Err("this machine lends what it is handed, and reads no file".to_owned());
+        };
+        lend_of(file, declarers).map(|(_, written)| written)
+    }
 }

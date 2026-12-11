@@ -10,7 +10,7 @@ pub(super) struct Refusal {
     /// Whether another lender may lend what this one refused: a budget
     /// asked that this one wasn't handed, or an upstream this one can't
     /// reach. A lend handed here goes to the machine that handed it
-    /// only then ([`answer_handed`]).
+    /// only then ([`super::answer_handed`]).
     pub(super) elsewhere: bool,
 }
 
@@ -63,17 +63,19 @@ pub(super) fn name_only_said(machine: &str) -> String {
 }
 
 /// How the words a machine more than one lend names whole, or whose
-/// longest prefix more than one says ([`Written::names`]), is refused
+/// longest prefix more than one says ([`super::Written::names`]), is refused
 /// with end.
 pub(super) const LENT_BY_NONE: &str = ", so it is lent by none";
 
 /// Whether a lender's refusal, by its `status` and its words `why`, is
 /// one it makes of the machine that asked, whatever that asks: it cut
-/// the machine off ([`Lender::cut_off_why`]), lends it nothing
+/// the machine off ([`super::Lender::cut_off_why`]), lends it nothing
 /// ([`allowed`]), or the machine has had its day, the only 429 a
 /// lender says itself. So a machine refused so tells that refusal from
 /// one of a single request's shape, or a failure, and asks no other
 /// machine to lend past it.
+///
+/// [`allowed`]: super::allowed::allowed
 #[must_use]
 pub fn refuses_its_machine(status: u16, why: &str) -> bool {
     match status {
