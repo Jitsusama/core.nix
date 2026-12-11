@@ -4561,8 +4561,11 @@ async fn rested(
 /// before ([`carrying_alone`]), and a link of this way's that ended
 /// let its claim go, so one held is the far machine's own dial, which
 /// an end in a process of its own serves here, or a way of this
-/// node's that never keeps its machine's name; whichever, a link here
-/// carries the room, and a dial would only take it over. The claim is
+/// node's that never keeps its machine's name; and where the way
+/// that looks keeps no name itself, any other way of this node's to
+/// the room, since such a way gave way to none. Whichever, a link
+/// here carries the room, and a dial would only take it over. The
+/// claim is
 /// looked at by taking it, and let go at once where it was free.
 ///
 /// Whether the room is one beside ([`beside`]) is read the once,

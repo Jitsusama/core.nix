@@ -1135,8 +1135,12 @@ own. A way whose machine no link has yet said is dialled to learn
 it, and may take a link over once before it gives way. A way that
 never keeps its machine's name, as the node's own `--ssh`, gives way
 to no other way of its node's, so such a way and any other to one
-machine still take each other's link over; it rests only as a room's
-dial to a room beside it does, below. A link the machine itself dialled in by
+machine still take each other's link over, but where that machine is
+a room beside this one whose name sorts first: there, once a newer
+link has taken its own over, it rests as a room's dial to a room
+beside it does, below, on whichever link holds that room's claim
+here, another way's of its own node's among them. A link the machine
+itself dialled in by
 a key a hand pinned reads no ask such a way's dial writes here. Where
 the way reaches that machine, though, the machine's own end of that
 link lets go for the way's as it arrives there, which frees the claim
@@ -1149,8 +1153,10 @@ of the other, are a third case: each dials the other, and each dial
 would take the other's link over, about once a minute for as long as
 both stood. So of two such rooms the one whose name sorts first
 dials, and the other, before each dial, looks whether that room's
-claim here is held: by that room's own dial, served here, or by a way
-of this node's that never keeps its machine's name. While it is held
+claim here is held: by that room's own dial, served here, by a way
+of this node's that never keeps its machine's name or, where the way
+that looks is such a way itself, by any other way of this node's to
+that room. While it is held
 it doesn't dial; it looks again each second and dials once the claim
 is free, said in its log as it starts to rest and as it dials again.
 Such a pair holds one link, dialled by its lesser name. What a room
