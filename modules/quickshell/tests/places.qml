@@ -2262,9 +2262,10 @@ QtObject {
         expect("nor one that decided already", booted({ done: true }), null);
         expect("nor one the node hasn't answered, which knows none running or parked here",
             booted({ heard: false }), null);
-        expect("nor one the daemon hasn't named the boot it restores to, with any or none",
-            [booted({ restoring: "" }), booted({ restoring: "", lost: [], counted: undefined })],
-            [null, null]);
+        expect("nor one the daemon hasn't named the boot it restores to, with any or none, "
+            + "nor one it names another boot than the one noted to",
+            [booted({ restoring: "" }), booted({ restoring: "", lost: [], counted: undefined }),
+                booted({ restoring: "b-0" })], [null, null, null]);
         expect("while the daemon's list is still arriving, short or uncounted, none is decided",
             [booted({ counted: 5 }), booted({ counted: undefined }),
                 booted({ lost: ended.slice(0, 2) })], [null, null, null]);

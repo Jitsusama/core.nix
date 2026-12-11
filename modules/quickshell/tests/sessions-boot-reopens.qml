@@ -34,7 +34,7 @@ ShellRoot {
 
     property string stage: "noting"
     // The boot the shell is found to have last started in: shaped as the
-    // kernel's id for one, and no boot the daemon restores.
+    // kernel's id for one, and the boot the daemon restores.
     readonly property string before: "0b0b0b0b-0000-4000-8000-00000000000a"
     readonly property var laptop: ({ make: "Lark", model: "Book", serial: "1", logical: {} })
     readonly property var monitor: ({ make: "Gull", model: "Wide", serial: "2", logical: {} })
@@ -76,11 +76,11 @@ ShellRoot {
         return [offer("boot", "s-sat", {}, {}, 1), offer("boot", "s-held", {}, {}, 2),
             offer("boot", "s-adrift", {}, { gone: true }, 3), offer("boot", "s-far", far, {}, 4),
             offer("carried", "s-ferry", {}, {}, 5),
-            { key: "restoring:agents", kind: "restoring", restoring: { boot: "an-earlier-boot" } },
+            { key: "restoring:agents", kind: "restoring", restoring: { boot: root.before } },
             { key: "arrangement:agents", kind: "arrangement", arrangement: { v: 1,
-                boots: { "an-earlier-boot": { "s-sat": { output: "Virtual-2", workspace: 1,
+                boots: { [root.before]: { "s-sat": { output: "Virtual-2", workspace: 1,
                     column: 1, tile: 1 } } },
-                others: { "an-earlier-boot": [{ app: "slack", title: "Slack" }] } } },
+                others: { [root.before]: [{ app: "slack", title: "Slack" }] } } },
             root.counted(4)];
     }
     // A change the daemon tells of what it serves.
@@ -207,7 +207,7 @@ ShellRoot {
                 && Niri.workspace(opens[0].OpenNextWindowOn.reference?.Id)?.output === "Virtual-2"
                 && !asked.includes("\"Focus") && !asked.includes("\"focus\":true"), asked);
         Expect.same("the boot's other windows wait to be put back without the keys",
-            [Sessions.puttingBack?.boot, Sessions.puttingBack?.quiet], ["an-earlier-boot", true]);
+            [Sessions.puttingBack?.boot, Sessions.puttingBack?.quiet], [root.before, true]);
         Expect.same("once brought, the shell decides nothing more, so none comes twice",
             Sessions.bootsOwn, null);
         // None of the boot's is left, as the daemon says once each is back.

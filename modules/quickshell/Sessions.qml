@@ -2884,9 +2884,9 @@ Singleton {
                 reopenSoon();
             return;
         }
-        root.putBackOpen();
         if (puttingBack?.quiet === true)
-            puttingBack = null;
+            puttingBack.ends = true;
+        root.putBackOpen();
         arranging.restart();
         // Only when a session reopened moved it: one another session
         // started leaves Joel's focus where he has it. One begun where the
@@ -4089,9 +4089,13 @@ Singleton {
     // the walk (reopenHere). `keptAt`, when given, says where each sat, else
     // where the shell kept it this boot or in the boot being restored
     // (reopenAll). `quiet`, for the walk a boot runs by itself, puts those
-    // windows back without the keys, to their workspaces alone, and only
-    // those open by the walk's end (reopenDone).
+    // windows back without the keys, to their workspaces alone, never the
+    // one he is in, and only those open by the walk's end (reopenDone, which
+    // marks it to end at the pass that follows). His own press spends the
+    // boot's once, so a start still undecided takes nothing over from it.
     function reopenThemAll(lost, tell, keptAt, quiet) {
+        if (quiet !== true && bootOnce.brought === null)
+            bootSpent([]);
         const boot = root.arrangedBefore();
         const kept = Array.isArray(arrangedOthers[boot]) ? arrangedOthers[boot] : [];
         puttingBack = kept.length > 0
@@ -4109,11 +4113,16 @@ Singleton {
         if (puttingBack === null || root.placingNow())
             return;
         const back = Niri.current;
-        const quiet = puttingBack.quiet;
+        const going = puttingBack;
         root.focusedIds = [];
         const moved = Object.values(Niri.windows).sort((a, b) => a.id - b.id)
             .filter(window => root.putBack(window));
-        if (moved.length > 0 && back !== null && !quiet) {
+        if (going.quiet) {
+            if (going.ends === true && puttingBack === going)
+                puttingBack = null;
+            return;
+        }
+        if (moved.length > 0 && back !== null) {
             root.focusForShell(root.focusedIds.concat([back]));
             Niri.act({ FocusWindow: { id: back } });
         }
@@ -4122,7 +4131,8 @@ Singleton {
         const going = puttingBack;
         const key = String(window.id);
         if (going === null || window.app_id === "kitty" || going.seen.includes(key)
-            || !window.layout?.pos_in_scrolling_layout)
+            || !window.layout?.pos_in_scrolling_layout
+            || going.quiet && window.id === Niri.current)
             return false;
         going.seen.push(key);
         const index = Places.matchOther(going.kept, going.used, window.app_id ?? "",

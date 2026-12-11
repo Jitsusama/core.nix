@@ -497,7 +497,8 @@ in
   # connector each by their own boot's places, a session kept on a screen
   # that's gone goes to
   # the screen in use as its walk began, and a window noted away from a
-  # screen named for a prototype's key is noted as any other.
+  # screen named for a prototype's key is noted as any other. A boot's own
+  # walk puts windows back without the keys, and his press spends its once.
   twin-screens-each-take-their-own-windows-back =
     let
       inherit (reopenStandIns)

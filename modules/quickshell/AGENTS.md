@@ -45,7 +45,8 @@ machine, one path through each connection.
   that had a window gets it back unfocused, on its workspace though not at
   its column (`a-boot-brings-his-windows-back`), and one that had none comes
   back with none. The boot's other windows that are open by the walk's end
-  are put back to their workspaces without the keys. He asked for it after
+  are put back to their workspaces without the keys, but the one he is in
+  (`twin-screens-each-take-their-own-windows-back`). He asked for it after
   the restart of
   2026-12-10 ("I thought the reboot was supposed to auto-restart sessions?
   i had to do the reopen all shit."), over the hand-reopening he chose on

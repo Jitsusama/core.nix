@@ -472,7 +472,7 @@ function begunSaid(text, id) {
 // started, "" where it noted none; `boot`, this one; `done`, once it
 // has decided; `heard`, whether the node has answered, by which those
 // running or parked here are known; `restoring`, the boot the daemon
-// restores, "" until it has read one, and `kept`, its places; `lost`,
+// restores, which must be the boot noted, and `kept`, its places; `lost`,
 // the last boot's sessions, and `counted`, how many the daemon says;
 // `rows`, each one's row, whose `gone` says its folder is.
 // Null while nothing is decided. Else `go`, each to reopen, opened
@@ -482,7 +482,7 @@ function begunSaid(text, id) {
 function bootsOwn(known) {
     const armed = !known.done && known.before !== "" && known.boot !== ""
         && known.before !== known.boot;
-    if (!armed || !known.heard || known.restoring === ""
+    if (!armed || !known.heard || known.restoring !== known.before
         || known.lost.length !== (known.counted ?? 0)) {
         return null;
     }
