@@ -9,7 +9,7 @@ use crate::cli::Machine;
 use crate::counting_by_night::{NIGHT, heard_only, until};
 use crate::daemon::{Home, walks};
 use crate::holders_by_night::{HALF, began, halves, hearing, keeping, stepped};
-use crate::holders_owed::{DAY, clear_asked, failing_at, healthy, owed_since, step_at};
+use crate::holders_owed::{DAY, clear_asked, healthy, owed_since, staying_at, step_at};
 use disk_guard::cli::{Env, owed_at_a_glance};
 use disk_guard::clock::stamp;
 use disk_guard::daemon::Guard;
@@ -183,46 +183,263 @@ fn a_holder_cleared_by_day_says_its_size_is_from_before_until_a_measure_reads_it
     );
 }
 
-// An ask whose file can't be let go is taken again at each step. Kept
-// as asked each time, a disk that owed a measure was measured by day,
-// back to back, for as long as the file stood; kept as asked in the
-// memory on disk alone, each guard started while it stood began one.
+/// The lines among `heard` that hold `words`.
+fn saying(heard: &std::sync::Mutex<Vec<String>>, words: &str) -> Vec<String> {
+    let heard = heard.lock().unwrap();
+    let holds = heard.iter().filter(|line| line.contains(words));
+    holds.cloned().collect()
+}
+
+/// What the guard says of a clear made whose ask's file stays.
+const STAYS: &str = "can't be removed";
+
+/// What it says of such a file once it is gone.
+const GONE: &str = "which stayed, is gone";
+
+// An ask whose file can't be let go was taken again at each step: the
+// clear was made again every few seconds, and the step ended there,
+// before its passes, its save and its status, with no ask after it
+// ever taken. It is made once by the guard that takes it, and asks
+// for its measure as any does. The file is the ask by itself, so a
+// guard started while it stands makes the clear once more.
 #[test]
-fn a_clears_ask_whose_file_stays_asks_for_no_measure_until_it_goes() {
+fn a_clears_ask_whose_file_stays_is_made_once_by_each_guard_and_asks_as_any_does() {
     let home = Home::new();
     let [_, day] = halves();
     let mut guard = keeping(&home, day);
+    let heard = hearing(&mut guard);
+    // A step that clears journals one walk, however many its asks.
+    let cleared = || walks(&home, "clear").len();
     clear_asked(&home, NIGHT);
-    failing_at(&home, &mut guard, NIGHT, 0o555);
-    failing_at(&home, &mut guard, NIGHT + 5.0, 0o555);
+    let state = home.root.join("state");
+    let (file, ask) = disk_guard::clears::asked(&state).unwrap().remove(0);
+    // What the pressed disk's pass takes, in the step the file stays.
+    let cold = home.root.join("scratch/build");
+    assert!(cold.exists(), "nothing for a pass to take");
+    staying_at(&home, &mut guard, NIGHT);
+    assert!(
+        !cold.exists(),
+        "a step with an ask whose file stays ended before its passes"
+    );
+    staying_at(&home, &mut guard, NIGHT + 5.0);
     assert_eq!(
-        began(&home),
-        None,
-        "an ask whose file stayed began a measure outside its hours"
+        (cleared(), began(&home)),
+        (1, Some(NIGHT + 5.0)),
+        "an ask whose file stayed was cleared again at the step after, or began no \
+         measure there, as any clear does on a disk that owes one"
+    );
+    // One asked for after it is taken, though the first still stands.
+    let other = home.root.join("scratch/nor-here");
+    std::fs::create_dir_all(&other).unwrap();
+    disk_guard::clears::ask(&home.root.join("state"), &other, NIGHT + 6.0).unwrap();
+    staying_at(&home, &mut guard, NIGHT + 10.0);
+    staying_at(&home, &mut guard, NIGHT + 15.0);
+    assert_eq!(
+        cleared(),
+        2,
+        "an ask made after one whose file stays was never taken, or one of them twice"
+    );
+    // Said as each clear is made, so a clear made twice is said twice.
+    let stood = saying(&heard, STAYS);
+    assert_eq!(
+        stood.len(),
+        2,
+        "a file that stays wasn't said the once for each of two clears: {stood:?}"
+    );
+    let named = [&file, &ask.path].map(|path| disk_guard::quoted(path));
+    assert!(
+        named.iter().all(|name| stood[0].contains(name)),
+        "the line names other than the file to remove and its folder, {named:?}: {stood:?}"
     );
     drop(guard);
     let mut guard = keeping(&home, day);
-    failing_at(&home, &mut guard, NIGHT + 6.0, 0o555);
-    failing_at(&home, &mut guard, NIGHT + 7.0, 0o555);
-    assert_eq!(
-        began(&home),
-        None,
-        "a guard started while an ask's file stayed began a measure outside its hours"
+    let heard = hearing(&mut guard);
+    staying_at(&home, &mut guard, NIGHT + 20.0);
+    staying_at(&home, &mut guard, NIGHT + 25.0);
+    assert!(
+        began(&home).is_some_and(|at| at >= NIGHT + 20.0),
+        "a guard started while asks' files stood began no measure for the clears it made"
     );
-    // Let go, it asks once, and the step after begins its measure.
-    step_at(&mut guard, NIGHT + 10.0).unwrap();
-    step_at(&mut guard, NIGHT + 15.0).unwrap();
+    let dated: Vec<_> = home.memory()["holders_owed"]["cleared"]
+        .as_array()
+        .map(|cleared| {
+            cleared
+                .iter()
+                .map(|cleared| cleared["at"].as_f64())
+                .collect()
+        })
+        .unwrap_or_default();
     assert_eq!(
-        began(&home),
-        Some(NIGHT + 15.0),
-        "an ask let go at last began no measure at the step after"
+        (cleared(), dated),
+        (3, vec![Some(NIGHT + 20.0); 2]),
+        "a guard started while two asks' files stood didn't make each clear at its \
+         first step, and neither at its second"
+    );
+    // Let go at the first step that can, with no clear made for it.
+    step_at(&mut guard, NIGHT + 30.0).unwrap();
+    assert_eq!(
+        (
+            cleared(),
+            disk_guard::clears::asked(&home.root.join("state")).unwrap()
+        ),
+        (3, Vec::new()),
+        "asks whose files stayed weren't let go once they could be, or were cleared \
+         again as they went"
+    );
+    let (stood, gone) = (saying(&heard, STAYS), saying(&heard, GONE));
+    assert_eq!(
+        (stood.len(), gone.len()),
+        (2, 2),
+        "the guard started next didn't say each file once as it stayed and once as it \
+         went: {stood:?}, {gone:?}"
     );
 }
 
-// On disks that owed nothing the ask whose file stayed left its
-// folder marked with nothing owed: once the file went by another
-// hand no measure was to come, and the mark stood until a disk was
-// next pressed.
+// A file that stands and doesn't read at a step is listed with no
+// ask. Kept as made only while listed, it was forgotten there, and
+// its clear made again by the step that read it next.
+#[test]
+fn a_clears_ask_whose_file_stays_and_reads_at_no_step_between_is_made_once() {
+    let home = Home::new();
+    let [_, day] = halves();
+    let mut guard = keeping(&home, day);
+    let heard = hearing(&mut guard);
+    clear_asked(&home, NIGHT);
+    let state = home.root.join("state");
+    let (file, _) = disk_guard::clears::asked(&state).unwrap().remove(0);
+    staying_at(&home, &mut guard, NIGHT);
+    let ask = std::fs::read(&file).unwrap();
+    std::fs::write(&file, "{").unwrap();
+    staying_at(&home, &mut guard, NIGHT + 5.0);
+    std::fs::write(&file, ask).unwrap();
+    staying_at(&home, &mut guard, NIGHT + 10.0);
+    assert_eq!(
+        (walks(&home, "clear").len(), saying(&heard, STAYS).len()),
+        (1, 1),
+        "a clear whose ask's file stayed, and read at no step between, was made again"
+    );
+    // Let go once it can be, though it reads at none.
+    std::fs::write(&file, "{").unwrap();
+    step_at(&mut guard, NIGHT + 15.0).unwrap();
+    let gone = saying(&heard, GONE);
+    assert!(
+        !file.exists() && gone.len() == 1 && gone[0].contains(&disk_guard::quoted(&file)),
+        "a made ask's file that reads no longer wasn't let go, or not said gone by its \
+         name the once: {gone:?}"
+    );
+}
+
+// Of two asks made in a step, one's file may go as the other's stays.
+#[test]
+fn of_two_clears_made_the_one_whose_asks_file_stays_is_tried_alone_until_it_goes() {
+    let home = Home::new();
+    let [_, day] = halves();
+    let mut guard = keeping(&home, day);
+    let heard = hearing(&mut guard);
+    clear_asked(&home, NIGHT);
+    let state = home.root.join("state");
+    let (stays, _) = disk_guard::clears::asked(&state).unwrap().remove(0);
+    let other = home.root.join("scratch/nor-here");
+    std::fs::create_dir_all(&other).unwrap();
+    disk_guard::clears::ask(&state, &other, NIGHT + 1.0).unwrap();
+    let held = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let (holds, refused) = (std::sync::Arc::clone(&held), stays.clone());
+    guard.clear_let_go_by(std::sync::Arc::new(move |file| {
+        if file == refused && holds.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(std::io::Error::other("held by the case"));
+        }
+        disk_guard::clears::done(file)
+    }));
+    let asked = || -> Vec<_> {
+        let asks = disk_guard::clears::asked(&state).unwrap();
+        asks.into_iter().map(|(file, _)| file).collect()
+    };
+    step_at(&mut guard, NIGHT + 5.0).unwrap();
+    step_at(&mut guard, NIGHT + 10.0).unwrap();
+    assert_eq!(
+        (
+            asked(),
+            walks(&home, "clear").len(),
+            saying(&heard, STAYS).len()
+        ),
+        (vec![stays.clone()], 1, 1),
+        "of two clears made, the ask whose file went stands, or the one whose file \
+         stays was made or said again"
+    );
+    held.store(false, std::sync::atomic::Ordering::SeqCst);
+    step_at(&mut guard, NIGHT + 15.0).unwrap();
+    assert_eq!(
+        (
+            asked(),
+            walks(&home, "clear").len(),
+            saying(&heard, GONE).len()
+        ),
+        (Vec::new(), 1, 1),
+        "a file that stayed wasn't let go at the first step it could be, said gone the \
+         once, with no clear made for it"
+    );
+}
+
+// A folder is marked as clearing while its ask's file stands, by each
+// status and by each heartbeat between. Marked so for a clear made
+// whose file stayed, a holder said it was being cleared for as long
+// as the file stood.
+#[test]
+fn a_clear_made_whose_asks_file_stays_marks_its_holder_clearing_no_longer() {
+    let home = Home::new();
+    let [night, _] = halves();
+    // Sized by the night's measure a disk pressed by day was owed.
+    let mut pressed = keeping(&home, night);
+    stepped(&mut pressed, NIGHT - HALF);
+    drop(pressed);
+    home.cold_scratch("build");
+    let mut guard = healthy(&home, night);
+    until(&mut guard, NIGHT, &|| !walks(&home, "holders").is_empty());
+    let day = NIGHT + HALF;
+    let sized = guard.status(day).holders;
+    let holder = &sized
+        .first()
+        .expect("the night's measure sized no holder")
+        .path;
+    let clearing = |guard: &Guard, now: f64| {
+        let told = guard.status(now).holders;
+        told.iter()
+            .find(|told| told.path == *holder)
+            .map(|told| told.clearing)
+    };
+    // Made as the guard's own is, at its start: before any ask stays.
+    let mut beat = guard.beating();
+    disk_guard::clears::ask(&home.root.join("state"), holder, day).unwrap();
+    assert_eq!(
+        clearing(&guard, day),
+        Some(true),
+        "a holder a clear is asked of isn't marked as clearing before the clear is made"
+    );
+    staying_at(&home, &mut guard, day);
+    assert_eq!(
+        clearing(&guard, day + 5.0),
+        Some(false),
+        "a holder whose clear is made says it clears for as long as its ask's file stands"
+    );
+    // The heartbeat marks what the last status said with the asks as
+    // they are now.
+    beat();
+    let beaten = home.status()["holders"]
+        .as_array()
+        .and_then(|holders| {
+            let path = holder.to_str()?;
+            holders.iter().find(|told| told["path"] == path).cloned()
+        })
+        .expect("the heartbeat's status lost the holder");
+    assert_eq!(
+        beaten["clearing"], false,
+        "a heartbeat marked a holder whose clear is made as clearing: {beaten}"
+    );
+}
+
+// On disks that owe nothing an ask whose file stays owes the hours
+// their one measure, as any clear there does, and no more for the
+// steps the file stands through.
 #[test]
 fn a_clears_ask_whose_file_stays_on_healthy_disks_owes_its_hours_one_measure() {
     let home = Home::new();
@@ -230,8 +447,8 @@ fn a_clears_ask_whose_file_stays_on_healthy_disks_owes_its_hours_one_measure() {
     let [_, day] = halves();
     let mut guard = healthy(&home, day);
     clear_asked(&home, NIGHT);
-    failing_at(&home, &mut guard, NIGHT, 0o555);
-    failing_at(&home, &mut guard, NIGHT + 5.0, 0o555);
+    staying_at(&home, &mut guard, NIGHT);
+    staying_at(&home, &mut guard, NIGHT + 5.0);
     assert_eq!(
         home.memory()["holders_owed"]["cleared"][0]["at"].as_f64(),
         Some(NIGHT),
@@ -242,8 +459,8 @@ fn a_clears_ask_whose_file_stays_on_healthy_disks_owes_its_hours_one_measure() {
     // no more for it. Its first step made the clear again, and dates
     // it: the once is each guard's.
     let mut guard = healthy(&home, day);
-    failing_at(&home, &mut guard, NIGHT + 10.0, 0o555);
-    failing_at(&home, &mut guard, NIGHT + 15.0, 0o555);
+    staying_at(&home, &mut guard, NIGHT + 10.0);
+    staying_at(&home, &mut guard, NIGHT + 15.0);
     let owed = &home.memory()["holders_owed"];
     assert_eq!(
         (
@@ -256,15 +473,15 @@ fn a_clears_ask_whose_file_stays_on_healthy_disks_owes_its_hours_one_measure() {
         ),
         (
             None,
-            Some(NIGHT),
+            Some(NIGHT + 5.0),
             Some(true),
             Some(1),
             Some(NIGHT + 10.0),
             None
         ),
         "an ask whose file stayed on healthy disks asks for a measure by day, or owes \
-         its hours none from its first step, or keeps no folder as cleared by the guard \
-         that last took it first"
+         its hours none from the step after the first guard took it, or keeps no folder \
+         as cleared by the guard that last took it first"
     );
     // Its file gone by another hand, the hours' measure reads what
     // the clear changed and ends the mark.

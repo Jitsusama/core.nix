@@ -124,6 +124,15 @@ impl Journal {
         self.send(Weight::Said, &message, &fields);
     }
 
+    /// Says that another portal than this window's is installed now,
+    /// the file `found`, the once it's first read so. The line says
+    /// so for as long as it is; this is where when it came is read.
+    pub fn newer(&self, found: &str) {
+        let found = kept(found);
+        let message = format!("a newer portal is installed: {found}");
+        self.send(Weight::Said, &message, &[("PORTAL_NEWER", found)]);
+    }
+
     /// Says that something the portal keeps of him couldn't be read
     /// or written, as `why` puts it. No line of the window's showed
     /// him so, since it goes on with what it holds, and this is

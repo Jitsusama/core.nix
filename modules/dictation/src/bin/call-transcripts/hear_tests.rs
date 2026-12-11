@@ -1326,6 +1326,126 @@ fn voices_are_told_apart_only_where_their_side_is_unnamed_and_no_more_than_were_
 }
 
 #[test]
+fn the_speaker_models_compiled_model_stays_through_a_load_of_parakeet() {
+    let cache = tempfile::tempdir().unwrap();
+    let settings = Settings {
+        model: PathBuf::from("/models/parakeet"),
+        device: "NPU".to_owned(),
+        cache: Some(cache.path().to_owned()),
+        voices: Some(PathBuf::from("/models/titanet.onnx")),
+    };
+    // The speaker model as a piece of a take loads it, but for OpenVINO:
+    // what it's loaded from and where it's to keep what it compiles.
+    let mut given = None;
+    let embedded = embed_with(
+        &settings,
+        &mut Speakers::default(),
+        &[0.0; 16],
+        |model, kept| {
+            assert!(
+                kept.is_some_and(Path::is_dir),
+                "the folder it's kept compiled in wasn't made before it loaded: {kept:?}"
+            );
+            given = Some((model.to_owned(), kept.map(Path::to_owned)));
+            Err("no OpenVINO in a test".to_owned())
+        },
+    );
+    assert_eq!(
+        embedded,
+        Ok(None),
+        "a speaker model that won't load failed the piece"
+    );
+    let (model, kept) = given.expect("the speaker model wasn't loaded for a piece");
+    assert_eq!(model, Path::new("/models/titanet.onnx"));
+    let kept = kept.expect("with a cache, it was given nowhere to keep what it compiles");
+    let compiled = kept.join("8588553731441661755.blob");
+    std::fs::write(&compiled, b"compiled").unwrap();
+    // What a load of Parakeet does to its cache once it succeeds, at
+    // every call's first take.
+    let parakeets = Parakeet::kept(&settings.model, &settings.device, cache.path());
+    dictation::cache::forget_others(cache.path(), &parakeets);
+    assert!(
+        compiled.exists(),
+        "a load of Parakeet removed the speaker model's compiled model, to be compiled again \
+         at every call"
+    );
+    assert!(
+        kept != parakeets && kept.starts_with(&parakeets),
+        "it isn't in a folder of its own inside Parakeet's, to go when Parakeet's does"
+    );
+    assert!(
+        !Parakeet::compiled(&settings.model, &settings.device, settings.cache.as_deref()),
+        "the folder it's really kept in was taken for Parakeet's compiled, which then isn't \
+         compiled ahead of a call"
+    );
+}
+
+/// Where a load of the speaker model is told to keep what it compiles,
+/// with `cache` for all that's compiled.
+fn kept_with(cache: Option<PathBuf>) -> Option<PathBuf> {
+    let settings = Settings {
+        model: PathBuf::from("/models/parakeet"),
+        device: "NPU".to_owned(),
+        cache,
+        voices: Some(PathBuf::from("/models/titanet.onnx")),
+    };
+    let mut given = None;
+    let _ = embed_with(
+        &settings,
+        &mut Speakers::default(),
+        &[0.0; 16],
+        |_, kept| {
+            given = Some(kept.map(Path::to_owned));
+            Err("no OpenVINO in a test".to_owned())
+        },
+    );
+    given.expect("the speaker model wasn't loaded for a piece")
+}
+
+#[test]
+fn a_speaker_model_with_nowhere_to_be_kept_compiled_still_loads() {
+    assert_eq!(
+        kept_with(None),
+        None,
+        "with no cache it's compiled as it loads, kept nowhere"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a file");
+    std::fs::write(&file, b"no folder").unwrap();
+    assert_eq!(
+        kept_with(Some(file.join("cache"))),
+        None,
+        "a folder that can't be made was given to keep it in, or kept it from loading"
+    );
+}
+
+#[test]
+fn the_journal_says_how_long_the_speaker_model_took_and_whether_one_was_kept() {
+    assert_eq!(
+        speakers_loaded(Duration::from_millis(4260), Some(false)),
+        "the speaker model loaded in 4.3 s, none kept compiled for it before"
+    );
+    assert_eq!(
+        speakers_loaded(Duration::from_millis(180), Some(true)),
+        "the speaker model loaded in 0.2 s, a compiled model kept for it already"
+    );
+    assert_eq!(
+        speakers_loaded(Duration::from_secs(4), None),
+        "the speaker model loaded in 4.0 s, compiled as it loaded and kept nowhere"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    assert!(
+        !holds_a_file(dir.path()),
+        "an empty folder was said to hold a compiled model"
+    );
+    std::fs::write(dir.path().join("8588553731441661755.blob"), b"compiled").unwrap();
+    assert!(
+        holds_a_file(dir.path()),
+        "a folder with a blob was said to hold none"
+    );
+}
+
+#[test]
 fn a_speaker_model_that_wont_load_is_tried_once_until_let_go() {
     let mut speakers = Speakers::default();
     let mut tries = 0;
