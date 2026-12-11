@@ -235,7 +235,7 @@ mod tests {
         LIST, List, Listed, cleared, directory, listed, read, replaced, save, session_of, written,
     };
     use std::fs;
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
     use std::os::unix::net::UnixListener;
     use std::path::Path;
 
@@ -345,6 +345,11 @@ mod tests {
         let named = session_of(&socket);
         assert!(named.is_some(), "a bound socket names no session");
         assert_eq!(session_of(&socket), named, "one socket named two sessions");
+        let number = format!("{}:", fs::metadata(&socket).unwrap().ino());
+        assert!(
+            named.as_deref().is_some_and(|by| by.starts_with(&number)),
+            "a session isn't named by its socket's file number: {named:?}"
+        );
         fs::rename(&socket, dir.join("before")).unwrap();
         let second = UnixListener::bind(&socket).unwrap();
         assert_ne!(
