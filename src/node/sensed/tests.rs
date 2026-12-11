@@ -44,6 +44,7 @@ fn cell(address: &str, said: &[&str]) -> Cell {
         refused: Vec::new(),
         unshown: Vec::new(),
         fence: crate::declared::Kind::Strict,
+        untold: None,
     }
 }
 

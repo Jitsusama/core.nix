@@ -284,6 +284,9 @@ pub(super) struct Cell {
     /// The fence it was held to as its senses were judged: the
     /// strictest where none could be told.
     pub fence: Kind,
+    /// Why its fence couldn't be told, where it couldn't, so a refusal
+    /// says that and not that it runs strict ([`Fence::told`]).
+    pub untold: Option<&'static str>,
 }
 
 impl Default for Cell {
@@ -295,6 +298,7 @@ impl Default for Cell {
             refused: Vec::new(),
             unshown: Vec::new(),
             fence: Kind::Strict,
+            untold: None,
         }
     }
 }
@@ -379,6 +383,7 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
         refused: asked.refused,
         unshown: Vec::new(),
         fence: fence.kind(),
+        untold: fence.told().err(),
     };
     for wanted in asked.taken {
         let unit = wanted.sense.unit();
@@ -506,6 +511,7 @@ pub(super) fn shut(sessions: &[Session], here: &str) -> BTreeMap<String, Cell> {
             refused: asked.refused,
             unshown: Vec::new(),
             fence: Kind::Strict,
+            untold: None,
         };
         for wanted in asked.taken {
             let unit = wanted.sense.unit();
@@ -994,12 +1000,16 @@ impl Sensing {
         }
         for cell in cells.values_mut() {
             let fence = cell.fence;
+            let judged = match cell.untold {
+                Some(untold) => format!("a cell whose fence can't be told ({untold})"),
+                None => format!("a cell that runs {fence}"),
+            };
             let shut = |wanted: &Wanted| {
                 let unit = wanted.sense.unit().to_string();
                 let (_, maker) = kept.get(&unit).filter(|(at, _)| fence >= *at)?;
                 Some(format!(
                     "{unit} isn't open on {maker}, the machine that made this room and \
-                     reads it for it, to a cell that runs {fence}"
+                     reads it for it, to {judged}"
                 ))
             };
             let mut taken = Vec::new();
@@ -6123,6 +6133,50 @@ mod tests {
             (whys("bbbbbb"), whys("cccccc")),
             (vec![why("fenced")], vec![why("strictly fenced")]),
             "each cell held at that fence or stricter is refused it, by its own fence"
+        );
+    }
+
+    // A cell held as strictly fenced only because its fence couldn't
+    // be told is refused a shut unit saying why it couldn't, as the
+    // node's own refusal of it does, and never that it runs strict.
+    #[test]
+    fn a_unit_its_maker_shuts_is_refused_to_an_untold_cell_saying_why() {
+        let sensing = Sensing::at(None);
+        let twelve = format!("{TERN}/12");
+        let untold = || {
+            let session = cell("AAAAAA", "skiff", "idle", &[&twelve]);
+            let asked = sense::asked(&session.presence);
+            let fence = Fence::Unshown(Kind::None);
+            BTreeMap::from([(
+                "aaaaaa".to_owned(),
+                taken_by(asked, "AAAAAA", &open(), fence),
+            )])
+        };
+        assert_eq!(
+            units(&refused_by(&sensing, untold())["aaaaaa"]),
+            std::slice::from_ref(&twelve),
+            "the gathering asked"
+        );
+        let strict = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
+        assert!(
+            sensing.shut_by_maker("osprey", std::slice::from_ref(&twelve), &strict),
+            "a unit asked of and shut is kept"
+        );
+
+        let cells = refused_by(&sensing, untold());
+
+        let whys: Vec<&str> = cells["aaaaaa"]
+            .refused
+            .iter()
+            .map(|refused| refused.why.as_str())
+            .collect();
+        assert_eq!(
+            whys,
+            [format!(
+                "{twelve} isn't open on osprey, the machine that made this room and reads it \
+                 for it, to a cell whose fence can't be told ({UNSHOWN})"
+            )],
+            "its refusal says why its fence can't be told"
         );
     }
 
