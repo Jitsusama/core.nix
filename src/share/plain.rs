@@ -1,0 +1,70 @@
+//! A file read as a session may have laid it: by one open that
+//! follows no link and waits on no pipe, judged by the handle the
+//! open gave, and no further than a bound.
+//!
+//! A session writes its quests' folders. A look at a name and then
+//! a read of it are two acts a session can come between, the open
+//! of a pipe waits for an other end it need never give, and a read
+//! with no bound is as long as the session made the file. So what
+//! is read here is opened once, asked what it is by its handle, and
+//! read to a bound its caller names.
+
+use std::fs::File;
+use std::io::{self, Read};
+use std::path::Path;
+
+use rustix::fs::{Mode, OFlags};
+use rustix::io::Errno;
+
+/// What a read here says of a name that is there and no plain file.
+const NO_PLAIN: &str = "it is no plain file";
+
+/// The folder at `path`, opened as itself and through no link at
+/// its own name, to open what lies in it by ([`text_in`]).
+///
+/// # Errors
+///
+/// When it isn't there or can't be opened, and, in so many words,
+/// when it is a link or anything else that is no folder.
+pub(crate) fn folder(path: &Path) -> io::Result<File> {
+    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    match rustix::fs::open(path, flags, Mode::empty()) {
+        Ok(folder) => Ok(File::from(folder)),
+        // What a link answers an open that follows none.
+        Err(Errno::NOTDIR | Errno::LOOP | Errno::MLINK) => Err(io::Error::other("it is no folder")),
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// The text of the plain file `name` in the opened `folder`, or
+/// none where no such name is there. The open follows no link and
+/// waits on no pipe, and what it opened is asked what it is before
+/// a byte of it is read.
+///
+/// # Errors
+///
+/// When what is there is no plain file, holds more than `most`
+/// bytes, is no text or can't be read.
+pub(crate) fn text_in(folder: &File, name: &str, most: u64) -> io::Result<Option<String>> {
+    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let file = match rustix::fs::openat(folder, name, flags, Mode::empty()) {
+        Ok(file) => File::from(file),
+        Err(Errno::NOENT) => return Ok(None),
+        Err(Errno::LOOP | Errno::MLINK) => return Err(io::Error::other(NO_PLAIN)),
+        Err(error) => return Err(error.into()),
+    };
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::other(NO_PLAIN));
+    }
+    // Read as bytes and made text after: a read that stops past
+    // the bound may stop inside a letter, which is no fault of the
+    // text's.
+    let mut bytes = Vec::new();
+    file.take(most.saturating_add(1)).read_to_end(&mut bytes)?;
+    if u64::try_from(bytes.len()).is_ok_and(|read| read > most) {
+        return Err(io::Error::other(format!("it holds more than {most} bytes")));
+    }
+    String::from_utf8(bytes)
+        .map(Some)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+}

@@ -8155,7 +8155,12 @@ that fails is told in the node's log and tried again at the next link.
 Only a remote over the network crosses (`https://`, `ssh://` or
 `user@machine:path`): a local path names a disk the other end lacks, and
 a transport such as `ext::` runs a command. A clone with no such
-`origin` is refused when named and stays home within a named folder.
+`origin` is refused when named and stays home within a named folder,
+as is one whose `.git` is a link, whose `config` or `HEAD` is a link
+or anything else that is no plain file, or whose `config` holds more
+than 1,048,576 bytes or `HEAD` more than 4,096: each is opened once,
+following no link and waiting on no pipe, and read no further than
+that.
 
 Each end looks at its shared quests as its link opens, and again a
 second after each look ended, and says what changed, as `Share` frames.
@@ -22899,27 +22904,29 @@ to one among them; where a person stopped its sharing here, which a
 seat's ask does not lift; where its record waits to move aside for
 another machine's copy; where the room shares 1,024 quests already,
 the most a link names of them to the machine that made it; where its
-README or that of a quest above it here is no plain file or can't be
-read; where a quest above it here isn't shared here, since the README
+README or that of a quest above it here is no plain file, holds more
+than 1,048,576 bytes or can't be read, as none is whose record is a
+link; where a quest above it here isn't shared here, since the README
 that names one is the seat's to write, and that one is asked for
-first; where its scratch folder is a link, which only a share asked by
-the node's own account follows, or can't be looked at; and where its
-handover is a link, holds a `.git` that is no folder of plain files,
-or can't be shared as it stands. A mark of a person's stop that can't
-be told to be there or not is read as there, and the ledger of a quest
-above that can't be looked at as that quest not shared: each refuses
-so, and the node says no line of it. Where a file of the node's own
-can't be read or kept, the answer says only that nothing is known
-shared and the node's log alone says why, with the quest unless that
-file is the record of which machine made this one; the quest may then
-stand shared without its handover, which no seat's ask mends. Where
-the node's share ends before it answers, the answer says that and that
-nothing is known shared, and the node says no line of its own of it.
-One shared already, whole or as a quest above another, is left as it
-is: the answer says which, and how many of its files the machine that
-made the room has said it holds or was seen to take, and one shared
-only as a quest above another is made whole by no seat's ask. It
-answers `{"Ok": {"Shared": {"quest", "said"}}}`, `said` a sentence, or
+first; where its scratch folder can't be looked at or is a link, which
+a seat's ask doesn't follow as it shares, though a share asked by the
+node's own account does; and where its handover is a link, holds a
+`.git` that is no folder of plain files, or can't be shared as it
+stands. A mark of a person's stop that can't be told to be there or
+not is read as there, and the ledger of a quest above that can't be
+looked at as that quest not shared: each refuses so, and the node says
+no line of it. Where a file of the node's own can't be read or kept,
+the answer says only that nothing is known shared and the node's log
+alone says why, with the quest unless that file is the record of which
+machine made this one; the quest may then stand shared without its
+handover, which no seat's ask mends. Where the node's share ends
+before it answers, the answer says that and that nothing is known
+shared, and the node says no line of its own of it. One shared
+already, whole or as a quest above another, is left as it is: the
+answer says which, and how many of its files the machine that made the
+room has said it holds or was seen to take, and one shared only as a
+quest above another is made whole by no seat's ask. It answers
+`{"Ok": {"Shared": {"quest", "said"}}}`, `said` a sentence, or
 `{"Err": "why"}`, one line. Of one shared by the ask the sentence says
 that the machine that made the room takes it up at its next look where
 it holds no quest of that id and fewer than 64 quests this room began

@@ -25,6 +25,7 @@ pub mod ledger;
 mod lock;
 pub mod log;
 pub mod pieces;
+mod plain;
 pub mod reached;
 pub mod readme;
 pub mod settle;
