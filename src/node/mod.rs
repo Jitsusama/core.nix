@@ -28263,6 +28263,8 @@ mod tests {
     mod comes_back;
     // And a line kept as its session is found in the hold.
     mod line_kept;
+    // And what is answered while the store is still read at a start.
+    mod before_the_read;
     // And the sessions a boot ended, begun again.
     mod begins_again;
     // And one begun whose hold ended before it was here.
