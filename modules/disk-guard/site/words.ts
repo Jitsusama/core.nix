@@ -356,6 +356,8 @@ function sinceSaid(mark: Mark): string {
 const UNREACHED = " doesn't answer: ";
 /** How that line ends where the socket isn't there: the kernel's number for no such file. */
 const NO_SOCKET = "(os error 2)";
+/** The reason the kit gives a watch that broke with none said (modules/local-sites/kit/feed.ts). */
+const UNSAID = "its daemon didn't answer";
 
 /**
  * Why the server couldn't reach the daemon, from its `reason` less the socket's path, or
@@ -401,12 +403,13 @@ function unheardSaid(reason: string | undefined): string {
  * here nothing stood; and the server's line for a socket it couldn't reach opens with the
  * socket's whole path, which takes lines the head keeps no room for. So the page says why
  * without the path, and where the socket isn't there only that no daemon is here to reach,
- * since its lede has said the rest.
+ * since its lede has said the rest. The kit's own reason for a watch that gave none says
+ * nothing the line's opening hasn't, so nothing follows it.
  */
-function unheardStands(reason: string | undefined): string {
+function unheardStands(reason = UNSAID): string {
   const why = unreached(reason);
   if (why === undefined) {
-    return reason === undefined
+    return reason === UNSAID
       ? "Its daemon isn't answering."
       : `Its daemon isn't answering: ${reason}.`;
   }

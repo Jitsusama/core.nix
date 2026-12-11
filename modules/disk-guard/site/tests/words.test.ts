@@ -447,7 +447,7 @@ it("a daemon never heard is said by why: none on this machine, or one that didn'
 
 it("the standing line of a daemon never heard says why, without the socket's path", () => {
   const socket = "/run/user/1000/daemons/disk-account.sock doesn't answer";
-  const stands: readonly (readonly [string | undefined, string])[] = [
+  const stands: readonly (readonly [string, string])[] = [
     [`${socket}: No such file or directory (os error 2)`, "No daemon to reach here."],
     [
       `${socket}: Connection refused (os error 111)`,
@@ -457,7 +457,10 @@ it("the standing line of a daemon never heard says why, without the socket's pat
       "the watch was refused: the disk at / isn't there (os error 2)",
       "Its daemon isn't answering: the watch was refused: the disk at / isn't there (os error 2).",
     ],
-    [undefined, "Its daemon isn't answering."],
+    // The two reasons the kit gives where the server gave none (kit/feed.ts): of a
+    // watch said broken, which says no more than the line's opening, and of one refused.
+    ["its daemon didn't answer", "Its daemon isn't answering."],
+    ["the feed refused the watch", "Its daemon isn't answering: the feed refused the watch."],
   ];
   for (const [reason, said] of stands) {
     const line = unheardStands(reason);

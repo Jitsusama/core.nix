@@ -112,7 +112,9 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   machine, only where that reason is the server's own line for a socket
   that isn't there, or that one isn't answering, as for a daemon's
   refusal that merely holds those words; and that page's standing line,
-  which says why without the socket's path and never how anything stood.
+  which says why without the socket's path and never how anything stood,
+  and nothing twice where the kit gives the reason for a watch that
+  gave none.
 - `hold.test.ts` tries the hold: each crate's area its share of the disk,
   the cargo standing to where the disk's use is and never over the water
   once more has gone than the count knows, the filesystem's own across
