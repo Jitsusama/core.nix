@@ -12768,10 +12768,14 @@ window isn't kept to join it again: its join ended with 3, which is
 how the host says so.`,
 having dropped what was typed and not yet read, which was meant for
 the program joined and not for what runs in the window next;
-elsewhere it says nothing. A join that is its hold's own has by then
-asked of a carry of its session, as after every code but 255 and
-130 (below), and where one takes the session it waits as said there
-and says no such line. This node's `Sessions` are not asked
+elsewhere it says nothing. A join that is its hold's own, where it
+saw its session, has by then asked of a carry of it, as after every
+code but 255 and 130 (below), and where one takes the session it
+waits as said there and says no such line. Where none does, a line
+typed while it asked, five seconds at most, is dropped with the
+rest, though the program joined had ended and what runs next would
+have read it.
+This node's `Sessions` are not asked
 then, and nothing but the code says the host did: any words that
 end 3 for another reason close a window that Return would have
 joined again.
@@ -27203,12 +27207,17 @@ two cases, each to a hold shaped as a hold's id: where the row
 names it among the holds its session stood in before, to the hold
 the row says as `held`; and otherwise where the row says its
 session returns from it begun again (`asked`) with the hold that
-resumes it, to that hold. Only a row of the node's own machine
-leads on: the node is asked its machine then, once and as it was
-asked its sessions, its answer whole within the same four
-seconds; a row of another machine, or a node that doesn't say its
-own, leads nowhere, and the line is then as it is where no row
-leads, with no word of a lead. The join says first
+resumes it, to that hold. Only the rows of the node's own machine
+are read so, as a hold's id names a hold of its machine alone:
+where a row of that answer names the hold typed, the node is asked
+its machine, once and as it was asked its sessions, its answer
+whole within the same four seconds, and a row of another machine
+is then as one not said. It leads nowhere, is counted among no
+rows that name the hold, and what it says of a return is not said.
+A node that doesn't say its machine leads nowhere: one row that
+alone names the hold is then as where no row leads, with no word
+of a lead, and the rest is said by every row it said, of whichever
+machine. The join says first
 `mycelium: joining NEW in place of OLD: its session ADDRESS (TITLE)
 stood in OLD before and its node says it is held as NEW now`, or
 `... was begun again after the boot that ended it in OLD and its
