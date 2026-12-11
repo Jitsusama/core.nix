@@ -32412,6 +32412,9 @@ mod tests {
     mod at_rest;
     // And a room beside rested on over a way that keeps no name.
     mod rests_nameless;
+    // And a machine whose way in said it is stopped, dialled once
+    // more as a take names it.
+    mod takes_aside;
     // And what keeps a rest honest: it goes with its way, none is
     // taken under an ask, and a start dials one though it dropped.
     mod rest_kept;

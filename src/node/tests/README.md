@@ -617,6 +617,11 @@ areas sharing one would hide one from a reader:
   own `--ssh`. Taken over by that room's own dial, it rests on it
   and dials within a second of that dial dropping; and a room whose
   name sorts first dials on all the same.
+- `takes_aside.rs`: a machine a file names whose way in says it is
+  stopped. A take asked of this node that names it has its way
+  dialled once more, waits no longer than that way takes to say the
+  machine is stopped still, and dials it no more within the minute;
+  no clock dials it after.
 - `says_its_maker.rs`: which machine a node says made its own. The
   one it reads for itself from the record laid as the machine was
   made, whoever works there; none where the record was kept on an
