@@ -95,6 +95,10 @@ fn kept_as(socket: &Path, name: &str, said: &str) {
     fs::write(keeps_of(socket).join(name), said).expect("a file kept of a sprout");
 }
 
+/// How long a runtime's end may take once its case answered, before
+/// the test says what it waits on.
+const ENDS_WITHIN: Duration = Duration::from_secs(60);
+
 /// Runs `case` to its end on a thread and a runtime of their own, and
 /// ends that runtime before it answers. A node that stopped may have
 /// left a sweep running off its thread, or waiting to, and a sweep
@@ -103,24 +107,46 @@ fn kept_as(socket: &Path, name: &str, said: &str) {
 /// still ran while the case laid what the next node was to find, and
 /// ended a sprout that node was to end, or the last one alone (a gate
 /// red by it on 11 December 2026). A runtime's end waits out what runs
-/// off its threads and lets go what waits to, so nothing of a node run
-/// here is left once this answers.
+/// off its thread, and what waited to run there has run or been let
+/// go by then, so no sweep of a node run here is left once this
+/// answers. What a node started as a process of its own is not the
+/// runtime's, and is left as the node left it.
+///
+/// `case` is called on the runtime of its own, so what it starts
+/// before it first waits is that runtime's too. A runtime that hasn't
+/// ended [`ENDS_WITHIN`] of its case's answer fails the test saying
+/// so, and its thread is left behind.
 async fn on_a_runtime_that_ends<T, F>(case: impl FnOnce() -> F + Send + 'static) -> T
 where
     T: Send + 'static,
     F: Future<Output = T>,
 {
-    let ran = tokio::task::spawn_blocking(move || {
+    let (answered, answers) = tokio::sync::oneshot::channel::<()>();
+    let (ended, ends) = tokio::sync::oneshot::channel::<()>();
+    let ran = std::thread::spawn(move || {
+        // Each is over as it is dropped, last made first, and so too
+        // where the case fails: the answer, then the runtime, whose
+        // end waits, then the end.
+        let _ended = ended;
         let its_own = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .expect("a runtime of its own");
-        its_own.block_on(case())
+        let _answered = answered;
+        its_own.block_on(async move { case().await })
     });
-    match ran.await {
+    // Neither end is ever sent on: each says it is over by going.
+    let _ = answers.await;
+    let ended = tokio::time::timeout(ENDS_WITHIN, ends).await;
+    assert!(
+        ended.is_ok(),
+        "the case answered, and what it left running off its runtime's thread, as a \
+         stopped node's sweep is, hadn't ended {ENDS_WITHIN:?} on"
+    );
+    match ran.join() {
         Ok(answered) => answered,
         // What the case said as it failed is said here as it was.
-        Err(failed) => std::panic::resume_unwind(failed.into_panic()),
+        Err(failed) => std::panic::resume_unwind(failed),
     }
 }
 
@@ -130,33 +156,62 @@ where
 /// own, ended with it ([`on_a_runtime_that_ends`]).
 async fn sprouted_and_stopped(dir: &Path, socket: &Path, store: &Memory) -> (PathBuf, String) {
     let (dir, socket, store) = (dir.to_owned(), socket.to_owned(), store.clone());
-    on_a_runtime_that_ends(
-        move || async move { sprouted_then_stopped(&dir, &socket, &store).await },
-    )
+    on_a_runtime_that_ends(move || async move {
+        let worker = dir.join("worker").join("socket");
+        let (mut node_given, _given) = sprouting(&dir, &socket, None);
+        let held = node_given.held.clone();
+        node_given.starter.as_mut().expect("a starter").program =
+            holder_keeping_its_record(&dir, &held);
+        let (stop, node) = alone_with(&store, &socket, node_given);
+        let present = present_in_its_hold(&worker, &socket).await;
+        let sprouted = asks(&worker, json!({"Sprout": {"words": ["hello"]}})).await;
+        let child = sprouted["Ok"]["Sprouted"]["held"]
+            .as_str()
+            .unwrap_or_else(|| panic!("it names its hold: {sprouted}"))
+            .to_owned();
+        assert!(
+            held.join(format!("{child}.json")).exists(),
+            "its holder keeps its record"
+        );
+        drop(present);
+        let _ = stop.send(());
+        node.await.expect("the node's task").expect("the node ends");
+        (held, child)
+    })
     .await
 }
 
-/// What [`sprouted_and_stopped`] does, on the runtime it is asked on.
-async fn sprouted_then_stopped(dir: &Path, socket: &Path, store: &Memory) -> (PathBuf, String) {
-    let worker = dir.join("worker").join("socket");
-    let (mut node_given, _given) = sprouting(dir, socket, None);
-    let held = node_given.held.clone();
-    node_given.starter.as_mut().expect("a starter").program = holder_keeping_its_record(dir, &held);
-    let (stop, node) = alone_with(store, socket, node_given);
-    let present = present_in_its_hold(&worker, socket).await;
-    let sprouted = asks(&worker, json!({"Sprout": {"words": ["hello"]}})).await;
-    let child = sprouted["Ok"]["Sprouted"]["held"]
-        .as_str()
-        .unwrap_or_else(|| panic!("it names its hold: {sprouted}"))
-        .to_owned();
+// The cases here that stop a node and lay more rest on one thing of
+// [`on_a_runtime_that_ends`]: it answers only once what its case left
+// running off the runtime's thread is over. A stand-in for a stopped
+// node's sweep runs there, wakes as its case ends and is slow to end,
+// as a sweep on a busy machine is; it is over when the helper answers.
+// Its slowness holds nothing here: with a runtime that ends it passes
+// at any speed, and with one let go in place of ended this reads the
+// word before the stand-in said it.
+#[tokio::test]
+async fn a_runtime_that_ends_answers_once_what_ran_off_its_thread_is_over() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let over = Arc::new(AtomicBool::new(false));
+    let says = over.clone();
+    on_a_runtime_that_ends(move || async move {
+        let (started, starts) = tokio::sync::oneshot::channel::<()>();
+        let (_case, case_ends) = std::sync::mpsc::channel::<()>();
+        drop(tokio::task::spawn_blocking(move || {
+            let _ = started.send(());
+            // Nothing is sent: it wakes as the case's own end goes.
+            let _ = case_ends.recv();
+            std::thread::sleep(Duration::from_millis(200));
+            says.store(true, Ordering::SeqCst);
+        }));
+        // It runs before the case ends, so it is none that waits to.
+        starts.await.expect("the stand-in runs");
+    })
+    .await;
     assert!(
-        held.join(format!("{child}.json")).exists(),
-        "its holder keeps its record"
+        over.load(Ordering::SeqCst),
+        "what a case left running off its runtime's thread is over once the helper answers"
     );
-    drop(present);
-    let _ = stop.send(());
-    node.await.expect("the node's task").expect("the node ends");
-    (held, child)
 }
 
 /// A node at `socket` again, holding what is in `held`, with the folder
@@ -175,6 +230,29 @@ fn again_with(
     node_given.held = held.to_owned();
     let (stop, node) = alone_with(store, socket, node_given);
     (again, stop, node)
+}
+
+/// Runs a node at `socket` again, holding what is in `held`, until
+/// `seen` answers, and stops it, on a runtime of its own that ends
+/// ([`on_a_runtime_that_ends`]): for a node a case stops before it
+/// lays more, whose sweeps are over once this answers.
+async fn again_until<F>(
+    store: &Memory,
+    socket: &Path,
+    held: &Path,
+    seen: impl FnOnce() -> F + Send + 'static,
+) where
+    F: Future<Output = ()>,
+{
+    let given = (store.clone(), socket.to_owned(), held.to_owned());
+    on_a_runtime_that_ends(move || async move {
+        let (store, socket, held) = given;
+        let (_again, stop, node) = again_with(&store, &socket, &held);
+        seen().await;
+        let _ = stop.send(());
+        node.await.expect("the node's task").expect("the node ends");
+    })
+    .await;
 }
 
 /// Waits for the hold `id` to leave `held`, as a sweep's end makes it.
@@ -309,18 +387,15 @@ async fn a_sprout_from_before_its_parent_was_kept_ends_with_it_too() {
 
     // This node's book names the sprout too, so it ends with its
     // runtime before the book from before is left.
-    let given = (store.clone(), socket.clone(), held.clone(), child.clone());
-    on_a_runtime_that_ends(move || async move {
-        let (store, socket, held, child) = given;
-        let (_again, stop, node) = again_with(&store, &socket, &held);
+    let seen = (socket.clone(), child.clone());
+    again_until(&store, &socket, &held, move || async move {
+        let (socket, child) = seen;
         keeps_only(
             &socket,
             &[&child],
             "a held sprout the book names is kept beside it, and nothing else",
         )
         .await;
-        let _ = stop.send(());
-        node.await.expect("the node's task").expect("the node ends");
     })
     .await;
 
@@ -353,14 +428,16 @@ async fn what_is_kept_and_cant_be_read_is_left_until_it_can_be() {
     let kept = keeps_of(&socket).join(&child);
     only(&kept, 0o000);
 
-    let (_again, stop, node) = again_with(&store, &socket, &held);
-    gone_from(&held, "zzzzzzzz").await;
-    assert!(
-        kept.exists() && held.join(format!("{child}.json")).exists(),
-        "what couldn't be read is left where it is, and ends nothing"
-    );
-    let _ = stop.send(());
-    node.await.expect("the node's task").expect("the node ends");
+    let seen = (held.clone(), kept.clone(), child.clone());
+    again_until(&store, &socket, &held, move || async move {
+        let (held, kept, child) = seen;
+        gone_from(&held, "zzzzzzzz").await;
+        assert!(
+            kept.exists() && held.join(format!("{child}.json")).exists(),
+            "what couldn't be read is left where it is, and ends nothing"
+        );
+    })
+    .await;
 
     only(&kept, 0o600);
     let (_again, stop, node) = again_with(&store, &socket, &held);
@@ -430,24 +507,29 @@ async fn a_sprout_stands_while_its_parents_record_cant_be_read() {
     long.resize((8 << 20) + 1, b' ');
     fs::write(named("b0b0b0b0"), long).expect("its record, a byte past what is read");
 
-    let (stop, node) = alone_with(&store, &socket, node_given);
-    gone_from(&held, "zzzzzzzz").await;
-    assert!(
-        held.join("c3c3c3c3.json").exists(),
-        "a sprout whose parent's record couldn't be read stands"
-    );
-    for (child, left) in sprouts.into_iter().zip(["a link", "a socket", "a folder"]) {
+    let given = (store.clone(), socket.clone(), held.clone());
+    on_a_runtime_that_ends(move || async move {
+        let (store, socket, held) = given;
+        let (stop, node) = alone_with(&store, &socket, node_given);
+        gone_from(&held, "zzzzzzzz").await;
         assert!(
-            !held.join(format!("{child}.json")).exists(),
-            "{left} where its parent's record was keeps no sprout standing"
+            held.join("c3c3c3c3.json").exists(),
+            "a sprout whose parent's record couldn't be read stands"
         );
-    }
-    assert!(
-        held.join("c8c8c8c8.json").exists(),
-        "a sprout whose parent's record is longer than is read stands"
-    );
-    let _ = stop.send(());
-    node.await.expect("the node's task").expect("the node ends");
+        for (child, left) in sprouts.into_iter().zip(["a link", "a socket", "a folder"]) {
+            assert!(
+                !held.join(format!("{child}.json")).exists(),
+                "{left} where its parent's record was keeps no sprout standing"
+            );
+        }
+        assert!(
+            held.join("c8c8c8c8.json").exists(),
+            "a sprout whose parent's record is longer than is read stands"
+        );
+        let _ = stop.send(());
+        node.await.expect("the node's task").expect("the node ends");
+    })
+    .await;
 
     only(&parent, 0o600);
     fs::remove_file(&parent).expect("its parent goes");
@@ -642,26 +724,30 @@ async fn only_a_folder_of_the_nodes_own_keeps_its_word_of_sprouts() {
     let book = socket.with_file_name("starts.jsonl");
     let lines = fs::read_to_string(&book).expect("a book");
     fs::write(&book, format!("{lines}{last}\n")).expect("the book is written");
-    let (_again, stop, node) = again_with(&store, &socket, &held);
-    gone_from(&held, "zzzzzzzz").await;
-    assert!(
-        held.join("a0a0a0a0.json").exists() && aside.join("a0a0a0a0").exists(),
-        "what a link leads to ends nothing and isn't taken away"
-    );
-    let _ = stop.send(());
-    node.await.expect("the node's task").expect("the node ends");
+    let seen = (held.clone(), aside.clone());
+    again_until(&store, &socket, &held, move || async move {
+        let (held, aside) = seen;
+        gone_from(&held, "zzzzzzzz").await;
+        assert!(
+            held.join("a0a0a0a0.json").exists() && aside.join("a0a0a0a0").exists(),
+            "what a link leads to ends nothing and isn't taken away"
+        );
+    })
+    .await;
 
     // The link gone, the sprout the book still names is kept.
     fs::remove_file(keeps_of(&socket)).expect("the link goes");
-    let (_again, stop, node) = again_with(&store, &socket, &held);
-    keeps_only(
-        &socket,
-        &[&child],
-        "a sprout that couldn't be kept is, once it can be",
-    )
+    let seen = (socket.clone(), child.clone());
+    again_until(&store, &socket, &held, move || async move {
+        let (socket, child) = seen;
+        keeps_only(
+            &socket,
+            &[&child],
+            "a sprout that couldn't be kept is, once it can be",
+        )
+        .await;
+    })
     .await;
-    let _ = stop.send(());
-    node.await.expect("the node's task").expect("the node ends");
     assert!(
         aside.join("zzzzzzzz").exists(),
         "nor is what a link leads to taken away as its hold ends"
@@ -672,14 +758,16 @@ async fn only_a_folder_of_the_nodes_own_keeps_its_word_of_sprouts() {
     only(&keeps_of(&socket), 0o770);
     kept_as(&socket, "a0a0a0a0", "0dd0dd00\n");
     stands(&held, "zzzzzzzz");
-    let (_again, stop, node) = again_with(&store, &socket, &held);
-    gone_from(&held, "zzzzzzzz").await;
-    assert!(
-        held.join("a0a0a0a0.json").exists() && keeps_of(&socket).join("a0a0a0a0").exists(),
-        "what is kept where others may write ends nothing and isn't taken away"
-    );
-    let _ = stop.send(());
-    node.await.expect("the node's task").expect("the node ends");
+    let seen = (held.clone(), keeps_of(&socket));
+    again_until(&store, &socket, &held, move || async move {
+        let (held, keeps) = seen;
+        gone_from(&held, "zzzzzzzz").await;
+        assert!(
+            held.join("a0a0a0a0.json").exists() && keeps.join("a0a0a0a0").exists(),
+            "what is kept where others may write ends nothing and isn't taken away"
+        );
+    })
+    .await;
 
     // The node's alone again, it is believed.
     only(&keeps_of(&socket), 0o700);
