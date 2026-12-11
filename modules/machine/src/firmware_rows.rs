@@ -20,7 +20,7 @@
 //! acts are one place's, worded from one record, and its cases beside
 //! them; split by kind, each would carry the same helpers again.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
@@ -124,12 +124,24 @@ const DOT: &str = " \u{b7} ";
 /// how each since the place was watched ended, each by its act and what
 /// it acts on, as "install:<device>", "fix:<attribute>",
 /// "undo:<attribute>" or "setup"; and the installs stopped waiting for
-/// that no answer of fwupd's asked for since has spoken of (`unread`).
+/// that no answer of fwupd's asked for since has spoken of (`unread`),
+/// each by the number of its stop, so an answer asked for before a
+/// later stop of the same install is told from one asked for after.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Acting {
     pub going: Option<String>,
     pub ended: BTreeMap<String, Ended>,
-    pub unread: BTreeSet<String>,
+    pub unread: BTreeMap<String, u64>,
+    /// How many installs the daemon has stopped waiting for.
+    stops: u64,
+    /// Each device the last answer of fwupd's that listed its devices
+    /// named, by its id, and whether it named an update in progress on
+    /// it (`read`). An install is judged by this and not by the records
+    /// the rows are made of, which an ask fwupd failed to list its
+    /// devices for leaves with none: judged by those, one failed ask
+    /// read every install stopped waiting for as let go of by fwupd
+    /// (a council, 2026-12-11).
+    listed: BTreeMap<String, bool>,
 }
 
 impl Acting {
@@ -148,8 +160,8 @@ impl Acting {
     /// Ends the act going, keeping how it ended while Firmware's rows
     /// are `watched`: a launcher opened after has nothing to be told of
     /// it. But an install the daemon stopped waiting for is kept
-    /// watched or not, where `records` list its device: fwupd may go on
-    /// with that, and the launcher opened next is told it is this
+    /// watched or not, where fwupd last listed its device: fwupd may go
+    /// on with that, and the launcher opened next is told it is this
     /// daemon's own, where unkept it read as another's. A wait of half
     /// an hour or more most often runs out with the launcher shut (a
     /// council, 2026-12-11).
@@ -160,52 +172,68 @@ impl Acting {
     /// stopped act was, it was said or not by which watch came next,
     /// and a client naming devices fwupd lists none of grew what is
     /// kept with nothing watching (a second council that day).
-    pub fn end(&mut self, key: String, how: Ended, watched: bool, records: &[Value]) {
+    pub fn end(&mut self, key: String, how: Ended, watched: bool) {
         self.going = None;
         let outlasts = matches!(how, Ended::Stopped(_))
-            && (key.strip_prefix("install:"))
-                .is_some_and(|id| records.iter().any(|record| record["id"] == id));
+            && (key.strip_prefix("install:")).is_some_and(|id| self.listed.contains_key(id));
         if outlasts {
-            self.unread.insert(key.clone());
+            self.stops += 1;
+            self.unread.insert(key.clone(), self.stops);
         }
         if watched || outlasts {
             self.ended.insert(key, how);
         }
     }
 
-    /// Takes fwupd's answer to an ask begun with `stopped` unread: its
-    /// records speak of those installs now. One stopped while the ask
-    /// went is left unread, since the answer may be from before it.
-    pub fn read(&mut self, stopped: &BTreeSet<String>) {
-        self.unread.retain(|key| !stopped.contains(key));
+    /// Takes an answer of fwupd's that listed its devices, as `records`,
+    /// to an ask begun with `stopped` unread: it speaks now of each of
+    /// those installs whose device it lists. One stopped while the ask
+    /// went is left unread, since the answer may be from before it, and
+    /// so is one begun and stopped again in that time, whose key the
+    /// ask began with: it is told by its stop's number. One whose
+    /// device the answer leaves out is left unread too, as a dock
+    /// listed anew mid-write is, until an answer lists it: for a
+    /// device that never returns that keeps one end, which no row
+    /// says.
+    pub fn read(&mut self, stopped: &BTreeMap<String, u64>, records: &[Value]) {
+        let named = |record: &Value| {
+            let going = holds(record, "problems", "update-in-progress");
+            Some((record["id"].as_str()?.to_owned(), going))
+        };
+        self.listed = records.iter().filter_map(named).collect();
+        let listed = &self.listed;
+        let spoken_of = |key: &str| {
+            let device = key.strip_prefix("install:");
+            device.is_some_and(|id| listed.contains_key(id))
+        };
+        self.unread
+            .retain(|key, stop| stopped.get(key) != Some(stop) || !spoken_of(key));
     }
 
     /// Lets go of how each act ended, as Firmware's rows stop being
     /// watched, but an install the daemon stopped waiting for while
-    /// fwupd, by `records`, names an update in progress on its device
-    /// still. Let go with the rest, that install read as another's to
-    /// the launcher opened next, which is how a long one is most often
-    /// met: asked, the launcher shut, and looked at again later (a
-    /// council, 2026-12-11). Once fwupd names none it has nothing left
-    /// to claim and goes as the others do.
+    /// fwupd, by the last answer that listed its devices, names an
+    /// update in progress on its device still. Let go with the rest,
+    /// that install read as another's to the launcher opened next,
+    /// which is how a long one is most often met: asked, the launcher
+    /// shut, and looked at again later (a council, 2026-12-11). Once
+    /// fwupd names none it has nothing left to claim and goes as the
+    /// others do.
     ///
-    /// One still `unread` is kept whatever the records say. fwupd is
+    /// One still `unread` is kept whatever that answer said. fwupd is
     /// asked only while Firmware is watched, so with the launcher shut
-    /// the records are what it said before: judged by those, an
-    /// install asked and left before fwupd named it was let go at the
-    /// next watch of anything, and read as another's after all (a
-    /// second council that day). It is judged once an answer asked for
-    /// since speaks of it.
-    pub fn let_go(&mut self, records: &[Value]) {
-        let unread = &self.unread;
+    /// its answer is what it said before: judged by that, an install
+    /// asked and left before fwupd named it was let go at the next
+    /// watch of anything, and read as another's after all (a second
+    /// council that day). It is judged once an answer asked for since
+    /// speaks of it.
+    pub fn let_go(&mut self) {
+        let (unread, listed) = (&self.unread, &self.listed);
         self.ended.retain(|key, how| {
             matches!(how, Ended::Stopped(_))
-                && key.strip_prefix("install:").is_some_and(|id| {
-                    unread.contains(key)
-                        || records.iter().any(|record| {
-                            record["id"] == id && holds(record, "problems", "update-in-progress")
-                        })
-                })
+                && key
+                    .strip_prefix("install:")
+                    .is_some_and(|id| unread.contains_key(key) || listed.get(id) == Some(&true))
         });
     }
 }
@@ -1338,14 +1366,18 @@ mod tests {
     /// the daemon doesn't say, or one said twice: with every name the
     /// table lacks taken as the last bit, a known name misspelt in last
     /// place passed, as did two unknown ones in either order (a second
-    /// council that day).
+    /// council that day). A bit by its number is taken only as the
+    /// daemon writes one, a bit of fwupd's mask in plain digits: read
+    /// back as any number, one padded, signed or past the mask passed
+    /// (a third).
     fn problems(names: &[&str]) -> Value {
         let table = crate::firmware::PROBLEMS;
         let bit = |name: &&str| {
             let known = table.iter().find(|(_, known)| known == name);
             let unknown = || {
                 let bit = name.strip_prefix("problem-")?.parse::<u32>().ok()?;
-                table.iter().all(|(known, _)| *known != bit).then_some(bit)
+                let written = bit < u64::BITS && format!("problem-{bit}") == **name;
+                (written && table.iter().all(|(known, _)| *known != bit)).then_some(bit)
             };
             known.map(|(bit, _)| *bit).or_else(unknown)
         };
@@ -1368,11 +1400,15 @@ mod tests {
                 refused(&["require-ac-power", "require-ac-power"]),
                 refused(&["problem-3"]),
                 refused(&["update-in-progress", "update-pending"]),
-                refused(&["update-pending", "update-in-progress", "problem-15"]),
+                refused(&["problem-015"]),
+                refused(&["problem-+15"]),
+                refused(&["problem-64"]),
+                refused(&["update-in-progress", "problem-15", "problem-63"]),
             ],
-            [true, true, true, true, true, false],
+            [true, true, true, true, true, true, true, true, false],
             "whether a list is refused: a name misspelt, two unknown out of order, one \
-             twice, a known bit by its number, two known out of order, and one in order"
+             twice, a known bit by its number, two known out of order, an unknown bit \
+             padded, signed and past the mask, and one in order"
         );
     }
 
@@ -2342,7 +2378,8 @@ mod tests {
                 ended: BTreeMap::from([(key.to_owned(), how)]),
                 ..Acting::default()
             };
-            acting.let_go(std::slice::from_ref(record));
+            acting.read(&BTreeMap::new(), std::slice::from_ref(record));
+            acting.let_go();
             assert_eq!(
                 (acting.ended.contains_key(key), acting.going.is_some()),
                 (kept, true),
@@ -2352,7 +2389,7 @@ mod tests {
     }
 
     /// How each act's end is kept as it ends, by its key, whether
-    /// Firmware is watched, and whether fwupd's records list b10.
+    /// Firmware is watched, and whether fwupd's last answer listed b10.
     #[test]
     fn only_a_stopped_install_of_a_listed_device_is_kept_unwatched() {
         let listed = [nothing_offered(bios())];
@@ -2360,10 +2397,14 @@ mod tests {
         let no = Ended::Refused("no".to_owned());
         let kept = |key: &str, how: &Ended, watched: bool, records: &[Value]| {
             let mut acting = Acting::default();
+            acting.read(&BTreeMap::new(), records);
             assert!(acting.begin(key), "an act begins where none goes");
-            acting.end(key.to_owned(), how.clone(), watched, records);
+            acting.end(key.to_owned(), how.clone(), watched);
             assert_eq!(acting.going, None, "an act ended is going still");
-            (acting.ended.contains_key(key), acting.unread.contains(key))
+            (
+                acting.ended.contains_key(key),
+                acting.unread.contains_key(key),
+            )
         };
         assert_eq!(
             [
@@ -2404,35 +2445,62 @@ mod tests {
     fn a_stopped_install_is_kept_until_fwupd_is_asked_of_it_again() {
         let before = [nothing_offered(bios())];
         let key = "install:b10";
+        let none = BTreeMap::new();
         let mut acting = Acting::default();
+        acting.read(&none, &before);
         acting.begin(key);
-        acting.end(key.to_owned(), Ended::Stopped(30), false, &before);
-        acting.let_go(&before);
+        acting.end(key.to_owned(), Ended::Stopped(30), false);
+        acting.let_go();
         let unread = acting.ended.contains_key(key);
-        // An ask that began before it stopped speaks of none of it.
-        acting.read(&BTreeSet::new());
-        acting.let_go(&before);
+        // An ask that began before it stopped speaks of none of it,
+        // and nor does an answer that leaves its device out.
+        acting.read(&none, &before);
+        acting.let_go();
         let early = acting.ended.contains_key(key);
         let stopped = acting.unread.clone();
-        acting.read(&stopped);
-        acting.let_go(&[hidden(&["update-in-progress"], "")]);
+        acting.read(&stopped, &[dock(1)]);
+        acting.let_go();
+        let left_out = acting.ended.contains_key(key);
+        acting.read(&stopped, &[hidden(&["update-in-progress"], "")]);
+        acting.let_go();
         let going = acting.ended.contains_key(key);
-        acting.let_go(&before);
+        acting.read(&none, &before);
+        acting.let_go();
+        let idle = acting.ended.contains_key(key);
         assert_eq!(
-            [unread, early, going, acting.ended.contains_key(key)],
-            [true, true, true, false],
-            "whether it is kept: by records from before it, after an ask begun before \
-             it stopped, by an answer naming it going, and by one naming none"
+            [unread, early, left_out, going, idle],
+            [true, true, true, true, false],
+            "whether it is kept: by an answer from before it, after an ask begun before \
+             it stopped, by an answer that leaves its device out, by one naming it \
+             going, and by one naming none"
         );
-        // Begun again, how it ended before is no longer so; and none
-        // begins while one goes.
-        acting.end(key.to_owned(), Ended::Stopped(30), false, &before);
-        let began = [acting.begin(key), acting.begin("fix:a")];
+        // Kept so, an install asked again while another act goes is
+        // refused, and loses nothing by it.
+        acting.end(key.to_owned(), Ended::Stopped(30), false);
+        let busy = [acting.begin("fix:a"), acting.begin(key)];
+        acting.end("fix:a".to_owned(), Ended::Done, false);
         assert_eq!(
-            (began, acting.ended.len(), acting.unread.len()),
-            ([true, false], 0, 0),
-            "whether an install that ended begins again and a fix beside it does, and \
-             how many ends are kept and unread"
+            (busy, acting.ended.len(), acting.unread.len()),
+            ([true, false], 1, 1),
+            "whether a fix begins and the kept install beside it, and how many ends are \
+             kept and unread after"
+        );
+        // Begun and stopped again while one ask goes, it is unread
+        // still: that answer is from before its second stop, though
+        // the ask began with its key unread.
+        let first = acting.unread.clone();
+        let again = acting.begin(key);
+        let cleared = (acting.ended.len(), acting.unread.len());
+        acting.end(key.to_owned(), Ended::Stopped(30), false);
+        acting.read(&first, &before);
+        let second = acting.unread.clone();
+        acting.read(&second, &before);
+        assert_eq!(
+            (again, cleared, second.len(), acting.unread.len()),
+            (true, (0, 0), 1, 0),
+            "whether it begins again, how many ends are kept and unread once it has, and \
+             how many are unread after an answer to an ask begun before its second stop \
+             and after one to an ask begun since"
         );
     }
 

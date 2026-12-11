@@ -65,9 +65,11 @@ are made from what fwupd says, asked once a minute while they're
 watched; an act that can't be taken back holds one `sure` row a step
 in that asks it, and while an act goes its row says so, then how it
 ended until the launcher shuts; an install the daemon stopped waiting
-for is kept past that until fwupd has been asked of it again, and
-then for as long as fwupd names an update in progress on its device,
-so the launcher opened next reads it as this daemon's own. Machine's
+for is kept past that until an answer of fwupd's asked for since lists
+its device, and then for as long as the last answer that listed its
+devices names an update in progress on it, so the launcher opened next
+reads it as this daemon's own; an ask fwupd fails to list its devices
+for judges none. Machine's
 (`place` `machine`) are made from the processor, the memory and the
 boot: the Processor and each of its parts, from its Cores to its Model
 and caches, the Memory and each of its parts, and the Uptime, which travels as a time the
