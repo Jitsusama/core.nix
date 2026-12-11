@@ -99,6 +99,7 @@ impl Kit {
                 path: given.display().to_string(),
                 tools: Vec::new(),
                 refused: Some(why.clone()),
+                made: None,
             }),
         }
     }

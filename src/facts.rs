@@ -744,9 +744,56 @@ pub struct Kit {
     /// to read why still finds none in it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refused: Option<String>,
+    /// When it was made, in seconds since 1970 began, as whoever built
+    /// it laid in the file `made` at its root, and none where it says
+    /// nothing of it. It is what tells a kit of older sources from a
+    /// newer one whenever each was heard, and it is its builder's word:
+    /// what weighs it bounds it. Heard from another node, a word that
+    /// counts no such seconds is none, so a node that says it another
+    /// way costs its machine's record only this.
+    #[serde(
+        default,
+        deserialize_with = "Kit::made_heard",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub made: Option<i64>,
 }
 
 impl Kit {
+    /// The most of the file `made` at a kit's root that is read, a
+    /// count of seconds being far shorter.
+    const MADE_READ: u64 = 64;
+
+    /// When the kit at `root` says it was made: the first line of its
+    /// file `made`, where that is digits alone counting more than no
+    /// seconds, and none otherwise. Only a plain file is opened, since
+    /// a pipe laid there would hold its reader until something wrote.
+    fn made_at(root: &Path) -> Option<i64> {
+        use std::io::Read as _;
+        let file = root.join("made");
+        if !std::fs::metadata(&file).ok()?.is_file() {
+            return None;
+        }
+        let mut said = String::new();
+        std::fs::File::open(file)
+            .ok()?
+            .take(Self::MADE_READ)
+            .read_to_string(&mut said)
+            .ok()?;
+        let line = said.split('\n').next()?;
+        if line.is_empty() || !line.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        line.parse().ok().filter(|made| *made > 0)
+    }
+
+    /// When a kit heard says it was made, none where what was said
+    /// counts no seconds more than none.
+    fn made_heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<i64>, D::Error> {
+        let said = serde_json::Value::deserialize(said)?;
+        Ok(said.as_i64().filter(|made| *made > 0))
+    }
+
     /// Whether it holds the tool `name`.
     #[must_use]
     pub fn holds(&self, name: &str) -> bool {
@@ -771,6 +818,7 @@ pub fn kit(folder: &Path) -> Option<Kit> {
         .collect();
     tools.sort_unstable();
     Some(Kit {
+        made: Kit::made_at(&path),
         path: path.display().to_string(),
         tools,
         refused: None,
@@ -3172,6 +3220,7 @@ mod tests {
                 path: resolved.display().to_string(),
                 tools: ["gh", "git", "websocat"].map(str::to_owned).to_vec(),
                 refused: None,
+                made: None,
             },
             "its tools, sorted, and no start-up file among them"
         );
@@ -3279,6 +3328,7 @@ mod tests {
             path: "/nix/store/kit".to_owned(),
             tools: vec!["gh".to_owned()],
             refused: None,
+            made: None,
         });
         let said = serde_json::to_value(&machine).expect("it says itself");
         assert_eq!(
@@ -3293,6 +3343,7 @@ mod tests {
             path: "/home/kit".to_owned(),
             tools: Vec::new(),
             refused: Some("its bin may be written by others".to_owned()),
+            made: None,
         });
         let said = serde_json::to_value(&machine).expect("it says itself");
         assert_eq!(

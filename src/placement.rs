@@ -1209,9 +1209,13 @@ pub fn decide(work: &Work, machines: &[Machine], loads: &Loads) -> Decision {
 /// again from older sources carries their kit, heard before the newer
 /// one, and stays as old as it was. A kit of older sources that this
 /// node first hears after a newer one, as where its file was taken away
-/// or those sources were never run here before, is weighed as the
-/// newer, wrongly, and nothing a machine says of itself tells the two
-/// apart: only a kit that said when it was made would.
+/// or those sources were never run here before, would be weighed as
+/// the newer, wrongly. So a kit that says when it was made
+/// ([`crate::facts::Kit::made`]) is weighed by that and no hearing,
+/// after every kit that says nothing of it: whoever builds kits comes
+/// to say it at some change of theirs, and each built after says it.
+/// Two kits that both say nothing are told apart by first heard alone,
+/// as they were.
 #[derive(Debug, Default)]
 pub struct Kits {
     file: Option<std::path::PathBuf>,
@@ -1306,15 +1310,20 @@ impl Kits {
         heard.filter(|_| kit.refused.is_none())
     }
 
-    /// How new the kit `machine` carries is, before any work weighs it
-    /// ([`kits_weighed`]).
-    fn newness(&self, machine: &Machine) -> Newness {
+    /// How new the kit `machine` carries is at `now`, before any work
+    /// weighs it ([`kits_weighed`]). A kit dated past [`MADE_AHEAD`]
+    /// after `now` is read as one that says nothing of when it was made.
+    fn newness(&self, machine: &Machine, now: jiff::Timestamp) -> Newness {
+        let soonest = now.as_second().saturating_add(MADE_AHEAD);
         match &machine.kit {
             Some(kit) if kit.refused.is_some() => Newness::Refused,
-            Some(kit) => self
-                .heard
-                .get(&kit.path)
-                .map_or(Newness::Unheard, |at| Newness::Heard(*at)),
+            Some(kit) => match kit.made.filter(|made| (1..=soonest).contains(made)) {
+                Some(made) => Newness::Made(made),
+                None => self
+                    .heard
+                    .get(&kit.path)
+                    .map_or(Newness::Unheard, |at| Newness::Heard(*at)),
+            },
             None => Newness::Unheard,
         }
     }
@@ -1348,13 +1357,23 @@ impl Unkept {
 }
 
 /// How new a machine's kit is, least first: refused, never heard, then
-/// heard, first heard latest last.
+/// heard, first heard latest last, then one that says when it was made,
+/// made latest last.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Newness {
     Refused,
     Unheard,
     Heard(jiff::Timestamp),
+    Made(i64),
 }
+
+/// How far past now, in seconds, a kit may say it was made and be
+/// believed: a day, which covers a builder's clock running ahead of
+/// this node's. What the bound gives: sources are made before their kit
+/// is heard, so a date further ahead says a clock was wrong where it
+/// was built, and believed it would rank that kit the newest until that
+/// date came, whatever was built after it.
+const MADE_AHEAD: i64 = 86_400;
 
 /// As [`decide`], each machine named in `refused` refused for its reasons
 /// besides its own, whatever the work tolerates, as one whose ground is
@@ -1566,7 +1585,13 @@ fn decide_at(
             judged
         })
         .collect();
-    let newness = kits_weighed(work, machines, &judged, kits, weights.keeps.is_some());
+    let newness = kits_weighed(
+        work,
+        machines,
+        &judged,
+        (kits, now),
+        weights.keeps.is_some(),
+    );
     // Machines that qualify, by their tier first, then by how many
     // preferences each meets, earliest most, then by how new its kit is
     // as the work weighs it, then those not cordoned, then by the
@@ -1667,10 +1692,10 @@ fn kits_weighed(
     work: &Work,
     machines: &[Machine],
     judged: &[Judged],
-    kits: &Kits,
+    (kits, now): (&Kits, jiff::Timestamp),
     filling: bool,
 ) -> Vec<Newness> {
-    let own: Vec<Newness> = machines.iter().map(|one| kits.newness(one)).collect();
+    let own: Vec<Newness> = machines.iter().map(|one| kits.newness(one, now)).collect();
     if work.needs.contains(&Need::Cloud) {
         return own;
     }
@@ -6488,6 +6513,7 @@ pub(crate) mod tests {
             path: path.to_owned(),
             tools: vec!["pi".to_owned()],
             refused: None,
+            made: None,
         });
         one
     }
@@ -6978,6 +7004,7 @@ pub(crate) mod tests {
             path: "/nix/store/kit".to_owned(),
             tools: tools.iter().map(|&tool| tool.to_owned()).collect(),
             refused: None,
+            made: None,
         };
         let mut carrying = machine("kestrel", "linux", 8, &[]);
         // Out of order, as a record read from the wire may be.

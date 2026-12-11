@@ -127,6 +127,7 @@ fn machine(name: &str, said: u32, used: u64, holds: u32, now: jiff::Timestamp) -
         path: "/kit/new".to_owned(),
         tools: Vec::new(),
         refused: None,
+        made: None,
     });
     machine.room = Some(Room {
         said_at: now.to_string(),

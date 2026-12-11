@@ -948,6 +948,7 @@ mod tests {
             path: "/home/someone/kit".to_owned(),
             tools: Vec::new(),
             refused: Some("its bin may be written by others".to_owned()),
+            made: None,
         });
         let machines = [
             skiff,
@@ -1004,6 +1005,7 @@ mod tests {
                 path: "/home/someone/kit".to_owned(),
                 tools: Vec::new(),
                 refused: refused.map(str::to_owned),
+                made: None,
             });
             one
         };
