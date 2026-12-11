@@ -15814,6 +15814,131 @@ mod tests {
         }
     }
 
+    /// What a worker socket answers a sprout it began.
+    const SPROUTED: &str = "{\"Ok\":{\"Sprouted\":{\"machine\":\"skiff\",\"held\":\"5e551011\"}}}";
+
+    /// What a node from before a sprout said what was typed answers
+    /// one that says it.
+    const BEFORE_TYPED: &str = "{\"Err\":\"not an ask of the worker socket: unknown field \
+                                `typed`, expected one of `words`, `folder`, `on`, `zone`, \
+                                `once`, `model`, `needs`, `from`\"}";
+
+    /// What a cell says the person typed, as `--typed` takes it.
+    fn typed_said() -> String {
+        let line = "7e".repeat(32);
+        format!("{{\"line\":\"{line}\",\"at\":1796999880000,\"changes\":[\"harbour#12\"]}}")
+    }
+
+    /// The sprout a worker's session asks in `words`.
+    fn sprout_asking(words: &[&str]) -> super::Sprouting {
+        let parsed = Command::try_parse_from(
+            ["mycelium", "--realm", "work", "sprout"]
+                .into_iter()
+                .chain(words.iter().copied()),
+        )
+        .expect("a sprout's words parse");
+        let Some(Action::Sprout(asked)) = parsed.action else {
+            panic!("{words:?} is a sprout");
+        };
+        asked
+    }
+
+    /// A worker socket in a folder of its own that answers one
+    /// connection with each of `answers`, in order, and then says
+    /// what each asked.
+    fn worker_answering(
+        answers: Vec<&'static str>,
+    ) -> (
+        tempfile::TempDir,
+        std::path::PathBuf,
+        std::thread::JoinHandle<Vec<serde_json::Value>>,
+    ) {
+        use std::io::{BufRead as _, Write as _};
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("worker.sock");
+        let listener =
+            std::os::unix::net::UnixListener::bind(&socket).expect("a socket to answer at");
+        let node = std::thread::spawn(move || {
+            let answered = |answer: &&str| {
+                let (stream, _) = listener.accept().expect("a seat connects");
+                let mut asked = String::new();
+                io::BufReader::new(&stream)
+                    .read_line(&mut asked)
+                    .expect("its ask");
+                (&stream)
+                    .write_all(format!("{answer}\n").as_bytes())
+                    .expect("it is answered");
+                serde_json::from_str(&asked).expect("an ask is JSON")
+            };
+            answers.iter().map(answered).collect()
+        });
+        (dir, socket, node)
+    }
+
+    // The person's word, 11 December 2026: seats a cell started for a
+    // review he typed for were held from posting it, each waiting on a
+    // second word of his. A cell says what he typed with the sprout it
+    // asks, for its node to keep on the lane's line.
+    #[test]
+    fn a_sprout_below_its_hold_says_what_its_asker_says_was_typed() {
+        let typed = typed_said();
+        let asked = sprout_asking(&["--typed", &typed, "review", "harbour#12"]);
+        let (_dir, socket, node) = worker_answering(vec![SPROUTED]);
+        super::sprout_below(&socket, asked).expect("it is asked and answered");
+        let asks = node.join().expect("the node's run");
+        let said: serde_json::Value = serde_json::from_str(&typed).expect("what was typed");
+        assert_eq!(asks[0]["Sprout"]["typed"], said, "{}", asks[0]);
+        assert_eq!(
+            asks[0]["Sprout"]["words"],
+            serde_json::json!(["review", "harbour#12"]),
+            "it is none of its words"
+        );
+
+        // A word that is no JSON is left out, and the lane is asked
+        // all the same.
+        let asked = sprout_asking(&["--typed", "he said so", "review", "harbour#12"]);
+        let (_dir, socket, node) = worker_answering(vec![SPROUTED]);
+        super::sprout_below(&socket, asked).expect("it is asked and answered");
+        let asks = node.join().expect("the node's run");
+        assert_eq!(asks.len(), 1, "one ask");
+        assert_eq!(asks[0]["Sprout"].get("typed"), None, "{}", asks[0]);
+    }
+
+    // A node from before a sprout said what was typed refuses one that
+    // says it, naming the key, and began nothing: the lane is asked
+    // once more without it, since a review that starts and is told
+    // nothing typed is nearer what the person asked than none.
+    #[test]
+    fn a_sprout_an_older_node_refuses_for_what_was_typed_is_asked_once_more_without_it() {
+        let typed = typed_said();
+        let words = ["--typed", &typed, "--once", "tea-1", "review", "harbour#12"];
+        let (_dir, socket, node) = worker_answering(vec![BEFORE_TYPED, SPROUTED]);
+        super::sprout_below(&socket, sprout_asking(&words)).expect("its second ask is answered");
+        let asks = node.join().expect("the node's run");
+        assert_eq!(asks.len(), 2, "asked, and once more");
+        let mut first = asks[0].clone();
+        let said = first["Sprout"]
+            .as_object_mut()
+            .and_then(|sprout| sprout.remove("typed"));
+        assert!(said.is_some(), "the first says it: {}", asks[0]);
+        assert_eq!(first, asks[1], "the second leaves that word alone out");
+
+        // Any other refusal is the lane's answer, and so is that one
+        // of an ask that said nothing typed: neither is asked again.
+        let stopped = "{\"Err\":\"the person stopped agents here\"}";
+        let untyped = &words[2..];
+        for (words, refusal) in [(&words[..], stopped), (untyped, BEFORE_TYPED)] {
+            let (_dir, socket, node) = worker_answering(vec![refusal]);
+            let failed = super::sprout_below(&socket, sprout_asking(words))
+                .expect_err("it is refused")
+                .to_string();
+            assert_eq!(node.join().expect("the node's run").len(), 1, "one ask");
+            let why = serde_json::from_str::<serde_json::Value>(refusal).expect("a refusal");
+            let why = why["Err"].as_str().expect("its words");
+            assert!(failed.starts_with(why), "{failed}");
+        }
+    }
+
     #[test]
     fn a_fork_names_its_session_and_takes_its_prompt_after_two_dashes() {
         let forking = |words: &str| {
