@@ -12051,37 +12051,55 @@ mod tests {
         }
     }
 
-    // The store's fake, as far as these rows go: by the count it
-    // moves at each change it tells ([`Store::presence_moved`]), a
-    // hearing of leases tells none where the holding it would keep is
-    // the one kept, nor where it says no leases and none is kept. It
-    // tells one for another list, for a holding let go, and for a
-    // holding of this machine's own heard with the very list from the
-    // machine its session is now carried from, which then names that
-    // machine.
+    // The store's fake, as far as these rows go: by the words its
+    // changes carry ([`Store::changes`]), a hearing of leases tells
+    // none where the holding it would keep is the one kept, nor where
+    // it says no leases and none is kept. It tells one, the word a
+    // change of presence is told by, for a holding first kept, for
+    // another list, for a holding let go, and for a holding of this
+    // machine's own heard with the very list from the machine its
+    // session is now carried from, which then names that machine.
+    // And through each of those hearings it leaves the count of
+    // presence ([`Store::presence_moved`]) where it was. The folders
+    // store is held to the count for a carried holding with no watch
+    // standing, where it tells no one, and to the word and the count
+    // together for one first kept alone (the two cases above). For
+    // its own holding heard from the machine that carries it, no case
+    // here holds the folders store to either.
     #[test]
     fn the_fake_tells_no_one_of_a_carried_holding_heard_again_as_it_stands() {
         let store = crate::store::memory::Memory::default();
+        let mut changes = store.changes().expect("the fake tells its changes");
         let flake = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         let lock = json!({"kind": "change", "subject": "core.nix:flake.lock"});
-        let hear = |session: &str, list: &[Value]| {
+        // What the fake tells for one hearing, and nothing told before it.
+        let mut hear = |session: &str, list: &[Value]| {
+            while changes.changes.try_recv().is_ok() {}
             (store.put_leases(session, "osprey", list)).expect("heard");
-            store.presence_moved()
+            std::iter::from_fn(|| changes.changes.try_recv().ok()).collect::<Vec<_>>()
         };
-        let told = hear("s-far", std::slice::from_ref(&flake));
+        let none: [Change; 0] = [];
+        let was = store.presence_moved();
+        let first = hear("s-far", std::slice::from_ref(&flake));
+        assert_eq!(first, [Change::Presence], "a holding first kept is told");
         for _ in 0..3 {
-            let after = hear("s-far", std::slice::from_ref(&flake));
-            assert_eq!(after, told, "the list that stands tells no one");
+            let again = hear("s-far", std::slice::from_ref(&flake));
+            assert_eq!(again, none, "the list that stands tells no one");
         }
         assert_eq!(
             hear("s-none", &[]),
-            told,
+            none,
             "no leases, and none kept, tells no one"
         );
         let other = hear("s-far", &[flake.clone(), lock]);
-        assert_ne!(other, told, "another list is told");
+        assert_eq!(other, [Change::Presence], "another list is told");
         let gone = hear("s-far", &[]);
-        assert_ne!(gone, other, "a holding let go is told");
+        assert_eq!(gone, [Change::Presence], "a holding let go is told");
+        assert_eq!(
+            store.presence_moved(),
+            was,
+            "and none of those hearings moved the count of presence"
+        );
 
         store.hold_here(
             "s-own",
@@ -12090,10 +12108,16 @@ mod tests {
         (store.put_presence("s-own", "osprey", &json!({"session": "s-own"})))
             .expect("carried from osprey");
         let before = store.presence_moved();
-        let after = hear("s-own", std::slice::from_ref(&flake));
-        assert_ne!(
-            after, before,
-            "its own holding, heard from the machine that carries it"
+        let own = hear("s-own", std::slice::from_ref(&flake));
+        assert_eq!(
+            own,
+            [Change::Presence],
+            "its own holding, heard from the machine that carries it, is told"
+        );
+        assert_eq!(
+            store.presence_moved(),
+            before,
+            "and that hearing moved the count of presence no more"
         );
         let kept = store.holdings();
         let names: Vec<_> = kept.iter().map(|holding| &holding["machine"]).collect();
@@ -12101,6 +12125,74 @@ mod tests {
             names,
             [&json!("osprey")],
             "and it names that machine: {kept:?}"
+        );
+    }
+
+    // And for the leases of a session the fake's own node holds: it
+    // tells the same word for a holding kept, for the list said again
+    // as it stands, for another list, for one let go by an empty list
+    // and for one let go as written, and tells no one where an empty
+    // list finds none kept or what is let go is another list than the
+    // one kept, which stays. Through each it leaves the count of
+    // presence where it was, as the folders store does with no watch
+    // standing (the case above with none holds it to each of these
+    // rows); what the folders store tells for them no case here
+    // holds. A holding laid by the fake's own maker of one
+    // ([`Memory::hold_here`]), which no other store has, is told by
+    // that word and leaves the count as well.
+    #[test]
+    fn the_fake_tells_of_its_own_leases_and_leaves_its_count_of_presence() {
+        let store = crate::store::memory::Memory::default();
+        (store.put_own_presence("s-own", &json!({"session": "s-own"}))).expect("its presence kept");
+        let mut changes = store.changes().expect("the fake tells its changes");
+        let flake = json!({"kind": "change", "subject": "core.nix:flake.nix"});
+        let lock = json!({"kind": "change", "subject": "core.nix:flake.lock"});
+        let was = store.presence_moved();
+        let mut said = |what: &str, tells: &[Change], put: &dyn Fn() -> io::Result<()>| {
+            while changes.changes.try_recv().is_ok() {}
+            put().unwrap_or_else(|error| panic!("{what}: {error}"));
+            let told: Vec<_> = std::iter::from_fn(|| changes.changes.try_recv().ok()).collect();
+            assert_eq!(told, tells, "{what}: what the fake tells");
+            assert_eq!(store.presence_moved(), was, "{what}: the count of presence");
+        };
+        let both = [flake.clone(), lock];
+        said("none, where none is kept", &[], &|| {
+            store.put_own_leases("s-own", &[])
+        });
+        let mut told = |what: &str, put: &dyn Fn() -> io::Result<()>| {
+            said(what, &[Change::Presence], put);
+        };
+        told("kept", &|| {
+            store.put_own_leases("s-own", std::slice::from_ref(&flake))
+        });
+        told("said again as they stand", &|| {
+            store.put_own_leases("s-own", std::slice::from_ref(&flake))
+        });
+        told("changed", &|| store.put_own_leases("s-own", &both));
+        told("let go by an empty list", &|| {
+            store.put_own_leases("s-own", &[])
+        });
+        told("kept again", &|| {
+            store.put_own_leases("s-own", std::slice::from_ref(&flake))
+        });
+        said("another list let go", &[], &|| {
+            store.let_go_own_leases("s-own", &both)
+        });
+        assert_eq!(store.holdings().len(), 1, "which leaves the holding kept");
+        said("let go as written", &[Change::Presence], &|| {
+            store.let_go_own_leases("s-own", std::slice::from_ref(&flake))
+        });
+        assert!(store.holdings().is_empty(), "and no holding is left");
+        said(
+            "laid by the fake's maker of one",
+            &[Change::Presence],
+            &|| {
+                store.hold_here(
+                    "s-laid",
+                    json!({"session": "s-laid", "leases": [flake.clone()]}),
+                );
+                Ok(())
+            },
         );
     }
 
