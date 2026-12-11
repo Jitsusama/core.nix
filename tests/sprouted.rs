@@ -82,6 +82,34 @@ fn a_sprout_from_home_or_a_folder_in_it_says_it_begins_with_none_and_asks_its_no
     }
 }
 
+// A link on a repository checked out nowhere here gave no place, and
+// the sprout said only that it named none. It says what its link leads
+// to, so its asker reads why the link gave it no place. The link spells
+// its owner with a capital, so what is read is never the link's words.
+#[test]
+fn a_sprout_by_a_link_no_checkout_here_is_of_says_what_its_link_leads_to() {
+    let home = home_in_git();
+    let link = "https://example.com/Harbour/skiff/pull/7";
+    for words in [&[link][..], &["review", link][..]] {
+        let (ran, said) = sprout(home.path(), home.path(), words);
+        assert!(
+            said.contains(
+                "no checkout here is of example.com/harbour/skiff, where its link leads, \
+                 so it begins with none"
+            ),
+            "asked {words:?} it says why its link gave it no place: {said}"
+        );
+        assert!(
+            !said.contains("it names no place"),
+            "asked {words:?} it says so once, in one line: {said}"
+        );
+        assert!(
+            !ran && said.contains("no node answers"),
+            "asked {words:?} it went on to ask its node, where none listens: {said}"
+        );
+    }
+}
+
 #[test]
 fn a_home_folder_named_is_refused_however_it_is_spelled() {
     let home = home_in_git();
