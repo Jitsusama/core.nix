@@ -4,9 +4,9 @@
 use std::path::{Path, PathBuf};
 
 use super::{
-    COPY, LAPSED, LED, LEFT, Lapse, Page, UNREAD, WAITS, ask_of, ask_over, ask_unread, asked,
-    beneath, folder_named, folders_named_in, is_copy, led_to, left_said, shows, take_lapse,
-    unset_said, want,
+    COPY, LAPSED, LED, LEFT, LEFT_LAPSED, LEFT_UNREAD, Lapse, Page, UNREAD, WAITS, ask_of,
+    ask_over, ask_unread, asked, beneath, folder_named, folders_named_in, is_copy, led_to,
+    left_said, shows, take_lapse, unset_said, want,
 };
 use crate::test_folder::TestFolder;
 
@@ -474,10 +474,6 @@ fn an_ask_no_set_took_ends_when_told_to_and_says_why_once_where_told_later() {
         "what the foot says of each ending"
     );
     assert_ne!(LAPSED, UNREAD, "two endings say one thing");
-    assert!(
-        !UNREAD.contains("asks again"),
-        "a page that can't be read advises an ask that ends the same way: {UNREAD}"
-    );
     // A new ask starts over: one that lapsed before says nothing of it.
     assert!(ask_of(&page), "his ask after two ended was not taken");
     ask_unread(&page);
@@ -512,12 +508,34 @@ fn leaving_a_page_or_a_set_that_fails_says_what_became_of_his_ask() {
     set_wanting(&page, "other words", named);
     assert_eq!(
         (left_said(&page), take_lapse(&page)),
-        (Some(LAPSED), None),
+        (Some(LEFT_LAPSED), None),
         "what leaving says of an ask a set ended already, and what stays kept"
+    );
+    // And one a set that read no words ended.
+    assert!(ask_of(&page), "his ask after two ended was not taken");
+    ask_unread(&page);
+    assert_eq!(
+        (left_said(&page), take_lapse(&page)),
+        (Some(LEFT_UNREAD), None),
+        "what leaving says of an ask a set that read none ended, and what stays kept"
+    );
+    // Each line said as he leaves stands under the page being opened:
+    // it names the page left where it is not that page's ending, and
+    // none advises an ask, which there would be for the page opened.
+    for said in [LEFT, LEFT_LAPSED, LEFT_UNREAD] {
+        assert!(
+            !said.contains(":pictures"),
+            "a line said under the page being opened advises an ask: {said}"
+        );
+    }
+    assert_eq!(
+        (Lapse::Changed.left(), Lapse::Unread.left()),
+        (LEFT_LAPSED, LEFT_UNREAD),
+        "what the foot says of each ending as its page is left"
     );
     // A set that fails says the page could not be read, whatever ended
     // the ask: the line for changed words advises an ask that fails too.
-    assert!(ask_of(&page), "his ask after two ended was not taken");
+    assert!(ask_of(&page), "his ask after three ended was not taken");
     set_wanting(&page, "other words", named);
     assert_eq!(
         (unset_said(&page), unset_said(&page)),

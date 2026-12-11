@@ -5,7 +5,7 @@
   read them by, and on to its newest line at the wheel turned as far on, puts Normal's
   cursor on the line clicked on so that V and y yank that line and after a click lower a line
   under it, goes
-  to Normal at Shift+Escape sent with Shift held, puts the line searched for on the desktop's
+  to Normal at Escape, sends the cell Escape alone at Shift+Escape sent with Shift held, puts the line searched for on the desktop's
   clipboard after a search, V and y, says on the finder's row of a cell how long ago that cell
   took a turn, follows in its finder's preview what the chosen cell does
   now as the node says it changed with no key pressed, selects three rows of the finder's

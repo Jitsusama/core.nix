@@ -4644,7 +4644,10 @@ Singleton {
 
     // Whether the window with the keys shows `session`: its own window,
     // or a portal showing its cell, `cell` being what focusCell read for
-    // this pass, read here where a caller gives none. It's asked at the
+    // this pass. Asked with none, for one session alone, it reads the
+    // cell itself, two files on the shell's own thread: a pass over the
+    // sessions reads focusCell once and hands it to each, so all are
+    // answered from one moment. It's asked at the
     // moment of a want and never bound: nothing tells the engine the
     // file or the portal changed, so a held answer would go stale as he
     // moves. A cell he watches through the portal had no window here,
@@ -4679,12 +4682,13 @@ Singleton {
     // any program can name a window as a portal's and drawnHere then
     // takes every window for the sessions' kitty's: a bell for a cell he
     // looks at, until the pid is read, rather than one spared wrongly.
-    function portalFile(window) {
+    // `kitty` is that pid as its asker takes it, "" for unknown.
+    function portalFile(window, kitty) {
         const named = String(window?.opened ?? "");
-        if (aPortalsName(named) && sessionsKittyPid !== "" && drawnHere(window))
-            return portalOpenedOn(named);
         const pid = String(window?.pid ?? "");
-        const ours = named.startsWith("pi-") || pid === sessionsKittyPid;
+        if (aPortalsName(named) && kitty !== "" && pid === kitty)
+            return portalOpenedOn(named);
+        const ours = named.startsWith("pi-") || pid === kitty;
         return ours || !SessionWindows.aPid(pid) ? "" : `kitty-${pid}`;
     }
     // The cell the portal in the window with the keys shows now, in
@@ -4700,37 +4704,68 @@ Singleton {
     // the kernel names a portal: a portal killed before it took its file
     // away names a pid another program is given in time, as a
     // recording's does (Recorder.qml), and a line naming any pid that
-    // runs would be believed for good. That narrows a pid handed on to
-    // one handed to another portal; it doesn't close it. Read as it's
-    // asked, a small file and a line of /proc, once for a pass over the
-    // sessions and never watched: a watch on a folder of files that come
-    // and go would run for every move he makes.
+    // runs would be believed for good. The name is one any program can
+    // give itself, so it says a portal likely still runs and not that
+    // this one wrote the line: a pid handed on is believed again only of
+    // a program wearing the name. Read as it's asked, a small file and a
+    // line of /proc, once for a pass over the sessions and never
+    // watched: a watch on a folder of files that come and go would run
+    // for every move he makes. Asked while the sessions' terminal's pid
+    // isn't known, it reads that pid's file for this ask alone and takes
+    // none as the one windows are judged by (kittyPidNow): an ask comes
+    // from inside a pass over the sessions, where a pid taken would make
+    // `running` and `stopped` again under the pass. A window opened as a
+    // portal's while the file still says none is said unread.
     readonly property string portalProgram: "portal"
     function focusCell() {
-        const name = portalFile(focusedWindow());
-        if (name === "")
+        const window = focusedWindow();
+        const kitty = sessionsKittyPid !== "" || window === undefined
+            ? sessionsKittyPid : kittyPidNow();
+        const name = portalFile(window, kitty);
+        if (name === "") {
+            if (kitty === "" && aPortalsName(String(window?.opened ?? "")))
+                portalUnread(window);
             return "";
+        }
         const text = readNow(`${Quickshell.env("XDG_RUNTIME_DIR")}/portal/shows/${name}`);
         const said = SessionWindows.shown(text);
         const comm = said === null ? "" : readNow(`/proc/${said.pid}/comm`);
         const portals = comm === `${portalProgram}\n`;
         const cell = portals ? PiSource.capitals(said.cell) : "";
         if (cell === "" && text !== "")
-            portalDisbelieved(name, SessionWindows.disbelieved(said, comm, portals));
+            portalTold(name, SessionWindows.disbelieved(said, comm, portals));
+        else if (portalToldFor[name] !== undefined)
+            portalToldFor[name] = SessionWindows.believed(portalToldFor[name]);
         return cell;
     }
-    // Says once, for each file and reason, that a portal's file held a
-    // line the shell didn't believe: he hears only a bell for a cell on
-    // his screen, and a portal laid out under another name, or writing
-    // another line, would else leave no word of why. The line's own
-    // words are never said, being any program's.
-    readonly property var portalDisbelievedFor: ({})
-    function portalDisbelieved(name, why) {
-        if (portalDisbelievedFor[name] === why)
+    // Says that a portal's file wasn't believed, and why: he hears only
+    // a bell for a cell on his screen, and a portal laid out under
+    // another name, or writing another line, would else leave no word
+    // of why. Each kind of reason is said once for a file until it is
+    // next read believed or empty, as a portal leaves it whenever its
+    // terminal lacks the keys, so a fault that comes back is said again;
+    // and a file is given eight lines at most while the shell runs
+    // (SessionWindows' told). The line's own words are never said,
+    // being any program's.
+    readonly property var portalToldFor: ({})
+    function portalTold(name, reason) {
+        const next = SessionWindows.told(portalToldFor[name], reason.kind);
+        portalToldFor[name] = next.kept;
+        if (next.says !== null)
+            console.info(`sessions: the portal's file ${name} ${reason.why}, so its window `
+                + `shows no cell${next.says}`);
+    }
+    // Says once while the shell runs that a window opened as a portal's
+    // was read for no cell for want of the sessions' terminal's pid, by
+    // niri's number for the window: its name is its program's to choose,
+    // so nothing of it is said or kept.
+    property bool portalUnreadSaid: false
+    function portalUnread(window) {
+        if (portalUnreadSaid)
             return;
-        portalDisbelievedFor[name] = why;
-        console.info(`sessions: the portal's file ${name} isn't believed, ${why}, so its window `
-            + "shows no cell");
+        portalUnreadSaid = true;
+        console.info(`sessions: window ${Number(window.id)}, opened as a portal's, is read for no `
+            + "cell, the sessions' terminal's pid not being known");
     }
     // A file's words as they stand at the ask, or "" for none.
     function readNow(path) {

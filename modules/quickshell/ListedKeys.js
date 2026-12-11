@@ -45,8 +45,9 @@ const normal = [
     { name: "undo", acts: ["undoChange"] },
     { name: "redo", acts: ["redoChange"] },
     { name: "again", acts: ["again"] },
-    // Vim's Ctrl+W l alone, as the way back names Ctrl+W h alone, so the
-    // line sits whole at Joel's scale.
+    // Ctrl+W and the right arrow alone, the first of its keys, as the way
+    // back names Ctrl+W and the left alone, so the line sits whole at
+    // Joel's scale.
     { name: "intoDrawer", acts: ["drawer"], firsts: true },
     { name: "keys", acts: ["keys"] },
     { name: "numbers", acts: ["numbers"] },
@@ -106,8 +107,8 @@ const insert = [
 ];
 
 // In the drawer, which the keys go into as a window, its page's moves.
-// Its way back is Ctrl+W h alone, the first of its keys, and :q, since the
-// rest make the line too long to sit whole.
+// Its way back is Ctrl+W and the left arrow alone, the first of its keys,
+// and :q, since the rest make the line too long to sit whole.
 const page = [
     { name: "lines", acts: ["next", "previous"] },
     { name: "along", acts: ["left", "right"] },
@@ -191,15 +192,19 @@ function rank(keys) {
 }
 
 // An act's keys as the list names them: those of its first rank, as the
-// notices' list names each act's first key, so an arrow is named only
-// where an act has nothing better, as the find's caret, Joel keeping to
-// Vim's keys ("rely only on vi right feeling things", 2026-11-05).
+// notices' list names each act's first key, and its arrow beside them.
+// The list named no arrow where an act had a letter, Joel keeping to
+// Vim's keys ("rely only on vi right feeling things", 2026-11-05), so on
+// his Colemak Mod-DH, where h j k l sit on no row, it named only the
+// letters and never the arrows that move as they do (2026-12-10: "hjkl
+// really don't work for me").
 // The drawer's names stay short enough to sit whole beside what they do
 // in the narrowest plate, so PgDn, Backspace and Space w, which do what a
 // listed key does, are left out.
+const arrows = ["Down", "Up", "Left", "Right"];
 function firstRank(keys) {
     const best = Math.min(...keys.map(rank));
-    return keys.filter(key => rank(key) === best);
+    return keys.filter(key => rank(key) === best || arrows.includes(key));
 }
 
 // A line of a mode's section: its acts' keys in that mode alone, so no

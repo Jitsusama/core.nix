@@ -47,9 +47,8 @@ const table = [
     // typed before it (3j). gg and {n}G go to the first row and the nth, G
     // to the last; H M L to the top, middle and bottom row in view; Ctrl+D
     // and Ctrl+U half a screen, Ctrl+F and Ctrl+B, as Page Down and Page
-    // Up, a screen (moved, below).
-    // In normal, in a buffer, the arrows move the cursor as their letters
-    // do (Joel, 2026-11-05 12:1x), listed after them so no hint names one.
+    // Up, a screen (moved, below). In normal, in a buffer, the arrows move the cursor as
+    // their letters do (Joel, 2026-11-05 12:1x), listed after them: Space ? names both.
     { act: "next", mode: "normal", keys: ["j", "Down"] },
     { act: "previous", mode: "normal", keys: ["k", "Up"] },
     { act: "first", mode: "normal", keys: [["g", "g"]] },
@@ -154,9 +153,10 @@ const table = [
     // @: runs the last command line again, as Vim's does (the language's
     // again-command); @ alone waits for it.
     { act: "commandAgain", mode: "normal", keys: [["@", ":"]] },
-    // Vim's Ctrl+W l and w go into the drawer, and his Neovim's Space and the
-    // right arrow over them (Joel, 2026-11-05: "leader stuff can overlay").
-    { act: "drawer", mode: "normal", keys: [["Ctrl+w", "l"], ["Ctrl+w", "w"], ["Space", "Right"]] },
+    // Vim's Ctrl+W l and w go into the drawer, its right arrow as l and named first (Joel,
+    // 2026-12-10: "ctrl-w only accept h and l"), his Neovim's Space and the arrow over them.
+    { act: "drawer", mode: "normal", keys: [["Ctrl+w", "Right"], ["Ctrl+w", "l"], ["Ctrl+w", "w"],
+        ["Space", "Right"]] },
 
     // A prompt's words in normal, as Vim edits a line: w, b and e to the
     // next word's start, back to a word's start and on to its end, 0 and $
@@ -213,8 +213,8 @@ const table = [
     { act: "viewTop", mode: "page", keys: ["H"] },
     { act: "viewMiddle", mode: "page", keys: ["M"] },
     { act: "viewBottom", mode: "page", keys: ["L"] },
-    { act: "rows", mode: "page", keys: [["Ctrl+w", "h"], ["Ctrl+w", "w"], ["Space", "Left"],
-        ["Z", "Z"], ["Space", "w"]] },
+    { act: "rows", mode: "page", keys: [["Ctrl+w", "Left"], ["Ctrl+w", "h"], ["Ctrl+w", "w"],
+        ["Space", "Left"], ["Z", "Z"], ["Space", "w"]] },
     // The leader's list of keys is his everywhere (VKCF3Z), so the drawer
     // lists its own; not while choosing, where Space leads nothing and ?
     // searches back.
