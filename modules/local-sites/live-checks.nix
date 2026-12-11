@@ -237,7 +237,9 @@ onLinux {
   # so, within its budget, and the web-design skill's page checks passing
   # at two widths in both looks with nothing logged. The feed is the one
   # disk.nix declares for a machine that says where the daemon's socket is,
-  # so a whole field the declaration drops or lets through fails here. What
+  # held both ways to the record the daemon's own suite tells
+  # (modules/disk-guard/site/tests/daemons-record.json), so a whole field
+  # the declaration drops or lets through fails here. What
   # is inside a declared field is passed as told: only the daemon keeps a
   # name out of one, and the test holds the page to drawing none it is
   # told. Chromium builds only on Linux.

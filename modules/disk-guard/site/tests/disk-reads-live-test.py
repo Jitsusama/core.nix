@@ -4,7 +4,9 @@ The page is the one Nix builds, served by the real local-sites server beside a
 stand-in disk-account daemon (modules/local-sites/tests/stand_in_daemon.py)
 holding a day's account in the shape the daemon tells (disk-account.json),
 read a minute ago and counted three hours before, through the disk feed exactly
-as modules/local-sites/disk.nix declares it (DISK_KINDS). The page must say
+as modules/local-sites/disk.nix declares it (DISK_KINDS), which must pass each
+field the daemon's own suite has a record tell (daemons-record.json) with when
+it was read, and no other. The page must say
 it's live with the disk's sentence and every class listed, take the disk's use
 as the daemon reads it and a class as it's counted while moving nothing under
 the reader, keep a row's fold and the keys on it through a reading that draws
@@ -65,6 +67,10 @@ CRATES = 20
 # feed's declaration leaves out, and one inside a field the feed passes whole.
 UNDECLARED = "/home/someone/undeclared"
 NESTED = "/home/someone/nested"
+# What the daemon adds to the account as it serves a record that a feed must declare to
+# pass (`record`, modules/disk-account/src/serve.rs): when the disk was read. Its key
+# every feed passes, and its kind no page reads from a record.
+ADDED = {"read_at"}
 # Words that are markup, and a quote that would break out of an attribute.
 HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>"
 # What the page counts of its own layout shift from when this runs, in a tab whose
@@ -111,6 +117,12 @@ def the_day() -> Record:
     record["read_at"] = now - 60
     record["counted_at"] = now - 3 * 3600
     return record
+
+
+def the_daemons_record() -> Record:
+    """Give what the daemon's own suite has a record tell, from the file both suites read."""
+    told: Record = json.loads(Path(__file__).with_name("daemons-record.json").read_text())
+    return told
 
 
 def listed(record: Record, field: str) -> list[Record]:
@@ -514,7 +526,7 @@ def stray(day: Record) -> Record:
     return {
         "key": day["key"],
         "path": UNDECLARED,
-        "swap_files": [{"path": UNDECLARED, "bytes": GIB, "used_bytes": GIB}],
+        "swap_files": [{"path": NESTED, "bytes": GIB, "used_bytes": GIB}],
         "classes": classes,
         "count_notes": [f"{NESTED} is reached through a link, so nothing is counted as it"],
         "budgets": [{**held, "item": NESTED} for held in listed(day, "budgets")],
@@ -523,18 +535,22 @@ def stray(day: Record) -> Record:
     }
 
 
+def test_the_feed_declares_each_field_the_daemons_record_has_and_no_other() -> None:
+    declared = set(json.loads(os.environ["DISK_KINDS"])["disk-account"]["fields"])
+    told = set(the_daemons_record()) | ADDED
+    assert not told - declared, (
+        f"the feed drops {sorted(told - declared)}, which the daemon's record tells, so the "
+        "page would never hear it: disk.nix declares each field that record has"
+    )
+    assert not declared - told, (
+        f"the feed declares {sorted(declared - told)}, which the daemon's record never tells: "
+        "a field the guard's list names is told in daemons-record.json, or marked untold"
+    )
+
+
 def test_a_path_or_a_folders_name_an_older_daemon_tells_is_drawn_nowhere(
     browser: Browser, disk_served: Served, accounting_daemon: StandIn, day: Record
 ) -> None:
-    declared = set(json.loads(os.environ["DISK_KINDS"])["disk-account"]["fields"])
-    told = set(day) - {"key", "kind"}
-    assert told - declared == {"swap_files"}, (
-        f"of what the day tells, the feed leaves out {told - declared}, where it should leave "
-        "out the swap files, which the page draws nothing from, and those alone"
-    )
-    assert declared <= told, (
-        f"the feed declares {declared - told}, which the day never tells, so no test reads it"
-    )
     # Every line the feed sends the page, to see what the declaration itself keeps back.
     heard: list[str] = []
 
@@ -575,7 +591,7 @@ def test_a_path_or_a_folders_name_an_older_daemon_tells_is_drawn_nowhere(
             "the feed's lines weren't heard, or it no longer passes a declared field whole"
         )
         assert not any(UNDECLARED in line for line in heard), (
-            "the feed passed a field disk.nix doesn't declare: a path asked of, or a swap file's"
+            "the feed passed a field disk.nix doesn't declare: the path asked of"
         )
     finally:
         opened.close()

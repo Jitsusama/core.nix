@@ -72,12 +72,14 @@ that holds a slash told as nothing. Each has `size_bytes`, `free_bytes` and
 chunk stores and holds empty, or null off Btrfs, which the guard never
 counts by class; `classes`, each with its name, the bytes only it holds
 and those it shares, who makes it, what it's for and what each of its
-folders holds; `shared_between_classes_bytes` and `uncounted_bytes`;
-`budgets`, what the machine holds the disk, each class and each folder
-to, or null with `budgets_unread` true; `counted_at` and `read_at`, when
+folders holds; `divided_bytes`, what the classes divide, with
+`shared_between_classes_bytes` and `uncounted_bytes`; `budgets`, what
+the machine holds the disk, each class and each folder to, or null with
+`budgets_unread` true; `counted_at` and `read_at`, when
 the classes were counted and when the disk was read; `count_notes`, how
-many notes the count had; `swap_peaks` and `written`, by the day, each
-drive under the kernel's name for it; and `store`, what keeps the Nix
-store, each kind by its name. The page asks for those fields alone. What
-the notes say, and why budgets went unread, `disk-guard account` says in
-a terminal.
+many notes the count had; `swap_files`, each swap file's size and what
+of it is in use, which the page draws nothing from; `swap_peaks` and
+`written`, by the day, each drive under the kernel's name for it; and
+`store`, what keeps the Nix store, each kind by its name. The feed
+passes those fields and no other. What the notes say, and why budgets
+went unread, `disk-guard account` says in a terminal.

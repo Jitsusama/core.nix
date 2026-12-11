@@ -1,9 +1,11 @@
 ''
   the disk's page, served by the local sites' server beside a stand-in disk-account daemon
   through the disk feed as disk.nix declares it for a machine that says where the daemon's
-  socket is, reads live in headless Chromium: the disk's sentence and every class listed the
-  largest first, when the disk was read and its classes counted, the disk's use moving as the
-  daemon reads it and a class as it's counted while the reader's row keeps its place, its
+  socket is, which declares each field the daemon's own suite has a record tell, with when
+  it was read, and no other, reads live in headless Chromium: the disk's sentence and every
+  class listed the largest first, when the disk was read and its classes counted, the
+  disk's use moving as the daemon reads it and a class as it's counted while the reader's
+  row keeps its place, its
   fold and the keys, through a reading that draws that row afresh too, what is written since
   the count said as not yet counted and what is cleared as gone since it with no crate over
   the water, the moments said again as the clock passes midnight and the count turns old
