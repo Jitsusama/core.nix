@@ -993,7 +993,7 @@ enum Action {
     /// The lines of the log the session SESSION writes, as the reader
     /// of the machine that runs it prints them, unchanged: the one
     /// this machine's node was started with, or the one of another
-    /// machine this node dialled a link to.
+    /// machine, asked over the link that reaches it.
     /// Where an answer ends short, what follows its last line break
     /// is not printed. Only the person's own login is answered. It
     /// ends 75 where the node ended its answer at a bound of its

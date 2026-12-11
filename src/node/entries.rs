@@ -16,7 +16,7 @@
 //! The person's own login is answered, as for a recall: of a
 //! session the record shows on no other machine by this machine's
 //! reader, and of one it shows on another by that machine's, asked
-//! over the link that reaches it where this node dialled that link
+//! over the link that reaches it, whichever of the two dialled it
 //! ([`crate::link::starts::Asks::entries`]); what that machine
 //! says is sent on as it comes, under the turn and the time an
 //! answer read here has. The end of

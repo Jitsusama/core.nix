@@ -4432,9 +4432,9 @@ The lines are:
     drops ends every reader it carried for. The end keeps no clock
     over an answer: its node ends a reader at its own bounds, and
     an ask whose asker takes nothing and lets go of nothing keeps
-    its place of the two while the link stands. An end that
-    dialled its link sends this frame where its machine's node
-    asks it a session's entries that the other machine runs, under
+    its place of the two while the link stands. An end sends this
+    frame where its machine's node asks it a session's entries
+    that the other machine runs, under
     a number it gives no other ask while the link stands, and only
     to an end whose hello says `entries`: one that doesn't is sent
     nothing, and the node is told
@@ -4445,7 +4445,10 @@ The lines are:
     number none of its asks holds it drops. Where the link ends
     before the answer's last line, it hands its node
     `{"Failed": "the link to OTHER dropped before the entries ended"}`.
-    An end the other machine dialled sends none yet.
+    An end the other machine dialled, which runs apart from its
+    node, is handed the ask and hands back each piece on the
+    connection that carries that node's asks (`Carry`, The Socket);
+    until 11 December 2026 its node handed it none.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -11821,7 +11824,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -12109,7 +12112,9 @@ record that machine is asked to keep or drop, `{"Weigh": {"start"}}`
 for an arrival that machine is asked whether it would let,
 `{"Stands": {"sessions"}}` for sessions that machine is asked how
 they stand there, `{"StartsOf": act}` for the starts agents ask of
-that machine, to stop, resume or list, or `"Update"`, and the
+that machine, to stop, resume or list,
+`{"Entries": {"session", "after"?}}` for a session's entries that
+machine is asked to say, or `"Update"`, and the
 link writes back `{"ask", "reply"}` with the other end's reply. Beside a
 `Start` whose asker waits only so long the node writes `"within"` too,
 how many milliseconds more that asker waits as the line is written,
@@ -12186,6 +12191,24 @@ A link says `starts_of` as it connects too, since one older can't
 read a `StartsOf`, and to one that doesn't the node answers that ask
 itself, `too-old` with `<machine>'s link here is too old to carry an
 ask of a room's starts`.
+A link says `entries` as it connects too, since one older can't
+read an `Entries`, and to one that doesn't the node answers that ask
+itself as `<machine>'s link here is too old to carry a session's
+entries`. Such an ask's `reply` is the link's own, as a run's is:
+`{"Ok": {"Entering": {"machine"}}}`, or an `Err` saying why the
+other end is asked none, as where it is too old to be asked one or
+the link drops first. The link writes
+`{"ask", "entered"}` a line for each `Entered` the other end says,
+the last the one that ends them, and no more than eight ahead of
+those the node wrote `{"took": ask}` for; once the asker hangs up
+the node writes `{"unrun": ask}` and the link lets the ask go. An
+ask is a run or a session's entries under the one number, so those
+two words serve both. The node keeps eight pieces waiting to go on,
+and lets go the ask of a link that writes one more while it does;
+its asker hears `{"Failed": "the entries asked of MACHINE were let
+go before they ended: its link here dropped, or said more of them
+than was taken"}`, as the asker of entries still being said hears
+once the connection ends.
 A link says `beside` as it connects too: its end holds a take its
 node says was asked by name (`named`, which the node says of a take
 of `mycelium` it let by only for naming the machine asked among the
@@ -24442,7 +24465,7 @@ as a recall's is and refused in a recall's words, with
 names what is no such `id` is refused before any reader is run. A
 session the record shows on no other machine is read by this
 machine's reader, and a node started with no reader refuses an ask
-for one, refused for neither of those, as
+for such a session, where it refused it for neither of those, as
 `this machine's node was given no reader of entries (--entries-with)`.
 A session the record shows on another machine is asked of that
 machine, as written below.
@@ -24502,30 +24525,36 @@ link's end answers the frame that asks its machine's entries (frame
 
 A session the record shows on another machine is read by that
 machine's reader. The node asks it over the link that reaches that
-machine, where this node dialled that link (frame 33), and that
-machine's node judges the ask as one made for this machine
-(`EntriesFor`, below). The answer opens
+machine, whichever of the two dialled it (frame 33; of a link that
+machine dialled, The Socket's `Carry`), and that machine's node
+judges the ask as one made for this machine (`EntriesFor`, below).
+The answer opens
 `{"Entering": {"machine"}}` naming that machine, written once its
 end of the link has taken the ask to send, and then what that
 machine says is written on as it comes, to the same last line. A
 refusal by that machine's end or its node is so a `Failed` naming
 it, after `Entering`; a link that drops before the last line ends
 the answer as
-`{"Failed": "the link to MACHINE dropped before the entries ended"}`.
+`{"Failed": "the link to MACHINE dropped before the entries ended"}`,
+or, of a link that machine dialled whose process here went with
+it, as the `Failed` that says the entries were let go (The Socket's
+`Carry`).
 Where the ask can't be sent the node refuses it, with no
 `Entering`, as `that session runs on MACHINE: WHY`, WHY what any
 ask of that link is told. It is `no link reaches MACHINE now`
 where none does;
 `MACHINE's mycelium is too old to say a session's entries` of an
 end whose hello lacks the word;
-`MACHINE dialled the link that reaches it, and a link the other
-machine dialled carries no session's entries yet` where that
-machine dialled the link, as the machine that made a room dials
-that room; and `MACHINE didn't answer within 30s` or
+`MACHINE's link here is too old to carry a session's entries` of a
+link that machine dialled whose process here doesn't say `entries`
+as it connects; and `MACHINE didn't answer within 30s` or
 `the link to MACHINE dropped before it answered` where the link's
 end took no ask in that time or went first. Such an ask holds one
 of the node's 4 turns from before it is sent until its answer is
 let go, and is refused in the same words while none is free. That
+machine's end of the link answers 2 over one link at once, and a
+third is refused there, which its asker hears as a `Failed` after
+`Entering`. That
 machine's node ends its reader at its own bounds, as above; this
 node hangs up on its asker 330 seconds after the ask was taken to
 send where the answer hasn't ended by then; and an asker that

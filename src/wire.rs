@@ -741,6 +741,11 @@ pub enum Request {
         /// read; a link that doesn't say is handed none.
         #[serde(default)]
         starts_of: bool,
+        /// Whether the link carries a node's ask for a session's
+        /// entries ([`Request::Entries`]), which one older than that
+        /// can't read; a link that doesn't say is handed none.
+        #[serde(default)]
+        entries: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -800,8 +805,8 @@ pub enum Request {
     Recall(RecallFor),
     /// Say the entries of the log a session writes, as the reader
     /// of the machine that runs it says them: this machine's, or
-    /// that of another machine this node dialled a link to, asked
-    /// over that link. Answered [`Response::Entering`], which names
+    /// that of another machine, asked over the link that reaches
+    /// it. Answered [`Response::Entering`], which names
     /// that machine, and then an [`Entered`] a line until one ends
     /// it. Only the person's own login is answered. An asker that
     /// hangs up, or says anything more, ends the reader.
