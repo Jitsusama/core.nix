@@ -70,12 +70,15 @@ pub struct Stamp {
 }
 
 impl Stamp {
-    /// Whether `other` is a stamp of the very file this is one of,
-    /// in one folder: a file keeps its inode whatever name it is
-    /// asked for by, and whatever is written into it where it lies.
+    /// Whether this and `other`, stamps of two names looked at in
+    /// one folder, are of one entry in it: the very same file, which
+    /// has the one link. A file keeps its inode whatever name it is
+    /// asked for by, so a folder that folds its names answers two
+    /// of them so; a second link gives two names one file too, and
+    /// is two entries, not one.
     #[must_use]
     pub fn same_file(&self, other: &Self) -> bool {
-        self.inode == other.inode
+        self.inode == other.inode && self.names == 1 && other.names == 1
     }
 
     /// When the file was last written, in milliseconds since the epoch.

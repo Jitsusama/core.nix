@@ -3653,24 +3653,43 @@ fn asked_for(folder: &Folder, name: &str) -> Option<Value> {
 /// session.
 ///
 /// A name is its session's own letter for letter, or where the
-/// folder, asked for the session's name, gives this very file: a
-/// volume that folds letters' case answers so, and then this is
-/// the file the store finds that session by. A volume that folds
-/// none answers with another file or with none; a second link to
-/// the session's own file would be such an answer, and a file of
-/// two links is read under no name at all. So the scan and each
-/// read by name answer alike of one file, on either kind of
-/// volume. A file written over between the two looks may so be
-/// read as none for that one asking, where the volume folds and
-/// the name was asked in other letters than its session's.
+/// folder, asked for the session's name, gives this very file
+/// ([`another_file`]): a volume that folds letters' case answers
+/// so, and then this is the file the store finds that session by.
+/// A volume that folds none answers with another file or with
+/// none. So the scan and each read by name answer alike of one
+/// file, on either kind of volume.
+///
+/// The folder is looked at three times, the name, its session's
+/// own and the name again, and never again after. The file is its
+/// session's own where the look at the session's name gives the
+/// very file, with the one link, that the look before it or the
+/// look after it gave for the name; a look the folder fails gives
+/// none. So a true presence written whole between two of the
+/// looks, which a volume that folds case lets be asked for under
+/// other letters, is still found by the other two, and nothing is
+/// believed on doubt. Where nothing folds, the looks give one
+/// file for both names only where a rename moved it from the one
+/// to the other between them, which takes the leave to write the
+/// session's own file. A closed folder's looks are as they were:
+/// each answers of the copy the node keeps of that name where it
+/// keeps one.
 ///
 /// Its `machine` and `session` are each a word; a session that is
 /// no name the mesh gives has no file, so it stands for none under
 /// any name. One that says no machine, or a null one, reads as this
 /// machine's own session's and is not asked this, whatever its
-/// name; one that says no session reads as no presence already. In
+/// name: a session's own harness names its file by its own rule,
+/// turning each letter outside the plain letters, the digits and
+/// the hyphen into an underscore, so such a file need not bear its
+/// session letter for letter, and this rule must not come to ask
+/// it. One that says no session reads as no presence already. In
 /// a closed folder a file the node's account vouches for is asked
 /// the like by its mark, letter for letter ([`presence_marked`]).
+///
+/// What a volume that folds case leaves as it was: a file whose
+/// name ends in other letters than `.json`'s own is not listed by
+/// the scan, and is found by its session's name all the same.
 ///
 /// The one place this is asked, for the scan and for each read of
 /// a presence by its name ([`asked_for`]).
@@ -3686,8 +3705,32 @@ fn stands_for_no_session(folder: &Folder, name: &str, body: &Value) -> bool {
     if name == own {
         return false;
     }
-    let found = |name: &str| folder.stamp(name).ok().flatten();
-    !(found(name).zip(found(&own))).is_some_and(|(this, that)| this.same_file(&that))
+    let first = folder.stamp(name);
+    let that = folder.stamp(&own);
+    another_file(first, that, folder.stamp(name))
+}
+
+/// Whether three looks at a folder say the file under a name is not
+/// the one the folder gives for its session's own name: `first` and
+/// `again`, the name's stamp before and after `own`, the stamp of
+/// the session's own name.
+///
+/// It is the session's own where `own` is the very file, with the
+/// one link, that `first` or `again` is. Anything else is another:
+/// another file or none under either name, a second link, or a
+/// look the folder fails, as it fails one at a link or a folder.
+fn another_file(
+    first: io::Result<Option<Stamp>>,
+    own: io::Result<Option<Stamp>>,
+    again: io::Result<Option<Stamp>>,
+) -> bool {
+    let Some(own) = own.ok().flatten() else {
+        return true;
+    };
+    let is_own = |look: io::Result<Option<Stamp>>| {
+        (look.ok().flatten()).is_some_and(|this| this.same_file(&own))
+    };
+    !is_own(first) && !is_own(again)
 }
 
 /// Writes `body` as `name` in the mesh's `folder`, whole, over whatever had
