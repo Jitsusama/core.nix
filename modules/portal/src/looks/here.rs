@@ -13,13 +13,15 @@
 //! all the same, so only a file of words or a picture is handed to
 //! the opener, told by how its name ends, and only one that is a
 //! plain file at that path, no link: a script, a program or a
-//! desktop's own entry is said and never opened. A desktop may
+//! desktop's own entry is said and never opened. It is opened
+//! once to tell, following no link and waiting on no pipe, and
+//! what is read is read from what that opened, so nothing put in
+//! the file's place between two looks at it is read. A desktop may
 //! choose what opens a file by what it holds and not by its name,
 //! so what the file opens with is held to its name's end too: a
 //! picture's own mark, or words that open as no script, entry or
 //! page would.
 
-use std::fs;
 use std::io::Read;
 use std::path::Path;
 
@@ -71,19 +73,15 @@ fn marks(target: &str) -> Option<Marks> {
     read.map(|(_, marks)| *marks)
 }
 
-/// Whether a path names a file of words or a picture, by how its
-/// name ends.
-pub(super) fn reads(target: &str) -> bool {
-    marks(target).is_some()
-}
-
-/// Whether the file at a path opens as its name's end says: a
-/// picture with its kind's mark, and words with letters said, no
-/// byte of nothing among them and nothing a desktop would run or
-/// lay out as a page. One that can't be read holds nothing.
+/// Whether a plain file stands at a path, named as words or a
+/// picture is, and opens as its name's end says: a picture with
+/// its kind's mark, and words with letters said, no byte of
+/// nothing among them and nothing a desktop would run or lay out
+/// as a page. A link, a folder, a pipe or nothing there holds
+/// nothing, and neither does a file that can't be read.
 pub(super) fn holds(target: &str) -> bool {
     let mut opening = Vec::new();
-    let file = fs::File::open(target);
+    let file = crate::wrote::opened(Path::new(target));
     let read = file.and_then(|file| file.take(OPENING).read_to_end(&mut opening));
     let (Some(marks), Ok(_)) = (marks(target), read) else {
         return false;
@@ -99,14 +97,13 @@ pub(super) fn holds(target: &str) -> bool {
     !said.is_empty() && letters && !opening.contains(&0) && !runs
 }
 
-/// Whether a plain file stands at a path now: not a link, a folder
-/// or nothing.
-pub(super) fn stands(target: &str) -> bool {
-    fs::symlink_metadata(target).is_ok_and(|found| found.is_file())
-}
-
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::process::Command;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
     use serde_json::json;
 
     use super::super::{Kind, Look, among, called, opens, said};
@@ -145,7 +142,7 @@ mod tests {
             "/w/a.b/shot.png",
             "/w/it.pdf",
         ] {
-            assert!(reads(read), "{read} isn't read");
+            assert!(marks(read).is_some(), "{read} isn't read");
         }
         for run in [
             "/work/plan",
@@ -156,7 +153,7 @@ mod tests {
             "/work/.md",
             "/work.md/plan",
         ] {
-            assert!(!reads(run), "{run} is read");
+            assert!(marks(run).is_none(), "{run} is read");
         }
     }
 
@@ -273,18 +270,50 @@ mod tests {
     }
 
     #[test]
-    fn only_a_plain_file_stands_at_a_path() {
+    fn only_a_plain_file_holds_anything_and_a_pipe_in_its_place_is_never_waited_on() {
         let state = State::of("looks-here");
-        let folder = state.0.join("looks");
+        let folder = state.0.join("looks.md");
         fs::create_dir_all(&folder).expect("a folder is made");
         let plan = folder.join("plan.md");
         fs::write(&plan, "# Plan\n").expect("a file is written");
         let link = folder.join("link.md");
         std::os::unix::fs::symlink(&plan, &link).expect("a link is laid");
+        let pipe = folder.join("pipe.md");
+        let laid = Command::new("mkfifo").arg(&pipe).status();
+        assert!(laid.is_ok_and(|laid| laid.success()), "no pipe was laid");
         let path = |file: &Path| file.to_str().expect("a path in letters").to_owned();
-        assert!(stands(&path(&plan)), "a plain file doesn't stand");
-        assert!(!stands(&path(&link)), "a link stands");
-        assert!(!stands(&path(&folder)), "a folder stands");
-        assert!(!stands(&path(&folder.join("none.md"))), "nothing stands");
+        assert!(holds(&path(&plan)), "a plain file holds nothing");
+        assert!(!holds(&path(&link)), "a link to words holds them");
+        assert!(!holds(&path(&folder)), "a folder named as words holds some");
+        assert!(
+            !holds(&path(&folder.join("none.md"))),
+            "nothing holds words"
+        );
+        // A pipe nobody writes is told on a thread of its own, so
+        // one that was waited on fails this in time.
+        let (say, said) = mpsc::channel();
+        let piped = path(&pipe);
+        std::thread::spawn(move || say.send(holds(&piped)));
+        let told = said.recv_timeout(Duration::from_secs(20));
+        assert_eq!(told, Ok(false), "a pipe was waited on, or held words");
+    }
+
+    #[test]
+    fn a_file_is_told_by_its_opening_alone() {
+        let state = State::of("looks-here-opening");
+        fs::create_dir_all(&state.0).expect("a folder is made");
+        let most = usize::try_from(OPENING).expect("a count that fits");
+        let holds_with = |name: &str, nothing_at: usize| {
+            let mut held = vec![b'a'; most + 8];
+            held[nothing_at] = 0;
+            let file = state.0.join(name);
+            fs::write(&file, held).expect("a file is written");
+            holds(file.to_str().expect("a path in letters"))
+        };
+        assert!(
+            !holds_with("last.txt", most - 1),
+            "its last byte read holds"
+        );
+        assert!(holds_with("past.txt", most), "it was read past its opening");
     }
 }
