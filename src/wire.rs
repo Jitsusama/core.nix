@@ -4043,4 +4043,51 @@ mod tests {
             "and an entry that can't be read says neither word: {read:?}"
         );
     }
+
+    // Our council 000158 (F2), 11 December 2026: a node leaves a
+    // word it has none of out of its answer, and nothing held what
+    // that reads as; nor a word said as null, as some writer may
+    // say none. Each is none said, the same as a session left out.
+    #[test]
+    fn a_word_of_a_return_left_out_or_said_as_null_is_none_said() {
+        let said = serde_json::json!({"Returns": {
+            "lane01": {},
+            "lane02": {"held_before": null, "returning": null},
+            "lane03": {"returning": {"state": "asked", "was": "hold03"}},
+        }});
+        let read = match serde_json::from_value::<Response>(said) {
+            Ok(Response::Returns(read)) => read,
+            other => panic!("the answer is read as one of returns: {other:?}"),
+        };
+        assert_eq!(
+            (&read["lane01"], &read["lane02"]),
+            (&Returned::default(), &Returned::default()),
+            "words left out and words said as null are none said"
+        );
+        assert!(
+            read["lane03"].held_before.is_empty() && read["lane03"].returning.is_some(),
+            "and holds left out cost the return beside them nothing: {read:?}"
+        );
+    }
+
+    // The same council (3FF1KI's c): a return that says a word more
+    // than this build knows, as a later node's may, is read past
+    // that word with all it does know.
+    #[test]
+    fn a_return_with_a_word_this_build_doesnt_know_is_read_past_that_word() {
+        let said = serde_json::json!({"Returns": {"lane01": {
+            "later": ["a word of a later build"],
+            "returning": {"state": "asked", "was": "hold01", "later": 7},
+        }}});
+        let read = match serde_json::from_value::<Response>(said) {
+            Ok(Response::Returns(read)) => read,
+            other => panic!("the answer is read as one of returns: {other:?}"),
+        };
+        let back = read["lane01"].returning.as_ref();
+        assert_eq!(
+            back.map(|back| back.was.as_str()),
+            Some("hold01"),
+            "a word beside the ones this build knows costs none of them: {read:?}"
+        );
+    }
 }
