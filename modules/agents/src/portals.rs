@@ -192,12 +192,6 @@ mod tests {
 
     use super::*;
 
-    fn held(records: &Value) -> Held {
-        let mut held = Held::default();
-        held.took(&json!({ "records": records }));
-        held
-    }
-
     /// A tiled window on the one workspace, by its id, its terminal's
     /// process, the class it opened with and its column.
     fn window(id: u64, pid: u64, opened: &str) -> Value {
@@ -206,10 +200,12 @@ mod tests {
     }
 
     fn places(windows: &Value, open: &[Open]) -> Vec<(String, u64)> {
-        let windows = held(windows);
-        let workspaces = held(&json!([
+        let (records, mut workspaces) = (windows, Held::default());
+        let mut windows = Held::default();
+        windows.took(&json!({ "records": records }));
+        workspaces.took(&json!({ "records": [
             {"key": "workspace:1", "id": 1, "idx": 2, "output": "eDP-1"}
-        ]));
+        ]}));
         let screens = HashMap::new();
         let desk = Desk {
             windows: &windows,
