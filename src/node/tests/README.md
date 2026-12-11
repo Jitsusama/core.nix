@@ -334,7 +334,8 @@ areas sharing one would hide one from a reader:
   Refused too are one under a quest not shared here, one whose
   scratch folder is a link or can't be looked at, one whose
   handover is a link or can't cross, one whose README is no plain
-  file, and one whose record waits to move aside; a ledger or a
+  file or runs past its bound, one under a quest whose record is a
+  link, and one whose record waits to move aside; a ledger or a
   record of the room's maker that can't be read is a fault the log
   says.
 - `carried_beside.rs`: the person's carry of a room's seat to a room

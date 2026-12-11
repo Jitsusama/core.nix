@@ -16,6 +16,14 @@ use std::thread::{self, JoinHandle};
 
 use serde::{Deserialize, Serialize};
 
+use super::plain;
+
+/// The most that is read of a clone's `config`, in bytes.
+const CONFIG_MOST: u64 = 1 << 20;
+
+/// The most that is read of a clone's `HEAD`, in bytes.
+const HEAD_MOST: u64 = 4096;
+
 /// A clone, as the other end can make it again.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Clone {
@@ -30,12 +38,20 @@ impl Clone {
     /// The clone at `folder`, as its `origin` and its head say it, or
     /// nothing where it has no `origin` to clone again from, or where its
     /// `.git` is a file, as a worktree's is, naming another clone.
+    ///
+    /// A clone in a shared scratch is a session's to lay, and a look
+    /// reads it with its quest's ledger held. So its `.git` is opened
+    /// as itself, and its `config` and `HEAD` each by one open that
+    /// follows no link and waits on no pipe, judged by what was
+    /// opened and read no further than a bound ([`plain`]): one
+    /// whose `.git` is a link, or whose `config` or `HEAD` is no
+    /// plain file or runs past its bound, is nothing here too.
     #[must_use]
     pub fn read(folder: &Path) -> Option<Self> {
-        let git = folder.join(".git");
-        let config = fs::read_to_string(git.join("config")).ok()?;
+        let git = plain::folder(&folder.join(".git")).ok()?;
+        let config = plain::text_in(&git, "config", CONFIG_MOST).ok()??;
         let remote = origin(&config)?;
-        let head = fs::read_to_string(git.join("HEAD")).ok()?;
+        let head = plain::text_in(&git, "HEAD", HEAD_MOST).ok()??;
         let branch = head
             .trim()
             .strip_prefix("ref: refs/heads/")

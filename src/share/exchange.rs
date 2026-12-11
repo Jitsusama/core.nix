@@ -38,7 +38,7 @@ use super::settle::{Merge, Settled, State, settle};
 use super::tree::{Place, Quest, Shared, content, crosses, may_name};
 use super::version::{Standing, Version};
 use super::watch::Watch;
-use super::{asked_back, journey, log, readme};
+use super::{asked_back, journey, log, plain, readme};
 use crate::gate::{self, Gates, Refused};
 use crate::group::Group;
 use crate::node::document::{
@@ -2876,16 +2876,7 @@ impl Places {
                  them to the machine that made it, so {id} isn't shared"
             )));
         }
-        // Each README the walk reads is a seat's to write, and one
-        // that is no plain file, a pipe say, would hold this turn
-        // for as long as its read never ends: none such is read.
-        let (above, unread) = self.above_named(id, |at| {
-            let readme = self.record(at).join("README.md");
-            if fs::symlink_metadata(&readme).is_ok_and(|held| !held.is_file()) {
-                return Err(io::Error::other("it is no plain file"));
-            }
-            self.named_above(at)
-        });
+        let (above, unread) = self.above_named(id, |at| self.seat_named_above(at));
         if let Some((at, error)) = unread {
             return Ok(Err(format!(
                 "{id} isn't shared, since the README of {at} can't be read: {error}"
@@ -2903,6 +2894,28 @@ impl Places {
         }
         let (with, _) = self.offered(id, &[], Some(above))?;
         Ok(Ok(SeatShared::Now(with)))
+    }
+
+    /// The quest the README of quest `at` names above it, read for a
+    /// seat's ask ([`Self::offer_for_a_seat`]) as
+    /// [`Self::named_above`] reads it for any other. Each README,
+    /// and the record that holds it, is a seat's to lay, and the
+    /// turn seats' asks wait in is held as it is read. So the record
+    /// is opened as itself, never through a link, and the README in
+    /// it by one open that follows no link and waits on no pipe,
+    /// judged by what was opened and read no further than
+    /// [`SEAT_README_MOST`] ([`plain`]).
+    ///
+    /// # Errors
+    ///
+    /// When the record is no folder as it is opened, or the README
+    /// is there and is no plain file, runs past that bound or can't
+    /// be read.
+    fn seat_named_above(&self, at: &str) -> io::Result<Option<String>> {
+        let record = plain::folder(&self.record(at))
+            .map_err(|error| io::Error::other(format!("its record can't be opened: {error}")))?;
+        let readme = plain::text_in(&record, "README.md", SEAT_README_MOST)?;
+        Ok(readme.as_deref().and_then(parent))
     }
 
     /// Whether quest `id`'s handover may go with it at a seat's ask
@@ -3381,6 +3394,11 @@ const MOST_BEGUN: usize = 64;
 /// whole ([`Places::begin_for`]): given to its worker to write, and
 /// shared. One that holds less is of a begin that failed part way.
 const TAKEN_UP: &[u8] = b"taken\n";
+
+/// The most that is read of a README for a seat's ask, in bytes
+/// ([`Exchange::seat_named_above`]): a seat writes it, and the turn
+/// every seat's ask waits in is held while it is read.
+const SEAT_README_MOST: u64 = 1 << 20;
 
 /// The most quests a worker names on one link that are kept to tell one
 /// new to the link from one it named before ([`Exchange::begin_theirs`]):

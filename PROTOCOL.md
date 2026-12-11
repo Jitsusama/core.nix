@@ -8107,7 +8107,12 @@ that fails is told in the node's log and tried again at the next link.
 Only a remote over the network crosses (`https://`, `ssh://` or
 `user@machine:path`): a local path names a disk the other end lacks, and
 a transport such as `ext::` runs a command. A clone with no such
-`origin` is refused when named and stays home within a named folder.
+`origin` is refused when named and stays home within a named folder,
+as is one whose `.git` is a link, whose `config` or `HEAD` is a link
+or anything else that is no plain file, or whose `config` holds more
+than 1,048,576 bytes or `HEAD` more than 4,096: each is opened once,
+following no link and waiting on no pipe, and read no further than
+that.
 
 Each end looks at its shared quests as its link opens, and again a
 second after each look ended, and says what changed, as `Share` frames.
@@ -22808,8 +22813,9 @@ to one among them; where a person stopped its sharing here, which a
 seat's ask does not lift; where its record waits to move aside for
 another machine's copy; where the room shares 1,024 quests already,
 the most a link names of them to the machine that made it; where its
-README or that of a quest above it here is no plain file or can't be
-read; where a quest above it here isn't shared here, since the README
+README or that of a quest above it here is no plain file, holds more
+than 1,048,576 bytes or can't be read, as none is whose record is a
+link; where a quest above it here isn't shared here, since the README
 that names one is the seat's to write, and that one is asked for
 first; where its scratch folder can't be looked at or is a link, which
 a seat's ask doesn't follow as it shares, though a share asked by the
