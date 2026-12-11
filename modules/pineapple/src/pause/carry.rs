@@ -280,7 +280,10 @@ impl Failed {
 
     /// Whether what was asked was put nowhere that could take it, the
     /// machine being out of reach, so that asking again mends nothing
-    /// until it is back.
+    /// until it is back. An undo waits longer only on an act that
+    /// ended so (src/pause/beyond.rs): a run that never ran there says
+    /// the same of a mycelium too old to run one and of a link not
+    /// yet proven, which a minute may mend, so it keeps the minute.
     pub(super) fn out_of_reach(&self) -> bool {
         self.never_ran
     }

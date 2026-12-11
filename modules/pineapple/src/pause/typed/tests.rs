@@ -10,6 +10,7 @@ use super::{Beside, Took, Typed, after, first_unread, line};
 use crate::resume;
 
 mod closed;
+mod far;
 mod marks;
 mod unpaused;
 
@@ -415,19 +416,6 @@ fn a_resume_of_a_stop_another_machine_gave_says_the_starts_it_doesnt_let_go() {
          a minute\n",
         "the starts a given stop's script refused here are said left, and only other \
          agents to carry on"
-    );
-}
-
-#[test]
-fn what_a_look_left_with_no_machine_among_it_is_said_tried_each_minute() {
-    let ids = ["stop-all-1".to_owned()];
-    let left = ["work-1.scope frozen".to_owned()];
-    assert_eq!(
-        line(&typed(&ids, &[], &left)),
-        "resumed stop-all-1; still work-1.scope frozen, tried again each minute; other \
-         agents carry on within a minute\n",
-        "what is left here is tried each minute, so how a machine out of reach waits \
-         is said only where a machine is left"
     );
 }
 

@@ -142,6 +142,9 @@ pub fn line(typed: &Typed) -> String {
     let (act, tried) = match (typed.stands, typed.unplanned) {
         (Some(_), _) => ("thawing", String::new()),
         (None, None) if typed.beside.held => ("resuming", undoing::HELD_BACK.to_owned()),
+        // Left with a plan read and nothing undone here: the daemon's
+        // look held the pause folder's lock, or undid first, so what
+        // it left is its to try again.
         (None, None) if typed.left.iter().any(|one| one.ends_with(super::UNRESUMED)) => {
             ("resuming", undoing::UNTIL_REACHED.to_owned())
         }

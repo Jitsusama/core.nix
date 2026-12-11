@@ -447,15 +447,16 @@ mod tests {
                  resume there: no link, tried again each minute, or, once only machines \
                  out of reach are left, after twice as long each time, an hour at most; \
                  mac couldn't resume there: refused, tried again each minute; den \
-                 couldn't reach it to resume there: no link, tried again as that one is; \
+                 couldn't reach it to resume there: no link, tried again as a machine out \
+                 of reach is; \
                  shed {there}{}",
                 undoing::said_again(plan),
                 there = undoing::NO_MYCELIUM_THERE
             ),
-            "the first machine out of reach says how such a machine waits, though a \
-             plan was said whole before it, each after it points back, as a second \
-             machine left by the plan does to that, and a machine that answered \
-             waits its minute"
+            "the first machine out of reach says how such a machine waits, whatever \
+             was said whole before it, each after it says it waits as such a machine \
+             does, as a second machine left by the plan points back to that, and a \
+             machine that answered waits its minute"
         );
     }
 

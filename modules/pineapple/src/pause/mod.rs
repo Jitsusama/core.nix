@@ -360,8 +360,10 @@ fn tend_minding(
             {
                 starts.gather(&mut tended, asked);
             }
-            // Held again here, it is owed its undo whole once resumed.
+            // Held again here, it is owed its undo whole once resumed,
+            // at the first look after and waiting from the minute.
             minded.undone.forget(&id);
+            undoing::rested(state, paused);
             tended.stood.push(id);
         } else if let Some(missed) = unread_of(paused) {
             tended.unheld.push(standing::unread(&id, missed));

@@ -153,6 +153,73 @@ fn a_resume_typed_before_a_wait_is_out_tries_at_once_and_a_room_back_in_reach_ta
 }
 
 #[test]
+fn a_resume_typed_just_before_a_wait_is_out_grows_nothing_though_its_asks_end_after() {
+    let named = naming(&["room"]);
+    let (state, mut here) = owed_to_a_room("node-far-straddle", &named);
+    pause::settle(&named, &state, "here", 6, &mut here).expect("settles");
+    looked(&named, &state, 6 + MINUTE, &mut here);
+    let due = again(&state).0.expect("a try to come");
+    // The clock moves a second at each run, so the try's asks end past
+    // the moment the wait runs out.
+    let typed = due - 1;
+    here.clock = Some(typed);
+    here.tick = 1_000;
+
+    pause::settle(&named, &state, "here", typed, &mut here).expect("settles");
+
+    let (next, wait) = again(&state);
+    let ended = here.clock.expect("the clock the asks moved");
+    assert_eq!(
+        (due, ended > due, next, wait),
+        (
+            6 + 3 * MINUTE,
+            true,
+            Some(ended + 2 * MINUTE),
+            Some(2 * MINUTE)
+        ),
+        "a try begun a moment before two minutes' wait ran out leaves the wait at \
+         two minutes, though its asks ended after: the next try is that long after \
+         they ended"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_found_standing_again_strikes_the_wait_so_its_next_resume_is_undone_at_once() {
+    let named = naming(&["room"]);
+    let (state, mut here) = owed_to_a_room("node-far-stands", &named);
+    pause::settle(&named, &state, "here", 6, &mut here).expect("settles");
+    looked(&named, &state, 6 + MINUTE, &mut here);
+    let grown = again(&state);
+    // As a power loss that took the resume back leaves the stop.
+    let file = state.join(format!("stops/{ID}.json"));
+    let mut stop = json(&file);
+    stop["resumed"] = Value::Null;
+    fs::write(&file, stop.to_string()).expect("the stop stands again");
+
+    let stood = looked(&named, &state, 6 + MINUTE + 1, &mut here);
+    let struck = again(&state);
+    resumed(&state, 6 + MINUTE + 2);
+    let asked = looked(&named, &state, 6 + MINUTE + 3, &mut here);
+
+    assert_eq!(
+        (grown, stood, struck, asked, again(&state)),
+        (
+            (Some(6 + 3 * MINUTE), Some(2 * MINUTE)),
+            0,
+            (None, None),
+            1,
+            (Some(6 + 2 * MINUTE + 3), Some(MINUTE))
+        ),
+        "a stop standing again asks the room no resume and strikes the try and the \
+         wait its undo noted, so once resumed again the first look asks the room, \
+         two minutes ahead of the try that was noted, and its wait starts at the \
+         minute"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_room_out_of_reach_is_tried_each_minute_beside_a_machine_that_may_hold_the_stop() {
     let named = naming(&["room", "slow"]);
     let (state, mut here) = owed_to_a_room("node-far-beside", &named);
