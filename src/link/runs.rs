@@ -166,6 +166,7 @@ mod tests {
             proven: false,
             made: false,
             made_alike: false,
+            act: None,
         };
         let (back, mut said) = mpsc::unbounded_channel();
         let (_stop, stop) = oneshot::channel();

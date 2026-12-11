@@ -42,6 +42,7 @@ reader finds the file before reading any.
 - `places.rs`: where work can begin on a machine, by name.
 - `sprout.rs`: one act that starts a cell on a piece of work.
 - `run.rs`: a command run on a machine for someone waiting on it.
+- `acts.rs`: the commands a machine declares by name, run by that name.
 - `timings.rs`: how long each act on a session took.
 
 ## Sessions

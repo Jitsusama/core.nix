@@ -15,6 +15,17 @@ areas sharing one would hide one from a reader:
   is let rest only once what named it awaits it no longer, and is
   counted from there. A run or a carry that names one dialled out of
   its rest waits for no link whose only way stands aside.
+- `acted.rs`: a named act asked of a node. A machine's declaration
+  names fixed words, and its node runs those for whoever asks the
+  name: with no variable, in the root folder, with nothing to read,
+  and never beside a command an ask names too. A name it doesn't
+  declare is refused saying those it does, a program outside the
+  store runs as one inside it, and one named by no whole path is
+  never run. One act of a name runs at a time, the second
+  told who asked the first, by a session's address where one asks;
+  who asked is the node's word, never one an ask names for itself.
+  Asked of another machine it runs what that machine declares, and
+  each machine it crosses keeps it with who asked and from where.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back

@@ -10,6 +10,11 @@ right in this folder, and each is one thing the command does across a
 process, named for it, so two sharing a file would hide one from a
 reader.
 
+- `acted.rs`: `mycelium act NAME --on MACHINE` asking its node once
+  for the act by its name and its machine alone, writing what the act
+  writes and ending as it ended; a refusal said in the node's words
+  and ending 255, never asked again; and a node from before named
+  acts said as that, with nothing run
 - `asked.rs`: the command line ending by core.nix's terminal kit's
   table, with a realm set and without: a wrong ask 64, said as the kit
   says a failure with what to try, each line marked where stderr is

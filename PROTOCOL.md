@@ -12093,7 +12093,8 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
-| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Act": {"name", "on"}}` | as `Run`, `{"Running": {"machine"}}`, then a `Ran` a line: the act machine `on` declares by `name`, run there by the name alone; any other word is refused as no request |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"LendBeside": {"from", "lend"}}` | a `Lent` a line, no reply first, lent of what this machine was handed to `from`, a room beside it a link proved, asked by that link's end alone (A Room Lends a Room Beside It) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
@@ -20342,6 +20343,92 @@ words is read by them: a node from before them never says them, and a
 machine that refuses a run handed to it says so as that run's failure,
 which ends 255 whatever its words. A run whose first asking no node
 could be reached for fails as any command its node doesn't answer.
+
+A named act is a fixed command a machine declares by a name, run
+there for whoever asks the name: what a cell on one machine needs
+done on another that no account's run may do, as what only root may.
+A machine declares its acts in `acts` of `declared.json`,
+`{"<name>": {"runs": [words], "does": "a line"}}`, a name being one
+to 64 small letters, digits and dashes. The node takes them only
+from a declaration sealed as for `runs`, read again at every ask,
+and only where the first of an act's words is a whole path. It
+looks at no program they name, in the Nix store or out of it: the
+words are believed as the rest of that file is, so one in a system's
+profile, which root alone writes, stays the same word across builds
+and a switch that changes nothing of an act starts no node again. A
+row whose name is none, that isn't in that shape or that runs no
+words is left out, and the others stand. How an act's words reach
+root is theirs to hold, as the machine's configuration writes them
+and bounds them: the node knows no such road and runs the words
+exactly.
+
+It is asked as `{"Act": {"name", "on"}}`, and nothing else may be
+said: an ask holding any other word is no request, so no word of an
+asker's reaches what runs. Between nodes it is a `Run` that names no
+command and says `"act": {"name", "asker"?}`, needing the machine
+`on` and nothing else, so it goes by a run's road: who asks is
+judged as a run's asker is, another machine's act is carried over
+the link that proves that machine, and it is answered and kept as a
+run. What a node sends on is made of the name, the machine and who
+it judged asks, and of nothing else a run said beside its act. The
+declaration is the grant: whoever a run is taken from may ask any
+act a machine declares, in any fence, as often as it likes, and
+reads all the act writes. `asker` is the address of the cell
+asking, as the node asked proved its session by the kernel and pi's
+records, never by what the asking command names; where it proves
+none it says none. One asking at a socket has it cleared, unless
+the ask says `from`, which a node takes only of an asker it judges
+the person, as a link's end is: there it is kept where it is one to
+64 letters, digits and dashes, and left out in any other shape. It
+changes nothing that runs. An act is never placed: it runs on the
+machine named or nowhere, counts for no cores, and no machine is
+made for it.
+
+The machine named runs the words it declares, as its node's own
+account, through no launcher, no fence and no shell, in `/`, with
+no variable of anyone's, the node's own among them, and nothing to
+read; a folder, a quest, a need or a fence its asker's run would
+carry is not read. With no variable there is no path to search, so
+the words name each program whole. What it writes and how it ends
+are said as a run's are, and it ends for its asker once all that
+holds what it writes to has let go. The node bounds no act in time:
+its words bound themselves. An asker that hangs up stops the words
+the node ran, as a run's, and the record says the act stopped; what
+those words started as another account, as root's work, is not the
+node's to stop and runs on. One act of a name runs on a machine at
+a time, the name held until the act ends for the node, so not while
+work it left to another account runs on: a second asked meanwhile is
+refused, never queued, as `<machine> runs <name> now, asked by
+<asker>`, the asker a cell's address, `the person`, or `an agent no
+session was proved for`. Nothing asks an act again, here or on the
+way: an act refused or failed ran at most once.
+
+It is refused, with nothing run: as `an act's name is one to 64
+small letters, digits and dashes`; as `an act runs the words its
+machine declares and no others: this ask names a command too, so
+nothing is run`, for a `Run` that says `act` beside any command; as
+`<machine> declares no act named <name>; it declares: <names>`, the
+first 16 as they sort then `, and <n> more`, or `it declares none`;
+as `what <file> declares can't name an act: <why>` where the
+declaration isn't sealed; as `<machine>'s act <name> runs
+<program>, which is no whole path, so it isn't run`; and as a run
+is where its asker or its machine is. A program that isn't there
+fails as a run's does, `{"Failed": "it didn't start: <why>"}`. A
+node from before the word reads past `act` and is
+left a run that names no command, which every node refuses before
+anything runs, and a link's end from before it drops the word
+likewise: the asker reads `<machine>'s node is from before named
+acts, so nothing ran there`. One whose own node is older has the
+ask refused as no request.
+
+Each machine an act crosses keeps it in `runs.jsonl` as a run, as
+`{"run", "at", "by", "sessions", "from", "on", "act", "asker"}` and
+`"command"`, the words run, on the machine that runs it, then its
+end as a run's. `mycelium act NAME --on MACHINE` asks it once,
+prints what it writes as it comes and exits with its code, or 255
+where it didn't run or its end was never heard, saying which: once
+a node answered `Running` the act may have run. Of a node here from
+before the word it says so in place of that node's words.
 
 A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`

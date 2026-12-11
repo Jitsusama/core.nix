@@ -64,6 +64,7 @@ use crate::within;
 use crate::{unanswered, words};
 use turns::{Asked, Turns};
 
+mod acted;
 mod arrival;
 mod asked_carry;
 mod asker;
@@ -7337,6 +7338,9 @@ struct Shared<S> {
     /// folder, or were granted nothing on a maker's word
     /// ([`Shared::is_its_makers`]), said once for each reason.
     untold: Arc<run::Untold>,
+    /// The named acts running here now, each with who asked it, so a
+    /// machine runs one act of a name at a time ([`acted`]).
+    acts: Arc<crate::acts::Going>,
     /// What a room's carry to ease itself last said it couldn't
     /// read, by what it read, until that is read again
     /// ([`Shared::says_unread`]).
@@ -10924,6 +10928,7 @@ impl<S: Store> Shared<S> {
             onces: Arc::default(),
             runs: Arc::new(runs),
             untold: Arc::default(),
+            acts: Arc::default(),
             unread: Arc::default(),
             spawners: Arc::default(),
             hosts,
@@ -15725,7 +15730,7 @@ impl<S: Store> Shared<S> {
             Request::Places {} => Err("places are answered by `places`".to_owned()),
             Request::Hypha { .. } => Err("a quest's document is answered by `hypha`".to_owned()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
-            Request::Run(_) => Err("a run is answered by `run`".to_owned()),
+            Request::Run(_) | Request::Act(_) => Err("a run is answered by `run`".to_owned()),
             Request::Lend(_) | Request::LendBeside { .. } => {
                 Err("a lend is answered by `lend`".to_owned())
             }
@@ -25161,10 +25166,20 @@ impl<S: Store> Shared<S> {
     /// asking runs it only where it would stand on ground as firm as
     /// here, as an ordered carry would, and there only through the
     /// launcher that machine declares for its fence. Each run is kept in
-    /// the record of runs.
-    async fn run(&self, mut asked: Run) -> Result<(String, mpsc::Receiver<Ran>), String> {
+    /// the record of runs. A run that says it is an act goes by the
+    /// act's road ([`acted`]), whatever else it says, so one naming a
+    /// command too is refused whole.
+    async fn run(&self, asked: Run) -> Result<(String, mpsc::Receiver<Ran>), String> {
+        if asked.act.is_some() {
+            return self.act(asked).await;
+        }
+        self.run_placed(asked).await
+    }
+
+    /// Runs `asked`, which is no act, as [`Self::run`] says.
+    async fn run_placed(&self, mut asked: Run) -> Result<(String, mpsc::Receiver<Ran>), String> {
         if asked.command.is_empty() {
-            return Err("nothing to run: name a command".to_owned());
+            return Err(acted::NAMES_NO_COMMAND.to_owned());
         }
         let (judged, sessions) = self.judged().await?;
         let (judged, kept) = self.run_taken(&mut asked, judged, &sessions);
@@ -26358,7 +26373,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             daemon::speak(Arc::new(shared), hello, lines, writing).await;
             return;
         }
-        let request = secret::request_said(line);
+        let request = secret::request_said(line).map(acted::as_its_run);
         if let Ok(Request::Present) = request {
             be_present(&shared, process, lines, writing).await;
             return;
@@ -28085,6 +28100,8 @@ mod tests {
     // this file further, nor do those of what a link is handed, nor
     // those of a lend handed here that no link reaches its lender for.
     mod apart;
+    // And a named act asked of a node, of its machine or another.
+    mod acted;
     // And what a node does as its machine's own addresses move.
     mod addresses_moved;
     // And the one budget its dials are taken from.
@@ -51226,6 +51243,7 @@ exec sleep 30 >/dev/null 2>&1
             proven: false,
             made: false,
             made_alike: false,
+            act: None,
         }
     }
 

@@ -990,6 +990,28 @@ enum Action {
     /// `cloud`, which holds it to the paid ones.
     #[command(after_help = "Example:\n  mycelium run --need machine=kestrel -- nix flake check")]
     Run(Running),
+    /// Runs an act a machine declares, by its name, and waits on it.
+    ///
+    /// An act is a fixed command a machine's configuration declares
+    /// under a name, for what no account's run may do there, as what
+    /// only root may. That machine's node runs the words declared and
+    /// no others: nothing said here goes with them, no argument, no
+    /// folder, no variable and no input. What it writes comes back as
+    /// it writes it, and this ends with its exit code, or 255 when it
+    /// couldn't run or its end was never heard, saying which: after
+    /// the second it may have run. A name the machine doesn't declare
+    /// is refused, saying the names it does.
+    ///
+    /// One act of a name runs on a machine at a time: a second is
+    /// refused, saying who asked the one that runs, and is never
+    /// queued. An act is asked once and never again.
+    ///
+    /// Stopping this stops the words the node ran. What those started
+    /// as another account, as root where they reach it, is not the
+    /// node's to stop, and runs on to its own end while the name may
+    /// be asked again.
+    #[command(after_help = "Example:\n  mycelium act wake-watcher --on kestrel")]
+    Act(Acted),
     /// Prints the entries of a session's log, as JSON lines.
     ///
     /// The lines of the log the session SESSION writes, as the reader
@@ -3005,6 +3027,16 @@ struct Running {
     command: Vec<String>,
 }
 
+#[derive(clap::Args)]
+struct Acted {
+    /// The act's name, as its machine declares it: small letters,
+    /// digits and dashes.
+    name: String,
+    /// The machine that runs it, by name.
+    #[arg(long)]
+    on: String,
+}
+
 /// Work to be placed, as its flags say it.
 #[derive(clap::Args)]
 struct Asked {
@@ -4725,6 +4757,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Fork(asked) => fork(&socket, asked),
         Action::Places { output } => places(&socket, &output),
         Action::Run(asked) => return run_there(&socket, roomed, asked),
+        Action::Act(asked) => return Ok(act_there(&socket, asked)),
         Action::Lend {
             act: LendAct::Serve { listen, budget },
         } => lend_serve(&listen, socket, budget),
@@ -9908,6 +9941,7 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
             proven: false,
             made: false,
             made_alike: false,
+            act: None,
         };
         run_once(socket, &run)
     };
@@ -9919,6 +9953,12 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
 /// it comes, and answers how it went: unanswered where no node could
 /// be reached there, and failing where anything fails after.
 fn run_once(socket: &Path, run: &Run) -> io::Result<Went> {
+    asked_once(socket, &Request::Run(run.clone()))
+}
+
+/// Asks the node at `socket` for `asked`, a run or an act, once, as
+/// [`run_once`] says.
+fn asked_once(socket: &Path, asked: &Request) -> io::Result<Went> {
     // Only a node that couldn't be reached is said unanswered: once it
     // was asked, a machine may have the run, whatever fails after.
     let mut client = match Client::connect(socket) {
@@ -9930,7 +9970,7 @@ fn run_once(socket: &Path, run: &Run) -> io::Result<Went> {
             });
         }
     };
-    let machine = match client.ask(&Request::Run(run.clone()))? {
+    let machine = match client.ask(asked)? {
         Ok(Response::Running { machine }) => machine,
         Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
         Err(why) => return Ok(Went::Refused(why)),
@@ -9940,6 +9980,56 @@ fn run_once(socket: &Path, run: &Run) -> io::Result<Went> {
             return Ok(Went::Ended { machine, code });
         }
     }
+}
+
+/// What this machine's node answers an ask for an act where it is
+/// from before named acts, as `mycelium act` says it: the node read
+/// no request in the line, so no machine was asked anything.
+const ACTS_UNKNOWN_HERE: &str = "this machine's node is from before named acts, so nothing \
+                                 ran: it takes them once it is started on a build that has \
+                                 them";
+
+/// Why the node sent an act nowhere, as `mycelium act` says it:
+/// `why`, its own words, but where they are a node's that reads no
+/// such request ([`ACTS_UNKNOWN_HERE`]).
+fn act_refused(why: &str) -> &str {
+    if why.starts_with("not a request: unknown variant `Act`") {
+        ACTS_UNKNOWN_HERE
+    } else {
+        why
+    }
+}
+
+/// Asks the node to run the act `asked` names on the machine it
+/// names, writing what it writes as it comes, and ends as it ended,
+/// or as a run that couldn't run does ([`DIDNT_RUN`]), saying why. It
+/// is asked once: an act refused, or one no node could be asked for,
+/// is never asked again here.
+fn act_there(socket: &Path, asked: Acted) -> ExitCode {
+    let act = mycelium::wire::Act {
+        name: asked.name,
+        on: asked.on,
+    };
+    let code = match asked_once(socket, &Request::Act(act)) {
+        Ok(Went::Ended { code, .. }) => code,
+        Ok(Went::Refused(why)) => {
+            tell!("mycelium act: {}", act_refused(&why));
+            DIDNT_RUN
+        }
+        Ok(Went::Unanswered { why, .. }) => {
+            tell!("mycelium act: no node was asked, so nothing ran: {why}");
+            DIDNT_RUN
+        }
+        // Once the node was asked the act may run, whatever failed.
+        Err(error) => {
+            tell!(
+                "mycelium act: the node was asked, and its answer was lost, so the act may \
+                 have run: {error}"
+            );
+            DIDNT_RUN
+        }
+    };
+    ExitCode::from(code)
 }
 
 /// How a node ended its answer to an ask for a session's entries,
@@ -14602,6 +14692,7 @@ mod tests {
             proven: false,
             made: false,
             made_alike: false,
+            act: None,
         };
         let went = run_once(nowhere, &run).expect("no node to ask is no failure of a run");
         let Went::Unanswered { kind, why } = went else {

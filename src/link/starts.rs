@@ -2403,6 +2403,7 @@ mod tests {
             proven: false,
             made: false,
             made_alike: false,
+            act: None,
         };
         let started = asked_of_kestrel(async |asks: Asks| {
             let _ = asks.ask("kestrel", start).await;
