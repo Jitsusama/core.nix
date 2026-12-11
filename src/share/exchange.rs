@@ -32853,8 +32853,10 @@ mod tests {
             format!("---\nid: {QUEST}\nplaces:\n{places}---\n# A Quest\n")
         };
         let landed = front(&skiff.places.home);
+        let home = &tern.places.home;
+        let crosses = crate::share::disk::portable(front(home).as_bytes(), home);
         assert!(
-            13 * LINES + 64 < 1 << 18 && landed.len() > (1 << 18) + 64,
+            crosses.len() + 64 < 1 << 18 && landed.len() > (1 << 18) + 64,
             "as it crosses its front matter closes within the bound, and as it lands \
              here it doesn't"
         );
@@ -32936,6 +32938,52 @@ mod tests {
         );
         let said = said_holding("isn't closed within its first 262144 bytes");
         assert_eq!(said.len(), 1, "which the log says once: {said:?}");
+
+        // The worker holds the only copy, so it is waited on for it,
+        // and a hand-over held back says why and who ends it.
+        let (files, why) = near.waiting_on();
+        assert_eq!(files, 1, "the worker is waited on for its README: {why:?}");
+        assert!(
+            why.iter().any(|quest| {
+                quest.starts_with(BEGAN)
+                    && quest.contains("open past 262144 bytes")
+                    && quest.contains("closing its front matter")
+            }),
+            "which the wait says, with the bound and who ends it: {why:?}"
+        );
+
+        // Another file said again ends no wait for the README, nor
+        // does the README said again as open as it was, which is
+        // judged again and waited on still.
+        put(
+            &tern.places.quests,
+            &format!("{BEGAN}/{PLAN}"),
+            "# A plan, again\n",
+        );
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            at_home(PLAN).as_deref(),
+            Some("# A plan, again\n"),
+            "the control: the plan said again comes"
+        );
+        assert_eq!(near.waiting(), 1, "with its README waited on still");
+        let again = open.replacen("# Begun there", "# Begun there, again", 1);
+        put(&tern.places.quests, &format!("{BEGAN}/README.md"), &again);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            (at_home("README.md"), near.waiting()),
+            (None, 1),
+            "said again as open, it isn't taken and is waited on still"
+        );
+        let closed = format!("---\nid: {BEGAN}\n---\n# Begun there\n");
+        put(&tern.places.quests, &format!("{BEGAN}/README.md"), &closed);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            at_home("README.md").as_deref(),
+            Some(closed.as_str()),
+            "its front matter closed, the README is taken"
+        );
+        assert_eq!(near.waiting(), 0, "and the worker is waited on no longer");
     }
 
     // A README here that says nothing certain of the mark that keeps
@@ -32957,13 +33005,13 @@ mod tests {
             Some(""),
             "this machine's README stands"
         );
-        // Nor is one written that holds no whole line that far in.
-        tern.write("README.md", &"x".repeat((1 << 18) + 1));
+        // Nor is the next one it writes so.
+        tern.write("README.md", &open.replace("# A Quest", "# A Quest still"));
         talked_out(&mut near, &mut far);
         assert_eq!(
             skiff.read("README.md").as_deref(),
             Some(""),
-            "nor is one of no whole line written over it"
+            "nor is the next one it writes so written over it"
         );
         let taken = said_holding("is taken over this machine's");
         assert!(
@@ -33061,6 +33109,224 @@ mod tests {
             skiff.read("README.md").map(|readme| readme.len()),
             Some((1 << 18) + 1),
             "one of no whole line that far in opens no front matter, and is taken"
+        );
+    }
+
+    // A worker's README written apart from this machine's is merged
+    // by its sessions where both are short. A merge that would land
+    // with its front matter open past the bound is a merge that
+    // can't be made: the worker's goes beside as any written apart
+    // does, and nothing is said of a front matter of the worker's,
+    // whose own closes within the bound.
+    #[test]
+    fn a_merge_that_would_land_open_is_not_made_and_the_workers_goes_beside() {
+        let old = session_of("old", "skiff");
+        let (skiff, _tern, mut near, _far) = lent(
+            "tern",
+            &readme_of(std::slice::from_ref(&old)),
+            &journey_of(&[]),
+        );
+        let mut takes = |text: &str, changes: u32| {
+            let (said, body) = (terns(text, changes), Some(text.as_bytes()));
+            near.take_file(QUEST, README, &said, body, None)
+                .expect("the worker's README is heard");
+        };
+        // The control: a short merge is made.
+        skiff.write(
+            "README.md",
+            &readme_of(&[old.clone(), session_of("here", "skiff")]),
+        );
+        takes(&readme_of(&[old.clone(), session_of("room", "tern")]), 1);
+        let short = skiff.read("README.md").expect("a README");
+        assert!(
+            short.contains("id: room") && none_beside(&skiff, "README.md", "tern"),
+            "the control: a worker's short README is merged, with no copy: {short}"
+        );
+
+        let many = |machine: &str| {
+            let mut sessions = vec![old.clone()];
+            sessions.extend((0..2_200).map(|n| session_of(&format!("{machine}{n}"), machine)));
+            readme_of(&sessions)
+        };
+        let (theirs, ours) = (many("tern"), many("skiff"));
+        assert!(
+            theirs.len().max(ours.len()) < 1 << 18 && theirs.len() + ours.len() > (1 << 18) + 4096,
+            "each is short enough to merge, and the two together are past the bound"
+        );
+        skiff.write("README.md", &ours);
+        takes(&theirs, 2);
+        let beside = theirs_beside("README.md", "tern");
+        assert_eq!(
+            (skiff.read("README.md"), skiff.read(&beside)),
+            (Some(ours), Some(theirs)),
+            "this machine's stands unmerged, and the worker's is beside it"
+        );
+        let told: Vec<String> = (near.findings().into_iter())
+            .map(|draft| draft.text)
+            .collect();
+        assert!(
+            told.iter().any(|text| text.contains("keep what each says")),
+            "the quest's sessions are told of it as of any written apart: {told:?}"
+        );
+        let said = said_holding("isn't closed within its first 262144 bytes");
+        assert!(
+            said.is_empty(),
+            "and nothing is said of the worker's front matter: {said:?}"
+        );
+    }
+
+    // A README a byte longer than a look reads, its front matter
+    // left open, says neither its quest's end nor a quest above; nor
+    // does a line that only begins as the closing one does close a
+    // front matter.
+    #[test]
+    fn a_front_matter_open_a_byte_past_a_look_or_closed_by_no_whole_line_says_nothing() {
+        const ABOVE: &str = "QEST-20261013-ABOVE1";
+        const OPEN: &str =
+            "its first 1048576 bytes hold no whole line or leave its front matter open";
+        let skiff = Machine::new("skiff");
+        skiff.write("README.md", "# Shared\n");
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        let named = || {
+            let named = skiff.places.named_above(QUEST);
+            named.map_err(|error| error.to_string())
+        };
+        let open = format!("---\nstatus: concluded\nparent: {ABOVE}\n");
+        skiff.write("README.md", &format!("{open}---\n# A Quest\n"));
+        assert!(
+            skiff.places.ended(QUEST),
+            "the control: closed, it says its end"
+        );
+        assert_eq!(
+            named(),
+            Ok(Some(ABOVE.to_owned())),
+            "the control: and the quest above"
+        );
+
+        // One byte more than a look reads, its front matter left open.
+        let rest = (1 << 20) + 1 - open.len();
+        let odd = if rest % 2 == 1 { "xx\n" } else { "" };
+        let past = format!("{open}{odd}{}", "x\n".repeat((rest - odd.len()) / 2));
+        assert_eq!(past.len(), (1 << 20) + 1, "a byte more than a look reads");
+        skiff.write("README.md", &past);
+        assert!(
+            !skiff.places.ended(QUEST),
+            "one a byte longer than a look reads, left open, says no end"
+        );
+        assert_eq!(named(), Err(OPEN.to_owned()), "or a quest above");
+
+        // A line that only begins as the closing one does closes none.
+        let begun = format!(
+            "---\n---x\npad: {}\nparent: {ABOVE}\n---\n# A Quest\n",
+            "x".repeat(1 << 20)
+        );
+        skiff.write("README.md", &begun);
+        assert_eq!(
+            named(),
+            Err(OPEN.to_owned()),
+            "a line that only begins as the closing one closes no front matter"
+        );
+    }
+
+    // A front matter's opening line is one that reads `---` once the
+    // blanks after it are cut, however long it is. A worker's README
+    // whose opening line runs past the bound opens a front matter
+    // those first bytes hold no end of, so it goes beside as any left
+    // open does; a first line as long that opens none is taken.
+    #[test]
+    fn a_workers_readme_whose_opening_line_runs_past_the_bound_goes_beside() {
+        let stood = readme_of(std::slice::from_ref(&session_of("old", "skiff")));
+        let (skiff, tern, mut near, mut far) = lent("tern", &stood, &journey_of(&[]));
+        talk(&mut near, &mut far);
+
+        let plain = format!("{}\n# A Quest\n", "x".repeat((1 << 18) + 8));
+        tern.write("README.md", &plain);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(plain.as_str()),
+            "the control: a first line that long which opens no front matter is taken"
+        );
+
+        let padded = format!(
+            "---{}\nstatus: active\n{}",
+            " ".repeat(1 << 18),
+            "pad: x\n".repeat(1 << 17)
+        );
+        tern.write("README.md", &padded);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(plain.as_str()),
+            "this machine's README stands"
+        );
+        assert_eq!(
+            skiff.read(&theirs_beside("README.md", "tern")).as_deref(),
+            Some(padded.as_str()),
+            "and the worker's, its opening line past the bound, is beside it"
+        );
+    }
+
+    // A worker waited on for a README not taken is let go as one
+    // waited on for a file at a path too long is: said, with the
+    // count, where another link's look stops the quest, and waited
+    // on again once it is shared again, the README still its alone;
+    // and where this link stops the quest, what it refused of it is
+    // forgotten with the rest.
+    #[test]
+    fn a_worker_waited_on_for_its_readme_is_let_go_as_its_quest_stops() {
+        const BEGAN: &str = "QEST-20261015-TERNQS";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let open = format!(
+            "---\nid: {BEGAN}\npad: {}\n---\n# Begun there\n",
+            "x".repeat(1 << 18)
+        );
+        shared(&tern, BEGAN, &open);
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        talked_out(&mut near, &mut far);
+        assert_eq!(near.waiting_on().0, 1, "waited on for its README");
+        let before = crate::lines::said().len();
+        let let_go = || {
+            let said = crate::lines::said();
+            let let_go = said[before..]
+                .iter()
+                .filter(|line| line.contains(BEGAN) && line.contains("waited on no longer"));
+            let_go.cloned().collect::<Vec<String>>()
+        };
+        near.look().expect("skiff looks");
+        assert_eq!(
+            let_go(),
+            [""; 0],
+            "the control: shared still, nothing is said"
+        );
+
+        let ledgers = skiff.places.ledgers();
+        ledgers.end(BEGAN).expect("stopped by another link");
+        for _ in 0..2 {
+            near.look().expect("skiff looks");
+        }
+        let said = let_go();
+        assert_eq!(said.len(), 1, "said once, however many looks: {said:?}");
+        assert!(
+            said[0].contains("tern") && said[0].contains("1 as this link counts them"),
+            "with the worker and the one file it was held for: {said:?}"
+        );
+        share(&skiff, BEGAN);
+        near.look().expect("skiff looks");
+        assert_eq!(near.waiting_on().0, 1, "shared again, waited on again");
+
+        let stopped = near.stop(&ledgers, BEGAN, "its share stops");
+        stopped.expect("stopped");
+        near.look().expect("skiff looks");
+        assert_eq!(let_go().len(), 2, "let go again as this link stops it");
+        share(&skiff, BEGAN);
+        near.look().expect("skiff looks");
+        assert_eq!(
+            near.waiting_on().0,
+            0,
+            "and what this link refused of a quest it stopped is forgotten"
         );
     }
 
