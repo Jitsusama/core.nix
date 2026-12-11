@@ -174,6 +174,7 @@ mod weighed;
 use weighed::{Ask, Owing};
 mod worker;
 pub use worker::Worker;
+pub(crate) use worker::end_with_its_sprouts;
 
 /// The most of its newest starts a node lists when asked.
 const STARTS_LISTED: usize = 100;
@@ -17348,7 +17349,10 @@ impl<S: Store> Shared<S> {
     /// ends, and its hold's record goes with its holder. Where the cell
     /// this node's book names as the hold's starter has ended, its end
     /// passes to that cell's orchestrator, saying what of its tree in
-    /// `tree` ([`Self::orphaned`]).
+    /// `tree` ([`Self::orphaned`]). An end asked by another than the
+    /// session in the hold ends what that hold sprouted too
+    /// ([`end_with_its_sprouts`]); a session's end of its own hold ends
+    /// that hold alone, and what it sprouted lives.
     async fn end(&self, held: &str, tree: Option<hold::end::Tree>) -> Reply {
         let (asker, asking) = self.ender().await?;
         let sessions = self.lock().state.sessions();
@@ -17356,10 +17360,12 @@ impl<S: Store> Shared<S> {
         let holds = hold::held(&folder);
         if let Some(record) = holds.iter().find(|one| one.id == held) {
             let mut ender = asker.to_string();
+            let mut own = false;
             if let (hold::end::Asker::Session(address), Some(asking)) = (&asker, &asking) {
                 let its_own = self
                     .client
                     .is_some_and(|pid| runs_in(&holds, held, pid, &self.processes).is_ok());
+                own = its_own;
                 // A hold whose program parked before any session ran is
                 // held by no session and for no quest, so nothing could
                 // prove an orchestrator of it: its starter ends it, by
@@ -17409,11 +17415,17 @@ impl<S: Store> Shared<S> {
                 }
             }
             let id = held.to_owned();
-            let ending =
-                tokio::task::spawn_blocking(move || hold::end::end(&folder, &id, hold::end::GRACE))
-                    .await
-                    .map_err(|error| format!("its end stopped: {error}"))?
-                    .map_err(|error| format!("{held} didn't end: {error}"))?;
+            let ends = move || {
+                if own {
+                    hold::end::end(&folder, &id, hold::end::GRACE)
+                } else {
+                    end_with_its_sprouts(&folder, &id)
+                }
+            };
+            let ending = tokio::task::spawn_blocking(ends)
+                .await
+                .map_err(|error| format!("its end stopped: {error}"))?
+                .map_err(|error| format!("{held} didn't end: {error}"))?;
             said!("ended {held}, held here, for {ender}");
             return Ok(Response::Ended {
                 machine: self.machine.clone(),
@@ -17434,7 +17446,8 @@ impl<S: Store> Shared<S> {
     /// record names, and one unread names nothing that can be told. A
     /// session asking is told so, and who ends it. It ends by its
     /// holder, whom the kernel names at its socket
-    /// ([`hold::end::end`]).
+    /// ([`hold::end::end`]), and what it sprouted ends with it
+    /// ([`end_with_its_sprouts`]).
     async fn end_unread(&self, held: &str, asker: &hold::end::Asker) -> Reply {
         if let hold::end::Asker::Session(address) = asker {
             return Err(format!(
@@ -17444,11 +17457,10 @@ impl<S: Store> Shared<S> {
             ));
         }
         let (folder, id) = (self.held.clone(), held.to_owned());
-        let ending =
-            tokio::task::spawn_blocking(move || hold::end::end(&folder, &id, hold::end::GRACE))
-                .await
-                .map_err(|error| format!("its end stopped: {error}"))?
-                .map_err(|error| format!("{held} didn't end: {error}"))?;
+        let ending = tokio::task::spawn_blocking(move || end_with_its_sprouts(&folder, &id))
+            .await
+            .map_err(|error| format!("its end stopped: {error}"))?
+            .map_err(|error| format!("{held} didn't end: {error}"))?;
         said!("ended {held}, held here by a record longer than is read, for {asker}");
         Ok(Response::Ended {
             machine: self.machine.clone(),
@@ -17529,7 +17541,8 @@ impl<S: Store> Shared<S> {
     /// person's over a link its key proved, as [`Self::relayed_start`]
     /// books it, so no machine ends a start asked here, another
     /// machine's, or one relayed over a link no key proved (ISXEG8,
-    /// 3305003f). It ends as the person's own end does, and each is said,
+    /// 3305003f). It ends as the person's own end does, what it
+    /// sprouted with it ([`end_with_its_sprouts`]), and each is said,
     /// with its hold, cell and relaying machine. Where `orphaned` says the
     /// cell has ended and its orchestrator asks in its place, it ends only
     /// as [`Self::orphan_barred_here`] lets it, and its quest and the
@@ -17587,14 +17600,13 @@ impl<S: Store> Shared<S> {
         }
         let folder = self.held.clone();
         let id = held.to_owned();
-        let ending =
-            tokio::task::spawn_blocking(move || hold::end::end(&folder, &id, hold::end::GRACE))
-                .await
-                .map_err(|error| format!("its end stopped: {error}"))?
-                .map_err(|error| {
-                    said!("{from:?} asked to end {held:?} for {cell:?}, failed: {error}");
-                    format!("{held} didn't end: {error}")
-                })?;
+        let ending = tokio::task::spawn_blocking(move || end_with_its_sprouts(&folder, &id))
+            .await
+            .map_err(|error| format!("its end stopped: {error}"))?
+            .map_err(|error| {
+                said!("{from:?} asked to end {held:?} for {cell:?}, failed: {error}");
+                format!("{held} didn't end: {error}")
+            })?;
         match orphaned {
             Some(orphaned) => {
                 said!("ended {held:?}, held here, for {orphaned}, whose start {from:?} relayed");

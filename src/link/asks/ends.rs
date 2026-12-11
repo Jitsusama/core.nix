@@ -25,7 +25,9 @@ impl<S: Store> End<S> {
     /// Ends the session held here as `held` for good, as the other end
     /// asks for `by`, away from the link's own work, since the session has
     /// a grace to save what it holds: only when the other end is proven
-    /// to be its machine, as for a carry, and only for the person.
+    /// to be its machine, as for a carry, and only for the person. What
+    /// it sprouted ends with it, as where the person ends it at its own
+    /// node ([`crate::node::end_with_its_sprouts`]).
     pub(in crate::link) fn end(&self, ask: u64, held: String, by: &hold::end::Asker) {
         match by {
             hold::end::Asker::Starter(cell) => return self.end_start(ask, held, cell, None),
@@ -75,9 +77,10 @@ impl<S: Store> End<S> {
         let here = self.here.clone();
         tokio::spawn(async move {
             let id = held.clone();
-            let ended =
-                tokio::task::spawn_blocking(move || hold::end::end(&folder, &id, hold::end::GRACE))
-                    .await;
+            let ended = tokio::task::spawn_blocking(move || {
+                crate::node::end_with_its_sprouts(&folder, &id)
+            })
+            .await;
             let reply = match ended {
                 Ok(Ok(ending)) => Ok(Response::Ended {
                     machine: here,

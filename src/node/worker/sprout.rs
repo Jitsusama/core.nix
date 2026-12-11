@@ -1,8 +1,9 @@
 //! A lane a worker's session sprouts below the hold it runs in: asked on
 //! the worker socket by its words, started as any strict lane on this
 //! machine, or at a room's fence level where this machine is a room
-//! ([`beside::fenced_as`]), counted toward the cell that asked, and ended once
-//! the hold above it is gone. Which hold that is, the node keeps in its
+//! ([`beside::fenced_as`]), counted toward the cell that asked, and ended with
+//! the hold above it where that one's end was asked for what it
+//! sprouted too ([`ends_with`]). Which hold that is, the node keeps in its
 //! book of starts and, for as long as the sprout is held, in a file of
 //! its own beside that book ([`kept_by`]), so the book letting its line
 //! go never parts a sprout from its family. One that names a room
@@ -25,6 +26,7 @@
 mod asked;
 mod below;
 mod beside;
+mod ends_with;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -45,6 +47,7 @@ pub(super) use asked::{Lane, Sprouting, Told, told};
 use asked::{command, first_words, stood};
 pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
 use beside::{Begins, begins, fenced_as};
+pub(crate) use ends_with::end_with_its_sprouts;
 
 /// The most bytes of words a sprout takes: a page of what to do, not a
 /// file sent as one.
@@ -327,6 +330,13 @@ impl Faults {
     /// A sweep ends, letting go of each fault it didn't meet.
     fn sweep_ends(&mut self) {
         self.before.clear();
+    }
+
+    /// Whether the sweep that ended last couldn't read all that is
+    /// kept of sprouts ([`kept_in`]): the folder, or a file in it.
+    fn left_unread(&self) -> bool {
+        let unread = |fault: &String| fault == "read" || fault.starts_with("look ");
+        self.met.iter().any(unread)
     }
 }
 
@@ -719,9 +729,8 @@ fn left_nothing(dir: &Path, id: &str) -> bool {
 /// Each hold in `held` that ends as one whose sprout it was is gone, by
 /// the holds `sprouted` names as sprouted below another: one below a hold
 /// that isn't held, and every one below one that ends, however deep, so a
-/// family ends in one sweep. Ending the asker, its quest or its
-/// orchestration ends the asker's hold, so this one rule ends all three's
-/// sprouts.
+/// family ends in one sweep. Which of them a sweep lets end is its to
+/// say ([`ends_with::sweep`]).
 fn orphans(sprouted: &BTreeMap<String, String>, held: &BTreeSet<String>) -> Vec<String> {
     let mut ending = BTreeSet::new();
     loop {
@@ -738,51 +747,22 @@ fn orphans(sprouted: &BTreeMap<String, String>, held: &BTreeSet<String>) -> Vec<
     }
 }
 
-/// Ends, off the node's thread, each hold here sprouted below one that is
-/// gone ([`orphans`]), as what is held changes and each minute after, so
-/// one missed while another sweep ran ends at the next. `sweeping` keeps
-/// to one sweep at a time. A sprout's parent is the one the book of
-/// starts names, or else the one the node kept beside that book while
-/// it did ([`family`]), which outlasts the book's line. Neither naming a
-/// sprout here, nothing more is looked at, and a held folder that can't
-/// be read ends nothing, since every hold would read as gone.
+/// Ends, off the node's thread, each hold here sprouted below one that
+/// is gone by an end asked for what it sprouted too
+/// ([`ends_with::sweep`]), as what is held changes and each minute
+/// after, so one missed while another sweep ran ends at the next.
+/// `sweeping` keeps to one sweep at a time.
 pub(in crate::node) fn end_orphans<S: Store>(shared: &Shared<S>, sweeping: &Arc<AtomicBool>) {
     if sweeping.swap(true, Ordering::AcqRel) {
         return;
     }
     let (starts, machine) = (Arc::clone(&shared.starts), shared.machine.clone());
-    let keeps = kept_by(&shared.runs.journal);
+    let journal = shared.runs.journal.clone();
     let (folder, sweeping) = (shared.held.clone(), Sweeping(Arc::clone(sweeping)));
     tokio::task::spawn_blocking(move || {
         // Let go however the sweep ends, a panic too, so sweeps go on.
         let _sweeping = sweeping;
-        // A folder that is there and can't be read may keep some.
-        let none_kept = match fs::read_dir(&keeps) {
-            Ok(mut kept) => kept.next().is_none(),
-            Err(error) => error.kind() == io::ErrorKind::NotFound,
-        };
-        // The book is read here, as the sweep looks, and nothing of it
-        // is copied on the node's thread.
-        let none_booked = starts.sprouted(&machine).is_empty();
-        if (none_kept && none_booked) || fs::read_dir(&folder).is_err() {
-            return;
-        }
-        let held = crate::hold::held(&folder)
-            .into_iter()
-            .map(|one| one.id)
-            .collect();
-        let sprouted = family(&keeps, &folder, (&starts, &machine), &held);
-        let mut ended = orphans(&sprouted, &held);
-        ended.retain(|id| {
-            match crate::hold::end::end(&folder, id, crate::hold::end::GRACE) {
-                Ok(ending) => said!("ended {id}, sprouted below a hold now gone: {ending:?}"),
-                Err(error) => {
-                    said!("{id}, sprouted below a hold now gone, didn't end: {error}");
-                }
-            }
-            left_nothing(&folder, id)
-        });
-        forget(&keeps, &ended);
+        ends_with::sweep(&journal, &folder, (&starts, &machine));
     });
 }
 
