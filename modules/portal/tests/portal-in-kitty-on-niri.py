@@ -191,9 +191,10 @@ SOUGHT = "waits on"
 # That line from its second word, with the end of line a yank by letters
 # takes where it ends on the square past the line's last letter.
 TO_ITS_END = "on  rooms link to rooms\n"
-# What the portal's line opens with in Normal, while whole lines are
-# selected, and while letters are.
+# What the portal's line opens with in Normal, while a command is typed,
+# while whole lines are selected, and while letters are.
 NORMAL = "NOR"
+COMMANDING = "CMD"
 LINES = "V-L"
 LETTERS = "VIS"
 # What the stand-in node says the cell that needs Joel does now: the first
@@ -715,7 +716,10 @@ def listed_as_buffers(desk: Desk) -> None:
 
 
 def by_what_fits(desk: Desk, pictures: Path) -> None:
-    """List what a command's name could be as it's typed, and the buffers after `:b`."""
+    """List what a command's name could be as it's typed, and the buffers after `:b`.
+
+    And hold the line to saying of the cells what Normal's says while a command is typed.
+    """
     held, shows = desk.held, desk.shows
     press(":bu")
     held(lambda: shows(COULD_BE), "a name typed after : hadn't listed the commands it could be")
@@ -728,6 +732,16 @@ def by_what_fits(desk: Desk, pictures: Path) -> None:
     press("-k", "Escape")
     held(lambda: not shows(FITS), "the list of buffers outlived the line it was over")
     held(lambda: desk.opens(NORMAL), "Escape on the command line hadn't given Normal")
+    # While a command is typed the line says of the cells what it says
+    # in Normal, and names no command.
+    of_cells = line(desk.listening).split()[1:]
+    press(":")
+    held(lambda: desk.opens(COMMANDING), ": hadn't opened the command line")
+    said = "the line said otherwise of the cells while a command was typed than in Normal"
+    held(lambda: line(desk.listening).split()[1:] == of_cells, said)
+    shot(pictures, "29c5-nothing-typed")
+    press("-k", "Escape")
+    held(lambda: desk.opens(NORMAL), "Escape on an empty command line hadn't given Normal")
 
 
 def among_buffers(desk: Desk, pictures: Path, title: str, left: str) -> None:
