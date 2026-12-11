@@ -3245,13 +3245,16 @@ Singleton {
     // [2c47b9fa], after the 14:50 boot left every session idle until Joel
     // poked each by hand). It's said to pi, not shown in the launcher, so
     // it reads as the harness's own automated turns do. It says only what
-    // is so of every one the press reaches: one the node began a day ago
-    // and the press only gave a window was told the machine restarted and
-    // it was reopened, and took the restart as that minute's (XY9H5C,
-    // 2026-12-11, from R2QYXJ's own next turn).
+    // is so of every one the press reaches: one that had run a day in no
+    // window, which the press only gave one, was told the machine
+    // restarted and it was reopened, and took the restart as that
+    // minute's (XY9H5C, 2026-12-11, from R2QYXJ's own next turn). So it
+    // names no restart at all: the press reaches one carried here or
+    // given back by a host too, which no restart listed (a council, the
+    // same day).
     readonly property string carryOnSaid: "Reopen Them All in the launcher reached this "
-        + "session, listed there since the machine's last restart, which may have been "
-        + "long ago"
+        + "session, one it listed to bring back, which says nothing of when or why it "
+        + "was listed"
     readonly property string carryOnAsked: "Carry on from where you left off: your "
         + "plan's next open item."
     readonly property string carryOn: "[Automated message, no human input: "

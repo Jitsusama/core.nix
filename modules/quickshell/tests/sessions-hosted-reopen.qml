@@ -2350,12 +2350,15 @@ ShellRoot {
                 [["PRESS", Sessions.carryOnSteered, "machine", null]], 0]),
             `${JSON.stringify([joins("hold-p"), joins("hold-r"), carried])}\n`
             + Niri.spawns.slice(root.pressedFrom).join("\n"));
-        // It never stopped: the node began it and the press gave it a window.
-        const told = String(carried[0]?.[1] ?? "");
-        Expect.expect("and what it tells that one says neither that it was reopened nor that "
-            + "the machine restarted, as it never stopped and the restart may be a day old",
-            told.endsWith(Sessions.carryOnAsked) && !told.includes("reopened")
-            && !told.includes("machine restarted"), told);
+        // It never stopped, and the press gave it a window: what it is told,
+        // and what one the press begins is told as its first prompt, name
+        // no restart and no reopening, by any spelling of either.
+        const told = [String(carried[0]?.[1] ?? ""), Sessions.carryOn];
+        Expect.expect("and what it tells that one, as what it tells one it begins, says "
+            + "nothing of a restart or a reopening, as it never stopped and no restart need "
+            + "have listed it",
+            told.every(line => line.includes("Reopen Them All") && !/restart|reopen/i.test(
+                line.replace("Reopen Them All", ""))), told.join("\n"));
         console.log("a hosted viewer reopens where it was, and a pi is begun through the node, in "
             + `${Math.round((Date.now() - root.begunAt) / 1000)} s`);
         Qt.exit(0);
