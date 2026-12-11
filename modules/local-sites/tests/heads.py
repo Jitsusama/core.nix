@@ -1,8 +1,9 @@
 """Hold every live page to the kit's head, as sites.md writes it.
 
 The seven pages read as one family only while each opens with the same head:
-an eyebrow of two phrases, the title, a lede, the standing line and the quiet
-row, in that order, each drawn and heard, inside one `<header class="page-head">`
+the one quiet "?" that opens its list of keys, an eyebrow of two phrases, the
+title, a lede and the standing line, in that order, each drawn and heard, and
+no line of keys or switch among them, inside one `<header class="page-head">`
 that is the page's banner: its first header or element marked one, inside no
 other and in no section, holding its first heading by tag or role, styled by
 the kit's head.css linked in its `<head>` as a sheet every screen applies. Only
@@ -24,8 +25,9 @@ declaration's last value read, is never drawn; nor is it heard, and neither is
 what's `inert` or under `aria-hidden`. What's in one undrawn is too, though its
 own style shows it again, which fails closed. A `<base>` anywhere moving where
 links read from fails, since the sheet can't be known to be the kit's. What a
-sheet's rules hide, and what a script later puts in the head, are the page's
-own tests' to hold; Home's standing line is the one its build fills (home.py),
+sheet's rules hide, what a script later puts in the head, and whether the
+"?" opens a list holding the switch (the skill's help.js presses it), are the
+page's own tests' to hold; Home's standing line is the one its build fills (home.py),
 so its template writes the status around what's filled. The gate reads each
 page's source, which matches what's served while each skip link is a line of
 its own before the head, since site.sh puts the strip after that line.
@@ -51,7 +53,7 @@ from selectolax.lexbor import LexborHTMLParser, LexborNode
 
 # The head's parts, in the order sites.md writes them, as the tag and class
 # each is drawn with.
-PARTS = [("p", "eyebrow"), ("h1", None), ("p", "lede"), ("p", "standing"), ("div", "quiet")]
+PARTS = [("button", "help"), ("p", "eyebrow"), ("h1", None), ("p", "lede"), ("p", "standing")]
 
 # The pages that waited for the head when the gate began. A page that joins
 # the sites opens with the head, so it never waits. This only shrinks, as the
@@ -673,6 +675,23 @@ def eyebrow_faults(eyebrow: Element) -> list[str]:
     return []
 
 
+# What the head's "?" is, for a person to write it so.
+CONTROL = (
+    'its "?" must show "?" alone, be named by an aria-label starting "? " that says what it'
+    ' opens, and open the list of keys itself, by commandfor and command="show-modal"'
+)
+
+
+def help_faults(control: Element) -> list[str]:
+    """Say what the head's "?" must change to open the list of keys where no script runs."""
+    label = control.attributes.get("aria-label", "")
+    opens = control.attributes.get("commandfor", "").strip(SPACE)
+    by_itself = opens and control.attributes.get("command", "").strip(SPACE).lower() == "show-modal"
+    if control.words().strip(SPACE) != "?" or not label.startswith("? ") or not by_itself:
+        return [CONTROL]
+    return []
+
+
 def part_faults(part: Element) -> list[str]:
     """Say what one part of the head must change within it, or nothing."""
     inner = part.within()
@@ -687,10 +706,8 @@ def part_faults(part: Element) -> list[str]:
                     " heard, and nothing else live"
                 )
             ]
-    drawn = part.shown()
-    opens = drawn[0] if drawn else None
-    if part.is_part("div", "quiet") and (opens is None or not opens.is_part("p", "keys")):
-        return ['its quiet row doesn\'t open with a <p class="keys">: put the key line first in it']
+    if part.is_part("button", "help"):
+        return help_faults(part)
     return []
 
 

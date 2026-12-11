@@ -1,4 +1,4 @@
-/* The theme switch every site carries in its head, which theme.ts wires:
+/* The theme switch every site carries in its list of keys, which theme.ts wires:
    three real radios, light, the system's and dark, each drawn as its mark.
    The radio itself stays for the keys and the screen reader, and its focus
    rings the mark it sits in. */

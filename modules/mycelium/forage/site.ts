@@ -10,10 +10,10 @@
 
 import { addressIn } from "../../local-sites/kit/cell.ts";
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
-import { type Actions, listen, toggle } from "../../local-sites/kit/keys.ts";
+import { type Actions, listen } from "../../local-sites/kit/keys.ts";
 import type { Held } from "../../local-sites/kit/records.ts";
 import { tell } from "../../local-sites/kit/status.ts";
-import { pressable } from "../../local-sites/kit/steps.ts";
+import { closing, pressable } from "../../local-sites/kit/steps.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import {
   command,
@@ -435,15 +435,12 @@ const ACTIONS: Actions = {
 // The keys are the page's wherever focus is, but on another control, whose
 // own keys come first; after one, the list holds the keys again, but while
 // the find is open.
-listen({
-  help: keys,
-  actions: ACTIONS,
-  afterwards: () => {
-    if (document.activeElement !== finder && document.activeElement !== list) {
-      list.focus();
-    }
-  },
-});
+const afterwards = (): void => {
+  if (document.activeElement !== finder && document.activeElement !== list) {
+    list.focus();
+  }
+};
+listen({ help: keys, actions: ACTIONS, afterwards });
 
 addEventListener("hashchange", () => {
   const named = cellIn(location.hash);
@@ -509,18 +506,7 @@ floor.addEventListener("click", (event) => {
 
 themeSwitch();
 
-// The keys the head names, each a button doing what typing it does, for a
-// reader who taps: j and k step the list and leave it where its keys go.
-pressable(".page-head .keys kbd", {
-  j: () => {
-    move(1);
-    list.focus();
-  },
-  k: () => {
-    move(-1);
-    list.focus();
-  },
-  "/": find,
-  Return: goDeeper,
-  "?": () => toggle(keys),
-});
+// The keys the list of keys names, each a button doing what typing it does,
+// for a reader who taps: that list closes first, and the cells' list holds
+// the keys after, as after a key typed. The list names Enter as Return.
+pressable("#keys dt kbd", closing(keys, { ...ACTIONS, Return: goDeeper }), afterwards);

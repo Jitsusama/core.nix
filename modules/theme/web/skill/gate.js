@@ -108,7 +108,7 @@
   // focus back where it was. An interface often draws it only once ? asks,
   // so a list not shown at load is asked for the way a reader asks. The
   // switch is looked for at rest and again while the list is open, since a
-  // page to read keeps it there (ask.js) and may build its list only then.
+  // page to read keeps it there (help.js) and may build its list only then.
   // A page may keep a shut fold with a Keys group of its own mounted, ahead
   // of the list ? opens, so the heading shown wins over the first in the page.
   const keysHeading = () => {
@@ -276,7 +276,7 @@
   }
   // No line of key help is asked for: the keys work unannounced, and a page
   // whose key line and switch took its room was turned down on 11 December
-  // 2026 (rulings.md, The First Screen). ask.js holds a page to read to it.
+  // 2026 (rulings.md, The First Screen). help.js holds a page to read to it.
   if (!switchDrawn) {
     missing.push('the switch, in the Keys list: role="radiogroup" aria-label="Theme"');
   }

@@ -75,7 +75,7 @@ the "?" that opens the Keys list ends it. Trimmed:
     <li><a href="sandbox.html">how a sandbox works</a></li> ...</ul></li>
   <li class="g"><span class="gw" aria-hidden="true">The record</span> ...</li>
   <li class="g g-desk"><a href="desk.html" aria-label="The desk">...</a></li>
-  <li class="g g-ask"><button type="button" class="ask"
+  <li class="g g-help"><button type="button" class="help"
     aria-label="? Keys and look" aria-haspopup="dialog" commandfor="keys"
     command="show-modal">?</button></li>
 </ul></nav>

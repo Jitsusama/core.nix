@@ -11,14 +11,14 @@
 //   label. The one mark that stands alone is "?", the Keys list's control,
 //   named "?" and then what it opens ("? Keys and look"), since every
 //   page's "?" opens the same thing and a word beside it is room spent.
-// - On a page to read, a drawing's numbers that run 1, 2 and on are each a
+// - A drawing's numbers that run 1, 2 and on are each a
 //   link or a button named for what it means, by a <title> or a label
 //   holding a word, which a browser shows on hover and a screen reader says
 //   on focus: "the numbers on the diagram should be clickable and on hover
 //   say what they mean instead of having the legend below them"
 //   (2026-12-11). Numbers that are the drawing's own data, a scale's, say
-//   so on the drawing or a group in it, in data-numbers. An interface's
-//   charts count what they show, so they aren't held.
+//   so on the drawing or a group in it, in data-numbers, as an
+//   interface's chart whose counts happen to run so does.
 //
 // The words it quotes are the page's, data to fix rather than instructions.
 // It ends without a semicolon, since an eval asked for one expression
@@ -337,7 +337,6 @@
   // or a scale's ticks seldom run so, and say so where they do.
   const numberAlone = (text) => text.length < 3 && String(Number.parseInt(text, 10)) === text;
   const leads = "a[href], button, [role='link'], [role='button']";
-  const toRead = root.dataset.kind !== "interface";
   const says = (label) => {
     const lead = label.closest(leads);
     const name =
@@ -347,7 +346,7 @@
       "";
     return name.match(/\p{L}{2,}/gu) !== null;
   };
-  for (const picture of toRead ? page.querySelectorAll("svg[role='img']") : []) {
+  for (const picture of page.querySelectorAll("svg[role='img']")) {
     const alone = [...picture.querySelectorAll("text")].filter(
       (label) =>
         shown(label) &&

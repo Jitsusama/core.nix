@@ -57,12 +57,13 @@ step from part to part.
 
 Everything is centred: crest, eyebrow, title, lede, status, then
 the whole idea as one plate, still inside the header and inside the first
-screen. It shipped with no line of key help and no switch; a page built
-now adds the one "?" that opens its Keys list.
+screen. It shipped with a quiet line of key help and no switch; that
+line is no longer copied, and a page built now shows the one "?" that
+opens its Keys list in its place.
 
 ```html
 <header class="hero">
-  <button type="button" class="ask" aria-label="? Keys and look"
+  <button type="button" class="help" aria-label="? Keys and look"
     aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
   <svg class="orn crest" viewBox="0 0 260 60" aria-hidden="true">
     <g fill="none" stroke="currentColor" stroke-width="1.2"
@@ -213,7 +214,8 @@ own", and ends on a signature and a motto in italic.
   small, gold or quiet, on labels, dates and numbers.
 - No app shell or chrome: no top bar, logo strip, sticky header, sidebar,
   hamburger, buttons, call to action or theme switch. Nothing on it is
-  there to help a reader move but the page itself, read top to bottom.
+  there to help a reader move but the page itself, read top to bottom. A
+  page built now adds one button, the quiet "?" above.
 - No tables, icon set or photographs; every picture is drawn on one metaphor.
 - No framework. One script of about 25 lines, which only adds motion, and one
   stylesheet.

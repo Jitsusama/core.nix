@@ -932,7 +932,7 @@ def test_the_press_that_shows_the_page_only_shows_it(
     ready = readied(CAP_HELD, silent=True)
     opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
     acted = "() => document.getElementById('keys').open"
-    opened.first(lambda page: first_press_only_shows(page, "#help", acted))
+    opened.first(lambda page: first_press_only_shows(page, ".page-head button.help", acted))
     opened.close()
 
 

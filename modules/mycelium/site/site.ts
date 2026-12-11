@@ -28,7 +28,6 @@
 // new enough weaves them, and a map without them draws none.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
-import { watchForKeys } from "../../local-sites/kit/keys.ts";
 import type { Held } from "../../local-sites/kit/records.ts";
 import { clockTime, said, tell } from "../../local-sites/kit/status.ts";
 import { expiryOf, type Heard, nowOf } from "./model.ts";
@@ -403,9 +402,6 @@ document.addEventListener("mycelium:modelled", () => {
   undrawn = undefined;
   sayHow();
 });
-// The map answers its keys in the drawing (view.js), so the kit is told of
-// the first one here: a touch screen shows the head's key line once typed on.
-watchForKeys();
 // Opened to be checked, the page says whether it reaches every cell.
 if (asked(location.search)) {
   sayReach(document.documentElement, document);

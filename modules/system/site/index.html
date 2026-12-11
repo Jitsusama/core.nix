@@ -131,26 +131,13 @@
 </div>
 
 <header class="page-head">
+  <button type="button" class="help" aria-label="? Keys and look" aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
   <p class="eyebrow">your machines<span class="sep">·</span>and what each carries</p>
   <h1>Your Machines, <em>Now</em></h1>
   <!-- Not a live region: its counts are written again with each reading; the standing line
        speaks for the feeds, its read time beside its status, as that moves each minute. -->
   <p class="lede" id="headline">Reading your <em>machines.</em></p>
   <p class="standing" id="standing" data-state="connecting"><span class="glyph" aria-hidden="true"></span><span id="standing-words" role="status">Reaching the system daemon.</span><span id="read-at"></span></p>
-  <div class="quiet">
-  <p class="keys"><kbd>a</kbd> goes to what is worth a look, <kbd>j</kbd> and <kbd>k</kbd> step through it and each machine, <kbd>1</kbd> to <kbd>8</kbd> go to a machine, and <kbd>?</kbd> lists every key <button type="button" class="help" id="help" aria-haspopup="dialog" aria-controls="keys">Keys</button></p>
-    <div class="switch" role="radiogroup" aria-label="Theme">
-      <label title="Light"><input type="radio" name="theme" value="light"><span class="sr">Light</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-      </label>
-      <label title="Match System"><input type="radio" name="theme" value="system" checked><span class="sr">Match System</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>
-      </label>
-      <label title="Dark"><input type="radio" name="theme" value="dark"><span class="sr">Dark</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
-      </label>
-    </div>
-  </div>
 </header>
 
 <main id="main" class="stage" tabindex="-1">
@@ -187,6 +174,20 @@
     <div><dt><kbd>y</kbd></dt><dd>Copy the first command of the machine or part you're in</dd></div>
     <div><dt><kbd>?</kbd> <kbd>F1</kbd></dt><dd>This list, and again to close it; <kbd>Esc</kbd> closes it too</dd></div>
   </dl>
+  <div class="look">
+  <h3>Look</h3>
+    <div class="switch" role="radiogroup" aria-label="Theme">
+      <label title="Light"><input type="radio" name="theme" value="light"><span class="sr">Light</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </label>
+      <label title="Match System"><input type="radio" name="theme" value="system" checked><span class="sr">Match System</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>
+      </label>
+      <label title="Dark"><input type="radio" name="theme" value="dark"><span class="sr">Dark</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+      </label>
+    </div>
+  </div>
   <form method="dialog"><button type="submit" class="close">Close</button></form>
 </dialog>
 

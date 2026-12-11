@@ -158,9 +158,9 @@ body {
   letter-spacing: 0.1em;
 }
 
-/* The head's keys and switch act only through the page's script, so a page
-   without one doesn't offer them. */
-html:not(.js) :is(.keys, .switch) {
+/* The switch acts only through the page's script, so the list of keys of
+   a page without one doesn't offer it. */
+html:not(.js) .keypanel .look {
   display: none;
 }
 
@@ -366,6 +366,16 @@ main {
 
 .keypanel dd {
   margin: 0;
+}
+
+.keypanel .close {
+  margin-block-start: var(--groups);
+  min-block-size: var(--target);
+  padding: var(--mark) var(--items);
+  background: none;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  color: var(--strong);
 }
 
 /* A phone: the kind drops under the name, and the date keeps its place. */

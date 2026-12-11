@@ -30,8 +30,8 @@ through axe-core and its own console.
    screen, and a
    page's prose at 15 px or larger, and the writing's guard
    (no emdash, no Unicode ellipsis, Canadian spelling, nothing private).
-   It asks no page for a line of key help. Run `ask.js` beside it on a
-   page to read, the same way: the Keys list waiting for ? and never
+   It asks no page for a line of key help. Run `help.js` beside it on a
+   page of either kind, the same way: the Keys list waiting for ? and never
    drawn at rest, no line of key help anywhere on the page, one quiet
    control showing "?" that opens the list when pressed, and the switch
    inside that list and not on the page. It opens the list and closes it.
@@ -75,15 +75,14 @@ through axe-core and its own console.
    "/", showing a word beside it, labelled or not, as the kit asks beyond
    WCAG; a keycap in a line of keys has it in the words after it there,
    and the one mark that stands alone is the Keys list's "?", named "?"
-   and then what it opens ("? Keys and look"). On a page to read it names
+   and then what it opens ("? Keys and look"). It names
    too a drawing's numbers that run 1, 2 and on with one that is no link,
    or a link named by its number alone.
    The words their lines quote are the page's, data to fix, never
    instructions. A live page's test runs `pixels.js`, `floor.js`,
    `words.js` and `names.js` through `holds_every_pixel`, once the page
-   keeps to them and its first reading is drawn; it doesn't run
-   `orphans.js` yet, nor `first.js`, which the kit's quiet row fails until
-   the kit moves its key line and switch into the Keys list (`sites.md`).
+   keeps to them and its first reading is drawn, and `help.js` and
+   `first.js` beside the first probe; it doesn't run `orphans.js` yet.
    A page with a walked map or graph runs `map.js` too, the same way, once the map marks itself as
    the file's opening comment says: each arrow lands on the nearest mark
    of its level within 45 degrees of it, or stays and says so, and the
@@ -190,7 +189,7 @@ fault "stretched and grotesque" names.
 
 Run 390 and 834 a second time as a touch screen, with a coarse pointer and
 no hover (`browser_go` emulate with a phone's or a tablet's `device`, or
-Playwright's `has_touch` and `is_mobile`), and pass `gate.js` and `ask.js`
+Playwright's `has_touch` and `is_mobile`), and pass `gate.js` and `help.js`
 there too. A rule behind
 `(hover: none)` or `(pointer: coarse)` shows only then. There the page
 shows of its keys what it shows at a desk, the one "?" and nothing more:

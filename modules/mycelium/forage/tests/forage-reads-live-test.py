@@ -236,16 +236,25 @@ def test_the_keys_step_the_cursor(forage_page: Page) -> None:
     selected(forage_page, "KESTRL", "g didn't go to the first row")
 
 
-def test_a_tap_on_a_key_the_head_shows_does_what_typing_it_does(forage_page: Page) -> None:
+def test_a_tap_on_a_key_the_list_of_keys_names_does_what_typing_it_does(forage_page: Page) -> None:
     says_it_stands(forage_page, "live")
     every_cell_drawn(forage_page)
-    shown = forage_page.locator(".page-head .keys kbd")
-    tapped = shown.filter(has_text="j")
-    expect(tapped, "j in the head wasn't made a button").to_have_attribute("role", "button")
+    head = forage_page.locator(".page-head")
+    shown = head.locator("kbd, .switch")
+    expect(shown, "the head still shows a key or the switch").to_have_count(0)
+    control, keys = head.locator("button.help"), forage_page.locator("#keys")
+    named = keys.locator("dt kbd")
+    control.click()
+    expect(keys, "the head's \"?\" didn't show the keys").to_be_visible()
+    expect(keys.locator(".switch"), "the list of keys doesn't hold the switch").to_be_visible()
+    tapped = named.filter(has_text="j")
+    expect(tapped, "j in the list wasn't made a button").to_have_attribute("role", "button")
     tapped.click()
+    expect(keys, "a tap on j left the list of keys open over the step").to_be_hidden()
     selected(forage_page, "SKIFFS", "a tap on j didn't step down")
     expect(forage_page.locator("#cells"), "the list didn't hold the keys after j").to_be_focused()
-    shown.filter(has_text="k").click()
+    control.click()
+    named.filter(has_text="k").click()
     selected(forage_page, "KESTRL", "a tap on k didn't step up")
     # Typed now, so a tap that left the keys on the kbd would leave the cursor.
     forage_page.keyboard.press("j")

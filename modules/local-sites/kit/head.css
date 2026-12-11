@@ -1,15 +1,18 @@
 /* The head every live page opens with, the same parts in the same order, so
    the seven pages read as one family (language.md, Space and Layout and
-   Words): an eyebrow saying what this is and whose, the title, a lede saying
-   what stands now, the standing line, then the quiet row of the key line
-   with the switch centred under it. Before this each page drew its own, five
-   eyebrows and five ledes in five faces. A page to read stacks them on one
+   Words): one quiet "?" in the page's corner, which opens its list of keys
+   and the switch that list holds, then an eyebrow saying what this is and
+   whose, the title, a lede saying what stands now and the standing line.
+   It drew a line of keycaps with the switch under it until Joel found they
+   "take way too much space and feel out of place" (2026-12-11, rulings.md).
+   Before the kit's head each page drew its own, five eyebrows and five
+   ledes in five faces. A page to read stacks them on one
    centre axis; an interface starts them on its gutter's edge. A site may
    still turn a part to its own world (forage's cap for a glyph, murmurs'
    bird) after this sheet, but never reorders them or draws one apart.
 
    Every part is read only inside .page-head: the pages already use
-   .standing, .glyph, .lede and .keys for their own heads, so linking this
+   .standing, .glyph and .lede for their own heads, so linking this
    sheet changes nothing on a page until it moves its markup into one. */
 
 .page-head {
@@ -124,44 +127,66 @@
   background: transparent;
 }
 
-/* The quiet row: one line saying how to move, small and muted, the keys as
-   keycaps, then the switch under it. */
-.page-head .quiet {
-  display: flex;
-  flex-direction: column;
-  align-items: inherit;
-  gap: var(--mark);
+/* The one thing the head shows of the page's keys: a "?" a target's size,
+   muted and with no box round it, where it takes no room from the title
+   and scrolls away with it. It stands in the page's top corner and not
+   the head's, so nothing between it and the page may be positioned: four
+   of the seven heads sit under a mark or a drawing, or in a column
+   narrower than the page, and a "?" in such a head's corner floated in
+   the middle of the page. Its mark is set on the strip's own line (the
+   strip's padding, then its line height), so it reads as that line's end.
+   It opens the list of keys by the browser's own command, so it works
+   where no script runs, and it is a finger's way to the switch. */
+.page-head > .help {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: calc(var(--inset) / 3);
+  display: grid;
+  place-items: start center;
+  inline-size: var(--target);
+  block-size: var(--target);
+  padding: var(--tie) 0 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  font: var(--label-weight) var(--step-small) / 1.5 var(--label-face);
+  cursor: pointer;
 }
 
-.page-head .keys {
+.page-head > .help:hover {
+  color: var(--strong);
+}
+
+/* The switch between the looks, the list of keys' last row: its name, then
+   its three marks, under a rule as each key's row is. Every page's list
+   draws it the same, so it's here and not in each page's sheet. */
+.keypanel .look {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--items);
+  margin-block-start: var(--items);
+  padding-block-start: var(--items);
+  border-block-start: 1px solid var(--rule);
+}
+
+.keypanel .look h3 {
   margin: 0;
   color: var(--muted);
-  font-size: var(--step-small);
-  line-height: 1.5;
+  font: inherit;
 }
 
-.page-head .keys kbd {
-  padding: 0 0.3em;
-  border: var(--border) solid var(--rule);
-  border-radius: var(--radius);
+/* A key in the list of keys that acts when pressed (steps.ts's pressable
+   marks it) is a whole target for a finger, since the list is where a phone
+   taps a key now that no keycap stands in the head. */
+.keypanel kbd[role="button"] {
+  cursor: pointer;
 }
 
-/* A phone has no keys to press, so the line's words wait there for the first
-   key pressed outside a field (keys.ts marks it), and then stay for the
-   visit: a tablet with a keyboard sees them the moment it types. Keycaps
-   that act when tapped are the touch way in, so a line holding one always
-   shows, each a whole target for a finger. They're marked data-tap, in the
-   page's markup so the line is there at first paint, and by steps.ts's
-   pressable; a ? that only opens the list of keys is never marked, so a
-   help-only line waits too, though once it shows its ? is a whole target
-   like any keycap that acts when tapped. A browser without :has drops the hiding rule
-   whole, and the line shows, as it did before this sheet. */
 @media (hover: none) and (pointer: coarse) {
-  :root:not([data-keyed]) .page-head .keys:not(:has(kbd[data-tap])) {
-    display: none;
-  }
-
-  .page-head .keys kbd:is([data-tap], [role="button"]) {
+  .keypanel kbd:is([data-tap], [role="button"]) {
     display: inline-grid;
     place-items: center;
     min-inline-size: var(--target);

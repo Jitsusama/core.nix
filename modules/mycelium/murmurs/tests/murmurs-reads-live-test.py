@@ -349,25 +349,32 @@ def test_the_keys_step_the_cursor_and_show_themselves(
     expect(page.locator("#keys"), "Escape didn't hide the keys").to_be_hidden()
 
 
-def test_a_tap_on_a_key_the_head_shows_does_what_typing_it_does(
+def test_a_tap_on_a_key_the_list_of_keys_names_does_what_typing_it_does(
     murmurs_opened: Opened, said_at: tuple[int, ...]
 ) -> None:
     page = murmurs_opened.page
     the_page_counts(page, COUNTED, "the page miscounted the murmurs")
     _, osprey, tern = said_at
-    shown = page.locator(".page-head .keys kbd")
+    head = page.locator(".page-head")
+    shown = head.locator("kbd, .switch")
+    expect(shown, "the head still shows a key or the switch").to_have_count(0)
+    control, keys = head.locator("button.help"), page.locator("#keys")
+    named = keys.locator("dt kbd")
     holding = page.locator("#murmurs")
-    shown.filter(has_text="j").click()
+    control.click()
+    expect(keys, "the head's \"?\" didn't show the keys").to_be_visible()
+    expect(keys.locator(".switch"), "the list of keys doesn't hold the switch").to_be_visible()
+    named.filter(has_text="j").click()
+    expect(keys, "a tap on j left the list of keys open over the step").to_be_hidden()
     the_cursor_is_on(page, f"murmur:OSPREY:{osprey}", "a tap on j didn't step")
     expect(holding, "the list didn't hold the keys after a tap on j").to_be_focused()
-    shown.filter(has_text="k").click()
+    control.click()
+    named.filter(has_text="k").click()
     the_cursor_is_on(page, f"murmur:TERNAA:{tern}", "a tap on k didn't step back")
     expect(holding, "the list didn't hold the keys after a tap on k").to_be_focused()
     # Typed now, so a tap that left the keys on the kbd would leave the cursor.
     page.keyboard.press("j")
     the_cursor_is_on(page, f"murmur:OSPREY:{osprey}", "a key typed after a tap didn't step")
-    shown.filter(has_text="?").click()
-    expect(page.locator("#keys"), "a tap on ? didn't show the keys").to_be_visible()
 
 
 def test_a_tab_that_crashes_before_its_first_reading_is_opened_once_more(

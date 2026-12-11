@@ -117,7 +117,9 @@ function goesOf(forage: Forage): string {
   const talk = cellLink(forage.cell, forage.machine);
   const also =
     talk === null ? "" : `, or <a href="${escaped(talk)}">talk to it in the Launcher</a>`;
-  return `<p class="act">Press <kbd>Return</kbd> to open ${cell} on the map${also}.</p>`;
+  // A link, where it once named Return for the head's tapped keycap: a
+  // finger opens the map in one tap, and Return does the same unannounced.
+  return `<p class="act"><a href="${escaped(onMap(forage))}">Open ${cell} on the map</a>${also}.</p>`;
 }
 
 /** The purpose as the page says it, or that none is written. */
