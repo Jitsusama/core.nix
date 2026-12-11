@@ -9,11 +9,15 @@
 //!
 //! They're read so the list says what a look asks of him and why,
 //! and he need not go to its cell, or remember, to find out what
-//! it was about. Nothing here answers one: a pick or words of his
-//! are still given in its cell.
+//! it was about. Nothing here answers one: a pick of his is sent
+//! by what it's named by here (answer.rs), and words of his are
+//! still given in its cell.
 
 use serde_json::Value;
 use terminal_kit::layout::one_line;
+
+use super::Look;
+use super::answer::{self, Named};
 
 /// The most answers a look offers, as the harness holds them and his
 /// launcher lists them: a look that says more is read no further.
@@ -45,6 +49,49 @@ pub struct Choice {
     pub follows: Option<String>,
 }
 
+/// What the first row of a look's own list reads: what Return did
+/// with the look before it listed its answers.
+const OPEN_IT: &str = "Open it";
+
+/// One row of a look's own list, a level in from the looks: what
+/// Return does with the look there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Offer {
+    /// The look as it was when he went in to it, which is the one
+    /// he read and the one a pick of his is of.
+    pub look: Look,
+    /// Which of its choices the row is; none on the row that opens
+    /// it.
+    pub pick: Option<usize>,
+}
+
+impl Offer {
+    /// What the row reads: the choice's label, or that it opens the
+    /// look.
+    pub fn says(&self) -> &str {
+        let choice = self.pick.and_then(|nth| self.look.offers.choices.get(nth));
+        choice.map_or(OPEN_IT, |choice| &choice.label)
+    }
+}
+
+/// The rows of a look's own list that answer what's typed, whatever
+/// the case: the row that opens it first, so a Return pressed twice
+/// on its row in the list of looks answers nothing, and under it
+/// each choice in the look's own order.
+pub fn listed(look: &Look, typed: &str) -> Vec<Offer> {
+    let picks = (0..look.offers.choices.len()).map(Some);
+    let rows = std::iter::once(None).chain(picks).map(|pick| Offer {
+        look: look.clone(),
+        pick,
+    });
+    let answers = |row: &Offer| {
+        let says = row.says().to_lowercase();
+        let mut typed = typed.split_whitespace();
+        typed.all(|word| says.contains(&word.to_lowercase()))
+    };
+    rows.filter(answers).collect()
+}
+
 /// What a look offers and what its session says of it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Offers {
@@ -59,6 +106,9 @@ pub struct Offers {
     /// What its session says happened and why it matters to him, a
     /// line each, as far as it says them.
     pub told: Vec<String>,
+    /// What an answer of his names it by to its session, and at
+    /// which raising; none where nothing here names it.
+    pub names: Option<Named>,
 }
 
 fn line(said: &Value) -> String {
@@ -113,6 +163,7 @@ pub(super) fn wanted(wants: &Value) -> Offers {
             .filter(|said| !said.is_empty())
             .take(TOLD_MOST)
             .collect(),
+        names: answer::wanted(wants),
     }
 }
 
@@ -125,6 +176,7 @@ pub(super) fn stood(given: &Value) -> Offers {
         words: given["words"] == Value::Bool(true),
         act: worded(&given["act"]),
         told: told.into_iter().filter(|said| !said.is_empty()).collect(),
+        names: answer::standing(given),
     }
 }
 

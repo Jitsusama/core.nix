@@ -56,6 +56,20 @@ pub(super) fn cleared_waits(hours: Hours) -> String {
     )
 }
 
+/// As a clear someone asked for is made on disks that owe no measure
+/// by a guard that keeps its measures to no hours, and the least
+/// spacing between measures has it wait until `at`, in wall seconds:
+/// the clear's pass ended in the log, and nothing said why no measure
+/// began for hours after it.
+pub(super) fn cleared_spaced(at: f64) -> String {
+    format!(
+        "what a clear asked for changed is measured from {}, once the least spacing between \
+         measures allows: no disk has been short of room since the last whole measure, and \
+         it keeps to no hours, so none begins at once for the clear alone",
+        crate::clock::stamp(at)
+    )
+}
+
 /// As a writers' hold has a measure stand down, with when it
 /// `goes_on`.
 pub(super) fn stood_down(goes_on: &str) -> String {

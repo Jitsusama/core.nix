@@ -26,6 +26,7 @@
   all the same, begun beside by nobody and joined by no window, of the walk's or of Go To's,
   which says it can't open it; a hold a window joined moments ago gets no second; those
   with no kept place are walked as listed; and his press joins one the node holds here in no
-  window and tells it to carry on through its inbox, where one a boot's own walk brings is
-  joined in a window classed as spawned and told nothing
+  window and tells it to carry on through its inbox, in words that name no restart and no
+  reopening, as the first prompt of one it begins names none, where one a boot's own walk
+  brings is joined in a window classed as spawned and told nothing
 ''

@@ -180,14 +180,35 @@ pub(crate) fn held() -> (Starter, std::sync::mpsc::Sender<()>) {
     (starts, release)
 }
 
-/// Steps `guard` once at `wall` with the asks' folder at `mode`, and
-/// holds that the step failed: unreadable, where it takes its asks,
-/// after its disks are read; unwritable, where it lets an ask's file
-/// go. Either is before the step's end, where it saves, as a guard
-/// stopped mid-step is, which no case can stage. Root reads and
-/// removes from a folder whatever its mode.
+/// Steps `guard` once at `wall` with the asks' folder unreadable, and
+/// holds that the step failed, where it takes its asks, after its
+/// disks are read: before the step's end, where it saves, as a guard
+/// stopped mid-step is, which no case can stage.
 #[track_caller]
-pub(crate) fn failing_at(home: &Home, guard: &mut Guard, wall: f64, mode: u32) {
+pub(crate) fn failing_at(home: &Home, guard: &mut Guard, wall: f64) {
+    let stepped = step_with_asks_at(home, guard, wall, 0o000);
+    assert!(
+        stepped.is_err(),
+        "a step whose asks can't be taken ended well"
+    );
+}
+
+/// Steps `guard` once at `wall` with the asks' folder unwritable, so
+/// no ask's file can be let go, and holds that the step ended well
+/// all the same.
+#[track_caller]
+pub(crate) fn staying_at(home: &Home, guard: &mut Guard, wall: f64) {
+    let stepped = step_with_asks_at(home, guard, wall, 0o555);
+    assert!(
+        stepped.is_ok(),
+        "a step that couldn't let go of an ask's file failed: {stepped:?}"
+    );
+}
+
+/// Steps `guard` once at `wall` with the asks' folder at `mode`. Root
+/// reads and removes from a folder whatever its mode.
+#[track_caller]
+fn step_with_asks_at(home: &Home, guard: &mut Guard, wall: f64, mode: u32) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     // SAFETY: geteuid only reads the process's own credentials.
     let as_root = unsafe { libc::geteuid() } == 0;
@@ -201,10 +222,7 @@ pub(crate) fn failing_at(home: &Home, guard: &mut Guard, wall: f64, mode: u32) {
     fs::set_permissions(&asks, fs::Permissions::from_mode(mode)).unwrap();
     let stepped = step_at(guard, wall);
     fs::set_permissions(&asks, fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(
-        stepped.is_err(),
-        "a step whose asks can't be taken ended well"
-    );
+    stepped
 }
 
 /// A starter whose thread drops the job unrun, as one that failed
@@ -699,31 +717,27 @@ fn a_measure_owed_since_before_the_last_whole_one_is_let_go_at_a_guards_first_st
     );
 }
 
-// A clear's ask is kept in the memory as its file is let go, not at
-// the step's end: a step that ended there, as at a stop, left neither
-// to say a clear was asked for. Here the step fails as it lets go of
-// the file, after the clear and before its own end: that holds the
-// clear as kept by then, and can't tell a save made just before the
-// file goes from one made just after, which `holders_owed_kept.rs`
-// holds by a guard stopped once the file is gone. The file staying,
-// what is kept asks for no measure by day: the file is the ask, taken
-// again at each step and by each guard started.
+// A clear's ask is kept in the memory before its file is let go, not
+// at the step's end, which `holders_owed_kept.rs` holds by reading the
+// memory as the file goes. Here the file can't be let go: the clear
+// is kept all the same, asking for its measure as any does, and the
+// step goes on.
 #[test]
-fn a_clears_ask_is_kept_though_its_step_fails_as_its_file_is_let_go() {
+fn a_clears_ask_is_kept_though_its_file_cant_be_let_go() {
     let home = Home::new();
     let [_, day] = halves();
     let mut guard = keeping(&home, day);
     clear_asked(&home, NIGHT);
-    failing_at(&home, &mut guard, NIGHT, 0o555);
+    staying_at(&home, &mut guard, NIGHT);
     let owed = &home.memory()["holders_owed"];
     assert_eq!(
         (
             owed["cleared"].as_array().map(Vec::len),
             owed["asked"].as_bool()
         ),
-        (Some(1), None),
-        "a step that failed as its clear's ask was let go kept no word of the clear, or \
-         kept an ask whose file stayed as asking for a measure"
+        (Some(1), Some(true)),
+        "a step that couldn't let go of its clear's ask kept no word of the clear, or \
+         none that it asks for a measure"
     );
 }
 
