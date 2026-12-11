@@ -661,6 +661,32 @@ mod tests {
         served(&sessions)
     }
 
+    /// A secret's ask as the node reads one to release it.
+    const PAYLOAD: &str = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
+
+    /// Holds that each whole ask of `held` is served to no reader: its
+    /// record serves no whole question and says one was held back, and
+    /// nothing of a secret's item or its command is in any record.
+    fn never_served(held: &[(&str, &str, String)]) {
+        let wants = asked_whole(held);
+        let wanted: Vec<(&str, &str)> = held.iter().map(|(address, _, _)| (*address, "")).collect();
+        assert_eq!(
+            wholes(&wants),
+            wanted,
+            "a payload is served as a want's whole question"
+        );
+        assert_eq!(
+            held_back(&wants),
+            vec![true; held.len()],
+            "a payload held back isn't said so on its record"
+        );
+        let said = Value::Array(wants).to_string();
+        assert!(
+            !said.contains("op://") && !said.contains("argv"),
+            "a secret's item or its command is somewhere in the want records: {said}"
+        );
+    }
+
     /// Whether each want record says an ask was held back.
     fn held_back(wants: &[Value]) -> Vec<bool> {
         wants.iter().map(|one| one["withheld"] == true).collect()
@@ -958,7 +984,7 @@ mod tests {
     /// the reader goes, or written as a string, more after that too.
     #[test]
     fn a_whole_ask_that_is_a_payload_is_never_served() {
-        let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
+        let payload = PAYLOAD;
         let marked = format!("\u{feff}\u{2800}{payload}\u{200b}\n");
         let deep = format!("{}{payload}{}", "[".repeat(200), "]".repeat(200));
         let held = [
@@ -975,23 +1001,7 @@ mod tests {
             ("DECK", "question", deep),
             ("BILGE", "question", format!("{};", Value::from(payload))),
         ];
-        let wants = asked_whole(&held);
-        let wanted: Vec<(&str, &str)> = held.iter().map(|(address, _, _)| (*address, "")).collect();
-        assert_eq!(
-            wholes(&wants),
-            wanted,
-            "a payload is served as a want's whole question"
-        );
-        assert_eq!(
-            held_back(&wants),
-            vec![true; held.len()],
-            "a payload held back isn't said so on its record"
-        );
-        let said = Value::Array(wants).to_string();
-        assert!(
-            !said.contains("op://") && !said.contains("argv"),
-            "a secret's item or its command is somewhere in the want records: {said}"
-        );
+        never_served(&held);
     }
 
     /// Nor is a payload served where two of those meet or it is spaced
@@ -1006,7 +1016,7 @@ mod tests {
     /// what refusing a payload with more after it costs.
     #[test]
     fn a_payload_is_refused_where_its_disguises_meet_and_however_it_is_spaced() {
-        let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
+        let payload = PAYLOAD;
         let cut = &payload[..payload.len() - 9];
         let written = Value::from(payload).to_string();
         let indented = "{\n  \"kind\": \"secret-ask\",\n  \"item\": \"op://v/i/f\",\n  \"argv\": [";
@@ -1031,23 +1041,7 @@ mod tests {
                 "{\"retries\": 3} or {\"retries\": 5}?".to_owned(),
             ),
         ];
-        let wants = asked_whole(&held);
-        let wanted: Vec<(&str, &str)> = held.iter().map(|(address, _, _)| (*address, "")).collect();
-        assert_eq!(
-            wholes(&wants),
-            wanted,
-            "a payload is served as a want's whole question"
-        );
-        assert_eq!(
-            held_back(&wants),
-            vec![true; held.len()],
-            "a payload held back isn't said so on its record"
-        );
-        let said = Value::Array(wants).to_string();
-        assert!(
-            !said.contains("op://") && !said.contains("argv"),
-            "a secret's item or its command is somewhere in the want records: {said}"
-        );
+        never_served(&held);
     }
 
     /// Words that only look like a payload are a session's own, served
@@ -1060,8 +1054,7 @@ mod tests {
     /// wall against.
     #[test]
     fn words_that_name_an_object_in_passing_are_served_whole() {
-        let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
-        let behind = format!("Secret for gh: {payload}");
+        let behind = format!("Secret for gh: {PAYLOAD}");
         let words = [
             ("REEF", "\"Left, or right after the gate?\""),
             ("KEEL", "[\"left\", \"right\"]"),
