@@ -64,8 +64,8 @@ def says_what_it_hides(drawer: Json, lines: list[float]) -> bool:
     if hidden == 0:
         return bool(drawer["moreSays"] == "")
     return bool(
-        drawer["moreSays"] == f"{hidden} more \u00b7 Ctrl+W l"
-        and drawer.get("moreKeys") == ["Ctrl", "+", "W", "l"]
+        drawer["moreSays"] == f"{hidden} more \u00b7 Ctrl+W \u2192"
+        and drawer.get("moreKeys") == ["Ctrl", "+", "W", "\u2192"]
     )
 
 
