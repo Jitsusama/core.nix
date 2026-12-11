@@ -3450,8 +3450,8 @@ The lines are:
     line, the same whether it is held there or not. Until the
     answering machine's own node has said what it declares, it
     refuses a machine beside it as one to `ask again`, as it does
-    one a ways line's place alone reached for as long as a way it
-    keeps may yet bear that line's name out. So a room
+    one a ways line's place alone reached, in the one refusal said
+    above to end so. So a room
     reads a quest it was given, and one under a quest it was
     given, from a room beside it that holds it while the machine
     that made them both can't be reached. Any other end is
