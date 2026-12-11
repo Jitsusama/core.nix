@@ -430,6 +430,12 @@ areas sharing one would hide one from a reader:
   giving as why that its time was up as the node found it; one
   that was a room is taken out of the rooms by the same start,
   which the log says too.
+- `past_time.rs`: a make under a name the node links whose time
+  was up as the node started. The start lets it go and says as why
+  that its time was up as the node found it, never that its node
+  was down, whether or not it still asks the make's provider. The
+  book keeps one release with that why; where the book can't be
+  written, the log says so after.
 - `treeless.rs`: a start that names a zone on a machine whose cut of a
   tree fails. An agent's at home for want of its folder runs nothing
   and says why last, its maker's relay begins where it would have, and
