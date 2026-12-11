@@ -164,12 +164,23 @@ impl<Out: Write> Window<Out> {
     /// closes the window and what goes to the cell before this one
     /// go back to the cell instead: `:q` closes what he's in, as it
     /// closes the finder, and the cell is what he was in before.
+    ///
+    /// What is sent goes to the cell under the record: its Escape
+    /// cancels what pi is doing though the record is what he reads,
+    /// and the record's program takes nothing typed, so its terminal
+    /// would only write the bytes back over the page. They are spelt
+    /// as the record's screen asks, which is as a terminal asked for
+    /// nothing is sent them.
     pub(super) fn recording(&mut self, does: Vec<Does>) -> Vec<Does> {
         let mut rest = Vec::with_capacity(does.len());
         for does in does {
             match does {
                 Does::Record => self.records(),
                 Does::Leave | Does::Back if self.recorded.shown.is_some() => self.unrecords(),
+                Does::Send(bytes) => match &self.recorded.shown {
+                    Some(shown) => shown.under.write(bytes),
+                    None => rest.push(Does::Send(bytes)),
+                },
                 other => rest.push(other),
             }
         }
@@ -316,6 +327,17 @@ impl<Out: Write> Window<Out> {
             self.unrecords();
             self.joined.newest();
         }
+    }
+
+    /// Whether what he looks at is a record and not the cell under
+    /// it: one is shown over the cell the window is on, and the keys
+    /// are the window's. The shell is then told no cell is looked
+    /// at, so a cell that comes to want him under its record rings
+    /// as one he can't see does. Keys given back show the cell as
+    /// the same key is heard, so it's said looked at from that key.
+    pub(super) fn reads_a_record(&self) -> bool {
+        let shown = self.recorded.shown.as_ref();
+        shown.is_some_and(|shown| shown.cell == self.join) && self.modes.mode != Mode::Cell
     }
 
     /// What the line says of the record shown, while it says nothing

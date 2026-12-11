@@ -11,6 +11,7 @@ const GIB: u64 = 1 << 30;
 
 /// Waits for the guard whose state folder is `state` to have kept a
 /// least, and gives what it kept.
+#[track_caller]
 fn kept_by(state: &Path) -> Least {
     // The thread's first beat is its own, made when it gets a turn.
     crate::waiting::until("the guard's own thread to keep a least", || {

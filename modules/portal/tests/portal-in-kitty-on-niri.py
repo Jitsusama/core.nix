@@ -134,6 +134,9 @@ second kitty runs the portal as the first did, with no cell named. It fails
 unless the window is titled by the cell he chose in the first, the portal's
 line saying Normal and no finder over it, which takes the portal keeping
 where he was;
+unless `:` and Up, before any line is run in it, give the line the first
+window ran last, which takes the portal keeping the lines he ran in a file
+the realm's next window opens with;
 unless `:Sprout`, some work and Return have the line say the machine that
 work started on, and then, no key pressed, the window titled by the cell of
 that work, which takes the portal running the node's command with the work
@@ -255,6 +258,9 @@ UNLISTS = "jdd"
 UNLISTED = "buffer 2 deleted"
 KEPT = "1 #h"
 COME_TO = "2 %a"
+# The line the first window ran last, which closed it, as the command line
+# of the next says it once Up has gone back to it.
+RAN_LAST = ":q"
 # A row of the list over the command line once `:bu` is typed, which is a
 # command that name could be and what it does, and a row of it once `:b `
 # is, which is the second buffer by its address and its name.
@@ -1447,6 +1453,16 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     shot(pictures, "30-bare-again")
     press("-k", "Escape")
     desk.held(lambda: desk.opens(NORMAL), "Escape hadn't taken the keys from the cell")
+    # Nothing is run in this window yet, so what Up gives is another's.
+    press(":")
+    press("-k", "Up")
+    desk.held(
+        lambda: under(desk.listening) == RAN_LAST,
+        "Up on the command line hadn't given the line the window before ran last",
+    )
+    shot(pictures, "30-the-line-ran-last")
+    press("-k", "Escape")
+    desk.held(lambda: desk.opens(NORMAL), "Escape hadn't put the command line away")
     press(":ls")
     press("-k", "Return")
     desk.held(
