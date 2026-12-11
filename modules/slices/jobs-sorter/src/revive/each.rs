@@ -400,16 +400,17 @@ impl Groups {
             // Read anew before each write, so what a group out of the
             // asking would have given is no part of what the next may.
             let most = wanted.min(figure);
-            let ask = match self.headroom(said) {
-                Some((least, whose)) if least < most => {
-                    stopped = Some(format!(
+            let (ask, held) = match self.headroom(said) {
+                Some((least, whose)) if least < most => (
+                    least,
+                    Some(format!(
                         "and the asking was held to what {whose} holds above its own floors"
-                    ));
-                    least
-                }
-                _ => most,
+                    )),
+                ),
+                _ => (most, None),
             };
             if mib(ask) == 0 {
+                stopped = held;
                 break;
             }
             let gave = match self.of((&name, &path), ask, now, &mut through, said) {
@@ -428,6 +429,11 @@ impl Groups {
                     continue;
                 }
             };
+            // Said only of an ask the kernel took: one it took none
+            // of was held to nothing.
+            if held.is_some() {
+                stopped = held;
+            }
             asked.push(Of {
                 name,
                 bytes: ask,

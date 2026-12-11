@@ -178,6 +178,46 @@ fn a_group_out_of_the_asking_takes_nothing_off_what_the_next_may_be_asked() {
 }
 
 #[test]
+fn a_hold_on_an_ask_the_kernel_took_none_of_is_not_said_of_the_asks_after_it() {
+    let own = service("held-refused");
+    // The user's service holds 300 MiB above its own floor.
+    floors(&own.0, WHOLE, "0", &(WHOLE - 300 * MIB).to_string());
+    loose(&own.0.join("agents.slice"), 400 * MIB);
+    loose(&own.0.join("background.slice"), 250 * MIB);
+    let (mut reviver, heard) = asking(&own.0, &[], of_agents(|_| denied()));
+    assert!(
+        reviver.step(&laptop(23_044, 1), Instant::now()),
+        "asked at once"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            cache("agents.slice", 300 * MIB),
+            cache("background.slice", 250 * MIB),
+            plain(ASKED - 250 * MIB),
+        ],
+        "the group with the most is asked for what the user's service holds above its \
+         floor and refuses; the next is asked for all it has, which is under that"
+    );
+    let error = io::Error::from_raw_os_error(13);
+    assert_eq!(
+        reviver.said,
+        [
+            format!(
+                "agents.slice took no ask for 300 MiB of idle cache ({error}), so it is \
+                 asked for none until the sorter starts again."
+            )
+            .as_str(),
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, so background.slice \
+             gave back 250 MiB of idle cache above its floors and the jobs slice 320 MiB more \
+             off cache and programs alike to bring it back.",
+        ],
+        "the ask's line says nothing held the asking: the one ask that was held was taken \
+         by no group, and the one that was made was whole"
+    );
+}
+
+#[test]
 fn a_floor_taken_from_across_a_groups_ask_takes_that_group_alone_out_and_names_it() {
     let own = service("floor");
     loose(&own.0.join("agents.slice"), 300 * MIB);
