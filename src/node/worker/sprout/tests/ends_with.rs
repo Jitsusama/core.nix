@@ -356,7 +356,7 @@ fn an_end_asked_under_a_path_takes_nothing_away_beside_the_held_sessions() {
     );
     assert!(
         held.with_extension("families").join("0dd0dd00").is_file(),
-        "and what was kept of another hold's end went with it"
+        "what was kept of another hold's end is gone, which no end under a path takes"
     );
 }
 
@@ -403,14 +403,24 @@ fn what_is_taken_away_is_one_name_kept_and_never_a_path() {
     fs::create_dir(&beside).expect("a folder beside it");
     fs::write(beside.join("note"), "kept\n").expect("a file in it");
 
-    for path in ["../kept", beside.to_str().expect("a path in words")] {
+    for path in [
+        "../kept",
+        beside.to_str().expect("a path in words"),
+        "",
+        ".",
+        "..",
+    ] {
         assert!(
             !taken(&mut keeping(), &keeps, path.as_ref()),
-            "{path} was said taken away, and it is no name kept there"
+            "{path:?} was said taken away, and it is no name kept there"
         );
         assert!(
             beside.join("note").exists(),
-            "{path} led out of the folder of what is kept"
+            "{path:?} led out of the folder of what is kept"
+        );
+        assert!(
+            keeps.join("0dd0dd00").exists(),
+            "{path:?} took away the folder of what is kept, or what it holds"
         );
     }
     assert!(
