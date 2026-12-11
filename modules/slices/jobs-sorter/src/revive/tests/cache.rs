@@ -4,6 +4,7 @@
 //! ask is taken, with each line it says held word for word.
 
 use super::*;
+use crate::revive::asks::idle;
 use crate::tests::{OwnDir, own_dir};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};

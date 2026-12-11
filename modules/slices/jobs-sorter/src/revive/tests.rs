@@ -3,6 +3,7 @@
 
 use super::*;
 use std::io;
+use std::path::PathBuf;
 
 mod alone;
 mod cache;
