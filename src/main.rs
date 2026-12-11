@@ -17364,4 +17364,120 @@ mod tests {
         let left = says.join().expect("what answered ends");
         assert!(left, "and before what answered had said its last");
     }
+
+    /// A join by a hold's id where nothing is held as it, and what
+    /// this machine's node says of the session a boot ended in that
+    /// hold. Joel, 10 December 2026, of the windows his machine's
+    /// restart had ended: «i could not load the buffers with them at
+    /// all, i got an error».
+    mod returns {
+        use std::io::{BufRead as _, BufReader, Write as _};
+        use std::os::unix::net::UnixListener;
+        use std::path::{Path, PathBuf};
+
+        use serde_json::{Value, json};
+
+        use super::super::attach_named;
+
+        /// The hold the boot ended the session in.
+        const WAS: &str = "0e500e50";
+
+        /// What a join by that hold's id said before a node said
+        /// anything of a return, and says where it says nothing.
+        const UNHELD: &str = "nothing is held as 0e500e50; `mycelium holds` lists what is; a \
+                              word shaped as a hold's id names a hold alone, so no cell was \
+                              looked for";
+
+        /// A node at a socket in `dir` that answers its first asker's
+        /// line with its sessions: one, on skiff, titled `title`,
+        /// whose row says `returning` of its return where that is
+        /// anything.
+        fn node_saying(dir: &Path, title: &str, returning: Option<Value>) -> PathBuf {
+            let socket = dir.join("node.sock");
+            let listening = UnixListener::bind(&socket).expect("a socket to answer at");
+            let mut session = json!({
+                "id": "0193-5e55",
+                "address": "5E55AB",
+                "machine": "skiff",
+                "title": title,
+                "groups": [],
+                "state": "idle",
+                "at": "2026-12-10T23:20:00Z",
+            });
+            if let Some(returning) = returning {
+                session["returning"] = returning;
+            }
+            let answer = format!("{}\n", json!({"Ok": {"Sessions": [session]}}));
+            std::thread::spawn(move || {
+                let Ok((mut asker, _)) = listening.accept() else {
+                    return;
+                };
+                let mut line = String::new();
+                let _ = BufReader::new(&asker).read_line(&mut line);
+                let _ = asker.write_all(answer.as_bytes());
+            });
+            socket
+        }
+
+        /// This account.
+        fn this() -> u32 {
+            rustix::process::geteuid().as_raw()
+        }
+
+        /// What a join by the hold's id is refused with at `socket`,
+        /// which it holds to run as `account`, where nothing is held
+        /// as it in a folder of `dir`.
+        fn refused_at(dir: &Path, socket: &Path, account: u32) -> String {
+            let held = dir.join("held");
+            std::fs::create_dir_all(&held).expect("a folder of holds");
+            attach_named(socket, "harbour", &held, WAS, account)
+                .expect_err("nothing is held as it")
+                .to_string()
+        }
+
+        /// What a join by the hold's id is refused with, where the
+        /// node's one session, titled `title`, says `returning`.
+        fn refused(title: &str, returning: Option<Value>) -> String {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = node_saying(dir.path(), title, returning);
+            refused_at(dir.path(), &socket, this())
+        }
+
+        #[test]
+        fn a_join_of_a_hold_no_session_returns_from_says_only_that_nothing_is_held() {
+            assert_eq!(
+                refused("Harbour work", None),
+                UNHELD,
+                "a node whose session says no return"
+            );
+            let another = json!({"state": "asked", "was": "7bf12940", "hold": "c0ffee00"});
+            assert_eq!(
+                refused("Harbour work", Some(another)),
+                UNHELD,
+                "a session that returns from another hold"
+            );
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            assert_eq!(
+                refused_at(dir.path(), &dir.path().join("node.sock"), this()),
+                UNHELD,
+                "no node at the socket"
+            );
+        }
+
+        // A join asks nothing of what answers as another account
+        // (our council 000103 of 9 December 2026), so it says no
+        // return such a one would say. No test can answer as another
+        // account, so the join holds itself to be another.
+        #[test]
+        fn a_join_of_a_hold_says_no_return_that_another_accounts_node_says() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let returns = json!({"state": "asked", "was": WAS, "hold": "7bf12940"});
+            let socket = node_saying(dir.path(), "Harbour work", Some(returns));
+            assert_eq!(
+                refused_at(dir.path(), &socket, this().wrapping_add(1)),
+                UNHELD,
+                "what answers as another account is asked nothing"
+            );
+        }
+    }
 }
