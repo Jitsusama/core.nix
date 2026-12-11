@@ -18529,6 +18529,7 @@ mod tests {
     mod other_words_narrowed;
     mod other_words_paced;
     mod returns_said;
+    mod room_starter;
     mod stands;
     mod started_keys;
     mod starts_of;
