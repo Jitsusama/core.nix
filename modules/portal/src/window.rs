@@ -8381,17 +8381,20 @@ mod tests {
             "told of a focus it never had: {rows:?}"
         );
         // One that stops asking and asks again, as a harness begun
-        // again does, is told again though nothing changed.
-        let again = "printf '\\033[?1004h'; read -r go; printf '\\033[?1004l'; echo off; \
-                     read -r go; printf '\\033[?1004h'; echo on; read -r told; \
+        // again does, is told again though nothing changed. Each
+        // word it says is one no other row holds, the cell's name
+        // under it among them: read before the cell said it, the
+        // line below was ended before the cell was told.
+        let again = "printf '\\033[?1004h'; read -r go; printf '\\033[?1004l'; echo unasked; \
+                     read -r go; printf '\\033[?1004h'; echo anew; read -r told; \
                      echo heard ${#told}; sleep 30";
         let mut opened = window_on(opens_on(again, Came::Named), (60, 9));
         opened.until("^[[I");
         opened.window.joined.write(b"go\n".to_vec());
-        opened.until("off");
+        opened.until("unasked");
         hears(&mut opened, Event::FocusGained);
         opened.window.joined.write(b"go\n".to_vec());
-        opened.until("on");
+        opened.until("anew");
         hears(&mut opened, Event::FocusGained);
         // Three letters say the focus is its terminal's: its line
         // ended, it says how many it was told.

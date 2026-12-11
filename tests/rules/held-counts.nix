@@ -237,10 +237,14 @@
 # and duplicated lines lowered that day to the 10762 counted, below the
 # figure they were held at,
 # then raised by 41 on 11 December to the 47707 counted, for the copies
-# kept going with their session: only an account's own manager shows a
-# unit stopped after the clipboard's as the session's target stops, the
-# copies' directory gone once both have, and that unit left running
-# through a restart of the clipboard's, the copies where they were.
+# kept going with their session: only an account's own manager shows the
+# copies' directory gone once a session's target has stopped, and the
+# unit that removes it left running through a restart of the
+# clipboard's, the copies where they were. Which of the two stopped
+# first it isn't asked, a session's end stopping its target between
+# them,
+# then lowered that day to the 47676 counted, the ending of a session
+# and its coming back kept once for the two tests that end one.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -257,7 +261,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47707;
+    vm-test-lines = 47676;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

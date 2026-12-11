@@ -32,5 +32,17 @@
   under its id that carries the same words, how the copier ended saying whether the
   whole, the carried words or nothing opens and why, he being told a file isn't here yet
   only where none was found, and a drawer showing how its words begin, six lines and 480
-  letters at most
+  letters at most; and a look a session's presence says stands, with no want raised, as a
+  seat started again says it, is read as a look's file is, with its choices, its showing's
+  count and what happened, opened by him or not, a field it says that isn't read dropping
+  nothing, his choice steered by the look's own id and the value its session gave the
+  choice to the session that says it and no other, whatever quest or pi id its presence
+  claims, a page or a pull request on the web at an address naming no account opened here
+  and anything else leading to its session, one out of a look's shape, its id no plain
+  word, or of a session with no address read as none, turned and hidden letters left out
+  of its words, sixteen of a presence at most, one two sessions of a quest both say being
+  one row whichever is listed first and one that differs a row of its own, one the looks
+  folder holds being the folder's alone and one its session raised as its want that want's
+  row, and only one offering no choice and taking no words settled or cleared by word that
+  he saw it
 ''

@@ -133,6 +133,26 @@ pub struct Acting {
     pub ended: BTreeMap<String, Ended>,
 }
 
+impl Acting {
+    /// Lets go of how each act ended, as Firmware's rows stop being
+    /// watched, but an install the daemon stopped waiting for while
+    /// fwupd, by `records`, names an update in progress on its device
+    /// still. Let go with the rest, that install read as another's to
+    /// the launcher opened next, which is how a long one is most often
+    /// met: asked, the launcher shut, and looked at again later (a
+    /// council, 2026-12-11). Once fwupd names none it has nothing left
+    /// to claim and goes as the others do.
+    pub fn let_go(&mut self, records: &[Value]) {
+        self.ended.retain(|key, how| {
+            matches!(how, Ended::Stopped(_))
+                && records.iter().any(|record| {
+                    key.strip_prefix("install:") == record["id"].as_str()
+                        && holds(record, "problems", "update-in-progress")
+                })
+        });
+    }
+}
+
 /// How an act ended.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ended {
@@ -533,8 +553,20 @@ impl Say<'_> {
     /// Whether an install the daemon stopped waiting for is going in
     /// still: stopping fwupdmgr stops only the waiting (`acts::install`),
     /// so while fwupd names an update in progress on the device, that is
-    /// the one it was asked for, which read as another's beside an
-    /// Install that asked again (a council, 2026-12-11).
+    /// the one it was asked for, which read as another's (a council,
+    /// 2026-12-11). What this changes is the words: with that problem
+    /// named the Install asked nothing before either, held by it. The
+    /// daemon itself takes a second install once it has stopped waiting,
+    /// from anything that asks it one, and fwupd answers that one in its
+    /// turn.
+    ///
+    /// fwupd names the problem from an install's start to its end, and
+    /// again for as long as a staged update waits for the restart
+    /// (`fu_engine_prepare`, `fu_engine_cleanup` and
+    /// `fu_device_set_update_state` in its source), so `install` reads
+    /// one that waits first. Where fwupd's history can't be read a
+    /// staged one is told from one going in by nothing here, and reads
+    /// as going in.
     fn goes_on(&self, device: &Device, key: &str) -> bool {
         matches!(self.acting.ended.get(key), Some(Ended::Stopped(_)))
             && holds(device.record, "problems", "update-in-progress")
@@ -740,7 +772,12 @@ impl Say<'_> {
             gone: true,
             ..self.act(id.clone(), VERB, name.clone(), note)
         };
-        let note = if self.acting.going.as_deref() == Some(key) || self.goes_on(device, key) {
+        let going = self.acting.going.as_deref() == Some(key);
+        // One that waits is read before one that goes on: a stopped
+        // install fwupd then staged names an update in progress too, and
+        // read the other way round said "installing" beside "at the
+        // restart" until the launcher shut (a council, 2026-12-11).
+        let note = if going || (device.waits.is_none() && self.goes_on(device, key)) {
             let asked = self.words.sure(VERB, &fill);
             return self.going(&id, VERB, name, asked, "installing");
         } else if device.waits.is_some() {
@@ -1231,13 +1268,30 @@ mod tests {
         blocks.next().map(|fact| fact["said"].clone())
     }
 
+    /// What fwupd names as holding a device back, as a record lists it:
+    /// in the order of fwupd's bits, which is the only order the daemon
+    /// says them in. One written out of it is refused here, where a
+    /// comment asking for the order let fixtures assert a drawer and a
+    /// side the daemon can't say (a council, 2026-12-11).
+    fn problems(names: &[&str]) -> Value {
+        let bit = |name: &&str| {
+            let table = crate::firmware::PROBLEMS;
+            let known = table.iter().find(|(_, known)| known == name);
+            known.map_or(u32::MAX, |(bit, _)| *bit)
+        };
+        assert!(
+            names.iter().map(bit).is_sorted(),
+            "{names:?} isn't in the order of fwupd's bits, so no record lists it so"
+        );
+        json!(names)
+    }
+
     /// The BIOS as fwupd says one it hides: no longer updatable, with
-    /// what it names as holding it back, in the order of fwupd's bits as
-    /// the daemon lists them, and its own words for why.
-    fn hidden(problems: &[&str], error: &str) -> Value {
+    /// what it names as holding it back and its own words for why.
+    fn hidden(named: &[&str], error: &str) -> Value {
         let mut record = bios();
         record["flags"] = json!(["internal", "needs-reboot", "updatable-hidden"]);
-        record["problems"] = json!(problems);
+        record["problems"] = problems(named);
         record["update_error"] = json!(error);
         record
     }
@@ -1367,7 +1421,7 @@ mod tests {
     #[test]
     fn an_update_held_back_says_why_beside_its_version() {
         let mut held = bios();
-        held["problems"] = json!(["require-ac-power"]);
+        held["problems"] = problems(&["require-ac-power"]);
         let ready = read_of(&[held]);
         let beside = json!([
             { "said": "1.13.0 ready \u{b7} from 1.12.0", "keep": 2 },
@@ -1389,7 +1443,7 @@ mod tests {
         // is out: hidden, no longer updatable, and why.
         let mut unplugged = bios();
         unplugged["flags"] = json!(["internal", "needs-reboot", "updatable-hidden"]);
-        unplugged["problems"] = json!(["require-ac-power"]);
+        unplugged["problems"] = problems(&["require-ac-power"]);
         let hidden = read_of(&[unplugged, dock(1)]);
         let headline = hidden.head.as_ref().map(|said| said["said"].clone());
         assert_eq!(
@@ -1634,7 +1688,7 @@ mod tests {
             let mut record = bios();
             record["version"] = json!(version);
             record["update"] = Value::Null;
-            record["problems"] = json!(["update-pending"]);
+            record["problems"] = problems(&["update-pending"]);
             record["last_update"] = json!({ "state": state, "version": "1.13.0" });
             read_of(&[record])
         };
@@ -1668,7 +1722,7 @@ mod tests {
             let mut record = bios();
             record["update"] = Value::Null;
             record["flags"] = json!(["internal", "needs-reboot", "updatable-hidden"]);
-            record["problems"] = json!(["require-ac-power", "update-in-progress"]);
+            record["problems"] = problems(&["require-ac-power", "update-in-progress"]);
             record["last_update"] = json!({ "state": state, "version": "1.13.0" });
             read_of(&[record, dock(1)])
         };
@@ -1692,15 +1746,10 @@ mod tests {
             "what its install says while it waits"
         );
         // Its own update, pending or in progress, blocks nothing while it
-        // waits; anything else fwupd lists of it is still said, as is one
-        // pending that fwupd names with none waiting, should it name one
-        // of an update that failed or was flashed.
-        let named = Some(json!("an update waiting to go in"));
+        // waits; anything else fwupd lists of it is still said.
         for (ready, how, by) in [
             (&waits, "staged, waiting", Some(json!("no charger"))),
             (&pending, "pending, waiting", None),
-            (&waiting("failed", "1.12.0"), "that failed", named.clone()),
-            (&waiting("pending", "1.13.0"), "flashed", named),
         ] {
             let said = blocked(ready, "row:firmware:b10");
             assert_eq!(said, by, "what blocks one {how}");
@@ -2005,9 +2054,15 @@ mod tests {
     }
 
     #[test]
-    fn an_update_in_hand_asks_nothing_of_a_device_fwupd_hides() {
+    fn a_devices_own_update_in_hand_asks_nothing() {
         // Only its own update named, so nothing else holds the Install.
         let own = hidden(&["update-pending", "update-in-progress"], "");
+        // One going in alone, as fwupd names an install from its start,
+        // and one pending alone, which names nothing going in.
+        let writing = hidden(&["update-in-progress"], "");
+        let pended = hidden(&["update-pending"], "");
+        let held = "an update waiting to go in";
+        let rest = "restart to finish";
         let mut waits = nothing_offered(own.clone());
         waits["last_update"] = json!({ "state": "needs-reboot", "version": "1.13.0" });
         let acting = |going: Option<&str>, ended: Option<Ended>| Acting {
@@ -2019,12 +2074,17 @@ mod tests {
         };
         let going = acting(Some("install:b10"), None);
         let done = acting(None, Some(Ended::Done));
-        let stopped = acting(None, Some(Ended::Stopped(50)));
+        let stopped = || acting(None, Some(Ended::Stopped(50)));
+        // The last is a stopped install fwupd then staged: it names an
+        // update in progress still, and waits.
         for (record, acting, note, how) in [
             (&own, going, "installing", "going"),
             (&own, done, "installed", "ended well"),
-            (&own, stopped, "installing", "going on"),
-            (&waits, Acting::default(), "restart to finish", "waiting"),
+            (&own, stopped(), "installing", "going on"),
+            (&writing, stopped(), "installing", "going on, named alone"),
+            (&pended, stopped(), held, "pending alone, stopped for"),
+            (&waits, Acting::default(), rest, "waiting"),
+            (&waits, stopped(), rest, "waiting, stopped for"),
         ] {
             let ready = read(std::slice::from_ref(record), &acting, &words());
             // Its Install and the step inside it, where it holds one.
@@ -2043,6 +2103,35 @@ mod tests {
                 (said, asks),
                 (json!(note), Vec::new()),
                 "the Install of one whose own update is {how} says so and asks nothing"
+            );
+        }
+    }
+
+    #[test]
+    fn a_stopped_install_outlasts_its_watch_while_fwupd_names_it_going() {
+        let writing = hidden(&["update-in-progress"], "");
+        let pended = hidden(&["update-pending"], "");
+        let mut another = writing.clone();
+        another["id"] = json!("d1");
+        let refused = Ended::Refused("no".to_owned());
+        let stop = Ended::Stopped(50);
+        for (how, record, kept, wrong) in [
+            (stop.clone(), &writing, true, "one going in still went"),
+            (stop.clone(), &pended, false, "one with none going stayed"),
+            (stop, &another, false, "another device's kept it"),
+            (Ended::Done, &writing, false, "one that ended well stayed"),
+            (refused, &writing, false, "one refused stayed"),
+        ] {
+            let mut acting = Acting {
+                going: Some("fix:boot-order".to_owned()),
+                ended: BTreeMap::from([("install:b10".to_owned(), how)]),
+            };
+            acting.let_go(std::slice::from_ref(record));
+            let stays = acting.ended.contains_key("install:b10");
+            assert_eq!(
+                (stays, acting.going.is_some()),
+                (kept, true),
+                "as Firmware's watch ended, {wrong}, or the act going was let go"
             );
         }
     }

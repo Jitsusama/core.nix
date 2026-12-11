@@ -92,6 +92,7 @@
       cp ${../launcher/ForYou.js} ForYou.js
       cp ${../launcher/LookCopies.js} LookCopies.js
       cp ${../launcher/LookForm.js} LookForm.js
+      cp ${../launcher/LookStands.js} LookStands.js
       cp ${../launcher/LookWants.js} LookWants.js
       cp ${../launcher/Shows.js} Shows.js
       cp ${../launcher/Looks.js} Looks.js
