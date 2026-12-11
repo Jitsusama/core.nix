@@ -3945,6 +3945,12 @@ NUDGE_PLACED = """(() => {
   return !!mark && (mark.getAttribute('transform') !== 'translate(0.5,0.5)'
     || mark.hasAttribute('display'));
 })()"""
+# How long the names may take to be placed again after a zoom. A zoom glides
+# the view and places the names as it goes, and on a busy builder that was
+# seen to run past PACE_MS (2026-12-11) where a quiet one passes the case,
+# so it is given four times the pace. No run under such a load has shown
+# that four times is enough.
+ZOOM_PLACED_MS = 4 * PACE_MS
 # What TERN03 was in the reading last drawn, for a wait on the one told.
 TERN_USED = "window.tern?.usage?.context?.used === 12000"
 TERN_MOVING = "window.tern?.standing === 'moving'"
@@ -3998,7 +4004,7 @@ def test_a_reading_that_moves_no_shape_is_painted_over_the_map_as_drawn(
     # A zoom moves the view, so the same names are placed again.
     page.locator("#map-view").focus()
     page.keyboard.press("+")
-    page.wait_for_function(NUDGE_PLACED, timeout=PACE_MS)
+    page.wait_for_function(NUDGE_PLACED, timeout=ZOOM_PLACED_MS)
     # TERN03 set moving beside TERN01, which already moves, keeps the shape
     # but not the inks: its nucleus is painted over the marks as drawn.
     mycelium_node.tell("cell", changed=[{"key": "cell:TERN03", "standing": "moving"}])
