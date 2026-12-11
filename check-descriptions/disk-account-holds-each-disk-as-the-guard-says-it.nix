@@ -5,6 +5,7 @@
   those three among it, is the record the disk's page's tests draw, at every depth each field
   the guard's list names as told, asks in a burst read the disk once a second, a kept file
   that moved is read at the next look and told to a watch, a look that saw nothing move reads
-  nothing, a disk that won't read has no record and health says why, and a folder within a
-  mount is refused
+  nothing, a disk that won't read has no record and health says why, a folder within a
+  mount is refused, and it says it is ready once its socket answers, in the words health
+  reads, and nothing where it can't listen
 ''

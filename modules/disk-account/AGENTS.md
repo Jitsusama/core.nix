@@ -63,9 +63,11 @@ nothing and clears nothing.
   round), with `read_at`, `looked_at`, `watched` and `disks`. The
   guard's own words for a failure may name a file or a folder, so they
   go to the daemon's log and never to health.
-- **Its log:** `disk-account: ready in N ms` once its socket answers,
-  which is all a start takes, since it reads nothing until asked. The
-  machine's health times each restart by that line; a daemon that
+- **Its log:** `disk-account: ready in N ms` once it accepts asks on
+  its socket, which systemd hands it or it binds by hand. That is all
+  a start takes, since it reads no disk until asked; the first ask
+  after it still waits on a whole read, which no line times. The
+  machine's health times each restart to that line; a daemon that
   says none is timed only to its start.
 
 ## What It Costs

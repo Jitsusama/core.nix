@@ -22,6 +22,9 @@ mod tells;
 /// A day's swap peaks, as the account's guard keeps them.
 const PEAKS: &str = r#"{"2026-12-10":{"used":1,"on_disk":1}}"#;
 
+/// How long a case's daemon says its start took.
+const TOOK: Duration = Duration::from_millis(37);
+
 /// What a disk of a case holds at a glance, unless the case says.
 const HELD: u64 = 50 * MOVED;
 
@@ -135,9 +138,9 @@ impl Served {
         let set = Set::of_a_disk();
         let socket = root.path().join("daemons/disk-account.sock");
         let mut said = Vec::new();
-        let read = (env.clone(), disks, reads(&set));
-        let (holder, wakes) = served(read, &socket, (Instant::now(), &mut said))
-            .unwrap_or_else(|failure| panic!("the socket is bound: {}", failure.what));
+        let (shared, holder, wakes) = serving(env.clone(), disks, reads(&set));
+        listening(shared, &socket, || TOOK, &mut said)
+            .unwrap_or_else(|failure| panic!("the socket is bound: {failure:?}"));
         Served {
             root,
             env,
@@ -202,33 +205,65 @@ impl Served {
     }
 }
 
-// Health times a restart by the line a daemon says once it serves
+/// A log that asks the daemon's socket for its list as its first words
+/// are written, and keeps how many records answered beside the words.
+struct Asking<'a> {
+    socket: &'a Path,
+    answered: Option<usize>,
+    said: Vec<u8>,
+}
+
+impl io::Write for Asking<'_> {
+    fn write(&mut self, words: &[u8]) -> io::Result<usize> {
+        if self.answered.is_none() {
+            let answer = Client::connect(self.socket).ask(&json!({"id": 1, "ask": "list"}));
+            self.answered = answer["records"].as_array().map(Vec::len);
+        }
+        self.said.extend_from_slice(words);
+        Ok(words.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+// Health times a restart to the line a daemon says once it's ready
 // (`ready`, then `in N ms`), and one that says none only to its start:
-// fifteen restarts in a day of switches were so timed. The line comes
-// once the socket answers, and alone, since it has read nothing yet.
+// fifteen restarts in a day of switches were so timed. The line is its
+// only one, says how long the start took, and comes once an ask is
+// answered, with no disk read whole for it.
 #[test]
-fn it_says_it_is_ready_once_its_socket_is_served_and_nothing_where_it_cant_listen() {
+fn it_says_it_is_ready_once_its_socket_answers_and_nothing_where_it_cant_listen() {
     let daemon = Served::disks(&[]);
-    let took = daemon.said.strip_prefix("disk-account: ready in ");
-    let took = took.and_then(|rest| rest.strip_suffix(" ms\n"));
-    assert!(
-        took.is_some_and(|ms| !ms.is_empty() && ms.bytes().all(|digit| digit.is_ascii_digit())),
-        "its one line isn't the ready line health reads: {:?}",
-        daemon.said
+    let ready = "disk-account: ready in 37 ms\n";
+    assert_eq!(daemon.said, ready, "its one line as it started");
+    assert_eq!(daemon.reads(), 0, "it read a disk whole before an ask");
+    // A second one, whose log asks its socket as the line is written.
+    let serves = || {
+        let disks = vec![daemon.root.path().to_owned()];
+        let (shared, ..) = serving(daemon.env.clone(), disks, reads(&Set::of_a_disk()));
+        shared
+    };
+    let socket = daemon.root.path().join("daemons/another.sock");
+    let mut log = Asking {
+        socket: &socket,
+        answered: None,
+        said: Vec::new(),
+    };
+    let started = listening(serves(), &socket, || TOOK, &mut log);
+    assert_eq!(started, Ok(()), "a socket that can be bound starts");
+    let said = String::from_utf8_lossy(&log.said).into_owned();
+    assert_eq!(
+        (said.as_str(), log.answered),
+        (ready, Some(1)),
+        "the socket answered as the line was written"
     );
-    assert_eq!(daemon.reads(), 0, "it read a disk before anyone asked");
-    assert_eq!(daemon.listed().len(), 1, "the socket it said ready answers");
     // A socket under a file can't be listened on: no line says ready.
-    let set = Set::of_a_disk();
     let under_a_file = daemon.root.path().join("config.json/disk-account.sock");
     std::fs::write(daemon.root.path().join("config.json"), "{}").expect("a file is written");
     let mut said = Vec::new();
-    let read = (
-        daemon.env.clone(),
-        vec![daemon.root.path().to_owned()],
-        reads(&set),
-    );
-    let failure = served(read, &under_a_file, (Instant::now(), &mut said)).err();
+    let failure = listening(serves(), &under_a_file, || TOOK, &mut said).err();
     assert_eq!(
         failure.map(|failure| failure.exit),
         Some(Exit::Failed),

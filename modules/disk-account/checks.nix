@@ -23,8 +23,10 @@ onLinux {
   # at the next look and told to a watch, as a tenth of a GiB on a disk
   # or in swap is, and a look that saw nothing move reads nothing; a disk
   # that says the same keeps its record's time; a disk that won't read
-  # has no record, health says why and answers while one is read; and a
-  # folder within a mount, or no socket named, is refused.
+  # has no record, health says why and answers while one is read; a
+  # folder within a mount, or no socket named, is refused; and it says
+  # it is ready once its socket answers, in the words health reads,
+  # and nothing where it can't listen.
   disk-account-holds-each-disk-as-the-guard-says-it = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in disk-account, its cases included.
   disk-account-passes-clippy = passesClippy "disk-account-passes-clippy" (
