@@ -19,7 +19,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 # The dev shell's cargo stood in for, as in merge-train-test.sh: it
 # writes how it was asked, a line an asking, in ${work}/checked, and
 # passes. Where ${work}/checks stands it ends as that file's first
-# line says, saying the rest, in the three ways cargo itself was
+# line says, saying the rest, in the four ways cargo itself was
 # seen to on 11 December 2026:
 # - a type-check is refused by an error with a code alone, so it
 #   passes a lint, as it passed the two landings of that day;
@@ -27,6 +27,15 @@ source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 #   clippy in the cargo config of the tree it stands in, which here
 #   ends well whatever the tree holds, since clippy is no command
 #   built into cargo; asked by its program's own name it is not;
+# - clippy asked by its program's own name runs what \`CARGO\` names
+#   where that is given it, which here ends well with no word, as
+#   \`CARGO=true\` did, and writes that it found it in
+#   ${work}/flagged; asked as \`cargo clippy\`, cargo sets the word;
+# - clippy runs the compiler through a wrapper where one is named
+#   for it, by \`RUSTC_WRAPPER\` or, where that isn't given, by
+#   \`rustc-wrapper\` in the cargo config of the tree it stands in,
+#   which here ends well with no word and writes that it found one
+#   in ${work}/flagged; \`RUSTC_WRAPPER\` given empty names none;
 # - clippy that finds a lander's compiler flags in what it was
 #   given passes every lint, as under \`--cap-lints allow\`, and
 #   writes which it found in ${work}/flagged.
@@ -42,7 +51,20 @@ case " \$* " in
   *" -c cargo clippy "*)
     ! grep -q '^clippy *=' .cargo/config.toml 2> /dev/null || exit 0
     ;;
-  *" -c cargo-clippy clippy "*) ;;
+  *" -c cargo-clippy clippy "*)
+    if [[ -n \${CARGO+set} ]]; then
+      echo CARGO >> "${work}/flagged"
+      exit 0
+    fi
+    wrapper="\${RUSTC_WRAPPER-unset}"
+    if [[ \${wrapper} == unset ]]; then
+      grep -q '^rustc-wrapper *=' .cargo/config.toml 2> /dev/null || wrapper=""
+    fi
+    if [[ -n \${wrapper} ]]; then
+      echo RUSTC_WRAPPER >> "${work}/flagged"
+      exit 0
+    fi
+    ;;
   *) exit 0 ;;
 esac
 flags="\${RUSTFLAGS+RUSTFLAGS }\${CARGO_ENCODED_RUSTFLAGS+CARGO_ENCODED_RUSTFLAGS }"
@@ -98,7 +120,8 @@ points() {
 }
 
 # A train of one head off `$1` adding a file named `$2`, and where
-# `$3` is given a cargo config whose alias it is, every check
+# `$3` is given a cargo config whose line it is, under `[alias]`
+# or the heading `$4` gives, every check
 # a merge waits for passed at its tip, and main then moved on from
 # `$1` by a change of its own: `tip` is the train's and `west` is
 # main.
@@ -108,7 +131,7 @@ passed_then_moved() {
   git add "$2"
   if [[ -n ${3:-} ]]; then
     mkdir .cargo
-    printf '%s\n' "[alias]" "$3" > .cargo/config.toml
+    printf '%s\n' "${4:-[alias]}" "$3" > .cargo/config.toml
     git add .cargo
   fi
   git commit -q -m "$2"
@@ -234,7 +257,12 @@ asked_so "and clippy was asked by its own name"
 
 # The lander's own compiler flags don't reach clippy: with them a
 # lander could quiet every lint, and the landing's last sentence
-# would say of the tip what was true of who landed it.
+# would say of the tip what was true of who landed it. The train
+# is one whose tree names no alias, so that nothing but the flags
+# is between its lint and a landing.
+git fetch -q origin main
+landed=$(git rev-parse FETCH_HEAD)
+passed_then_moved "${landed}" quieted
 printf '%s\n' 101 "    Checking mycelium v0.1.0 (${laid}/tree)" \
   "error: function \`gone\` is never used" "  --> src/link/mod.rs:9:4" "   |" \
   "   = note: \`-D dead-code\` implied by \`-D warnings\`" \
@@ -247,6 +275,50 @@ points refs/heads/main "${west}" "and main stays where it was"
 if [[ -e ${work}/flagged ]]; then
   given=$(sed -n '$p' "${work}/flagged")
   echo "FAIL and none of the lander's flags reached cargo: it was given ${given}" >&2
+  failed=1
+fi
+asked_so "and clippy was asked once more, by its own name"
+
+# Nor does the lander's own word for cargo: clippy asked by its
+# program's own name runs what \`CARGO\` names, so a lander that
+# holds one, as a land run from inside a program cargo started
+# does, would land a tip that doesn't compile where that names
+# something that ends well.
+rm -f "${work}/flagged"
+printf '%s\n' 101 "    Checking mycelium v0.1.0 (${laid}/tree)" \
+  "error[E0308]: mismatched types" " --> src/lib.rs:1:21" \
+  "error: could not compile \`mycelium\` (lib) due to 1 previous error" > "${work}/checks"
+CARGO=true rode refuses "doesn't type-check, so nothing landed. Cargo's first word of it: error[E0308]: mismatched types, at src/lib.rs:1:21. What main gained" \
+  "a tip that doesn't compile doesn't land whatever the lander's CARGO names" land "${tip}"
+points refs/heads/main "${west}" "and main stays where it was"
+if [[ -e ${work}/flagged ]]; then
+  given=$(sed -n '$p' "${work}/flagged")
+  echo "FAIL and the lander's word for cargo didn't reach clippy: it was given ${given}" >&2
+  failed=1
+fi
+asked_so "and clippy was asked once more, by its own name"
+
+# Nor does a wrapper named for the compiler, by the tip's own
+# tree or by the lander: one that ends well whatever it is given
+# would land a tip that doesn't compile, as it would have under
+# the type-check too.
+rm -f "${work}/flagged"
+git fetch -q origin main
+landed=$(git rev-parse FETCH_HEAD)
+passed_then_moved "${landed}" wrapped 'rustc-wrapper = "x/ends-well"' "[build]"
+printf '%s\n' 101 "    Checking mycelium v0.1.0 (${laid}/tree)" \
+  "error[E0308]: mismatched types" " --> src/lib.rs:1:21" \
+  "error: could not compile \`mycelium\` (lib) due to 1 previous error" > "${work}/checks"
+rode refuses "doesn't type-check, so nothing landed. Cargo's first word of it: error[E0308]: mismatched types, at src/lib.rs:1:21. What main gained" \
+  "a tip that names a wrapper for the compiler and doesn't compile doesn't land" land "${tip}"
+points refs/heads/main "${west}" "and main stays where it was"
+asked_so "and clippy was asked by its own name"
+RUSTC_WRAPPER=x/ends-well rode refuses "doesn't type-check, so nothing landed. Cargo's first word of it: error[E0308]: mismatched types, at src/lib.rs:1:21. What main gained" \
+  "nor does it land where the lander names a wrapper too" land "${tip}"
+points refs/heads/main "${west}" "and main stays where it was"
+if [[ -e ${work}/flagged ]]; then
+  given=$(sed -n '$p' "${work}/flagged")
+  echo "FAIL and no wrapper reached clippy: it was given ${given}" >&2
   failed=1
 fi
 asked_so "and clippy was asked once more, by its own name"
