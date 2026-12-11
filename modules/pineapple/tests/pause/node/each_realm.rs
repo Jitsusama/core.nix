@@ -316,3 +316,66 @@ fn a_stops_record_that_gives_no_id_is_asked_later_under_the_stops_own() {
     );
     let _ = fs::remove_dir_all(&state);
 }
+
+#[test]
+fn a_realm_a_cut_off_press_left_unsaid_is_asked_once_the_machine_holds_the_stop_in_another() {
+    let state = scratch("node-each-realm-cut-off");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    let mut cut_off = record(&state);
+    let fields = cut_off.as_object_mut().expect("the press's record");
+    fields
+        .remove("held")
+        .expect("the machines it named as held");
+    fields.insert(
+        "machines".to_owned(),
+        serde_json::json!([
+            {"machine": "builder", "realm": "work", "asked": true},
+            {"machine": "builder", "realm": "personal", "asked": true},
+        ]),
+    );
+    fs::write(
+        state.join(format!("paused/{ALL}.json")),
+        cut_off.to_string(),
+    )
+    .expect("the record as a press cut off leaves it");
+    let in_work = Plan {
+        realms: vec!["work".to_owned()],
+        ..in_two_realms()
+    };
+
+    look(&mut carrier, &in_work, &state, 1_000, &mut here);
+    let between = (
+        entry(&state, "builder", "personal"),
+        holding(&state),
+        unreached(&state, ALL),
+    );
+    look(&mut carrier, &in_two_realms(), &state, 2_000, &mut here);
+
+    assert_eq!(
+        (
+            between,
+            (runs_in(&here, "work"), runs_in(&here, "personal")),
+            (
+                entry(&state, "builder", "work"),
+                entry(&state, "builder", "personal")
+            ),
+            unreached(&state, ALL),
+        ),
+        (
+            (
+                Some((true, false)),
+                vec!["builder".to_owned(), "mac".to_owned()],
+                vec!["builder (in personal)".to_owned()]
+            ),
+            (1, 1),
+            (Some((true, true)), Some((true, true))),
+            Vec::<String>::new()
+        ),
+        "a press cut off leaves entries that don't say whether the machine holds \
+         the stop: once it holds it in the realm it is listed in, as the Mac the \
+         record no longer names does in its own, its other realm is said not to, \
+         named in Joel's row, and asked when it is listed there, where it takes \
+         the stop"
+    );
+    let _ = fs::remove_dir_all(&state);
+}

@@ -407,7 +407,9 @@ impl Carrier {
     /// have, until it answers that it holds the stop: a minute on, or
     /// longer where its run keeps failing ([`Carrier::slowed`]), a
     /// wait that a look finding the machine out of reach ends, since
-    /// what its runs did before says nothing of them once it is back.
+    /// what its runs did before says nothing of them once it is back:
+    /// out of reach in each realm it asked it in, since one that
+    /// answered in another is in reach, and its run failed there.
     /// Answers each it asked; a look that finds the folder held by
     /// another asks none it finds so, and is counted as one that left
     /// the stop alone (`passed.rs`). A heard stop has no press, so
@@ -425,6 +427,7 @@ impl Carrier {
         let owed = self.owed_later(here, name, machines);
         let mut carried = Vec::new();
         let mut missed = BTreeSet::new();
+        let (mut gone, mut met) = (BTreeSet::new(), BTreeSet::new());
         let mut held = None;
         for one in &owed {
             let asked = later::asked(here.plan, here.state, name, one, runs);
@@ -449,12 +452,11 @@ impl Carrier {
                     Some(why)
                 }
                 Ok((took, fell)) => {
-                    if fell
+                    let away = fell
                         .as_ref()
-                        .is_some_and(|fell| fell.how.never_ran && !fell.by_run)
-                    {
-                        self.slow.retain(|(slowed, _), _| *slowed != one.machine);
-                    }
+                        .is_some_and(|fell| fell.how.never_ran && !fell.by_run);
+                    let seen = if away { &mut gone } else { &mut met };
+                    seen.insert(&one.machine);
                     let at = (here.at, answered);
                     let fared = (&took, fell.as_ref());
                     self.asked_later(&one.machine, name, at, fared, &mut missed)
@@ -462,6 +464,8 @@ impl Carrier {
             };
             carried.push(tried(name, one, failed));
         }
+        self.slow
+            .retain(|(slowed, _), _| met.contains(slowed) || !gone.contains(slowed));
         match held {
             Some(at) => self.passed_over(name, at),
             None => self.passed_by(name),
@@ -489,17 +493,19 @@ impl Carrier {
     /// under `name` is still to ask, whether or not one waits to be
     /// tried again: each that is the press's to ask and that its
     /// record doesn't name as holding the stop in that realm; none
-    /// where no press's record is kept here, as of a stop pressed on
-    /// another machine, since the road asks only by that record. A
-    /// look that leaves the stop alone counts these among the
-    /// machines it left without it (`passed.rs`).
+    /// where the road asks nothing ([`later::standing`]): no press's
+    /// record is kept here, as of a stop pressed on another machine
+    /// or one whose press couldn't keep it, or the stop stands no
+    /// longer, or its pause is undone. A look that leaves the stop
+    /// alone counts these among the machines it left without it
+    /// (`passed.rs`).
     pub(super) fn the_presss(
         &self,
         state: &Path,
         name: &str,
         machines: &[Reached],
     ) -> Vec<Reached> {
-        let Some(pressed) = pressed(state, name) else {
+        let Some((_, pressed)) = later::standing(state, name) else {
             return Vec::new();
         };
         let held = held_in(&pressed);
@@ -624,7 +630,8 @@ impl Carrier {
         let held = note.holds(&target.machine).is_some_and(Value::is_object);
         note.machines
             .retain(|(reached, _)| reached.machine != target.machine);
-        self.leave_out(here.at, target, (name, gift), said, held);
+        let road = gift == Gift::Stop && later::standing(here.state, name).is_some();
+        self.leave_out(here.at, target, (name, gift), said, (held, road));
     }
 
     /// Asks `target` nothing more, for an hour from `at`, of Joel's
@@ -635,14 +642,15 @@ impl Carrier {
     /// is the press's to ask ([`Carrier::press_later`]). It answered,
     /// so it waits on nothing either. It is kept for the
     /// journal ([`Carrier::take_left_out`]), with whether it was
-    /// noted as holding a copy it took from here (`held`).
+    /// noted as holding a copy it took from here (`held`) and
+    /// whether the press's road asks it the stop (`road`).
     pub(super) fn leave_out(
         &mut self,
         at: u64,
         target: &Reached,
         (name, gift): (&str, Gift),
         said: Option<String>,
-        held: bool,
+        (held, road): (bool, bool),
     ) {
         let asked = (target.machine.clone(), name.to_owned());
         self.unasked.insert(asked, at);
@@ -654,6 +662,7 @@ impl Carrier {
             gift,
             said,
             held,
+            road,
         });
     }
 

@@ -145,8 +145,10 @@ pub(super) fn asked(
 /// than the pause's is none of this stop, as a resume reads it
 /// (src/pause/undoing.rs). One that gives no id is given the
 /// pause's, as a resume gives it, so a machine asked is sent the
-/// stop by its name.
-fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
+/// stop by its name. The carrier reads whom the road is to ask by
+/// this too (src/pause/carry/every.rs), so it counts and tells of
+/// none the road would ask nothing.
+pub(super) fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
     let read = |folder: &str| -> Option<Value> {
         // One not there holds no stop to ask, and one that can't be
         // read is told by the look that reads it (`resume::read`).
@@ -167,12 +169,6 @@ fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
 /// Notes `machine` under the lock as asked the stop kept under `name`,
 /// with when its copy says it was sent, and lets the lock go.
 fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result<Begun, Unasked> {
-    // Asked of the record before the lock, so a stop pressed on another
-    // machine, which has no pause's folder here, raises nothing of a
-    // lock that was never made.
-    if standing(state, name).is_none() {
-        return Err(Unasked::Nothing);
-    }
     let held = match try_lock(state) {
         Ok(Some(held)) => held,
         Ok(None) => return Err(Unasked::Held),
@@ -347,7 +343,11 @@ fn note(paused: &mut Value, machine: &Reached, asked: bool, holds: bool) {
 /// such entries and no list: naming the machine here would
 /// otherwise say that it holds the stop in every realm that press
 /// had asked it in, which would then be asked no more and named in
-/// no row.
+/// no row. Such a realm may be one that press did reach: where the
+/// machine is listed there still it is asked again, answers that the
+/// stop stands and is named as holding it, and where it is listed
+/// there no longer Joel's row names it until the resume, which errs
+/// toward telling.
 fn hold(paused: &mut Value, machine: &str) {
     let mut held = paused[HELD].as_array().cloned().unwrap_or_default();
     if held.iter().any(|one| one.as_str() == Some(machine)) {

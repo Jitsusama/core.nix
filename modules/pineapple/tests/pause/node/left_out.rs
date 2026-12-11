@@ -36,6 +36,7 @@ fn left_out(machine: &str, gift: Gift, said: Option<&str>, held: bool) -> LeftOu
         gift,
         said: said.map(str::to_owned),
         held,
+        road: false,
     }
 }
 
@@ -194,8 +195,11 @@ fn a_machine_out_of_reach_that_then_says_the_act_isnt_for_it_waits_on_nothing() 
     );
     assert_eq!(
         carrier.take_left_out(),
-        vec![left_out("odd", Gift::Stop, None, false)],
-        "which the journal is told in its place"
+        vec![LeftOut {
+            road: true,
+            ..left_out("odd", Gift::Stop, None, false)
+        }],
+        "which the journal is told in its place, with that the press's road asks it"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -522,8 +526,8 @@ fn each_machine_left_out_is_journalled_in_one_line_when_it_is_left_out() {
     let mut looking = Looking::default();
     let lines = journalled(&mut looking, &named, &state, 1_000, &mut here);
 
-    let then = "so no copy is given it from here: a stop pressed here is asked of it by \
-                the press's own road, and its node again in an hour while the stop stands";
+    let then = "so no copy is given it from here: the press's own road asks it the stop, \
+                and its node is asked again in an hour while the stop stands";
     assert_eq!(
         lines,
         vec![
@@ -547,6 +551,34 @@ fn each_machine_left_out_is_journalled_in_one_line_when_it_is_left_out() {
         lines,
         Vec::<String>::new(),
         "and says nothing more of either while it is asked nothing"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_left_out_of_a_stop_whose_press_kept_no_record_here_is_told_nothing_asks_it() {
+    let state = scratch("node-left-out-no-road");
+    keep(&state, ALL, &pause::record(ALL, "here", 1));
+    let mut here = machine();
+    let named = naming(&["odd"]);
+    let mut looking = Looking::default();
+
+    let lines = journalled(&mut looking, &named, &state, 1_000, &mut here);
+
+    let left = |machine: &str| {
+        format!(
+            "left {machine} out of the stop {ALL}: its node takes no word of this \
+             machine's, so no copy is given it from here, and nothing here asks it \
+             the stop, no press's record that stands being kept here to ask it by: \
+             its node is asked again in an hour while the stop stands"
+        )
+    };
+    assert_eq!(
+        (lines, (runs_on(&here, "odd"), runs_on(&here, "mac"))),
+        (vec![left("odd"), left("mac")], (0, 0)),
+        "a stop whose press kept no record of what it paused here, as one pressed \
+         elsewhere or one whose press couldn't write it, is asked of no machine by \
+         the press's road, and the line of a machine left out says so"
     );
     let _ = fs::remove_dir_all(&state);
 }

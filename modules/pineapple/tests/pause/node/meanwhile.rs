@@ -356,18 +356,6 @@ fn a_machine_owed_the_stop_by_the_presss_road_under_a_lock_held_for_a_minute_is_
          alone, since nothing else says the machine runs on"
     );
     drop(lock);
-
-    let free = look(&mut carrier, &named, &state, 2_000 + AGAIN_MS, &mut here);
-    let lock = lock_of(&state);
-    lock.lock().expect("held again");
-    let after = look(&mut carrier, &named, &state, 3_000 + AGAIN_MS, &mut here);
-
-    assert_eq!(
-        (free, after, carrier.take_passed_over()),
-        (vec![gave(ALL, "bare", Gift::Stop)], vec![], vec![]),
-        "a look that finds the folder free asks the machine, and a holder after \
-         that keeps no machine from the stop, so nothing more is told"
-    );
     let _ = fs::remove_dir_all(&state);
 }
 
@@ -396,7 +384,7 @@ fn a_machine_the_road_owes_under_a_lock_held_over_a_press_cut_off_is_told_of() {
     let looks: Vec<Vec<Carried>> = [0, 30_000, 60_001]
         .iter()
         .map(|after| {
-            let at = 1_000 + AGAIN_MS + after;
+            let at = 2_000 + after;
             look(&mut carrier, &named, &state, at, &mut here)
         })
         .collect();
@@ -418,8 +406,8 @@ fn a_machine_the_road_owes_under_a_lock_held_over_a_press_cut_off_is_told_of() {
         "a record that doesn't say whom its press reached is left alone while \
          the folder is held, and a machine whose run failed a look before, \
          which only the press's road would ask and nothing notes as lacking \
-         the stop, is one such a look leaves without it, so a minute of them \
-         is told"
+         the stop, is one such a look leaves without it, though it waits out \
+         its minute through the first two, so a minute of them is told"
     );
     drop(lock);
     let _ = fs::remove_dir_all(&state);
