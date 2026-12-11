@@ -18,7 +18,10 @@ fn said_since(before: usize) -> Vec<String> {
 // twice, by the presence and by the carry's line, so it can't tell
 // which the node read. A line kept before 10 December 2026 keeps
 // no folder (the one laid here keeps no `ran` either, the fence
-// its session ran in, as one kept before 8 December): the start
+// its session ran in, as one kept before 8 December, though
+// `eases` lays on it the steps its harness believes, which no line
+// kept before 9 December; a carry failed at its push asks nothing
+// of them): the start
 // that brings the session back names none, the row skiff lists
 // gives the one its presence says, and the resume begins there all
 // the same. Our council on this case (000305, 11 December 2026):
@@ -89,7 +92,14 @@ async fn a_listed_session_whose_carrys_line_keeps_no_folder_is_resumed_where_its
 // the start that brings the session back names no folder, takes the
 // one its presence says, and is booked as the session's own resume,
 // which the limits pacing new work leave uncounted, up to the
-// node's own bound of resumes an hour.
+// node's own bound of resumes an hour. Our council on this file
+// (000308, 11 December 2026): a paced start comes back only where
+// the carry's line keeps the steps its harness believes, which
+// `eases` lays, and every line a node kept with them keeps `ran`
+// too. So the line laid here is one no build wrote: it stands for
+// a line by what it lacks, its folder, and this reads nothing of
+// one older than those steps, which paced at its start is started
+// by nobody.
 #[tokio::test]
 async fn a_paced_starts_listed_session_is_resumed_where_its_presence_says_past_the_limits() {
     let dir = tempfile::tempdir().expect("a temporary folder");
