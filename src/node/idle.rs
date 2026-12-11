@@ -5,7 +5,7 @@
 //!
 //! A hub starts lanes on other machines and moves on to the next piece,
 //! so a lane that finished, or stalled, sits idle until someone counts.
-//! On 29 Nov 2026 the census found 55 Aquifer lanes idle over three hours,
+//! On 29 Nov 2026 the census found 55 lanes idle over three hours,
 //! 130 hours of them past that mark, and 56 were ended by hand between
 //! 09:30 and 13:30 EST once a person's sweep found them. Only the node
 //! that relayed a lane's start knows whose it is (its starter by the
