@@ -8377,17 +8377,20 @@ mod tests {
             "told of a focus it never had: {rows:?}"
         );
         // One that stops asking and asks again, as a harness begun
-        // again does, is told again though nothing changed.
-        let again = "printf '\\033[?1004h'; read -r go; printf '\\033[?1004l'; echo off; \
-                     read -r go; printf '\\033[?1004h'; echo on; read -r told; \
+        // again does, is told again though nothing changed. Each
+        // word it says is one no other row holds, the cell's name
+        // under it among them: read before the cell said it, the
+        // line below was ended before the cell was told.
+        let again = "printf '\\033[?1004h'; read -r go; printf '\\033[?1004l'; echo unasked; \
+                     read -r go; printf '\\033[?1004h'; echo anew; read -r told; \
                      echo heard ${#told}; sleep 30";
         let mut opened = window_on(opens_on(again, Came::Named), (60, 9));
         opened.until("^[[I");
         opened.window.joined.write(b"go\n".to_vec());
-        opened.until("off");
+        opened.until("unasked");
         hears(&mut opened, Event::FocusGained);
         opened.window.joined.write(b"go\n".to_vec());
-        opened.until("on");
+        opened.until("anew");
         hears(&mut opened, Event::FocusGained);
         // Three letters say the focus is its terminal's: its line
         // ended, it says how many it was told.
@@ -12046,11 +12049,15 @@ mod tests {
             &rows[13..]
         );
         // What closes the window closes the record, as it closes a
-        // finder, and the cell is there as it was left.
+        // finder, and the cell is there as it was left. Its name
+        // isn't said over it: the line named it all the while, and
+        // the moment it stood as the window opened is over.
+        opened.window.named = None;
         opened.type_in(":q");
         let closed = opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(closed, None, ":q over a record closed the window");
         back_at_the_gate(&mut opened, ":q");
+        assert_eq!(opened.window.named, None, "its own record named it");
         shows_in_normal(&opened, "GATE01");
         // So does what goes to the cell before this one, which asks
         // the node for no other cell.
@@ -12321,10 +12328,14 @@ mod tests {
         opened.until("all said in s2");
         assert_eq!(record_said(&opened), "record \u{b7} :q goes back");
         assert_eq!(bar_names(&opened), "The Mirror Builds");
+        // Another session is what he read and what the line named,
+        // so the cell he is back in is named over its screen.
+        opened.window.named = None;
         runs(&mut opened, "q");
         opened.until("at GATE01");
         assert_eq!(opened.window.record_says(), None, ":q kept the record");
         assert_eq!(bar_names(&opened), "Gate on a Room", "the cell again");
+        assert!(opened.window.named.is_some(), "the cell wasn't named");
         // A record nobody gave is said by the name of the session
         // asked for, never the cell's under it.
         let refused = "that session runs on kestrel, and no link carries a session's entries yet";

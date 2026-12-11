@@ -5,13 +5,12 @@
 //! these are.
 
 use crate::counting_by_night::{
-    NIGHT, also, begins, declaring, found, heard_only, hearing, still, until,
+    NIGHT, also, begins, declaring, found, heard_only, hearing, still, until, until_or,
 };
 use crate::counting_kinds::{
-    Asked, OWN, REST, answering, on_its_own, taken_up, taken_up_at, two_roots,
+    Asked, OWN, REST, answering, found_on, on_its_own, taken_up, taken_up_at, two_roots,
 };
 use crate::daemon::{Home, walks};
-use disk_guard::accounting::Counted;
 use disk_guard::config::Config;
 use disk_guard::counting::said::{NOTHING_COUNTED, under_way};
 use disk_guard::daemon::{Counter, Guard, Placing};
@@ -19,16 +18,6 @@ use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-
-/// What a count through `root` found, as of the disk `on_its_own`
-/// names for it: `own`'s, or every other root's.
-fn found_on(own: &Path, root: &Path) -> std::io::Result<Option<Counted>> {
-    let mut counted = found(root)?;
-    if let Some(counted) = counted.as_mut() {
-        counted.disk = if root.starts_with(own) { OWN } else { REST };
-    }
-    Ok(counted)
-}
 
 /// When a night's `pass`th pass begins, the first at `NIGHT` and each
 /// 400 seconds after the one before: past the five minutes a held
@@ -122,12 +111,15 @@ fn a_disk_held_at_each_of_a_nights_thirteen_passes_is_left_with_the_command_that
     let beside = busy.join("beside");
     fs::create_dir(&beside).unwrap();
     also(&mut config, "c beside", &beside);
+    // The disk it does count is answered as the one the look named
+    // for it: a disk is done by the number its count answers, and one
+    // answered as the held disk's ends the night's asks through that.
     let on = busy.clone();
     let (mut guard, heard, asked) = answering(&home, config, move |root| {
         if root.starts_with(&on) {
             return Err(under_way());
         }
-        found(root)
+        found_on(&on, root)
     });
     guard.count_placed_with(on_its_own(&busy));
     // The first pass asks through both disks, each after the held one.
@@ -136,7 +128,12 @@ fn a_disk_held_at_each_of_a_nights_thirteen_passes_is_left_with_the_command_that
             &heard,
             &["waits for another count"][..usize::from(passes > 1)],
         );
-        until(&mut guard, pass(passes), &|| tried(&asked) == asks);
+        let unmet = || {
+            let through = asked.lock().unwrap();
+            let (made, last) = (through.len(), through.last());
+            format!("ask {asks} of the night, at pass {passes}: {made} made, the last {last:?}")
+        };
+        until_or(&mut guard, pass(passes), &|| tried(&asked) == asks, &unmet);
         taken_up_at(&mut guard, pass(passes));
     }
     // The thirteenth ends the night as the disk it did count has it,
@@ -160,6 +157,44 @@ fn a_disk_held_at_each_of_a_nights_thirteen_passes_is_left_with_the_command_that
         &heard,
         &["waits for another count", "13 passes", NOTHING_COUNTED],
     );
+}
+
+// A disk is done by what a count answered and not by the look, so a
+// root the look has on another disk, whose count answers as the held
+// one, ends the wait for it: no pass asks through the held disk
+// again, and the night is whole. Only a case run in a folder whose
+// disk bore the held one's made-up number reached this, and hung
+// waiting for the ask that isn't made.
+#[test]
+fn a_held_disk_another_roots_count_answers_for_is_asked_through_no_more() {
+    let home = Home::new();
+    let (config, busy, sound) = two_roots(&home);
+    let on = busy.clone();
+    let (mut guard, heard, asked) = answering(&home, config, move |root| {
+        if root.starts_with(&on) {
+            return Err(under_way());
+        }
+        let mut counted = found(root)?;
+        if let Some(counted) = counted.as_mut() {
+            counted.disk = OWN;
+        }
+        Ok(counted)
+    });
+    guard.count_placed_with(on_its_own(&busy));
+    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
+    taken_up(&mut guard);
+    heard_only(&heard, &["waits for another count of it to end"]);
+    // Five minutes on the pass asks through nothing, and ends the
+    // night.
+    assert!(begins(&mut guard, pass(2)), "the held disk's pass began");
+    taken_up_at(&mut guard, pass(2));
+    assert_eq!(
+        *asked.lock().unwrap(),
+        [busy, sound],
+        "a held disk another root's count answered for is asked through again"
+    );
+    assert!(!begins(&mut guard, pass(3)), "the night is done");
+    assert!(begins(&mut guard, NIGHT + 20.0 * 3600.0), "but tomorrow");
 }
 
 #[test]

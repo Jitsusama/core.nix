@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use daemon_serve::watch::{Held, Watch, spoken};
 use serde_json::{Value, json};
@@ -39,6 +39,12 @@ const AGAIN: Duration = Duration::from_secs(2);
 /// How long a node may take to say one session, or its cells the first
 /// time.
 const ASKING: Duration = Duration::from_secs(5);
+/// The most bytes one line of an answer is read to: every session
+/// the node holds, listed, is a few hundred thousand, so nothing it
+/// says is near this, and a line with no end fills no memory.
+const ANSWER: usize = 64 * 1024 * 1024;
+
+pub(crate) mod waited;
 
 /// Where a realm's node listens, and how the realm was named.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -455,12 +461,27 @@ fn asked(node: &Node, ask: &Value) -> io::Result<Result<Value, Value>> {
 }
 
 /// One thing asked as `asked` asks it, the node given `waited` to
-/// say each line of its answer.
+/// say its answer whole, counted by a clock from when it was asked
+/// (waited.rs): a node that says a byte now and then, or lines
+/// that answer nothing, is waited on no longer than one that says
+/// nothing.
 fn asked_within(node: &Node, ask: &Value, waited: Duration) -> io::Result<Result<Value, Value>> {
-    let stream = said(node, ask)?;
-    stream.set_read_timeout(Some(waited))?;
-    for line in BufReader::new(stream).lines() {
-        let Some(answer) = spoken(&line?)? else {
+    let mut stream = BufReader::new(said(node, ask)?);
+    let until = Instant::now() + waited;
+    let unanswered = |why: io::Error| match why.kind() {
+        io::ErrorKind::TimedOut => {
+            let seconds = waited.as_secs();
+            let silent = format!("it took the ask and gave no answer in {seconds} seconds");
+            io::Error::new(io::ErrorKind::TimedOut, silent)
+        }
+        _ => why,
+    };
+    loop {
+        let left = until.saturating_duration_since(Instant::now());
+        let Some(line) = waited::line(&mut stream, left, ANSWER).map_err(unanswered)? else {
+            break;
+        };
+        let Some(answer) = spoken(&line)? else {
             continue;
         };
         if answer.get("id") == Some(&json!(2)) {

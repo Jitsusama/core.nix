@@ -1000,10 +1000,14 @@ fn let_go(daemon: &mut Daemon) {
             daemon.power.forget();
         } else if place == DISK {
             daemon.disk.forget();
-        } else {
+        } else if place == FIRMWARE {
             // How an act ended is said until the launcher shuts, as
-            // Firmware kept it; one still going is kept.
-            daemon.acting.ended.clear();
+            // Firmware kept it; one still going is kept, and so is an
+            // install stopped waiting for that fwupd goes on with.
+            // Firmware's alone to let go: done for Machine's rows too,
+            // as it was, an act's end went while Firmware was watched
+            // whenever Machine wasn't.
+            daemon.acting.let_go(&daemon.firmware);
         }
         daemon.kept.remove(place.name);
         daemon.held.retain(|key, _| !place.holds(key));
@@ -1921,7 +1925,7 @@ fn offered_by(
         for bit in firmware::unknown_first(device["Problems"].as_u64(), &UNKNOWN_SAID) {
             eprintln!(
                 "<4>fwupd names a problem this daemon's table doesn't know, bit {bit}, of \
-                 device {id}: its rows say it as problem-{bit}"
+                 device {id}: said as problem-{bit} where its device is listed"
             );
         }
         let flags = device["Flags"].as_u64();
@@ -1929,7 +1933,7 @@ fn offered_by(
         if !firmware::takes_updates(flags) {
             continue;
         }
-        let shown = told || !firmware::is_hidden(flags);
+        let shown = firmware::shown_to_its_asker(told, flags);
         let said = match proxy.call::<_, _, Vec<Dict>>("GetUpgrades", &(id,)) {
             Ok(releases) => Ok(releases.first().map(as_json)),
             Err(zbus::Error::MethodError(name, why, _)) => {
@@ -2431,6 +2435,28 @@ fn acted(shared: &Shared, id: &Value, act: &str, said: &Value) -> Value {
 /// given; another asked while one goes is refused as `busy`, since fwupd
 /// puts in one thing at a time. fwupd is asked again as it ends, whatever
 /// it said.
+/// How an act that ended is kept, or nothing where it isn't. How it
+/// ended is said while Firmware's rows are watched, and a launcher
+/// opened after has nothing to be told of it, but of one the daemon
+/// stopped waiting for: fwupd may go on with that, and the launcher
+/// opened next is told it is this daemon's own, where unkept it read as
+/// another's. A wait of half an hour or more most often runs out with
+/// the launcher shut (a council, 2026-12-11).
+fn ended_as(
+    done: &Result<(), acts::Refused>,
+    patience: Duration,
+    watched: bool,
+) -> Option<firmware_rows::Ended> {
+    match done {
+        Err(refused) if refused.code == "stopped" => Some(firmware_rows::Ended::Stopped(
+            patience.as_secs().div_ceil(60),
+        )),
+        Ok(()) if watched => Some(firmware_rows::Ended::Done),
+        Err(refused) if watched => Some(firmware_rows::Ended::Refused(refused.message.clone())),
+        _ => None,
+    }
+}
+
 fn firmware_act(shared: &Shared, id: &Value, act: &str, said: &Value) -> Value {
     let text = |name: &str| said[name].as_str().unwrap_or("").to_owned();
     let key = match act {
@@ -2467,16 +2493,8 @@ fn firmware_act(shared: &Shared, id: &Value, act: &str, said: &Value) -> Value {
     {
         let mut daemon = lock(&shared.daemon);
         daemon.acting.going = None;
-        // How it ended is said while Firmware's rows are watched, and a
-        // launcher opened after has nothing to be told of it.
-        if makes(&daemon, FIRMWARE) {
-            let ended = match &done {
-                Ok(()) => firmware_rows::Ended::Done,
-                Err(refused) if refused.code == "stopped" => {
-                    firmware_rows::Ended::Stopped(patience.as_secs().div_ceil(60))
-                }
-                Err(refused) => firmware_rows::Ended::Refused(refused.message.clone()),
-            };
+        let watched = makes(&daemon, FIRMWARE);
+        if let Some(ended) = ended_as(&done, patience, watched) {
             daemon.acting.ended.insert(key, ended);
         }
         daemon.hurried.insert("firmware".to_owned());
@@ -2683,6 +2701,78 @@ mod tests {
         assert!(install_held(&shared), "read for a list, its rows are made");
         let_go(&mut lock(&shared.daemon));
         assert!(!install_held(&shared), "a list's rows stayed as a watch's");
+    }
+
+    // How an act ended is Firmware's to let go, as its own watch ends.
+    // Let go for Machine's rows too it went while Firmware was watched
+    // whenever Machine wasn't, at the next watch of anything beginning
+    // or ending; and an install stopped waiting for outlasts the watch
+    // while fwupd names it going still.
+    #[test]
+    fn how_an_act_ended_is_let_go_as_firmwares_watch_ends_alone() {
+        let vocabulary: Value = serde_json::from_str(include_str!("../tests/words.json"))
+            .expect("the launcher's words parse");
+        let root = Root::new(std::env::temp_dir());
+        let shared = alone(&root, Some(Words::new(&vocabulary, ",", ".")));
+        let ends = |shared: &Shared| {
+            let daemon = lock(&shared.daemon);
+            daemon.acting.ended.keys().cloned().collect::<Vec<_>>()
+        };
+        {
+            let mut daemon = lock(&shared.daemon);
+            daemon.firmware = vec![
+                json!({ "key": "firmware:b10", "kind": "firmware", "id": "b10",
+                "name": "System Firmware", "version": "1.12.0",
+                "problems": ["update-in-progress"] }),
+                json!({ "key": "firmware:d1", "kind": "firmware", "id": "d1",
+                "name": "Dock", "version": "1", "problems": [] }),
+            ];
+            let ended = &mut daemon.acting.ended;
+            ended.insert("install:b10".to_owned(), firmware_rows::Ended::Stopped(30));
+            ended.insert("install:d1".to_owned(), firmware_rows::Ended::Done);
+            // As a watch of Firmware read for and not yet held.
+            daemon.arriving.insert(FIRMWARE.name);
+            let_go(&mut daemon);
+        }
+        assert_eq!(
+            ends(&shared),
+            ["install:b10", "install:d1"],
+            "how an act ended went while Firmware was watched, Machine unwatched"
+        );
+        {
+            let mut daemon = lock(&shared.daemon);
+            daemon.arriving.remove(FIRMWARE.name);
+            let_go(&mut daemon);
+        }
+        assert_eq!(
+            ends(&shared),
+            ["install:b10"],
+            "as Firmware's watch ended: one done is let go, one fwupd goes on with kept"
+        );
+    }
+
+    #[test]
+    fn a_stopped_install_is_kept_whether_or_not_firmware_is_watched() {
+        use firmware_rows::Ended;
+        let patience = Duration::from_secs(1741);
+        let stopped = || Err(acts::refused("stopped", "stopped waiting"));
+        let failed = || Err(acts::refused("failed", "no"));
+        let half = Some(Ended::Stopped(30));
+        let no = Some(Ended::Refused("no".to_owned()));
+        for (done, watched, kept, wrong) in [
+            (stopped(), true, half.clone(), "stopped, watched"),
+            (stopped(), false, half, "stopped, unwatched"),
+            (Ok(()), true, Some(Ended::Done), "done, watched"),
+            (Ok(()), false, None, "done, unwatched"),
+            (failed(), true, no, "refused, watched"),
+            (failed(), false, None, "refused, unwatched"),
+        ] {
+            assert_eq!(
+                ended_as(&done, patience, watched),
+                kept,
+                "how an install's end is kept: {wrong}"
+            );
+        }
     }
 
     fn given(line: &str) -> Vec<String> {
