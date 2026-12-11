@@ -324,8 +324,12 @@ record="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trains"
 forged=$(forge "${main_date}" "${tip}^1^{tree}")
 refused "${forged}" "a train pushed by another, merged as this one was"
 # Each of these is taken for one this checkout pushed, so what is
-# checked of every merge is what refuses it.
+# checked of every merge is what refuses it. One dated as main is
+# what a making before 11 December 2026's eighth change left where
+# main was dated at or ahead of its clock: taken, its main would
+# read as a merge of its own.
 for case in \
+  "its merges dated as main:$(forge "${main_date}" "${tip}^1^{tree}")" \
   "another tree halfway:$(forge "${stamp}" "${base}^{tree}")" \
   "dated before main:$(forge $((main_date - 1)) "${tip}^1^{tree}")" \
   "dated past now:$(forge 2524608000 "${tip}^1^{tree}")" \
@@ -3842,16 +3846,54 @@ done
 # A name is its pusher's to choose: one a shell would run is neither
 # said nor made a command of.
 run_me="landing/odd;touch\${IFS}ran;\$(id)"
+# Nor is one said where it is taken down and the delete fails, which
+# its pusher can make it do by moving the branch: here git refuses
+# the delete in words that hold the name, and then can't read it.
+# Until the change after 11 December 2026's ninth git's words, and
+# that whether the branch stands isn't known, said the name.
+run_spent="landing/gone;touch\${IFS}ran;\$(id)"
+mkdir "${work}/odd-held"
+printf '#!%s\n' "${BASH}" > "${work}/odd-held/git"
+cat >> "${work}/odd-held/git" << ODD
+if [[ \$1 == push && " \$* " == *" --delete "*"landing/gone"* ]]; then
+  echo "error: failed to push \${!#}" >&2
+  exit 1
+fi
+if [[ \$1 == ls-remote && \${!#} == refs/heads/landing/gone* ]]; then
+  : > "${work}/odd-held/played"
+  echo "fatal: couldn't read \${!#}" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+ODD
+chmod +x "${work}/odd-held/git"
 git push -q origin "${misnamed}:refs/heads/landing/not-its-id" \
   "${spent}:refs/heads/landing/old-and-misnamed" \
-  "${misnamed}:refs/heads/${run_me}"
+  "${misnamed}:refs/heads/${run_me}" "${spent}:refs/heads/${run_spent}"
 rode goes "riding ${many_head:0:12}" "a train is made that will carry some" \
   make "${many_head}"
 kept=$(made)
 pass "${kept}"
 peer_moves > /dev/null
-rode goes "1 riders on passes said on origin, not kept here: ${left_head}, of" \
+PATH="${work}/odd-held:${PATH}" \
+  rode goes "1 riders on passes said on origin, not kept here: ${left_head}, of" \
   "a landing carries the one head that may ride" land "${kept}"
+played odd-held "a landing carries the one head that may ride"
+for each in \
+  "isn't said here, stands at ${spent:0:12}, a train's tip dated 19" \
+  "merge-train: what git said of that branch holds its name, so it isn't said here." \
+  "merge-train: whether that branch still stands isn't known: origin couldn't be read after."; do
+  if [[ ${said} != *"${each}"* ]]; then
+    echo "FAIL a branch whose name a shell would run is taken down unnamed" \
+      "where its delete fails (${each}): ${said}" >&2
+    failed=1
+  fi
+done
+if [[ ${said} == *'gone;touch'* ]]; then
+  echo "FAIL and neither git's words of it nor the landing's say its" \
+    "name: ${said}" >&2
+  failed=1
+fi
 for each in \
   "${clashes:0:12}, whose landing origin says has begun, isn't carried: ${clash_head:0:12}, a head of its, doesn't merge clean" \
   "${owing:0:12}, whose landing origin says has begun, isn't carried: main's gate, asked what tests it owes, ended 1" \
@@ -3918,7 +3960,7 @@ for each in "${clashes}" "${owing}" "${aged}" "${theirs}" "${left}"; do
   git push -q origin --delete "refs/heads/landing/${each}"
 done
 git push -q origin --delete refs/heads/landing/not-its-id \
-  "refs/heads/${run_me}"
+  "refs/heads/${run_me}" "refs/heads/${run_spent}"
 
 # A tip that carries another landing's head and doesn't type-check
 # is laid once more with none carried, since whose the break is
