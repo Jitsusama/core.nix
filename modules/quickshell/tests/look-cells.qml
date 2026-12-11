@@ -987,10 +987,33 @@ QtObject {
             + "a field it says that isn't read here dropping nothing",
             [one.id, one.said, one.title, one.kind, one.target, one.cell, one.raised, one.words,
                 one.offers],
-            ["stood:2AF2DH:5ae5c14b2d1778af", "5ae5c14b2d1778af", "World's branches", "terminal",
+            ["stood:2AF2DH:5ae5c14b2d1778af", "5ae5c14b2d1778af", "World's branches", "file",
                 "2AF2DH", "2AF2DH", 2, "7,595 became 6,595 overnight. Names you may want.",
                 [{ value: "let-go", label: "Let Them Go", follows: "They go." },
                     { value: "Keep Those Names", label: "Keep Those Names", follows: "" }]]);
+        // A file that names its whole copy under its session's own quest is opened from
+        // there (Now.qml's openLook), so it stays a file, with no words of its own; any
+        // other file, and a diff, leads to its session.
+        expect("a file naming a copy in shape under its session's quest stays a file, that "
+            + "copy its to open", [one.text, one.whole, LookStands.opensWhole(one)],
+            ["", { quest: "QEST-20261201-2AF2DH", path: "attachments/looks/night.md",
+                sum: "0".repeat(64), picture: false }, true]);
+        const copyOf = more => Object.assign({ quest: "QEST-20261201-2AF2DH",
+            path: "attachments/looks/night.md", sha256: "0".repeat(64) }, more);
+        const leads = more => listed([seat("2AF2DH", [said(more)])]).waiting
+            .map(each => [each.kind, each.target, LookStands.opensWhole(each)]);
+        expect("one whose copy is another quest's, out of shape or unsaid, and a diff "
+            + "naming one, lead to their session",
+            [leads({ copy: copyOf({ quest: "QEST-20261201-VICTIM" }) }),
+                leads({ copy: copyOf({ sha256: "0".repeat(63) }) }),
+                leads({ copy: copyOf({ path: "attachments/../../etc/passwd" }) }),
+                leads({ copy: null }), leads({ kind: "diff" })],
+            Array.from({ length: 5 }, () => [["terminal", "2AF2DH", false]]));
+        const filedSo = Looks.looks([{ file: "night.json",
+            text: LookStands.files([again])[0].text }], {}, now).waiting[0];
+        expect("and only one read from a presence opens so: a file of the looks folder "
+            + "saying the same opens what it points at",
+            [filedSo.kind, LookStands.opensWhole(filedSo)], ["file", false]);
         expect("his choice goes to the session that says it, by the id and showing it says "
             + "and the value it gave the choice",
             LookStands.answer(one, one.offers[0], now),
@@ -1034,8 +1057,8 @@ QtObject {
             + "opens, leads to its session, as a file does, and so does a file on the web",
             [led("file:///etc/passwd"), led("https://example.com@evil.example/"),
                 led("https://example.com\\@evil.example/"),
-                listed([seat("ROOM01", [said({ target: "https://example.com/night.md" })])])
-                    .waiting.map(each => each.kind)],
+                listed([seat("ROOM01", [said({ target: "https://example.com/night.md",
+                    copy: null })])]).waiting.map(each => each.kind)],
             [[["terminal", "ROOM01"]], [["terminal", "ROOM01"]], [["terminal", "ROOM01"]],
                 ["terminal"]]);
         const unread = [said({ id: "" }), said({ id: "a\u202eb" }), said({ title: " " }),
@@ -1061,9 +1084,11 @@ QtObject {
                 LookStands.files([seat("ANOTHR", [said({})]), again]).map(each => each.file),
                 LookStands.files([again, seat("ANOTHR", [said({ title: "Mine" })])]).length,
                 LookStands.files([again, seat("ANOTHR", [said({})], "QEST-2-OTHERS")]).length,
-                LookStands.files([again, seat("ANOTHR", [said({})], "")]).length],
+                LookStands.files([again, seat("ANOTHR", [said({})], "")]).length,
+                LookStands.files([again, seat("ANOTHR", [said({ copy: { path: "a/night.md",
+                    quest: "QEST-20261201-2AF2DH", sha256: "1".repeat(64) } })])]).length],
             [["presence:2AF2DH:5ae5c14b2d1778af"], ["presence:2AF2DH:5ae5c14b2d1778af"], 2, 2,
-                2]);
+                2, 2]);
         const busy = seat("2AF2DH", [said({})]);
         busy.presence.working = true;
         expect("they're said the same while its presence says them the same",

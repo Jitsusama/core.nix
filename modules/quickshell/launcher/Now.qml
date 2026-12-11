@@ -1384,7 +1384,9 @@ Provider {
         if (one.kind === "terminal") {
             if (!goToCell(one))
                 return false;
-        } else if (LookWants.opensCopy(one)) {
+        } else if (LookWants.opensCopy(one) || LookStands.opensWhole(one)) {
+            // One its session's presence says, naming its whole file here, carries no
+            // words: its copy opens, or it leads to its session, as a room's picture.
             // A room's file, its words carried by its want (LookWants.js's carried): the
             // room's path names nothing here, so they're written to a file of this
             // machine's own and that is opened, once it's whole (lookCopied). One that
@@ -1574,6 +1576,12 @@ Provider {
         if (fell === "start" && to.his)
             provider.launcher?.tellOnOpen([[waitingSaid(LookCopies.shortSaid(code, fell), {}),
                 ""]], true, one.id);
+        // One a presence says is settled as any look opened is, which tells its session
+        // he saw it where that is all it waits for (settleLook).
+        if (to.his && LookStands.stood(one)) {
+            settleLook(one, "opened", waitingSaid("openedHow", {}));
+            return;
+        }
         const seen = to.his ? LookWants.openAnswers(one) : null;
         if (seen !== null)
             answerLook(one, { value: seen, label: one.offers[0].label }, true);
@@ -2249,7 +2257,7 @@ Provider {
             // it says what its Open opens: a copy, or only its start.
             // One naming its whole file here says that opens, and one carrying words
             // shows how they begin, so what it is reads before it's opened.
-            fact("target", LookWants.opensSaid(one) === ""
+            fact("target", LookWants.opensSaid(one) === "" && !LookStands.opensWhole(one)
                 ? ForYou.pointsAt(one.kind, target, say)
                 : waitingSaid(LookCopies.opensSaid(one) || LookWants.opensSaid(one), {})),
             fact("begins", LookWants.opensCopy(one) ? LookCopies.firstLines(one.text) : "")
