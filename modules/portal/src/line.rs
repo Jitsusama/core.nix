@@ -415,10 +415,10 @@ fn named_less(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>)
     if free < LEAST {
         return fitted(&unnamed, theme, room);
     }
-    // Cut as it's drawn, on one line, so a break in a name is never
-    // measured as it lies.
+    // Cut as it's drawn, on one line, which is how `cut` measures a
+    // name: a break in one is never measured as it lies.
     let shorter = Says {
-        named: &cut(&one_line(says.named), free),
+        named: &cut(says.named, free),
         ..*says
     };
     (left(&shorter, theme, whole), right)
@@ -643,6 +643,11 @@ pub fn noted(frame: &mut Frame, row: u16, note: &[String], whole: bool, theme: &
     frame.write(0, row, &said, text, frame.columns);
 }
 
+/// The words the line names a mode by, as his editor's does: one of a
+/// selection's kinds opens with the other's.
+#[cfg(test)]
+pub(crate) const NAMED: [&str; 2] = ["insert", "visual"];
+
 /// A line's two sides, for the cases here and the window's, which read
 /// a whole row back. Its left says only a mode by its word and how far
 /// back the cell is scrolled, and nothing so far apart as two squares,
@@ -655,10 +660,7 @@ pub fn noted(frame: &mut Frame, row: u16, note: &[String], whole: bool, theme: &
 pub(crate) fn parted(line: &str) -> (&str, &str) {
     let line = line.trim_end();
     let (left, right) = line.split_once("  ").unwrap_or((line, ""));
-    let lefts = ["insert", "visual"]
-        .iter()
-        .any(|mode| left.starts_with(mode))
-        || left.ends_with(" back");
+    let lefts = NAMED.iter().any(|mode| left.starts_with(mode)) || left.ends_with(" back");
     if lefts {
         (left, right.trim_start())
     } else {
@@ -1879,7 +1881,7 @@ mod tests {
             named: "Make the Portal's Bar\nFlush With Pi's",
             ..says
         };
-        for columns in [70, 69, 45] {
+        for columns in 12..=80 {
             assert_eq!(
                 at(columns, &broken),
                 at(columns, &says),

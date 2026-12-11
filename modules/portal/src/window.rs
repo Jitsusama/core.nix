@@ -1542,7 +1542,7 @@ mod tests {
     use crate::handed::{self, Closes, PART};
     use crate::language;
     use crate::last::State;
-    use crate::line::parted;
+    use crate::line::{NAMED, parted};
     use crate::node::Node;
     use crate::sprout::{Sprout, Started};
 
@@ -1724,10 +1724,6 @@ mod tests {
         let refused = Failure::new(Exit::NotFound, format!("{address} has nothing to join"));
         Told::Reach(Answered::Words(Box::new(cell), Err(refused)))
     }
-
-    /// The words the line names a mode by, as his editor's does: one
-    /// of a selection's kinds opens with the other's.
-    const NAMED: [&str; 2] = ["insert", "visual"];
 
     /// Whether a line reads as Normal's: it names no mode after the
     /// cell, as his editor's names none there. A line over a command
@@ -7823,6 +7819,22 @@ mod tests {
         assert_eq!(
             opened.rows()[7],
             format!("Gate on a Room  insert{}W 1 needs you", " ".repeat(25))
+        );
+    }
+
+    #[test]
+    fn the_line_opens_with_the_cell_s_name_as_the_node_says_it_anew() {
+        // The name is the node's record of the cell, taken again at
+        // each thing the node says: a session named anew is named so
+        // on the line of a window still open on it.
+        let mut opened = opened("echo ready; sleep 30");
+        opened.until("ready");
+        let renamed = json!({"key": "cell:GATE01", "title": "π - Gate Rebuilt - core.nix"});
+        let heard = Told::Node(Heard::Answer(json!({"changed": [renamed]})));
+        opened.window.hear(heard).expect("it hears");
+        assert_eq!(
+            opened.rows()[7],
+            format!("Gate Rebuilt{}W 1 needs you", " ".repeat(35))
         );
     }
 
