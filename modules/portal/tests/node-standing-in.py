@@ -263,14 +263,22 @@ WHOLE = {
 # The page a fourth session points him at the same way, the oldest, which
 # asks him to pick: the session, the answers it offers, each by its label
 # and what follows it, with no value apart from the label, and the look as
-# its entry says it. Why it matters is fifty lines, more than a side has
-# rows for and fewer than two pages of it, each one word so that a side of
-# any width the check's window gives it holds one to a row.
+# its entry says it. Why it matters opens with one word wider than any
+# side the check's window gives, an address forty steps deep, which a side
+# breaks across rows; then fifty lines, more than a side has rows for and
+# fewer than two pages of it, each one word so that a side of any width
+# the check's window gives it holds one to a row.
 WHICH_BY = "KEYS02"
+WHICH_DEEP = "https://tern.example/keys/" + "/".join(f"step-{step:02}" for step in range(1, 41))
 WHICH_MATTERS = " ".join(
-    f"room-{room:02}-is-keyed-after-room-{room - 1:02}-and-waits-a-day-for-it"
-    "-while-the-node-cuts-its-key-and-says-so-to-the-rooms-beside-it"
-    for room in range(1, 51)
+    [
+        WHICH_DEEP,
+        *(
+            f"room-{room:02}-is-keyed-after-room-{room - 1:02}-and-waits-a-day-for-it"
+            "-while-the-node-cuts-its-key-and-says-so-to-the-rooms-beside-it"
+            for room in range(1, 51)
+        ),
+    ]
 )
 WHICH_OFFERS = [
     ("The first room", "It is keyed now and the second waits a day."),
