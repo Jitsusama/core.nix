@@ -191,6 +191,10 @@ pub enum Came {
 pub enum Ended {
     /// Joel closed it; the cell runs on.
     Left,
+    /// He asked for the portal installed now to be started in its
+    /// place, on the cell it showed ([`crate::again`]); the cell
+    /// runs on.
+    Again,
     /// A signal stopped it; the cell runs on.
     Stopped,
     /// Its terminal could no longer be read; the cell runs on.
@@ -761,7 +765,7 @@ impl<Out: Write> Window<Out> {
                         Does::Close => self.closes(),
                         Does::Undo(closes) => self.undoes(closes),
                         Does::Again(rows) => self.ends_again(rows),
-                        Does::Leave => return Ok(Some(Ended::Left)),
+                        Does::Leave | Does::Restart => return Ok(Some(asked_to_end(&does))),
                         Does::Choose(step) => self.choose(step),
                         Does::Open => self.open_chosen(),
                         Does::Outline => self.outlines(),
@@ -1329,6 +1333,16 @@ pub fn run(
     (shown, ended)
 }
 
+/// How a window ends that he asked to end: closed, or with the
+/// portal started again in its place.
+fn asked_to_end(does: &Does) -> Ended {
+    if *does == Does::Restart {
+        Ended::Again
+    } else {
+        Ended::Left
+    }
+}
+
 /// How a window's end is said to the journal, and how much it matters
 /// there: an end he asked for is said as any day's, a join that ended
 /// by itself other than well is odd, and a window that broke or lost
@@ -1336,6 +1350,7 @@ pub fn run(
 fn journalled(ended: &io::Result<Ended>) -> (Weight, String) {
     match ended {
         Ok(Ended::Left) => (Weight::Said, "he closed it".to_owned()),
+        Ok(Ended::Again) => (Weight::Said, "he started it again".to_owned()),
         Ok(Ended::Stopped) => (Weight::Said, "a signal stopped it".to_owned()),
         Ok(Ended::Lost) => {
             let how = "its terminal could no longer be read";
@@ -12535,7 +12550,7 @@ mod tests {
         std::os::unix::fs::symlink(store.join("two/portal"), &link).expect("its link");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         let said = bottom(&opened);
-        assert!(said.ends_with("  newer portal: open again"), "{said:?}");
+        assert!(said.ends_with("  newer portal: :restart"), "{said:?}");
         let entries: Vec<_> = std::iter::from_fn(|| journal::tests::next(&heard)).collect();
         let of_it = |entry: &&String| entry.starts_with("MESSAGE=a newer portal is installed: ");
         let [entry] = entries.iter().filter(of_it).collect::<Vec<_>>()[..] else {
@@ -12547,7 +12562,7 @@ mod tests {
         );
         // It stands at his next key, and is journalled no more.
         opened.type_in("jk");
-        let stood = bottom(&opened).ends_with("newer portal: open again");
+        let stood = bottom(&opened).ends_with("newer portal: :restart");
         assert!(stood, "it went");
         let again = std::iter::from_fn(|| journal::tests::next(&heard)).any(|entry| of_it(&&entry));
         assert!(!again, "journalled a second time");
@@ -12562,8 +12577,9 @@ mod tests {
                 said: said.to_owned(),
             })
         };
-        let ends: [(io::Result<Ended>, Weight, &str); 8] = [
+        let ends: [(io::Result<Ended>, Weight, &str); 9] = [
             (Ok(Ended::Left), Weight::Said, "he closed it"),
+            (Ok(Ended::Again), Weight::Said, "he started it again"),
             (Ok(Ended::Stopped), Weight::Said, "a signal stopped it"),
             (
                 Ok(Ended::Lost),
@@ -12684,6 +12700,14 @@ mod tests {
         opened.type_in(":q");
         let closed = opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(closed, Some(Ended::Left));
+        // And what starts the portal again ends it as asked to be.
+        opened.type_in(":rest");
+        let again = opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(
+            again,
+            Some(Ended::Again),
+            ":rest didn't end it to start again"
+        );
     }
 
     #[test]
