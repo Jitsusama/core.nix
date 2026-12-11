@@ -144,6 +144,32 @@ function runWithin(due, budget, clock, said) {
     return due.slice(ran);
 }
 
+// One turn at what waits on a frame: what an earlier turn left (`kept.carried`) first, then
+// what this one brings (`due`), run only while the turn has room (runWithin, `room.budget` ms
+// by `room.clock`). Gives whether any is left for a turn of its own. The kept list is let go
+// before any runs, so one that shuts the launcher, which runs all that wait (carriedLeft),
+// runs none of them twice; and where one did shut it (`room.shut`), those it left run at
+// once, as no frame is coming. One left for a later turn is told so when it runs (`true`),
+// since a clock it reads then holds the turns it waited as well as its frame.
+function carriedWithin(kept, due, room, said) {
+    const waited = kept.carried.concat(due);
+    kept.carried = [];
+    const left = runWithin(waited, room.budget, room.clock, said);
+    if (room.shut()) {
+        runEach(left, said);
+        return false;
+    }
+    kept.carried = left.map((then) => () => then(true));
+    return left.length > 0;
+}
+
+// What earlier turns left, taken for a caller that runs it now, as the launcher's shut does.
+function carriedLeft(kept) {
+    const left = kept.carried;
+    kept.carried = [];
+    return left;
+}
+
 // How Return over a selection ends once its rows that act at once have run (Launcher.qml's
 // ranOver), given whether one of them asked to keep the launcher, `stayed`, how many of them
 // `threw`, and how many rows Return takes somewhere, `opening`: the launcher is kept where

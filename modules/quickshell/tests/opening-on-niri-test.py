@@ -3018,14 +3018,8 @@ def test_a_kept_opening_wakes_its_sources_a_frame_apart(shell: Shell) -> None:
     wakes them all in one slice, which would leave no slice but the last to say so, so each
     source here charges its slice the whole budget (wakeEachAlone): a slice held to its budget
     wakes one, and one that isn't wakes more.
-
-    What waits on one frame is held to its turn's room the same way: everything due at a swap
-    ran in the turn that heard it, and one such turn of 22 ms held his opening of 22:53:51 on
-    2026-12-10 from his keys. Charged the whole budget each, three asked to wait on one frame
-    run in three turns, one after another, which the shell reports by their count, not a time.
     """
     woke: list[Json] = []
-    turns: list[int] = []
     shell.as_account(shell.ipc("wakeEachAlone", "true"))
     try:
         nth = opened_from_kept(shell)["nth"]
@@ -3035,18 +3029,6 @@ def test_a_kept_opening_wakes_its_sources_a_frame_apart(shell: Shell) -> None:
             return bool(woke) and "slices" in woke[0]
 
         shell.launcher_until(slept)
-
-        def apart(said: str) -> bool:
-            turns[:] = [int(turn) for turn in said.split()]
-            return True
-
-        since = shell.mark()
-        shell.as_account(shell.ipc("frameWorkTried"))
-        # A key, so a frame is drawn though nothing else moves: niri sends none to a surface
-        # it needn't draw.
-        shell.type_in("b")
-        shell.reported("three that waited on one frame ran in turns ", apart, since)
-        shell.close_launcher()
     finally:
         shell.as_account(shell.ipc("wakeEachAlone", "false"))
     # A refresh held for home's finding is a slice of its own, which wakes no source and has
@@ -3059,8 +3041,44 @@ def test_a_kept_opening_wakes_its_sources_a_frame_apart(shell: Shell) -> None:
     assert len(slices) > 1, f"the sources woke in one slice: {slices}"
     assert all(each["spent"] for each in slices[:-1]), f"a slice ended before its budget: {slices}"
     assert not slices[-1]["spent"], f"the last slice said it ended on its budget: {slices}"
-    # The shell reports once all three have run, so the report holds three.
-    assert turns == sorted(set(turns)), f"two that waited on a frame shared a turn: {turns}"
+
+
+def test_what_waits_on_one_frame_runs_a_turn_apart(shell: Shell) -> None:
+    """Three that wait on one frame run in three turns of the loop, and need no frame for it.
+
+    Everything due at a swap ran in the turn that heard it, and one such turn of 22 ms held
+    his opening of 22:53:51 on 2026-12-10 from his keys. The shell gives each of three a turn
+    of its own and reports the turn each ran in, counted from the ask, so turns are read and
+    no time. First with niri held, handed over as a swap's handler hands what it heard: the
+    two after the first must come by the loop alone, as niri sends no frame to a surface it
+    needn't draw and what waited for one waited 6,962 ms (2026-11-13). Then waiting on a real
+    frame, a key drawing it, which shows the swap hands them to the same rule.
+    """
+
+    def turns_of(road: str) -> list[int]:
+        turns: list[int] = []
+
+        def told(said: str) -> bool:
+            turns[:] = [int(turn) for turn in said.split()]
+            return True
+
+        since = shell.mark()
+        shell.as_account(shell.ipc("frameWorkTried", road))
+        if road == "swap":
+            shell.type_in("b")
+        shell.reported("three that waited on one frame ran in turns ", told, since)
+        return turns
+
+    opened_from_kept(shell)
+    try:
+        with launcher_on_niri.niri_held():
+            held = turns_of("turn")
+        swapped = turns_of("swap")
+    finally:
+        shell.close_launcher()
+    assert held == [1, 2, 3], f"with no frame coming, the three ran in turns {held}"
+    after = [turn - swapped[0] for turn in swapped]
+    assert after == [0, 1, 2], f"waiting on one frame, the three ran in turns {swapped}"
 
 
 def test_a_kept_opening_finds_home_again_in_a_slice_of_its_own(shell: Shell) -> None:
