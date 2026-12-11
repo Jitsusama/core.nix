@@ -23297,27 +23297,34 @@ cell that sprouted it or by that room where no session of it ever
 showed, never because the hold it was asked from is gone.
 
 A connection may open with `{"EndStarted": {"held"}}`, the end of
-a lane the asker's cell sprouted on a room beside this one, as
+a lane the asker's cell sprouted, below its own hold on this machine
+or on a room beside it, as
 `mycelium holds <id> end` asks where no node's own socket is there
 and `MYCELIUM_WORKER_SOCKET` is told; any other field refuses it,
 and `--tree` is refused by the command, which then asks nothing.
 The asker is the session the node lists in the hold the kernel
 shows the connection's process below, judged as a sprout's is. The
-node ends it only where its own book of starts says the newest
-start held as `held` landed on another machine, names that
+node ends it only where its own book of starts, in the newest
+start held as `held`, names that
 session's address its starter and names that hold the one it was
-sprouted from, as it books a sprout beside: no hold on this
-machine, none the person started, none another cell did and none
+sprouted from, as it books a sprout: not the asker's own hold,
+none the person started, none another cell did and none
 sprouted from another hold, since an address is what a session
 says of itself and the hold is the kernel's word. A cell reopened
 in a new hold ends its earlier lanes by its orchestrator's route
-or the person. It asks that machine, through the link reaching it, to
+or the person. A lane the book says landed on this machine the
+node ends itself, as its own socket ends a hold for its starter,
+and what that lane sprouted ends with it (below); until 11
+December 2026 it refused one, which ended only once its asker's
+hold had gone. For a lane that landed on another machine it asks
+that machine, through the link reaching it, to
 end the hold for that cell as the start's starter (`End`, frame
 18), and that machine's node ends it only where its own book let
 the start go ahead as relayed from this one. It answers
 `{"Ok": {"Ended": {"machine", "held", "ending"}}}`, the machine
-and the hold this node asked, by whatever name that machine
-answered, and `ending` as it said, `gently` or `killed`; or
+and the hold this node asked or ended here, by whatever name that
+machine answered, and `ending` as it said or as it ended here,
+`gently` or `killed`; or
 `{"Err": "why"}`, one line. Where that machine answers of another
 hold it is refused so, in this node's words, naming the hold asked
 alone, since that one may still run; the node's log names the
@@ -23346,7 +23353,13 @@ nothing of what it answered.
 
 A hold that is no such start is refused in one set of words,
 whichever it is, naming the hold as asked, the asker's address and its hold,
-so an asker learns nothing of another cell's starts. A lane that is
+so an asker learns nothing of another cell's starts. The words end
+with the two asks that do end a hold from where the asker stands,
+`mycelium holds <id> end` of a lane it sprouted from the hold it
+still runs in, by the id its sprout was answered, and
+`mycelium holds self end` of its own hold, and say that any other
+hold isn't the cell's to end and is told to its orchestrator, as a
+finding. A lane that is
 such a start, and that more than one session on its room claims by
 what this node last heard of that room's sessions, whether each
 lives, is parked or is out of reach, is refused in words of its own
@@ -23358,11 +23371,44 @@ whose hold and session it could tell, the node's log says who
 asked, in which hold, and what came of it. An `EndStarted`
 on a connection holding a presence is refused.
 
-Once a hold a sprout came from is gone here, the node ends the hold
-sprouted from it, and each sprouted from that in turn, as what is
-held changes and each minute after, as the person's own end does.
-Ending the session that asked, its quest or its orchestration ends
-its hold, so this one rule ends their sprouts too. A sprout's parent
+A hold sprouted from another ends with it only where that one was
+ended by an act that means what it sprouted too: an end asked of it
+for another than the session in it. That is the person's end of it,
+at the node's own socket or over a proven link, its orchestrator's,
+its starter's (`End` as its starter, and `EndStarted` of a lane held
+here), and the node's own as it ends such a family. As such an end
+is asked the node keeps that it was, in a folder of its own beside
+the folder of held sessions, that folder's path with the extension
+`families`: a file named by the hold's id, holding the id and a
+newline, written whole under another name and renamed, in a folder
+made for the node's account alone and believed only while it is that
+account's, no other's to write in and no link. Where it can't be
+kept the hold ends all the same and what it sprouted lives, the log
+saying so. Once a hold so kept
+is gone here, the node ends each hold sprouted from it, and each
+sprouted from that in turn, each as its parent was, as what is held
+changes and each minute after. A hold gone any other way ends
+nothing it sprouted: one its own session ended (`EndOwn`), one
+carried to another machine, one parked, a fork's, one lost to a boot
+or to a machine short of memory, and one that went by no act at
+all, killed or its machine stopped, each leave their sprouts living,
+to end themselves or be ended by the person or by the cell that
+sprouted them (`EndStarted`). A carry writes no such file and
+carries none, so no family is ended on another machine by what was
+kept here. Until 11 December 2026 a hold gone for any cause ended
+what it sprouted, so a seat carried to another room took every lane
+it had sprouted down behind it. What is kept of an end asked says
+nothing of a hold held again under that id since, by the `since` of
+its record at or past the file's time, to the second, and is taken
+away then; so a hold ended in the very second it began leaves its
+sprouts living. It is taken away too once its hold left neither
+record nor socket and no held sprout names it, and left where a
+sweep couldn't read all that is kept of sprouts. A folder there
+that isn't the node's own, or that can't be read, ends nothing, the
+log saying why once; a name in it that is no id, and what is no
+plain file, says nothing and is taken away. A lane sprouted after
+the end was asked and before its parent went ends at the next
+sweep. A sprout's parent
 is the one its newest line in the book of starts names, and a hold
 whose newest line there is no sprout's isn't one. Only for a hold the
 book has no line of is it the one kept in `starts.sprouted`, so a

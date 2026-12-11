@@ -64,8 +64,9 @@ to an area, each a module of `tests.rs` that shares its helpers:
   named. The log says who sprouts the lane and never its words, and
   it is fenced and booked as any sprout of its hold.
 - `kept.rs`: what a node keeps of its sprouts beside the book of
-  starts. A sprout ends with the hold it came from though the book let
-  its line go, one from before its parent was kept is kept while the
+  starts. A sprout ends with the hold it came from, where that hold's
+  end was asked for what it sprouted too, though the book let its
+  line go, one from before its parent was kept is kept while the
   book still names it, what is kept and can't be read is left until it
   can be, what is kept of no sprout is taken away, and only a folder of
   the node's own is believed.
@@ -93,8 +94,16 @@ to an area, each a module of `tests.rs` that shares its helpers:
   not present within its patience is refused naming it, the node
   ending nothing it can't see. The cell that sprouted it ends it
   through the worker socket from the hold it sprouted it from, which
-  ends no hold here, no other cell's start, none sprouted from
-  another hold and nothing the book never kept.
+  ends no other cell's start, none sprouted from another hold, not
+  its own hold and nothing the book never kept; the refusal ends
+  with the asks that do end a hold.
+- `ends_with.rs`: which sprouts end with the hold they came from.
+  Those of a hold the person ended end with it. Those of a hold gone
+  with no end asked, as a seat carried to another room goes, of one
+  its own session ended and of one held again under its id hold on,
+  and what is kept of an end asked before a hold began again says
+  nothing of what it sprouts since. A room's session ends the lane it
+  sprouted below its own hold, and none sprouted from another.
 - `shown.rs`: which sessions such a lane shows as its own, by what
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is

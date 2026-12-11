@@ -17,10 +17,16 @@ What `../sprout.rs` keeps apart from itself for its length:
 - `beside.rs`: where a sprout begins, here in a folder of its asker's
   tree or with no repository, or on a room beside this one, and the
   fence it declares there.
+- `ends_with.rs`: which sprouts end with the hold they came from.
+  Only those of a hold whose end was asked for another than its own
+  session, which the node keeps beside the held sessions as it is
+  asked; the sweep that ends them; and the end of a lane held here
+  for the cell that sprouted it.
 - `tests.rs`: a lane sprouted through the worker socket. Its words and
   folder are judged, it starts on this machine within the asking hold's
   tree in the strict fence, it counts toward the asking session, and its
-  family ends once the hold it sprouted from does. A lane on a room
+  family ends once the hold it sprouted from is ended for another than
+  its own session. A lane on a room
   beside, and one with no repository, which begins below no tree, are
   in `tests/`.
 - `tests/`: its tests past those, one file to an area.

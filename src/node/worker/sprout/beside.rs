@@ -556,17 +556,17 @@ pub(super) fn begins<S: Store>(
     }
 }
 
-/// An end of a lane the asker's cell sprouted on a room beside this
-/// one, as the worker socket takes it: the hold that room began it
-/// in, as its sprout was answered, and nothing else.
+/// An end of a lane the asker's cell sprouted, below its own hold or
+/// on a room beside this one, as the worker socket takes it: the hold
+/// it was begun in, as its sprout was answered, and nothing else.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::node::worker) struct EndStarted {
     held: String,
 }
 
-/// The lane a room beside this one ended: the room and the hold this
-/// node asked, and how that room said it ended.
+/// The lane ended: the machine and the hold this node asked or ended
+/// here, and how it ended, as its room said where it was beside.
 #[derive(Debug, Serialize)]
 pub(in crate::node::worker) struct Ended {
     machine: String,
@@ -589,22 +589,26 @@ pub(in crate::node::worker) async fn ended<S: Store>(
     let _ = write(&mut writing, &reply).await;
 }
 
-/// Ends the lane held as `held` on a room beside this one, for the
-/// cell of the hold the process `client` runs in, while it is still
-/// the one that connected ([`own::asker_hold`]): only where this
-/// node's own book says that start landed on another machine, names
-/// that cell its starter and that hold the one it was sprouted from,
-/// as it does a sprout beside ([`super::sprout`]), so a session ends
-/// no hold here, none the person started and none another cell did,
-/// whatever it names, and no lane that more than one session on its
-/// room claims, which is refused in words that say so and name the
-/// person, who alone ends it then, and said in the log with the
-/// sessions that claim it. A
-/// cell's address is what the one session in a
+/// Ends the lane held as `held`, here or on a room beside this one,
+/// for the cell of the hold the process `client` runs in, while it
+/// is still the one that connected ([`own::asker_hold`]): only where
+/// this node's own book names that cell the start's starter and that
+/// hold the one it was sprouted from, as it does a sprout
+/// ([`super::sprout`]), so a session ends no hold but a lane it
+/// sprouted from the hold it runs in, none the person started and
+/// none another cell did, whatever it names, and no lane that more
+/// than one session on its room claims, which is refused in words
+/// that say so and name the person, who alone ends it then, and said
+/// in the log with the sessions that claim it. A cell's address is
+/// what the one session in a
 /// hold says of itself, and the hold is the kernel's word, so the
 /// address alone, said from another hold once its cell ended, ends
 /// nothing; a cell reopened in a new hold ends its earlier lanes by
-/// its orchestrator's route or the person. The end goes through the
+/// its orchestrator's route or the person. A lane held here ends as
+/// the node's own socket ends one for its starter, what it sprouted
+/// with it ([`super::ends_with::for_its_starter`]): until 11 December
+/// 2026 it was refused, and ended only once its asker's hold had
+/// gone. One beside ends through the
 /// link reaching that room for the cell as the start's starter
 /// ([`Asker::Starter`]), and that room's node ends it only where its
 /// own book let the start go ahead as relayed from this machine. One
@@ -634,8 +638,7 @@ async fn end_started<S: Store>(
     let booked = shared.starts.starters();
     let its = |room: &String| {
         let starter = booked.of(room, held);
-        *room != shared.machine
-            && starter.is_some_and(|one| one.eq_ignore_ascii_case(&address))
+        starter.is_some_and(|one| one.eq_ignore_ascii_case(&address))
             && shared.starts.sprouted(room).get(held) == Some(&below)
     };
     let landed = Some(held).filter(|id| super::is_an_id(id));
@@ -643,12 +646,14 @@ async fn end_started<S: Store>(
         .and_then(|id| shared.starts.landed_on(id))
         .filter(its)
     else {
-        said!("{address} in {below} asked to end {held:?}, refused: no start of its beside");
+        said!("{address} in {below} asked to end {held:?}, refused: no sprout of its");
         return Err(format!(
-            "this node's book names no lane held as {held} on a room beside {} that \
-             {address} sprouted from {below}, so nothing is ended: a cell ends here the \
-             lane it sprouted beside from the hold it still runs in, and its own hold by \
-             holds self end",
+            "this node's book names no lane held as {held}, here or on a room beside {}, \
+             that {address} sprouted from {below}, so nothing is ended: a cell ends a \
+             lane it sprouted from the hold it still runs in with `mycelium holds <id> \
+             end`, the id its sprout was answered, and its own hold with `mycelium holds \
+             self end`; any other hold isn't this cell's to end: tell your orchestrator, \
+             as a finding",
             shared.machine
         ));
     };
@@ -675,6 +680,15 @@ async fn end_started<S: Store>(
              node's book can't say which of them {address} started, and nothing is ended: \
              only the person ends it, from a machine they work on"
         ));
+    }
+    if room == shared.machine {
+        let ending = super::ends_with::for_its_starter(shared, (&address, &below), held).await?;
+        let held = held.to_owned();
+        return Ok(Ended {
+            machine: room,
+            held,
+            ending,
+        });
     }
     said!("{address} in {below} asks {room} to end {held}, whose start it is");
     let by = Asker::Starter(address.clone());
