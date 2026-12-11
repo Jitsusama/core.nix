@@ -562,7 +562,9 @@ impl Inputs {
     /// back only once a window joins it, where that boot kept a place
     /// of its window that this boot hasn't kept one of since
     /// (unjoined.rs, arrangement.rs's awaited): it is offered as the
-    /// last boot's though the file names it no more.
+    /// last boot's though the file names it no more. Each the last boot
+    /// ended here says what the node's row says of its return
+    /// (returning.rs).
     pub(crate) fn reopens(&self) -> Vec<Value> {
         let arranged = self.arrangement.arranged(self.restoring());
         let held = self.held_unshown();
@@ -608,6 +610,8 @@ impl Inputs {
             there: &there,
         };
         let place = reopen::worded(&mut offered, &wording);
+        let rows = self.sessions.records().map(|(_, one)| one);
+        crate::returning::laid(&mut offered, rows, &self.words.to_reopen);
         offered.extend(place);
         offered
     }
@@ -2543,6 +2547,50 @@ mod tests {
         assert!(
             served_of(&inputs).get("reopen:agents:s-viewed").is_none(),
             "and is back once its viewer is open"
+        );
+    }
+
+    // The row the node makes of a kept line has no presence behind it,
+    // so it counts as no session here, and its record to reopen stands
+    // with the node's word on it.
+    #[test]
+    fn a_session_to_reopen_is_served_what_its_node_says_of_its_return() {
+        let mut inputs = inputs();
+        inputs.boot = "this-one".into();
+        inputs.restore = Some(json!({"boot": "the-last", "sessions": [
+            {"id": "s-waits", "cwd": "/tmp", "env": {"PI_SANDBOX": "fence"}},
+            {"id": "s-unsaid", "cwd": "/tmp"}
+        ]}));
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:s-waits", "id": "s-waits", "here": true, "state": "ended",
+             "presence": {"kept": "h-old"},
+             "returning": {"state": "waits", "was": "h-old", "begins": "hand",
+                 "cause": "fence", "ran": "fence", "why": "it ran in a fence"}}
+        ]}));
+        let served = served(&inputs);
+        assert_eq!(
+            served
+                .get("reopen:agents:s-waits")
+                .map(|one| one["returning"].clone()),
+            Some(
+                json!({"state": "waits", "begins": "hand", "cause": "fence", "ran": "fence",
+                "why": "it ran in a fence", "by": "press"})
+            ),
+            "the record the shell reads says who begins it again and who brings it back"
+        );
+        assert_eq!(
+            served
+                .get("reopen:agents:s-waits")
+                .map(|one| one["row"]["note"].clone()),
+            Some(json!("ran in a fence, so only your Reopen brings it back")),
+            "and its row says what brings it back"
+        );
+        assert_eq!(
+            served
+                .get("reopen:agents:s-unsaid")
+                .map(|one| one.get("returning").is_none()),
+            Some(true),
+            "one its node says no return of is served with none"
         );
     }
 
