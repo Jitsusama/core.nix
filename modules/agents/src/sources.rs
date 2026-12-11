@@ -23,6 +23,7 @@ use crate::answered;
 use crate::arrangement::{self, Arrangement, Still};
 use crate::carried::{Carried, Said};
 use crate::clock;
+use crate::drawer;
 use crate::file::{self, Files};
 use crate::floor::{Floor, Lift, Whose};
 use crate::inboxes::{self, Inboxes};
@@ -440,18 +441,7 @@ impl Inputs {
                     eprintln!("agents: can't keep {}: {why}", paths.landed.display());
                 }
             }
-            // The node tells the read line back with the rest of the talk,
-            // which takes the answer away, so nothing is held here.
-            Heard::Opened(address, now) => {
-                let answers = self.answers();
-                if let Some(answer) = answers
-                    .iter()
-                    .find(|one| one.address == address && !one.read)
-                    && let Err(why) = answered::read(&paths.steer, answer, now)
-                {
-                    eprintln!("agents: can't say {} was read: {why}", answer.talk);
-                }
-            }
+            Heard::Opened(address, now) => self.stayed_on(&address, now, paths),
             Heard::KeepPlaces(kept) => self.write_kept_places(kept, &paths.kept_places),
             Heard::FedBack(line) => self.fed_back.push(line),
             // The inboxes are listed whole at each talk landing or taken
@@ -482,6 +472,35 @@ impl Inputs {
     /// kept moved (seen.rs). Only a session the answer names with a
     /// presence saying landings is weighed, since the node says each
     /// session again whenever its presence is written.
+    /// A drawer stayed on `address`'s row, which is Joel reading what
+    /// it answered him: said in the talk's own file. The node tells the
+    /// read line back with the rest of the talk, which takes the answer
+    /// away, so nothing is held here.
+    ///
+    /// A drawer that folds the talk is no reading of it: the shell says
+    /// a drawer stayed on its row, never what it drew, and one asking
+    /// at length has its answer under a fold he opens himself. Taken
+    /// as read, its row's word and its count went two seconds into his
+    /// reading the ask, the answer never drawn (a council, 2026-12-11).
+    /// It costs a mark that stays where he did open the fold, until
+    /// the ask is answered.
+    fn stayed_on(&self, address: &str, now: i64, paths: &Paths) {
+        let folded = self
+            .sessions
+            .records()
+            .map(|(_, one)| Session(one))
+            .any(|one| one.address() == address && drawer::folds_a_talk(one));
+        let answers = self.answers();
+        if !folded
+            && let Some(answer) = answers
+                .iter()
+                .find(|one| one.address == address && !one.read)
+            && let Err(why) = answered::read(&paths.steer, answer, now)
+        {
+            eprintln!("agents: can't say {} was read: {why}", answer.talk);
+        }
+    }
+
     fn saw_landings(&mut self, answer: &Value, paths: &Paths) -> bool {
         let now = i64::try_from(clock::now_ms()).unwrap_or(0);
         let mut moved = false;
@@ -1165,6 +1184,55 @@ mod tests {
             (false, true, false),
             "that he asked moves nothing by itself, the starts stopped do, and said again \
              as they stand they don't"
+        );
+    }
+
+    /// A drawer kept on a session's row says its answer read in the
+    /// talk's own file, but not where the session asks him at length:
+    /// its drawer folds the talk then, under a fold he opens himself.
+    #[test]
+    fn a_drawer_that_folds_its_talk_reads_no_answer() {
+        let folder = std::env::temp_dir().join(format!("agents-folded-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let replied = "{\"stage\":\"replied\",\"text\":\"Yes.\"}\n";
+        let session = |address: &str, wants: Value| {
+            json!({"key": format!("session:{address}"), "standing": "running", "here": true,
+                "presence": {"addresses": [address], "session": format!("s-{address}"),
+                    "wants": wants}})
+        };
+        let talk = |address: &str| {
+            json!({"key": format!("talk:{address}/talk-1"), "address": address, "id": "talk-1",
+                "lines": [{"stage": "delivered", "from": "joel", "text": "still lit?"},
+                    {"stage": "replied", "text": "Yes."}]})
+        };
+        let mut inputs = Inputs::default();
+        inputs.sessions.took(&json!({"records": [
+            session("SKIFF", json!({"kind": "question", "said": "Which way?",
+                "asked": "Left or right?\n\nWhich way?"})),
+            session("MAST", json!({"kind": "question", "said": "Which way?"}))]}));
+        inputs
+            .talks
+            .took(&json!({"records": [talk("SKIFF"), talk("MAST")]}));
+        let file = |address: &str| {
+            paths
+                .steer
+                .join(address)
+                .join("replies")
+                .join("talk-1.jsonl")
+        };
+        for address in ["SKIFF", "MAST"] {
+            fs::create_dir_all(file(address).parent().expect("its folder")).expect("made");
+            fs::write(file(address), replied).expect("written");
+            inputs.hear(Heard::Opened(address.to_owned(), 1_794_414_593_809), &paths);
+        }
+        let lines = |address: &str| fs::read_to_string(file(address)).expect("its lines");
+        let said = (lines("SKIFF"), lines("MAST"));
+        fs::remove_dir_all(&folder).expect("cleaned");
+        assert_eq!(
+            (said.0.as_str(), said.1.contains("\"stage\":\"read\"")),
+            (replied, true),
+            "a stay reads an answer its drawer folds, or none where its drawer leads with it"
         );
     }
 
