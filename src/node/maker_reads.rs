@@ -1,0 +1,219 @@
+//! What a room's cells sense, read for it by the machine that made it.
+//!
+//! A room reads no outside source itself: the person's sign-ins are
+//! at the machine they work at, and that machine's node reads for
+//! its rooms what each asks of ([`super::sensed`]'s rooms). So where
+//! this node reads for itself which machine made it
+//! ([`Shared::reads_its_maker`]), it asks that machine, over the link
+//! reaching it, of each source its cells sense that no receptor here
+//! reads ([`crate::link::starts::Asks::senses`]), and takes what it
+//! is told as it takes what a receptor here finds: each cell that
+//! senses a unit that moved is told, as it is at home.
+//!
+//! One ask at a time a source, each unit at the strictest fence of
+//! the cells here that sense it, as this node judged them. That end
+//! holds an ask until something moves, and the link paces one ask of
+//! a source a minute after the last; an ask that fails is asked again
+//! after a wait of its own, drawn from half to the whole of a minute
+//! doubling to half an hour, so a maker that refuses or is away is
+//! asked ever more slowly. As what cells sense here moves, or a
+//! receptor here comes or goes, each source's ask is made again from
+//! the count 0, so a cell that comes to sense a unit is told what it
+//! holds. A unit that end says it opens to no room is asked of no
+//! more until the asks are made again, and the log says so once.
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, PoisonError};
+use std::time::Duration;
+
+use serde_json::Value;
+use tokio::task::JoinHandle;
+
+use super::Shared;
+use super::sensing::{LONGEST_WHY, ToMaker, cut};
+use crate::receptor::{self, State};
+use crate::store::Store;
+use crate::wire::Response;
+
+/// The wait after the first ask in a row that failed.
+const FAILED_FIRST: Duration = Duration::from_secs(60);
+
+/// The longest wait between asks that fail, however many in a row:
+/// a maker away for a day is asked about fifty times in it a source.
+const FAILED_MOST: Duration = Duration::from_secs(30 * 60);
+
+/// The ask of one source standing, and of what.
+struct Asking {
+    /// The machine asked.
+    maker: String,
+    /// What it is asked of.
+    to: ToMaker,
+    /// The task asking it.
+    task: JoinHandle<()>,
+}
+
+impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
+    /// Asks the machine that made this one to read what cells here
+    /// sense, a task a source, until the node ends; each made again
+    /// as what it is asked of moves. Where this node reads no machine
+    /// as its maker, as at the machine the person works at, nothing
+    /// is asked.
+    pub(super) async fn read_through_maker(self) {
+        let mut told = self.sensing.told();
+        let mut receptors = self.said.receptors.subscribe();
+        let mut asking: BTreeMap<String, Asking> = BTreeMap::new();
+        loop {
+            let wanted = self.asked_of_maker();
+            asking.retain(|source, held| {
+                let stands = wanted.as_ref().is_some_and(|(maker, asked)| {
+                    *maker == held.maker && asked.get(source) == Some(&held.to)
+                });
+                if !stands {
+                    held.task.abort();
+                }
+                stands
+            });
+            if let Some((maker, asked)) = wanted {
+                for (source, to) in asked {
+                    if asking.contains_key(&source) {
+                        continue;
+                    }
+                    let asks = self
+                        .clone()
+                        .ask_maker_of(maker.clone(), source.clone(), to.clone());
+                    let task = tokio::spawn(asks);
+                    let maker = maker.clone();
+                    asking.insert(source, Asking { maker, to, task });
+                }
+            }
+            tokio::select! {
+                gone = told.changed() => if gone.is_err() { break },
+                gone = receptors.changed() => if gone.is_err() { break },
+            }
+        }
+        for held in asking.into_values() {
+            held.task.abort();
+        }
+    }
+
+    /// The machine that made this one and what it is to be asked to
+    /// read, by source: what cells here sense of each source no
+    /// receptor here reads. None where this node reads no machine as
+    /// its maker.
+    fn asked_of_maker(&self) -> Option<(String, BTreeMap<String, ToMaker>)> {
+        let maker = self.reads_its_maker().ok()?;
+        let mut asked = self.sensing.asked_of_maker();
+        let held = self
+            .receptors
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        asked.retain(|source, _| {
+            let reads = receptor::Source::of(source)
+                .and_then(|source| held.get(&source))
+                .is_some_and(|record| matches!(record.state, State::Reading | State::Quiet));
+            !reads
+        });
+        drop(held);
+        Some((maker, asked))
+    }
+
+    /// Asks `maker` to read `to` of `source` for this room, again and
+    /// again from the count 0, taking each line it says, until none
+    /// of its units is left open or the task is let go.
+    async fn ask_maker_of(self, maker: String, source: String, to: ToMaker) {
+        let ToMaker {
+            mut units,
+            mut fences,
+        } = to;
+        let (mut after, mut failed, mut unsaid) = (0, 0_u32, true);
+        while !units.is_empty() {
+            let asked = units.clone();
+            let answer = (self.asks)
+                .senses(&maker, &source, asked, after, fences.clone())
+                .await;
+            let why = match answer {
+                Ok(Response::RoomSensed { lines, count, shut }) => {
+                    if failed > 0 {
+                        said!("mycelium: {maker} answers again what it reads of {source} here");
+                    }
+                    (after, failed) = (count, 0);
+                    if !shut.is_empty() {
+                        units.retain(|unit| !shut.contains(unit));
+                        fences.retain(|unit, _| !shut.contains(unit));
+                        said!(
+                            "mycelium: {maker} opens {} of the units of {source} cells here \
+                             sense to no room, so they are asked of no more until what \
+                             cells here sense moves",
+                            shut.len()
+                        );
+                    }
+                    if let Err(why) = self.take_from_maker(&source, lines).await
+                        && std::mem::take(&mut unsaid)
+                    {
+                        said!(
+                            "mycelium: what {maker} read of {source} for this room wasn't \
+                             taken, which is said once an ask: {}",
+                            cut(&why, LONGEST_WHY)
+                        );
+                    }
+                    continue;
+                }
+                Ok(_) => "it answered as none of it is answered".to_owned(),
+                Err(why) => why,
+            };
+            failed = failed.saturating_add(1);
+            let wait = waited(failed);
+            if failed == 1 {
+                said!(
+                    "mycelium: {maker} wasn't asked what it reads of {source} for this room, \
+                     so it is asked again in {} s, then ever more slowly to half an hour \
+                     while it fails, said once till it answers: {}",
+                    wait.as_secs(),
+                    cut(&why, LONGEST_WHY)
+                );
+            }
+            tokio::time::sleep(wait).await;
+        }
+    }
+
+    /// Takes `lines`, what the machine that made this one read of
+    /// `source` for it, as [`super::sensed::Tray::found`] does, on a
+    /// thread of its own, telling each cell fed.
+    async fn take_from_maker(&self, source: &str, lines: Vec<Value>) -> Result<(), String> {
+        if lines.is_empty() {
+            return Ok(());
+        }
+        let sensing = Arc::clone(&self.sensing);
+        let now = jiff::Timestamp::now().as_millisecond();
+        let of = source.to_owned();
+        let found = tokio::task::spawn_blocking(move || sensing.tray.found(&of, &lines, now))
+            .await
+            .map_err(|error| format!("{}: {error}", crate::sense::TAKING_FAILED))??;
+        self.tie_fed(source, &found.fed, now);
+        self.rest_tray().await;
+        Ok(())
+    }
+}
+
+/// How long to wait before asking again after `failed` asks in a row
+/// failed: drawn evenly from half the whole to the whole, the whole
+/// [`FAILED_FIRST`] doubling with each to [`FAILED_MOST`], as every
+/// retry toward a room draws its waits, so rooms that failed in one
+/// instant, as when their maker started again, ask apart.
+fn waited(failed: u32) -> Duration {
+    let doubled = failed.saturating_sub(1).min(5);
+    let whole = (FAILED_FIRST * (1 << doubled)).min(FAILED_MOST);
+    let drawn = mixed(jiff::Timestamp::now().subsec_nanosecond().unsigned_abs()) % 1000;
+    whole / 2 + whole / 2 * drawn / 1000
+}
+
+/// `seed` with each bit stirred into the rest, by the last step of
+/// the 32-bit Murmur hash, beside this process's number.
+fn mixed(seed: u32) -> u32 {
+    let mut mixed = seed ^ std::process::id();
+    mixed ^= mixed >> 16;
+    mixed = mixed.wrapping_mul(0x85eb_ca6b);
+    mixed ^= mixed >> 13;
+    mixed = mixed.wrapping_mul(0xc2b2_ae35);
+    mixed ^ (mixed >> 16)
+}
