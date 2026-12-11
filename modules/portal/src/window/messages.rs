@@ -84,7 +84,7 @@ impl Messages {
     }
 
     /// The notes as a program's words, three to a note.
-    fn words(&self) -> impl Iterator<Item = String> + '_ {
+    pub(super) fn words(&self) -> impl Iterator<Item = String> + '_ {
         self.told.iter().flatten().cloned()
     }
 }

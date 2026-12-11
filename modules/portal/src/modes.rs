@@ -1135,13 +1135,28 @@ impl Modes {
                 return vec![];
             }
             let held = std::mem::take(&mut self.held);
-            return held.iter().chain([event]).filter_map(send).collect();
+            let both = held.iter().chain([event]).filter_map(send).collect();
+            return self.typed_on(key, both);
         }
         if keys::starts_leaving(key) {
             self.held.push(event.clone());
             return vec![];
         }
-        send(event).into_iter().collect()
+        self.typed_on(key, send(event).into_iter().collect())
+    }
+
+    /// Lets the line's note go as a key he pressed is sent to the
+    /// cell: he has typed on past it, and `:messages` keeps what it
+    /// said (Joel, 2026-12-11: "now i have the feedback and it does
+    /// not go away"). A key let go takes nothing, since it may have
+    /// been pressed before the note was said, and neither does one
+    /// the cell is sent nothing of.
+    fn typed_on(&mut self, key: &KeyEvent, sent: Vec<Does>) -> Vec<Does> {
+        if key.kind != KeyEventKind::Release && !sent.is_empty() {
+            self.note = None;
+            self.counts = false;
+        }
+        sent
     }
 
     /// Normal's six keys of a search: `/` and `?` begin one to be
@@ -1942,6 +1957,52 @@ mod tests {
             .collect();
         assert_eq!(did, [], "the way out of the cell sent the cell something");
         assert_eq!(modes.mode, Mode::Normal);
+    }
+
+    /// The cell's keys with a note on the line, as one said of work
+    /// that came back while he typed to a session.
+    fn typing_under(note: &str) -> Modes {
+        Modes {
+            note: Some(vec![note.to_owned()]),
+            ..Modes::default()
+        }
+    }
+
+    #[test]
+    fn a_key_typed_into_the_cell_takes_the_note_the_line_said() {
+        let mut modes = typing_under("Gate on a Room ended");
+        let did = pressed(&mut modes, &[letter('a')]);
+        assert_eq!(did, [Does::Send(b"a".to_vec())]);
+        assert_eq!(noted(&modes), [""; 0], "the note stood past a key typed on");
+        assert_eq!(modes.mode, Mode::Cell, "the keys left the cell");
+    }
+
+    #[test]
+    fn a_key_let_go_under_a_note_is_sent_and_the_note_stands() {
+        // The key was pressed before the note was said: he has read
+        // nothing yet, and its release is no key of his typed on.
+        let mut modes = typing_under("Gate on a Room ended");
+        let now = Instant::now();
+        let did = modes.take(&released(KeyCode::Char('a'), NONE), pi(), now);
+        assert_eq!(did.len(), 1, "the cell wasn't told its key was let go");
+        assert_eq!(noted(&modes), ["Gate on a Room ended"]);
+    }
+
+    #[test]
+    fn a_key_the_cell_is_sent_nothing_of_leaves_the_note_standing() {
+        // Ctrl+\ is held until the key after it says whose it is.
+        let mut modes = typing_under("Gate on a Room ended");
+        let did = pressed(&mut modes, &[key(KeyCode::Char('\\'), CONTROL)]);
+        assert_eq!(did, [], "the first key of the way out was sent");
+        assert_eq!(noted(&modes), ["Gate on a Room ended"]);
+        // A letter after it sends both to the cell, and he has typed on.
+        let did = pressed(&mut modes, &[letter('x')]);
+        assert_eq!(
+            did.len(),
+            2,
+            "the held key and the letter weren't both sent"
+        );
+        assert_eq!(noted(&modes), [""; 0], "the note stood past keys typed on");
     }
 
     #[test]
