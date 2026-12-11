@@ -55,9 +55,13 @@ that is awesome" (2026-11-11).
   `<link rel="stylesheet" href="/local-sites/kit/switch.css">` and
   `<script type="module" src="/local-sites/kit/document.js"></script>`,
   and no `site.js`. Its parts are `.part` sections, each opening with an
-  h2; its list of keys is the dialog `#keys`; j, k and ? where its header
-  shows them, `header .keys kbd`, can be pressed as well as typed; and its
-  switch is the kit's radios (`craft.md`, Dark, Light and the Switch). So
+  h2; its list of keys is the dialog `#keys`, which its one "?" control
+  opens by `commandfor` with no script (`craft.md`, The Keys, the "?" and
+  the Keys List); and its
+  switch is the kit's radios, in that list (`craft.md`, Dark, Light and
+  the Switch). A document from before 11 December 2026 shows j, k and ? in
+  a line in its header, `header .keys kbd`, which the kit still makes
+  pressable; a new one draws no such line. So
   every document learns what the kit does next, and the home names each
   one still loading a script of its own as it builds.
 - **Every page has a way home.** Each page opens with one quiet strip,
@@ -195,7 +199,14 @@ is the theme's web kit: `theme.css`, `base.css`, `parts.css` and the fonts.
 
 **The head every live page opens with** is the kit's, so the pages read
 as one family; before it each drew its own, five eyebrows in five faces.
-Its parts come in this order, each said once:
+Its quiet row, a key line with the switch under it, is from before his
+verdict of 11 December 2026 that such a row takes too much room
+(`rulings.md`, The First Screen). The kit still draws it, and the
+`heads-are-the-kits` check still holds every live page to it, until a
+change to the kit moves the keys and the switch into the Keys list behind
+one "?" for all seven pages at once; until then a live page keeps this
+head and fails `first.js` for it, and no page off the kit's head copies
+the row. Its parts come in this order, each said once:
 
 ```html
 <header class="page-head">
@@ -360,23 +371,28 @@ one job, as Slack Water does (`examples/tracker.md`):
 **Dark and light.** Both looks are in `theme.css`, chosen by the reader's
 system, dark when it says nothing. Give every site the three-way switch he
 asked for, "a 3way with icons toggle, auto/dark/light, and make sure it looks
-spiffy" (2026-10-02): Light, Match System and Dark, small and set into
-the page's composition (the Crossing's sits centred under its key line), applied
+spiffy" (2026-10-02): Light, Match System and Dark, in the Keys list under
+the keys, never drawn on the page, applied
 before the first paint so nothing flashes (`craft.md` has it). A site
 that is dark only sets `data-theme="dark"` on `<html>`.
 
 **The keys and the switch, as omni-ref had them**: "i like how [it] updated
 itself with different light styles and the ? help, i think that should be
 good general guidance for any page we create" (2026-11-08). He liked what
-they do, not a place for them: set them into the page's own composition,
-never as a strip of chrome across the top (`examples/what-went-wrong.md`).
-Every page, either kind, has:
+they do, not a place for them, and when a page gave them one, a line of
+key help and the switch under its contents, he said they "take way too
+much space and feel out of place" (2026-12-11). Every page, either kind,
+has:
 
-- **One quiet line saying how to move**: "j and k step from part to part,
-  and ? lists every key", small and muted, the keys drawn as keycaps, under
-  the contents on a page to read, in the head's quiet row on an interface.
-- **? opens a Keys list** and closes it again: j next part, k previous, g
-  first, G last, ? this list, Escape closing it too. An interface's list adds
-  its own keys after these.
-- **The three-way switch, under that line**, Match System chosen until the
+- **Keys that work unannounced**: j next part, k previous, g first, G
+  last. No line on the page says so.
+- **One quiet "?"**, a control a target's size in the head's corner, the
+  whole of what the page shows of its keys, at a desk and on a phone
+  (`craft.md`, The Keys, the "?" and the Keys List).
+- **? opens a Keys list** and closes it again, by the key or by that
+  control, Escape closing it too. An interface's list adds its own keys
+  after the five.
+- **The three-way switch, in that list**, Match System chosen until the
   reader picks, and remembered across visits.
+
+The live sites' head is the one exception left, as The Kit says above.

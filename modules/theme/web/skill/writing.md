@@ -29,6 +29,20 @@ throughout.
   for him first, an example from his own machine, no citations or codes in
   the running text, and the agents' record one link away. docs/design.md's
   Written for Joel holds every session to it.
+- **A page others read is written for every one of them.** Of a proposal
+  that spoke to him and went to two more kinds of reader: "this page is not
+  written for me, it is written for me, [a colleague] and the compliance
+  folk, we need to make sure it connects with all of them" (2026-12-11).
+  List the readers before the first word. Each part is held to the one who
+  knows least about it; a term only one of them uses is said in plain
+  words; no sentence leans on what he and the writer said to each other;
+  and nothing addresses him where the others read too. What only one
+  reader needs goes in a fold whose summary is that reader's question.
+- **The narrative is easy to follow for all of them.** "we need to make it
+  easier to follow thie site narrative and connect well with everyone's
+  brains" (2026-12-11). One thread, in the order a sceptic asks, each part
+  handing to the next, and nothing between the reader and the next step
+  of it: no row of stops, no help, no aside.
 
 ## Short and Plain, Together
 
@@ -69,6 +83,14 @@ page that makes a case from drawings.
   sentences beside it: "You see", "You find", "Retires", "Known when",
   "Missing". A reader learns the labels on the first row and scans the rest. A
   row that needs a third sentence is two rows, or a fold.
+- **Rows never stand alone.** Of parts built as a question, an answer, a
+  drawing and three labelled facts with nothing joining them: "we need to
+  make sure that the flow is strong, that readers connect. it feels like you
+  have lists without good context so a reader gets confused" (2026-12-11).
+  A sentence leads each set of rows, saying what they are rows of and how
+  they follow from the drawing above and the part before; the rows then
+  decide. Short isn't the same as connected, and the thread between parts
+  is prose.
 - **A change says what it retires**, named and counted: "nine timers that carry
   lines by hand" (the count is made up here, as the study's are). A change
   that retires nothing is an addition, and is said as one or dropped.
@@ -183,6 +205,8 @@ page that makes a case from drawings.
 
 Before each publish, give each changed section to three cold readers who
 weren't there: one who knows the field, one who doesn't, and one skimming in a
-hurry. Each says in one sentence what the section means and marks every place
-they stumbled. Rewrite until all three get it right on first read. Readers find
+hurry. Where the page has several kinds of reader, one reads as each kind,
+told only what that reader would know. Each says in one sentence what the
+section means and marks every place they stumbled. Rewrite until every one
+gets it right on first read. Readers find
 words; they don't find space, rhythm or craft, so this never replaces looking.

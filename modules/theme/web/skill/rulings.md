@@ -95,6 +95,43 @@ rule below exists.
   placed, never only on hover; drawn again for a narrow screen rather than
   shrunk; a caption saying what it shows; a table or list with the same facts
   beside it; text in it edited like prose (2026-10-22).
+- **A pair of drawings shows what differs.** Of a proposal's first drawing,
+  how it stands today beside what's proposed: "the today and proposed
+  diagram, while pretty, does not nicely visualize the differences"
+  (2026-12-11). The same things in the same places isn't enough when a
+  reader has to hunt for what moved. What changes is drawn to be seen: in
+  the second hue and at more weight, what stays drawn quiet in both, and
+  what goes shown going.
+- **A drawing's numbers say what they mean, where they stand.** "i also
+  think the numbers on the diagram should be clickable and on hover say what
+  they mean instead of having the legend below them" (2026-12-11). Each
+  number is a link: resting on it or reaching it with the keys says what it
+  stands for, in a line kept for that under the drawing and never over it,
+  and pressing it goes to the part that says more. A legend that only
+  repeats them goes. Of the drawing once it did this: "i do like the
+  selection hovering parts of the first image though" (2026-12-11). This
+  is no return to labels shown only on hover: a name still stands on the
+  drawing, and a number is what's left when the name won't fit.
+- **Words beside a picture are its match.** "when having text beside
+  pictures, we should try to have them closer in proportions and not have
+  the text overpower the image. also, the text does not relate to the
+  images well which makes them confusing" (2026-12-11). The two are about
+  as tall as each other, the picture never the lesser, and the words say
+  what the picture shows, naming its parts by the names drawn on it, in
+  the order the eye meets them. Words that run past the picture go under
+  the pair, at the measure.
+- **A page is written for every reader it has.** "this page is not written
+  for me, it is written for me, [a colleague] and the compliance folk, we
+  need to make sure it connects with all of them" (2026-12-11), and a minute
+  later, "we need to make it easier to follow thie site narrative and
+  connect well with everyone's brains". Name each kind of reader before
+  writing, and hold every part to the one who knows least (`writing.md`).
+- **Lists come with their context.** "we need to make sure that the flow is
+  strong, that readers connect. it feels like you have lists without good
+  context so a reader gets confused" (2026-12-11), of parts that set three
+  labelled facts under a drawing with no sentence tying them to it or to
+  the part before. Rows that label and decide are led by the sentence that
+  says what they're rows of (`writing.md`, Words That Label and Decide).
 - **Ornament is drawn, thin and part of the story's own metaphor**, at
   thresholds and joins: a crest, a vine between chapters, a fleuron, a drop
   cap. "some ornaments and serif is desired" (2026-11-05). Whimsy is
@@ -122,6 +159,63 @@ rule below exists.
   anything on it" (2026-11-05), then updated as the work moves, and readers
   told when the picture changes (a notice, a count in the tab's title),
   never when only a typo moved.
+
+## The First Screen
+
+His verdict of 11 December 2026 on a proposal built faithfully from this
+skill, which then listed a row of numbered stops, a line of key help and the
+three-way switch among every first screen's parts, and failed a page without
+the last two. On that page they took about 225 px at a desk's width and 290
+px on a phone, with a legend of five rows under the drawing besides:
+
+"i just scanned the site. navigation, controls key help, take way too much
+space and feel out of place. we need to handle that way better ... so that
+the skill can be improved. I'm sick of it." (2026-12-11)
+
+An hour before, of its first draft, where they stood in the head and the
+drawing began below the fold: "be very careful about clean visuals, about no
+verbal diarrhea, about supporting various screen widths and not making
+information at large screens be too narrow, about not having large header
+areas that require you to scroll to see any content." (2026-12-11)
+
+When he scanned it they had already moved under the first drawing, and were
+still too much. So the fault is the room they take and that they aren't the
+page's own, wherever they sit, and moving them down is no fix.
+
+- **The first screen is the mark, the eyebrow, the title, the lede, the
+  standing line and the one drawing.** The mark and the title keep lines of
+  their own, centred, with the drawing under them: when a later version
+  set the title in a column beside the drawing to save height, he had the
+  one before it put back, and said "i like having the big decorative logo
+  and header text on linse by themselves" (2026-12-11). So a head gets short
+  by what it leaves out and by even gaps, never by shrinking the mark to
+  an icon or squeezing the title into a column. The first thing that
+  explains starts
+  inside it at a desk's window and a phone's. Nothing that only helps a
+  reader move stands between the title and that thing, and the most of it
+  a first screen holds is one run of links, two lines at most. `first.js`
+  measures each (`checks.md`).
+- **The keys work unannounced.** j, k, g, G and ? do what they did, and no
+  line on the page says so. One quiet "?" is the most they earn: a control a
+  target's size, in the page's corner or at the end of a line already there,
+  that opens the Keys list for a reader with no keyboard too. On touch it is
+  the whole of it, with no line of keycaps to tap.
+- **The look follows the reader's system, and the switch is in the Keys
+  list.** He asked for the three-way switch (2026-10-02) and liked what the
+  keys and the looks do (2026-11-08); neither verdict gave them a place on
+  the page. A reader who wants the other look asks with ?.
+- **Contents earn their place.** A page read in one scroll has no row of
+  stops: its headings are its contents, and j and k step through them. A
+  site of several pages shows its pages, as one line that wraps to two at
+  most at any width, above the title or under the page's words, never
+  between the title and what it explains.
+- **A wide screen is used.** Prose keeps its measure, and a drawing, a
+  table, a pair or a row of counts takes the wide line, so at 1280 px and
+  wider the page's widest part spans half the window or more.
+
+His three other points on that page, each a rule above or in `writing.md`:
+a pair of drawings shows what differs, a drawing's numbers say what they
+mean, and a page is written for every reader it has.
 
 ## What Holds on Every Site
 
@@ -186,7 +280,11 @@ Each rule says why, in his words where he said it.
   choices that seem chaotic" (2026-09-22); "things are a little too tight. our
   aesthetics needs to consider whitespace more and how it relates to hierarchy"
   (2026-11-05). On a narrow screen a frame gives up its inset and becomes the
-  page rather than squeezing its text.
+  page rather than squeezing its text. Gaps of one kind are one size down
+  the page: "i don't like very disparate white space vertically separating
+  things" (2026-12-11). A large gap in one place and a small one in the
+  next, between things of the same rank, reads as a mistake; so does a
+  head whose parts float far apart to fill a screen.
 - **Alignment is exact.** Equal inset on both sides; every mark centred on its
   words' capitals; a number on the line of the thing it measures. "definitions
   and numbers don't vertically align with the text they identify" (2026-09-10);
@@ -271,7 +369,9 @@ causing the page to reformat" (2026-11-10). `layout.js` measures all three.
   comparisons: "clean illustrations and tables to visualize stuff" (2026-11-07).
 - **No chrome the reader didn't ask for.** "I don't want a lot of visual chrome
   on the screen" (2026-09-08); "The footer at the bottom of every page adds
-  nothing" (2026-09-28); a masthead that doesn't eat the fold.
+  nothing" (2026-09-28); a masthead that doesn't eat the fold. A row of
+  stops, a line of key help and a switch between the looks are chrome too
+  ([The First Screen](#the-first-screen)).
 
 ### Marks
 
@@ -491,6 +591,16 @@ Each is a verdict on a real site; the rule it gave is above.
   grows a column.
 - Pages of counts and models with no picture of the thing itself: "did not
   visualize what you are talking about" (2026-12-05).
+- A row of numbered stops, a line of key help and a three-way switch on a
+  page, in its head or under its first drawing: they "take way too much
+  space and feel out of place" (2026-12-11).
+- A pair of drawings that's pretty and doesn't show what differs, a legend
+  under a drawing for its numbers, and a page written for him alone when
+  others read it (2026-12-11).
+- A title squeezed into a column beside the drawing to save height, gaps
+  of very different sizes down one page, words that overpower the picture
+  beside them or don't speak of it, and lists with no sentence giving
+  their context (2026-12-11).
 - A board of columns for a network, and a list or a map drawn for five things
   where he has a thousand.
 - A rail down the side of a terminal, tabs to keep track of, and a medium made
