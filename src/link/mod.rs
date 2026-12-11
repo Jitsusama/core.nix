@@ -9459,8 +9459,19 @@ impl<S: Store> End<S> {
         } else {
             None
         };
-        let waits = waits
-            .map(|waits| format!("{here} answers {other}, a machine beside it, no quest: {waits}"));
+        // Where a way kept may yet bear its name out the refusal
+        // ends as one to ask again: a room counts each machine
+        // beside it that refuses a quest as one that holds none,
+        // but for one whose refusal ends so (`hyphae`), and this
+        // one ends within its maker's first saying of the ways.
+        let again = if self.awaited.is_some() {
+            "; ask again"
+        } else {
+            ""
+        };
+        let waits = waits.map(|waits| {
+            format!("{here} answers {other}, a machine beside it, no quest: {waits}{again}")
+        });
         let hands = if let Some(why) = waits.or_else(|| stands.refusal(here, other)) {
             Err(why)
         } else {
