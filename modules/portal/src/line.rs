@@ -475,6 +475,36 @@ fn held_to(right: Vec<Span>, room: usize) -> Vec<Span> {
     }
 }
 
+/// What stands for the start of a command followed past the row's
+/// first square, as a name cut at its end closes.
+const OFF: &str = "\u{2026}";
+
+/// What's typed, kept to its end where it's longer than `room`: the
+/// words at the caret are the ones he is typing, and a line cut at
+/// the row's width hid them (Joel, 2026-12-10: "the Ex line didn't
+/// scroll as I was typing so there was no way to see it all"). [`OFF`]
+/// takes the place of its start, and no character as wide as two squares is ever halved: the
+/// line is a square short there instead.
+fn followed(left: &mut [Span], room: usize) {
+    let over = spans_width(left).saturating_sub(room);
+    let Some((typed, _)) = left.last_mut() else {
+        return;
+    };
+    if over == 0 {
+        return;
+    }
+    let mut gone = 0;
+    let end: String = typed
+        .chars()
+        .skip_while(|character| {
+            let goes = gone < over + width(OFF);
+            gone += width(character.encode_utf8(&mut [0; 4]));
+            goes
+        })
+        .collect();
+    *typed = format!("{OFF}{end}");
+}
+
 /// Draws the line on a row of the frame, and says the square the caret
 /// stands on while a command is typed.
 pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) -> Option<u16> {
@@ -484,14 +514,17 @@ pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) -> Option<u
     // row's first square and end on its last, where the cell's do.
     frame.fill(0, row, frame.columns, Style::default());
     let room = frame.columns;
-    let (left, right) = fitted(says, theme, usize::from(room));
+    let (mut left, right) = fitted(says, theme, usize::from(room));
     // What's typed leaves the row's last square to the caret after it.
     // The sides are fitted to the whole row all the same, the right
     // one ending on its last square as at any other time: only a
     // command as long as the row itself is a square short, and that
-    // one is cut here as it's written, where nothing else is.
+    // one is followed to its end, where nothing else is.
     let typed = matches!(says.mode, Mode::Command(_) | Mode::Search { .. });
     let held = room.saturating_sub(u16::from(typed));
+    if typed {
+        followed(&mut left, usize::from(held));
+    }
     let mut column = 0;
     for (words, style) in &left {
         let rest = held.saturating_sub(column);
@@ -982,6 +1015,54 @@ mod tests {
             ..says
         };
         assert_eq!(at(40, &lit), "CMD :qu");
+    }
+
+    #[test]
+    fn a_command_longer_than_the_row_is_followed_to_its_end_under_the_caret() {
+        let typed = "Sprout in //areas/scm/delta fix the thing";
+        let drawn = |columns: u16, mode: Mode| {
+            let says = Says {
+                mode,
+                ..shown(Standing::Quiet)
+            };
+            let mut frame = Frame::new(columns, 1);
+            let caret = draw(&mut frame, 0, &says, &theme());
+            (frame.row_text(0), caret)
+        };
+        // The row's last square is the caret's, and the mark says the
+        // command's start is off the row.
+        assert_eq!(
+            drawn(20, Mode::Command(typed)),
+            ("CMD :\u{2026}fix the thing".to_owned(), Some(19)),
+            "a long command"
+        );
+        let back = Mode::Search { typed, back: true };
+        assert_eq!(
+            drawn(20, back),
+            ("CMD ?\u{2026}fix the thing".to_owned(), Some(19)),
+            "a long search"
+        );
+        // One that just fits is whole, and a letter more is followed.
+        assert_eq!(
+            drawn(20, Mode::Command("Sprout a thing")),
+            ("CMD :Sprout a thing".to_owned(), Some(19)),
+            "a command as long as its room"
+        );
+        assert_eq!(
+            drawn(20, Mode::Command("Sprout a things")),
+            ("CMD :\u{2026}rout a things".to_owned(), Some(19)),
+            "a command a letter longer"
+        );
+        // A character two squares wide is never halved: the line is
+        // a square short instead.
+        assert_eq!(
+            drawn(9, Mode::Command("a\u{4e16}\u{754c}b")),
+            ("CMD :\u{2026}b".to_owned(), Some(7)),
+            "a wide character at the cut"
+        );
+        // A row with no room for a letter of it still says the mode.
+        let (row, caret) = drawn(5, Mode::Command(typed));
+        assert_eq!((row.trim_end(), caret), ("CMD", Some(4)), "a row of five");
     }
 
     #[test]
