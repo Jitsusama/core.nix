@@ -1682,6 +1682,18 @@ mod tests {
             ),
             "one with nothing offered stays listed while fwupd names what hides it"
         );
+        // As an fwupd that names no problem says a BIOS whose capsule is
+        // staged: its history alone says why it is hidden.
+        let mut staged = nothing_offered(hidden(&[], ""));
+        staged["last_update"] = json!({ "state": "needs-reboot", "version": "1.13.0" });
+        assert_eq!(
+            said(staged).0.map(|(side, blocks, _)| (side, blocks)),
+            Some((
+                json!([{ "said": "1.13.0 at the restart \u{b7} from 1.12.0" }]),
+                None
+            )),
+            "one whose update waits for the restart stays listed with nothing named"
+        );
         let why = json!("device is busy");
         assert_eq!(
             said(hidden(&[], "Device is busy.\n")),
