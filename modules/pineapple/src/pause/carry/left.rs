@@ -9,7 +9,11 @@
 //! with no words is told plainly, though it is what a room another
 //! machine made gives as well as one of Joel's own: such a room is
 //! its maker's to stop, by the stop that machine holds, and nothing
-//! here tells the two apart.
+//! here tells the two apart. The line is held in memory from the
+//! answer to the look's end, when the journal is told, and the note
+//! is written without the machine before that: a restart in between
+//! loses the line, and the machine, asked again where the stop
+//! stands, is then told of plainly, with no word of a copy.
 
 use super::Gift;
 use super::look::BROKE;

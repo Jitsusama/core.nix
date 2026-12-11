@@ -148,25 +148,24 @@ pub(super) fn some_copy() -> Value {
     json!({})
 }
 
-/// What a machine is noted as holding once `gift` failed there, having
-/// been noted as holding `before`: for a stop or a resume, where the
-/// machine answered it couldn't and may still have written it, and for
-/// an end, only one that may have landed or that the machine's node
-/// refused (`take_away`). It is noted as holding something no record
-/// equals, given again and given whatever follows: null, which names
-/// it as lacking the stop ([`unreached`]), but for a resume or an end
-/// that failed at a machine known to hold a copy, which holds one
-/// still, standing, resumed or ended. That is noted as
-/// [`some_copy`], so an answer after it that the act isn't for the
-/// machine still warns that a copy may stand. A stop that failed is
-/// noted as null whatever was noted before: the copy held may be a
-/// resumed one, and a row saying agents there may not have stopped
-/// errs on the side of telling. What isn't kept: a machine noted as
-/// [`asking`] while its end is put says no more of what it held, so
-/// a restart inside that put has an answer after it, that the act
-/// isn't for the machine, told plainly.
-pub(super) fn after_failing(gift: Gift, before: Option<&Value>) -> Value {
-    if gift != Gift::Stop && before.is_some_and(Value::is_object) {
+/// What a machine is noted as holding once a give failed there,
+/// having been noted as holding `before`: a stop or a resume, where
+/// the machine answered it couldn't and may still have written it,
+/// and an end, only one that may have landed or that the machine's
+/// node refused (`take_away`). It is noted as holding something no
+/// record equals, given again and given whatever follows:
+/// [`some_copy`] where it was known to hold a copy, which it holds
+/// still, standing, resumed or ended, so an answer after it that the
+/// act isn't for the machine still warns that a copy may stand; and
+/// null otherwise. Either names it as lacking the stop
+/// ([`unreached`]): the copy held may be a resumed one, and a row
+/// saying agents there may not have stopped errs on the side of
+/// telling. What isn't kept: a machine noted as [`asking`] while its
+/// end is put says no more of what it held, so a restart inside that
+/// put has an answer after it, that the act isn't for the machine,
+/// told plainly.
+pub(super) fn after_failing(before: Option<&Value>) -> Value {
+    if before.is_some_and(Value::is_object) {
         some_copy()
     } else {
         Value::Null
@@ -231,36 +230,28 @@ mod tests {
 
     use serde_json::{Value, json};
 
-    use super::{CARRIED, Gift, Note, after_failing, asking, forget, some_copy, unreached};
+    use super::{CARRIED, Note, after_failing, asking, forget, some_copy, unreached};
     use crate::pause::reach::Reached;
 
     #[test]
-    fn only_a_resume_or_an_end_that_failed_where_a_copy_was_held_is_noted_as_a_copy() {
+    fn only_a_give_that_failed_where_a_copy_was_held_is_noted_as_a_copy() {
         let record = json!({ "id": "n-1.5" });
         let (asked, copy) = (asking(), some_copy());
         let noted = [
-            (Gift::Resume, Some(&record), json!({})),
-            (Gift::Resume, Some(&copy), json!({})),
-            (Gift::Resume, Some(&Value::Null), Value::Null),
-            (Gift::Resume, Some(&asked), Value::Null),
-            (Gift::Resume, None, Value::Null),
-            (Gift::Removal, Some(&record), json!({})),
-            (Gift::Removal, Some(&copy), json!({})),
-            (Gift::Removal, Some(&Value::Null), Value::Null),
-            (Gift::Removal, Some(&asked), Value::Null),
-            (Gift::Stop, Some(&record), Value::Null),
-            (Gift::Stop, Some(&copy), Value::Null),
+            (Some(&record), json!({})),
+            (Some(&copy), json!({})),
+            (Some(&Value::Null), Value::Null),
+            (Some(&asked), Value::Null),
+            (None, Value::Null),
         ];
 
-        for (gift, before, after) in noted {
+        for (before, after) in noted {
             assert_eq!(
-                after_failing(gift, before),
+                after_failing(before),
                 after,
-                "{gift:?} failing at a machine noted as holding {before:?}: only a resume \
-                 or an end where a copy was known held leaves one noted, which a later \
-                 answer that the act isn't for the machine warns of; anything else is \
-                 noted as null, so the row names the machine as one whose agents may \
-                 not have stopped"
+                "a give failing at a machine noted as holding {before:?}: only where a \
+                 copy was known held is one left noted, which a later answer that the \
+                 act isn't for the machine warns of; anything else is noted as null"
             );
         }
     }

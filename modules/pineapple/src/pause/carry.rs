@@ -348,7 +348,7 @@ impl Carrier {
         for (name, record) in &stops {
             // A stop on everything whose press or resume is under way
             // is left to it this look (`every.rs`).
-            if self.leaves(state, (name, record), at) {
+            if self.leaves(here, runs, (name, record), &machines) {
                 continue;
             }
             carried.extend(self.give_each(here, runs, name, record, &machines));
@@ -485,7 +485,7 @@ impl Carrier {
             let holds = if failed.is_none() {
                 record.clone()
             } else {
-                note::after_failing(gift, note.holds(&target.machine))
+                note::after_failing(note.holds(&target.machine))
             };
             note.machines
                 .retain(|(reached, _)| reached.machine != target.machine);
@@ -567,7 +567,7 @@ impl Carrier {
                 // there, which the note can't say (the stop, a later copy or
                 // none); one never sent leaves what it held.
                 let held = if failed.may_have_landed() || failed.refused {
-                    note::after_failing(Gift::Removal, Some(&holds))
+                    note::after_failing(Some(&holds))
                 } else {
                     holds
                 };

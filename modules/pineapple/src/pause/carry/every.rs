@@ -52,11 +52,12 @@
 //! look that meets a holder, for as long as one holds: a look or two
 //! beside the daemon's own, most of each minute beside a resume that
 //! asks machines out of reach one after another, and every look
-//! where a holder hangs. One left alone so for a minute on end is
-//! told in a warning, and hourly after (`passed.rs`). A stop on everything is
-//! read again as its turn comes in a look, which may be minutes
-//! after the look began, and left to the next look where it stands
-//! no longer. What is still not closed: a look that read the stop
+//! where a holder hangs. One left alone so for a minute on end,
+//! while a machine is owed it, is told in a warning, hourly at most
+//! (`passed.rs`). A stop on everything is read again as its turn
+//! comes in a look, which may be minutes after the look began, and
+//! left to the next look where it stands no longer. What is still
+//! not closed: a look that read the stop
 //! as standing just before its resume was typed may put its copy
 //! after the resume's, which the next look mends; and a resume's
 //! record is marked before its undo takes the lock, and a give

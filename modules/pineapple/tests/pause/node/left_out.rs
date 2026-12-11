@@ -394,6 +394,41 @@ fn what_a_machine_is_noted_as_holding_at_the_end_says_whether_its_copy_may_stand
 }
 
 #[test]
+fn a_stop_that_failed_where_a_copy_was_held_still_warns_once_the_machine_says_it_isnt_for_it() {
+    let state = scratch("node-left-out-stop-copy");
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
+    let note = noted_as_holding(&state, "odd");
+    let named = naming(&["odd"]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    here.unreached = Some(NO_LINKS);
+    look(&mut carrier, &named, &state, 1_000, &mut here);
+    let failed = (
+        carrier.take_left_out(),
+        unreached(&state, ALL).contains(&"odd".to_owned()),
+    );
+    here.unreached = None;
+
+    look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
+
+    let mut left = carrier.take_left_out();
+    left.retain(|left| left.machine == "odd");
+    assert_eq!(
+        (failed, left, note.exists()),
+        (
+            (vec![], true),
+            vec![left_out("odd", Gift::Stop, None, true)],
+            false
+        ),
+        "a machine noted as holding a copy that isn't the stop as it stands, whose \
+         give of the stop failed, is named as lacking it and is still noted as \
+         holding a copy, so its answer a minute on that the act isn't for it is \
+         kept as one whose copy may stand"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_machine_left_out_while_the_clock_ran_ahead_is_asked_again_an_hour_from_the_step() {
     let state = scratch("node-left-out-ahead");
     let mut here = machine();
