@@ -2388,9 +2388,17 @@ works the same way everywhere.
   pi session first stands stopped on his keys, a question or a yes
   (`sounds.wants`), never for a run that ended blocked while he was away
   or an item For You lists, and never while notices are held. Nor does it
-  sound from his word that he's leaving until his word that he's back,
-  as the machine's node says its mark; what gathered is listed in For
-  You, and none of it rings as he sits down. Those two silences are all
+  sound while he's away, which two things say: his own word, from the
+  one that he's leaving until the one that he's back, as the machine's
+  node says its mark; and the desktop itself, once nothing is typed or
+  moved for ten minutes with nothing keeping the screen awake. The mark
+  says only what he told a session, and on 2026-12-11 it read "here",
+  unwritten for fifteen hours, as the bell rang at 06:25Z with nobody
+  there, so either holds it. That costs a bell he would have heard
+  sitting still by the machine, and leaves one ringing to an empty room
+  where a call or a video keeps the screen awake. What gathered is
+  listed in For You, and none of it rings as he sits down. Away and
+  notices held are the two silences he named, and there are no others
   (his words, 2026-12-10: "otherwise, let the bell ring"). A reply to
   a line he wrote that lands where no window shows it is a want too,
   but one to read: it strikes once where the bell strikes twice, shorter
