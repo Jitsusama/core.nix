@@ -1507,13 +1507,16 @@ RED_FIRST_CARGO="${work}/dies" unsaid main words "cargo ran no test at all" \
 # tests after it with it. A pair in a module, one under an
 # attribute with a bracket open in its string, and one a file ends
 # on with words after its closing brace, each of which passes on
-# main's code.
+# main's code. Each stands in a file of its own: a file is said
+# for any one of them, and a test changed in a file so said is
+# run whatever else is read of it, so two in one file would have
+# each case here hold by the other's fault.
 git checkout -q -b paired main
 printf '%s\n' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn above() {' \
   '        let _ = 1;' '    }' '    // between' '    #[test]' '    fn below() {' \
-  '        let _ = 2;' '    }' '    // further' '    #[test]' \
-  '    #[should_panic(expected = "an open [")]' '    fn odd() {' '        let _ = 3;' \
-  '    }' '}' > src/pair.rs
+  '        let _ = 2;' '    }' '}' > src/pair.rs
+printf '%s\n' '#[test]' '#[should_panic(expected = "an open [")]' 'fn odd() {' \
+  '    let _ = 3;' '}' > src/odd.rs
 printf '%s\n' '#[test]' 'fn trails() {' '    let _ = 4;' '} // done' > tests/trail.rs
 echo 'plain weak calm still spare above below odd trails' > src/lib.rs
 commit 'feat(src): a pair, an odd one and one that trails'
@@ -1555,13 +1558,15 @@ expect 0 paired astray-back "stood, changed, passes on main's code: below" \
 # function's line was read as attribute to the next test, and never
 # named.
 git checkout -q -b astray-open paired
-relaid src/pair.rs '        let _ = 3;' '        let _ = 6;'
+relaid src/odd.rs '    let _ = 3;' '    let _ = 6;'
 commit 'test(src): ask less of the odd one'
 echo 'plain weak calm still spare above below odd trails more' > src/lib.rs
 commit 'fix(src): hold more'
 expect 0 paired astray-open "stood, changed, passes on main's code: odd" \
   "a test under an attribute whose brackets stay open is named and run"
-expect 0 paired astray-open "${astray}" "and its file is said"
+expect 0 paired astray-open \
+  "src/odd.rs holds a test whose end wasn't found as rustfmt lays one" \
+  "and its file is said"
 # And one a file ends inside was never named either.
 git checkout -q -b astray-last paired
 relaid tests/trail.rs '    let _ = 4;' '    let _ = 7;'
