@@ -460,8 +460,9 @@ pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
 /// The fields of a session `lines` asks the node for, each a path
 /// of dotted steps the node keeps whole: what a look is read from
 /// is among them, and its test holds that nothing it reads isn't.
-pub const LINES: [&str; 7] = [
+pub const LINES: [&str; 8] = [
     "presence.strip",
+    "presence.looks",
     "events",
     "wants.since",
     "wants.said",
@@ -474,7 +475,8 @@ pub const LINES: [&str; 7] = [
 /// above its prompt (`presence.strip`), what it says it did lately
 /// (`events`), what it points him at where its want is a look (its
 /// `wants`, cut to since when, its words, the look and what it
-/// offers) and nothing else of it but its key, as the node lists
+/// offers), every look its presence says stands (`presence.looks`)
+/// and nothing else of it but its key, as the node lists
 /// them cut to those: what a search across the cells reads and the
 /// looks are read from, which the cells' own records don't hold.
 /// None where the node isn't answering, or won't list them so:
