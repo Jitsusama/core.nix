@@ -8437,21 +8437,38 @@ A change found while hearing the other end is said at the next look:
   judged by its file's date alone. It takes it by moving it aside, and
   frees only the file it made, so a lock taken over as left is its
   taker's to free. A lock that names the node's own process counts as
-  held, so only its date frees it. KNOWN WRONG: the node and a session
-  are not yet held apart by it. By the harness's main as read on 11
-  December 2026 a session locks a quest by a file of its own, which
-  this node does not take, and only waits for this one to be let go,
-  so the node waits on no session and its write can land between a
+  held, so only its date frees it. A holder that is done frees the
+  name by moving what stands there aside and looking at it before it
+  goes, and puts back one that is not its own; one that finds its file
+  gone from the name, or can't move it, empties it and dates it as
+  left, so that put back it holds nobody. Before it settles what to
+  write of a record's file another machine sent, the node takes this
+  lock and looks at the file under it; one it would take away at
+  another machine's word it looks at again under the lock, and leaves
+  where it changed since. What a session wrote while it held the lock
+  is so seen first and settled as any copy written apart is: merged
+  where the file merges, else kept beside the other machine's copy,
+  and never taken away at that machine's word. A record with no folder
+  yet is looked at under no lock. KNOWN WRONG: the node and a session
+  are held apart only where the session takes this lock. By the
+  harness's main as read on 11 December 2026, from its commit f682842d
+  on, a session takes it where another account can write the quest's
+  folder, as on a room, whose node runs under another account than its
+  sessions. Elsewhere, as where the node and the sessions are one
+  account, a session locks a quest by a file of its own, which this
+  node does not take, and only waits for this one to be let go, so
+  there the node waits on no session and its write can land between a
   session's read and its write. A session waits on the node's lock for
   five seconds and then gives up, so on a room, whose sessions run
   among processes of their own, a lock a node left by dying holds a
   session's writes of that quest off for up to thirty seconds. A node
-  from before this named no namespace, and a session on a room, which
-  could not see its process, moved its lock aside at once. Before 11
-  December 2026 no file was flushed: by its journal's reading a room
-  was reset on 4 December 2026 seconds after files were laid there,
-  and held at least 58 of one quest under their names with no bytes,
-  which its node, started again, said as the room's own change.
+  from before 11 December 2026 named no namespace, and a session on a
+  room, which could not see its process, moved its lock aside at once.
+  Before 11 December 2026 no file was flushed: by its journal's
+  reading a room was reset on 4 December 2026 seconds after files were
+  laid there, and held at least 58 of one quest under their names with
+  no bytes, which its node, started again, said as the room's own
+  change.
 
 A node started with `--pace-shares FILE` sends the bytes of the files
 it shares, a `Piece` or a `File` with a body, only as one allowance

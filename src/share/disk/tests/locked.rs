@@ -190,3 +190,71 @@ fn a_quests_lock_with_no_record_is_left_once_its_file_is_thirty_seconds_old() {
         });
     }
 }
+
+// The node looks at a record's file under the quest's lock, and the
+// write that look settles takes the lock for itself: the thread that
+// holds a lock takes it again at once, and it is let go once, by
+// whichever of the two is done last.
+#[test]
+fn a_quests_lock_is_taken_again_at_once_by_the_thread_that_holds_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let lock = dir.path().join(LOCK);
+    for first_done_first in [false, true] {
+        let held = QuestLock::take(dir.path()).expect("taken");
+        let again = QuestLock::take(dir.path());
+        let refused = again.as_ref().err().map(ToString::to_string);
+        assert_eq!(refused, None, "the thread that holds it takes it again");
+        let (one, other) = if first_done_first {
+            (Ok(held), again)
+        } else {
+            (again, Ok(held))
+        };
+        drop(one);
+        assert!(lock.exists(), "held until both are done");
+        drop(other);
+        assert!(!lock.exists(), "and then let go");
+    }
+}
+
+// Only the thread that holds a lock takes it again, and only while
+// the file it made stands under the lock's name: another thread of
+// this process waits on it as on anyone's, a holder whose lock was
+// taken over waits on its taker's, and the holder of one quest's
+// lock makes another quest's as anyone does.
+#[test]
+fn a_quests_lock_is_waited_on_by_another_thread_and_by_a_holder_that_lost_it() {
+    let timed_out = Some(std::io::ErrorKind::TimedOut);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let _held = QuestLock::take(dir.path()).expect("taken");
+            let other = std::thread::scope(|inner| {
+                let taking = inner.spawn(|| QuestLock::take(dir.path()).err());
+                taking.join().expect("the other thread ended")
+            });
+            let refused = other.map(|error| error.kind());
+            assert_eq!(refused, timed_out, "another thread waits on it");
+        });
+        scope.spawn(|| {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let lock = dir.path().join(LOCK);
+            let _held = QuestLock::take(dir.path()).expect("taken");
+            fs::remove_file(&lock).expect("taken away");
+            let taker = serde_json::json!({"pid": 1, "startedAt": now(), "pidns": "pid:[1]"});
+            fs::write(&lock, taker.to_string()).expect("its taker's lock");
+            let refused = QuestLock::take(dir.path()).err().map(|error| error.kind());
+            assert_eq!(
+                refused, timed_out,
+                "a holder that lost it waits on its taker's"
+            );
+        });
+        scope.spawn(|| {
+            let one = tempfile::tempdir().expect("a temporary folder");
+            let other = tempfile::tempdir().expect("a temporary folder");
+            let _held = QuestLock::take(one.path()).expect("taken");
+            let _beside = QuestLock::take(other.path()).expect("another quest's, taken");
+            let made = other.path().join(LOCK).exists();
+            assert!(made, "the holder of one quest's lock makes another quest's");
+        });
+    });
+}

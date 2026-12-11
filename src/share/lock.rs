@@ -17,14 +17,21 @@
 //! that reading a session takes it only in a folder another account
 //! can write, and elsewhere holds a lock of its own and only waits
 //! for this one, so there the node's write can land between a
-//! session's read and its write. And what the node writes was
-//! settled by a look made before it took the lock, so a file a
-//! session wrote while the node waited for it is written over.
+//! session's read and its write.
+//!
+//! Before it settles what to write of a record's file another
+//! machine sent, the node takes this lock and looks at the file
+//! under it, so what a session wrote while it held the lock is seen
+//! first. The write so settled takes the lock for itself: a thread
+//! that holds it takes it again at once, for as long as the file it
+//! made stands under the name ([`QuestLock::take`]).
 
+use std::cell::RefCell;
 use std::fs;
 use std::io::{self, Read as _, Write as _};
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
+use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -55,7 +62,14 @@ const RECORD_MOST: u64 = 4096;
 /// Counts the locks this process moved aside, so no two share a name.
 static ASIDE: AtomicU64 = AtomicU64::new(0);
 
-/// The lock on a quest, held until dropped.
+thread_local! {
+    /// The locks this thread holds, each for as long as a take of
+    /// it is held.
+    static HELD: RefCell<Vec<Weak<QuestLock>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The lock on a quest, held until the last take of it is dropped:
+/// the one that made it and each by the same thread since.
 pub(super) struct QuestLock {
     path: PathBuf,
     /// The file this holder made, which is all it frees. It is kept
@@ -65,9 +79,21 @@ pub(super) struct QuestLock {
 
 impl QuestLock {
     /// Takes the lock in `folder`, waiting for whoever holds it and
-    /// taking one left by a holder that is gone.
-    pub(super) fn take(folder: &Path) -> io::Result<Self> {
+    /// taking one left by a holder that is gone. Where the thread
+    /// that asks holds it already, and the file it made still stands
+    /// under the lock's name, it is taken again at once and let go
+    /// by whichever take is dropped last: one that looked at a file
+    /// under the lock writes it under the same lock. A lock taken
+    /// over meanwhile is its taker's, and is waited on.
+    pub(super) fn take(folder: &Path) -> io::Result<Rc<Self>> {
         let path = folder.join(LOCK);
+        let again = |here: &Vec<Weak<Self>>| {
+            let mut held = here.iter().filter_map(Weak::upgrade);
+            held.find(|held| held.path == path && held.stands())
+        };
+        if let Some(held) = HELD.with_borrow(again) {
+            return Ok(held);
+        }
         let until = Instant::now() + LOCK_WITHIN;
         let mut late = false;
         loop {
@@ -80,9 +106,13 @@ impl QuestLock {
                     // Dropped where its record can't be written, which
                     // frees the file: left, it would hold the quest for
                     // as long as a lock may stand.
-                    let held = Self { path, made };
+                    let held = Rc::new(Self { path, made });
                     // Handed over whole, so a reader seldom meets half.
                     (&held.made).write_all(holder().to_string().as_bytes())?;
+                    HELD.with_borrow_mut(|here| {
+                        here.retain(|lock| lock.strong_count() > 0);
+                        here.push(Rc::downgrade(&held));
+                    });
                     return Ok(held);
                 }
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
@@ -103,25 +133,53 @@ impl QuestLock {
             }
         }
     }
+
+    /// Whether the file this holder made is what stands under the
+    /// lock's name. Held open since it was made, its number is no
+    /// other file's.
+    fn stands(&self) -> bool {
+        let own = self.made.metadata().ok();
+        let stands = fs::symlink_metadata(&self.path).ok();
+        own.zip(stands)
+            .is_some_and(|(own, stands)| same(&own, &stands))
+    }
+
+    /// Frees the lock's name of the file this holder made, and
+    /// answers whether it did. What stands there is moved aside and
+    /// looked at before it goes, as a lock taken for left is
+    /// ([`moved_aside`]): between a look at the name and a removal
+    /// by it, one that took this lock as left may have made its own
+    /// there, which a removal by name would free. One moved that is
+    /// not this holder's is put back ([`put_back`]).
+    fn freed(&self) -> bool {
+        let aside = aside_of(&self.path);
+        if fs::rename(&self.path, &aside).is_err() {
+            return false;
+        }
+        let own = self.made.metadata().ok();
+        let moved = fs::symlink_metadata(&aside).ok();
+        if own
+            .zip(moved)
+            .is_some_and(|(own, moved)| same(&own, &moved))
+        {
+            let _ = fs::remove_file(&aside);
+            return true;
+        }
+        put_back(&aside, &self.path);
+        false
+    }
 }
 
 impl Drop for QuestLock {
     fn drop(&mut self) {
-        // Held open since it was made, its number is no other file's:
-        // what stands at the name under that number is this holder's.
-        let own = self.made.metadata().ok();
-        let stands = fs::symlink_metadata(&self.path).ok();
-        if own
-            .zip(stands)
-            .is_some_and(|(own, stands)| same(&own, &stands))
-        {
-            let _ = fs::remove_file(&self.path);
+        if self.stands() && self.freed() {
             return;
         }
         // Moved from its name: by one that took it as left, whose own
         // lock may stand there by now, or by one that moved it in
         // error and may yet put it back. Emptied and dated as left, so
-        // that put back it holds nobody.
+        // that put back it holds nobody. So too where it stands and
+        // can't be moved from its name: left there, it holds nobody.
         let _ = self.made.set_len(0);
         let _ = self.made.set_modified(SystemTime::UNIX_EPOCH);
     }
@@ -207,10 +265,7 @@ fn moved_aside(path: &Path) -> Met {
     if !left(judged, opened.as_ref()) {
         return Met::Held;
     }
-    let count = ASIDE.fetch_add(1, Ordering::Relaxed);
-    let mut aside = path.as_os_str().to_owned();
-    aside.push(format!(".stale-{}-{count}", std::process::id()));
-    let aside = PathBuf::from(aside);
+    let aside = aside_of(path);
     match fs::rename(path, &aside) {
         Ok(()) => {}
         // Another took it first, whose lock the next try meets.
@@ -229,6 +284,15 @@ fn moved_aside(path: &Path) -> Met {
     }
     put_back(&aside, path);
     Met::Held
+}
+
+/// A name beside a lock's for what is moved from under it, which
+/// this process gives no other move.
+fn aside_of(path: &Path) -> PathBuf {
+    let count = ASIDE.fetch_add(1, Ordering::Relaxed);
+    let mut aside = path.as_os_str().to_owned();
+    aside.push(format!(".stale-{}-{count}", std::process::id()));
+    PathBuf::from(aside)
 }
 
 /// Whether two looks, of one number, show one kind of thing last
