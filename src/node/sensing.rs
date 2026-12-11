@@ -6808,4 +6808,45 @@ mod tests {
             "and what its maker tells of it next is"
         );
     }
+
+    // A row of 11 December 2026: the machine that made a room shut a
+    // change to its cells while its own fences were at fault, judged
+    // them right again 26 minutes on, and the room asked it nothing
+    // more of the change for five hours, its cell refused all along.
+    #[tokio::test(start_paused = true)]
+    async fn a_unit_its_maker_shuts_is_asked_of_it_again_ten_minutes_on() {
+        let sensing = Sensing::at(None);
+        let twelve = format!("{TERN}/12");
+        let one = || {
+            let cell = taken("AAAAAA", &[&twelve], Kind::Strict);
+            BTreeMap::from([("aaaaaa".to_owned(), cell)])
+        };
+        sensing.keep(refused_by(&sensing, one()), 1_000);
+        let fences = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
+        let shut = std::slice::from_ref(&twelve);
+        assert!(sensing.shut_by_maker("osprey", shut, &fences));
+        let judged = refused_by(&sensing, one());
+        assert_eq!(units(&judged["aaaaaa"]), [""; 0], "its cell is refused");
+        sensing.keep(judged, 2_000);
+        assert_eq!(
+            sensing.asked_of_maker(),
+            BTreeMap::new(),
+            "and its maker is asked of it no more for now"
+        );
+        tokio::time::advance(Duration::from_secs(10 * 60)).await;
+        let judged = refused_by(&sensing, one());
+        assert_eq!(
+            units(&judged["aaaaaa"]),
+            [""; 0],
+            "ten minutes on, its cell is refused still"
+        );
+        sensing.keep(judged, 602_000);
+        let asked = sensing.asked_of_maker();
+        let to = asked.get("changes").map(|to| (&to.units[..], &to.fences));
+        assert_eq!(
+            to,
+            Some((shut, &fences)),
+            "but its maker is asked of it again, at the fence it shut it at"
+        );
+    }
 }
