@@ -351,6 +351,49 @@ async fn a_reason_is_kept_without_the_blanks_at_its_ends_and_as_none_where_blank
     );
 }
 
+// Our council 000156 (F1, F7, F13, F18), 11 December 2026: a reason
+// was cut to the 160 bytes a row reads before the blanks at its ends
+// came off, so blanks at its head spent the length: 160 of them kept
+// a real reason as none, and fewer cost its tail. The blanks at its
+// head go first, the cut comes next, and then those at its end.
+#[tokio::test]
+async fn a_reasons_blanks_at_its_head_go_before_it_is_cut_to_a_rows_length() {
+    let with = |why: String| {
+        let mut returning = a_return();
+        returning["why"] = json!(why);
+        json!({"held": "hold03", "returning": returning})
+    };
+    let long = "a".repeat(159);
+    let kept = kept_once_said(&[
+        presence_of(
+            "lane01",
+            json!({}),
+            &with(format!("{}booted late", " ".repeat(200))),
+        ),
+        presence_of(
+            "lane02",
+            json!({}),
+            &with(format!("\u{a0}\t {long}b and more")),
+        ),
+        presence_of("lane03", json!({}), &with(format!("{long} b"))),
+    ])
+    .await;
+    assert_eq!(
+        kept["lane01"][RETURNING_AS]["why"], "booted late",
+        "blanks at its head spend none of a reason's length: {}",
+        kept["lane01"]
+    );
+    assert_eq!(
+        kept["lane02"][RETURNING_AS]["why"],
+        format!("{long}b"),
+        "it is cut to a row's length from its first letter"
+    );
+    assert_eq!(
+        kept["lane03"][RETURNING_AS]["why"], long,
+        "and a blank the cut leaves at its end goes after it"
+    );
+}
+
 // Our council 000148 (F13, F18, F24): the holds before were kept
 // beside any `held` the frame said, an id a hold could have or not,
 // where the page said «only where the frame names a `held` id»

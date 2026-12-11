@@ -37,7 +37,8 @@ grow no further:
   each hold an id a hold could have, eight at most, only of a session
   held by such an id; a return without its node's own sentence, its
   reason the one line of 160 bytes a row reads, without the blanks
-  at its ends, and none where no letter of it is left. A word this
+  at its ends, those at its head gone before it is cut, and none
+  where no letter of it is left. A word this
   build
   can't read costs that word and never the presence or the patch, a
   patch says them as a presence does, and a worker's word of them is
