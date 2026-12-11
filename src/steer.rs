@@ -27,8 +27,10 @@ use crate::record::{Session, State};
 /// The fields of a steer the harness reads, which are all that is written:
 /// `now` sends words into the turn under way, rather than after it, and
 /// `by` and `why` say who ordered an orchestrator's carry and for what,
-/// and `takes` what the machine it goes to says the program laying its
-/// work down there takes, as the node that tells it read it.
+/// `by` alone the program that wrote a steer from the machine
+/// ([`MACHINE`]), and `takes` what the machine an ordered carry goes to
+/// says the program laying its work down there takes, as the node that
+/// tells it read it.
 const FIELDS: [&str; 14] = [
     "text", "act", "to", "at", "from", "id", "want", "look", "value", "other", "now", "by", "why",
     TAKES,
@@ -78,8 +80,11 @@ pub fn acts() -> impl Iterator<Item = &'static str> {
 /// `{"act": "park", "at": <when>, "from": <who>}`, and nothing more.
 const PARK: &str = "park";
 
-/// The fields only an ordered carry carries.
-const ORDERING: [&str; 2] = ["by", "why"];
+/// The `from` of a steer a program of the machine's wrote, as the
+/// harness reads it: in these letters and no others. Only such a steer
+/// says `by` outside an ordered carry, naming that program
+/// ([`is_program`]).
+const MACHINE: &str = "machine";
 
 /// The fields only an answer carries.
 const ANSWERING: [&str; 4] = ["want", "look", "value", "other"];
@@ -186,14 +191,7 @@ impl Steer {
         } else if ANSWERING.iter().any(|field| body.contains_key(*field)) {
             return Err("only an answer names an ask, a look or a choice".to_owned());
         }
-        if act == Some(ordered::ACT) {
-            let why = body.get("why").and_then(Value::as_str).unwrap_or("");
-            if why.trim().is_empty() {
-                return Err("an ordered carry says why, as `why`".to_owned());
-            }
-        } else if ORDERING.iter().any(|field| body.contains_key(*field)) {
-            return Err("only an ordered carry says who ordered it and why".to_owned());
-        }
+        names_its_writer(&body, act)?;
         if body.contains_key(TAKES) && act != Some(ordered::ACT) {
             return Err(
                 "only an ordered carry says what its machine takes, as one line of `takes`"
@@ -427,6 +425,46 @@ pub fn its_holder_among(id: &str, holders: &[hold::Held]) -> Option<bool> {
 pub fn wake(file: &Path, address: &str) -> io::Result<()> {
     let said = serde_json::json!({ "steered": address, "at": named_now() });
     fs::write(file, format!("{said}\n"))
+}
+
+/// Why what `body` says of who wrote it and why isn't a steer's, if it
+/// isn't, for one whose act is `act`. An ordered carry says why, and
+/// who ordered it as its node lays it. No other steer says why, and one
+/// says `by` only where its `from` is [`MACHINE`] and `by` can name a
+/// program ([`is_program`]), as the harness keeps it of such a steer
+/// and of no other.
+fn names_its_writer(body: &Map<String, Value>, act: Option<&str>) -> Result<(), String> {
+    if act == Some(ordered::ACT) {
+        let why = body.get("why").and_then(Value::as_str).unwrap_or("");
+        if why.trim().is_empty() {
+            return Err("an ordered carry says why, as `why`".to_owned());
+        }
+        return Ok(());
+    }
+    let from_the_machine = body.get("from").and_then(Value::as_str) == Some(MACHINE);
+    if body.contains_key("why") || (body.contains_key("by") && !from_the_machine) {
+        return Err("only an ordered carry says who ordered it and why".to_owned());
+    }
+    if let Some(by) = body.get("by")
+        && !by.as_str().is_some_and(is_program)
+    {
+        return Err(
+            "a steer from the machine names the program that wrote it, as `by`: a \
+             lower-case letter, then at most 39 lower-case letters, digits or dashes"
+                .to_owned(),
+        );
+    }
+    Ok(())
+}
+
+/// Whether `name` can be a program's, as the harness holds the `by` of
+/// a steer from the machine: a lower-case letter, then at most 39
+/// lower-case letters, digits or dashes.
+fn is_program(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    name.len() <= 40
+        && bytes.next().is_some_and(|byte| byte.is_ascii_lowercase())
+        && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
 
 /// Whether `name` can be a machine's, as a hostname is: letters, digits,
@@ -1101,6 +1139,75 @@ mod tests {
             ordered,
             "every field an ordered carry carries is written for the harness"
         );
+    }
+
+    // 11 December 2026: `by` was refused in every steer but an ordered
+    // carry, so a steer from the machine could not carry the `by` the
+    // harness keeps of one, and a program of the machine's could not
+    // name itself in what it said.
+    #[test]
+    fn a_steer_from_the_machine_may_name_the_program_that_wrote_it() {
+        for said in [
+            json!({"text": "carry on", "from": "machine", "by": "launcher"}),
+            json!({"act": "pause", "from": "machine", "by": "nix-offload-2"}),
+            json!({"text": "carry on", "from": "machine", "by": "a".repeat(40)}),
+            // A carry that claims no person, so no line is kept of it.
+            json!({"act": "carry", "to": "tern", "from": "machine", "by": "launcher"}),
+            // A wake is taken with it and writes nothing, as any wake.
+            json!({"act": "wake", "from": "machine", "by": "launcher"}),
+        ] {
+            let steer = Steer::new("AB12", &said).expect("a machine's steer names its program");
+            assert_eq!(
+                Value::Object(steer.body.clone()),
+                said,
+                "the program it names is held with the rest"
+            );
+            assert!(!claims_the_person(&said), "{said} claims no person");
+        }
+        let refused = |said: Value| Steer::new("AB12", &said).err();
+        // As before this word: a `by` beside any other `from`, and a
+        // `why`, whatever the `by` beside it.
+        let before = "only an ordered carry says who ordered it and why";
+        for said in [
+            json!({"text": "carry on", "by": "launcher"}),
+            json!({"text": "carry on", "from": "joel", "by": "launcher"}),
+            json!({"text": "carry on", "from": "person", "by": "launcher"}),
+            json!({"text": "carry on", "from": "QUAY", "by": "launcher"}),
+            json!({"text": "carry on", "from": "Machine", "by": "launcher"}),
+            json!({"text": "carry on", "from": "machine", "by": "launcher", "why": "a reopen"}),
+            json!({"text": "carry on", "from": "machine", "by": 7, "why": "a reopen"}),
+        ] {
+            assert_eq!(refused(said.clone()).as_deref(), Some(before), "{said}");
+        }
+        // A `by` beside `machine` that can be no program's name.
+        let shape = "a steer from the machine names the program that wrote it, as `by`: a \
+                     lower-case letter, then at most 39 lower-case letters, digits or dashes";
+        for said in [
+            json!({"text": "carry on", "from": "machine", "by": "Launcher"}),
+            json!({"text": "carry on", "from": "machine", "by": "launchEr"}),
+            json!({"text": "carry on", "from": "machine", "by": "the launcher"}),
+            json!({"text": "carry on", "from": "machine", "by": "launch_er"}),
+            json!({"text": "carry on", "from": "machine", "by": "launch.er"}),
+            json!({"text": "carry on", "from": "machine", "by": "7up"}),
+            json!({"text": "carry on", "from": "machine", "by": "-up"}),
+            json!({"text": "carry on", "from": "machine", "by": ""}),
+            json!({"text": "carry on", "from": "machine", "by": 7}),
+            json!({"text": "carry on", "from": "machine", "by": "a".repeat(41)}),
+        ] {
+            assert_eq!(refused(said.clone()).as_deref(), Some(shape), "{said}");
+        }
+        // A park is refused whole, in its own words, as before.
+        let parking = json!({"act": "park", "at": "2026-12-11T06:00:00Z", "from": "machine",
+                             "by": "launcher"});
+        assert_eq!(
+            refused(parking).as_deref(),
+            Some("a park carries only act, at and from, not by")
+        );
+        // An ordered carry's `by` is who ordered it, of any shape, as
+        // before: the node lays it and `from` itself as it judges.
+        let ordered = json!({"act": "ordered-carry", "to": "tern", "why": "its camera",
+                             "from": "machine", "by": "Not A Program"});
+        assert_eq!(refused(ordered), None);
     }
 
     #[test]
