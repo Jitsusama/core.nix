@@ -2823,10 +2823,19 @@ mod tests {
             let by = "The Mirror Builds".to_owned();
             Told::Opened(Pointed::Seen(answer::Lowered { by, went }))
         };
+        // Told, the list is asked for again, so the row leaves once
+        // the node no longer says it; refused, it stands as it was.
+        let _ = opened.gathers();
         opened.window.hear(lowered(Ok(()))).expect("it hears");
         notes(&opened, &["The Mirror Builds is told you saw it"]);
+        assert_eq!(opened.gathers(), 1, "the list wasn't asked for again");
         let refused = Err("MIRROR asks something else now".to_owned());
         opened.window.hear(lowered(refused)).expect("it hears");
+        assert_eq!(
+            opened.gathers(),
+            0,
+            "a look not told of was asked for again"
+        );
         let unsaid = "couldn't tell The Mirror Builds you saw it: MIRROR asks something else now";
         notes(&opened, &[unsaid]);
         // A look that offers him a choice waits for it, opened or not.

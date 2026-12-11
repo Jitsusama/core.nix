@@ -154,9 +154,10 @@ finding the cell by the hold that command answered, and opening it;
 unless `:Looks` and Return list the page the cell that needs him points at,
 Return on its row hands that page's address, once, to the desktop's opener,
 here a stand-in that keeps what it is handed and opens nothing, the row
-under the line then says that cell is told he saw it, and `:Looks` run again
-lists no look, which takes the portal asking the node for each session's
-want, running the opener, and answering the want as Joel once it ends well;
+under the line then says that cell is told he saw it, and the list, no key
+pressed, says no look has come, which takes the portal asking the node for
+each session's want, running the opener, answering the want as Joel once it
+ends well, and asking the node for the list again;
 and unless Escape, `:q` and Return close that window as well.
 
 What is on the screen is read as kitty tells it over its own socket, which
@@ -864,13 +865,11 @@ def through_his_looks(desk: Desk, pictures: Path) -> None:
         lambda: SAW_IT in under(desk.listening),
         "the cell wasn't told he saw the page that opened, or the row under the line didn't say so",
     )
+    held(
+        lambda: shows(NO_LOOK) and not shows(POINTED_AT),
+        "a look its cell was told he saw was listed still, no key pressed",
+    )
     shot(pictures, "28c2-return-on-a-look")
-    press(":q")
-    press("-k", "Return")
-    held(lambda: not shows(POINTED_AT), ":q and Return hadn't put the looks away")
-    press(":Looks")
-    press("-k", "Return")
-    held(lambda: shows(NO_LOOK), "a look its cell was told he saw was listed still")
     held(lambda: handed() == [ITS_PAGE], "a page was handed to the opener that he never asked for")
     press(":q")
     press("-k", "Return")
