@@ -719,4 +719,107 @@ mod tests {
             "no line of the log, said or told"
         );
     }
+
+    // A keeper's row on the cases above: the controls they lay are a
+    // line feed, a return, an escape and a bell. The note on what is
+    // kept says each format character too, and the separators that
+    // break a line though no control: none was laid.
+    #[test]
+    fn a_broken_attach_has_each_format_character_and_line_separator_escaped() {
+        let entry = broke(
+            "tern",
+            "left\u{202e}right\u{200b} \u{85}\u{2028}\u{2029}end",
+        )
+        .entry();
+        assert!(
+            entry.ends_with(
+                "MYCELIUM_BROKE=left\\u{202e}right\\u{200b} \\u{85}\\u{2028}\\u{2029}end\n"
+            ),
+            "one that turns the line, one unseen, and each that breaks it: {entry:?}"
+        );
+        assert_eq!(entry.lines().count(), 7, "a field a line: {entry:?}");
+    }
+
+    // The same keeper's row: the cut was cased for the session and the
+    // fault's words alone, not for the realm, the host or the line
+    // that holds all four.
+    #[test]
+    fn a_broken_attach_cuts_its_realm_and_host_too_and_its_line_holds_each_as_cut() {
+        let long = "\u{e9}".repeat(WORDS_AT_MOST + 7);
+        let cut = format!("{} (and 7 more characters)", "\u{e9}".repeat(WORDS_AT_MOST));
+        let entry = Broke {
+            realm: long.clone(),
+            host: long.clone(),
+            session: long.clone(),
+            why: long,
+        }
+        .entry();
+        for field in ["MYCELIUM_REALM", "MYCELIUM_HOST"] {
+            assert!(
+                entry.contains(&format!("\n{field}={cut}\n")),
+                "{field} is cut as the others are: {entry:?}"
+            );
+        }
+        assert!(
+            entry.starts_with(&format!(
+                "MESSAGE=attach to {cut} through the pi host {cut} of {cut} broke: {cut}\n"
+            )),
+            "and the line says each as its field does: {entry:?}"
+        );
+    }
+
+    // The same row: that no escape is cut in two, and that what lies
+    // past the cut is counted and not said, stood on how the cut is
+    // written and on no case.
+    #[test]
+    fn a_broken_attach_says_nothing_of_what_lies_past_its_cut_but_its_count() {
+        let kept = "a".repeat(WORDS_AT_MOST);
+        assert!(
+            broke("tern", &format!("{kept}\n\x1b]0;caught\x07"))
+                .entry()
+                .ends_with(&format!("MYCELIUM_BROKE={kept} (and 12 more characters)\n")),
+            "controls past the cut are counted as the characters they were"
+        );
+        let edge = "a".repeat(WORDS_AT_MOST - 1);
+        assert!(
+            broke("tern", &format!("{edge}\n\x1b"))
+                .entry()
+                .ends_with(&format!(
+                    "MYCELIUM_BROKE={edge}\\n (and 1 more characters)\n"
+                )),
+            "one at the cut is escaped whole, the next left out"
+        );
+    }
+
+    // Three keepers' row: the longest entry the cut allows was summed
+    // by a reader and sent by no case, and one a datagram won't take is
+    // dropped unsaid. Each word here is as long as is kept, of a
+    // character that escapes to the most bytes any does, nine.
+    #[test]
+    fn the_longest_broken_attach_reaches_the_journal_in_one_datagram() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("journal");
+        let journal = UnixDatagram::bind(&socket).expect("a journal listening");
+        let longest = "\u{e0001}".repeat(WORDS_AT_MOST + 1_000_000);
+        let broke = Broke {
+            realm: longest.clone(),
+            host: longest.clone(),
+            session: longest.clone(),
+            why: longest,
+        };
+        let entry = broke.entry();
+        assert!(
+            (8 * 9 * WORDS_AT_MOST..40_000).contains(&entry.len()),
+            "each word twice at nine bytes a character, and little more: {}",
+            entry.len()
+        );
+        SystemJournal::at(&socket).broke(&broke);
+        let mut said = vec![0; 2 * entry.len()];
+        let read = journal.recv(&mut said).expect("an entry");
+        assert_eq!(
+            String::from_utf8_lossy(&said[..read]),
+            entry,
+            "whole, in one datagram"
+        );
+    }
 }
