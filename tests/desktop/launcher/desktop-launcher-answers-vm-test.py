@@ -1124,7 +1124,7 @@ def calendars_from_now(desktop: Desktop) -> None:
     That's the way Joel goes (2026-11-07: "Now -> Date -> Calendars does not work from the
     launcher"), each a step by Return rather than a search, so Date is held under Now.
     """
-    with desktop.saying("calendars |timekeeping", "timekeeping.socket timekeeping.service"):
+    with desktop.saying(desktop.CALENDARS_SAID, "timekeeping.socket timekeeping.service"):
         desktop.answer("")
         desktop.normal()
         desktop.down_to("Now")
@@ -1132,8 +1132,9 @@ def calendars_from_now(desktop: Desktop) -> None:
         desktop.launcher_until(lambda shown: "Date" in shown["rows"])
         desktop.down_to("Date")
         desktop.step_in()
-        # Return goes as soon as Calendars is listed, as Joel's would. Date asks the reader as
-        # it's shown and one just started takes seconds, so Calendars may still read "...".
+        # Return goes as soon as Calendars is listed, as Joel's would. Date asks the reader
+        # again as it's shown, and one just started can take seconds to answer, so Calendars
+        # may still read "...": its Return steps in all the same, and the four fill the place.
         desktop.launcher_until(lambda shown: "Calendars" in shown["rows"])
         desktop.down_to("Calendars")
         desktop.step_in()
