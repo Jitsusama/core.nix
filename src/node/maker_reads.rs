@@ -19,11 +19,14 @@
 //! asked ever more slowly. As what cells sense here moves, or a
 //! receptor here comes or goes, each source's ask is made again from
 //! the count 0, so a cell that comes to sense a unit is told what it
-//! holds. A unit that end says it opens to no room is asked of no
-//! more until the asks are made again, and the log says so once.
+//! holds; one made again while its source's asks fail waits out the
+//! wait it would have, so a cover that moves often asks no faster.
+//! Lines that couldn't be taken are asked of again, not passed. A
+//! unit that end says it opens to no room is asked of no more until
+//! the asks are made again, and the log says so once.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use serde_json::Value;
@@ -39,8 +42,14 @@ use crate::wire::Response;
 const FAILED_FIRST: Duration = Duration::from_secs(60);
 
 /// The longest wait between asks that fail, however many in a row:
-/// a maker away for a day is asked about fifty times in it a source.
+/// drawn from half of it to all of it, 22.5 min on the mean, so a
+/// maker away for a day is asked about sixty-four times in it a
+/// source, ninety-six at the most.
 const FAILED_MOST: Duration = Duration::from_secs(30 * 60);
+
+/// How many asks in a row have failed, by source, kept across the
+/// asks made again so a wait isn't begun over as what is asked moves.
+type Failing = Arc<Mutex<BTreeMap<String, u32>>>;
 
 /// The ask of one source standing, and of what.
 struct Asking {
@@ -62,6 +71,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let mut told = self.sensing.told();
         let mut receptors = self.said.receptors.subscribe();
         let mut asking: BTreeMap<String, Asking> = BTreeMap::new();
+        let failing = Failing::default();
         loop {
             let wanted = self.asked_of_maker();
             asking.retain(|source, held| {
@@ -78,9 +88,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                     if asking.contains_key(&source) {
                         continue;
                     }
-                    let asks = self
-                        .clone()
-                        .ask_maker_of(maker.clone(), source.clone(), to.clone());
+                    let asks = self.clone().ask_maker_of(
+                        maker.clone(),
+                        source.clone(),
+                        to.clone(),
+                        Arc::clone(&failing),
+                    );
                     let task = tokio::spawn(asks);
                     let maker = maker.clone();
                     asking.insert(source, Asking { maker, to, task });
@@ -119,13 +132,19 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
 
     /// Asks `maker` to read `to` of `source` for this room, again and
     /// again from the count 0, taking each line it says, until none
-    /// of its units is left open or the task is let go.
-    async fn ask_maker_of(self, maker: String, source: String, to: ToMaker) {
+    /// of its units is left open or the task is let go. Where the
+    /// asks of `source` before it were failing, as `failing` keeps,
+    /// it waits first as the next of them would have.
+    async fn ask_maker_of(self, maker: String, source: String, to: ToMaker, failing: Failing) {
         let ToMaker {
             mut units,
             mut fences,
         } = to;
-        let (mut after, mut failed, mut unsaid) = (0, 0_u32, true);
+        let mut failed = failed_of(&failing, &source);
+        if failed > 0 {
+            tokio::time::sleep(waited(failed)).await;
+        }
+        let (mut after, mut unsaid) = (0, true);
         while !units.is_empty() {
             let asked = units.clone();
             let answer = (self.asks)
@@ -136,7 +155,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                     if failed > 0 {
                         said!("mycelium: {maker} answers again what it reads of {source} here");
                     }
-                    (after, failed) = (count, 0);
+                    failed = 0;
+                    keep_failed(&failing, &source, failed);
                     if !shut.is_empty() {
                         units.retain(|unit| !shut.contains(unit));
                         fences.retain(|unit, _| !shut.contains(unit));
@@ -147,14 +167,14 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                             shut.len()
                         );
                     }
-                    if let Err(why) = self.take_from_maker(&source, lines).await
-                        && std::mem::take(&mut unsaid)
-                    {
-                        said!(
+                    match self.take_from_maker(&source, lines).await {
+                        Ok(()) => after = count,
+                        Err(why) if std::mem::take(&mut unsaid) => said!(
                             "mycelium: what {maker} read of {source} for this room wasn't \
-                             taken, which is said once an ask: {}",
+                             taken, so it is asked of again, which is said once an ask: {}",
                             cut(&why, LONGEST_WHY)
-                        );
+                        ),
+                        Err(_) => {}
                     }
                     continue;
                 }
@@ -162,6 +182,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 Err(why) => why,
             };
             failed = failed.saturating_add(1);
+            keep_failed(&failing, &source, failed);
             let wait = waited(failed);
             if failed == 1 {
                 said!(
@@ -192,6 +213,23 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         self.tie_fed(source, &found.fed, now);
         self.rest_tray().await;
         Ok(())
+    }
+}
+
+/// How many asks of `source` in a row have failed, as `failing` keeps.
+fn failed_of(failing: &Failing, source: &str) -> u32 {
+    let failing = failing.lock().unwrap_or_else(PoisonError::into_inner);
+    failing.get(source).copied().unwrap_or(0)
+}
+
+/// Keeps that `failed` asks of `source` in a row have failed, none
+/// kept where none has.
+fn keep_failed(failing: &Failing, source: &str, failed: u32) {
+    let mut failing = failing.lock().unwrap_or_else(PoisonError::into_inner);
+    if failed == 0 {
+        failing.remove(source);
+    } else {
+        failing.insert(source.to_owned(), failed);
     }
 }
 
