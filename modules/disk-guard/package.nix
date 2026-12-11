@@ -4,59 +4,72 @@
 # the folder holding them all.
 #
 # With `scenarios`, the crate holds its scenarios and runs them as it
-# builds. Without, it holds none: a change to a scenario alone then makes
-# no new guard, which a machine would build again and restart both its
-# guards for at its next switch. On Linux the scenarios are run by the
-# check disk-guard-passes-its-scenarios (checks.nix) in the package's
-# place. No check runs on a Mac, so there the package runs them still,
-# the one place macOS's own code is run before it is the guard.
+# builds. Without, it holds none, nor what only they read: a change to a
+# scenario alone then makes no new guard, which a machine would build
+# again and restart both its guards for at its next switch. The checks
+# run on x86_64-linux, where disk-guard-passes-its-scenarios (checks.nix)
+# runs the scenarios in the package's place. They run on no other system,
+# a Mac and an ARM Linux machine among them, so there the package runs
+# them still, the one place that system's own code is run before it is
+# the guard.
+#
+# A test's change still makes a new guard where it is to what the guard
+# itself is built from: a unit test inside ./src, or the tables for
+# tests in Cargo.toml and what Cargo.lock holds for them.
 {
   git,
   lib,
   rustPlatform,
   stdenv,
-  scenarios ? stdenv.hostPlatform.isDarwin,
+  scenarios ? stdenv.hostPlatform.system != "x86_64-linux",
 }:
-rustPlatform.buildRustPackage rec {
-  pname = "disk-guard";
-  version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.unions (
-      [
-        ./Cargo.toml
-        ./Cargo.lock
-        ./src
-        ../terminal-kit/Cargo.toml
-        ../terminal-kit/src
-        # Read as cargo resolves the crate, though only scenarios use it.
-        ../test-pace/Cargo.toml
-        ../test-pace/src
-      ]
-      # The scenarios alone: the check scripts beside them aren't the crate's.
-      ++ lib.optionals scenarios [
-        ./tests/guard
-        ./tests/held-stop.rs
-      ]
-    );
-  };
-  sourceRoot = "${src.name}/disk-guard";
-  cargoLock.lockFile = ./Cargo.lock;
-  doCheck = scenarios;
-  # The predicate scenarios read a real checkout, through git as the guard does.
-  nativeCheckInputs = [ git ];
-  # The scenarios make, settle and delete thousands of files, so they run on
-  # a tmpfs where Linux has one, rather than commit the build machine's own
-  # disk with every pass.
-  preCheck = ''
-    if [ -d /dev/shm ]; then
-      TMPDIR=$(mktemp -d -p /dev/shm disk-guard.XXXXXX)
-      export TMPDIR
-    fi
-  '';
-  meta = {
-    description = "Keeps a disk from filling without breaking a build";
-    license = lib.licenses.mit;
-    mainProgram = "disk-guard";
-  };
-}
+rustPlatform.buildRustPackage (
+  rec {
+    pname = "disk-guard";
+    version = "0.1.0";
+    src = lib.fileset.toSource {
+      root = ../.;
+      fileset = lib.fileset.unions (
+        [
+          ./Cargo.toml
+          ./Cargo.lock
+          ./src
+          ../terminal-kit/Cargo.toml
+          ../terminal-kit/src
+          # Read as cargo resolves the crate, which names it for its
+          # scenarios: its source is compiled only with them.
+          ../test-pace/Cargo.toml
+        ]
+        # The scenarios alone: the check scripts beside them aren't the crate's.
+        ++ lib.optionals scenarios [
+          ./tests/guard
+          ./tests/held-stop.rs
+          ../test-pace/src
+        ]
+      );
+    };
+    sourceRoot = "${src.name}/disk-guard";
+    cargoLock.lockFile = ./Cargo.lock;
+    doCheck = scenarios;
+    meta = {
+      description = "Keeps a disk from filling without breaking a build";
+      license = lib.licenses.mit;
+      mainProgram = "disk-guard";
+    };
+  }
+  # Only with its scenarios, so a change to how they run alone makes no
+  # new guard either.
+  // lib.optionalAttrs scenarios {
+    # The predicate scenarios read a real checkout, through git as the guard does.
+    nativeCheckInputs = [ git ];
+    # The scenarios make, settle and delete thousands of files, so they run on
+    # a tmpfs where Linux has one, rather than commit the build machine's own
+    # disk with every pass.
+    preCheck = ''
+      if [ -d /dev/shm ]; then
+        TMPDIR=$(mktemp -d -p /dev/shm disk-guard.XXXXXX)
+        export TMPDIR
+      fi
+    '';
+  }
+)

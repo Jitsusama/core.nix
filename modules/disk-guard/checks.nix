@@ -162,7 +162,7 @@
 // onLinux {
   # The disk guard reads the configs a workstation and its account get:
   # each is refused at build by the guard's own check-config, which builds
-  # the guard and runs its scenarios on the way.
+  # the guard on the way.
   disk-guard-accepts-its-configuration =
     pkgs.runCommandLocal "disk-guard-accepts-its-configuration"
       {
@@ -461,19 +461,47 @@
     (pkgs.callPackage ./package.nix { scenarios = true; }).overrideAttrs
       {
         pname = "disk-guard-passes-its-scenarios";
+        # Its own word, so it runs them whatever the package comes to choose.
+        doCheck = true;
       };
 
-  # No scenario is part of the guard a Linux machine runs. With them in
-  # its source, a change to one alone made a new guard, which every
-  # machine built again and restarted both its guards for at its next
-  # switch.
+  # No scenario is part of the guard a machine these checks run for is
+  # given, nor what only scenarios read. With them in its source, a
+  # change to one alone made a new guard, which every machine built again
+  # and restarted both its guards for at its next switch. A system no
+  # check runs on is given them still, and runs them as it builds: a
+  # reading that found none anywhere passed on a path that named nothing.
   disk-guard-is-built-without-its-scenarios =
     let
-      package = pkgs.callPackage ./package.nix { };
+      lean = pkgs.callPackage ./package.nix { };
+      # As a machine of `system` builds it, by the package's own choice.
+      on =
+        system:
+        pkgs.callPackage ./package.nix {
+          stdenv = pkgs.stdenv // {
+            hostPlatform = pkgs.stdenv.hostPlatform // {
+              inherit system;
+            };
+          };
+        };
+      runs = guard: guard.doCheck && builtins.pathExists "${guard.src}/disk-guard/tests/guard";
+      given = lib.findFirst (
+        package: (package.pname or "") == "disk-guard"
+      ) null workstation.config.environment.systemPackages;
     in
     holds "disk-guard-is-built-without-its-scenarios"
-      "The disk guard's package holds its scenarios or runs them as it builds, so a change to a scenario alone makes a new guard for every machine to restart."
-      (!package.doCheck && !builtins.pathExists "${package.src}/disk-guard/tests");
+      "The disk guard a workstation is given holds its scenarios, what only they read or how they run, so a change to those alone makes a new guard for every machine to restart; or a system no check runs on is given a guard that runs none."
+      (
+        given.drvPath == lean.drvPath
+        && !lean.doCheck
+        && !(lean.doInstallCheck or false)
+        && !(lean ? preCheck)
+        && builtins.pathExists "${lean.src}/disk-guard/src"
+        && !builtins.pathExists "${lean.src}/disk-guard/tests"
+        && !builtins.pathExists "${lean.src}/test-pace/src"
+        && runs (on "aarch64-darwin")
+        && runs (on "aarch64-linux")
+      );
 
   # clippy finds nothing in the guard, its scenarios included.
   disk-guard-passes-clippy = passesClippy "disk-guard-passes-clippy" (

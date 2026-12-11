@@ -2347,9 +2347,14 @@ clippy and rustfmt, and points `TMPDIR` at the account's runtime tmpfs.
 `cargo test` runs every scenario in about ten seconds there, and the check
 `disk-guard-passes-its-scenarios` runs them again, on `/dev/shm`. On Btrfs
 instead, every pass a scenario steps would commit the machine's own disk, or
-wait for its commit. On Linux the package holds no scenarios, so a change to
-one alone makes no new guard for a machine to build and restart; a Mac's
-package runs them as it builds, since no check runs there.
+wait for its commit. Where the checks run, on x86_64-linux, the package holds
+no scenarios, so a change to one alone makes no new guard for a machine to
+build and restart. What holds a red scenario from a machine there is that
+check, which `changed-checks` builds before a merge whenever the guard's
+source or a scenario moved, and the net after it: the package no longer
+fails to build for one, so a tree nothing gated builds a guard all the same.
+On any other system, a Mac and an ARM Linux machine among them, no check
+runs, and the package runs them as it builds.
 `nix fmt` from the repository root formats the Rust as it formats everything
 else.
 
@@ -2392,9 +2397,10 @@ else.
   time, each to become a wait on its event: the waits of
   `tests/guard/collecting.rs`, each `recv_timeout` of the suite, `seen`
   of `tests/guard/opens.rs` and `status_until` of `tests/guard/serve.rs`.
-- The package builds in Nix's sandbox, at the idle scheduling policy and on
-  a disk other builds are filling, so a scenario expects the policy it runs
-  under and never the real disk's trend.
+- The scenarios' check, and the package where it runs them, builds in
+  Nix's sandbox, at the idle scheduling policy and on a disk other builds
+  are filling, so a scenario expects the policy it runs under and never the
+  real disk's trend.
 
 [1]: nixos.nix
 [2]: home.nix
