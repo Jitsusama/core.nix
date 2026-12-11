@@ -208,6 +208,13 @@ pub struct Hello {
     /// comes, and none is asked of it.
     #[serde(default)]
     pub starts_of: bool,
+    /// Whether it hands its node the other end's ask for a session's
+    /// entries ([`Frame::Entries`](super::Frame::Entries)), or
+    /// refuses it saying why; an end older than this skips the frame,
+    /// as one it can't read, so the asker would wait on an answer
+    /// that never comes, and none is asked of it.
+    #[serde(default)]
+    pub entries: bool,
     /// Whether it answers a quest asked of its node
     /// ([`Frame::Hypha`](super::Frame::Hypha)), or refuses it saying
     /// why; an end older than this skips the frame, as one it can't
@@ -588,6 +595,7 @@ impl Membership for Realm {
             secrets: true,
             stops: true,
             starts_of: true,
+            entries: true,
             hyphae: true,
             senses: true,
             views: true,

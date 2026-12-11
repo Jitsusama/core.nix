@@ -62,6 +62,7 @@ pub mod copies;
 mod declared_heard;
 pub mod dial;
 pub mod discovery;
+mod entries;
 mod fared;
 mod filed;
 pub mod hands;
@@ -547,6 +548,32 @@ pub enum Frame {
         ask: u64,
         /// What is asked of the starts there.
         act: crate::wire::StartsAct,
+    },
+    /// Say the entries of a session's log on the other end's machine
+    /// ([`crate::wire::Entries`]), answered by [`Frame::Entered`] a
+    /// line for each piece. An end hands it to its node only where
+    /// its key proved the other end ([`entries`]), and its node
+    /// judges whom it answers.
+    Entries {
+        /// Which ask, so what it says finds it.
+        ask: u64,
+        /// The entries asked.
+        asked: crate::wire::Entries,
+    },
+    /// What the entries asked of this end's machine say as its
+    /// reader says them, how they ended last. No more pieces are
+    /// sent than a window ahead of those [`Frame::Taken`].
+    Entered {
+        /// Which ask.
+        ask: u64,
+        /// What was entered.
+        entered: crate::wire::Entered,
+    },
+    /// The asker of a session's entries has let go of them, so their
+    /// reader is ended.
+    Unentries {
+        /// Which ask.
+        ask: u64,
     },
     /// Ask the other end's node whether the arrival of a carried
     /// session this end's machine asked it began no session there
@@ -2858,6 +2885,7 @@ fn awaited(frame: &Frame) -> bool {
             Lent::Head { .. } | Lent::Done | Lent::Refused { .. } => true,
             Lent::Body(_) => false,
         },
+        Frame::Entered { entered, .. } => entered.ends(),
         Frame::Started { .. }
         | Frame::Steer { .. }
         | Frame::Update { .. }
@@ -2876,6 +2904,8 @@ fn awaited(frame: &Frame) -> bool {
         | Frame::Unlend { .. }
         | Frame::Hypha { .. }
         | Frame::Senses(_)
+        | Frame::Entries { .. }
+        | Frame::Unentries { .. }
         | Frame::Start { .. }
         | Frame::Carry { .. }
         | Frame::Run { .. } => true,
@@ -3098,6 +3128,9 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Unlend { .. }
         | Frame::Hypha { .. }
         | Frame::Senses(_)
+        | Frame::Entries { .. }
+        | Frame::Entered { .. }
+        | Frame::Unentries { .. }
         | Frame::Hands(_)
         | Frame::Ways { .. }
         | Frame::Follow { .. }
@@ -3209,6 +3242,7 @@ const fn asks(frame: &Frame) -> bool {
             | Frame::Follow { .. }
             | Frame::Hypha { .. }
             | Frame::Senses(_)
+            | Frame::Entries { .. }
     )
 }
 
@@ -3230,6 +3264,7 @@ const fn jumps_shares(frame: &Frame) -> bool {
             | Frame::Ran { .. }
             | Frame::Taken { .. }
             | Frame::Lent { .. }
+            | Frame::Entered { .. }
             | Frame::Started { .. }
     )
 }
@@ -6565,6 +6600,8 @@ struct Runs {
     borrowed: HashMap<u64, mpsc::UnboundedSender<Lent>>,
     /// Each lend the other end asked of this machine, by its ask.
     lending: HashMap<u64, RunningHere>,
+    /// The entries the other end asked of this machine.
+    entering: entries::Entering,
     /// Where runs and lends tell the link's loop what to send.
     saying: mpsc::UnboundedSender<RunSaid>,
 }
@@ -6578,6 +6615,7 @@ impl Runs {
             here: HashMap::new(),
             borrowed: HashMap::new(),
             lending: HashMap::new(),
+            entering: entries::Entering::default(),
             saying,
         };
         (runs, said)
@@ -6641,6 +6679,8 @@ impl Runs {
             && lending.window.available_permits() < BACKLOG
         {
             lending.window.add_permits(1);
+        } else {
+            self.entering.taken(ask);
         }
     }
 }
@@ -7741,8 +7781,10 @@ impl<S: Store> End<S> {
             Frame::Have { messages, living } => self.take_have(messages, living, writing).await?,
             Frame::Message { id, body, path } => self.take_message(id, body, path, writing).await?,
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
-            // Made whole as it was heard ([`Self::hear`]), so none comes.
-            Frame::Patch { .. } => {}
+            // A patch is made whole as it was heard ([`Self::hear`]),
+            // so none comes. No entries are asked of the other end yet,
+            // so none it says has an asker here.
+            Frame::Patch { .. } | Frame::Entered { .. } => {}
             Frame::Ended { session } if self.holds_ends() && self.kept_through(&session) => {
                 // A word of it from before its end that couldn't be
                 // kept goes as the end is held, so no look puts it
@@ -7801,6 +7843,8 @@ impl<S: Store> End<S> {
             Frame::Taken { ask } => self.runs.taken(ask),
             // Dropping it stops it.
             Frame::Unrun { ask } => drop(self.runs.here.remove(&ask)),
+            Frame::Entries { ask, asked } => self.entries_here(ask, asked),
+            Frame::Unentries { ask } => self.runs.entering.let_go(ask),
             Frame::Lend { ask, lend } => self.lend_here(ask, lend),
             Frame::Hypha {
                 ask,
@@ -8161,6 +8205,7 @@ impl<S: Store> End<S> {
             Frame::Stays { ask, lift } => Some(self.brake_refused(*ask, *lift)),
             Frame::Stops { ask, act } => Some(self.stop_refused(*ask, act)),
             Frame::StartsOf { ask, act } => Some(self.starts_of_refused(*ask, *act)),
+            Frame::Entries { ask, .. } => Some(self.entries_refused(*ask)),
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
@@ -8281,6 +8326,11 @@ impl<S: Store> End<S> {
             | Frame::Ran { .. }
             | Frame::Taken { .. }
             | Frame::Unrun { .. }
+            // What entries this machine asked of the worker say, where
+            // it asks any, and how those the worker asked here, which
+            // are refused, are let go.
+            | Frame::Entered { .. }
+            | Frame::Unentries { .. }
             // A worker's lend is answered by this machine's lender, which
             // knows the worker by this link, never by what the lend says;
             // a lend this machine asked of the worker answers nothing.
@@ -10075,6 +10125,12 @@ impl<S: Store> End<S> {
                 Frame::Ran { ask, ran }
             }
             RunSaid::Taken(ask) => Frame::Taken { ask },
+            RunSaid::Entered(ask, entered) => {
+                if entered.ends() {
+                    self.runs.entering.let_go(ask);
+                }
+                Frame::Entered { ask, entered }
+            }
             RunSaid::Unrun(ask) => {
                 self.runs.asked.remove(&ask);
                 Frame::Unrun { ask }
@@ -32015,6 +32071,7 @@ mod tests {
             secrets: true,
             stops: true,
             starts_of: true,
+            entries: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),
