@@ -243,12 +243,11 @@ fn a_build_waiting_on_a_held_lock_is_seen() {
         })
     };
     let me = std::process::id();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     let mut waiters = Vec::new();
-    while waiters.is_empty() && std::time::Instant::now() < deadline {
-        std::thread::sleep(std::time::Duration::from_millis(10));
+    crate::waiting::until("the thread to wait on the lock", || {
         waiters = lock_waiters(Path::new("/proc/locks"), me, &[inode]).unwrap();
-    }
+        !waiters.is_empty()
+    });
     assert_eq!(waiters, [me.cast_signed()]);
     drop(held);
     waiter.join().unwrap();

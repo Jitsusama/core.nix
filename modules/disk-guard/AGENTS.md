@@ -2282,6 +2282,11 @@ else.
 - A test that waits on a thread to show nothing happened gives it time to,
   and fakes are scripts that refuse an argument they don't expect before
   doing anything.
+- A test that waits for what a thread or a process does waits through
+  `tests/guard/waiting.rs`, by what it waits for, and never gives up by a
+  time sized to the machine: a thread at idle priority has waited past
+  thirty seconds for a turn on a busy builder. Only half an hour on is a
+  wait taken as hung, and it says what never came.
 - The package builds in Nix's sandbox, at the idle scheduling policy and on
   a disk other builds are filling, so a scenario expects the policy it runs
   under and never the real disk's trend.

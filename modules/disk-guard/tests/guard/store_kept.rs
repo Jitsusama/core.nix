@@ -280,10 +280,7 @@ fn a_read_stood_down_asks_nothing_more_and_says_it_was_stood_down() {
     let bound = Duration::from_secs(30);
     let ended = std::thread::scope(|scope| {
         scope.spawn(|| {
-            let waited = test_pace::Timed::start();
-            while !began.exists() && waited.within(bound) {
-                std::thread::sleep(Duration::from_millis(5));
-            }
+            crate::waiting::until("the roots to be being listed", || began.exists());
             stop.store(true, Ordering::Relaxed);
         });
         let read = test_pace::Timed::start();

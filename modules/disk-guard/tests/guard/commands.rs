@@ -116,10 +116,7 @@ fn a_stopped_command_is_asked_to_end_and_given_its_grace() {
     let (ran, took) = stopped_when(
         &job(&["sh", "-c", &script]),
         || {
-            let began = test_pace::Timed::start();
-            while !trapped.exists() && began.within(Duration::from_secs(10)) {
-                std::thread::sleep(Duration::from_millis(10));
-            }
+            crate::waiting::until("the shell to have set its trap", || trapped.exists());
         },
         Duration::from_secs(5),
     );
@@ -332,17 +329,8 @@ fn a_command_past_its_time_is_killed_with_everything_it_started() {
     // October, so the bound is wide and the wait ends as soon as it's gone.
     // The look that saw it gone is the verdict: one more, at load above 60
     // on 5 December, read it there again.
-    let deadline = Instant::now() + Duration::from_secs(30);
-    let went = || loop {
-        if gone(pid, began) == Some(true) {
-            return true;
-        }
-        if Instant::now() > deadline {
-            return false;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    assert!(went(), "the command's own child outlived it: {said}");
+    let outlived = format!("the command's own child to be gone: {said}");
+    crate::waiting::until(&outlived, || gone(pid, began) == Some(true));
 }
 
 #[test]

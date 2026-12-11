@@ -24,14 +24,9 @@ fn one_daemon_holds_its_state_at_a_time() {
     assert!(hold(dir.path()).unwrap().is_none(), "held by the first");
     drop(first);
     // A child another test forked meanwhile shares the lock until it execs.
-    let freed = (0..100).any(|_| {
-        let held = hold(dir.path()).unwrap().is_some();
-        if !held {
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        held
+    crate::waiting::until("the state to be free once it's gone", || {
+        hold(dir.path()).unwrap().is_some()
     });
-    assert!(freed, "free once it's gone");
 }
 
 /// A readable process sitting in `cwd`, in a fake `/proc`.
@@ -415,15 +410,16 @@ fn a_disk_below_healthy_has_what_holds_it_measured_on_a_thread_of_its_own() {
     let read = || -> serde_json::Value {
         serde_json::from_str(&fs::read_to_string(dir.path().join("status.json")).unwrap()).unwrap()
     };
-    // The measure runs beside the steps, so it's looked for over several,
-    // with a deadline rather than a count it might outrun.
-    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    // The measure runs beside the steps, so it's looked for over
+    // several, for as long as its thread takes.
+    let waited = crate::waiting::Waited::begun();
     let status = loop {
         stepped(&mut guard, 2, &mut desk);
         let status = read();
-        if status["holders_at"].is_number() || std::time::Instant::now() > deadline {
+        if status["holders_at"].is_number() {
             break status;
         }
+        waited.goes_on(|| format!("a measure in the status: {status}"));
         std::thread::sleep(Duration::from_millis(50));
     };
     let holder = &status["holders"][0];
@@ -442,10 +438,9 @@ fn holds_measured(status: &serde_json::Value) -> bool {
     status["holders_at"].is_number()
 }
 
-/// The status file once its holders are measured, failing when `within`
-/// passes first.
-fn measured(guard: &mut Guard, dir: &Path, within: Duration) -> serde_json::Value {
-    status_once(guard, dir, within, "a measure", holds_measured)
+/// The status file once its holders are measured.
+fn measured(guard: &mut Guard, dir: &Path) -> serde_json::Value {
+    status_once(guard, dir, "a measure", holds_measured)
 }
 
 /// The first status saying what holds the disks once a pass has surveyed
@@ -453,11 +448,11 @@ fn measured(guard: &mut Guard, dir: &Path, within: Duration) -> serde_json::Valu
 /// just before the first pass can carry a measure with no survey yet: on
 /// a builder with a core to spare, the measuring thread finished first,
 /// and every holder said nothing in it clears.
-fn surveyed(guard: &mut Guard, dir: &Path, within: Duration) -> serde_json::Value {
+fn surveyed(guard: &mut Guard, dir: &Path) -> serde_json::Value {
     // A pass can end, and its status carry a measure, before any survey
     // has offered a thing: then every holder says the guard hasn't looked.
     // Only a status whose holders have all been looked at has a survey in it.
-    status_once(guard, dir, within, "a whole survey", |status| {
+    status_once(guard, dir, "a whole survey", |status| {
         status["holders"].as_array().is_some_and(|holders| {
             !holders.is_empty()
                 && holders.iter().all(|holder| {
@@ -469,23 +464,27 @@ fn surveyed(guard: &mut Guard, dir: &Path, within: Duration) -> serde_json::Valu
     })
 }
 
-/// The first status, step after step, that `ready` takes. Once `within`
-/// has passed it fails, naming the wait for `what` and showing the last
-/// status: handed back, a status not yet ready failed its test later on a
-/// wrong value, with no word that the wait had run out.
+/// The first status, step after step, that `ready` takes, however long
+/// the thread it waits on takes. A wait taken as hung fails naming
+/// `what` and showing the last status.
 fn status_once(
     guard: &mut Guard,
     dir: &Path,
-    within: Duration,
     what: &str,
     ready: impl Fn(&serde_json::Value) -> bool,
 ) -> serde_json::Value {
-    let status = status_until(guard, dir, within, &ready);
-    assert!(
-        ready(&status),
-        "the wait for {what} ran out after {within:?}; the last status: {status}"
-    );
-    status
+    let mut desk = Fake::default();
+    let waited = crate::waiting::Waited::begun();
+    loop {
+        stepped(guard, 2, &mut desk);
+        let status: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir.join("status.json")).unwrap()).unwrap();
+        if ready(&status) {
+            return status;
+        }
+        waited.goes_on(|| format!("{what}; the last status: {status}"));
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 /// The first status, step after step, that `ready` takes, or the last
@@ -517,7 +516,7 @@ fn a_healthy_disk_over_its_budget_has_what_holds_it_measured() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("kept"), vec![1u8; 64 * 1024]).unwrap();
     let mut guard = guard_over(dir.path(), "1");
-    let status = measured(&mut guard, dir.path(), Duration::from_secs(20));
+    let status = measured(&mut guard, dir.path());
     assert_eq!(status["filesystems"][0]["band"], "healthy", "{status}");
     assert_eq!(status["holders"][0]["owner"]["name"], "trash", "{status}");
 }
@@ -543,7 +542,6 @@ fn each_measurement_goes_in_the_ledger_and_a_holder_says_what_it_grew_since_one_
     let status = status_once(
         &mut guard,
         &root,
-        Duration::from_secs(20),
         "a measure taken since it started",
         |status| status["holders_at"].as_f64().is_some_and(|at| at >= now),
     );
@@ -822,9 +820,9 @@ fn a_clear_leaves_what_the_other_holders_could_clear_as_it_was() {
             .find(|holder| holder["owner"]["name"] == "spare")
             .map(|holder| holder["clears"].clone())
     };
-    // Back as soon as the survey is in. On 12 November a loaded builder
-    // hadn't surveyed within 20 s, so the bound is generous.
-    let status = surveyed(&mut guard, &root, Duration::from_mins(2));
+    // Back as soon as the survey is in, however long a loaded builder
+    // takes over it.
+    let status = surveyed(&mut guard, &root);
     let before = clears(&status);
     assert!(
         before.as_ref().and_then(serde_json::Value::as_u64) > Some(0),
