@@ -41,6 +41,30 @@ const MYCELIUM: &str = "mycelium";
 
 const GIT: &str = "git";
 
+/// The answer that asks for work with no repository (Joel,
+/// 2026-12-10: "it is possible that I will something need to sprout
+/// something with no repo associated with it"): no place of the
+/// node's list, and offered after every one of them.
+pub const NOWHERE: &str = "none";
+
+/// Where such work begins: the folder pi's quests keep their scratch
+/// folders under, which is no repository and is below home on each
+/// of his machines once a session has run there. The node begins
+/// work in any folder named but home itself (mycelium's `begins` in
+/// src/sprout.rs), and has no word of its own for no repository yet.
+const UNHOUSED: &str = "~/.cache/pi/agentic-harness.pi/quest-workspace";
+
+/// The place an answer names: the folder work with no repository
+/// begins in for `NOWHERE`, whatever its case, and the answer itself
+/// for any other.
+pub fn housed(answer: &str) -> &str {
+    if answer.trim().eq_ignore_ascii_case(NOWHERE) {
+        UNHOUSED
+    } else {
+        answer
+    }
+}
+
 /// How long the node has to list its places: it reads each
 /// checkout's manifest to do so, and is asked off the keys' thread.
 const LISTS: Duration = Duration::from_secs(5);
@@ -138,7 +162,8 @@ impl Places {
     /// typed before one that only holds it. Where what he typed is
     /// a place's name and a `/`, they are the folders of its trunk
     /// one level down from the last `/`, read from git; else they
-    /// are the places, matched by their name or its last step.
+    /// are the places, matched by their name or its last step, and
+    /// after them `NOWHERE` where it begins with what he typed.
     ///
     /// # Errors
     ///
@@ -146,10 +171,14 @@ impl Places {
     /// line. That nothing matches is no error, and gives none.
     pub fn complete(&self, typed: &str) -> Result<Vec<String>, String> {
         let typed = typed.trim_start();
-        match self.at(typed) {
-            Some((place, Some(below))) => self.folders(place, below),
-            _ => Ok(self.named(typed)),
+        if let Some((place, Some(below))) = self.at(typed) {
+            return self.folders(place, below);
         }
+        let mut named = self.named(typed);
+        if NOWHERE.starts_with(&typed.to_ascii_lowercase()) {
+            named.push(NOWHERE.to_owned());
+        }
+        Ok(named)
     }
 
     /// What the node's `--in` is given for an answer he chose or
@@ -505,6 +534,7 @@ mod tests {
             "//system",
             "//system/reef",
             "//areas/core/kelp",
+            "none",
         ];
         assert_eq!(
             places.complete("").as_deref(),
@@ -537,6 +567,17 @@ mod tests {
         // outside every place, find nothing.
         assert_eq!(found("//areas/scm/delta"), [""; 0]);
         assert_eq!(found("/home/joel/Documents"), [""; 0]);
+        // No repository is an answer too, after every place and only
+        // where it begins with what he typed, whatever its case; it
+        // names the folder such work begins in, and no other does.
+        assert_eq!(found("n"), ["~/src/core.nix", "none"]);
+        assert_eq!(found("NO"), ["none"]);
+        assert_eq!(found("one"), [""; 0]);
+        assert_eq!(found("none/"), [""; 0]);
+        let scratch = "~/.cache/pi/agentic-harness.pi/quest-workspace";
+        assert_eq!(housed(" None "), scratch);
+        assert_eq!(housed("nones"), "nones");
+        assert_eq!(housed("~/src/core"), "~/src/core");
         let asked = asked.lock().expect("what was asked");
         assert_eq!(*asked, ["mycelium None --realm work places -o json"]);
     }

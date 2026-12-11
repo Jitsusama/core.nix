@@ -5198,7 +5198,7 @@ mod tests {
         hears_unplaced(&mut opened, None);
         assert_eq!(opened.window.modes.mode, Mode::Command(String::new()));
         let asks = [
-            "it needs a repository: a folder or a place",
+            "it needs a repository: a folder, a place or none",
             "for: mend the gate's hinge",
             "Esc leaves it",
         ];
