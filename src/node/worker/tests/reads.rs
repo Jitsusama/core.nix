@@ -55,7 +55,7 @@ pub(super) fn room_below(dir: &Path, said: Option<&str>, program: Option<u32>) -
     let store = Memory::default();
     store.start_here("01a1", presence("01a1", "4UHC5Q"), true);
     let mut another = presence("01b2", "OTHER1");
-    another["cwd"] = json!("/world/trees/other");
+    another["cwd"] = json!("/basin/trees/other");
     another["title"] = json!("Another Lane");
     another["prompt"] = json!("what it was told");
     store.start_here("01b2", another, true);

@@ -759,10 +759,10 @@ mod tests {
                 "Quick Wins That Move Harbour Toward Lighthouse's Vision",
             ),
             ("SKIFF1", "Bootstrap skiff to replace the old dinghy"),
-            ("DEPLOY", "Deploy v3: Reimagine How Kelp and Beacon Ship"),
+            ("GALLEY", "Galley v3: Reimagine How Kelp and Beacon Ship"),
             (
                 "KELP02",
-                "Kelp Part Deux: Nix Closures on MicroVMs on Rafts",
+                "Kelp Tide Pool: Nix Closures on MicroVMs on Rafts",
             ),
             ("REEF01", "Reef"),
         ];
@@ -779,8 +779,8 @@ mod tests {
             said,
             [
                 ("ACCELR", "tidemark"),
-                ("DEPLOY", "deploy"),
-                ("KELP02", "part-deux"),
+                ("GALLEY", "galley"),
+                ("KELP02", "tide-pool"),
                 ("QUICKW", "quick-wins"),
                 ("REEF01", "reef"),
                 ("SKIFF1", "skiff"),

@@ -216,11 +216,11 @@ mod tests {
 
     #[test]
     fn an_offer_says_its_shape_facts_cost_and_how_long_it_lasts() {
-        let offers = read("aquifer-link", &format!("{SCRATCH}\n\n")).expect("read");
+        let offers = read("moorage-link", &format!("{SCRATCH}\n\n")).expect("read");
         assert_eq!(
             offers,
             vec![Offer {
-                provider: "aquifer-link".to_owned(),
+                provider: "moorage-link".to_owned(),
                 shape: "scratch".to_owned(),
                 facts: Shape {
                     system: Some("linux".to_owned()),
@@ -295,13 +295,13 @@ mod tests {
                 "lasts no time",
             ),
         ] {
-            let refused = read("aquifer-link", line).expect_err(line);
+            let refused = read("moorage-link", line).expect_err(line);
             assert!(
                 refused.contains(why),
                 "{line} is refused for {why}: {refused}"
             );
         }
-        let twice = read("aquifer-link", &format!("{SCRATCH}\n{SCRATCH}\n")).expect_err("twice");
+        let twice = read("moorage-link", &format!("{SCRATCH}\n{SCRATCH}\n")).expect_err("twice");
         assert!(
             twice.contains("offered scratch twice"),
             "a shape is offered once: {twice}"
