@@ -385,7 +385,15 @@ Programs run beside the repository rather than built into the command:
   The last line of a run that ends 0 says how many were red first and
   how many pins passed before, and then how many names the plain
   reading alone had, 0 on almost every head; a head that only takes
-  main back reads no names and says no count. A change of tests
+  main back reads no names and says no count. It ends on how many
+  tests that stood the head changed, a test both BASE and HEAD hold
+  under one name in one file whose lines differ, each said on a line
+  of its own above: one a `test` commit changed with how it ended on
+  main's code, asked of the run made for the tests added, or as not
+  run where nothing is built; one only a commit of another kind
+  changed as not run in its new words. No result of one changes how
+  a run ends. A test changed only through a helper it calls is not
+  said, nor one cut whole. A change of tests
   alone is built no second time: where no commit of the range is
   other than a `test` commit, every test added is a pin, and the
   range touches no file of any kind other than as a test's alone,

@@ -1339,6 +1339,90 @@ RED_FIRST_MAIN="${taken}" judged "${taken}" back \
   "a taking back read in a repository cut short of its history is judged"
 cd "${work}/tree"
 
+# A test that stood and a `test` commit changed is said by name and
+# counted in the line the run ends on, with how it ended on main's
+# code where the run builds it: here the stand-in cargo fails it
+# where the `test` commit leaves src/lib.rs not naming it, as a test
+# changed to ask what only the fix gives fails there. Nothing is
+# refused by one: each run below ends as it did before any was said.
+git checkout -q -b stood-red main
+relaid src/tests.rs '    let _ = 1;' '    let _ = 2;'
+printf '%s\n' '#[test]' 'fn holds() {}' >> src/tests.rs
+echo 'plain weak calm spare' > src/lib.rs
+commit 'test(src): hold it and ask more of one that stood'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make both hold'
+expect 0 main stood-red "stood, changed, fails on main's code: still" \
+  "a test that stood, changed by a test commit and red on main's code, is said so"
+expect 0 main stood-red "red: holds" "beside the test added, judged as it was"
+stood_end="1 red first, 0 pins that passed before. Named by the plain reading alone: 0."
+stood_end+=" Tests that stood, changed: 1. On main's code 1 fail, 0 pass, 0 not run."
+expect 0 main stood-red "${stood_end}" "and counted in the line the run ends on"
+
+# One that passes there is said as passing: it may be one weakened,
+# which its reader says, and the run ends as it would have.
+git checkout -q -b stood-green main
+relaid src/tests.rs '    let _ = 1;' '    let _ = 2;'
+printf '%s\n' '#[test]' 'fn holds() {}' >> src/tests.rs
+commit 'test(src): hold it and ask less of one that stood'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 main stood-green "stood, changed, passes on main's code: still" \
+  "a test that stood, changed by a test commit and green on main's code, is said so"
+expect 0 main stood-green "Tests that stood, changed: 1. On main's code 0 fail, 1 pass, 0 not run." \
+  "and counted as one that passes"
+unsaid main stood-green "stood, changed, passes on main's code: holds" \
+  "a test added is no test that stood"
+unsaid main stood-green "code: calm" "nor is one that stood and no commit changed"
+
+# One only a commit of another kind changed is held by main's code
+# as BASE held it, so no run says anything of its new words: it is
+# said apart and counted as not run.
+git checkout -q -b stood-loose main
+printf '%s\n' '#[test]' 'fn holds() {}' >> src/tests.rs
+commit 'test(src): hold it'
+relaid src/tests.rs '    let _ = 1;' '    let _ = 2;'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold and ask less of one that stood'
+expect 0 main stood-loose \
+  "stood, changed by no \`test\` commit, so not run in its new words: still" \
+  "a test that stood and only a fix commit changed is said apart"
+expect 0 main stood-loose "Tests that stood, changed: 1. On main's code 0 fail, 0 pass, 1 not run." \
+  "and counted as not run"
+
+# Where nothing is built none is run, and each is said all the same:
+# a head that adds no test, one whose test's line changed and kept
+# its name among them, and a change of pins alone.
+expect 0 main words "stood, changed, not run here: still" \
+  "a test that stood is said where the head adds no test"
+expect 0 main words \
+  "so there's nothing to judge. Named by the plain reading alone: 0. Tests that stood, changed: 1." \
+  "and counted in the line that says nothing is judged"
+expect 0 main signed "stood, changed, not run here: calm" \
+  "as is one whose line changed and kept its name"
+git checkout -q -b stood-pinned main
+relaid src/tests.rs '    let _ = 1;' '    let _ = 2;'
+printf '%s\n' '#[test]' 'fn spare() {}' >> src/tests.rs
+commit 'test(src): pin that it is spare'
+expect 0 main stood-pinned "stood, changed, not run here: still" \
+  "a test that stood is said where a change of pins alone is built no second time"
+expect 0 main stood-pinned \
+  "a second time. Named by the plain reading alone: 0. Tests that stood, changed: 1." \
+  "and counted in the line that says nothing is judged"
+
+# A line of comment or an empty one changed in a test that stood
+# changes no line of it, and a head that changes none says none.
+git checkout -q -b stood-noted main
+relaid src/tests.rs '    let _ = 1;' $'    // why it is asked\n\n    let _ = 1;'
+printf '%s\n' '#[test]' 'fn holds() {}' >> src/tests.rs
+commit 'test(src): hold it and say why of one that stood'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+unsaid main stood-noted "stood, changed, " \
+  "a comment and an empty line added to a test that stood change none of its lines"
+expect 0 main stood-noted "Named by the plain reading alone: 0. Tests that stood, changed: 0." \
+  "and the line the run ends on counts none"
+
 # And a head that is its base adds no test, as it always did.
 expect 0 main main "HEAD adds no test over BASE" "a head that is its base takes nothing back"
 
