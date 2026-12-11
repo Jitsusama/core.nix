@@ -8441,8 +8441,8 @@ A change found while hearing the other end is said at the next look:
   it ends that by closing its front matter within its first
   262,144 bytes as it lands here, or by ending its first line
   sooner. The log says a refusal once a link a quest for each
-  reason, and again where it is not taken rather than put beside.
-  Whose
+  reason, and once more for the other of put beside and not
+  taken. Whose
   end it is is forgotten as a worker's README saying the quest live
   is taken, and at the first look that reads the README here as
   text saying it live, never one that finds none or can't read it,
