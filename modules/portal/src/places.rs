@@ -25,7 +25,6 @@
 //! the list is read on a thread of the caller's and a case runs
 //! neither `mycelium` nor `git`.
 
-use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -35,6 +34,10 @@ use terminal_kit::layout::one_line;
 
 use crate::cells::Asks;
 use crate::shell::{self, Unanswered};
+
+mod kept;
+
+pub use kept::Kept;
 
 /// The node's own command, as Joel's machines have it on their path.
 const MYCELIUM: &str = "mycelium";
@@ -350,34 +353,6 @@ fn rank(name: &str, typed: &str) -> Option<u8> {
     }
 }
 
-/// The node's places, read the first time they are wanted and kept
-/// from then on: he asks for them at a key, and the node reads each
-/// checkout's manifest to list them. A list that couldn't be read
-/// is none kept, so the next asking reads for it again.
-#[derive(Default)]
-pub struct Kept(RefCell<Option<Places>>);
-
-impl Kept {
-    /// Does `does` with the places, which `read` reads where none
-    /// are kept yet.
-    ///
-    /// # Errors
-    ///
-    /// Why no places were read, in words for the line.
-    pub fn with<Did>(
-        &self,
-        read: impl FnOnce() -> Result<Places, String>,
-        does: impl FnOnce(&Places) -> Did,
-    ) -> Result<Did, String> {
-        let mut kept = self.0.borrow_mut();
-        let places = match kept.take() {
-            Some(places) => places,
-            None => read()?,
-        };
-        Ok(does(kept.insert(places)))
-    }
-}
-
 /// The places the node's answer lists: the last line it wrote that
 /// is JSON, as the command answers `-o json`.
 fn listed(answered: &str) -> Result<Vec<Place>, String> {
@@ -481,11 +456,11 @@ mod tests {
 
     /// Every command the places asked for, as its name, the folder
     /// it was run from and its words.
-    type Asked = Arc<Mutex<Vec<String>>>;
+    pub(super) type Asked = Arc<Mutex<Vec<String>>>;
 
     /// The places of `node`, with git answering as `git` does for
     /// the words it is run with, and what was asked of either.
-    fn places(git: fn(&[&str]) -> Result<String, String>) -> (Places, Asked) {
+    pub(super) fn places(git: fn(&[&str]) -> Result<String, String>) -> (Places, Asked) {
         let asked = Asked::default();
         let heard = Arc::clone(&asked);
         let runs = move |ask: &Ask<'_>| {
@@ -504,25 +479,8 @@ mod tests {
         (places, asked)
     }
 
-    #[test]
-    fn places_are_read_once_and_kept_and_read_for_again_where_they_couldn_t_be() {
-        let kept = Kept::default();
-        let named = |places: &Places| places.said("~/src/core");
-        // A node that didn't answer leaves none kept.
-        let unread = kept.with(|| Err("the node didn't answer".to_owned()), named);
-        assert_eq!(unread, Err("the node didn't answer".to_owned()));
-        let (places, asked) = places(unasked);
-        let read = kept.with(|| Ok(places), named);
-        assert_eq!(read.as_deref(), Ok("/home/joel/src/core"));
-        // Once read they are kept, and nothing reads them again.
-        let again = kept.with(|| panic!("the places were read twice"), named);
-        assert_eq!(again.as_deref(), Ok("/home/joel/src/core"));
-        let asked = asked.lock().expect("what was asked");
-        assert_eq!(asked.len(), 1, "the node was asked {asked:?}");
-    }
-
     /// A git that is never to be asked.
-    fn unasked(words: &[&str]) -> Result<String, String> {
+    pub(super) fn unasked(words: &[&str]) -> Result<String, String> {
         Err(format!("git was asked to {}", words[0]))
     }
 
