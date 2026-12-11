@@ -49,6 +49,12 @@ grow no further:
   name, as how a carry it took on ended. It is kept as it comes where
   something held the worker to its name before it said one, and
   under no other node's name.
+- `returns_said.rs`: what a machine's node says of a held session's
+  return after a boot, and of the holds it stood in before, said by
+  its end of a link. The end asks its node by the session's id, apart
+  from its loop, and both words cross beside the presence; a word the
+  node moves or takes back crosses by the next minute's keep, and what
+  it last said stands while it can't say.
 - `stops_kept.rs`: a stop's record asked kept or dropped. An end hands
   it to its node only for the machine that made this one, over a key a
   hand pinned, and each way it ends is told by a word of its own.
