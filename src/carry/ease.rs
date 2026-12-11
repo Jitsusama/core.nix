@@ -43,6 +43,7 @@ use serde::Serialize;
 
 use super::ground;
 use super::refusal::one_line;
+use super::{Step, step_said};
 use crate::balance::{Flag, HELD_FROM, Reading, WINDOW};
 use crate::declared::{Declared, Kind};
 use crate::facts::Machine;
@@ -78,6 +79,8 @@ pub const COOLDOWN: SignedDuration = SignedDuration::from_mins(5);
 /// the session is asked again: what refuses one so, a turn it is in or
 /// a holder that woke it, is mostly over within the half hour, and a
 /// session that refuses each time is then asked twice an hour at most.
+/// As long after a carry of this node's failed at a machine's start or
+/// answer, nothing is carried to that machine ([`Failed`]).
 pub const REASK: SignedDuration = SignedDuration::from_mins(30);
 
 /// How long after a session came here from a machine nothing goes there.
@@ -273,6 +276,29 @@ pub struct Moved {
     pub eases: bool,
 }
 
+/// A carry this machine's node made that it kept as failed: where it
+/// went, the step it failed at and when the node last said so. One
+/// that failed at its `start` or its `answer` started no session
+/// where it went, or told of none seen running there, so for
+/// [`REASK`] after it nothing is carried to that machine: a room that
+/// takes no start is handed no next session each [`COOLDOWN`], one
+/// after another. A start the node proved began nothing there, which
+/// it keeps by a step of its own ([`super::START_UNSENT`]), is its
+/// start, as a cell is told it ([`step_said`]): a room that refuses
+/// an arrival in so many words is held as one that lost it is. Its
+/// push, its share and its close say nothing of the machine, nor
+/// does a carry refused before it was kept, which keeps no failure.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failed {
+    /// The machine it went to.
+    pub to: String,
+    /// The step it failed at, as the record of carries names it.
+    pub step: String,
+    /// When the node said it failed, or where its line says no time
+    /// that reads, when the carry was ordered.
+    pub at: Timestamp,
+}
+
 /// For each session, by id, the machines a carry its node makes to ease
 /// itself takes it to no more, each with why.
 pub type KeptFrom = std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>;
@@ -310,6 +336,9 @@ pub struct History {
     /// The machines its node's own carry takes each session to no
     /// more, for what only the node knows, as it last said.
     kept_from: KeptFrom,
+    /// The carries of its node's own that the record of carries held
+    /// as failed at the latest look.
+    failed: Vec<Failed>,
     /// Why its node carries no session at all to ease it, where it
     /// last said so.
     carries_none: Option<String>,
@@ -339,6 +368,7 @@ impl Default for History {
             unkept: std::collections::BTreeMap::new(),
             on_way: Vec::new(),
             kept_from: KeptFrom::new(),
+            failed: Vec::new(),
             carries_none: None,
             sleeps_none: None,
             passed_over: 0,
@@ -525,6 +555,54 @@ impl History {
     /// never slept.
     pub fn sleeps_none(&mut self, why: Option<String>) {
         self.sleeps_none = why;
+    }
+
+    /// Notes the carries of this machine's node that the record of
+    /// carries holds as failed ([`Failed`]), as read at each look: the
+    /// record is on disk, so a node started again reads the same
+    /// failures before its first look and carries to none of those
+    /// machines sooner than the node it replaced would have.
+    pub fn failed(&mut self, failed: Vec<Failed>) {
+        self.failed = failed;
+    }
+
+    /// Those of `peers` no carry of this node's failed at within
+    /// [`REASK`] before `now`, at its `start` or its `answer` as a
+    /// cell is told the step ([`step_said`]), and why each other is
+    /// left out, by the latest such failure there. One dated ahead
+    /// of `now` holds until its own time and [`REASK`].
+    fn not_failed_lately(&self, peers: &[Machine], now: Timestamp) -> (Vec<Machine>, Vec<String>) {
+        let dark = |step: &str| {
+            let said = step_said(step);
+            [Step::Start, Step::Answer]
+                .iter()
+                .any(|one| one.name() == said)
+        };
+        let mut left_out = Vec::new();
+        let taking = peers
+            .iter()
+            .filter(|machine| {
+                let latest = self
+                    .failed
+                    .iter()
+                    .filter(|one| one.to == machine.name && dark(&one.step))
+                    .filter(|one| now.duration_since(one.at) < REASK)
+                    .max_by_key(|one| one.at);
+                left_out.extend(latest.map(|one| {
+                    format!(
+                        "a carry from here to {} failed at its {} at {}, so none is carried \
+                         there within {} minutes of that",
+                        one.to,
+                        step_said(&one.step),
+                        one.at,
+                        REASK.as_mins()
+                    )
+                }));
+                latest.is_none()
+            })
+            .cloned()
+            .collect();
+        (taking, left_out)
     }
 
     /// Those of `peers` the node's own carry may take `session` to,
@@ -1092,7 +1170,9 @@ fn carried(
     // placed instead. A machine may take a session in one fence and
     // none in another, so the machines no session at all could go to
     // are left out first, and the rest screened again for each cell.
-    let (peers, mut left_out) = bringing_any_back(here.declared, peers);
+    // A machine where a carry of this node's just failed is passed
+    // over first, and said first, so the rest is judged without it.
+    let (peers, mut left_out) = taking_any(history, here.declared, peers, now);
     // A room a run holds whole takes none of them either, nor does a
     // machine of the person's own outside the cloud, nor one that
     // hasn't said its room lately or is being emptied.
@@ -1405,6 +1485,23 @@ fn bringing_back(
         .cloned()
         .collect();
     (taken, left_out)
+}
+
+/// Those of `peers` a carry may go to at all, and why each other is
+/// left out: none a carry of this machine's node failed at lately
+/// ([`History::not_failed_lately`]), said first, nor one the start
+/// bringing a session back runs on in no fence
+/// ([`bringing_any_back`]).
+fn taking_any(
+    history: &History,
+    here: Option<&Declared>,
+    peers: &[Machine],
+    now: Timestamp,
+) -> (Vec<Machine>, Vec<String>) {
+    let (peers, mut left_out) = history.not_failed_lately(peers, now);
+    let (peers, more) = bringing_any_back(here, &peers);
+    left_out.extend(more);
+    (peers, left_out)
 }
 
 /// Those of `peers` the start bringing back a session in some fence

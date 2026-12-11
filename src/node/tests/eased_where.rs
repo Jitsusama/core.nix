@@ -2,7 +2,11 @@
 //! as the node hands the look its machines: a node held to a file of
 //! the only machines it carries onto (`--eases-onto-file`) hands the
 //! look no machine but its own while the file names none, so the look
-//! chooses no carry, however much room another machine says it has.
+//! chooses no carry, however much room another machine says it has;
+//! and a machine where a carry of this node's failed at its start or
+//! its answer within the half hour is carried to by no look, by the
+//! record of carries as each look reads it, so a node started again
+//! holds the same.
 
 use std::collections::BTreeSet;
 
@@ -23,7 +27,7 @@ fn idle() -> Value {
 // the node held to a file that names no machine until a hand writes
 // one room into it (11 December 2026). No case handed a look the set
 // such a file gives: this pins that it carries nowhere by it, beside
-// the same node carrying once the set names the room.
+// a node made alike carrying once its set names the room.
 #[tokio::test]
 async fn a_look_held_to_a_file_that_names_no_machine_chooses_no_carry() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -65,6 +69,225 @@ async fn a_look_held_to_a_file_that_names_no_machine_chooses_no_carry() {
     assert_eq!(
         to.as_deref(),
         Some("tern"),
-        "the same node, its file naming tern, carries there: {lines:?}"
+        "a node made alike, its set naming tern, carries there: {lines:?}"
     );
+}
+
+// The pin above lays two nodes made alike, each handed one set as
+// the workers it was told by name and as its file's. This lays one
+// node held to a file that names none until its fourteenth look:
+// over for as long as it must be, it carries nowhere at each look
+// before, and to tern at the first look whose file names it. It is
+// handed tern among the workers told by name throughout, a set the
+// look reads for a lent worker alone, which tern is not: so this
+// pins the file's set narrowing one node's looks, and nothing of
+// one set winning over another.
+#[tokio::test]
+async fn a_look_carries_to_a_machine_only_once_its_file_names_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let shared = easing_skiff_with(&socket, &["remote"], &idle(), &harbour_quests()).await;
+    over_its_processor(&socket);
+    let (none, tern) = (BTreeSet::new(), BTreeSet::from(["tern".to_owned()]));
+    let named_from = ease::HOT_FOR.as_mins() + 3;
+    let began = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(named_from + 1);
+    let mut easing = Easing::default();
+    let mut carried = Vec::new();
+    for minute in 0..=named_from {
+        let at = began + jiff::SignedDuration::from_mins(minute);
+        shared
+            .store
+            .put_machine(&tern_with_room(at))
+            .expect("what it said is kept");
+        let only = if minute < named_from { &none } else { &tern };
+        let (line, _) = shared
+            .look_to_ease(
+                &mut easing,
+                (&tern, Some(only)),
+                easing::Sampler::default(),
+                at,
+            )
+            .await;
+        let line = line.filter(|line| line["choice"] == "carry");
+        carried.extend(line.map(|line| (minute, line["to"].clone())));
+    }
+    assert_eq!(
+        carried,
+        [(named_from, json!("tern"))],
+        "it carries to tern at no look before its file names tern, and at the first that does"
+    );
+}
+
+/// Skiff's node, over its processor, its one session parked in the
+/// background, with the file its record of carries is kept in, which
+/// holds a carry `by` made of another session to `to`, ordered
+/// `ordered` minutes ago; with that carry's id, and now.
+async fn after_a_carry(
+    socket: &Path,
+    (by, to): (&str, &str),
+    ordered: i64,
+) -> (Shared<Memory>, PathBuf, String, jiff::Timestamp) {
+    let shared = easing_skiff_shared(socket, &parked_off()).await;
+    over_its_processor(socket);
+    let carry = carry_line(
+        "QEST-20261115-QUAY",
+        "s-quay",
+        to,
+        (by, "to ease skiff"),
+        jiff::SignedDuration::from_mins(ordered),
+    );
+    let id = format!("s-quay:{}", carry["at"].as_str().expect("its time"));
+    let carries = socket.with_file_name("carries.jsonl");
+    fs::write(&carries, format!("{carry}\n")).expect("the carries are kept");
+    (shared, carries, id, jiff::Timestamp::now())
+}
+
+/// Adds to `carries` the node's own line that the carry `id` failed
+/// at `step`, said at `said`, as the node keeps one.
+fn fails(carries: &Path, id: &str, step: &str, said: jiff::Timestamp) {
+    let failure = kept::failure(id, (step, "nothing answered there"), None, said);
+    let kept = fs::read_to_string(carries).expect("the carries read");
+    fs::write(carries, format!("{kept}{failure}\n")).expect("the failure is kept");
+}
+
+/// A node's easing begun from what `carries` holds at `now`, as a
+/// node's is at its start, told four carries a day: so its first
+/// look is the first look of a node started again.
+fn begun_from(carries: &Path, now: jiff::Timestamp) -> Easing {
+    let kept = kept::read(carries, now - ease::DAY).expect("the carries read");
+    Easing::after(&kept, Vec::new(), 4)
+}
+
+/// The lines skiff's node keeps of a look a minute over the thirteen
+/// minutes up to now, tern saying it has room at each, with when its
+/// record last says a carry failed. Its record of carries holds a
+/// carry `by` made to `to`, ordered `ordered` minutes ago
+/// ([`after_a_carry`]), and the node's own line for each of
+/// `failed`, that the carry failed at that step, said so many
+/// minutes ago; its looks begin from that record ([`begun_from`]).
+async fn looks_after_a_failure(
+    socket: &Path,
+    (by, to): (&str, &str),
+    ordered: i64,
+    failed: &[(&str, i64)],
+) -> (Vec<Value>, jiff::Timestamp) {
+    let (shared, carries, id, now) = after_a_carry(socket, (by, to), ordered).await;
+    let mut said = now;
+    for (step, ago) in failed {
+        said = now - jiff::SignedDuration::from_mins(*ago);
+        fails(&carries, &id, step, said);
+    }
+    let mut easing = begun_from(&carries, now);
+    let began = now - jiff::SignedDuration::from_mins(12);
+    let lines = looks_from(&shared, &mut easing, began, (0, 13), true).await;
+    (lines, said)
+}
+
+/// What a look says of tern while a carry of skiff's node that
+/// failed there at `step`, kept at `said`, holds it.
+fn held(step: &str, said: jiff::Timestamp) -> String {
+    format!(
+        "a carry from here to tern failed at its {step} at {said}, so none is carried there \
+         within 30 minutes of that"
+    )
+}
+
+// Until 11 December 2026 nothing kept a look from a machine the last
+// carry had just failed at: five minutes on it chose the next session
+// for the same machine, so a room that started none, or answered for
+// none, was handed one after another, twelve an hour. The record of
+// carries holds each failure, so the hold is read from it at each
+// look, the first of a node started again among them. Our council
+// on the first cut of this (000294, the same day) found it read past
+// the step the node keeps for a start that provably began nothing,
+// `start-unsent`: the room that refuses an arrival in so many words,
+// and the second line a node keeps of a carry failed at its answer
+// once the room answers that it began no session. Both are laid
+// here, and each is said as the carry's start, as a cell is told it.
+#[tokio::test]
+async fn a_machine_a_carry_just_failed_at_is_carried_to_by_no_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let own = ease::by("skiff");
+    for (case, failed) in [
+        ("start", &[("start", 8)][..]),
+        ("answer", &[("answer", 8)][..]),
+        ("refused", &[("start-unsent", 8)][..]),
+        ("began none", &[("answer", 8), ("start-unsent", 7)][..]),
+    ] {
+        let socket = dir.path().join(case).join("work.sock");
+        let (lines, said) = looks_after_a_failure(&socket, (&own, "tern"), 20, failed).await;
+        assert!(
+            lines.iter().all(|line| line["choice"] != "carry"),
+            "{case}: a carry to tern failed minutes ago, and none goes there: {lines:?}"
+        );
+        let step = failed
+            .last()
+            .map_or("", |(step, _)| crate::carry::step_said(step));
+        let why = lines.last().and_then(|line| line["why"].as_str());
+        assert!(
+            why.is_some_and(|why| why.contains(&held(step, said))),
+            "{case}: and its last line says what holds tern, by its latest line: {lines:?}"
+        );
+    }
+}
+
+// The herd as it ran, which the case above never replays (our
+// council, 000294): one node that carries, its carry failing between
+// two of its looks. While the carry is on its way the look carries
+// none; the look after the node keeps the failure must carry none
+// to that machine either, and say why, so the failures are read at
+// each look and not only as a node starts.
+#[tokio::test]
+async fn a_carry_that_fails_between_two_looks_holds_its_machine_from_the_next() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let own = ease::by("skiff");
+    let (shared, carries, id, now) = after_a_carry(&socket, (&own, "tern"), 20).await;
+    let mut easing = begun_from(&carries, now);
+    let began = now - jiff::SignedDuration::from_mins(12);
+    let before = looks_from(&shared, &mut easing, began, (0, 11), true).await;
+    assert!(
+        before.iter().all(|line| line["choice"] != "carry"),
+        "while its carry to tern is on its way it carries none: {before:?}"
+    );
+    let said = now - jiff::SignedDuration::from_secs(90);
+    fails(&carries, &id, "start", said);
+    let after = looks_from(&shared, &mut easing, began, (11, 13), true).await;
+    assert!(
+        after.iter().all(|line| line["choice"] != "carry"),
+        "its carry to tern failed since its last look, and none goes there: {after:?}"
+    );
+    let why = after.last().and_then(|line| line["why"].as_str());
+    assert!(
+        why.is_some_and(|why| why.contains(&held("start", said))),
+        "and the first look after says what holds tern: {after:?}"
+    );
+}
+
+// What the hold above must leave be: a carry that failed at its push
+// or its share, before any start was asked where it went, or at its
+// close; one that failed where it went longer ago than the half
+// hour; one that failed at another machine; and one another asker
+// made say nothing of tern now, so the look carries there as it did.
+#[tokio::test]
+async fn a_failure_that_says_nothing_of_a_machine_now_holds_no_carry_to_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let own = ease::by("skiff");
+    for (case, (by, to), ordered, failed) in [
+        ("at its push", (own.as_str(), "tern"), 20, ("push", 8)),
+        ("at its share", (own.as_str(), "tern"), 20, ("share", 8)),
+        ("at its close", (own.as_str(), "tern"), 20, ("close", 8)),
+        ("long ago", (own.as_str(), "tern"), 50, ("start", 45)),
+        ("elsewhere", (own.as_str(), "osprey"), 20, ("start", 8)),
+        ("another's", ("QUAY", "tern"), 20, ("start", 8)),
+    ] {
+        let socket = dir.path().join(case).join("work.sock");
+        let (lines, _) = looks_after_a_failure(&socket, (by, to), ordered, &[failed]).await;
+        let last = lines.last().expect("a line");
+        assert_eq!(
+            (&last["choice"], &last["to"]),
+            (&json!("carry"), &json!("tern")),
+            "{case}: tern takes the next: {lines:?}"
+        );
+    }
 }

@@ -379,8 +379,17 @@ areas sharing one would hide one from a reader:
   carry, as the node hands the look its machines. Held to a file of
   the only machines it carries onto that names none, the look is
   handed no machine but its own and chooses no carry, though another
-  says it has room; the same node carries there once the file names
-  it.
+  says it has room; a node made alike carries there where its set
+  names that machine. One node carries to a machine at no look
+  before its file names it, and at the first that does.
+  A machine where a carry of this node's failed at its start or
+  its answer within the half hour is carried to by no look, the
+  first of a node started again among them, by the record of carries
+  as each look reads it: a start refused outright, and one a room
+  answered began none, among them; and a carry failing between two
+  looks of one node holds its machine from the next.
+  A failure at its push, its share or its close, one longer ago,
+  one at another machine and another asker's hold nothing.
 - `room_given.rs`: a room's own carry held to what its own disk says
   the room beside would refuse the seat's start for. Its carry
   refuses, and its look passes over every room for, a quest the room

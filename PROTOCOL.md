@@ -11278,7 +11278,21 @@ carry it made to ease itself is still ordered or carrying, by the
 carries kept here, since neither machine's readings say what that
 carry eased until it lands; one ordered half an hour ago stands stuck
 and holds nothing, nor does one its session refused as it was told,
-while the node runs on. It would carry at most 48 in a day, or as
+while the node runs on. Nor would it carry to a machine where a
+carry this node made failed at its `start` or its `answer` within
+the half hour before, by when the node last kept the failure in
+the carries kept here, or by when the carry was ordered where that
+line says no time that reads: no session started there, or none
+was seen running there, so the next would fare the same. A start
+the room refused in so many words, or answered began no session,
+holds as any failed start does, though its session runs here
+again. Its look says so of that machine where it carries nothing,
+and carries to another that takes one. The carries kept are read
+at each look, so a node started again holds the same from its
+first; the failure holds its half hour though the session be seen
+there after. A carry that failed at its `push`, its `share` or its
+`close` holds no machine, nor does one refused before it was kept,
+which keeps no failure. It would carry at most 48 in a day, or as
 many as `--eases-carries-a-day N` tells it, none where that is 0;
 the five minutes after each carry hold whatever it is told, so no
 count buys more than twelve an hour. Its log says the count its looks

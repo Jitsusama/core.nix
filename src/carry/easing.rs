@@ -218,8 +218,8 @@ pub const SLEEPS_NONE: &str = "as it tells who orchestrates by its node's own cl
                                lanes' words alone, and can't tell a session that only a \
                                quest's record names as leading others";
 
-/// What a look reads of the node's own records, to tell who orchestrates
-/// and how many sessions it carried.
+/// What a look reads of the node's own records, to tell who orchestrates,
+/// how many sessions it carried and which of its carries failed.
 #[derive(Debug)]
 pub struct Records {
     /// The sessions that orchestrate others, as [`orchestrators`] tells
@@ -228,12 +228,17 @@ pub struct Records {
     /// How many carries the record of carries holds as this node's within
     /// the day, as [`eased`] counts them, or why that can't be told.
     pub kept_eases: Result<usize, String>,
+    /// The carries the record of carries holds as this node's within
+    /// the day and as failed, as [`failed`] tells them; none where the
+    /// record can't be read, which `kept_eases` says and which carries
+    /// nothing.
+    pub failed: Vec<ease::Failed>,
 }
 
 /// The [`Records`] `here`'s node reads at `now`: its record of
 /// orchestrations at `orchestrations`, the quests' records it serves,
 /// `quests` (or why it has none read whole), and its record of carries
-/// at `carries`.
+/// at `carries`, read once for both its count and its failures.
 #[must_use]
 pub fn records(
     orchestrations: &Path,
@@ -244,18 +249,40 @@ pub fn records(
 ) -> Records {
     let record = Orchestrations::read(orchestrations)
         .map_err(|error| format!("the node's record of orchestrations can't be read ({error})"));
-    let kept_eases = kept::read(carries, now - ease::DAY)
-        .map(|kept| eased(&kept, here, now))
-        .map_err(|error| {
-            format!(
-                "the carries kept here can't be read ({error}), so how many {here} carried \
-                 within the day can't be told"
-            )
-        });
+    let read = kept::read_failed(carries, now - ease::DAY).map_err(|error| {
+        format!(
+            "the carries kept here can't be read ({error}), so how many {here} carried \
+             within the day can't be told"
+        )
+    });
+    let failed = read
+        .as_ref()
+        .map(|(kept, said)| failed(kept, said, here))
+        .unwrap_or_default();
     Records {
         orchestrators: orchestrators(record.as_ref().map_err(Clone::clone), quests),
-        kept_eases,
+        kept_eases: read.map(|(kept, _)| eased(&kept, here, now)),
+        failed,
     }
+}
+
+/// Those of the carries `kept` that this machine's node, `here`'s,
+/// made and kept as failed, each with the step it failed at and when
+/// `said` holds that the node said so, by the carry's id, or else when
+/// the carry was ordered.
+#[must_use]
+pub fn failed(kept: &[Kept], said: &BTreeMap<String, Timestamp>, here: &str) -> Vec<ease::Failed> {
+    let by = ease::by(here);
+    kept.iter()
+        .filter(|one| one.said("by") == by && one.said("from") == here)
+        .filter_map(|one| {
+            Some(ease::Failed {
+                to: one.said("to").to_owned(),
+                step: kept::failed_at(one)?.to_owned(),
+                at: said.get(&one.id).copied().unwrap_or(one.at),
+            })
+        })
+        .collect()
 }
 
 /// The carries `here`'s node said in its own lines in `folder`, its
@@ -981,6 +1008,13 @@ impl Easing {
     /// follow, until it is told again.
     pub fn kept_from(&mut self, kept: ease::KeptFrom) {
         self.history.kept_from(kept);
+    }
+
+    /// Takes the carries of its node's own that the record of carries
+    /// holds as failed ([`ease::History::failed`]), as each look reads
+    /// them, for the look that follows.
+    pub fn failed(&mut self, failed: Vec<ease::Failed>) {
+        self.history.failed(failed);
     }
 
     /// Takes why its node carries no session at all to ease the

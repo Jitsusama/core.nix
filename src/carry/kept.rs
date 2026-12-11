@@ -25,7 +25,7 @@
 //! ([`told_failed`]), so a node started again can tell of one a stop
 //! left untold ([`untold`]).
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::{self, File};
 use std::io;
 use std::path::Path;
@@ -208,6 +208,27 @@ pub fn cut_short(file: &mut File) -> io::Result<bool> {
 /// When the file is there but can't be read.
 pub fn read(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Kept>> {
     Ok(carries(lines_kept(file)?, since))
+}
+
+/// The carries `file` keeps that were ordered since `since`, newest
+/// first, as [`read`] reads them, and for each that this machine's
+/// node kept as failed ([`failure`]), by its id, when the last such
+/// line says it was said. One whose line says no time that reads is
+/// among the carries alone.
+///
+/// # Errors
+///
+/// When the file is there but can't be read.
+pub fn read_failed(
+    file: &Path,
+    since: jiff::Timestamp,
+) -> io::Result<(Vec<Kept>, BTreeMap<String, jiff::Timestamp>)> {
+    let lines = lines_kept(file)?;
+    let said = said_of(&lines, FAILED, "said")
+        .into_iter()
+        .filter_map(|(id, said)| Some((id, said.parse().ok()?)))
+        .collect();
+    Ok((carries(lines, since), said))
 }
 
 /// Each whole line `file` keeps that reads, in order; none where the
