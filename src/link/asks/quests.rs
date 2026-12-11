@@ -30,7 +30,7 @@ pub(in crate::link) enum Beside {
 
 impl Beside {
     /// Why `other` is answered no quest by `here`, where it isn't.
-    fn refusal(self, here: &str, other: &str) -> Option<String> {
+    pub(in crate::link) fn refusal(self, here: &str, other: &str) -> Option<String> {
         match self {
             Self::Given | Self::Is => None,
             Self::NotYet => Some(format!(
