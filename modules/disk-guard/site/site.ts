@@ -27,8 +27,10 @@ import {
   lede,
   listed,
   mountSaid,
+  NONE_HERE,
   namedBy,
   runsNone,
+  SERVER_AWAY,
   share,
   stamps,
   standingOf,
@@ -67,13 +69,6 @@ const disks = found("#disks", HTMLElement);
 const waiting = found("#waiting", HTMLParagraphElement);
 /** What the page's middle says while no disk is drawn, as it opened: one will show here. */
 const WAITING = waiting.innerHTML;
-/**
- * What it says there on a machine that runs no daemon, where none will. It names no command:
- * a machine without the daemon needn't have the guard's either.
- */
-const NONE_HERE = "The disk's account shows on a machine that runs its daemon.";
-/** What the standing line says with no disk drawn while the sites' server itself is away. */
-const SERVER_AWAY = "Not reaching the sites' server. Trying again.";
 const parts = found("#parts", HTMLDivElement);
 const caveat = found("#caveat", HTMLParagraphElement);
 const manifest = found("#manifest", HTMLUListElement);
@@ -476,11 +471,15 @@ ledeLine.addEventListener("click", (event) => {
 
 // A place the keyboard's focus reaches is brought wholly into the row. A browser brings in
 // one that stood wholly out of it, and leaves one that stood partly in it cut, its ring
-// with it. A press brings nothing in: the row would move under the pointer before its
-// click.
+// with it. One wider than the row is brought to its start, as `drawDisks` brings it: by
+// the nearer edge, a place reached backwards would show its end and no digit. A press
+// brings nothing in: the row would move under the pointer before its click.
 disks.addEventListener("focusin", (event) => {
   const place = event.target instanceof Element ? event.target.closest("a:focus-visible") : null;
   place?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (place instanceof HTMLElement && place.offsetWidth > disks.clientWidth) {
+    disks.scrollLeft = place.offsetLeft;
+  }
 });
 
 // Only an address that names a disk changes the disk shown. Any other, as the skip

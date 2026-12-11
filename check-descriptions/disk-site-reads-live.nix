@@ -46,7 +46,8 @@
   of a place the row cuts showing that place's disk with the row where it was as the click
   lands, at both widths
   under the same probes, a place wider than a phone's row brought to its start with its
-  digit in view,
+  digit in view, once its disk is shown and once Shift+Tab reaches it from the place after
+  it with the row at its end,
   the row's foot still over the hold's
   first ink at a desk's width once the disk shown is 95% and then 99.5% full with its line at
   97%, and where each figure beside the hull stands highest and is still written over, what

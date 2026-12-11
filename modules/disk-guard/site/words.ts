@@ -489,6 +489,14 @@ function unheardSaid(reason: string | undefined): string {
 }
 
 /**
+ * What the page's middle says on a machine that runs no daemon, where none will. It names
+ * no command: a machine without the daemon needn't have the guard's either.
+ */
+const NONE_HERE = "The disk's account shows on a machine that runs its daemon.";
+/** What the standing line says with no disk drawn while the sites' server itself is away. */
+const SERVER_AWAY = "Not reaching the sites' server. Trying again.";
+
+/**
  * What the standing line says of a watch that broke with no disk drawn, by the server's
  * `reason`. The kit's words for a feed that stopped end "This is how it stood then", and
  * here nothing stood; and the server's line for a socket it couldn't reach opens with the
@@ -519,8 +527,10 @@ export {
   lede,
   listed,
   mountSaid,
+  NONE_HERE,
   namedBy,
   runsNone,
+  SERVER_AWAY,
   setPoint,
   share,
   sinceSaid,

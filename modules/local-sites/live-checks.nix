@@ -248,7 +248,8 @@ onLinux {
   # one told later moving nothing with the disks' row under the head and
   # over the hold's first ink, nine on that one line, which scrolls within
   # itself and brings in the place of the disk shown and no other, one
-  # wider than the row to its start, with no scrollbar asked for and a
+  # wider than the row to its start, as where Shift+Tab reaches one from
+  # the place after it, with no scrollbar asked for and a
   # place the row cuts brought wholly in once Tab reaches it, its ring
   # inside its box, and nothing brought in under a press on such a place,
   # the row clear of the drawing's words however full the disk

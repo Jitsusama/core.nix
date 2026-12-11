@@ -1371,8 +1371,9 @@ or launchd, and [`home.nix`][2] the account's.
   where the place is wider than the row, and a reading of the same disk
   leaves the row where the reader left it. The row shows no scrollbar,
   which would take room it doesn't have, and a place the keyboard's
-  focus reaches is brought wholly into it, its ring drawn inside its
-  own box. A word holding a
+  focus reaches is brought wholly into it, or to its start where it is
+  wider than the row, from whichever side it is reached, its ring drawn
+  inside its own box. A word holding a
   slash the daemon tells as nothing, so a class a machine names with one
   comes with its sizes and no name: the page draws it as a class not
   named, its bytes in the sums, judges it against no line, since the

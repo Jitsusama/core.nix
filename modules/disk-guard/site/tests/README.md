@@ -223,7 +223,9 @@ Each of those needs no browser and no daemon.
   shows of a place the row cuts showing its disk with the row unmoved
   as the click lands, at both widths under the same probes, a
   place wider than a
-  phone's row brought to its start with its digit in view, the row's
+  phone's row brought to its start with its digit in view, where its
+  disk is shown and where Shift+Tab reaches it from the place after it
+  with the row at its end, the row's
   foot
   still over the hold's first ink at a desk's width, with four disks and
   with nine, once the disk shown is 95% and then 99.5% full with its

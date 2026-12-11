@@ -31,7 +31,8 @@ disk as a place to go, move nothing when one is told later and lay the disks'
 row wholly under the head and over the hold's first ink, where a press on the
 head's link still arrives, keep nine disks on that one line, which scrolls
 within itself, bring the place of a disk newly shown into the row, to its middle
-or to the start of one wider than the row, and leave the row where the reader
+or to the start of one wider than the row, as where Shift+Tab reaches such a place
+from the one after it, and leave the row where the reader
 panned it at a reading, ask for no scrollbar on that row and bring a place the row
 cuts wholly into it once Tab reaches it, with its ring inside its box, and bring
 nothing in under a press on the part of such a place that shows, whose disk it shows,
@@ -1564,6 +1565,32 @@ def test_disks_past_what_their_row_holds_stay_on_its_one_line_which_scrolls_with
         opened.close()
 
 
+# Where the disks' row, its second place and that place's mount stand across the page.
+SECOND_PLACE = """() => {
+  const sides = (part) => {
+    const { left, right } = document.querySelector(part).getBoundingClientRect();
+    return [left, right];
+  };
+  return [sides("#disks"), sides("#disks a:nth-child(2)"), sides("#disks a:nth-child(2) code")];
+}"""
+
+
+def the_wide_place_stands_at_the_rows_start(page: Page, how: str) -> None:
+    """Hold the second place, wider than its row, to the row's start with its digit in view."""
+    row, place, name = page.evaluate(SECOND_PLACE)
+    # Else the place fits, and the case holds nothing of one the row can't show whole.
+    assert place[1] - place[0] > row[1] - row[0], (
+        f"the place is {place[1] - place[0]:.0f} px wide in a row of {row[1] - row[0]:.0f}"
+    )
+    assert abs(place[0] - row[0]) <= 1, (
+        f"a place wider than its row starts {place[0] - row[0]:.1f} px from the row's start "
+        f"once {how}, so its digit or its figure is cut with the mount's middle shown"
+    )
+    digit = page.locator("#disks a").nth(1).locator("kbd")
+    expect(digit, f"the place's digit was cut off once {how}").to_be_in_viewport(ratio=1)
+    assert name[0] >= row[0], f"the mount's start is {row[0] - name[0]:.1f} px out of the row"
+
+
 def test_a_place_wider_than_the_row_is_brought_to_its_start_with_its_digit_in_view(
     browser: Browser, disk_served: Served, accounting_daemon: StandIn, day: Record
 ) -> None:
@@ -1582,28 +1609,20 @@ def test_a_place_wider_than_the_row_is_brought_to_its_start_with_its_digit_in_vi
         expect(places.last, "2 didn't show the second disk").to_have_attribute(
             "aria-current", "page", timeout=PACE_MS
         )
-        row, place, name = page.evaluate(
-            """() => {
-              const sides = (part) => {
-                const { left, right } = document.querySelector(part).getBoundingClientRect();
-                return [left, right];
-              };
-              return [sides("#disks"), sides("#disks [aria-current]"),
-                sides("#disks [aria-current] code")];
-            }"""
-        )
-        # Else the place fits, and the case holds nothing of one the row can't show whole.
-        assert place[1] - place[0] > row[1] - row[0], (
-            f"the place is {place[1] - place[0]:.0f} px wide in a row of {row[1] - row[0]:.0f}"
-        )
-        assert abs(place[0] - row[0]) <= 1, (
-            f"a place wider than its row starts {place[0] - row[0]:.1f} px from the row's start, "
-            "so its digit or its figure is cut with the mount's middle shown"
-        )
-        expect(places.last.locator("kbd"), "the place's digit was cut off").to_be_in_viewport(
-            ratio=1
-        )
-        assert name[0] >= row[0], f"the mount's start is {row[0] - name[0]:.1f} px out of the row"
+        the_wide_place_stands_at_the_rows_start(page, "2 showed its disk")
+        # The same reached backwards: a third disk after it, the row at its end, and
+        # Shift+Tab from the third place. Brought in by its nearer edge, a place wider
+        # than the row would show its end there, its digit and its mount's opening cut.
+        accounting_daemon.tell("disk-account", changed=[mounted(day, "/var/lib/machines")])
+        expect(places, "the third disk wasn't a place").to_have_count(3, timeout=PACE_MS)
+        places.last.focus()
+        page.evaluate("() => { document.querySelector('#disks').scrollLeft = 1e6; }")
+        expect(
+            places.nth(1).locator("kbd"), "the row at its end shows the second place's digit"
+        ).not_to_be_in_viewport()
+        page.keyboard.press("Shift+Tab")
+        expect(places.nth(1), "Shift+Tab from the third place missed the second").to_be_focused()
+        the_wide_place_stands_at_the_rows_start(page, "Shift+Tab reached it")
     finally:
         opened.close()
 
