@@ -415,6 +415,99 @@ async fn one_listing_a_name_that_is_no_address_is_let_go_however_many_it_lists()
     );
 }
 
+// A room built before 11 December 2026 tells its maker every address
+// a session beside it is judged by, sixty-four at most, and its maker
+// let a row of more than eight go whole: a session that had taken a
+// ninth name showed at no maker until every room was laid again.
+// Council 000177 (F16); KP0L6A's 15375f38.
+#[tokio::test]
+async fn one_an_older_room_tells_by_more_than_eight_addresses_is_listed_by_eight() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut rooms[0];
+    tern.opens(&["wren"]).await;
+
+    tern.says(&[tells_by("20261205-0a1b2c3dwren0004", "WREN0004", 10)])
+        .await;
+
+    let listed = skiff.lists_one("20261205-0a1b2c3dwren0004").await;
+    assert_eq!(
+        listed.presence["addresses"],
+        json!([
+            "SIGN01", "WREN0004", "PAST05", "PAST06", "PAST07", "PAST08", "PAST09", "PAST10"
+        ]),
+        "it is listed by other than the first, its own and the newest six: {listed:?}"
+    );
+}
+
+// The same change's second term: the log says that a room tells more
+// than a row keeps, so the rooms still to be laid again can be
+// counted from it, and says it once a link, since such a room tells
+// so of every session of nine names at each move of its state.
+#[tokio::test]
+async fn a_room_that_tells_more_than_a_row_keeps_is_said_once_a_link() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut rooms[0];
+    tern.opens(&["wren"]).await;
+    let before = crate::lines::said().len();
+    let (first, second) = ("20261205-0a1b2c3dwren0005", "20261205-0a1b2c3dwren0006");
+
+    let said = [
+        tells_by(first, "WREN0005", 10),
+        tells_by(second, "WREN0006", 20),
+        tells_by(first, "WREN0005", 11),
+    ];
+    tern.says(&said).await;
+
+    skiff.lists_one(second).await;
+    let mut said = said_of(before, first);
+    said.extend(said_of(before, second));
+    assert_eq!(said.len(), 1, "the log says it once a link: {said:?}");
+    assert!(
+        said[0].contains(&format!(
+            "tern told of {first} as living on wren by 12 addresses, and its row keeps 8"
+        )),
+        "of the first it told so, with how many it said and how many are kept: {said:?}"
+    );
+}
+
+// Its third: a row is still let go whole past the sixty-four a
+// session is judged by, which no honest node says, so the size of a
+// frame isn't the only bound on what a worker makes its maker walk;
+// and it is let go in words that name the count, where it was said
+// to hold no list.
+#[tokio::test]
+async fn one_listing_more_addresses_than_a_session_is_judged_by_is_let_go_by_its_count() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut rooms[0];
+    tern.opens(&["wren"]).await;
+    let before = crate::lines::said().len();
+    let lane = "20261205-0a1b2c3dwren0007";
+
+    let said = [
+        tells_by(lane, "WREN0007", 63),
+        tells("s-mark", "MARKAA", "wren"),
+    ];
+    tern.says(&said).await;
+
+    skiff.lists_one("s-mark").await;
+    let all = skiff.lists().await;
+    assert!(!names(&all, lane), "it is listed nowhere: {all:?}");
+    let said = said_of(before, lane);
+    assert_eq!(said.len(), 1, "the log says so once: {said:?}");
+    assert!(
+        said[0].contains(
+            "as living on wren, by 65 addresses, more than the 64 a session is judged by"
+        ),
+        "in words that name how many it listed: {said:?}"
+    );
+}
+
 // Council 000166 (F4, F22, F29): a list asks for these as often as it
 // asks for the sessions held, and reads as much; answered on the
 // node's one thread, every link's hearing and sending waits behind it.

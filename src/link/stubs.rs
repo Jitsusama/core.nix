@@ -2151,10 +2151,12 @@ mod tests {
     fn a_room_tells_its_maker_of_a_session_in_a_row_its_maker_takes() {
         // Proves what a room tells its maker of a session on a room
         // beside it is a row that maker keeps, however many addresses
-        // the session lists. A maker takes a row of eight at most
+        // the session lists. A maker took a row of eight at most
         // ([`super::super::shown::told`]) and refused one of nine, so
         // a session that had taken nine names showed at no maker: it
-        // was told as its node judges it, sixty-four at most.
+        // was told as its node judges it, sixty-four at most. A maker
+        // has since come to keep eight of a longer row, which one
+        // built before does not, so the row itself is held to eight.
         let lane_of = "20261205-0a1b2c3dkest0002";
         let mut said = vec!["SIGN01".to_owned(), "KEST0002".to_owned()];
         said.extend((1..=7).map(|n| format!("PAST{n:02}")));
