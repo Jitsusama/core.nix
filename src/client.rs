@@ -194,6 +194,22 @@ fn written_through(
     Ok(())
 }
 
+/// Asks what answers at `socket` the line `asked` and gives the one
+/// line it says back, its end with it: the ask written whole within
+/// `within` and then the answer read whole within `within`, however
+/// often a little more of either went or came ([`Bounds::Whole`]).
+/// A line with no end is one its sayer hung up on.
+///
+/// # Errors
+///
+/// Where nothing answers at `socket`, and as the write and the read
+/// end, timed out once either has taken longer than `within`.
+pub fn line_asked_within(socket: &Path, asked: &[u8], within: Duration) -> io::Result<Vec<u8>> {
+    let stream = UnixStream::connect(socket)?;
+    written_within(&stream, asked, within)?;
+    line_within(&stream, &mut BufReader::new(&stream), u64::MAX, within)
+}
+
 /// What a node says on a connection, read through a buffer, each
 /// read of it waiting no longer than a bound of its own
 /// ([`Bounds::Each`]): for a reader that takes lines as they come,

@@ -11487,20 +11487,29 @@ fn asked_of_worker(socket: &Path, ask: &serde_json::Value) -> io::Result<()> {
     asked_of_worker_within(socket, ask, None)
 }
 
-/// As [`asked_of_worker`], waiting no longer than `within`, where one
-/// is given, to write the ask and again to read its answer.
+/// As [`asked_of_worker`], and where `within` is given waiting no
+/// longer than it to write the ask whole, and again to read its
+/// answer whole, however often a little more of either goes or
+/// comes: the whole's bound, not each read's
+/// ([`mycelium::client::line_asked_within`]). With none it waits as
+/// long as what answers takes.
 fn asked_of_worker_within(
     socket: &Path,
     ask: &serde_json::Value,
     within: Option<std::time::Duration>,
 ) -> io::Result<()> {
     use std::io::BufRead as _;
-    let mut stream = std::os::unix::net::UnixStream::connect(socket)?;
-    stream.set_write_timeout(within)?;
-    stream.set_read_timeout(within)?;
-    stream.write_all(format!("{ask}\n").as_bytes())?;
-    let mut answer = String::new();
-    io::BufReader::new(&stream).read_line(&mut answer)?;
+    let asked = format!("{ask}\n");
+    let answer = if let Some(within) = within {
+        let answer = mycelium::client::line_asked_within(socket, asked.as_bytes(), within)?;
+        String::from_utf8(answer).map_err(io::Error::other)?
+    } else {
+        let mut stream = std::os::unix::net::UnixStream::connect(socket)?;
+        stream.write_all(asked.as_bytes())?;
+        let mut answer = String::new();
+        io::BufReader::new(&stream).read_line(&mut answer)?;
+        answer
+    };
     let answer: serde_json::Value = serde_json::from_str(&answer).map_err(io::Error::other)?;
     match answer.get("Err").and_then(serde_json::Value::as_str) {
         Some(why) => Err(io::Error::other(why.to_owned())),
