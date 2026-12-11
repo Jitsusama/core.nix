@@ -6873,6 +6873,11 @@ mod tests {
         let root = tempfile::tempdir().expect("a temporary folder");
         let socket = root.path().join("journal");
         let journal = std::os::unix::net::UnixDatagram::bind(&socket).expect("a journal");
+        // An end its socket didn't take is said to standard error
+        // instead, so a read with no bound would wait on it for ever.
+        journal
+            .set_read_timeout(Some(PATIENCE))
+            .expect("a journal read within a bound");
         let command = vec!["sh".to_owned(), "-c".to_owned(), command.to_owned()];
         let holding = Holding {
             dir: &root.path().join("held"),

@@ -19919,7 +19919,11 @@ an agent, in the strictest fence the presences of its process and its
 forebears say, and in a strict one where it can't tell; an agent too
 where its process runs as one of the machine's agents, may gain no
 privileges the node may or can't be read to say whether it may, or
-sees other mounts; else the person. A node
+sees other mounts; else the person. Of an asker wholly gone before
+the node asks its kernel who it was, a Mac's kernel names no process
+where Linux still names one: the node can't tell such an asker, so
+it is judged a strictly fenced agent and never looser, and what it
+asked begins only where that agent's would. A node
 started with `--unattended`, as one may be
 where the person reaches it only over a link, takes no asker for the
 person: one it would tell as the person is a strictly fenced agent

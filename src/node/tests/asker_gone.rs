@@ -19,6 +19,12 @@
 //! ([`hung_up`]), since letting its end go is a hang-up only once
 //! every copy of that end is gone, and a program another test's
 //! thread starts holds one from its fork until its exec.
+//!
+//! These cases are Linux's alone, as the line that mounts this file
+//! says: each needs its gone asker read as the person's shell, and
+//! of an asker wholly gone a Mac's kernel names no process, so a
+//! node there judges it the strictest where it asked too late
+//! (`asker_untold` pins that bound on every machine).
 
 use super::*;
 use tokio::io::AsyncWriteExt;
