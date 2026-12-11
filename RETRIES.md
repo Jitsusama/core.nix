@@ -683,20 +683,51 @@ They are read by `mycelium holds kept` and judged by a hand before
 the word comes off. The items below are of a node started without
 it.
 
-1. EVERY ONE AT A LOOK, ONE AFTER ANOTHER, and a look a minute,
-   the first as the node starts: a machine that held twenty-eight
-   is asked for twenty-eight starts at its first look, each answered,
-   once its holder holds, before the next is asked. No two looks
-   begin at once: a look that finds the one before still beginning
-   begins nothing. WHAT BOUNDS IT: the one at a time; item 2's read
-   of memory before each; and the most sessions the machine says it
-   holds, past which a start is refused and waits (item 5). NOTHING
-   ELSE: no count a look and no wait between two starts. A pi takes
-   its memory after its holder answers, so the read before the next
-   start doesn't yet see it, and item 2 allows for it: a machine
-   with room for what it held before the boot begins every one, and
-   one whose sessions were parked to make room begins what it has
-   room for. Until 10 December 2026 a look began three (`BEGUN_EACH`)
+1. EVERY ONE AT A LOOK, ONE AFTER ANOTHER, EACH ONCE THE ONE BEFORE
+   IS HERE, and a look a minute, the first as the node starts: a
+   machine that held twenty-eight is asked for twenty-eight starts
+   at its first look. Each is answered once its holder holds. The
+   look then waits, before it asks for the next, until the session
+   it just began says it is here (a presence of it on this machine
+   saying it runs) or 8 seconds have passed (`HERE_WITHIN`,
+   `src/node/begun_paced.rs`), whichever comes first. THE EVENT
+   LEADS: the node is told as its sessions move and reads them
+   then, on no clock; the seconds only cap the wait, so a pi that
+   never says a presence holds no other back for longer. THE WAIT
+   FALLS AFTER the holder's answer and after the line is marked as
+   asked, so it lengthens no start's own going: a second start of
+   that session is refused as being reopened only until its hold is
+   listed, as before. A line refused or let go costs no wait, and
+   the look waits on nothing after the last one it begins. THE
+   NUMBERS: on 11 December 2026 a pi a room's node began after a
+   boot said its first presence 24 seconds after its begin. At that
+   cost three are starting at once at the most, and twenty-six are
+   all asked for some 200 seconds after the first (25 waits of 8),
+   the last of them here 24 seconds on; where each is here inside
+   the 8 seconds one starts at a time, and the look takes as long as
+   they take. No two looks begin at once: a look that finds the one
+   before still beginning begins nothing, so a look that waits holds
+   the minute's looks back until it ends, and a line that comes due
+   meanwhile is asked at the first look after it. The minute's
+   keeping of the lines goes on beside such a look, so each line is
+   read again from its folder once the wait before it is over and
+   asked only where it is still kept and still due. WHAT BOUNDS IT:
+   the one at a time; that wait; item 2's read of memory before
+   each; and the most sessions the machine says it holds, past which
+   a start is refused and waits (item 5). NOTHING ELSE: no count a
+   look. WHAT IT DOESN'T BOUND: a node started again while a look
+   waits asks for its next line at its own first look, whatever was
+   begun a moment before, so one more is starting at once for each
+   such start of the node; a session that says it is here may still
+   be reading a long log; and nothing here counts what a starting
+   pi asks of anything but this machine. Until 11 December 2026 the
+   next was asked the moment the holder of the one before answered.
+   A pi takes its memory after its holder answers, so the read
+   before the next start doesn't yet see it, and item 2 allows for
+   it: a machine with room for what it held before the boot begins
+   every one, and one whose sessions were parked to make room begins
+   what it has room for. Until 10 December 2026 a look began three
+   (`BEGUN_EACH`)
    and a line refused for good spent a turn: a laptop that held
    twenty-eight, whose every line was refused, spent four looks
    refusing twelve, the sixteenth session was due nine minutes in,
@@ -710,9 +741,9 @@ it.
    began that isn't here yet (no presence of it on this machine
    says it runs) is allowed 512 MiB off what the kernel says is
    free (`ALLOWED_KIB`, `src/node/begun_memory.rs`), and the look
-   stops where what it began would leave under a fifth. NO COUNT
-   AND NO WAIT: a machine with memory for every session begins
-   every one at one look; one that parked sessions to make room
+   stops where what it began would leave under a fifth. NO COUNT,
+   AND NO WAIT BUT ITEM 1'S: a machine with memory for every session
+   begins every one at one look; one that parked sessions to make room
    begins what it has room for and the rest at the next look, a
    minute on, when those begun have taken theirs where the kernel
    reads it. THE NUMBER: on 11 December 2026 the twenty-six

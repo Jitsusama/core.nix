@@ -939,6 +939,12 @@ areas sharing one would hide one from a reader:
   A node started to begin none begins none at two looks, each row
   waiting and saying so, the log saying it once, and a hand's start
   there is taken the same way while the other lines wait.
+- `begun_paced.rs`: the pace of a look's own starts. The session
+  after one the look began is asked for only once that one says it
+  is here, and all the same a while on where it never does; a line
+  taken away while the look waited is asked for nothing and written
+  by nothing; and a look waits on nothing after the last session it
+  begins, so the look after it begins a line laid since.
 - `returning.rs`: what a session's row says of its return after a
   boot. One a line is kept of says it waits, the hold the boot ended
   and why, from the node's first judgement and before any look; one
