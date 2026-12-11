@@ -800,19 +800,25 @@ named() {
 # each in two tests that stood, both red on main's code, and the
 # count said one red.
 #
-# A test whose end isn't found so ends where the next begins: at a
-# test attribute as far in as its function or less, or at its
-# file's end; and one under an attribute whose brackets are open
-# still at a function's line, or at the next test attribute, is
-# read from that line. Lines under no test after one so cut short
-# are kept with it, as its rest where the line that ended it was a
-# string's. The file is then told once more with `?` for a name:
-# its tests are read, and not as surely. Until the
+# A test whose end isn't found so ends where the next begins: at
+# the next test attribute, however far in, or at its file's end;
+# and one under an attribute whose brackets are open still at the
+# next test attribute, or at its file's end, is named by the first
+# function's line met under it and read to there. A function's
+# line met while brackets are open is otherwise the attribute's
+# own words, as it always was. A test so cut short keeps every
+# line read after it on its side, those of the tests below it too,
+# as its rest where the line that ended it was a string's: it
+# reads as changed for a change anywhere below it in its file.
+# The file is then told once more with `?` for a name: its tests
+# are read, and not as surely, so a name only one side holds
+# there is told as well, since a test cut whole or given another
+# name can't be told there from one a misreading lost. Until the
 # change after the one of 11 December 2026 that ended a run in
 # which cargo ran no test, a test with no such closing line ran on
-# through those after it, which were then no tests of that side,
-# and one under such an attribute or with its file's end inside
-# it was never named.
+# to the next closing line as far in, through each test between,
+# which were then no tests of that side, and one under such an
+# attribute or with its file's end inside it was never named.
 stood_by() {
   awk '
   function of(line) {
@@ -826,28 +832,27 @@ stood_by() {
   }
   function ends(s) {
     held[s, named[s]] = held[s, named[s]] text[s]
-    if (s == "h" && !(named[s] in seen)) {
-      seen[named[s]] = 1
-      order[++count] = named[s]
+    if (!((s, named[s]) in seen)) {
+      seen[s, named[s]] = 1
+      order[s, ++count[s]] = named[s]
     }
     text[s] = ""
   }
-  # How far in a line begins.
-  function inward(line) {
-    sub(/[^[:space:]].*$/, "", line)
-    return length(line)
-  }
-  # Lines under no test, kept with the last one cut short on that
-  # side: they may be the rest of it.
-  function trails(s, lines) {
-    if (cut[s] != "") held[s, cut[s]] = held[s, cut[s]] lines
+  # The test being read on a side ends here, cut short by `line`:
+  # where it truly ends is not known, so that line and every one
+  # read after it on that side are kept with it.
+  function cuts(s, line) {
+    astray = 1
+    ends(s)
+    cut[s, ++short[s]] = named[s]
+    held[s, named[s]] = held[s, named[s]] line "\n"
   }
   # One line of a side, `b` as BASE held it and `h` as the head does.
-  function reads(s, line,    probe) {
+  function reads(s, line,    probe, at) {
     if (line ~ /^[[:space:]]*(\/\/.*)?$/) return
+    for (at = 1; at <= short[s]; at++) held[s, cut[s, at]] = held[s, cut[s, at]] line "\n"
     if (body[s]) {
-      if (line !~ /^[[:space:]]*#\[(tokio::)?test([](]|$)/ ||
-        inward(line) >= length(shut[s])) {
+      if (line !~ /^[[:space:]]*#\[(tokio::)?test([](]|$)/) {
         text[s] = text[s] line "\n"
         if (line == shut[s]) {
           body[s] = 0
@@ -855,35 +860,36 @@ stood_by() {
         }
         return
       }
-      astray = 1
       body[s] = 0
-      cut[s] = named[s]
-      ends(s)
+      cuts(s, line)
     }
     if (line ~ /^[[:space:]]*#\[(tokio::)?test([](]|$)/) {
-      if (armed[s] && deep[s] > 0) astray = 1
+      if (armed[s] && deep[s] > 0) {
+        astray = 1
+        if (first[s] != "") {
+          named[s] = first[s]
+          cuts(s, line)
+        }
+      }
       armed[s] = 1
       deep[s] = spans(line)
+      first[s] = ""
       text[s] = line "\n"
       return
     }
-    if (!armed[s]) {
-      trails(s, line "\n")
-      return
-    }
-    if (deep[s] > 0 && line ~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) {
-      astray = 1
-      deep[s] = 0
-    } else if (deep[s] > 0 || line ~ /^[[:space:]]*#/) {
+    if (!armed[s]) return
+    if (deep[s] > 0 || line ~ /^[[:space:]]*#/) {
+      if (deep[s] > 0 && first[s] == "" &&
+        line ~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) {
+        first[s] = of(line)
+      }
       deep[s] += spans(line)
+      if (deep[s] <= 0) first[s] = ""
       text[s] = text[s] line "\n"
       return
     }
     armed[s] = 0
-    if (line !~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) {
-      trails(s, text[s] line "\n")
-      return
-    }
+    if (line !~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) return
     named[s] = of(line)
     text[s] = text[s] line "\n"
     probe = line
@@ -903,24 +909,43 @@ stood_by() {
       astray = 1
       ends(s)
     }
-    if (armed[s] && deep[s] > 0) astray = 1
+    if (armed[s] && deep[s] > 0) {
+      astray = 1
+      if (first[s] != "") {
+        named[s] = first[s]
+        ends(s)
+      }
+    }
   }
   function told(  at, name) {
     left("b")
     left("h")
-    for (at = 1; at <= count; at++) {
-      name = order[at]
-      if (("b", name) in held && held["b", name] != held["h", name]) print file "\t" name
+    for (at = 1; at <= count["h"]; at++) {
+      name = order["h", at]
+      if (("b", name) in seen) {
+        if (held["b", name] != held["h", name]) print file "\t" name
+      } else if (astray) {
+        print file "\t" name
+      }
     }
-    if (astray) print file "\t?"
+    if (astray) {
+      for (at = 1; at <= count["b"]; at++) {
+        name = order["b", at]
+        if (!(("h", name) in seen)) print file "\t" name
+      }
+      print file "\t?"
+    }
     astray = 0
-    count = 0
+    split("", count)
     split("", held)
     split("", seen)
+    split("", order)
     split("", armed)
     split("", body)
     split("", text)
     split("", cut)
+    split("", short)
+    split("", first)
     lines = 0
   }
   /^diff / {
@@ -1044,7 +1069,8 @@ shared() {
     <(printf '%s\n' "$2") <(printf '%s\n' "$1")
 }
 # A file told with `?` for a name is one a test's end wasn't found
-# in, over the whole range or in a `test` commit of it: a test a
+# in, or an attribute's over one, over the whole range or in a
+# `test` commit of it: a test a
 # `test` commit changed there is asked of the run though the whole
 # range doesn't name it, since one a later commit laid back can't
 # be told there from one misread. So more is said and run for such
@@ -1086,9 +1112,12 @@ stood_apart() {
   local name
   while IFS= read -r name; do
     [[ -n ${name} ]] || continue
-    echo "stood: ${name} holds a test whose end wasn't found as rustfmt lays one, so" \
-      "each is read to where the next begins, and one a \`test\` commit changed" \
-      "there counts as changed though a later commit may have laid it back."
+    echo "stood: ${name} holds a test whose end wasn't found as rustfmt lays one, or" \
+      "an attribute left open over one: such a test is read to where the next" \
+      "begins and keeps every line under it in its file, so it reads as changed" \
+      "for a change anywhere below it; and a test there that only one side holds," \
+      "or that a \`test\` commit changed though a later commit may have laid it" \
+      "back, counts as changed."
   done <<< "${stood_marked}"
   while read -r name; do
     [[ -n ${name} ]] || continue
