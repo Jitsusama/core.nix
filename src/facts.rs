@@ -3274,6 +3274,33 @@ mod tests {
         }
     }
 
+    // A first line longer than what is read was read as cut, so a
+    // count laid with noughts before it counted another number than
+    // its file holds (said of the page's 64 bytes on 11 December
+    // 2026). A line that long says nothing, and one as long as is read
+    // says what it counts.
+    #[test]
+    fn a_kit_says_no_time_where_its_first_line_is_longer_than_is_read() {
+        let longer = format!("{}1796774400", "0".repeat(58));
+        for laid in [longer.clone(), format!("{longer}\n")] {
+            assert_eq!(
+                said_made(Some(&laid)),
+                None,
+                "no time is said of a first line of {} bytes",
+                longer.len()
+            );
+        }
+        let whole = format!("{}1796774400", "0".repeat(54));
+        for laid in [whole.clone(), format!("{whole}\nof its sources\n")] {
+            assert_eq!(
+                said_made(Some(&laid)),
+                Some(serde_json::json!(1_796_774_400_i64)),
+                "the seconds a first line of {} bytes counts",
+                whole.len()
+            );
+        }
+    }
+
     // Placement took the kit a node first heard latest for the newest,
     // and one of older sources heard later for newer than it was:
     // nothing a machine said told the two apart. A kit says when it

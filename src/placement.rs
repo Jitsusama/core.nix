@@ -6736,6 +6736,45 @@ pub(crate) mod tests {
         );
     }
 
+    // Nothing bounds behind what a kit says of when it was made, so a
+    // builder that lays the same count in every kit, as a build's
+    // fixed clock is, told none of them apart: the tightest room took
+    // a session whichever kit it carried (said on 11 December 2026).
+    // Kits made alike are told apart by when each was first heard, as
+    // kits that say nothing are.
+    #[test]
+    fn kits_made_alike_are_told_apart_by_when_each_was_first_heard() {
+        let realm = [
+            room_made("osprey", 30, "/nix/store/aaaa-kit-1", EARLIER),
+            room_made("tern", 40, "/nix/store/bbbb-kit-2", EARLIER),
+        ];
+        let kits = heard_in_turn(&realm[..1], &realm);
+        assert_eq!(
+            drawn(
+                &needing(vec![Need::Cloud]),
+                &realm,
+                &kits,
+                &Weights::STARTING
+            ),
+            ["tern"],
+            "the room whose kit was heard later, though osprey is the tighter"
+        );
+        let later = [
+            room_made("osprey", 40, "/nix/store/aaaa-kit-1", EARLIER),
+            room_made("tern", 30, "/nix/store/bbbb-kit-2", EARLIER - 1),
+        ];
+        assert_eq!(
+            drawn(
+                &needing(vec![Need::Cloud]),
+                &later,
+                &kits,
+                &Weights::STARTING
+            ),
+            ["osprey"],
+            "and one made a second later is the newer, whenever each was heard"
+        );
+    }
+
     // Sources are made before their kit is heard, so a kit dated past
     // the day after now says a clock was wrong where it was built, and
     // one believed would be the newest for good.
