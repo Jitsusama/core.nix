@@ -5669,4 +5669,53 @@ mod tests {
             "and the store is asked as by one away from the node's thread, once a gathering"
         );
     }
+
+    #[test]
+    fn a_maker_is_asked_of_each_unit_at_the_strictest_fence_of_the_cells_that_sense_it() {
+        let sensing = Sensing::at(None);
+        let (twelve, three) = (format!("{TERN}/12"), format!("{SKIFF}/3"));
+        let cells = BTreeMap::from([
+            (
+                "aaaaaa".to_owned(),
+                taken("AAAAAA", &[&twelve, &three], Kind::None),
+            ),
+            (
+                "bbbbbb".to_owned(),
+                taken(
+                    "BBBBBB",
+                    &[&format!("{twelve} on=checks"), TERN],
+                    Kind::Strict,
+                ),
+            ),
+        ]);
+        sensing.keep(cells, 7);
+        let asked = sensing.asked_of_maker();
+        assert_eq!(
+            asked.keys().collect::<Vec<_>>(),
+            ["changes"],
+            "one ask a source"
+        );
+        let to = &asked["changes"];
+        assert_eq!(
+            to.units,
+            [&three, TERN, &twelve],
+            "each unit once, lowest first, though two cells sense it"
+        );
+        assert_eq!(
+            to.fences,
+            BTreeMap::from([
+                (three, Kind::None),
+                (TERN.to_owned(), Kind::Strict),
+                (twelve, Kind::Strict),
+            ]),
+            "each at the strictest fence of the cells that sense it, which a looser \
+             cell sensing it too leaves as it is"
+        );
+        sensing.keep(BTreeMap::new(), 9);
+        assert_eq!(
+            sensing.asked_of_maker(),
+            BTreeMap::new(),
+            "none sensed, none asked"
+        );
+    }
 }
