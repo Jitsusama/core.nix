@@ -23,7 +23,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use daemon_serve::watch::Held;
 use serde_json::Value;
@@ -278,10 +278,17 @@ pub fn sprouting(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Se
                 let started = sprout::start(reach.asks(), &within, folder.as_deref());
                 Answered::Sprouted(Box::new(from), new, started)
             }
+            // Tab has the node asked where none are kept; a letter
+            // typed is spared a read that just failed (places/kept.rs).
             Sprouting::Places(typed, back) => {
-                Answered::Places(typed.clone(), back, finish(&kept, &reach, &typed))
+                let found = kept.with(|| Places::here(reach.asks()), |all| all.complete(&typed));
+                Answered::Places(typed, back, found.and_then(|found| found))
             }
-            Sprouting::Fit(typed) => Answered::Fit(typed.clone(), finish(&kept, &reach, &typed)),
+            Sprouting::Fit(typed) => {
+                let (now, read) = (Instant::now(), || Places::here(reach.asks()));
+                let found = kept.as_typed(now, read, |all| all.complete(&typed));
+                Answered::Fit(typed, found.and_then(|found| found))
+            }
             Sprouting::Find(started) => {
                 let sessions = node::holds(&reach.node).unwrap_or_default();
                 let holder = sprout::holder(&sessions, &started);
@@ -290,13 +297,6 @@ pub fn sprouting(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Se
         },
         answer,
     )
-}
-
-/// The places that could finish what he `typed` of one, the node's
-/// read the first time they're asked for: or why none can be said.
-fn finish(kept: &Kept, reach: &Reach, typed: &str) -> Result<Vec<String>, String> {
-    let read = || Places::here(reach.asks());
-    kept.with(read, |places| places.complete(typed))?
 }
 
 /// The work as the node is asked for it: a place he named is said
