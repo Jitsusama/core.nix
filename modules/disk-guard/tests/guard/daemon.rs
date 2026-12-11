@@ -5562,6 +5562,12 @@ impl Home {
         serde_json::from_str(&fs::read_to_string(self.root.join("state/memory.json")).unwrap())
             .unwrap()
     }
+
+    /// What uses each source, as a guard started now would read what the
+    /// last kept: the whole, and each change kept since.
+    pub(crate) fn uses(&self) -> Uses {
+        disk_guard::uses_kept::read(&self.root.join("state")).0
+    }
 }
 
 fn uid() -> u32 {
@@ -6065,24 +6071,25 @@ fn a_freeze_the_disk_refused_to_save_is_saved_at_the_next_step_it_takes() {
 
 #[test]
 fn a_freeze_saved_where_the_rest_is_refused_is_saved_whole_at_the_next_step() {
-    // The memory lands, and what uses each source doesn't: the record is
-    // on the disk, and the rest is tried again a step on.
+    // The memory lands, and the answers don't: the record is on the
+    // disk, and the rest is tried again a step on. The answers and not
+    // what uses each source, which is written only where it changed.
     let home = Home::new();
     let manager = Manager::default();
     let mut guard = measured_and_resting(&home, &manager);
-    let uses = home.root.join("state/uses.json");
-    if uses.exists() {
-        fs::remove_file(&uses).unwrap();
+    let answers = home.root.join("state/finished.json");
+    if answers.exists() {
+        fs::remove_file(&answers).unwrap();
     }
-    fs::create_dir(&uses).unwrap();
+    fs::create_dir(&answers).unwrap();
     home.writer(700, &app(uid()), 2 * GIB);
     guard.step(&resting(30.0), &CALM).unwrap();
     let frozen = &home.memory()["frozen"];
     assert_eq!(frozen[0]["pid"], 700, "the memory unsaved: {frozen}");
-    fs::remove_dir(&uses).unwrap();
+    fs::remove_dir(&answers).unwrap();
     home.writer(700, &its_scope(), 2 * GIB);
     guard.step(&resting(35.0), &CALM).unwrap();
-    assert!(uses.is_file(), "what uses each source never saved");
+    assert!(answers.is_file(), "the answers never saved");
 }
 
 #[test]
@@ -6645,8 +6652,8 @@ fn a_writer_thawed_by_hand_is_never_frozen_again() {
     assert_eq!(home.memory()["spared"], serde_json::json!([]));
 }
 
-const OLD: &str = "1111111111111111";
-const NEW: &str = "2222222222222222";
+pub(crate) const OLD: &str = "1111111111111111";
+pub(crate) const NEW: &str = "2222222222222222";
 
 impl Home {
     /// A cargo source over `src`, whose app's target holds an older
@@ -6841,9 +6848,7 @@ fn a_daemon_that_cant_hear_keeps_replaced_builds_and_forgets_what_was_watched() 
         deps.join(format!("libapp-{OLD}.rlib")).exists(),
         "a daemon that can't hear took a replaced build by an earlier guard's dates"
     );
-    let kept: Uses = disk_guard::state::load(&home.root.join("state/uses.json"))
-        .unwrap()
-        .unwrap_or_default();
+    let kept = home.uses();
     assert!(
         kept.watched.is_empty(),
         "a daemon that can't hear saved earlier guards' dates for the next: {kept:?}"
@@ -6881,9 +6886,7 @@ fn the_opens_a_watch_hears_are_kept_and_its_own_marks_heard() {
     let mut waited = Waited::pausing(std::time::Duration::from_millis(100));
     let kept = loop {
         guard.step(&later(), &CALM).unwrap();
-        let kept: Uses = disk_guard::state::load(&home.root.join("state/uses.json"))
-            .unwrap()
-            .unwrap_or_default();
+        let kept = home.uses();
         if kept.opened.contains_key(&rlib) && kept.opened.contains_key(&lock) {
             break kept;
         }
@@ -7013,9 +7016,7 @@ fn ends_deaf(reads: &'static [Read]) -> usize {
         ..tick()
     };
     listening.guard.step(&later, &CALM).unwrap();
-    let kept: Uses = disk_guard::state::load(&listening.home.root.join("state/uses.json"))
-        .unwrap()
-        .unwrap_or_default();
+    let kept = listening.home.uses();
     assert!(
         kept.watched.is_empty(),
         "a deaf guard saved what it watched for the next guard to trust: {kept:?}"
@@ -7070,9 +7071,7 @@ fn a_deps_made_anew_is_marked_again_within_the_hour() {
         // Each step late enough after the last that the guard saves.
         seconds += 400.0;
         guard.step(&at(seconds), &CALM).unwrap();
-        let kept: Uses = disk_guard::state::load(&home.root.join("state/uses.json"))
-            .unwrap()
-            .unwrap_or_default();
+        let kept = home.uses();
         if kept.opened.contains_key(&rlib) {
             break;
         }

@@ -773,7 +773,18 @@ or launchd, and [`home.nix`][2] the account's.
   every other file there is saved as root's alone.
 - **Replaced builds.** The account's guard marks every target's `deps` with
   fanotify and keeps when each artifact was last opened in `uses.json`, since
-  under noatime nothing on disk says. It marks each quest's `tmp/` and the
+  under noatime nothing on disk says. A save writes only what changed
+  since the last, as a line of `uses.changed.jsonl` beside it, and not a
+  byte where nothing did: the whole was written at every save, 8 MB
+  after every pass and every five minutes, two thirds of what a
+  workstation's guard wrote on 11 December. The whole is written again
+  once the lines pass a quarter of its size or the oldest has waited six
+  hours, so a guard from before the lines were kept, which reads the
+  whole alone, forgets at most six hours of opens. A whole is numbered,
+  and the lines name the whole they were made since: lines beside another
+  whole are left unread, and a line torn as it was written is dropped
+  with those after it, each said once in the log and never a reason not
+  to start. It marks each quest's `tmp/` and the
   folders right in it too, then each quest's own folder and the folders
   right in it, filing what opens there under the entry a survey offers, so
   a script a timer runs, or a lab's run from a session elsewhere, is dated
@@ -2373,6 +2384,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/state.rs`            | what the guard keeps between runs, each file written whole |
 | `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
+| `src/uses_kept.rs`        | what uses each source, kept whole and by what changed since |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
 | `src/holders/walks.rs`    | what each place's last walk cost, and whether it rests   |
