@@ -1,0 +1,1034 @@
+{
+  "kinds": {
+    "disk-account": [
+      {
+        "key": "disk-account:/",
+        "kind": "disk-account",
+        "size_bytes": 1023168584090,
+        "free_bytes": 315143225345,
+        "used_bytes": 708025358745,
+        "lines": [
+          {
+            "name": "data stored",
+            "bytes": 652942403174
+          },
+          {
+            "name": "data chunks' empty room",
+            "bytes": 13207024436
+          },
+          {
+            "name": "metadata stored",
+            "bytes": 29420525978
+          },
+          {
+            "name": "metadata chunks' empty room",
+            "bytes": 25628875161
+          },
+          {
+            "name": "system chunks",
+            "bytes": 33554432
+          },
+          {
+            "name": "unallocated",
+            "bytes": 301936200909
+          }
+        ],
+        "btrfs": {
+          "devices_bytes": 1023168584090,
+          "unallocated_bytes": 301936200909,
+          "data": {
+            "chunks_bytes": 666149427610,
+            "stored_bytes": 652942403174,
+            "empty_bytes": 13207024436
+          },
+          "metadata": {
+            "chunks_bytes": 55049401139,
+            "stored_bytes": 29420525978,
+            "empty_bytes": 25628875161
+          },
+          "system": {
+            "chunks_bytes": 33554432,
+            "stored_bytes": 49152,
+            "empty_bytes": 33505280
+          }
+        },
+        "divided_bytes": 652942403174,
+        "classes": [
+          {
+            "name": "the yard's git store",
+            "own_bytes": 153867203379,
+            "shared_bytes": 429496730,
+            "made_by": "the yard's checkouts, one store for them all",
+            "for": "every object the yard's trees are cut from",
+            "items": []
+          },
+          {
+            "name": "swap files",
+            "own_bytes": 137438953472,
+            "shared_bytes": 0,
+            "made_by": "",
+            "for": "",
+            "items": []
+          },
+          {
+            "name": "rest of home",
+            "own_bytes": 97925254349,
+            "shared_bytes": 2254857830,
+            "made_by": "the accounts",
+            "for": "everything in a home that no other class names",
+            "items": []
+          },
+          {
+            "name": "Nix store",
+            "own_bytes": 72692321485,
+            "shared_bytes": 0,
+            "made_by": "Nix",
+            "for": "every program, build and generation the machine holds",
+            "items": []
+          },
+          {
+            "name": "cargo's builds",
+            "own_bytes": 48640504627,
+            "shared_bytes": 0,
+            "made_by": "cargo, on the filesystem the machine gives its builds",
+            "for": "every workspace's intermediates, which the guard clears by use",
+            "items": []
+          },
+          {
+            "name": "quests' scratch",
+            "own_bytes": 29313151795,
+            "shared_bytes": 644245094,
+            "made_by": "agents' quests",
+            "for": "a quest's clones, builds and temporary files, removed when it ends",
+            "items": [
+              {
+                "own_bytes": 3328599654,
+                "shared_bytes": 644245094
+              },
+              {
+                "own_bytes": 3113851290,
+                "shared_bytes": 644245094
+              },
+              {
+                "own_bytes": 3006477107,
+                "shared_bytes": 644245094
+              },
+              {
+                "own_bytes": 2791728742,
+                "shared_bytes": 536870912
+              },
+              {
+                "own_bytes": 2576980378,
+                "shared_bytes": 536870912
+              },
+              {
+                "own_bytes": 2469606195,
+                "shared_bytes": 536870912
+              },
+              {
+                "own_bytes": 2362232013,
+                "shared_bytes": 429496730
+              },
+              {
+                "own_bytes": 2147483648,
+                "shared_bytes": 429496730
+              },
+              {
+                "own_bytes": 2040109466,
+                "shared_bytes": 429496730
+              },
+              {
+                "own_bytes": 1717986918,
+                "shared_bytes": 322122547
+              },
+              {
+                "own_bytes": 1503238554,
+                "shared_bytes": 322122547
+              },
+              {
+                "own_bytes": 1181116006,
+                "shared_bytes": 214748365
+              },
+              {
+                "own_bytes": 751619277,
+                "shared_bytes": 107374182
+              },
+              {
+                "own_bytes": 322122547,
+                "shared_bytes": 107374182
+              }
+            ]
+          },
+          {
+            "name": "pi's session logs",
+            "own_bytes": 21796959027,
+            "shared_bytes": 0,
+            "made_by": "pi, a log for each session opened in it",
+            "for": "what each session said and did, to resume it, mine it and count what it spent",
+            "items": []
+          },
+          {
+            "name": "caches",
+            "own_bytes": 20830591386,
+            "shared_bytes": 322122547,
+            "made_by": "each program, in a folder of its name",
+            "for": "what a program can fetch or make again",
+            "items": [
+              {
+                "own_bytes": 6657199309,
+                "shared_bytes": 1288490189
+              },
+              {
+                "own_bytes": 4402341478,
+                "shared_bytes": 858993459
+              },
+              {
+                "own_bytes": 3543348019,
+                "shared_bytes": 751619277
+              },
+              {
+                "own_bytes": 2576980378,
+                "shared_bytes": 536870912
+              },
+              {
+                "own_bytes": 1610612736,
+                "shared_bytes": 322122547
+              },
+              {
+                "own_bytes": 966367642,
+                "shared_bytes": 214748365
+              },
+              {
+                "own_bytes": 644245094,
+                "shared_bytes": 107374182
+              },
+              {
+                "own_bytes": 429496730,
+                "shared_bytes": 107374182
+              }
+            ]
+          },
+          {
+            "name": "checkouts",
+            "own_bytes": 20293720474,
+            "shared_bytes": 1288490189,
+            "made_by": "the accounts",
+            "for": "checkouts of the repositories an account works on",
+            "items": [
+              {
+                "own_bytes": 7945689498,
+                "shared_bytes": 1610612736
+              },
+              {
+                "own_bytes": 5583457485,
+                "shared_bytes": 1073741824
+              },
+              {
+                "own_bytes": 3328599654,
+                "shared_bytes": 644245094
+              },
+              {
+                "own_bytes": 1932735283,
+                "shared_bytes": 429496730
+              },
+              {
+                "own_bytes": 966367642,
+                "shared_bytes": 214748365
+              },
+              {
+                "own_bytes": 536870912,
+                "shared_bytes": 107374182
+              }
+            ]
+          },
+          {
+            "name": "call transcriber's models",
+            "own_bytes": 16535624090,
+            "shared_bytes": 0,
+            "made_by": "the call transcriber",
+            "for": "the models it compiled, for hearing a call and for summing it up",
+            "items": []
+          },
+          {
+            "name": "the yard's trees",
+            "own_bytes": 8160437862,
+            "shared_bytes": 4187593114,
+            "made_by": "the yard's sessions, a tree for a piece of work",
+            "for": "a checkout of the yard cut from its git store",
+            "items": [
+              {
+                "own_bytes": 1395864371,
+                "shared_bytes": 322122547
+              },
+              {
+                "own_bytes": 966367642,
+                "shared_bytes": 214748365
+              },
+              {
+                "own_bytes": 966367642,
+                "shared_bytes": 214748365
+              },
+              {
+                "own_bytes": 858993459,
+                "shared_bytes": 214748365
+              },
+              {
+                "own_bytes": 858993459,
+                "shared_bytes": 214748365
+              },
+              {
+                "own_bytes": 751619277,
+                "shared_bytes": 107374182
+              },
+              {
+                "own_bytes": 644245094,
+                "shared_bytes": 107374182
+              },
+              {
+                "own_bytes": 644245094,
+                "shared_bytes": 107374182
+              },
+              {
+                "own_bytes": 536870912,
+                "shared_bytes": 107374182
+              },
+              {
+                "own_bytes": 322122547,
+                "shared_bytes": 107374182
+              },
+              {
+                "own_bytes": 214748365,
+                "shared_bytes": 0
+              }
+            ]
+          },
+          {
+            "name": "agents' work trees",
+            "own_bytes": 6227702579,
+            "shared_bytes": 2362232013,
+            "made_by": "agents' sessions, one for a piece of work",
+            "for": "a checkout a session works in, and what it built there",
+            "items": [
+              {
+                "own_bytes": 1181116006,
+                "shared_bytes": 214748365
+              },
+              {
+                "own_bytes": 966367642,
+                "shared_bytes": 214748365
+              },
+              {
+                "own_bytes": 858993459,
+                "shared_bytes": 214748365
+              },
+              {
+                "own_bytes": 858993459,
+                "shared_bytes": 214748365
+              },
+              {
+                "own_bytes": 751619277,
+                "shared_bytes": 107374182
+              },
+              {
+                "own_bytes": 644245094,
+                "shared_bytes": 107374182
+              },
+              {
+                "own_bytes": 536870912,
+                "shared_bytes": 107374182
+              },
+              {
+                "own_bytes": 429496730,
+                "shared_bytes": 107374182
+              }
+            ]
+          },
+          {
+            "name": "rest of system",
+            "own_bytes": 6227702579,
+            "shared_bytes": 0,
+            "made_by": "the machine",
+            "for": "what's kept outside the store and the homes",
+            "items": []
+          },
+          {
+            "name": "the yard's tools",
+            "own_bytes": 3435973837,
+            "shared_bytes": 0,
+            "made_by": "the yard's own installer",
+            "for": "the tools the yard's work is done with",
+            "items": []
+          },
+          {
+            "name": "accounts' containers",
+            "own_bytes": 3006477107,
+            "shared_bytes": 0,
+            "made_by": "an account's container engine",
+            "for": "the accounts' images, layers and volumes",
+            "items": []
+          },
+          {
+            "name": "logs and journal",
+            "own_bytes": 2899102925,
+            "shared_bytes": 0,
+            "made_by": "systemd's journal and the programs that log beside it",
+            "for": "what happened, kept to read after",
+            "items": []
+          },
+          {
+            "name": "agents' packages",
+            "own_bytes": 2254857830,
+            "shared_bytes": 107374182,
+            "made_by": "pi-packages",
+            "for": "what the agents run, and the stores it installs from",
+            "items": [
+              {
+                "own_bytes": 1288490189,
+                "shared_bytes": 214748365
+              },
+              {
+                "own_bytes": 644245094,
+                "shared_bytes": 107374182
+              },
+              {
+                "own_bytes": 322122547,
+                "shared_bytes": 107374182
+              }
+            ]
+          },
+          {
+            "name": "package stores",
+            "own_bytes": 214748365,
+            "shared_bytes": 0,
+            "made_by": "go, npm and pnpm",
+            "for": "every version of a package a build fetched, kept for the next build",
+            "items": []
+          },
+          {
+            "name": "in no class",
+            "own_bytes": 107374182,
+            "shared_bytes": 0,
+            "made_by": "",
+            "for": "",
+            "items": []
+          }
+        ],
+        "counted_at": 1796884320.5,
+        "holders_measured_at": 1796866920,
+        "holders_owed_since": null,
+        "read_at": 1796911507,
+        "count_notes": 0,
+        "shared_between_classes_bytes": 1073741824,
+        "uncounted_bytes": 0,
+        "swap_files": [
+          {
+            "bytes": 137438953472,
+            "used_bytes": 10093173146
+          }
+        ],
+        "swap_peaks": [
+          {
+            "day": "2026-12-04",
+            "used_bytes": 41016937677,
+            "on_disk_bytes": 13314398618,
+            "programs_bytes": 54760833024
+          },
+          {
+            "day": "2026-12-05",
+            "used_bytes": 24373939405,
+            "on_disk_bytes": 6549825126,
+            "programs_bytes": 47566762803
+          },
+          {
+            "day": "2026-12-06",
+            "used_bytes": 29957396890,
+            "on_disk_bytes": 9448928051,
+            "programs_bytes": 50358491546
+          },
+          {
+            "day": "2026-12-07",
+            "used_bytes": 59485297050,
+            "on_disk_bytes": 21045339750,
+            "programs_bytes": 68504728371
+          },
+          {
+            "day": "2026-12-08",
+            "used_bytes": 76665166234,
+            "on_disk_bytes": 28239409971,
+            "programs_bytes": 83966610637
+          },
+          {
+            "day": "2026-12-09",
+            "used_bytes": 70866960384,
+            "on_disk_bytes": 26736171418,
+            "programs_bytes": 81067507712
+          },
+          {
+            "day": "2026-12-10",
+            "used_bytes": 44345537331,
+            "on_disk_bytes": 14173392077,
+            "programs_bytes": 62384399974
+          }
+        ],
+        "written": [
+          {
+            "day": "2026-12-01",
+            "swapped_out_bytes": 210000000000,
+            "disks": [
+              {
+                "name": "nvme0n1",
+                "written_bytes": 1620000000000,
+                "discarded_bytes": 664200000000,
+                "used_percent": 10,
+                "written_in_life_bytes": 54090000000000,
+                "hours_on": 953
+              }
+            ]
+          },
+          {
+            "day": "2026-12-02",
+            "swapped_out_bytes": 420000000000,
+            "disks": [
+              {
+                "name": "nvme0n1",
+                "written_bytes": 2310000000000,
+                "discarded_bytes": 947100000000,
+                "used_percent": 10,
+                "written_in_life_bytes": 56400000000000,
+                "hours_on": 977
+              }
+            ]
+          },
+          {
+            "day": "2026-12-03",
+            "swapped_out_bytes": 330000000000,
+            "disks": [
+              {
+                "name": "nvme0n1",
+                "written_bytes": 1940000000000,
+                "discarded_bytes": 795400000000,
+                "used_percent": 10,
+                "written_in_life_bytes": 58340000000000,
+                "hours_on": 1001
+              }
+            ]
+          },
+          {
+            "day": "2026-12-04",
+            "swapped_out_bytes": 180000000000,
+            "disks": [
+              {
+                "name": "nvme0n1",
+                "written_bytes": 1710000000000,
+                "discarded_bytes": 701100000000,
+                "used_percent": 10,
+                "written_in_life_bytes": 60050000000000,
+                "hours_on": 1025
+              }
+            ]
+          },
+          {
+            "day": "2026-12-05",
+            "swapped_out_bytes": 40000000000,
+            "disks": [
+              {
+                "name": "nvme0n1",
+                "written_bytes": 880000000000,
+                "discarded_bytes": 360800000000,
+                "used_percent": 11,
+                "written_in_life_bytes": 60930000000000,
+                "hours_on": 1049
+              }
+            ]
+          },
+          {
+            "day": "2026-12-06",
+            "swapped_out_bytes": 90000000000,
+            "disks": [
+              {
+                "name": "nvme0n1",
+                "written_bytes": 1120000000000,
+                "discarded_bytes": 459200000000,
+                "used_percent": 11,
+                "written_in_life_bytes": 62050000000000,
+                "hours_on": 1073
+              }
+            ]
+          },
+          {
+            "day": "2026-12-07",
+            "swapped_out_bytes": 370000000000,
+            "disks": [
+              {
+                "name": "nvme0n1",
+                "written_bytes": 2050000000000,
+                "discarded_bytes": 840500000000,
+                "used_percent": 11,
+                "written_in_life_bytes": 64100000000000,
+                "hours_on": 1097
+              }
+            ]
+          },
+          {
+            "day": "2026-12-08",
+            "swapped_out_bytes": 510000000000,
+            "disks": [
+              {
+                "name": "nvme0n1",
+                "written_bytes": 2440000000000,
+                "discarded_bytes": 1000400000000,
+                "used_percent": 11,
+                "written_in_life_bytes": 66540000000000,
+                "hours_on": 1121
+              }
+            ]
+          },
+          {
+            "day": "2026-12-09",
+            "swapped_out_bytes": 480000000000,
+            "disks": [
+              {
+                "name": "nvme0n1",
+                "written_bytes": 2400000000000,
+                "discarded_bytes": 984000000000,
+                "used_percent": 11,
+                "written_in_life_bytes": 68940000000000,
+                "hours_on": 1145
+              }
+            ]
+          },
+          {
+            "day": "2026-12-10",
+            "swapped_out_bytes": 120000000000,
+            "disks": [
+              {
+                "name": "nvme0n1",
+                "written_bytes": 710000000000,
+                "discarded_bytes": 291100000000,
+                "used_percent": 11,
+                "written_in_life_bytes": 69650000000000,
+                "hours_on": 1161
+              }
+            ]
+          }
+        ],
+        "store": {
+          "at": 1796884860.25,
+          "paths": 81204,
+          "bytes": 130200000000,
+          "kinds": [
+            {
+              "name": "system generations",
+              "roots": 12,
+              "alone_bytes": 23192823398,
+              "shared_bytes": 15998753178,
+              "made_by": "each switch",
+              "for": "systems to boot back into"
+            },
+            {
+              "name": "direnv shells",
+              "roots": 44,
+              "alone_bytes": 18468359373,
+              "shared_bytes": 6442450944,
+              "made_by": "direnv, on entering a folder with a flake",
+              "for": "that folder's shell, so it opens at once"
+            },
+            {
+              "name": "home generations",
+              "roots": 31,
+              "alone_bytes": 8912057139,
+              "shared_bytes": 10093173146,
+              "made_by": "home-manager, at each activation",
+              "for": "homes to go back to"
+            },
+            {
+              "name": "result links",
+              "roots": 9,
+              "alone_bytes": 6549825126,
+              "shared_bytes": 3543348019,
+              "made_by": "a build that left a result link",
+              "for": "what was built, until its link is removed"
+            },
+            {
+              "name": "other roots",
+              "roots": 6,
+              "alone_bytes": 1288490189,
+              "shared_bytes": 2147483648
+            },
+            {
+              "name": "running programs",
+              "roots": 212,
+              "alone_bytes": 536870912,
+              "shared_bytes": 20401094656
+            },
+            {
+              "name": "current system",
+              "roots": 2,
+              "alone_bytes": 429496730,
+              "shared_bytes": 15891378995,
+              "made_by": "a switch, and the boot",
+              "for": "the system that runs now and the one booted from"
+            },
+            {
+              "name": "profiles",
+              "roots": 3,
+              "alone_bytes": 322122547,
+              "shared_bytes": 966367642,
+              "made_by": "an account's `nix profile`, `nix-env` and `nix-channel`",
+              "for": "programs an account installed by hand, and its channels"
+            },
+            {
+              "name": "home in use",
+              "roots": 1,
+              "alone_bytes": 214748365,
+              "shared_bytes": 9771050598,
+              "made_by": "home-manager, as a home is activated",
+              "for": "each account's home as it stands"
+            }
+          ],
+          "other_roots": [
+            {
+              "roots": 1,
+              "alone_bytes": 429496730,
+              "shared_bytes": 858993459
+            },
+            {
+              "roots": 1,
+              "alone_bytes": 214748365,
+              "shared_bytes": 0
+            },
+            {
+              "roots": 1,
+              "alone_bytes": 107374182,
+              "shared_bytes": 322122547
+            },
+            {
+              "roots": 1,
+              "alone_bytes": 107374182,
+              "shared_bytes": 0
+            },
+            {
+              "roots": 1,
+              "alone_bytes": 64424509,
+              "shared_bytes": 107374182
+            },
+            {
+              "roots": 1,
+              "alone_bytes": 42949674,
+              "shared_bytes": 0
+            }
+          ],
+          "more_roots": 0,
+          "more_alone_bytes": 0,
+          "unrooted_paths": 6512,
+          "unrooted_bytes": 10522669875,
+          "shared_bytes": 59762536346,
+          "keeps_outputs": true
+        },
+        "budgets": [
+          {
+            "on": "healthy",
+            "class": null,
+            "bytes": 708025358745,
+            "budget_bytes": 716218008863,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "used",
+            "class": null,
+            "bytes": 708025358745,
+            "budget_bytes": 250181844992,
+            "over_bytes": 457843513753,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": 30,
+            "past_each_day_since": "2026-11-11",
+            "oldest_day_kept": "2026-11-11"
+          },
+          {
+            "on": "class",
+            "class": "the yard's git store",
+            "bytes": 153867203379,
+            "budget_bytes": 144955146240,
+            "over_bytes": 8912057139,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "swap files",
+            "bytes": 137438953472,
+            "budget_bytes": 137438953472,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "rest of home",
+            "bytes": 97925254349,
+            "budget_bytes": 12884901888,
+            "over_bytes": 85040352461,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "Nix store",
+            "bytes": 72692321485,
+            "budget_bytes": 77309411328,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "cargo's builds",
+            "bytes": 48640504627,
+            "budget_bytes": 12884901888,
+            "over_bytes": 35755602739,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "quests' scratch",
+            "bytes": 29313151795,
+            "budget_bytes": 21474836480,
+            "over_bytes": 7838315315,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "largest",
+            "class": "quests' scratch",
+            "bytes": 3328599654,
+            "budget_bytes": 4294967296,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "pi's session logs",
+            "bytes": 21796959027,
+            "budget_bytes": 23622320128,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "caches",
+            "bytes": 20830591386,
+            "budget_bytes": 21474836480,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "checkouts",
+            "bytes": 20293720474,
+            "budget_bytes": 21474836480,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "call transcriber's models",
+            "bytes": 16535624090,
+            "budget_bytes": 17179869184,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "the yard's trees",
+            "bytes": 8160437862,
+            "budget_bytes": 8589934592,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "item",
+            "class": "the yard's trees",
+            "bytes": 1395864371,
+            "budget_bytes": 1073741824,
+            "over_bytes": 322122547,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "agents' work trees",
+            "bytes": 6227702579,
+            "budget_bytes": 6442450944,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "rest of system",
+            "bytes": 6227702579,
+            "budget_bytes": 7516192768,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "the yard's tools",
+            "bytes": 3435973837,
+            "budget_bytes": 4294967296,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "accounts' containers",
+            "bytes": 3006477107,
+            "budget_bytes": 6442450944,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "logs and journal",
+            "bytes": 2899102925,
+            "budget_bytes": 3221225472,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "agents' packages",
+            "bytes": 2254857830,
+            "budget_bytes": 6442450944,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "package stores",
+            "bytes": 214748365,
+            "budget_bytes": 2147483648,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "class",
+            "class": "in no class",
+            "bytes": 107374182,
+            "budget_bytes": 1073741824,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "shared_between_classes",
+            "class": null,
+            "bytes": 1073741824,
+            "budget_bytes": 3221225472,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          },
+          {
+            "on": "uncounted",
+            "class": null,
+            "bytes": 0,
+            "budget_bytes": 1073741824,
+            "over_bytes": 0,
+            "last_within": null,
+            "days_past_since": null,
+            "days_past": null,
+            "past_each_day_since": null,
+            "oldest_day_kept": null
+          }
+        ],
+        "budgets_unread": false
+      }
+    ]
+  }
+}

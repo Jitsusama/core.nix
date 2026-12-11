@@ -15118,6 +15118,43 @@ onLinux {
         # hearing side now bears on a node that hears one of this
         # lock.
         "frame Senses"
+        # Another machine asking this node for the entries of one
+        # session's log on this machine, what that session wrote,
+        # then what the reader of them says, a piece a frame, and
+        # the asker letting such an ask go. The three came in
+        # between 94bf59d5 and 71f90dc9, the lock that brings them
+        # and names them in one change. Read at 71f90dc9 in
+        # src/link/entries.rs whole, the frames' own comments and
+        # the lines that take them in src/link/mod.rs, and
+        # `entries_for` and `read_by` of src/node/entries.rs with
+        # `makers_alone` of src/node/recall.rs. No end of this build
+        # sends the ask: a search of src at 71f90dc9 finds
+        # `Frame::Entries` made nowhere outside tests, only defined,
+        # matched and taken, and an end that hears `Entered` drops
+        # it, having asked none. An end weighed as a worker, a room
+        # beside this one among them, is refused in a line. Any
+        # other end's ask is handed to this machine's node only over
+        # a link its key proved, two at once a link at most, with
+        # the machine the link reaches and whether this machine's
+        # record names that machine as its maker. The node answers
+        # only an asker it judges its maker's, as it judges a recall
+        # asked over a link; only of a session its record shows on
+        # no other machine; four at once over every link; and only
+        # where it was told a reader (`--entries-with`, this
+        # module's `entriesWith`), which it runs as the account and
+        # ends at five minutes, or at the first whole entry past
+        # 32 MiB said. Its log says once while it runs that its
+        # maker was answered, and never a session named or a line
+        # said. So the machine that made a room reads what any
+        # session of that room wrote, by its id, once an end sends
+        # the ask. Not read: what `makers_alone` calls
+        # (`judged_noting`, `is_its_makers`, `unread_as_its_maker`,
+        # `held_to_its_asker`), what fills `vouches_for_its_maker`,
+        # what the reader itself does with an ask, and the node's
+        # tests of any of it.
+        "frame Entries"
+        "frame Entered"
+        "frame Unentries"
         "share Shares"
         "share Holds"
         "share Want"

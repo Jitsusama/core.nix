@@ -24,8 +24,10 @@ pub enum Asked {
         once: bool,
         follow: Option<PathBuf>,
     },
-    /// Say whether the change runs VM tests before it merges.
-    Needs { base: String },
+    /// Say whether the change runs VM tests before it merges, or, asked
+    /// what it has `touched`, only the VM tests whose area or files it
+    /// touches, which takes no evaluation.
+    Needs { base: String, touched: bool },
     /// Say whether a commit may merge.
     Ready { commit: String },
     /// Say where the net is.
@@ -96,6 +98,15 @@ fn needs() -> Help {
     )
     .example("merge-net needs", "against origin's main")
     .example("merge-net needs --base origin/next", "against another base")
+    .example(
+        "merge-net needs --touched",
+        "while a gate runs: the VM tests the change touches, at once",
+    )
+    .option(
+        "--touched",
+        "where no gate has passed at the head, names each VM test whose area or files the \
+         change touches, moved from main or not, and evaluates nothing",
+    )
     .option(
         "--base REF",
         "compares with REF's merge base; origin's main unless named",
@@ -137,6 +148,27 @@ fn run_again() -> Help {
     .exit(Exit::Failed, "changed-checks failed at COMMIT")
 }
 
+/// What the words after `needs` ask: the base to compare with, and
+/// whether only what the change touched is asked.
+fn needing(rest: &[&str]) -> Result<Asked, Failure> {
+    let touched = rest.contains(&"--touched");
+    let rest: Vec<&str> = rest
+        .iter()
+        .copied()
+        .filter(|word| *word != "--touched")
+        .collect();
+    let base = match rest.as_slice() {
+        [] => ORIGIN_MAIN,
+        ["--base", base] => base,
+        ["--base"] => return Err(short_of("--base needs a ref", "needs")),
+        [word, ..] => return Err(unknown(word, &["--base", "--touched"], "needs")),
+    };
+    Ok(Asked::Needs {
+        base: base.to_owned(),
+        touched,
+    })
+}
+
 /// What the words, past the kit's own flags, ask it to do.
 ///
 /// # Errors
@@ -152,16 +184,7 @@ pub fn asked(words: &[String]) -> Result<Asked, Failure> {
     let rest: Vec<&str> = rest.iter().map(String::as_str).collect();
     match first.as_str() {
         "watch" => watching(&rest),
-        "needs" => match rest.as_slice() {
-            [] => Ok(Asked::Needs {
-                base: ORIGIN_MAIN.to_owned(),
-            }),
-            ["--base", base] => Ok(Asked::Needs {
-                base: (*base).to_owned(),
-            }),
-            ["--base"] => Err(short_of("--base needs a ref", "needs")),
-            [word, ..] => Err(unknown(word, &["--base"], "needs")),
-        },
+        "needs" => needing(&rest),
         "ready" => commit(&rest, "ready").map(|commit| Asked::Ready { commit }),
         "run-again" => commit(&rest, "run-again").map(|commit| Asked::RunAgain { commit }),
         // The kit refuses a word a subcommand with no arguments doesn't
@@ -257,12 +280,24 @@ mod tests {
             "watch --once --from c1 --branch next lost one of its words"
         );
         assert!(
-            matches!(asking(&["needs"]), Asked::Needs { base } if base == ORIGIN_MAIN),
-            "a bare needs didn't compare with origin's main"
+            matches!(asking(&["needs"]),
+                Asked::Needs { base, touched: false } if base == ORIGIN_MAIN),
+            "a bare needs didn't compare with origin's main, evaluating where it must"
         );
         assert!(
-            matches!(asking(&["needs", "--base", "r1"]), Asked::Needs { base } if base == "r1"),
+            matches!(asking(&["needs", "--base", "r1"]),
+                Asked::Needs { base, touched: false } if base == "r1"),
             "needs --base r1 didn't compare with r1"
+        );
+        assert!(
+            matches!(asking(&["needs", "--touched"]),
+                Asked::Needs { base, touched: true } if base == ORIGIN_MAIN),
+            "needs --touched didn't ask what the change touched against origin's main"
+        );
+        assert!(
+            matches!(asking(&["needs", "--base", "r1", "--touched"]),
+                Asked::Needs { base, touched: true } if base == "r1"),
+            "needs --base r1 --touched lost one of its words"
         );
         assert!(
             matches!(asking(&["ready", "abc123"]),

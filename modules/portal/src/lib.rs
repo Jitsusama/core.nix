@@ -91,6 +91,7 @@ pub mod select;
 pub mod shell;
 pub mod shows;
 pub mod sprout;
+pub mod stands;
 pub mod talks;
 pub mod theme;
 pub mod verbs;
