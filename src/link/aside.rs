@@ -16,10 +16,14 @@
 //!
 //! A way whose dial for a take ends any other way stands aside no
 //! longer: its way in says the machine stopped no more, so it is
-//! dialled as any way whose link dropped, on that loop's own pace,
-//! which is what links a machine just started. A take within the
-//! minute then waits for the link as long as any ask waits for one
-//! dialled out of its rest, whether or not a way still dials.
+//! whatever any way given is whose dial ended so. Most are dialled
+//! as a way whose link dropped, on that loop's own pace, which is
+//! what links a machine just started; one said gone, one turned
+//! away and one out of account wait as such a way does, dialled by
+//! no take. A take within the minute then waits for the link until
+//! the minute ends or a way in says stopped again, and no longer
+//! than an ask waits for one dialled out of its rest, whether or
+//! not a way still dials.
 //!
 //! One record for the node, kept in its
 //! [`AtRest`](super::at_rest::AtRest) while the node runs and no
