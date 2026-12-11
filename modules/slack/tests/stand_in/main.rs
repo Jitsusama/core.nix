@@ -98,8 +98,83 @@ struct StandIn {
     heard: Arc<Mutex<Vec<Heard>>>,
 }
 
+/// The first line Slack's own API would have been asked, for a call of
+/// a tool gateway's `body` carries, read back from the tool and its
+/// fields in the order slack-unreads asks Slack's: `GATEWAY TOOL`, the
+/// format the call asked its answer in, then the line. So a case reads
+/// what a gateway was asked as it reads what Slack's own API was, and a
+/// call of any other tool, or with any other field, reads as none Slack
+/// answers.
+fn as_slack_was_asked(body: &[u8]) -> String {
+    let call: serde_json::Value = serde_json::from_slice(body).unwrap_or_default();
+    let tool = call.pointer("/params/name").and_then(|tool| tool.as_str());
+    let given = call.pointer("/params/arguments").cloned().unwrap_or_default();
+    let field = |name: &str| match given.get(name) {
+        Some(serde_json::Value::String(text)) => text.clone(),
+        Some(other) => other.to_string(),
+        None => String::new(),
+    };
+    let (method, fields): (&str, &[(&str, &str)]) = match tool.unwrap_or("") {
+        "slack_read_channel" => (
+            "conversations.history",
+            &[("channel", "channel_id"), ("limit", "limit")],
+        ),
+        "slack_read_thread" => (
+            "conversations.replies",
+            &[("channel", "channel_id"), ("ts", "message_ts"), ("limit", "limit")],
+        ),
+        "slack_read_conversation_info" => {
+            ("conversations.info", &[("channel", "channel_id")])
+        }
+        _ => ("unknown", &[]),
+    };
+    let named = given.as_object().map_or(0, serde_json::Map::len);
+    let format = given.get("format").and_then(|format| format.as_str());
+    let known = fields.len() + usize::from(format.is_some());
+    let method = if named == known { method } else { "unknown" };
+    let query: Vec<String> = fields
+        .iter()
+        .map(|(name, theirs)| format!("{name}={}", field(theirs)))
+        .collect();
+    format!(
+        "GATEWAY {} {} /api/{method}?{} HTTP/1.1",
+        tool.unwrap_or("none"),
+        format.unwrap_or("plain"),
+        query.join("&")
+    )
+}
+
+/// A gateway's answer to its one call, carrying `said`, Slack's own, as
+/// its text, marked an error where Slack's says it isn't ok.
+fn as_the_gateway_answers(said: &str) -> String {
+    let ok = serde_json::from_str::<serde_json::Value>(said)
+        .ok()
+        .and_then(|said| said.get("ok").and_then(serde_json::Value::as_bool));
+    serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+            "content": [{"type": "text", "text": said}],
+            "isError": ok != Some(true),
+        },
+    })
+    .to_string()
+}
+
 impl StandIn {
     fn new(answer: fn(&str) -> String) -> StandIn {
+        StandIn::serving(answer, false)
+    }
+
+    /// A stand-in for a tool gateway that reads Slack for its caller,
+    /// answering each call with what `answer` gives the line Slack's own
+    /// API would have been asked ([`as_slack_was_asked`]), and hearing
+    /// it by that line.
+    fn gateway(answer: fn(&str) -> String) -> StandIn {
+        StandIn::serving(answer, true)
+    }
+
+    fn serving(answer: fn(&str) -> String, gateway: bool) -> StandIn {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
         let heard = Arc::new(Mutex::new(Vec::new()));
@@ -130,8 +205,17 @@ impl StandIn {
                 }
                 let mut body = vec![0; length];
                 reader.read_exact(&mut body).unwrap();
-                let line = line.trim_end().to_owned();
+                let line = if gateway {
+                    as_slack_was_asked(&body)
+                } else {
+                    line.trim_end().to_owned()
+                };
                 let said = answer(&line);
+                let said = if gateway && !said.starts_with("HTTP/1.1 ") {
+                    as_the_gateway_answers(&said)
+                } else {
+                    said
+                };
                 kept.lock().unwrap().push(Heard {
                     line,
                     headers,

@@ -14,9 +14,12 @@
 //! no word of a planted message, its author or its channel shows in
 //! anything the daemon writes or says to mycelium or its journal. What
 //! keeps Slack from being read for cells has its cases in failing.rs,
-//! and what is shut to every cell has its in shut.rs.
+//! what is shut to every cell has its in shut.rs, and a machine reading
+//! for cells through a tool gateway, with no sign-in of its own, has
+//! its in gateway.rs.
 
 mod failing;
+mod gateway;
 mod shut;
 
 use std::collections::BTreeSet;
@@ -301,6 +304,28 @@ impl Sensing {
     /// is made afresh, open to this user alone, so nothing another run
     /// or user left is read as this one's.
     fn odd(test: &str, stand_in: &StandIn, wants: &str, odd: Odd) -> Self {
+        let (folder, mycelium) = Self::folder(test, wants, odd);
+        let credentials = credentials(&format!("sense-{test}"));
+        let run = folder.join("run");
+        let mut command = Command::new(env!("CARGO_BIN_EXE_slack-unreads"));
+        Self::senses(&mut command, &folder, &mycelium, odd);
+        if odd.only_senses {
+            command
+                .env_remove("SLACK_RECEPTOR_HOSTS")
+                .env_remove("SLACK_RECEPTOR_OWNERS");
+        } else {
+            command
+                .env("SLACK_RECEPTOR_HOSTS", odd.hosts.unwrap_or("code.example"))
+                .env("SLACK_RECEPTOR_OWNERS", "work=acme");
+        }
+        let command = unreads_command(command, stand_in, &credentials, &run);
+        Self::spawned(command, folder, credentials, run)
+    }
+
+    /// The case's folder, made afresh and open to this user alone, with
+    /// its stand-in mycelium in it, whose cells want `wants` and which
+    /// fails where `odd` says.
+    fn folder(test: &str, wants: &str, odd: Odd) -> (PathBuf, PathBuf) {
         let folder =
             std::env::temp_dir().join(format!("slack-sense-{test}-{}", std::process::id()));
         if let Err(error) = std::fs::DirBuilder::new().mode(0o700).create(&folder) {
@@ -339,13 +364,17 @@ impl Sensing {
         )
         .unwrap();
         std::fs::set_permissions(&mycelium, std::fs::Permissions::from_mode(0o700)).unwrap();
-        let credentials = credentials(&format!("sense-{test}"));
-        let run = folder.join("run");
-        let mut command = Command::new(env!("CARGO_BIN_EXE_slack-unreads"));
+        (folder, mycelium)
+    }
+
+    /// Sets `command` to read for cells as the machine declares it:
+    /// over `mycelium`, in `folder`, for the workspace and team `odd`
+    /// says.
+    fn senses(command: &mut Command, folder: &Path, mycelium: &Path, odd: Odd) {
         command
-            .env("MYCELIUM", &mycelium)
+            .env("MYCELIUM", mycelium)
             .env("MYCELIUM_REALM", "work")
-            .env("HOME", &folder)
+            .env("HOME", folder)
             .env("XDG_CACHE_HOME", folder.join("cache"))
             .env("XDG_STATE_HOME", folder.join("state"));
         if odd.senses_nothing {
@@ -359,16 +388,12 @@ impl Sensing {
             Some(team) => command.env("SLACK_SENSE_TEAM", team),
             None => command.env_remove("SLACK_SENSE_TEAM"),
         };
-        if odd.only_senses {
-            command
-                .env_remove("SLACK_RECEPTOR_HOSTS")
-                .env_remove("SLACK_RECEPTOR_OWNERS");
-        } else {
-            command
-                .env("SLACK_RECEPTOR_HOSTS", odd.hosts.unwrap_or("code.example"))
-                .env("SLACK_RECEPTOR_OWNERS", "work=acme");
-        }
-        let mut command = unreads_command(command, stand_in, &credentials, &run);
+    }
+
+    /// `command` spawned over the case's `folder`, everything it prints
+    /// kept as its journal, with what it kept beside `run` and the
+    /// sign-in's file at `credentials` gone once the case lets go.
+    fn spawned(mut command: Command, folder: PathBuf, credentials: PathBuf, run: PathBuf) -> Self {
         let journal = File::create(folder.join("journal")).unwrap();
         command
             .stdout(Stdio::from(journal.try_clone().unwrap()))

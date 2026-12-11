@@ -22,6 +22,11 @@
 //! waiting message links to ([`receptor`]), and reads for the node the
 //! units of Slack its cells sense, handing it a stamp, a count and ids
 //! alone ([`sense`]).
+//!
+//! A machine holding no Slack sign-in of its own, as a cloud machine
+//! lent only a token for a tool gateway, reads for its cells through
+//! that gateway instead ([`gateway`]), with the slack-senses program
+//! (src/bin/slack-senses.rs), by the same rules.
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -34,6 +39,7 @@ use ureq::Agent;
 
 pub mod daemon;
 pub mod done;
+pub mod gateway;
 pub mod message_rows;
 pub mod messages;
 pub mod person;
@@ -548,6 +554,10 @@ pub fn retry_after(header: Option<&str>) -> Duration {
 pub struct Slack {
     agent: Agent,
     origin: String,
+    /// The file a tool gateway's token is read from at each ask, where
+    /// Slack is asked through that gateway at `origin` ([`gateway`]),
+    /// and none where `origin` is Slack's own.
+    through: Option<PathBuf>,
     /// Searches asked since [`Slack::searched`] was last asked, which a
     /// grid allows only about 20 of a minute.
     searches: Cell<u32>,
@@ -565,8 +575,19 @@ impl Slack {
         Slack {
             agent,
             origin: origin.into(),
+            through: None,
             searches: Cell::new(0),
             quiet_until: Cell::new(None),
+        }
+    }
+
+    /// Slack asked through the tool gateway at `at`, with the token the
+    /// file `token` holds when each ask is made, so a token lent anew is
+    /// taken without a restart ([`gateway`]).
+    pub fn through_gateway(at: impl Into<String>, token: impl Into<PathBuf>) -> Slack {
+        Slack {
+            through: Some(token.into()),
+            ..Slack::new(at)
         }
     }
 
@@ -705,6 +726,9 @@ impl Slack {
         }
         if method == "search.messages" {
             self.searches.set(self.searches.get() + 1);
+        }
+        if let Some(token) = &self.through {
+            return self.ask_gateway(token, method, query);
         }
         let mut asked = self
             .agent
