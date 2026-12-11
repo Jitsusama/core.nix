@@ -382,6 +382,12 @@ areas sharing one would hide one from a reader:
   says it has room; a node made alike carries there where its set
   names that machine. One node carries to a machine at no look
   before its file names it, and at the first that does.
+  A machine where a carry of this node's failed at its start or
+  its answer within the half hour is carried to by no look, the
+  first of a node started again among them, by the record of carries
+  as each look reads it: a start refused outright, and one a room
+  answered began none, among them; and a carry failing between two
+  looks of one node holds its machine from the next.
 - `room_given.rs`: a room's own carry held to what its own disk says
   the room beside would refuse the seat's start for. Its carry
   refuses, and its look passes over every room for, a quest the room
