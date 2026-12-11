@@ -588,6 +588,13 @@ impl Reviver {
         self
     }
 
+    /// The same, told the groups named `never`, which are never to
+    /// be asked for their idle cache. Nothing reads them yet: the
+    /// cases that say what is asked of each group stand on this.
+    pub fn never(self, _never: &[String]) -> Reviver {
+        self
+    }
+
     /// One look: reads the text at `zoneinfo`, takes a [`Reviver::step`]
     /// at `now` where it can be read, and writes each line there is to
     /// say to `journal`.
@@ -697,14 +704,14 @@ impl Reviver {
 
 /// The reviver the sorter runs for the cgroup at `jobs`: one that asks
 /// the group over it for idle cache, on the running kernel's pages.
-fn watching(jobs: &Path) -> Reviver {
-    Reviver::new(jobs, page()).wide()
+fn watching(jobs: &Path, never: &[String]) -> Reviver {
+    Reviver::new(jobs, page()).wide().never(never)
 }
 
 /// Revives kswapd for as long as the program runs, on a thread of its own,
 /// since an ask can take a second.
 pub fn watch(jobs: &Path) {
-    let mut reviver = watching(jobs);
+    let mut reviver = watching(jobs, &[]);
     thread::spawn(move || {
         loop {
             reviver.turn(

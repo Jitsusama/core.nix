@@ -7,8 +7,10 @@ use std::path::PathBuf;
 
 mod alone;
 mod cache;
+mod floors;
 mod held;
 mod reads;
+mod stops;
 mod wide;
 
 /// A fresh folder of the test's own, standing in for the jobs slice.

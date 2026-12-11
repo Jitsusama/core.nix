@@ -1,92 +1,143 @@
-//! The reviver asking the group that holds the jobs slice, the user's
-//! service, for idle cache, and the jobs slice alone for what comes
-//! off programs: which group is told what, what the service's refusals
-//! leave, and each line it says held word for word.
+//! The reviver asking the groups under the user's service for idle
+//! cache, and the jobs slice alone for what comes off programs: which
+//! group is told what, what is left where no group may be asked, and
+//! each line it says held word for word. What a group's figure is
+//! made of is in `floors.rs` beside this, and what takes a group out
+//! of the asking in `stops.rs`.
 
-use super::cache::{ASKED, MIB, REST, denied, holds, short, unknown};
+use super::cache::{ASKED, MIB, REST, holds, short, unknown};
+use super::held::short_by;
 use super::*;
 use crate::tests::{OwnDir, own_dir};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
-/// Which group the kernel was told through, the user's `service` or
-/// its `jobs` slice, and the words, oldest first.
-type Heard = Arc<Mutex<Vec<(&'static str, String)>>>;
+/// Which group the kernel was told through, by its folder's name, and
+/// the words, oldest first.
+pub(super) type Heard = Arc<Mutex<Vec<(String, String)>>>;
 
-/// An ask of the user's service for `bytes` of idle cache alone.
-fn cache(bytes: u64) -> (&'static str, String) {
-    ("service", format!("{bytes} swappiness=0"))
-}
+/// What the kernel answers an ask made of the group at a folder in
+/// these words.
+pub(super) type Answer = Box<dyn FnMut(&Path, &str) -> io::Result<()> + Send>;
 
-/// An ask of the jobs slice for `bytes` of its own idle cache alone.
-fn own_cache(bytes: u64) -> (&'static str, String) {
-    ("jobs", format!("{bytes} swappiness=0"))
+/// An ask of the group named `group` for `bytes` of idle cache alone.
+pub(super) fn cache(group: &str, bytes: u64) -> (String, String) {
+    (group.to_owned(), format!("{bytes} swappiness=0"))
 }
 
 /// An ask of the jobs slice for `bytes` the plain way.
-fn plain(bytes: u64) -> (&'static str, String) {
-    ("jobs", bytes.to_string())
+pub(super) fn plain(bytes: u64) -> (String, String) {
+    ("jobs.slice".to_owned(), bytes.to_string())
 }
 
-/// The folder standing for the jobs slice in `service`, the folder
-/// standing for the user's service.
-fn jobs(service: &OwnDir) -> PathBuf {
-    service.0.join("jobs.slice")
+/// What a `memory.events` says of a group whose soft floor has been
+/// taken from `low` times.
+pub(super) fn events(low: u64) -> String {
+    format!("low {low}\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\n")
 }
 
-/// A reviver on a kernel of 4 KiB pages asking of a jobs slice inside
-/// a folder of the test's own, which stands for the user's service,
-/// and of that folder for idle cache. The kernel answers its asks with
-/// `answers` in turn and meets them once those run out, on a clock
-/// that stands still. With the folder, and what the kernel is told.
-fn wide(name: &str, answers: Vec<io::Result<()>>) -> (OwnDir, Reviver, Heard) {
+/// Writes what the group at `folder` holds, `held`, and its floors as
+/// the kernel says them, the hard `min` and the soft `low`.
+pub(super) fn floors(folder: &Path, held: u64, min: &str, low: &str) {
+    fs::write(folder.join("memory.current"), format!("{held}\n")).unwrap();
+    fs::write(folder.join("memory.min"), format!("{min}\n")).unwrap();
+    fs::write(folder.join("memory.low"), format!("{low}\n")).unwrap();
+}
+
+/// Makes `folder` a group that counts its own memory: one that holds
+/// `held` bytes, `idle` of them idle cache, over a soft floor of `low`,
+/// and whose floor has never been taken from.
+pub(super) fn group(folder: &Path, idle: u64, held: u64, low: u64) {
+    fs::create_dir_all(folder).unwrap();
+    holds(folder, idle);
+    floors(folder, held, "0", &low.to_string());
+    fs::write(folder.join("memory.events"), events(0)).unwrap();
+}
+
+/// Makes `folder` a group with no floor that holds `idle` bytes of
+/// idle cache and nothing else.
+pub(super) fn loose(folder: &Path, idle: u64) {
+    group(folder, idle, idle, 0);
+}
+
+/// A folder of the test's own standing for the user's service, which
+/// holds a tebibyte over no floor, with a folder for the jobs slice
+/// in it that counts no memory of its own.
+fn bare(name: &str) -> OwnDir {
     let own = own_dir(&format!("revive-wide-{name}"));
-    fs::create_dir(jobs(&own)).unwrap();
+    group(&own.0, 0, 1 << 40, 0);
+    fs::create_dir(own.0.join("jobs.slice")).unwrap();
+    own
+}
+
+/// The same, its jobs slice a group that holds no idle cache.
+pub(super) fn service(name: &str) -> OwnDir {
+    let own = bare(name);
+    loose(&own.0.join("jobs.slice"), 0);
+    own
+}
+
+/// A kernel that meets every ask.
+pub(super) fn meets() -> Answer {
+    Box::new(|_, _| Ok(()))
+}
+
+/// A kernel that answers its asks with `answers` in turn, whichever
+/// group each is of, and meets them once those run out.
+fn in_turn(answers: Vec<io::Result<()>>) -> Answer {
+    let mut answers = VecDeque::from(answers);
+    Box::new(move |_, _| answers.pop_front().unwrap_or(Ok(())))
+}
+
+/// A reviver on a kernel of 4 KiB pages asking of the jobs slice in
+/// the folder `service`, and of the groups beside it for idle cache,
+/// but those named `never`. The kernel answers each ask as `answer`
+/// says, on a clock that stands still. With what the kernel is told.
+pub(super) fn asking(service: &Path, never: &[&str], mut answer: Answer) -> (Reviver, Heard) {
     let heard = Heard::default();
     let told = Arc::clone(&heard);
-    let service = own.0.join("memory.reclaim");
-    let slice = jobs(&own).join("memory.reclaim");
-    let mut answers = VecDeque::from(answers);
+    let under = service.to_path_buf();
+    let never: Vec<String> = never.iter().map(|&group| group.to_owned()).collect();
     let mut reviver = Reviver::telling(
-        &jobs(&own),
+        &service.join("jobs.slice"),
         Some(4096),
         Box::new(move |file, words| {
-            let group = if file == service {
-                "service"
-            } else {
-                assert_eq!(
-                    file, slice,
-                    "an ask goes to the user's service or to its jobs slice"
-                );
-                "jobs"
-            };
-            told.lock().unwrap().push((group, words.to_owned()));
-            answers.pop_front().unwrap_or(Ok(()))
+            let group = file.parent().unwrap();
+            assert_eq!(
+                (file.file_name(), group.parent()),
+                (Some("memory.reclaim".as_ref()), Some(under.as_path())),
+                "an ask goes to the memory.reclaim of a group right under the user's service"
+            );
+            let name = group.file_name().unwrap().to_string_lossy().into_owned();
+            told.lock().unwrap().push((name, words.to_owned()));
+            answer(group, words)
         }),
     )
-    .wide();
+    .wide()
+    .never(&never);
     let stood = Instant::now();
     reviver.slice.clock = Box::new(move || stood);
-    (own, reviver, heard)
+    (reviver, heard)
 }
 
-/// The line that says, once, that the user's service is asked no
-/// more, after `why`.
-fn no_more(why: &str) -> String {
-    format!("{why}, so idle cache is asked of the jobs slice alone until the sorter starts again.")
-}
+/// The line that says, once, that no group may be asked.
+const NONE: &str = "No group under the user's service may be asked for idle cache above its \
+                    floors, so it is asked of the jobs slice, by what its own memory.stat counts \
+                    as idle.";
 
 #[test]
-fn idle_cache_is_asked_of_the_users_service_by_what_it_holds_and_the_rest_of_the_jobs_slice() {
-    let (own, mut reviver, heard) = wide("asked", Vec::new());
-    // The jobs slice's own figure is the larger, as it never is in a
-    // kernel, so the ask shows whose figure sized it.
-    holds(&own.0, 400 * MIB);
-    holds(&jobs(&own), 8 * WHOLE);
+fn idle_cache_is_asked_of_a_group_by_what_it_holds_above_its_floors_and_the_rest_of_jobs() {
+    let own = service("asked");
+    let agents = own.0.join("agents.slice");
+    loose(&agents, 400 * MIB);
+    // The jobs slice's own count is the larger, and all under its
+    // floor, so the ask shows whose figure sized it.
+    group(&own.0.join("jobs.slice"), 8 * WHOLE, 8 * WHOLE, 8 * WHOLE);
+    let (mut reviver, heard) = asking(&own.0, &[], meets());
     let began = Instant::now();
     let at = |seconds| began + Duration::from_secs(seconds);
     assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
-    holds(&own.0, 8 * WHOLE);
+    loose(&agents, 8 * WHOLE);
     assert!(
         reviver.step(&laptop(23_044, 1), at(1)),
         "still standing at the next look: asked for the rest"
@@ -103,35 +154,37 @@ fn idle_cache_is_asked_of_the_users_service_by_what_it_holds_and_the_rest_of_the
     assert_eq!(
         *heard.lock().unwrap(),
         [
-            cache(400 * MIB),
+            cache("agents.slice", 400 * MIB),
             plain(ASKED - 400 * MIB),
-            cache(REST),
-            cache(WHOLE),
-            cache(WHOLE),
+            cache("agents.slice", REST),
+            cache("agents.slice", WHOLE),
+            cache("agents.slice", WHOLE),
         ],
-        "the ask for cache alone goes to the user's service, sized by the 400 MiB its own \
-         memory.stat counts as idle and not the jobs slice's 8 GiB; only what that leaves \
-         of the ask goes to the jobs slice, the plain way"
+        "the ask for cache alone goes to the group beside the jobs slice, sized by the \
+         400 MiB it holds above its floors and not the 8 GiB the jobs slice's memory.stat \
+         counts under its own; only what that leaves of the ask goes to the jobs slice, the \
+         plain way"
     );
     assert_eq!(
         reviver.said,
         [
-            "kswapd gave up reclaiming, 285 MiB short of its high marks, so the user's service \
-             gave back 400 MiB of idle cache and the jobs slice 170 MiB more off cache and \
-             programs alike to bring it back.",
-            "kswapd gave up reclaiming and stayed so 1 s after the user's service was asked \
-             for 400 MiB and the jobs slice for 170 MiB, so the user's service gave back \
-             453 MiB of idle cache to bring it back.",
-            "kswapd came back 3 s after giving up, 285 MiB short of its high marks: the user's \
-             service was asked for idle cache and the jobs slice for the rest 2 times, for \
-             1024 MiB in all, 853 MiB of it of idle cache alone, last 2 s before.",
-            "kswapd gave up reclaiming again 1 s after it came back with the user's service \
-             asked for 853 MiB and the jobs slice for 170 MiB in all, 285 MiB short of its \
-             high marks, so the user's service gave back 1024 MiB of idle cache to bring it \
-             back.",
-            "kswapd gave up reclaiming and stayed so 5 s after the user's service was asked \
-             for 1024 MiB, so the user's service gave back 1024 MiB of idle cache to bring \
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, so agents.slice gave \
+             back 400 MiB of idle cache above its floors and the jobs slice 170 MiB more off \
+             cache and programs alike to bring it back.",
+            "kswapd gave up reclaiming and stayed so 1 s after agents.slice was asked for \
+             400 MiB and the jobs slice for 170 MiB, so agents.slice gave back 453 MiB of \
+             idle cache above its floors to bring it back.",
+            "kswapd came back 3 s after giving up, 285 MiB short of its high marks: the groups \
+             under the user's service were asked for idle cache and the jobs slice for the \
+             rest 2 times, for 1024 MiB in all, 853 MiB of it of idle cache alone, last 2 s \
+             before.",
+            "kswapd gave up reclaiming again 1 s after it came back with agents.slice asked \
+             for 853 MiB and the jobs slice for 170 MiB in all, 285 MiB short of its high \
+             marks, so agents.slice gave back 1024 MiB of idle cache above its floors to bring \
              it back.",
+            "kswapd gave up reclaiming and stayed so 5 s after agents.slice was asked for \
+             1024 MiB, so agents.slice gave back 1024 MiB of idle cache above its floors to \
+             bring it back.",
         ],
         "each line says which group gave what"
     );
@@ -139,15 +192,14 @@ fn idle_cache_is_asked_of_the_users_service_by_what_it_holds_and_the_rest_of_the
 
 #[test]
 fn what_comes_off_programs_is_asked_of_the_jobs_slice_alone_held_or_whole() {
-    let (own, mut reviver, heard) = wide("programs", Vec::new());
-    holds(&own.0, 100 * MIB);
+    let own = service("programs");
+    loose(&own.0.join("agents.slice"), 100 * MIB);
+    let (mut reviver, heard) = asking(&own.0, &[], meets());
     let began = Instant::now();
     let at = |seconds| began + Duration::from_secs(seconds);
-    // 90 MiB short at each look.
-    let short = laptop(96_055 - 90 * 256, 1);
     for seconds in [0, 1, 6] {
         assert!(
-            reviver.step(&short, at(seconds)),
+            reviver.step(&short_by(90), at(seconds)),
             "asked {seconds} s in: at once, for the rest, and SPACED after"
         );
     }
@@ -155,20 +207,20 @@ fn what_comes_off_programs_is_asked_of_the_jobs_slice_alone_held_or_whole() {
     let heard = heard.lock().unwrap();
     for (group, words) in heard.iter() {
         assert_eq!(
-            *group == "service",
+            group != "jobs.slice",
             words.ends_with("swappiness=0"),
-            "the user's service is asked for cache alone, never the plain way, which takes \
-             programs too: {group} was told {words:?}"
+            "a group beside the jobs slice is asked for cache alone, never the plain way, \
+             which takes programs too: {group} was told {words:?}"
         );
     }
     assert_eq!(
         *heard,
         [
-            cache(100 * MIB),
+            cache("agents.slice", 100 * MIB),
             plain(80 * MIB),
-            cache(100 * MIB),
+            cache("agents.slice", 100 * MIB),
             plain(80 * MIB),
-            cache(100 * MIB),
+            cache("agents.slice", 100 * MIB),
             plain(WHOLE - 100 * MIB),
         ],
         "the first two asks take off the jobs slice what idle cache left of the 180 MiB \
@@ -177,17 +229,18 @@ fn what_comes_off_programs_is_asked_of_the_jobs_slice_alone_held_or_whole() {
     assert_eq!(
         reviver.said[1..],
         [
-            "kswapd gave up reclaiming and stayed so 1 s after the user's service was asked \
-             for 100 MiB and the jobs slice for 80 MiB, so the user's service gave back \
-             100 MiB of idle cache and the jobs slice 80 MiB more off cache and programs \
+            "kswapd gave up reclaiming and stayed so 1 s after agents.slice was asked for \
+             100 MiB and the jobs slice for 80 MiB, so agents.slice gave back 100 MiB of idle \
+             cache above its floors and the jobs slice 80 MiB more off cache and programs \
              alike to bring it back, 180 MiB being what a shortfall of 90 MiB is sized to.",
-            "kswapd gave up reclaiming and stayed so 5 s after the user's service was asked \
-             for 100 MiB and the jobs slice for 80 MiB, so the user's service gave back \
-             100 MiB of idle cache and the jobs slice 924 MiB more off cache and programs \
+            "kswapd gave up reclaiming and stayed so 5 s after agents.slice was asked for \
+             100 MiB and the jobs slice for 80 MiB, so agents.slice gave back 100 MiB of idle \
+             cache above its floors and the jobs slice 924 MiB more off cache and programs \
              alike to bring it back.",
-            "kswapd came back 7 s after giving up, 90 MiB short of its high marks: the user's \
-             service was asked for idle cache and the jobs slice for the rest 3 times, for \
-             1384 MiB in all, 300 MiB of it of idle cache alone, last 1 s before.",
+            "kswapd came back 7 s after giving up, 90 MiB short of its high marks: the groups \
+             under the user's service were asked for idle cache and the jobs slice for the \
+             rest 3 times, for 1384 MiB in all, 300 MiB of it of idle cache alone, last 1 s \
+             before.",
         ],
         "the second ask says what held it, the third is held by nothing, and the ending \
          sums what was asked: 180, 180 and 1024 MiB"
@@ -195,53 +248,57 @@ fn what_comes_off_programs_is_asked_of_the_jobs_slice_alone_held_or_whole() {
 }
 
 #[test]
-fn where_the_services_cache_covers_the_shortfall_nothing_is_asked_of_the_jobs_slice() {
-    let (own, mut reviver, heard) = wide("covers", Vec::new());
-    holds(&own.0, 8 * WHOLE);
+fn where_the_groups_cache_covers_the_shortfall_nothing_is_asked_of_the_jobs_slice() {
+    let own = service("covers");
+    let agents = own.0.join("agents.slice");
+    loose(&agents, 8 * WHOLE);
+    let (mut reviver, heard) = asking(&own.0, &[], meets());
     let began = Instant::now();
     let at = |seconds| began + Duration::from_secs(seconds);
-    let short = laptop(96_055 - 90 * 256, 1);
-    assert!(reviver.step(&short, at(0)), "asked at once");
+    assert!(reviver.step(&short_by(90), at(0)), "asked at once");
     assert!(!reviver.step(&laptop(461_199, 0), at(1)), "cleared: no ask");
-    holds(&own.0, 602 * MIB);
+    loose(&agents, 602 * MIB);
     assert!(
-        reviver.step(&short, at(5)),
+        reviver.step(&short_by(90), at(5)),
         "a give-up 4 s after the last came back is asked of at once"
     );
     assert!(!reviver.step(&laptop(461_199, 0), at(6)), "cleared: no ask");
     assert_eq!(
         *heard.lock().unwrap(),
-        [cache(180 * MIB), cache(602 * MIB)],
+        [
+            cache("agents.slice", 180 * MIB),
+            cache("agents.slice", 602 * MIB)
+        ],
         "the 421 MiB that 602 MiB of idle cache leaves of a gibibyte is asked of no one"
     );
     assert_eq!(
         reviver.said[1..],
         [
-            "kswapd came back 1 s after giving up, 90 MiB short of its high marks: the user's \
-             service was asked for idle cache once, for 180 MiB in all, 180 MiB of it of \
-             idle cache alone, last 1 s before.",
-            "kswapd gave up reclaiming again 4 s after it came back with the user's service \
-             asked for 180 MiB in all, 90 MiB short of its high marks, so the user's service \
-             gave back 602 MiB of idle cache to bring it back, and the jobs slice was asked \
-             for nothing off cache and programs alike, 180 MiB being what a shortfall of \
-             90 MiB is sized to.",
-            "kswapd came back 1 s after giving up, 90 MiB short of its high marks: the user's \
-             service was asked for idle cache once, for 602 MiB in all, 602 MiB of it of \
-             idle cache alone, last 1 s before.",
+            "kswapd came back 1 s after giving up, 90 MiB short of its high marks: the groups \
+             under the user's service were asked for idle cache once, for 180 MiB in all, \
+             180 MiB of it of idle cache alone, last 1 s before.",
+            "kswapd gave up reclaiming again 4 s after it came back with agents.slice asked \
+             for 180 MiB in all, 90 MiB short of its high marks, so agents.slice gave back \
+             602 MiB of idle cache above its floors to bring it back, and the jobs slice was \
+             asked for nothing off cache and programs alike, 180 MiB being what a shortfall \
+             of 90 MiB is sized to.",
+            "kswapd came back 1 s after giving up, 90 MiB short of its high marks: the groups \
+             under the user's service were asked for idle cache once, for 602 MiB in all, \
+             602 MiB of it of idle cache alone, last 1 s before.",
         ],
-        "a give-up the jobs slice was asked nothing in names the user's service alone"
+        "a give-up the jobs slice was asked nothing in names the groups alone"
     );
 }
 
 #[test]
-fn a_short_answer_from_the_users_service_leaves_its_cache_alone_as_the_jobs_slices_was() {
+fn a_short_answer_from_a_group_leaves_its_cache_alone_as_the_jobs_slices_own_was() {
     let mut answers: Vec<io::Result<()>> = (0..8).map(|_| Ok(())).collect();
     // The first ask for cache, and the one a minute on.
     answers[0] = short();
     answers[6] = short();
-    let (own, mut reviver, heard) = wide("short", answers);
-    holds(&own.0, 8 * WHOLE);
-    holds(&jobs(&own), 8 * WHOLE);
+    let own = service("short");
+    loose(&own.0.join("agents.slice"), 8 * WHOLE);
+    let (mut reviver, heard) = asking(&own.0, &[], in_turn(answers));
     let began = Instant::now();
     let at = |seconds| began + Duration::from_secs(seconds);
     for seconds in [0, 1, 6, 16, 36, 76, 156, 316] {
@@ -253,38 +310,37 @@ fn a_short_answer_from_the_users_service_leaves_its_cache_alone_as_the_jobs_slic
     assert_eq!(
         *heard.lock().unwrap(),
         [
-            cache(ASKED),
+            cache("agents.slice", ASKED),
             plain(ASKED),
             plain(REST),
             plain(WHOLE),
             plain(WHOLE),
             plain(WHOLE),
-            cache(WHOLE),
+            cache("agents.slice", WHOLE),
             plain(WHOLE),
             plain(WHOLE),
-            cache(WHOLE),
+            cache("agents.slice", WHOLE),
         ],
-        "after the service's short answer every ask goes to the jobs slice the plain way, \
-         never for the slice's own idle cache, for a minute; after a second in the row, for \
-         two"
+        "after the group's short answer every ask goes to the jobs slice the plain way for \
+         a minute; after a second in the row, for two"
     );
     assert_eq!(
         reviver.said[..2],
         [
-            "kswapd gave up reclaiming, 285 MiB short of its high marks, and the user's \
-             service gave back less than 570 MiB of idle cache in 0.0 s, so the jobs slice \
-             gave back 570 MiB off cache and programs alike to bring it back.",
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, and agents.slice gave \
+             back less than 570 MiB of idle cache in 0.0 s, so the jobs slice gave back \
+             570 MiB off cache and programs alike to bring it back.",
             "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
-             570 MiB, and the idle cache of the user's service gave less 1 s ago and is left \
-             alone for 60 s from then, so the jobs slice gave back 453 MiB off cache and \
+             570 MiB, and agents.slice's idle cache gave less 1 s ago and is left alone for \
+             60 s from then, and under a mebibyte of each other group's cache reads as surely \
+             idle above its floors, so the jobs slice gave back 453 MiB off cache and \
              programs alike to bring it back.",
         ],
-        "the lines name the group whose cache gave less"
+        "the lines name the group whose cache gave less, and say why no other was asked"
     );
     assert!(
         reviver.said[6].contains(
-            "the idle cache of the user's service gave less 80 s ago and is left alone for \
-             120 s from then"
+            "agents.slice's idle cache gave less 80 s ago and is left alone for 120 s from then"
         ),
         "the second short answer in the row doubles the time alone, not {:?}",
         reviver.said[6]
@@ -297,44 +353,22 @@ fn a_short_answer_from_the_users_service_leaves_its_cache_alone_as_the_jobs_slic
         reviver.said.last().map(String::as_str),
         Some(
             "kswapd came back 317 s after giving up, 285 MiB short of its high marks: the \
-             user's service was asked for idle cache and the jobs slice for the rest 8 times, \
-             for 7168 MiB in all, 1024 MiB of it of idle cache alone, besides 1594 MiB asked \
-             of idle cache that gave less, last 1 s before."
+             groups under the user's service were asked for idle cache and the jobs slice for \
+             the rest 8 times, for 7168 MiB in all, 1024 MiB of it of idle cache alone, \
+             besides 1594 MiB asked of idle cache that gave less, last 1 s before."
         ),
         "both short asks are counted besides what was asked in all"
     );
 }
 
 #[test]
-fn a_users_service_with_little_surely_idle_leaves_the_jobs_slices_own_cache_unasked() {
-    let (own, mut reviver, heard) = wide("little", Vec::new());
-    holds(&own.0, MIB - 4096);
-    holds(&jobs(&own), 8 * WHOLE);
-    assert!(
-        reviver.step(&laptop(23_044, 1), Instant::now()),
-        "asked at once"
-    );
-    assert_eq!(
-        *heard.lock().unwrap(),
-        [plain(ASKED)],
-        "no ask for cache alone, of either group, where under a mebibyte of the service's \
-         reads as idle: little idle is no refusal"
-    );
-    assert_eq!(
-        reviver.said,
-        [
-            "kswapd gave up reclaiming, 285 MiB short of its high marks, and under a mebibyte \
-             of the cache the user's service holds reads as surely idle, so the jobs slice \
-             gave back 570 MiB off cache and programs alike to bring it back."
-        ],
-        "the line says whose cache reads as little, and who gave"
-    );
-}
-
-#[test]
-fn a_users_service_with_no_memory_stat_is_said_once_and_the_jobs_slice_asked_as_before() {
-    let (own, mut reviver, heard) = wide("no-stat", Vec::new());
-    holds(&jobs(&own), 400 * MIB);
+fn with_no_group_to_ask_the_jobs_slices_own_cache_is_asked_as_before_and_that_said_once() {
+    let own = bare("none");
+    let jobs = own.0.join("jobs.slice");
+    holds(&jobs, 400 * MIB);
+    // The one group there is holds the most, and is never asked.
+    loose(&own.0.join("app.slice"), 8 * WHOLE);
+    let (mut reviver, heard) = asking(&own.0, &["app.slice"], meets());
     let began = Instant::now();
     let at = |seconds| began + Duration::from_secs(seconds);
     assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
@@ -343,42 +377,10 @@ fn a_users_service_with_no_memory_stat_is_said_once_and_the_jobs_slice_asked_as_
         "still standing at the next look: asked for the rest"
     );
     assert!(!reviver.step(&laptop(461_199, 0), at(2)), "cleared: no ask");
-    let refusals = |said: &[String]| {
-        said.iter()
-            .filter(|line| line.starts_with("The user's service"))
-            .count()
-    };
     assert_eq!(
-        refusals(&reviver.said),
-        1,
-        "the refusal is said once, not again at the second ask, which finds no memory.stat \
-         either: {:?}",
-        reviver.said
-    );
-    // A memory.stat that comes later changes nothing: the service is
-    // asked no more while this sorter runs.
-    holds(&own.0, 8 * WHOLE);
-    assert!(
-        reviver.step(&laptop(23_044, 1), at(200)),
-        "a second give-up, long after, is asked of at once"
-    );
-    assert_eq!(
-        *heard.lock().unwrap(),
+        reviver.said[1..],
         [
-            own_cache(400 * MIB),
-            plain(ASKED - 400 * MIB),
-            own_cache(400 * MIB),
-            plain(REST - 400 * MIB),
-            own_cache(400 * MIB),
-            plain(ASKED - 400 * MIB),
-        ],
-        "every ask goes to the jobs slice, for its own idle cache first, as it did before \
-         the user's service was asked"
-    );
-    assert_eq!(
-        reviver.said,
-        [
-            no_more("The user's service has no memory.stat").as_str(),
+            NONE,
             "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
              gave back 400 MiB of idle cache and 170 MiB more off cache and programs alike \
              to bring it back.",
@@ -388,106 +390,120 @@ fn a_users_service_with_no_memory_stat_is_said_once_and_the_jobs_slice_asked_as_
             "kswapd came back 2 s after giving up, 285 MiB short of its high marks: the jobs \
              slice was asked 2 times, for 1024 MiB in all, 800 MiB of it of idle cache alone, \
              last 1 s before.",
-            "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
-             gave back 400 MiB of idle cache and 170 MiB more off cache and programs alike \
-             to bring it back.",
         ],
-        "the refusal is in a line of its own before the ask it met, and each line after \
-         reads as it did before"
+        "that no group may be asked is said once, before the ask that found it so and not \
+         again at the second, and each line after reads as it did before any group was asked"
+    );
+    // A group that may be asked, come later, is.
+    loose(&own.0.join("agents.slice"), 8 * WHOLE);
+    assert!(
+        reviver.step(&laptop(23_044, 1), at(200)),
+        "a second give-up, long after, is asked of at once"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            cache("jobs.slice", 400 * MIB),
+            plain(ASKED - 400 * MIB),
+            cache("jobs.slice", 400 * MIB),
+            plain(REST - 400 * MIB),
+            cache("agents.slice", ASKED),
+        ],
+        "while no group may be asked every ask goes to the jobs slice, for its own idle \
+         cache first, as it did before any group was asked; the groups are looked at again \
+         at each ask"
     );
 }
 
 #[test]
-fn a_users_service_that_refuses_the_write_or_the_words_is_said_once_and_asked_no_more() {
-    // No leave to write, words the kernel doesn't know, and no
-    // memory.reclaim to write to.
-    let gone = Err(io::Error::from_raw_os_error(2));
-    for (name, refusal, kernel) in [
-        ("denied", denied(), 13),
-        ("unknown", unknown(), 22),
-        ("gone", gone, 2),
-    ] {
-        let (own, mut reviver, heard) = wide(name, vec![refusal]);
-        holds(&own.0, 8 * WHOLE);
-        holds(&jobs(&own), 400 * MIB);
-        let began = Instant::now();
-        assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
-        assert!(
-            reviver.step(&laptop(23_044, 1), began + Duration::from_secs(1)),
-            "still standing at the next look: asked for the rest"
-        );
-        assert_eq!(
-            *heard.lock().unwrap(),
-            [
-                cache(ASKED),
-                own_cache(400 * MIB),
-                plain(ASKED - 400 * MIB),
-                own_cache(400 * MIB),
-                plain(REST - 400 * MIB),
-            ],
-            "the service is asked once, and the jobs slice's own cache at that ask and after"
-        );
-        let error = io::Error::from_raw_os_error(kernel);
-        assert_eq!(
-            reviver.said,
-            [
-                no_more(&format!(
-                    "The user's service took no ask for 570 MiB of idle cache ({error})"
-                ))
-                .as_str(),
-                "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
-                 gave back 400 MiB of idle cache and 170 MiB more off cache and programs alike \
-                 to bring it back.",
-                "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
-                 570 MiB, so the jobs slice gave back 400 MiB of idle cache and 53 MiB more off \
-                 cache and programs alike to bring it back.",
-            ],
-            "the kernel's own word is in the one line, and the ask it met lost nothing"
-        );
-    }
-}
-
-#[test]
-fn a_kernel_that_takes_no_ask_for_cache_alone_says_so_of_the_service_then_of_itself() {
-    let (own, mut reviver, heard) = wide("no-such-ask", vec![unknown(), unknown()]);
-    holds(&own.0, 8 * WHOLE);
-    holds(&jobs(&own), 400 * MIB);
+fn the_jobs_slices_own_ask_is_sized_by_its_own_count_whatever_its_floors() {
+    let own = service("own");
+    let jobs = own.0.join("jobs.slice");
+    // All it holds is under its floor, and it doesn't count how
+    // often that is taken from, so it is no group to ask.
+    group(&jobs, 400 * MIB, 400 * MIB, 400 * MIB);
+    fs::remove_file(jobs.join("memory.events")).unwrap();
+    let (mut reviver, heard) = asking(&own.0, &[], meets());
     assert!(
         reviver.step(&laptop(23_044, 1), Instant::now()),
         "asked at once"
     );
     assert_eq!(
         *heard.lock().unwrap(),
-        [cache(ASKED), own_cache(400 * MIB), plain(ASKED)],
+        [cache("jobs.slice", 400 * MIB), plain(ASKED - 400 * MIB)],
+        "where no group may be asked the jobs slice is asked for what its own memory.stat \
+         counts as idle, as it was before any floor was read"
+    );
+    let gone = io::Error::from_raw_os_error(2);
+    assert_eq!(
+        reviver.said,
+        [
+            format!(
+                "jobs.slice doesn't say how often a floor in it is taken from (its \
+                 memory.events can't be read: {gone}), so none of its idle cache is asked \
+                 for while that is so."
+            )
+            .as_str(),
+            NONE,
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
+             gave back 400 MiB of idle cache and 170 MiB more off cache and programs alike \
+             to bring it back.",
+        ],
+        "why the one group isn't asked is said, then that none may be, then the ask as it \
+         was"
+    );
+}
+
+#[test]
+fn a_kernel_that_takes_no_ask_for_cache_alone_says_so_of_the_group_then_of_itself() {
+    let own = bare("no-such-ask");
+    holds(&own.0.join("jobs.slice"), 400 * MIB);
+    loose(&own.0.join("agents.slice"), 8 * WHOLE);
+    let (mut reviver, heard) = asking(&own.0, &[], in_turn(vec![unknown(), unknown()]));
+    assert!(
+        reviver.step(&laptop(23_044, 1), Instant::now()),
+        "asked at once"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            cache("agents.slice", ASKED),
+            cache("jobs.slice", 400 * MIB),
+            plain(ASKED)
+        ],
         "the same words are refused of the jobs slice, and the ask made the plain way"
     );
     let error = io::Error::from_raw_os_error(22);
     assert_eq!(
         reviver.said,
         [
-            no_more(&format!(
-                "The user's service took no ask for 570 MiB of idle cache ({error})"
-            ))
+            format!(
+                "agents.slice took no ask for 570 MiB of idle cache ({error}), so it is asked \
+                 for none until the sorter starts again."
+            )
             .as_str(),
+            NONE,
             "kswapd gave up reclaiming, 285 MiB short of its high marks, and the kernel takes \
              no ask for cache alone, so the jobs slice gave back 570 MiB off cache and \
              programs alike to bring it back.",
         ],
-        "the service's refusal is said in its line, and the kernel's in the ask's"
+        "the group's refusal is said in its line, and the kernel's in the ask's"
     );
 }
 
 #[test]
-fn a_service_that_refuses_after_giving_is_told_apart_in_the_give_ups_ending() {
-    let (own, mut reviver, heard) = wide("mid", Vec::new());
-    holds(&own.0, 400 * MIB);
-    holds(&jobs(&own), 300 * MIB);
+fn a_group_that_cannot_be_asked_after_giving_is_told_apart_in_the_give_ups_ending() {
+    let own = bare("mid");
+    let agents = own.0.join("agents.slice");
+    loose(&agents, 400 * MIB);
+    holds(&own.0.join("jobs.slice"), 300 * MIB);
+    let (mut reviver, heard) = asking(&own.0, &[], meets());
     let began = Instant::now();
     let at = |seconds| began + Duration::from_secs(seconds);
     assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
-    let stat = fs::read_to_string(own.0.join("memory.stat")).unwrap();
+    let stat = fs::read_to_string(agents.join("memory.stat")).unwrap();
     fs::write(
-        own.0.join("memory.stat"),
+        agents.join("memory.stat"),
         stat.replace("file_dirty", "other"),
     )
     .unwrap();
@@ -499,41 +515,42 @@ fn a_service_that_refuses_after_giving_is_told_apart_in_the_give_ups_ending() {
     assert_eq!(
         *heard.lock().unwrap(),
         [
-            cache(400 * MIB),
+            cache("agents.slice", 400 * MIB),
             plain(ASKED - 400 * MIB),
-            own_cache(300 * MIB),
+            cache("jobs.slice", 300 * MIB),
             plain(REST - 300 * MIB),
         ],
-        "the service's idle cache at the first ask, and the jobs slice's own at the second, \
-         which finds the service's figures unreadable"
+        "the group's idle cache at the first ask, and the jobs slice's own at the second, \
+         which finds the group's figures unreadable"
     );
     assert_eq!(
         reviver.said[1..],
         [
-            no_more(
-                "The idle cache the user's service holds can't be read (its memory.stat names \
-                 no file_dirty)"
-            )
-            .as_str(),
-            "kswapd gave up reclaiming and stayed so 1 s after the user's service was asked \
-             for 400 MiB and the jobs slice for 170 MiB, so the jobs slice gave back 300 MiB \
-             of idle cache and 153 MiB more off cache and programs alike to bring it back.",
-            "kswapd came back 2 s after giving up, 285 MiB short of its high marks: the user's \
-             service was asked for idle cache and the jobs slice for the rest 2 times, for \
-             1024 MiB in all, 700 MiB of it of idle cache alone, 300 MiB of that the jobs \
-             slice's own, last 1 s before.",
+            "The idle cache agents.slice holds above its floors can't be read (its \
+             memory.stat names no file_dirty), so none of it is asked for while that is so.",
+            NONE,
+            "kswapd gave up reclaiming and stayed so 1 s after agents.slice was asked for \
+             400 MiB and the jobs slice for 170 MiB, so the jobs slice gave back 300 MiB of \
+             idle cache and 153 MiB more off cache and programs alike to bring it back.",
+            "kswapd came back 2 s after giving up, 285 MiB short of its high marks: the groups \
+             under the user's service were asked for idle cache and the jobs slice for the \
+             rest 2 times, for 1024 MiB in all, 700 MiB of it of idle cache alone, 300 MiB of \
+             that the jobs slice's own, last 1 s before.",
         ],
-        "the ending says how much of the idle cache the jobs slice gave, so the rest reads \
-         as the user's service's"
+        "the ending says how much of the idle cache the jobs slice gave of its own, so the \
+         rest reads as the groups'"
     );
 }
 
 #[test]
 fn the_reviver_the_sorter_runs_writes_each_groups_own_file() {
-    let own = own_dir("revive-wide-watching");
-    fs::create_dir(jobs(&own)).unwrap();
-    holds(&own.0, 400 * MIB);
-    let mut reviver = watching(&jobs(&own));
+    let own = service("watching");
+    let jobs = own.0.join("jobs.slice");
+    let agents = own.0.join("agents.slice");
+    let app = own.0.join("app.slice");
+    loose(&agents, 400 * MIB);
+    loose(&app, 8 * WHOLE);
+    let mut reviver = watching(&jobs, &["app.slice".to_owned()]);
     // 156,534 pages short is past a gibibyte's sizing whatever the
     // builder's pages are, so the ask is the gibibyte on any.
     assert!(
@@ -545,14 +562,67 @@ fn the_reviver_the_sorter_runs_writes_each_groups_own_file() {
             .unwrap_or_else(|error| format!("no memory.reclaim written in {folder:?}: {error}"))
     };
     assert_eq!(
-        written(&own.0),
+        written(&agents),
         format!("{} swappiness=0", 400 * MIB),
-        "the group over the jobs slice is asked for the idle cache its memory.stat counts"
+        "the group beside the jobs slice is asked for the idle cache it holds above its \
+         floors"
     );
     assert_eq!(
-        written(&jobs(&own)),
+        written(&jobs),
         (WHOLE - 400 * MIB).to_string(),
         "and the jobs slice the plain way for what that left of the gibibyte"
+    );
+    assert!(
+        !app.join("memory.reclaim").exists(),
+        "the group the sorter is told never to ask was asked: {:?}",
+        written(&app)
+    );
+}
+
+#[test]
+fn groups_that_cannot_be_listed_are_said_once_and_the_jobs_slice_asked_as_before() {
+    let heard = Heard::default();
+    let told = Arc::clone(&heard);
+    let mut reviver = Reviver::telling(
+        Path::new("no-such-service/jobs.slice"),
+        Some(4096),
+        Box::new(move |file, words| {
+            assert_eq!(
+                file,
+                Path::new("no-such-service/jobs.slice/memory.reclaim"),
+                "the one group there is to ask is the jobs slice"
+            );
+            told.lock().unwrap().push(plain(words.parse().unwrap()));
+            Ok(())
+        }),
+    )
+    .wide();
+    let began = Instant::now();
+    assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
+    assert!(
+        reviver.step(&laptop(23_044, 1), began + Duration::from_secs(1)),
+        "still standing at the next look: asked for the rest"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [plain(ASKED), plain(REST)],
+        "each ask is of the jobs slice, the plain way, where it has no memory.stat"
+    );
+    let gone = io::Error::from_raw_os_error(2);
+    assert_eq!(
+        reviver.said,
+        [
+            format!(
+                "The groups under the user's service can't be listed ({gone}), so idle cache \
+                 is asked of the jobs slice alone until the sorter starts again."
+            )
+            .as_str(),
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
+             gave back 570 MiB to bring it back.",
+            "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
+             570 MiB, so the jobs slice gave back 453 MiB to bring it back.",
+        ],
+        "that the groups can't be listed is said once, not again at the second ask"
     );
 }
 
@@ -569,7 +639,7 @@ fn a_jobs_slice_with_no_group_over_it_is_asked_as_before() {
                 Path::new("jobs.slice/memory.reclaim"),
                 "the one group there is to ask is the jobs slice"
             );
-            told.lock().unwrap().push(("jobs", words.to_owned()));
+            told.lock().unwrap().push(plain(words.parse().unwrap()));
             Ok(())
         }),
     )

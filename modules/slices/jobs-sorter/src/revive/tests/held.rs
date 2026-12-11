@@ -13,7 +13,7 @@ const SIZED: u64 = 180 * MIB;
 
 /// The laptop's zones with a node given up, its Normal zone so many
 /// `mebibytes` short of its high watermark.
-fn short_by(mebibytes: u64) -> String {
+pub(super) fn short_by(mebibytes: u64) -> String {
     laptop(96_055 - mebibytes * 256, 1)
 }
 
@@ -50,8 +50,9 @@ fn came_back(name: &str, answers: Vec<io::Result<()>>) -> (OwnDir, Reviver, Told
 fn after(reviver: &Reviver, seconds: u64) -> Instant {
     let (came_back, _) = reviver
         .came_back
+        .as_ref()
         .expect("a give-up of the reviver's came back");
-    came_back + Duration::from_secs(seconds)
+    *came_back + Duration::from_secs(seconds)
 }
 
 /// Has `reviver` see a give-up 90 MiB short, 4 s after its last came

@@ -1,0 +1,379 @@
+//! What takes a group under the user's service out of the asking for
+//! idle cache, and what holds the asking as a whole: the floors of
+//! the user's service and the groups over it, a floor inside a group
+//! taken from across an ask of it, a short answer, a refused write
+//! and files that can't be read, with each line the reviver says
+//! held word for word.
+
+use super::cache::{ASKED, MIB, REST, denied, short, unknown};
+use super::wide::{Answer, asking, cache, events, floors, group, loose, meets, plain, service};
+use super::*;
+use crate::tests::own_dir;
+
+/// What the group at `folder` says it holds, in bytes.
+fn held(folder: &Path) -> u64 {
+    let held = fs::read_to_string(folder.join("memory.current")).unwrap();
+    held.trim().parse().unwrap()
+}
+
+/// A kernel that meets every ask and takes what a group gives of idle
+/// cache off what each of the groups `over` it holds, as the kernel's
+/// own counts do.
+fn gives(over: Vec<PathBuf>) -> Answer {
+    Box::new(move |_, words| {
+        if let Some(bytes) = words.strip_suffix(" swappiness=0") {
+            let bytes: u64 = bytes.parse().unwrap();
+            for group in &over {
+                let left = held(group) - bytes;
+                fs::write(group.join("memory.current"), format!("{left}\n")).unwrap();
+            }
+        }
+        Ok(())
+    })
+}
+
+/// A kernel that answers each ask of `agents.slice` with what
+/// `answer` makes, and meets every other.
+fn of_agents(mut answer: impl FnMut(&Path) -> io::Result<()> + Send + 'static) -> Answer {
+    Box::new(move |group, _| {
+        if group.ends_with("agents.slice") {
+            answer(group)
+        } else {
+            Ok(())
+        }
+    })
+}
+
+#[test]
+fn what_the_users_service_holds_above_its_own_floors_holds_the_sum_of_the_asks() {
+    let own = service("service");
+    // The user's service holds 250 MiB above its own soft floor.
+    floors(&own.0, WHOLE, "0", &(WHOLE - 250 * MIB).to_string());
+    loose(&own.0.join("agents.slice"), 200 * MIB);
+    loose(&own.0.join("background.slice"), 150 * MIB);
+    let (mut reviver, heard) = asking(&own.0, &[], gives(vec![own.0.clone()]));
+    assert!(
+        reviver.step(&laptop(23_044, 1), Instant::now()),
+        "asked at once"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            cache("agents.slice", 200 * MIB),
+            cache("background.slice", 50 * MIB),
+            plain(ASKED - 250 * MIB),
+        ],
+        "the second group is asked for the 50 MiB the first left the user's service above \
+         its own floor, not the 150 MiB it has: an ask made inside the service doesn't see \
+         the service's floor, so the asks are held to it between them"
+    );
+    assert_eq!(
+        reviver.said,
+        [
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, and the asking was \
+             held to what the user's service holds above its own floors, so agents.slice \
+             gave back 200 MiB and background.slice 50 MiB of idle cache above their floors \
+             and the jobs slice 320 MiB more off cache and programs alike to bring it back."
+        ],
+        "the line says what held the asking"
+    );
+}
+
+#[test]
+fn a_group_over_the_users_service_that_holds_less_above_its_floors_holds_the_asks_to_that() {
+    let own = own_dir("revive-stops-over");
+    // The user's service holds a tebibyte above no floor, and the
+    // group over it 100 MiB above a hard one.
+    let over = own.0.join("user-7.slice");
+    let service = over.join("user@7.service");
+    group(&service, 0, 1 << 40, 0);
+    floors(&over, WHOLE, &(WHOLE - 100 * MIB).to_string(), "0");
+    loose(&service.join("jobs.slice"), 0);
+    loose(&service.join("agents.slice"), 200 * MIB);
+    loose(&service.join("background.slice"), 150 * MIB);
+    let (mut reviver, heard) = asking(&service, &[], gives(vec![service.clone(), over]));
+    assert!(
+        reviver.step(&laptop(23_044, 1), Instant::now()),
+        "asked at once"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [cache("agents.slice", 100 * MIB), plain(ASKED - 100 * MIB)],
+        "the first group is asked for the 100 MiB the group over the user's service holds \
+         above its floor, and the second for none, that being spent"
+    );
+    assert_eq!(
+        reviver.said,
+        [
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, and the asking was \
+             held to what user-7.slice, over the user's service, holds above its own floors, \
+             so agents.slice gave back 100 MiB of idle cache above its floors and the jobs \
+             slice 470 MiB more off cache and programs alike to bring it back."
+        ],
+        "the line names the group whose floors held the asking"
+    );
+}
+
+#[test]
+fn a_group_out_of_the_asking_takes_nothing_off_what_the_next_may_be_asked() {
+    let own = service("spared");
+    // The user's service holds 300 MiB above its own floor.
+    floors(&own.0, WHOLE, "0", &(WHOLE - 300 * MIB).to_string());
+    loose(&own.0.join("agents.slice"), 400 * MIB);
+    loose(&own.0.join("background.slice"), 250 * MIB);
+    let (mut reviver, heard) = asking(&own.0, &[], of_agents(|_| short()));
+    assert!(
+        reviver.step(&laptop(23_044, 1), Instant::now()),
+        "asked at once"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            cache("agents.slice", 300 * MIB),
+            cache("background.slice", 250 * MIB),
+            plain(ASKED - 250 * MIB),
+        ],
+        "the group with the most is asked for all the user's service holds above its floor \
+         and gives less; the next is asked for all it has, by what the service holds as \
+         that ask is made, not by what the first left of a share"
+    );
+    assert_eq!(
+        reviver.said,
+        [
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, and agents.slice gave \
+             back less than 300 MiB of idle cache in 0.0 s, and the asking was held to what \
+             the user's service holds above its own floors, so background.slice gave back \
+             250 MiB of idle cache above its floors and the jobs slice 320 MiB more off cache \
+             and programs alike to bring it back."
+        ],
+        "the line says which group gave less, and what held the asking"
+    );
+}
+
+#[test]
+fn a_floor_taken_from_across_a_groups_ask_takes_that_group_alone_out_and_names_it() {
+    let own = service("floor");
+    loose(&own.0.join("agents.slice"), 300 * MIB);
+    loose(&own.0.join("background.slice"), 200 * MIB);
+    // The kernel meets the ask of agents.slice from under a floor
+    // inside it, and counts that.
+    let taken = of_agents(|group| fs::write(group.join("memory.events"), events(1)));
+    let (mut reviver, heard) = asking(&own.0, &[], taken);
+    let began = Instant::now();
+    let at = |seconds| began + Duration::from_secs(seconds);
+    assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
+    assert!(
+        reviver.step(&laptop(23_044, 1), at(1)),
+        "still standing at the next look: asked for the rest"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            cache("agents.slice", 300 * MIB),
+            cache("background.slice", 200 * MIB),
+            plain(ASKED - 500 * MIB),
+            cache("background.slice", 200 * MIB),
+            plain(REST - 200 * MIB),
+        ],
+        "the group whose count of floors taken from rose across its ask is asked no more, \
+         and the group whose count stood is asked at that ask and the next"
+    );
+    assert_eq!(
+        reviver.said,
+        [
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, and a floor in \
+             agents.slice was taken from as it gave, which leaves its idle cache alone for \
+             60 s, so agents.slice gave back 300 MiB and background.slice 200 MiB of idle \
+             cache above their floors and the jobs slice 70 MiB more off cache and programs \
+             alike to bring it back.",
+            "kswapd gave up reclaiming and stayed so 1 s after agents.slice was asked for \
+             300 MiB, background.slice for 200 MiB and the jobs slice for 70 MiB, and a floor \
+             in agents.slice was taken from 1 s ago and its idle cache is left alone for 60 s \
+             from then, so background.slice gave back 200 MiB of idle cache above its floors \
+             and the jobs slice 253 MiB more off cache and programs alike to bring it back.",
+        ],
+        "each line names the group left alone and why, and no other"
+    );
+}
+
+#[test]
+fn a_short_answer_from_one_group_takes_that_group_alone_out() {
+    let own = service("eagain");
+    loose(&own.0.join("agents.slice"), 300 * MIB);
+    loose(&own.0.join("background.slice"), 200 * MIB);
+    let (mut reviver, heard) = asking(&own.0, &[], of_agents(|_| short()));
+    let began = Instant::now();
+    let at = |seconds| began + Duration::from_secs(seconds);
+    assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
+    assert!(!reviver.step(&laptop(461_199, 0), at(1)), "cleared: no ask");
+    assert!(
+        reviver.step(&laptop(23_044, 1), at(5)),
+        "a give-up 4 s after the last came back is asked of at once"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            cache("agents.slice", 300 * MIB),
+            cache("background.slice", 200 * MIB),
+            plain(ASKED - 200 * MIB),
+            cache("background.slice", 200 * MIB),
+            plain(ASKED - 200 * MIB),
+        ],
+        "what the short answer gave isn't known, so the next group is asked as if it gave \
+         nothing; the same trouble come back finds the first left alone and asks the next"
+    );
+    assert_eq!(
+        reviver.said,
+        [
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, and agents.slice gave \
+             back less than 300 MiB of idle cache in 0.0 s, so background.slice gave back \
+             200 MiB of idle cache above its floors and the jobs slice 370 MiB more off cache \
+             and programs alike to bring it back.",
+            "kswapd came back 1 s after giving up, 285 MiB short of its high marks: the groups \
+             under the user's service were asked for idle cache and the jobs slice for the \
+             rest once, for 570 MiB in all, 200 MiB of it of idle cache alone, besides \
+             300 MiB asked of idle cache that gave less, last 1 s before.",
+            "kswapd gave up reclaiming again 4 s after it came back with background.slice \
+             asked for 200 MiB and the jobs slice for 370 MiB in all, 285 MiB short of its \
+             high marks, and agents.slice's idle cache gave less 5 s ago and is left alone \
+             for 60 s from then, so background.slice gave back 200 MiB of idle cache above \
+             its floors and the jobs slice 370 MiB more off cache and programs alike to bring \
+             it back, 570 MiB being what a shortfall of 285 MiB is sized to.",
+        ],
+        "the short ask is counted besides, and each line names the group that gave less"
+    );
+}
+
+#[test]
+fn a_group_that_refuses_the_write_is_said_once_and_asked_no_more() {
+    // No leave to write, words the kernel doesn't know, and no
+    // memory.reclaim to write to.
+    for (name, kernel) in [("denied", 13), ("unknown", 22), ("gone", 2)] {
+        let own = service(name);
+        loose(&own.0.join("agents.slice"), 300 * MIB);
+        loose(&own.0.join("background.slice"), 200 * MIB);
+        let refuses = of_agents(move |_| match kernel {
+            13 => denied(),
+            22 => unknown(),
+            kernel => Err(io::Error::from_raw_os_error(kernel)),
+        });
+        let (mut reviver, heard) = asking(&own.0, &[], refuses);
+        let began = Instant::now();
+        assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
+        assert!(
+            reviver.step(&laptop(23_044, 1), began + Duration::from_secs(1)),
+            "still standing at the next look: asked for the rest"
+        );
+        assert_eq!(
+            *heard.lock().unwrap(),
+            [
+                cache("agents.slice", 300 * MIB),
+                cache("background.slice", 200 * MIB),
+                plain(ASKED - 200 * MIB),
+                cache("background.slice", 200 * MIB),
+                plain(REST - 200 * MIB),
+            ],
+            "the group that refuses is asked once, and the group beside it at that ask and \
+             after"
+        );
+        let error = io::Error::from_raw_os_error(kernel);
+        assert_eq!(
+            reviver.said,
+            [
+                format!(
+                    "agents.slice took no ask for 300 MiB of idle cache ({error}), so it is \
+                     asked for none until the sorter starts again."
+                )
+                .as_str(),
+                "kswapd gave up reclaiming, 285 MiB short of its high marks, so \
+                 background.slice gave back 200 MiB of idle cache above its floors and the \
+                 jobs slice 370 MiB more off cache and programs alike to bring it back.",
+                "kswapd gave up reclaiming and stayed so 1 s after background.slice was asked \
+                 for 200 MiB and the jobs slice for 370 MiB, so background.slice gave back \
+                 200 MiB of idle cache above its floors and the jobs slice 253 MiB more off \
+                 cache and programs alike to bring it back.",
+            ],
+            "the kernel's own word is in the one line, said once across the two asks"
+        );
+    }
+}
+
+#[test]
+fn a_group_whose_files_cannot_be_read_is_said_once_and_asked_for_none() {
+    let own = service("unread");
+    // A unit inside this one says a floor that is no count of bytes.
+    let agents = own.0.join("agents.slice");
+    loose(&agents, 300 * MIB);
+    loose(&agents.join("inner.scope"), 100 * MIB);
+    fs::write(agents.join("inner.scope/memory.low"), "soft\n").unwrap();
+    // This one doesn't count how often a floor in it is taken from.
+    let extra = own.0.join("extra.slice");
+    loose(&extra, 300 * MIB);
+    fs::write(extra.join("memory.events"), "high 0\nmax 0\n").unwrap();
+    loose(&own.0.join("background.slice"), 200 * MIB);
+    let (mut reviver, heard) = asking(&own.0, &[], meets());
+    let began = Instant::now();
+    assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
+    assert!(
+        reviver.step(&laptop(23_044, 1), began + Duration::from_secs(1)),
+        "still standing at the next look: asked for the rest"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            cache("background.slice", 200 * MIB),
+            plain(ASKED - 200 * MIB),
+            cache("background.slice", 200 * MIB),
+            plain(REST - 200 * MIB),
+        ],
+        "neither group is asked, though each counts more idle cache than the one that is"
+    );
+    assert_eq!(
+        reviver.said[..2],
+        [
+            "The idle cache agents.slice holds above its floors can't be read (inner.scope \
+             inside it: its memory.low says \"soft\", no count of bytes), so none of it is \
+             asked for while that is so.",
+            "extra.slice doesn't say how often a floor in it is taken from (its memory.events \
+             counts no low), so none of its idle cache is asked for while that is so.",
+        ],
+        "each group is named in a line of its own, with why"
+    );
+    assert_eq!(
+        reviver.said.len(),
+        4,
+        "each is said once, not again at the second ask: {:?}",
+        reviver.said
+    );
+}
+
+#[test]
+fn floors_over_the_groups_that_cannot_be_read_hold_no_ask_and_are_said_once() {
+    let own = service("no-cap");
+    fs::write(own.0.join("memory.low"), "soft\n").unwrap();
+    loose(&own.0.join("agents.slice"), 200 * MIB);
+    let (mut reviver, heard) = asking(&own.0, &[], meets());
+    let began = Instant::now();
+    assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
+    assert!(
+        reviver.step(&laptop(23_044, 1), began + Duration::from_secs(1)),
+        "still standing at the next look: asked for the rest"
+    );
+    assert_eq!(
+        heard.lock().unwrap()[..2],
+        [cache("agents.slice", 200 * MIB), plain(ASKED - 200 * MIB)],
+        "the group is asked for all it has above its floors"
+    );
+    assert_eq!(
+        reviver.said[0],
+        "What the user's service holds above its own floors can't be read (its memory.low \
+         says \"soft\", no count of bytes), so it holds no ask of the groups under it while \
+         that is so.",
+    );
+    assert_eq!(
+        reviver.said.len(),
+        3,
+        "that is said once, not again at the second ask: {:?}",
+        reviver.said
+    );
+}
