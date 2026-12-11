@@ -29,8 +29,9 @@ pub(super) struct Focus {
     /// Whether the terminal has it, as far as it has said: it says
     /// nothing as the window opens, when it's taken to have it.
     pub(super) has: bool,
-    /// Which join was told last and what, since it asked to hear.
-    said: Option<(u64, bool)>,
+    /// What the cell shown was told last, since it asked to hear.
+    /// A cell just shown has asked nothing yet, so this is of it.
+    said: Option<bool>,
 }
 
 impl Focus {
@@ -50,10 +51,9 @@ impl<Out: Write> Window<Out> {
             self.focus.said = None;
             return;
         }
-        let says = (self.join, self.focus.has);
-        if self.focus.said != Some(says) {
+        if self.focus.said != Some(self.focus.has) {
             self.joined.write(keys::focus(self.focus.has));
-            self.focus.said = Some(says);
+            self.focus.said = Some(self.focus.has);
         }
     }
 }
