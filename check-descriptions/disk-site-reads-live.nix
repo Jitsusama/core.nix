@@ -39,8 +39,11 @@
   line, which scrolls within itself from its first place and brings the place of the disk
   shown into it, a middle disk's to the row's middle, the first's to its start and that of
   one that went and is told again in once more, while a reading of the disk shown leaves
-  the row where the reader panned it, at both widths under the same probes, a place wider
-  than a phone's row brought to its start with its digit in view,
+  the row where the reader panned it, the row asking for no scrollbar in the standard's
+  word and in an engine's own with none taking room in it, Tab from the eighth place
+  bringing the ninth wholly into the row with its ring drawn inside its box, at both widths
+  under the same probes, a place wider than a phone's row brought to its start with its
+  digit in view,
   the row's foot still over the hold's
   first ink at a desk's width once the disk shown is 95% and then 99.5% full with its line at
   97%, with four disks and with nine, a second disk kept through the skip

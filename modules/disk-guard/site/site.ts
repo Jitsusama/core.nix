@@ -474,6 +474,15 @@ ledeLine.addEventListener("click", (event) => {
   }
 });
 
+// A place the keyboard's focus reaches is brought wholly into the row. A browser brings in
+// one that stood wholly out of it, and leaves one that stood partly in it cut, its ring
+// with it. A press brings nothing in: the row would move under the pointer before its
+// click.
+disks.addEventListener("focusin", (event) => {
+  const place = event.target instanceof Element ? event.target.closest("a:focus-visible") : null;
+  place?.scrollIntoView({ block: "nearest", inline: "nearest" });
+});
+
 // Only an address that names a disk changes the disk shown. Any other, as the skip
 // link's #main, leaves it, so following one never swaps the disk under the reader.
 addEventListener("hashchange", () => {

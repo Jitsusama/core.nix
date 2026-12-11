@@ -32,7 +32,9 @@ row wholly under the head and over the hold's first ink, where a press on the
 head's link still arrives, keep nine disks on that one line, which scrolls
 within itself, bring the place of a disk newly shown into the row, to its middle
 or to the start of one wider than the row, and leave the row where the reader
-panned it at a reading, keep the row's foot over the hold's first ink once the disk shown
+panned it at a reading, ask for no scrollbar on that row and bring the place Tab
+reaches wholly into it with its ring inside its box,
+keep the row's foot over the hold's first ink once the disk shown
 is nearly full, keep a disk through an address that names none, take words in
 the address that open on no slash as no disk, and a name holding what no reader
 sees or longer than a path, say a name from the root that no disk has back, cut
@@ -1306,6 +1308,92 @@ MORE_MOUNTS = [
 ]
 
 
+def the_row_shows_no_scrollbar(page: Page, where: str) -> None:
+    """Hold the disks' row, its places outrunning it, to asking for no scrollbar and having none.
+
+    The row asks in the sheet's word for it and in the one an engine without that word
+    keeps, and none takes room in it: the row is laid from its foot, so a bar's height would
+    lift its top into the head's standing line. This browser draws a bar that takes no room
+    whatever a sheet says, so here only the asking can fail.
+    """
+    asked, own, bar = page.evaluate(
+        """() => {
+          const row = document.querySelector("#disks");
+          return [
+            getComputedStyle(row).scrollbarWidth,
+            getComputedStyle(row, "::-webkit-scrollbar").display,
+            row.offsetHeight - row.clientHeight,
+          ];
+        }"""
+    )
+    assert asked == "none", f"the disks' row asks for a scrollbar of width {asked} {where}"
+    assert own == "none", f"the disks' row leaves an engine's own scrollbar as {own} {where}"
+    assert bar == 0, f"a scrollbar takes {bar} px of the height of the disks' row {where}"
+
+
+def tab_brings_the_last_place_wholly_in(page: Page, where: str) -> None:
+    """Tab from the place before the last of nine, and find the last in the row with its ring.
+
+    The ring is drawn inside the place's own box, since a row that scrolls cuts what passes
+    its edge. Focus goes back to the page after, where the keys answer, and the row to its
+    start.
+    """
+    places = page.locator("#disks a")
+    places.nth(7).focus()
+    expect(places.last, "the last place was in the row before Tab").not_to_be_in_viewport(
+        ratio=0.99
+    )
+    page.keyboard.press("Tab")
+    expect(places.last, "Tab from the eighth place didn't reach the ninth").to_be_focused()
+    expect(places.last, "Tab left the place it reached out of the row").to_be_in_viewport(
+        ratio=0.99
+    )
+    drawn_ring, width, offset = places.last.evaluate(
+        """(place) => {
+          const ring = getComputedStyle(place);
+          return [
+            place.matches(":focus-visible") && ring.outlineStyle !== "none",
+            Number.parseFloat(ring.outlineWidth),
+            Number.parseFloat(ring.outlineOffset),
+          ];
+        }"""
+    )
+    assert drawn_ring, f"the place Tab reached shows no ring {where}"
+    assert width > 0, f"the ring of the place Tab reached is {width} px wide {where}"
+    assert offset < 0, (
+        f"the ring of the place Tab reached is drawn {offset} px outside its box {where}, "
+        "where the row cuts it"
+    )
+    page.evaluate(
+        """() => {
+          document.activeElement.blur();
+          document.querySelector("#disks").scrollLeft = 0;
+        }"""
+    )
+
+
+def the_last_disk_gone_and_told_again_is_brought_in(
+    page: Page, daemon: StandIn, day: Record
+) -> None:
+    """Take the last of nine disks away while it is the one shown, and tell it again.
+
+    As one unmounted and mounted again: it is the disk shown once more, since it is still
+    the one asked for, and its place is brought into the row once more.
+    """
+    places = page.locator("#disks a")
+    daemon.tell("disk-account", gone=[f"disk-account:{MORE_MOUNTS[-1]}"])
+    the_page_says(page, f"No account of {MORE_MOUNTS[-1]}.", "the disk gone wasn't said so")
+    expect(places, "the disk gone was still a place").to_have_count(8)
+    page.evaluate("() => { document.querySelector('#disks').scrollLeft = 0; }")
+    daemon.tell("disk-account", changed=[mounted(day, MORE_MOUNTS[-1])])
+    expect(places.last, "the disk told again wasn't the one shown").to_have_attribute(
+        "aria-current", "page", timeout=PACE_MS
+    )
+    expect(places.last, "a disk that went and came back stayed out of the row").to_be_in_viewport(
+        ratio=0.99
+    )
+
+
 @pytest.mark.parametrize("size", SIZES)
 def test_disks_past_what_their_row_holds_stay_on_its_one_line_which_scrolls_within_itself(
     browser: Browser,
@@ -1346,8 +1434,10 @@ def test_disks_past_what_their_row_holds_stay_on_its_one_line_which_scrolls_with
         assert across > room, f"the places are {across} px across in a row of {room} {where}"
         expect(places.first, "the row didn't start from its first place").to_be_in_viewport(ratio=1)
         expect(places.last, "the last place stood in a row it outruns").not_to_be_in_viewport()
+        the_row_shows_no_scrollbar(page, where)
         opened.holds_every_pixel()
         opened.passes_the_skills_checks()
+        tab_brings_the_last_place_wholly_in(page, where)
         # A middle disk's key shows it, and its place is brought to the row's middle, the
         # places each side of it in view: only there does the sum that centres it show,
         # since at either end the row stops where it must whatever was asked of it.
@@ -1398,20 +1488,7 @@ def test_disks_past_what_their_row_holds_stay_on_its_one_line_which_scrolls_with
         expect(places.last, "the place of the disk shown stayed out of the row").to_be_in_viewport(
             ratio=0.99
         )
-        # That disk goes and is told again, as one unmounted and mounted again: it is the
-        # disk shown once more, and its place is brought into the row once more.
-        last = f"disk-account:{MORE_MOUNTS[-1]}"
-        accounting_daemon.tell("disk-account", gone=[last])
-        the_page_says(page, f"No account of {MORE_MOUNTS[-1]}.", "the disk gone wasn't said so")
-        expect(places, "the disk gone was still a place").to_have_count(8)
-        page.evaluate("() => { document.querySelector('#disks').scrollLeft = 0; }")
-        accounting_daemon.tell("disk-account", changed=[mounted(day, MORE_MOUNTS[-1])])
-        expect(places.last, "the disk told again wasn't the one shown").to_have_attribute(
-            "aria-current", "page", timeout=PACE_MS
-        )
-        expect(
-            places.last, "a disk that went and came back stayed out of the row"
-        ).to_be_in_viewport(ratio=0.99)
+        the_last_disk_gone_and_told_again_is_brought_in(page, accounting_daemon, day)
     finally:
         opened.close()
 

@@ -213,7 +213,10 @@ Each of those needs no browser and no daemon.
   shown into it, a middle disk's to the row's middle, the first's to
   its start and that of one that went and is told again in once more,
   while a reading of the disk shown leaves the row where the reader
-  panned it, at both widths under the same probes, a place wider than a
+  panned it, the row asking for no scrollbar and none taking room in
+  it, Tab from the eighth place bringing the ninth wholly into the row
+  with its ring inside its box, at both widths under the same probes, a
+  place wider than a
   phone's row brought to its start with its digit in view, the row's
   foot
   still over the hold's first ink at a desk's width, with four disks and
