@@ -1,9 +1,12 @@
 //! The tests of a whole carry's second start, its quest's own trees',
 //! at the node that carries the carry on, by what became of the
-//! starts it asked before.
+//! starts it asked before: where each began nowhere the trees aren't
+//! sent on alone, so nothing of the carry begins where it went and
+//! its session runs again where it was.
 
 use super::carry_failed::{
-    QUEST, arrival_answered, carried_on, harness_knows_unsent, tern_stands_ready,
+    QUEST, arrival_answered, carried_on, carry_fails, given_and_held, harness_knows_unsent,
+    stands_as, tern_stands_ready,
 };
 use super::*;
 
@@ -38,6 +41,15 @@ async fn trees_answered(skiff: &Shared<Memory>) -> Result<Response, String> {
     }
 }
 
+/// How many of the starts skiff's node placed on tern weigh there
+/// now.
+fn weighs_on_tern(skiff: &Shared<Memory>) -> u32 {
+    let machines = skiff.machines();
+    let now = jiff::Timestamp::now();
+    let loads = (skiff.lock().starts).loads(&machines, std::iter::empty(), now);
+    loads.get("tern").map_or(0, |load| load.placed)
+}
+
 /// Tern's end of the link, as [`carried::carried`] opens it.
 type Link = (
     tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
@@ -64,9 +76,60 @@ async fn session_declined((lines, writing): &mut Link, skiff: &Shared<Memory>) -
         .expect_err("nothing started on tern")
 }
 
-// A whole carry asks two starts of the machine it goes to, its
-// session's and its quest's own trees'. The trees of a carry that
-// asked no start before them, as one that told no session asks, and
+// A term of the mover's turn-on (10 December 2026): a whole carry
+// asks two starts of the machine it goes to, its session's and its
+// quest's own trees'. A room that filled while the session left
+// refuses the session's arrival before it begins it, and still
+// begins the trees', which take no session's room. This node placed
+// the trees there wherever its own count still read a place, so a
+// start of the carry began, and the session stayed closed here and
+// started nowhere. Where each start the carry asked before began
+// nowhere, the trees' start is asked of no machine and counted so:
+// the carry is kept as one with no start sent, and its session runs
+// again where it was.
+#[tokio::test]
+async fn a_carry_whose_session_began_nowhere_sends_no_trees_on_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carrying(dir.path());
+    let mut link = terns_link(&skiff).await;
+    let refused = session_declined(&mut link, &skiff).await;
+    let weighed = weighs_on_tern(&skiff);
+    let trees = tokio::select! {
+        biased;
+        handed = carried::heard(&mut link.0) => {
+            panic!("tern's link is handed the trees' start: {handed}")
+        }
+        trees = trees_answered(&skiff) => trees.expect_err("the trees aren't started"),
+    };
+    assert!(
+        trees.contains("began nowhere"),
+        "the trees' start is refused as one sent on alone: {trees}"
+    );
+    assert_eq!(
+        weighs_on_tern(&skiff),
+        weighed,
+        "trees asked of no link weigh on tern no longer"
+    );
+    let why = format!(
+        "HARBOR didn't start on tern: {refused}; {QUEST} didn't start on tern: {trees}; what \
+         didn't start stays in the handover, for the person's carry to start"
+    );
+    let failing = carry_fails(&skiff, (&session, began), "JETTY1", ("start", &why));
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's bare resume of the session: {given:?}"
+    );
+    assert_eq!(
+        stands_as(&skiff),
+        (json!("failed"), json!("start-unsent")),
+        "its carry stands failed by the step of a start that began nothing"
+    );
+}
+
+// What that leaves as it was: the trees of a carry that asked no
+// start before them, as one that told no session asks, and
 // those of a carry of which a start began, though another began
 // nowhere, are asked of the machine the carry goes to.
 #[tokio::test]
