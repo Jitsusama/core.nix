@@ -18133,6 +18133,7 @@ mod tests {
     mod copies_in_alone;
     mod copies_in_answers;
     mod copies_named;
+    mod entries;
     mod here_mark;
     mod node_away;
     mod nodes_own;
