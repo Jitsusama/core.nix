@@ -2274,7 +2274,8 @@ mod tests {
 
     // Council 000002 of 9 December 2026 (F16, F23): a program that
     // had named no machine this run had no bound on its hello, and
-    // every way of a node just started is one, so a tunnel that
+    // on a node just started every way is one that is to no machine
+    // the node made, so a tunnel that
     // wedged silently then was waited on for good: nothing ended its
     // program and nothing dialled its machine again.
     #[tokio::test]
