@@ -384,6 +384,17 @@ mod tests {
         assert_eq!(last, Some(9));
     }
 
+    #[test]
+    fn a_link_numbered_lower_or_zero_is_new_beside_the_last() {
+        let mut last = Some(9);
+        assert!(relinked(&mut last, Some(3)), "a lower number is new");
+        assert_eq!(last, Some(3), "and is kept as the last");
+        assert!(relinked(&mut last, Some(0)), "zero is a number too");
+        assert!(!relinked(&mut last, Some(0)), "the same zero is not new");
+        let mut none = None;
+        assert!(relinked(&mut none, Some(0)), "zero first is new");
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_take_is_heard_till_its_teller_is_gone_and_then_never() {
         let (tell, hear) = tokio::sync::watch::channel(0_u64);
@@ -391,7 +402,7 @@ mod tests {
         tell.send(1).expect("a teller with a hearer sends");
         assert!(!taken(&mut links).await, "a take moved, the teller here");
         drop(tell);
-        assert!(taken(&mut links).await, "the teller gone is said once");
+        assert!(taken(&mut links).await, "the teller gone is said as gone");
         let mut none: Option<tokio::sync::watch::Receiver<u64>> = None;
         let never = tokio::time::timeout(Duration::from_secs(3600), taken(&mut none));
         assert!(never.await.is_err(), "nothing heard is never said");
