@@ -119,7 +119,7 @@ fn taking(keys: &str, shift_escape: bool) -> Option<String> {
 }
 
 /// The chord that gives Normal from inside a cell, as the portal's
-/// line names it at rest: the first listed that the window's terminal
+/// line names it in Insert: the first listed that the window's terminal
 /// delivers, which `shift_escape` says of Shift+Escape.
 pub fn leaving(shift_escape: bool) -> Option<String> {
     taking(KEYS, shift_escape)

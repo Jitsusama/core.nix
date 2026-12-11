@@ -15,20 +15,28 @@
 //! wallpaper and does nothing else").
 //! What tells it from the cell's line is the ink of its words: the
 //! mode in the accent, as his editor's line names one, and its hints
-//! muted. While the keys are the cell's it says at the left, muted,
-//! the chord that gives Normal, his Neovim's own over a terminal, and
-//! at the right how many cells need him, where this one stands among
-//! them, and the chord that opens the next, while any does. Once the
-//! keys are the window's it says the mode at the left, as his editor
-//! names one, with how far back the cell is scrolled, and at the
-//! right, muted and before all else there as his editor's line has
-//! them, how much is selected or which match the cursor is on, then
-//! how many others need him and how many are stuck. It says nothing
-//! the desktop says (docs/design.md, One Home for Each Fact).
+//! muted. While the keys are the cell's it names that at the left as
+//! the mode it is in his editor, Insert, in the place and the ink it
+//! names any other: it said the chord that gives Normal there
+//! instead, and read as another line than the one Normal has (Joel,
+//! 2026-12-11: "we need to have insert mode have the same mode line
+//! like other modes instead of saying Esc normal"). Escape leaves
+//! Insert in his editor and isn't said; the chord is still named
+//! after the mode, muted, where the terminal can't tell his Escape
+//! from the cell's own and it's another, which nothing else would
+//! say. At the right it says how many cells need him, where this one
+//! stands among them, and the chord that opens the next, while any
+//! does. Once the keys are the window's it says the mode at the
+//! left, as his editor names one, with how far back the cell is
+//! scrolled, and at the right, muted and before all else there as
+//! his editor's line has them, how much is selected or which match
+//! the cursor is on, then how many others need him and how many are
+//! stuck. It says nothing the desktop says (docs/design.md, One Home
+//! for Each Fact).
 //!
 //! Short of room it gives way in one order, each thing going without a
 //! trace: the chord to Normal and how far back the cell is scrolled,
-//! then at rest the chord to the next, then the counts' words (their
+//! then in Insert the chord to the next, then the counts' words (their
 //! marks and numbers stay), then the stuck count. The count that needs
 //! him goes last of the counts, then which match or how much is
 //! selected, which outlasts them as it's what he asked for last, and
@@ -42,8 +50,9 @@
 //! even so they are cut at a whole word, since a note may hold what
 //! he typed and be longer than any line. A note with no room for a
 //! dozen squares of it leaves the line as it reads with none, where
-//! he is and all, and a note at rest has the line to itself: the one
-//! said there names the chord to Normal in its own words.
+//! he is and all, and a note while the keys are the cell's takes
+//! the chord's place after the mode: the one said there names the
+//! chord to Normal in its own words.
 //!
 //! Long because what gives way to what is tested here beside it, a
 //! width of window at a time.
@@ -62,8 +71,8 @@ use crate::theme::Theme;
 /// Where the keys go, as the line says it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode<'a> {
-    /// To the cell, the window at rest, which the line names by nothing
-    /// and says nothing of that the cell's own program says.
+    /// To the cell: named as his editor names Insert, with nothing
+    /// said of the cell that its own program says.
     Cell,
     /// To the finder floating over the cell, whose prompt says where
     /// the keys go: the line names no mode.
@@ -94,8 +103,8 @@ pub struct Says<'a> {
     /// How the cell shown stands, so it isn't counted again among the
     /// others that stand so.
     pub standing: Standing,
-    /// The chord that takes the keys from the cell, as the line names
-    /// it at rest.
+    /// The chord that takes the keys from the cell, which the line
+    /// names while they're the cell's where it isn't [`ESCAPE`].
     pub leaves: Option<&'a str>,
     /// How many lines back the cell's screen is scrolled.
     pub back: usize,
@@ -120,7 +129,7 @@ pub struct Says<'a> {
     /// would change.
     pub unread: bool,
     /// The chord that opens the next cell that needs him from inside a
-    /// cell, and the verb it does, as the line names them at rest.
+    /// cell, and the verb it does, as the line names them in Insert.
     pub onward: Option<(&'a str, &'a str)>,
     /// Words for the moment, in the counts' place, as parts the line
     /// joins: what a key with no meaning here would do instead, or the
@@ -168,7 +177,7 @@ pub(crate) fn standing_mark(standing: Standing) -> (&'static [&'static str], &'s
 #[derive(Clone, Copy, Default)]
 struct Given {
     /// 1 once the chord to Normal and how far back have gone, 2 the
-    /// chord to the next at rest, 3 the counts' words.
+    /// chord to the next in Insert, 3 the counts' words.
     steps: u8,
     stuck: bool,
 }
@@ -185,19 +194,25 @@ const ASKS: &str = "in: ";
 /// unsaid, a word or two of it saying nothing.
 const LEAST: usize = 12;
 
+/// The chord that leaves Insert in his editor, as the window names
+/// it (`chords::leaving`): the one chord to Normal the line needn't
+/// say.
+const ESCAPE: &str = "Esc";
+
 fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     let muted = Style::inked(theme.ink("muted"));
     let mut spans = Vec::new();
     match says.mode {
-        // At rest the cell says itself, in its own program's words,
-        // and the line only how to stand on it, as his editor would.
-        // A note there has the line to itself: the one said at rest
-        // names the chord in its own words, and twice is once too many.
+        // The cell says itself, in its own program's words, and the
+        // line the mode, as his editor's would, with how to leave it
+        // where that isn't his editor's own way. A note there names
+        // the chord in its own words, and twice is once too many.
         Mode::Cell => {
+            spans.push(("INS".to_owned(), Style::inked(theme.ink("accent"))));
             let leaves = says
                 .leaves
-                .filter(|_| given.steps < 1 && says.note.is_none());
-            spans.extend(leaves.map(|chord| (format!("{chord} normal"), muted)));
+                .filter(|chord| *chord != ESCAPE && given.steps < 1 && says.note.is_none());
+            spans.extend(leaves.map(|chord| (format!(" {chord} normal"), muted)));
             return spans;
         }
         Mode::Finder => {}
@@ -603,7 +618,7 @@ mod tests {
         Says {
             mode: Mode::Finder,
             standing,
-            leaves: Some("Shift+Esc"),
+            leaves: Some(ESCAPE),
             back: 0,
             found: None,
             picked: None,
@@ -653,7 +668,7 @@ mod tests {
         );
         // Too narrow for the words, the line keeps the count, as it
         // does of a place.
-        assert_eq!(at(12, &unread).trim(), "W 7");
+        assert_eq!(parted(&at(12, &unread)), ("INS", "W 7"));
         // Off the cell, where no place is said, nothing is said of it.
         let normal = Says {
             unread: true,
@@ -666,7 +681,7 @@ mod tests {
     }
 
     #[test]
-    fn at_rest_it_says_the_chord_to_normal_who_needs_him_and_the_key_onward() {
+    fn in_insert_it_names_the_mode_and_says_who_needs_him_and_the_key_onward() {
         let among = Says {
             place: Some(2),
             ..resting(Standing::NeedsYou)
@@ -674,11 +689,11 @@ mod tests {
         let line = at(80, &among);
         assert_eq!(
             parted(&line),
-            ("Shift+Esc normal", "W 2 of 7 need you \u{b7} Alt+n next")
+            ("INS", "W 2 of 7 need you \u{b7} Alt+n next")
         );
         assert!(
-            line.starts_with("Shift+Esc normal "),
-            "the chord to Normal isn't at the line's left: {line:?}"
+            line.starts_with("INS "),
+            "the mode isn't at the line's left: {line:?}"
         );
         assert_eq!(
             line.chars().count(),
@@ -691,8 +706,7 @@ mod tests {
             "W 7 need you \u{b7} Alt+n next"
         );
         // The only cell that needs him has no next to name, and none
-        // needing him leaves the chord to Normal alone: stuck cells
-        // aren't said.
+        // needing him leaves the mode alone: stuck cells aren't said.
         let alone = Says {
             wanting: Some((1, 2)),
             place: Some(1),
@@ -703,81 +717,90 @@ mod tests {
             wanting: Some((0, 2)),
             ..resting(Standing::Moving)
         };
-        assert_eq!(at(80, &none), "Shift+Esc normal");
+        assert_eq!(at(80, &none), "INS");
         // A build with neither chord names none.
         let unnamed = Says {
             onward: None,
             leaves: None,
             ..among
         };
-        assert_eq!(at(80, &unnamed).trim_start(), "W 2 of 7 need you");
+        assert_eq!(parted(&at(80, &unnamed)), ("INS", "W 2 of 7 need you"));
+        // A chord to Normal that isn't his editor's Escape is said
+        // after the mode, as nothing else would say it.
+        let other = Says {
+            leaves: Some("Ctrl+\\ Ctrl+N"),
+            ..among
+        };
         assert_eq!(
-            at(
-                80,
-                &Says {
-                    leaves: None,
-                    ..none
-                }
-            ),
-            ""
+            parted(&at(80, &other)),
+            (
+                "INS Ctrl+\\ Ctrl+N normal",
+                "W 2 of 7 need you \u{b7} Alt+n next"
+            )
         );
     }
 
     #[test]
-    fn at_rest_the_chord_to_normal_goes_first_then_the_one_onward_the_words_and_the_count() {
+    fn in_insert_the_chord_to_normal_goes_first_then_the_one_onward_the_words_and_the_count() {
         let says = Says {
             place: Some(2),
+            leaves: Some("Ctrl+\\ Ctrl+N"),
             ..resting(Standing::NeedsYou)
         };
         assert_eq!(
-            [48, 47, 30, 29, 17, 16, 3, 2].map(|columns| at(columns, &says)),
+            [56, 55, 35, 34, 22, 21, 8, 7].map(|columns| at(columns, &says)),
             [
-                "Shift+Esc normal  W 2 of 7 need you \u{b7} Alt+n next".to_owned(),
-                format!("{}W 2 of 7 need you \u{b7} Alt+n next", " ".repeat(17)),
-                "W 2 of 7 need you \u{b7} Alt+n next".to_owned(),
-                "            W 2 of 7 need you".to_owned(),
-                "W 2 of 7 need you".to_owned(),
-                "             W 7".to_owned(),
-                "W 7".to_owned(),
-                String::new(),
+                "INS Ctrl+\\ Ctrl+N normal  W 2 of 7 need you \u{b7} Alt+n next".to_owned(),
+                format!("INS{}W 2 of 7 need you \u{b7} Alt+n next", " ".repeat(22)),
+                "INS  W 2 of 7 need you \u{b7} Alt+n next".to_owned(),
+                format!("INS{}W 2 of 7 need you", " ".repeat(14)),
+                "INS  W 2 of 7 need you".to_owned(),
+                format!("INS{}W 7", " ".repeat(15)),
+                "INS  W 7".to_owned(),
+                "INS".to_owned(),
             ]
         );
     }
 
     #[test]
-    fn at_rest_a_silent_node_is_said_beside_the_chord_to_normal() {
+    fn in_insert_a_silent_node_is_said_beside_the_mode() {
         let silent = Says {
             wanting: None,
             ..resting(Standing::Moving)
         };
         assert_eq!(
             parted(&at(80, &silent)),
-            ("Shift+Esc normal", "! the node isn't answering")
+            ("INS", "! the node isn't answering")
         );
     }
 
     #[test]
-    fn at_rest_a_note_has_the_line_to_itself() {
+    fn in_insert_a_note_is_said_beside_the_mode_and_names_the_chord_once() {
         let waits = [
             "typing is dropped until Gate on a Room shows".to_owned(),
-            "Shift+Esc takes the keys".to_owned(),
+            "Ctrl+\\ Ctrl+N takes the keys".to_owned(),
         ];
         let waiting = Says {
             note: Some(&waits),
+            leaves: Some("Ctrl+\\ Ctrl+N"),
             ..resting(Standing::NeedsYou)
         };
-        let whole = "typing is dropped until Gate on a Room shows \u{b7} Shift+Esc takes the keys";
+        let whole = "typing is dropped until Gate on a Room shows \u{b7} \
+                     Ctrl+\\ Ctrl+N takes the keys";
         for columns in [200, 80] {
             assert_eq!(
-                at(columns, &waiting).trim_start(),
-                whole,
+                parted(&at(columns, &waiting)),
+                ("INS", whole),
                 "{columns} columns name the chord twice, or not at all"
             );
         }
         // Short of room for its first part it's cut at a whole word,
         // and a note with no room at all leaves the line as with none.
-        assert_eq!(at(22, &waiting).trim_start(), "typing is dropped\u{2026}");
-        assert_eq!(at(11, &waiting).trim_start(), "W 7");
+        assert_eq!(
+            parted(&at(27, &waiting)),
+            ("INS", "typing is dropped\u{2026}")
+        );
+        assert_eq!(parted(&at(16, &waiting)), ("INS", "W 7"));
     }
 
     #[test]
@@ -862,8 +885,9 @@ mod tests {
         let picked = Some(Picked::Characters(12345));
         let selecting = Mode::Selecting(Selects::Letters);
         let cases = [
-            (swept(Mode::Cell, None, both), ""),
-            (swept(Mode::Cell, None, None), ""),
+            (swept(Mode::Cell, None, both), "INS "),
+            (swept(Mode::Cell, Some(&stray), both), "INS "),
+            (swept(Mode::Cell, None, None), "INS "),
             (swept(Mode::Finder, None, both), ""),
             (swept(Mode::Finder, None, None), ""),
             (swept(Mode::Normal, None, both), "NOR "),
@@ -954,9 +978,9 @@ mod tests {
     }
 
     #[test]
-    fn it_names_the_mode_only_while_the_keys_go_to_the_portal() {
+    fn it_names_the_mode_wherever_the_keys_go_but_to_the_finder() {
         assert_eq!(at(80, &shown(Standing::Quiet)).find("NOR"), None);
-        assert_eq!(at(80, &resting(Standing::Quiet)).find("NOR"), None);
+        assert_eq!(&at(80, &resting(Standing::Quiet))[..4], "INS ");
         assert_eq!(&at(80, &standing_on(Standing::Quiet))[..4], "NOR ");
     }
 
@@ -1199,8 +1223,8 @@ mod tests {
             parted(&at(60, &list)),
             ("NOR", "W 7 need you \u{b7} ! 2 stuck")
         );
-        // At rest the line is the cell's: a match he left the cursor
-        // on when he gave the keys back isn't said under its program.
+        // In Insert the cell is its program's: a match he left the
+        // cursor on when he gave the keys back isn't said under it.
         let rest = Says {
             mode: Mode::Cell,
             ..says
@@ -1567,7 +1591,7 @@ mod tests {
         let held = |column: u16| frame.get(column, 0).held.clone();
         assert_eq!(
             [held(0), held(59)],
-            [Held::Char('S'), Held::Char('t')],
+            [Held::Char('I'), Held::Char('t')],
             "the words don't start and end where the cell's own line does: {:?}",
             frame.row_text(0)
         );
