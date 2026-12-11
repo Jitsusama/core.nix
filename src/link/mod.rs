@@ -2206,6 +2206,7 @@ async fn run_paced(
         handed_on,
         twice_on,
         refused_since: twice::Refused::default(),
+        ended_here: twice::Ended::default(),
         starters,
         answering,
         marks: Arc::new(tokio::sync::Semaphore::new(MARKS_AT_ONCE)),
@@ -5571,6 +5572,9 @@ struct End<S: Store> {
     twice_on: watch::Sender<Vec<String>>,
     /// When the store first refused each word held among `unkept`.
     refused_since: twice::Refused,
+    /// The sessions this machine's own word says ended, as last read
+    /// for [`Self::say_twice`].
+    ended_here: twice::Ended,
     /// What answers the lends the other end asks of this machine: a
     /// worker, or a machine this end's way in releases
     /// ([`Connection::releases`]), which a provider's program reaches and
@@ -11335,9 +11339,26 @@ impl<S: Store> End<S> {
     /// other end's word, refused for as long as a word may take to
     /// move between machines, says live there ([`twice`]), each time
     /// they change: a word refused for less may be a carry still on
-    /// its way.
-    fn say_twice(&mut self) {
-        let twice = self.refused_since.twice(&self.unkept, MOVES_WITHIN);
+    /// its way. One whose own word here says it ended is none of them
+    /// ([`twice::Ended`]): the store holds its id against the other
+    /// end's word for as long as its writer runs, and no session.
+    /// That is read from the store's presences only while there is
+    /// one to say and only once for each move of presence, away from
+    /// the thread the links share ([`Self::reading`]): a word may
+    /// stand refused for as long as a pi runs, and a look that read
+    /// for it each second would hold this link deaf for each reading
+    /// a slow disk drew out. Where they can't be read, what was last
+    /// read stands until presence moves again.
+    async fn say_twice(&mut self) {
+        let mut twice = self.refused_since.twice(&self.unkept, MOVES_WITHIN);
+        if !twice.is_empty() {
+            let moved = self.store.presence_moved();
+            if !self.ended_here.read_at(moved) {
+                let reading = self.reading().await.ok();
+                self.ended_here.read(reading.as_deref(), moved);
+            }
+            twice.retain(|session| !self.ended_here.holds(session));
+        }
         self.twice_on.send_if_modified(|said| {
             let moved = *said != twice;
             if moved {
@@ -11874,7 +11895,7 @@ impl<S: Store> End<S> {
         {
             self.put_unkept().await;
         }
-        self.say_twice();
+        self.say_twice().await;
         self.end_held();
         self.follow_again(writing).await?;
         self.take_waiting(writing).await?;
