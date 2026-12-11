@@ -45,6 +45,28 @@ fn of_agents(mut answer: impl FnMut(&Path) -> io::Result<()> + Send + 'static) -
     })
 }
 
+/// What the kernel is told and what the reviver says at a give-up
+/// 285 MiB short, where the user's service holds 300 MiB above its own
+/// floor, `agents.slice` 400 MiB of idle cache and `background.slice`
+/// 250, and the kernel answers each ask of `agents.slice` with what
+/// `answer` makes.
+fn with_300_above(
+    name: &str,
+    answer: fn() -> io::Result<()>,
+) -> (Vec<(String, String)>, Vec<String>) {
+    let own = service(name);
+    floors(&own.0, WHOLE, "0", &(WHOLE - 300 * MIB).to_string());
+    loose(&own.0.join("agents.slice"), 400 * MIB);
+    loose(&own.0.join("background.slice"), 250 * MIB);
+    let (mut reviver, heard) = asking(&own.0, &[], of_agents(move |_| answer()));
+    assert!(
+        reviver.step(&laptop(23_044, 1), Instant::now()),
+        "asked at once"
+    );
+    let heard = heard.lock().unwrap().clone();
+    (heard, reviver.said)
+}
+
 #[test]
 fn what_the_users_service_holds_above_its_own_floors_holds_the_sum_of_the_asks() {
     let own = service("service");
@@ -143,18 +165,9 @@ fn a_group_over_the_users_service_that_holds_less_above_its_floors_holds_the_ask
 
 #[test]
 fn a_group_out_of_the_asking_takes_nothing_off_what_the_next_may_be_asked() {
-    let own = service("spared");
-    // The user's service holds 300 MiB above its own floor.
-    floors(&own.0, WHOLE, "0", &(WHOLE - 300 * MIB).to_string());
-    loose(&own.0.join("agents.slice"), 400 * MIB);
-    loose(&own.0.join("background.slice"), 250 * MIB);
-    let (mut reviver, heard) = asking(&own.0, &[], of_agents(|_| short()));
-    assert!(
-        reviver.step(&laptop(23_044, 1), Instant::now()),
-        "asked at once"
-    );
+    let (heard, said) = with_300_above("spared", short);
     assert_eq!(
-        *heard.lock().unwrap(),
+        heard,
         [
             cache("agents.slice", 300 * MIB),
             cache("background.slice", 250 * MIB),
@@ -165,7 +178,7 @@ fn a_group_out_of_the_asking_takes_nothing_off_what_the_next_may_be_asked() {
          that ask is made, not by what the first left of a share"
     );
     assert_eq!(
-        reviver.said,
+        said,
         [
             "kswapd gave up reclaiming, 285 MiB short of its high marks, and agents.slice gave \
              back less than 300 MiB of idle cache in 0.0 s, and the asking was held to what \
@@ -179,18 +192,9 @@ fn a_group_out_of_the_asking_takes_nothing_off_what_the_next_may_be_asked() {
 
 #[test]
 fn a_hold_on_an_ask_the_kernel_took_none_of_is_not_said_of_the_asks_after_it() {
-    let own = service("held-refused");
-    // The user's service holds 300 MiB above its own floor.
-    floors(&own.0, WHOLE, "0", &(WHOLE - 300 * MIB).to_string());
-    loose(&own.0.join("agents.slice"), 400 * MIB);
-    loose(&own.0.join("background.slice"), 250 * MIB);
-    let (mut reviver, heard) = asking(&own.0, &[], of_agents(|_| denied()));
-    assert!(
-        reviver.step(&laptop(23_044, 1), Instant::now()),
-        "asked at once"
-    );
+    let (heard, said) = with_300_above("held-refused", denied);
     assert_eq!(
-        *heard.lock().unwrap(),
+        heard,
         [
             cache("agents.slice", 300 * MIB),
             cache("background.slice", 250 * MIB),
@@ -201,7 +205,7 @@ fn a_hold_on_an_ask_the_kernel_took_none_of_is_not_said_of_the_asks_after_it() {
     );
     let error = io::Error::from_raw_os_error(13);
     assert_eq!(
-        reviver.said,
+        said,
         [
             format!(
                 "agents.slice took no ask for 300 MiB of idle cache ({error}), so it is \
