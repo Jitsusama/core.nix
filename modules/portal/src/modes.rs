@@ -44,6 +44,7 @@ mod ending;
 mod history;
 mod jumping;
 mod lettered;
+mod placing;
 mod registered;
 mod rows;
 mod selecting;
@@ -566,6 +567,9 @@ pub struct Modes {
     /// The lines he ran on the command line, which its keys go
     /// back through (modes/history.rs).
     history: history::History,
+    /// The work whose place the command line is asking for, while
+    /// it asks (modes/placing.rs).
+    placing: Option<String>,
     /// The kind of selection standing on the cell's screen, while
     /// one does.
     selects: Option<Span>,
@@ -608,6 +612,7 @@ impl Default for Modes {
             over: None,
             completing: None,
             history: history::History::default(),
+            placing: None,
             selects: None,
             rows: false,
             flash: None,
@@ -640,9 +645,10 @@ impl Modes {
     /// cell has its terminal in, by which anything sent to it is spelt.
     pub fn take(&mut self, event: &Event, cell: TermMode, now: Instant) -> Vec<Does> {
         // A finder kept under a command line goes with that line,
-        // however the line ended.
+        // however the line ended, and so does a place it asked for.
         if !matches!(self.mode, Mode::Command(_)) {
             self.over = None;
+            self.placing = None;
         }
         if let Event::Mouse(pointed) = event {
             return self.pointed(*pointed, cell);

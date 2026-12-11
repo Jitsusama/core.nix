@@ -78,6 +78,10 @@ pub enum Mode<'a> {
     Selecting(Selects),
     /// To the portal's command line, with what's typed on it.
     Command(&'a str),
+    /// To the command line while it asks where new work begins, with
+    /// the place typed on it: its prompt says what is asked, as his
+    /// editor's does where a command asks.
+    Place(&'a str),
     /// To the search line, with the pattern typed on it, sought on
     /// from the cursor or back from it.
     Search { typed: &'a str, back: bool },
@@ -172,6 +176,11 @@ struct Given {
 /// The steps taken before the stuck count gives way.
 const STEPS: u8 = 3;
 
+/// The prompt of the line that asks where new work begins, in the
+/// place a command's colon has: what's typed after it is what
+/// `++in=` would have named.
+const ASKS: &str = "in: ";
+
 /// The fewest squares a note is cut down to: in fewer it's left
 /// unsaid, a word or two of it saying nothing.
 const LEAST: usize = 12;
@@ -205,6 +214,15 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
         Mode::Command(typed) => {
             spans.push(("CMD ".to_owned(), Style::inked(theme.ink("accent"))));
             spans.push((":".to_owned(), Style::inked(theme.ink("accent"))));
+            spans.push((
+                one_line(typed).into_owned(),
+                Style::inked(theme.ink("text")),
+            ));
+            return spans;
+        }
+        Mode::Place(typed) => {
+            spans.push(("CMD ".to_owned(), Style::inked(theme.ink("accent"))));
+            spans.push((ASKS.to_owned(), Style::inked(theme.ink("accent"))));
             spans.push((
                 one_line(typed).into_owned(),
                 Style::inked(theme.ink("text")),
@@ -334,7 +352,7 @@ fn told(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
         };
         return vec![(one_line(&parts.join(&separator)).into_owned(), muted)];
     }
-    if let Mode::Command(_) | Mode::Search { .. } = says.mode {
+    if let Mode::Command(_) | Mode::Place(_) | Mode::Search { .. } = says.mode {
         return Vec::new();
     }
     let Some((needs, stuck)) = says.wanting else {
@@ -396,7 +414,7 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
     // A command line's menu gives up the commands it lists last, one
     // at a time, as his editor's menu lists as many as it has room
     // for: half a menu still says what the first of them do.
-    if let (Mode::Command(_), Some([fewer @ .., _])) = (says.mode, says.note)
+    if let (Mode::Command(_) | Mode::Place(_), Some([fewer @ .., _])) = (says.mode, says.note)
         && !fewer.is_empty()
         && !fits(&sides(Given::default()))
     {
@@ -520,7 +538,10 @@ pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) -> Option<u
     // one ending on its last square as at any other time: only a
     // command as long as the row itself is a square short, and that
     // one is followed to its end, where nothing else is.
-    let typed = matches!(says.mode, Mode::Command(_) | Mode::Search { .. });
+    let typed = matches!(
+        says.mode,
+        Mode::Command(_) | Mode::Place(_) | Mode::Search { .. }
+    );
     let held = room.saturating_sub(u16::from(typed));
     if typed {
         followed(&mut left, usize::from(held));
@@ -1015,6 +1036,48 @@ mod tests {
             ..says
         };
         assert_eq!(at(40, &lit), "CMD :qu");
+    }
+
+    #[test]
+    fn a_place_asked_for_takes_the_line_by_a_prompt_of_its_own() {
+        let drawn = |columns: u16, says: &Says| {
+            let mut frame = Frame::new(columns, 1);
+            let caret = draw(&mut frame, 0, says, &theme());
+            (frame.row_text(0), caret)
+        };
+        // The prompt stands where a command's colon does, the caret
+        // after what's typed, and no count is said beside it.
+        let asks = Says {
+            mode: Mode::Place("~/src/reef"),
+            ..shown(Standing::Quiet)
+        };
+        let whole = ("CMD in: ~/src/reef".to_owned(), Some(18));
+        assert_eq!(drawn(60, &asks), whole);
+        // A place longer than the row is followed to its end.
+        let long = Says {
+            mode: Mode::Place("~/src/github.com/reef/shoal"),
+            ..asks
+        };
+        let end = ("CMD in: \u{2026}reef/shoal".to_owned(), Some(19));
+        assert_eq!(drawn(20, &long), end);
+        // What it asks is said whole where there's room, and gives
+        // up its last part first where there isn't, as a menu does.
+        let note = ["a folder or a place", "for: mend it", "Esc leaves it"].map(str::to_owned);
+        let noted = Says {
+            note: Some(&note),
+            ..asks
+        };
+        let (line, _) = drawn(80, &noted);
+        let (left, right) = parted(&line);
+        assert_eq!(left, "CMD in: ~/src/reef");
+        for part in &note {
+            assert!(right.contains(part.as_str()), "{part} unsaid in: {right}");
+        }
+        let (line, _) = drawn(60, &noted);
+        let (left, right) = parted(&line);
+        assert_eq!(left, "CMD in: ~/src/reef");
+        assert!(right.starts_with("a folder or a place"), "said: {right}");
+        assert!(right.ends_with("for: mend it"), "cut mid-part: {right}");
     }
 
     #[test]

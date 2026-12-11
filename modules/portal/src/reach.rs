@@ -229,9 +229,9 @@ pub enum Answered {
     /// what it was asked.
     Far(Ask, Told),
     /// What became of new work he said to start, with the cell the
-    /// window showed as he said it: that it started, or why not, in
-    /// parts for the line.
-    Sprouted(Box<Cell>, Result<Started, Vec<String>>),
+    /// window showed as he said it and the work as he said it: that
+    /// it started, or why not, in parts for the line.
+    Sprouted(Box<Cell>, Sprout, Result<Started, Vec<String>>),
     /// The session that holds a start, by its id, or nothing where
     /// the node lists none that does yet, or didn't say.
     Held(Started, Option<String>),
@@ -259,7 +259,7 @@ pub fn sprouting(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Se
             Sprouting::Start(new, from) => {
                 let folder = reach.works_in(&from);
                 let started = sprout::start(reach.asks(), &new, folder.as_deref());
-                Answered::Sprouted(Box::new(from), started)
+                Answered::Sprouted(Box::new(from), new, started)
             }
             Sprouting::Find(started) => {
                 let sessions = node::holds(&reach.node).unwrap_or_default();

@@ -16,6 +16,13 @@
 //! once the node's cells have moved is no reason to wait for good:
 //! the session is asked after then as well, and whichever names a
 //! cell first shows it.
+//!
+//! Work that named no place and has no repository to begin in is
+//! not lost to a refusal: the line asks him where, with the work
+//! kept as he typed it, and starts it there at Return
+//! (modes/placing.rs). It asks only while the keys are the window's
+//! and nothing else is under way; else the line says what names a
+//! place, as it did, and the command's history has his words.
 
 use std::io::Write;
 
@@ -25,7 +32,7 @@ use super::NAMED;
 use crate::cells::{self, Cell};
 use crate::modes::Mode;
 use crate::reach::Sprouting;
-use crate::sprout::{Sprout, Started};
+use crate::sprout::{self, Sprout, Started};
 use crate::window::{By, Window};
 
 /// A cell started that the window has yet to show.
@@ -71,13 +78,23 @@ impl<Out: Write> Window<Out> {
 
     /// Takes what became of work he said to start: why it didn't,
     /// said on the line as the node said it, or that it did, whose
-    /// cell is awaited from here on.
-    pub(super) fn sprouted(&mut self, from: &Cell, started: Result<Started, Vec<String>>) {
+    /// cell is awaited from here on. Work with nowhere to begin that
+    /// named no place has him asked for one.
+    pub(super) fn sprouted(
+        &mut self,
+        from: &Cell,
+        asked: &Sprout,
+        started: Result<Started, Vec<String>>,
+    ) {
         let started = match started {
             Ok(started) => started,
             Err(why) => {
-                let parts: Vec<&str> = why.iter().map(String::as_str).collect();
-                self.notes(&parts);
+                let unplaced = asked.place.is_none() && sprout::unplaced(&why);
+                let busy = self.opening.is_some();
+                if !(unplaced && !busy && self.modes.asks_where(&asked.words)) {
+                    let parts: Vec<&str> = why.iter().map(String::as_str).collect();
+                    self.notes(&parts);
+                }
                 return;
             }
         };
