@@ -17540,8 +17540,6 @@ mod tests {
         /// whose row says `returning` of its return where that is
         /// anything.
         fn node_saying(dir: &Path, title: &str, returning: Option<Value>) -> PathBuf {
-            let socket = dir.join("node.sock");
-            let listening = UnixListener::bind(&socket).expect("a socket to answer at");
             let mut session = json!({
                 "id": "0193-5e55",
                 "address": "5E55AB",
@@ -17554,7 +17552,15 @@ mod tests {
             if let Some(returning) = returning {
                 session["returning"] = returning;
             }
-            let answer = format!("{}\n", json!({"Ok": {"Sessions": [session]}}));
+            node_listing(dir, &json!([session]))
+        }
+
+        /// A node at a socket in `dir` that answers its first asker's
+        /// line with `sessions`.
+        fn node_listing(dir: &Path, sessions: &Value) -> PathBuf {
+            let socket = dir.join("node.sock");
+            let listening = UnixListener::bind(&socket).expect("a socket to answer at");
+            let answer = format!("{}\n", json!({"Ok": {"Sessions": sessions}}));
             std::thread::spawn(move || {
                 let Ok((mut asker, _)) = listening.accept() else {
                     return;
@@ -17708,6 +17714,73 @@ mod tests {
                  `mycelium attach 7bf12940` joins",
                 "how the hold ended, then its session's return"
             );
+        }
+
+        // Our council 000163: every stand-in said one titled session,
+        // so nothing held that the row is found among others, nor
+        // what a session of no title goes by.
+        #[test]
+        fn a_join_of_a_hold_a_boot_ended_finds_its_session_among_the_nodes_others() {
+            let row = |id: &str, address: &str| {
+                json!({
+                    "id": id,
+                    "address": address,
+                    "machine": "skiff",
+                    "groups": [],
+                    "state": "idle",
+                    "at": "2026-12-10T23:20:00Z",
+                })
+            };
+            let mut another = row("0193-a11e", "A11EAB");
+            another["title"] = json!("Tern work");
+            another["returning"] = json!({"state": "asked", "was": "7bf12940", "hold": "c0ffee00"});
+            let mut this_one = row("0193-5e55", "5E55AB");
+            this_one["returning"] = json!({"state": "waits", "was": WAS});
+            let sessions = json!([row("0193-0b0e", "0B0EAB"), another, this_one]);
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = node_listing(dir.path(), &sessions);
+            assert_eq!(
+                refused_at(dir.path(), &socket, this()),
+                format!(
+                    "{UNHELD}; its session 5E55AB (untitled) is to be begun again after the boot \
+                     that ended it and isn't yet"
+                ),
+                "the one row that returns from the hold, by its address, with no title"
+            );
+        }
+
+        // Our council 000163: the hold of a session let go was held
+        // to a hold's shape by no case, and the one case of a hold
+        // begun again gave a word a weaker judge would refuse too.
+        #[test]
+        fn a_join_of_a_hold_a_boot_ended_says_no_words_for_any_hold_not_shaped_as_one() {
+            let why = "a hold on its machine runs it already";
+            for odd in [
+                "../7bf12940",
+                "7bf1294g",
+                "7BF12940",
+                "7bf129400",
+                "7bf1294",
+            ] {
+                let runs = json!({"state": "let-go", "was": WAS, "hold": odd, "why": why});
+                assert_eq!(
+                    refused("Harbour work", Some(runs)),
+                    format!(
+                        "{UNHELD}; its session 5E55AB (Harbour work) is begun again by nothing \
+                         on this machine: {why}"
+                    ),
+                    "let go, its hold said as {odd}"
+                );
+                let begun = json!({"state": "asked", "was": WAS, "hold": odd});
+                assert_eq!(
+                    refused("Harbour work", Some(begun)),
+                    format!(
+                        "{UNHELD}; its session 5E55AB (Harbour work) was begun again after the \
+                         boot that ended it, and no hold here says yet that it resumes it"
+                    ),
+                    "begun again, its hold said as {odd}"
+                );
+            }
         }
 
         #[test]
