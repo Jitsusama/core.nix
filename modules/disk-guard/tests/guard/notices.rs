@@ -40,6 +40,7 @@ fn status(bands: &[(&str, Band, u64)], last: Option<LastPass>) -> Status {
         notice: None,
         holders: Vec::new(),
         holders_at: None,
+        holders_owed_since: None,
         disks: Vec::new(),
         wont_run: std::collections::BTreeMap::new(),
     }

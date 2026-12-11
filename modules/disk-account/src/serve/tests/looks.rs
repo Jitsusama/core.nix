@@ -63,8 +63,8 @@ fn each_file_the_account_reads_brings_a_whole_read_when_it_moves() {
     }
     assert_eq!(
         (kept.len(), served.reads()),
-        (8, 9),
-        "the eight files the account reads didn't each bring one whole read"
+        (9, 10),
+        "the nine files the account reads didn't each bring one whole read"
     );
     // The machine's config is a link into a store, where every file is
     // dated the same: one put in its place at the same size shows by

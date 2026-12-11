@@ -5,6 +5,7 @@
 //! beside the person at the machine.
 
 use crate::band::Band;
+use crate::holders::owed::{Owed, WAITED};
 use crate::holders::{LastMeasure, RESTS};
 use crate::hours::Hours;
 use std::collections::BTreeMap;
@@ -124,51 +125,86 @@ impl Asks<'_> {
     }
 }
 
-/// How long a measure may be waited for outside its hours before the
-/// guard says so, in seconds: two days, so a night the machine slept
-/// through says nothing and a second does.
-pub(super) const WAITED: f64 = 2.0 * RESTS;
+/// What keeps a measure waiting outside its hours: what the guard
+/// owes of one, when the last to end whole began and when the last
+/// begun did, whole or not, in wall seconds, and the hours it keeps to.
+pub(super) struct Waiting<'a> {
+    pub owed: &'a Owed,
+    pub whole: Option<f64>,
+    pub began: Option<f64>,
+    pub hours: Hours,
+}
 
-/// What the guard's log says where its `hours` keep a measure waiting
-/// at `now`: that none has ended whole yet, or that the last to do so
-/// began at `whole`, two days ago or more, each since having been cut
-/// short or the guard up in none of its hours, as on a machine that
-/// sleeps through them. Either names what mends it. It goes by the
-/// last whole measure and not the last begun: one begun and cut short
-/// each night, by a call that falls in its hours, kept the last begun
-/// under a day old while no size was newer than the week. None
-/// otherwise, and none within a day of `said`, when it last said so.
-pub(super) fn waits(
-    whole: Option<f64>,
-    hours: Hours,
-    now: f64,
-    said: Option<f64>,
-) -> Option<String> {
-    if said.is_some_and(|said| (0.0..RESTS).contains(&(now - said))) {
-        return None;
+impl Waiting<'_> {
+    /// What the guard's log says at `now` of the measure it owes and
+    /// its hours keep waiting, and at which level: nothing where none
+    /// is owed, as on disks healthy since the last whole one, and
+    /// nothing within a day of when it last said so.
+    ///
+    /// One owed under two days waits as it is meant to, for a night
+    /// it may yet have: it is said, plainly and with nothing to mend,
+    /// only where no holder is sized at all. Read by the age of the
+    /// last whole measure alone, disks healthy for a week that filled
+    /// by day warned that the machine was never awake in its hours,
+    /// and offered the setting that puts the read by day back.
+    ///
+    /// One owed two days or more is a warning, and says which it is:
+    /// each measure begun since was cut short, or none began, the
+    /// guard not up in its hours or a writers' hold lasting through
+    /// them. It goes by when one was first owed and not by the last
+    /// begun: one begun and cut short each night, by a call that falls
+    /// in its hours, kept the last begun under a day old while no size
+    /// was newer than the week.
+    pub(super) fn says(&self, now: f64) -> Option<(&'static str, String)> {
+        let since = self.owed.since?;
+        let said = self.owed.waited;
+        if said.is_some_and(|said| (0.0..RESTS).contains(&(now - said))) {
+            return None;
+        }
+        let hours = self.hours;
+        let owed_for = now - since;
+        if owed_for < WAITED {
+            return self.whole.is_none().then(|| {
+                let line = format!(
+                    "what holds the disks hasn't been measured whole yet and is next in \
+                     its hours, {hours}: until then no holder is sized"
+                );
+                ("", line)
+            });
+        }
+        let why = if self.began.is_some_and(|began| began >= since) {
+            format!(
+                "each begun in its hours, {hours}, was cut short, by a writers' hold or \
+                 the guard's own end"
+            )
+        } else {
+            format!(
+                "none began in its hours, {hours}, the guard not up in them or a writers' \
+                 hold lasting through them"
+            )
+        };
+        let stands = self.whole.map_or_else(
+            || "no holder is sized".to_owned(),
+            |whole| {
+                let days = (now - whole) / RESTS;
+                format!("each holder's size is {days:.0} days old")
+            },
+        );
+        let days = owed_for / RESTS;
+        let line = format!(
+            "a measure of what holds the disks has been owed {days:.0} days and {why}, so \
+             {stands}: a machine never awake in its hours needs `holders.hours` set to \
+             hours it is awake in, or to null for any hour"
+        );
+        Some((crate::WARNING_LEVEL, line))
     }
-    let mends = "a machine never awake in them needs `holders.hours` set to hours it is \
-                 awake in, or to null for any hour";
-    let Some(whole) = whole else {
-        return Some(format!(
-            "what holds the disks hasn't been measured whole yet and is next in its hours, \
-             {hours}, so until then no holder is sized: {mends}"
-        ));
-    };
-    let days = (now - whole) / RESTS;
-    (now - whole >= WAITED).then(|| {
-        format!(
-            "what holds the disks was last measured whole {days:.0} days ago, each measure \
-             since cut short or none begun in its hours, {hours}, so each holder's size is \
-             that old: {mends}"
-        )
-    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Asks, Hour, Why, rest, waits};
+    use super::{Asks, Hour, Waiting, Why, rest};
     use crate::band::Band;
+    use crate::holders::owed::Owed;
     use crate::holders::{LastMeasure, RESTS};
     use crate::hours::Hours;
     use std::collections::BTreeMap;
@@ -384,50 +420,125 @@ mod tests {
         );
     }
 
+    /// What a guard says at `NOW` of a measure owed since `owed` seconds
+    /// before, the last whole one begun `whole` seconds before and the
+    /// last begun `began`, having last said so `said` seconds before.
+    fn says(
+        owed: Option<f64>,
+        whole: Option<f64>,
+        began: Option<f64>,
+        said: Option<f64>,
+    ) -> Option<(&'static str, String)> {
+        let ago = |ago: Option<f64>| ago.map(|ago| NOW - ago);
+        let owed = Owed {
+            since: ago(owed),
+            asked: false,
+            waited: ago(said),
+        };
+        let waiting = Waiting {
+            owed: &owed,
+            whole: ago(whole),
+            began: ago(began),
+            hours: Hours::parse("01:30-07:00").unwrap(),
+        };
+        waiting.says(NOW)
+    }
+
+    // Disks healthy for a week that filled at ten in the morning were
+    // warned that the last measure was seven days old, the machine
+    // never awake in its hours, and told to set the hours that put the
+    // read by day back: it was awake each night, with nothing owed.
+    #[test]
+    fn a_measure_waiting_for_the_night_it_is_meant_for_is_no_warning() {
+        let week = Some(7.0 * RESTS);
+        assert_eq!(
+            says(None, week, week, None),
+            None,
+            "disks healthy since the last whole measure say one waits"
+        );
+        assert_eq!(
+            says(Some(3600.0), week, week, None),
+            None,
+            "a measure owed an hour, the last whole one a week old, is said to wait"
+        );
+        assert_eq!(
+            says(Some(3600.0), None, None, None),
+            Some((
+                "",
+                "what holds the disks hasn't been measured whole yet and is next in its \
+                 hours, 01:30-07:00: until then no holder is sized"
+                    .to_owned()
+            )),
+            "a guard that never measured doesn't say, plainly, that its first waits"
+        );
+    }
+
     // A machine that sleeps through its hours never measures: said,
     // once a day, rather than each holder's size ageing unsaid.
     #[test]
-    fn a_measure_its_hours_kept_waiting_two_days_is_said_once_a_day() {
-        let night = Hours::parse("01:30-07:00").unwrap();
-        let never = waits(None, night, NOW, None);
+    fn a_measure_owed_two_days_is_a_warning_that_says_whether_any_began() {
+        let mends = "a machine never awake in its hours needs `holders.hours` set to hours it \
+                     is awake in, or to null for any hour";
+        let days = 3.0 * RESTS;
         assert_eq!(
-            never.as_deref(),
-            Some(
-                "what holds the disks hasn't been measured whole yet and is next in its \
-                 hours, 01:30-07:00, so until then no holder is sized: a machine never \
-                 awake in them needs `holders.hours` set to hours it is awake in, or to \
-                 null for any hour"
-            ),
-            "a guard that never measured whole, waiting for its hours, doesn't say so"
-        );
-        let stale = NOW - 3.0 * RESTS;
-        assert_eq!(
-            waits(Some(stale), night, NOW, None).as_deref(),
-            Some(
-                "what holds the disks was last measured whole 3 days ago, each measure \
-                 since cut short or none begun in its hours, 01:30-07:00, so each \
-                 holder's size is that old: a machine never awake in them needs \
-                 `holders.hours` set to hours it is awake in, or to null for any hour"
-            ),
-            "a whole measure three days old, its hours never met since, isn't said"
+            says(Some(days), Some(days + 60.0), Some(days + 60.0), None),
+            Some((
+                crate::WARNING_LEVEL,
+                format!(
+                    "a measure of what holds the disks has been owed 3 days and none began \
+                     in its hours, 01:30-07:00, the guard not up in them or a writers' hold \
+                     lasting through them, so each holder's size is 3 days old: {mends}"
+                )
+            )),
+            "a measure owed three days, none begun since, isn't warned of as that"
         );
         assert_eq!(
-            waits(Some(NOW - 2.0 * RESTS + 1.0), night, NOW, None),
+            says(Some(days), None, Some(3600.0), None),
+            Some((
+                crate::WARNING_LEVEL,
+                format!(
+                    "a measure of what holds the disks has been owed 3 days and each begun \
+                     in its hours, 01:30-07:00, was cut short, by a writers' hold or the \
+                     guard's own end, so no holder is sized: {mends}"
+                )
+            )),
+            "a measure owed three days, each begun since cut short, isn't warned of as that"
+        );
+        // The edge, to the second.
+        assert_eq!(
+            says(Some(2.0 * RESTS - 1.0), Some(days), None, None),
             None,
-            "a whole measure under two days old is said to wait"
+            "a measure owed under two days is warned of"
         );
-        assert!(
-            waits(Some(NOW - 2.0 * RESTS), night, NOW, None).is_some(),
-            "a whole measure two days old, its hours never met since, isn't said"
-        );
+        let level = |said: Option<(&'static str, String)>| said.map(|(level, _)| level);
         assert_eq!(
-            waits(Some(stale), night, NOW, Some(NOW - RESTS + 1.0)),
-            None,
-            "said again within a day"
+            level(says(Some(2.0 * RESTS), Some(days), None, None)),
+            Some(crate::WARNING_LEVEL),
+            "a measure owed two days isn't warned of"
         );
-        assert!(
-            waits(Some(stale), night, NOW, Some(NOW - RESTS)).is_some(),
-            "not said again a day on"
+    }
+
+    // Said at each step, a guard waiting for its hours would write a
+    // line every few seconds, all day; kept by the guard alone, each
+    // one started by day said it anew.
+    #[test]
+    fn a_measure_kept_waiting_is_said_once_a_day_whichever_guard_said_it_last() {
+        let days = Some(3.0 * RESTS);
+        let said = [0.0, 5.0, RESTS - 1.0, RESTS, -5.0].map(|ago| {
+            let first = says(Some(3600.0), None, None, Some(ago));
+            (first.is_some(), says(days, days, None, Some(ago)).is_some())
+        });
+        assert_eq!(
+            said,
+            [
+                (false, false),
+                (false, false),
+                (false, false),
+                (true, true),
+                (true, true)
+            ],
+            "a wait is said again within a day of when it was, or not a day on, or not \
+             where it was said ahead of now, the clock set back since"
         );
     }
 }

@@ -1514,7 +1514,7 @@ fn a_guard_started_again_measures_what_holds_the_disks_only_when_one_is_due() {
 }
 
 #[test]
-fn a_guard_started_again_with_a_source_added_measures_at_once() {
+fn a_guard_started_again_with_a_source_added_measures_at_once_with_no_hours() {
     // A source a switch adds shows unsized until a measure reaches it,
     // which the measure kept would otherwise hold off for half an hour to
     // six hours.
@@ -1573,7 +1573,7 @@ fn measured_by_a_first_guard(home: &Home, config: &Config) -> (f64, serde_json::
 }
 
 #[test]
-fn a_measure_the_last_guard_did_not_finish_is_taken_again_at_once() {
+fn a_measure_the_last_guard_did_not_finish_is_taken_again_at_once_with_no_hours() {
     // Stopped while measuring, it kept a measure that took no time yet,
     // which would otherwise read as finished and hold the next for hours.
     let home = Home::new();
@@ -3894,6 +3894,7 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
         notice: None,
         holders: Vec::new(),
         holders_at: None,
+        holders_owed_since: None,
         disks: Vec::new(),
         wont_run: std::collections::BTreeMap::new(),
     };
@@ -3975,6 +3976,7 @@ fn a_status_whose_estimates_only_drift_is_no_news() {
         notice: None,
         holders: Vec::new(),
         holders_at: None,
+        holders_owed_since: None,
         disks: Vec::new(),
         wont_run: std::collections::BTreeMap::new(),
     };
@@ -4048,6 +4050,7 @@ fn a_disks_counts_alone_are_no_news_and_its_health_or_a_disk_coming_is() {
         notice: None,
         holders: Vec::new(),
         holders_at: None,
+        holders_owed_since: None,
         disks,
         wont_run: std::collections::BTreeMap::new(),
     };

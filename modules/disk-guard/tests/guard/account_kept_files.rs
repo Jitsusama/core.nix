@@ -46,6 +46,10 @@ fn fields(said: &Value, at: &str, into: &mut BTreeSet<String>) {
 /// Midnight in UTC as 9 December 2026 began.
 const DECEMBER_9: f64 = 1_796_774_400.0;
 
+/// Since when the account's guard owes a measure of what holds the
+/// disks, as its memory keeps it: the afternoon after.
+const OWED: f64 = DECEMBER_9 + 54_000.0;
+
 /// A machine's config holding its disks' use to a kibibyte, so the
 /// account says a budget of the disk the case runs on.
 const CONFIG: &str = r#"{"version": 1, "scope": "system", "boot": "/boot", "budget": "1KiB",
@@ -159,6 +163,11 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
             "holders_measured_at",
             measured(),
         ),
+        (
+            env.state.join(disk_guard::state::MEMORY),
+            "holders_owed_since",
+            format!(r#"{{ "holders_owed": {{ "since": {OWED} }} }}"#),
+        ),
     ];
     let mut written: Vec<PathBuf> = steps.iter().map(|(file, ..)| file.clone()).collect();
     let mut named = account_kept_files(env);
@@ -166,7 +175,7 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
     named.sort();
     assert_eq!(
         named, written,
-        "the files the account says it reads aren't the eight this case moves"
+        "the files the account says it reads aren't the nine this case moves"
     );
     let mut said = account_answer(env, root).unwrap();
     for (file, field, text) in steps {
@@ -181,8 +190,10 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         said = now;
     }
     assert_eq!(
-        said["holders_measured_at"], DECEMBER_9,
-        "the account doesn't say when its guard last measured what holds the disks"
+        (&said["holders_measured_at"], &said["holders_owed_since"]),
+        (&Value::from(DECEMBER_9), &Value::from(OWED)),
+        "the account doesn't say when its guard last measured what holds the disks, or \
+         since when it owes a measure of them"
     );
     names_each_field(&said);
 }
