@@ -149,3 +149,108 @@ async fn a_starter_not_kept_of_a_lent_machine_is_said_once_a_link() {
         "once for the two, naming the first"
     );
 }
+
+// One lent machine never names a session of another machine's as the
+// starter of its lane: what that starter is then told, and whatever
+// reads a row's starter, would go by a stranger's word.
+#[tokio::test]
+async fn a_lent_machine_never_names_a_session_another_machine_shows() {
+    let skiff = Memory::default();
+    let far = json!({"session": "far", "addresses": ["OAR001"], "groups": []});
+    skiff
+        .put_presence("far", "kestrel", &far)
+        .expect("kestrel's presence is kept");
+    let (_skiff_end, _far_reading, mut far_writing) = hears_tern_lent(&skiff);
+    tern_says(
+        &mut far_writing,
+        &["lane"],
+        &[started("lane", true, Some("OAR001"))],
+    )
+    .await;
+    until(&skiff, |store| store.presences().len() == 2).await;
+    assert_eq!(
+        starter_kept(&skiff, "lane"),
+        Value::Null,
+        "kestrel shows the address, so tern's word of it is not kept"
+    );
+}
+
+// A machine out of reach too long to count for where a message goes
+// still shows its sessions' addresses: it is another machine yet, and
+// one that comes back with its session is named by no lent machine in
+// the meantime.
+#[tokio::test]
+async fn a_lent_machine_never_names_a_session_of_a_machine_long_out_of_reach() {
+    let skiff = Memory::default();
+    let far = json!({"session": "far", "addresses": ["OAR001"], "groups": []});
+    skiff
+        .put_presence("far", "kestrel", &far)
+        .expect("kestrel's presence is kept");
+    let long = now() - usable::UNREACHED_STILL_COUNTS - 60_000;
+    store::out_of_reach(&skiff, "kestrel", long, None, now());
+    let (_skiff_end, _far_reading, mut far_writing) = hears_tern_lent(&skiff);
+    tern_says(
+        &mut far_writing,
+        &["lane"],
+        &[started("lane", true, Some("OAR001"))],
+    )
+    .await;
+    until(&skiff, |store| store.presences().len() == 2).await;
+    assert_eq!(
+        starter_kept(&skiff, "lane"),
+        Value::Null,
+        "kestrel showed the address, however long ago a link reached it"
+    );
+}
+
+// An address is one whatever its case, as the mesh compares them, so
+// one this machine's own session lists in small letters is its own.
+#[tokio::test]
+async fn a_lent_machine_never_names_this_machines_session_in_another_case() {
+    let skiff = Memory::default();
+    skiff.start_here(
+        "home",
+        json!({"session": "home", "addresses": ["oar001"], "groups": []}),
+        true,
+    );
+    let (_skiff_end, _far_reading, mut far_writing) = hears_tern_lent(&skiff);
+    tern_says(
+        &mut far_writing,
+        &["lane"],
+        &[started("lane", true, Some("OAR001"))],
+    )
+    .await;
+    until(&skiff, |store| store.presences().len() == 2).await;
+    assert_eq!(
+        starter_kept(&skiff, "lane"),
+        Value::Null,
+        "this machine's own session goes by it"
+    );
+}
+
+// What was never kept of any end's word is kept of a lent machine's
+// no more: a starter of a session nothing holds, and a word that is
+// no address.
+#[tokio::test]
+async fn a_lent_machine_names_no_starter_of_what_nothing_holds_or_by_no_address() {
+    let skiff = Memory::default();
+    let (_skiff_end, _far_reading, mut far_writing) = hears_tern_lent(&skiff);
+    tern_says(
+        &mut far_writing,
+        &["unheld", "spaced"],
+        &[
+            started("unheld", false, Some("OAR001")),
+            started("spaced", true, Some("not an address")),
+        ],
+    )
+    .await;
+    until(&skiff, |store| store.presences().len() == 2).await;
+    assert_eq!(
+        (
+            starter_kept(&skiff, "unheld"),
+            starter_kept(&skiff, "spaced")
+        ),
+        (Value::Null, Value::Null),
+        "none for a session nothing holds, and none that is no address"
+    );
+}
