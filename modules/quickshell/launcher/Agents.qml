@@ -1566,10 +1566,7 @@ Provider {
                     return;
                 staying.address = address;
                 staying.reads = reads;
-                if (reads === "")
-                    staying.stop();
-                else
-                    staying.restart();
+                staying.restart();
             });
         return made === null ? null : SessionDrawer.shown(made, {
             clock: at => started(at),
