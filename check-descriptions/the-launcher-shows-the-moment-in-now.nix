@@ -142,5 +142,8 @@
   nothing off, and a page of this machine's own sites a room's look points at is opened
   and leaves the same way; and his Return on a look that waits on his pick steps in to its
   answers, the launcher staying, opening nothing and answering nothing, its Open the row
-  after them, where a look asking nothing still opens at Return
+  after them, landed on before it is stepped into so that Return doubled answers nothing,
+  a walk ending on its row stepping into nothing and told why, the row an act with its own
+  mark still, where a look asking nothing, or one whose every choice is held back, still
+  opens at Return
 ''

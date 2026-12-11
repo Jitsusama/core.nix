@@ -4034,7 +4034,37 @@ def read_at_return(shell: Shell, address: str, title: str, since: str) -> None:
     )
 
 
-def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell: Shell) -> None:
+def picked_by_a_return_of_its_own(shell: Shell, address: str, title: str) -> None:
+    """Step in to an asking look at Return, and answer it only by a Return past that one.
+
+    The step in lands on the look's row, so the same Return doubled does nothing (the
+    launcher's landedJustNow, which arming.qml holds Arming.js to); once the landing is no
+    longer fresh, Return on the answer rested on is a press of its own, and answers.
+    """
+    told = steers(address)
+    in_for_you(shell)
+    shell.launcher_until(lambda shown: "To Look At" in shown["rows"])
+    shell.down_to("To Look At")
+    shell.step_in()
+    shell.launcher_until(lambda shown: title in shown["rows"])
+    shell.down_to(title)
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: "Go Ahead" in shown["rows"] and not shown["landedFresh"])
+    rested = (shell.showing()["selected"] or {}).get("name")
+    assert rested == "Go Ahead", f"Return on {title} rested on {rested}"
+    assert steers(address) == told, f"stepping in to {title} answered it: {steers(address) - told}"
+    shell.send_key("ret")
+    shell.launcher_until(lambda _: len(steers(address) - told) > 0)
+    answered = [json.loads(one.read_text()) for one in steers(address) - told]
+    assert [(one.get("act"), one.get("value"), one.get("from")) for one in answered] == [
+        ("answer", "yes", "joel")
+    ], f"a second Return on {title}'s first answer told its session {answered}"
+    shell.close_launcher()
+
+
+def test_return_on_a_look_that_asks_rests_on_its_answers_its_go_to_keeping_the_launcher(
+    shell: Shell,
+) -> None:
     """Return on a look that waits on his pick lands on its answers; its Open keeps the launcher.
 
     A look a session raises with choices of its own waits on a pick, so Return on its row
@@ -4090,6 +4120,9 @@ def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell
             f"Return on a look's row answered it: {steers('ROOMER') - steered}"
         )
         shell.down_to("Go To")
+        # The step in landed on its row, so a Return this soon after it is taken for the
+        # same one doubled and does nothing, whichever row it rests on by then.
+        shell.launcher_until(lambda shown: not shown["landedFresh"])
         shell.send_key("ret")
         stays_up_saying(
             shell,
@@ -4099,6 +4132,7 @@ def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell
             f"a look that opened nothing was answered: {steers('ROOMER') - steered}"
         )
         shell.close_launcher()
+        picked_by_a_return_of_its_own(shell, "ROOMR3", "Third Terminal")
         read_at_return(shell, "ROOMR2", "Read Terminal", since)
     finally:
         for address, _ in laid:

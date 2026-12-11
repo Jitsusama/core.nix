@@ -2459,11 +2459,11 @@ Provider {
     // for the next (lookOpens), and never answers: an answer is one Return only
     // once Joel has stepped into what asks (modules/keys/language.toml's
     // answer), and nothing holds a look's writer to putting the safe choice
-    // first. One that waits on a pick of his is stepped into at Return, as
-    // what a session asks is (answerRow), landing on its choices with Open
-    // the row after them: Return there opened what it points at time after
-    // time, answered nothing, and nothing said the row leaves only at a pick
-    // (Joel, 2026-12-11: "i visit this, 20 times, and it doesn't go away").
+    // first. One that waits on a pick of his is stepped into at Return
+    // (pickFrom), resting on its choices with Open the row after them:
+    // Return there opened what it points at time after time, answered
+    // nothing, and nothing said the row leaves only at a pick (Joel,
+    // 2026-12-11: "i visit this, 20 times, and it doesn't go away").
     // Its acts, stepped into with Tab as any row holding rows is
     // (QueryKeys.js's into), hold its choices first, then Open, then Talk
     // and Go To on the cell behind it (cellActs), then Clear It, an ending
@@ -2487,13 +2487,15 @@ Provider {
         const wanted = one.want !== undefined;
         // A read opens nothing, so it runs at once with the launcher up, as Clear It does.
         const when = reads ? { stays: true } : { later: !wanted, now: wanted };
-        // One that waits on a pick he can make now steps in (Launcher.qml's enter); one that
-        // only shows him something, its one choice that he saw it, is answered as it opens.
-        // Only one that waits offers any (lookOffers).
+        // One that waits on a pick he can make now steps in (pickFrom); one that only shows
+        // him something, its one choice that he saw it, is answered as it opens. Only one
+        // that waits offers any (lookOffers). Its verb is its own, so the row stays an act
+        // to what reads a row by its verb (Catalogue.js's kindOf): a place's mark, drawer
+        // and walk aren't a look's.
         const returns = !Looks.asksNothing(one) && choices.length > 0 ? {
-            verb: "more",
+            verb: Words.verb("verb:on:look:pick"),
             stays: true,
-            run: () => provider.launcher?.enter(row)
+            run: () => provider.pickFrom(one, row)
         } : Object.assign({
             verb: Words.verb(opens),
             run: () => provider.openLook(one)
@@ -2552,6 +2554,25 @@ Provider {
             targets: inside
         }, returns));
         return row;
+    }
+
+    // His Return on a look that waits on a pick: landed on, as a row that changes
+    // something is (Launcher.qml's land), then stepped into. Landed first, so that
+    // Return doubled, a key bounced or pressed twice for one, does nothing on the
+    // choice it comes to rest on (landedJustNow), which is the writer's first and may
+    // not be the safe one. Only his own Return steps in: for a walk from outside it
+    // would raise the launcher on that choice, under his next Return, so it is refused
+    // and told why, as an answer is (answerLook); a walk naming its Open still opens.
+    function pickFrom(one, row) {
+        if (!Sprouting.fromJoel(provider.launcher ?? null)) {
+            const outside = (Words.of("verb:on:look:pick").said ?? {}).outside ?? "";
+            provider.launcher?.walkRefused?.(outside);
+            console.info(`Now: look ${Presented.quoted(one.id)} wasn't stepped into: ${outside}`);
+            return false;
+        }
+        provider.launcher?.land?.(row);
+        provider.launcher?.enter(row);
+        return true;
     }
 
     // What a look's row says at its side: the answer given, while it may

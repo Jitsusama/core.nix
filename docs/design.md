@@ -1824,7 +1824,8 @@ works the same way everywhere.
   checks and lines, a mail's sender and labels); its session, the quest
   being the eyebrow's; identifiers last. Every moment in it reads as
   When writes it, forward as back ("tomorrow 15:00"), one moment one
-  way. Return on a look opens it in its own program; on a
+  way. Return on a look opens it in its own program, or, where it
+  waits on a pick of his, steps in to its answers, Open after them; on a
   to-do it steps in, where the first act is where it's done: Go To its
   window when it names one, else Deal With It, bringing its session
   forward with a prompt filled in and never sent; then Mark It Done, Put
