@@ -275,7 +275,13 @@
 # then raised by 5 that day to the 48202 counted, for ten given back
 # gone to the shell before Reopen Them All is pressed: the case pressed
 # once the node listed none, the shell still read all ten as running
-# here and began none, and only the shell's own word says it reads none.
+# here and began none, and only the shell's own word says it reads none,
+# then raised by 157 that day to the 48359 counted, for an account's own
+# asks of its slices for idle cache: only a real kernel, handed the
+# account's cgroups by its manager, shows what it answers such an ask,
+# what a floor keeps from one and when its count of a floor taken from
+# rises, which the call summarizer and jobs-sorter were proven against
+# only on stand-ins written from those answers.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -292,7 +298,7 @@
   held = {
     duplicated-lines = 10771;
     suppressions = 564;
-    vm-test-lines = 48202;
+    vm-test-lines = 48359;
   };
   setOn = {
     duplicated-lines = "2026-12-11";
