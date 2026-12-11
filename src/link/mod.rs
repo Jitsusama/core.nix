@@ -61998,6 +61998,52 @@ mod tests {
         }
     }
 
+    // A hand fault the cases above let live, 11 December 2026: with
+    // a line heard over a link weighed by its sender too, as one
+    // kept with no word of a link is, a catch-up counted it among
+    // the lines it left, and the log said one more than were kept
+    // with no word of a link. Such a line is left by what its end
+    // passes on, as any heard over a link is, and the count is of
+    // the others.
+    #[tokio::test(start_paused = true)]
+    async fn a_catch_up_counts_no_line_heard_over_a_link_among_those_it_left() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, said) = skiff_holding_anothers();
+        let (heard, mut body) = SkiffsLines::line(5, "HER0N7");
+        body["heardFrom"] = json!("heron");
+        skiff.send_here(&heard, body);
+        let before = crate::lines::said().len();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), SIBLING).await;
+        let far = SIBLING.machine;
+        let done = |frames: &[Frame]| {
+            own_among(frames, &said).len() >= 3
+                && [&said[1], &said[3], &heard]
+                    .iter()
+                    .all(|id| noted_as_left(&skiff, far, id))
+        };
+        let frames = keeps_past(&mut lines, done).await;
+        assert_eq!(
+            own_among(&frames, std::slice::from_ref(&heard)),
+            Vec::<usize>::new(),
+            "the line heard over a link goes to no room beside"
+        );
+        let told = format!(
+            "skiff said {far} none of 2 lines kept here with no word of a link they were \
+             heard over: only sessions of other machines answer to the names they were \
+             said under, as the presences held here say, so each is its sender's \
+             machine's to say; the first is {} as HER0N7",
+            said[1]
+        );
+        assert_eq!(
+            said_past(
+                before,
+                "kept here with no word of a link they were heard over"
+            ),
+            [told],
+            "the log counts the two kept with no word of a link, and not the one heard"
+        );
+    }
+
     // The same, of an end that has yet to say what it declares, as
     // every end is while its link opens: a line of this machine's
     // own sessions goes to it at once, so a link's first catch-up
