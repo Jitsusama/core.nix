@@ -28,7 +28,11 @@
         "goneMany": "{count} folders gone",
         "reopened": "reopened",
         "folderGone": "folder gone",
-        "foldersGone": "folders gone"
+        "foldersGone": "folders gone",
+        "byNode": "its node brings it back",
+        "byPress": "ran in a fence, so only your Reopen brings it back",
+        "fenceUnsaid": "can't be reopened here: its node doesn't say the fence it ran in",
+        "fenceDiffers": "can't be reopened here: its node and its record disagree on its fence"
       }
     },
     {
@@ -407,6 +411,7 @@
         "unnamed": "not opened \u00b7 its session's id can't name a window",
         "unworded": "not opened \u00b7 its session's id is no plain word",
         "opening": "not asked again \u00b7 its window was asked for a moment ago",
+        "unbegun": "not reopened \u00b7 nothing here may begin it, as its row says",
         "unviewable": "started in its host \u00b7 it can't be viewed from here",
         "unviewableHost": "started in its host \u00b7 its host has a name it can't be viewed under",
         "unowned": "opening its own \u00b7 a window another program drew holds its name",

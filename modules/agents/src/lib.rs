@@ -29,6 +29,8 @@
 //! - `offers`: whether it can begin in the cloud, as the node's providers say.
 //! - `asker`: whether the shell asked, for what only it may ask.
 //! - `reopen`: the sessions there are to reopen, and what Joel said of them.
+//! - `returning`: what this machine's node says of bringing each back
+//!   after a boot, laid on its record to reopen.
 //! - `shut`: the sessions elsewhere whose window here shut under them,
 //!   kept to be offered again.
 //! - `recent`: the sessions closed this boot that Recent lists.
@@ -83,6 +85,7 @@ pub mod portals;
 pub mod receipts;
 pub mod recent;
 pub mod reopen;
+pub mod returning;
 pub mod row;
 pub mod said;
 pub mod seen;

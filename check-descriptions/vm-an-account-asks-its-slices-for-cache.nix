@@ -1,6 +1,6 @@
 ''
   on nixpkgs's kernel of the series modules/kernel builds, or while nixpkgs has none of it,
-  of the series the check names, with the machines' memory settings and swap, a unit of an
+  of the series the check names for it, with the machines' memory settings and swap, a unit of an
   account's own manager asks a slice of the account's for cache alone and is refused a group
   over the account's: cache a unit read and left stays in its slice's count once the unit has
   ended, and the ask is given it; an ask for more cache than is idle gives what there is and
