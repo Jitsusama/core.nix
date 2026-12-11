@@ -77,6 +77,22 @@ impl Marked {
         marked
     }
 
+    /// A call's line: the tool's name strong and bold, as pi's
+    /// screen titles a call, and what it was called with after it
+    /// in the line's own ink.
+    pub fn called(line: &str) -> Self {
+        let name = line.find(' ').unwrap_or(line.len());
+        let title = Face {
+            ink: Ink::Strong,
+            bold: true,
+            ..Face::default()
+        };
+        let mut marked = Self::default();
+        marked.push(&line[..name], title);
+        marked.push(&line[name..], Face::default());
+        marked
+    }
+
     /// A line of markdown as pi shows it, in a row `room` squares
     /// wide. `fenced` is whether the line before it stood inside a
     /// fence, and is left as whether the next one does.
@@ -413,5 +429,17 @@ mod tests {
         let whole = Marked::plain("bash make gate");
         let row: Vec<_> = whole.runs(5, 9).collect();
         assert_eq!(row, [(PLAIN, "make")]);
+        // A call is titled by its tool's name, whatever follows it.
+        let title = Face {
+            ink: Ink::Strong,
+            bold: true,
+            ..PLAIN
+        };
+        let call = Marked::called("bash make **gate**");
+        let row: Vec<_> = call.runs(0, call.text.len()).collect();
+        assert_eq!(row, [(title, "bash"), (PLAIN, " make **gate**")]);
+        let bare = Marked::called("standing");
+        let row: Vec<_> = bare.runs(0, 8).collect();
+        assert_eq!(row, [(title, "standing")]);
     }
 }

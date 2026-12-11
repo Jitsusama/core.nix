@@ -16,7 +16,7 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 /// One row of a line: how many squares it's set in by, and the
 /// bytes of the line it holds, so what draws the row can give each
 /// run of it the face the line gave that run.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Piece {
     pub inset: usize,
     pub from: usize,

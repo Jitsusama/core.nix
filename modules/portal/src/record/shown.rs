@@ -7,10 +7,17 @@
 //!
 //! The rows are drawn as pi draws a talk (modules/pi/home.nix), so
 //! the screen parts as a cell's does (`outline`): what Joel typed
-//! and what was said in his place stand on the sunken ground, a box
-//! each, and what the model wrote stands on the plain ground under
-//! them. The tools it called are a line each between, muted, and
-//! one that failed in the alert's ink.
+//! stands on the sunken ground, each thing he sent a box of its own
+//! with a row of the ground above and below its words, as pi pads
+//! one. What was said in his place is a row each on that ground,
+//! muted, and what the model wrote stands on the plain ground.
+//!
+//! A tool it called is one row on the ground pi tints a call's box
+//! with, its name strong and bold as pi titles one, and one that
+//! failed stands on the alert's tint in the alert's ink. A call and
+//! a thing said in his place are cut to the one row: a command may
+//! be a script and a peer's message a wall, each said by its start,
+//! and a second row of either read as a second call.
 //!
 //! Every row starts one square in from the terminal's edge and
 //! ends one short of its other, whatever its kind, so the page has
@@ -37,7 +44,7 @@ use crossterm::style::{
     Attribute, Color, Print, ResetColor, SetAttribute, SetBackgroundColor, SetForegroundColor,
 };
 use crossterm::terminal::{Clear, ClearType};
-use terminal_kit::layout::one_line;
+use terminal_kit::layout::{cut, one_line};
 
 use super::broken::{Piece, broken};
 use super::marked::{Face, Ink, Marked};
@@ -59,6 +66,38 @@ pub struct Inks {
     /// where the theme names no pigment for one
     /// (modules/theme/colour.nix), which is what pi draws it in.
     pub code: Color,
+    /// The ground under a tool's call, and under one that failed:
+    /// a tint of how it went over the window's own ground, as pi
+    /// tints a call's box (modules/pi/home.nix `tint`).
+    pub called: Color,
+    pub refused: Color,
+}
+
+/// A ground `hundredths` of `ink` over `under`, each channel to the
+/// nearest whole as the theme's own mix rounds it
+/// (modules/theme/mix.nix): the terminal's own ground where the
+/// theme gives no two colours to mix, as with the sixteen.
+fn tinted(ink: Color, under: Color, hundredths: u16) -> Color {
+    let (
+        Color::Rgb { r, g, b },
+        Color::Rgb {
+            r: red,
+            g: green,
+            b: blue,
+        },
+    ) = (ink, under)
+    else {
+        return Color::Reset;
+    };
+    let mix = |over: u8, under: u8| {
+        let mixed = u16::from(over) * hundredths + u16::from(under) * (100 - hundredths);
+        u8::try_from((mixed + 50) / 100).unwrap_or(u8::MAX)
+    };
+    Color::Rgb {
+        r: mix(r, red),
+        g: mix(g, green),
+        b: mix(b, blue),
+    }
 }
 
 impl Inks {
@@ -70,6 +109,8 @@ impl Inks {
             strong: theme.ink("strong"),
             rule: theme.ink("rule"),
             code: theme.ink("success"),
+            called: tinted(theme.ink("success"), theme.ink("background"), 10),
+            refused: tinted(theme.ink("alert"), theme.ink("background"), 12),
         }
     }
 }
@@ -149,13 +190,32 @@ impl Shown {
             self.fenced = false;
         }
         let room = self.wide.map(|wide| wide.saturating_sub(2 * EDGE).max(1));
-        let mut above = self.lines.last().map(|line| Set::of(line.kind));
-        for line in &lines[self.lines.len()..] {
-            let set = Set::of(line.kind);
-            if above.is_some_and(|above| above != set) {
+        let mut above = self.lines.last();
+        let gained = &lines[self.lines.len()..];
+        for (at, line) in gained.iter().enumerate() {
+            // Each thing he sent is a box of its own: a row of its
+            // ground above its words and one below, as pi pads it.
+            // A page gains an entry's lines together, so the last of
+            // them here is the entry's last.
+            let boxed = |other: &Line| other.kind == Kind::Person && other.at == line.at;
+            let his = line.kind == Kind::Person;
+            let opens = his && !above.is_some_and(boxed);
+            let closes = his && !gained.get(at + 1).is_some_and(boxed);
+            let apart = |above: &Line| Set::of(above.kind) != Set::of(line.kind) || opens;
+            if above.is_some_and(apart) {
                 queue!(out, Print("\r\n"))?;
             }
+            let padding = (Marked::default(), Piece::default());
+            if opens {
+                row(Kind::Person, &padding.0, padding.1, inks, out)?;
+            }
             let text = one_line(&line.text);
+            let text = match room {
+                Some(room) if !matches!(line.kind, Kind::Person | Kind::Model) => {
+                    cut(&text, room).into()
+                }
+                _ => text,
+            };
             // What he typed and what the model wrote are markdown,
             // shown as pi shows it; every other line is as written.
             let marked = if matches!(line.kind, Kind::Person | Kind::Model) {
@@ -164,6 +224,8 @@ impl Shown {
                     self.fenced = false;
                 }
                 Marked::of(&text, &mut self.fenced, room.unwrap_or(usize::MAX))
+            } else if matches!(line.kind, Kind::Tool | Kind::Failed) {
+                Marked::called(&text)
             } else {
                 Marked::plain(&text)
             };
@@ -171,7 +233,10 @@ impl Shown {
             for piece in broken(&marked.text, room.unwrap_or(0)) {
                 row(line.kind, &marked, piece, inks, out)?;
             }
-            above = Some(set);
+            if closes {
+                row(Kind::Person, &padding.0, padding.1, inks, out)?;
+            }
+            above = Some(line);
         }
         self.lines.extend_from_slice(&lines[self.lines.len()..]);
         out.flush()
@@ -188,7 +253,13 @@ fn row(
     inks: &Inks,
     out: &mut impl Write,
 ) -> io::Result<()> {
-    let grounded = matches!(kind, Kind::Person | Kind::Heard);
+    let ground = match kind {
+        Kind::Person | Kind::Heard => Some(inks.sunken),
+        Kind::Tool => Some(inks.called),
+        Kind::Failed => Some(inks.refused),
+        Kind::Model | Kind::Compacted | Kind::Missing => None,
+    };
+    let grounded = ground.is_some();
     let ink = match kind {
         Kind::Person | Kind::Model => Color::Reset,
         Kind::Heard | Kind::Tool | Kind::Compacted | Kind::Missing => inks.muted,
@@ -196,8 +267,8 @@ fn row(
     };
     // With no ground to tell his words by, they are bold.
     let bold = kind == Kind::Person && inks.sunken == Color::Reset;
-    if grounded {
-        queue!(out, SetBackgroundColor(inks.sunken))?;
+    if let Some(ground) = ground {
+        queue!(out, SetBackgroundColor(ground))?;
     }
     if ink != Color::Reset {
         queue!(out, SetForegroundColor(ink))?;
@@ -286,6 +357,8 @@ mod tests {
         strong: Color::AnsiValue(15),
         rule: Color::AnsiValue(2),
         code: Color::AnsiValue(10),
+        called: Color::AnsiValue(22),
+        refused: Color::AnsiValue(52),
     };
 
     /// What a terminal is written of `page` after what `shown` has
@@ -309,6 +382,9 @@ mod tests {
     /// What ends every row: the look put back, then the row.
     const END: &str = "\u{1b}[0m\u{1b}[0m\r\n";
 
+    /// The row of his ground above his words and below them.
+    const PAD: &str = "\u{1b}[48;5;8m  \u{1b}[K\u{1b}[0m\u{1b}[0m\r\n";
+
     /// What clears the terminal and all that scrolled off it.
     const CLEARED: &str = "\u{1b}[1;1H\u{1b}[2J\u{1b}[3J";
 
@@ -331,8 +407,13 @@ mod tests {
             json!({"type": "compaction", "id": "e5", "tokensBefore": 1200}),
             replied("e6", "It failed."),
         ];
+        // A call's name is strong and bold, then its row's own ink.
+        let named = |name: &str, ink: u8| {
+            format!("\u{1b}[1m\u{1b}[38;5;15m{name}\u{1b}[38;5;{ink}m\u{1b}[22m")
+        };
+        let (bash, read) = (named("bash", 7), named("read", 7));
         let rows = [
-            format!("\u{1b}[48;5;8m Run the gate \u{1b}[K{END}"),
+            format!("{PAD}\u{1b}[48;5;8m Run the gate \u{1b}[K{END}{PAD}"),
             "\r\n".to_owned(),
             "\u{1b}[48;5;8m\u{1b}[38;5;7m [Automated message, no human input: carry on] "
                 .to_owned(),
@@ -340,9 +421,12 @@ mod tests {
             "\r\n".to_owned(),
             format!(" I'll run it.{END}{END} Then read it.{END}"),
             "\r\n".to_owned(),
-            format!("\u{1b}[38;5;7m bash make gate{END}"),
-            format!("\u{1b}[38;5;7m read gate.log{END}"),
-            format!("\u{1b}[38;5;1m bash make: no rule{END}"),
+            format!("\u{1b}[48;5;22m\u{1b}[38;5;7m {bash} make gate \u{1b}[K{END}"),
+            format!("\u{1b}[48;5;22m\u{1b}[38;5;7m {read} gate.log \u{1b}[K{END}"),
+            format!(
+                "\u{1b}[48;5;52m\u{1b}[38;5;1m {} make: no rule \u{1b}[K{END}",
+                named("bash", 1)
+            ),
             "\r\n".to_owned(),
             format!("\u{1b}[38;5;7m Compacted from 1,200 tokens{END}"),
             "\r\n".to_owned(),
@@ -356,8 +440,50 @@ mod tests {
             ..INKS
         };
         let read = written(&mut Shown::default(), &page(&entries[..1]), &plain);
-        let bold = format!("\u{1b}[49m\u{1b}[1m Run the gate \u{1b}[K{END}");
+        let pad = format!("\u{1b}[49m\u{1b}[1m  \u{1b}[K{END}");
+        let bold = format!("{pad}\u{1b}[49m\u{1b}[1m Run the gate \u{1b}[K{END}{pad}");
         assert_eq!(read, bold, "his words with no ground under them");
+    }
+
+    #[test]
+    fn each_thing_he_sent_is_a_box_of_its_own_and_a_call_or_a_heard_line_is_one_row() {
+        let long = "make the whole gate and then read every line of what it wrote";
+        let called = json!({"type": "message", "id": "e4", "message": {"role": "assistant",
+        "content": [{"type": "toolCall", "name": "bash", "arguments": {"command": long}}]}});
+        let heard = format!("[Automated message, no human input: {long}]");
+        let entries = [
+            typed("e1", "Run the gate\n\nThen read it"),
+            typed("e2", "And say how it went"),
+            typed("e3", &heard),
+            called,
+        ];
+        let mut shown = Shown::default();
+        shown.to(Some(30));
+        let read = written(&mut shown, &page(&entries), &INKS);
+        let his = |words: &str| format!("\u{1b}[48;5;8m {words} \u{1b}[K{END}");
+        let rows = [
+            // A blank line of his own stands inside his box.
+            format!(
+                "{PAD}{}{PAD}{}{PAD}",
+                his("Run the gate"),
+                his("Then read it")
+            ),
+            "\r\n".to_owned(),
+            format!("{PAD}{}{PAD}", his("And say how it went")),
+            "\r\n".to_owned(),
+            format!("\u{1b}[48;5;8m\u{1b}[38;5;7m [Automated message, no… \u{1b}[K{END}"),
+            "\r\n".to_owned(),
+            "\u{1b}[48;5;22m\u{1b}[38;5;7m \u{1b}[1m\u{1b}[38;5;15mbash".to_owned(),
+            format!("\u{1b}[38;5;7m\u{1b}[22m make the whole gate… \u{1b}[K{END}"),
+        ];
+        assert_eq!(read, rows.concat(), "twenty-eight squares a row");
+        // A theme of two colours tints a call's ground as pi does,
+        // and one of the sixteen leaves it the terminal's own.
+        let (green, ground) = ((0x54, 0x9e, 0x6a), (0x11, 0x1c, 0x18));
+        let rgb = |(r, g, b): (u8, u8, u8)| Color::Rgb { r, g, b };
+        let tint = tinted(rgb(green), rgb(ground), 10);
+        assert_eq!(tint, rgb((0x18, 0x29, 0x20)), "a tenth of the green");
+        assert_eq!(tinted(Color::DarkGreen, rgb(ground), 10), Color::Reset);
     }
 
     #[test]
@@ -371,8 +497,8 @@ mod tests {
         shown.to(Some(16));
         let rows = [
             // His words keep their ground on every row they take.
-            format!("\u{1b}[48;5;8m Run the whole \u{1b}[K{END}"),
-            format!("\u{1b}[48;5;8m gate now \u{1b}[K{END}"),
+            format!("{PAD}\u{1b}[48;5;8m Run the whole \u{1b}[K{END}"),
+            format!("\u{1b}[48;5;8m gate now \u{1b}[K{END}{PAD}"),
             "\r\n".to_owned(),
             format!(" \u{1b}[38;5;7m- \u{1b}[39mIt passed at{END}"),
             format!("   the first{END}"),
@@ -387,7 +513,7 @@ mod tests {
         assert_eq!(written(&mut shown, &talk, &INKS), "", "the same width");
         shown.to(Some(40));
         let wider = written(&mut shown, &talk, &INKS);
-        let whole = format!("{CLEARED}\u{1b}[48;5;8m Run the whole gate now \u{1b}[K{END}");
+        let whole = format!("{CLEARED}{PAD}\u{1b}[48;5;8m Run the whole gate now \u{1b}[K{END}");
         assert!(wider.starts_with(&whole), "written anew: {wider:?}");
         assert!(wider.contains("It passed at the first try."), "{wider:?}");
         // With no width said, as into a pipe, a line stays whole.
@@ -408,8 +534,8 @@ mod tests {
         let (bold, light) = ("\u{1b}[1m", "\u{1b}[22m");
         let rows = [
             // His ground stays under a run of another ink or weight.
-            format!("\u{1b}[48;5;8m Run {code}make gate{text} {bold}now{light} \u{1b}[K{END}"),
-            "\r\n".to_owned(),
+            format!("{PAD}\u{1b}[48;5;8m Run {code}make gate{text} {bold}now{light} \u{1b}[K{END}"),
+            format!("{PAD}\r\n"),
             format!(" {bold}\u{1b}[38;5;15mGate{text}{light}{END}"),
             format!(" \u{1b}[38;5;7m- {text}\u{1b}[3mIt\u{1b}[23m passed.{END}"),
             format!(" \u{1b}[38;5;2m```sh{text}{END}"),
@@ -426,7 +552,8 @@ mod tests {
         };
         let read = written(&mut Shown::default(), &page(&entries[..1]), &plain);
         let row = format!("\u{1b}[49m{bold} Run {code}make gate{text} now \u{1b}[K{END}");
-        assert_eq!(read, row, "no weight taken off his words");
+        let pad = format!("\u{1b}[49m{bold}  \u{1b}[K{END}");
+        assert_eq!(read, [&*pad, &*row, &*pad].concat(), "no weight taken off");
     }
 
     #[test]
@@ -438,10 +565,8 @@ mod tests {
         let mut talk = page(&[typed("e1", "Run the gate")]);
         let mut shown = Shown::default();
         let first = written(&mut shown, &talk, &INKS);
-        assert!(
-            first.starts_with("\u{1b}[48;5;8m Run"),
-            "the first: {first:?}"
-        );
+        let begun = format!("{PAD}\u{1b}[48;5;8m Run");
+        assert!(first.starts_with(&begun), "the first: {first:?}");
         assert_eq!(written(&mut shown, &talk, &INKS), "", "nothing new");
         talk.take(&follows("e2", "e1", "assistant", "It passed.").to_string());
         let more = format!("\r\n It passed.{END}");
