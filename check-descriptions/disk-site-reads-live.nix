@@ -49,7 +49,9 @@
   digit in view,
   the row's foot still over the hold's
   first ink at a desk's width once the disk shown is 95% and then 99.5% full with its line at
-  97%, with four disks and with nine, a second disk kept through the skip
+  97%, and where each figure beside the hull stands highest and is still written over, what
+  is in the hold at 88.79% full and the line's with the line at 88.79%, with four disks and
+  with nine, a second disk kept through the skip
   link's address, words in the address that open on no slash naming no disk and drawn
   nowhere with the account left drawn, on the page as it opens and, read while they are
   still its address, on the page open on a second disk, where a name holding an override

@@ -36,7 +36,8 @@ panned it at a reading, ask for no scrollbar on that row and bring a place the r
 cuts wholly into it once Tab reaches it, with its ring inside its box, and bring
 nothing in under a press on the part of such a place that shows, whose disk it shows,
 keep the row's foot over the hold's first ink once the disk shown
-is nearly full, keep a disk through an address that names none, take words in
+is nearly full, and where a figure beside the hull stands highest and is still written
+over the water or the line, keep a disk through an address that names none, take words in
 the address that open on no slash as no disk, and a name holding what no reader
 sees or longer than a path, say a name from the root that no disk has back, cut
 and isolated, with the account off the page until a link back is followed,
@@ -1594,6 +1595,8 @@ def test_a_place_wider_than_the_row_is_brought_to_its_start_with_its_digit_in_vi
         opened.close()
 
 
+# The names of the two figures the wide drawing writes beside its hull.
+HELD, LINED = "in the hold", "your line"
 # Three more mounts, long enough that at a desk's width their places run over where the
 # wide drawing writes its figures beside the hull.
 WIDE_MOUNTS = ["/home", "/run/media/someone/backups", "/var/lib/machines"]
@@ -1614,6 +1617,20 @@ ACROSS = """() => {
     named("in the hold"),
     named("your line"),
   ];
+}"""
+
+# Whether what is in the hold is written over the water, and the figure of Joel's line
+# over the line: each by its name's line against the height of what it is written beside.
+WRITTEN_OVER = """() => {
+  const line = (name) =>
+    Number([...document.querySelectorAll("#hull text.name")].find((words) =>
+      words.textContent === name).getAttribute("y"));
+  const height = (drawn) =>
+    Number(/^M[0-9.]+ ([0-9.]+)/u.exec(document.querySelector(drawn).getAttribute("d"))[1]);
+  return {
+    "in the hold": line("in the hold") < height("#hull .wave"),
+    "your line": line("your line") < height("#hull .load-line"),
+  };
 }"""
 
 
@@ -1649,17 +1666,25 @@ def test_the_disks_row_lies_clear_of_the_drawings_words_however_full_the_disk_sh
         )
         # The wide drawing writes what is in the hold over the water and Joel's line over
         # the line, so a disk nearly full, or a line set nearly at its size, would lift
-        # them into the room over the hull's rail, where the row lies.
-        for share, line in ((0.95, 0.97), (0.995, 0.97)):
+        # them into the room over the hull's rail, where the row lies. The drawing writes
+        # each under instead once it is 26 of the hold's 232 px from the deck, 88.793%, so
+        # at 88.79% a figure stands highest and is still written over: what is in the hold,
+        # then the line's. Only there do the boxes a browser gives the words near the row.
+        tried = ((0.95, 0.97, ""), (0.995, 0.97, ""), (0.8879, 0.7, HELD), (0.5, 0.8879, LINED))
+        for share, line, over in tried:
             where = f"at {size} with {len(mounts) + 1} disks, the one shown {share:.1%} full"
             accounting_daemon.tell("disk-account", changed=[full_at(day, share, line)])
             expect(page.locator("#said"), "the disk's new use wasn't heard").to_contain_text(
                 f"{share:.1%} full", timeout=PACE_MS
             )
-            for words in ("in the hold", "your line"):
+            for words in (HELD, LINED):
                 expect(page.locator("#hull"), f"the hold stopped saying {words}").to_contain_text(
                     words
                 )
+            # Else the figure is sunk here too, and nothing is read at its highest.
+            assert not over or page.evaluate(WRITTEN_OVER)[over], (
+                f"{over} is written under what it is said of {where}, the line at {line:.2%}"
+            )
             across, hold, mark = page.evaluate(ACROSS)
             # Else the places stand between the two figures, and the case holds nothing.
             between = (

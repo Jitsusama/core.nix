@@ -224,7 +224,9 @@ Each of those needs no browser and no daemon.
   foot
   still over the hold's first ink at a desk's width, with four disks and
   with nine, once the disk shown is 95% and then 99.5% full with its
-  line at 97%, a second disk
+  line at 97%, and where each of the drawing's two figures stands
+  highest and is still written over, the water's at 88.79% full and
+  the line's with the line there, a second disk
   kept through an address that names none, an address whose words open
   on no slash naming no disk and drawn nowhere, as the page opens and
   once it is open on a second disk, where a name holding an override of
