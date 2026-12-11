@@ -297,6 +297,9 @@ pub struct Measured {
     pub sized: Vec<(Place, u64)>,
     pub spared: usize,
     pub rested: BTreeMap<PathBuf, f64>,
+    /// How many places it walked: a place gone, or one that wouldn't
+    /// open, is neither walked nor spared nor rested.
+    pub walked: usize,
     pub costliest: Vec<(PathBuf, LastWalk)>,
     pub short: Vec<(PathBuf, String)>,
 }
@@ -430,6 +433,7 @@ pub fn measure(places: Vec<Place>, kept: &mut Sized, asking: &Asking) -> Option<
     }
     kept.places = sized;
     kept.walks = walks;
+    measured.walked = walked.len();
     measured.costliest = walks::costliest(walked);
     Some(measured)
 }
@@ -516,8 +520,9 @@ pub const MOVED: u64 = 1 << 30;
 pub const SPARED: f64 = 100.0;
 
 /// The longest a measure waits for its own length, in seconds, so the
-/// ledger, which reads a day's growth from a measure within the day, has
-/// one however long a walk of everything takes: the first after a boot.
+/// ledger, which reads a day's growth from the measure nearest a day
+/// old, has one however long a walk of everything takes: the first
+/// after a boot.
 pub const MEASURED_AT_MOST: f64 = 12.0 * 3600.0;
 
 /// When what holds the disks was last measured, the bytes used on each
@@ -534,6 +539,10 @@ pub struct LastMeasure {
     /// unsized until a measure reaches it, is measured at once.
     #[serde(default)]
     pub sources: Option<std::collections::BTreeSet<String>>,
+    /// Whether a clear someone asked for began it: unfinished as its
+    /// guard ends, it is owed at once and not in the measure's hours.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub asked: bool,
 }
 
 /// Whether what holds the disks is due a measure at `now`, with `used` the

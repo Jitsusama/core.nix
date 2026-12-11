@@ -2,6 +2,7 @@
 //! holder, and stands down as a writers' hold begins.
 
 use super::{Guard, held_off};
+use crate::WARNING_LEVEL;
 use crate::band::Band;
 use crate::disk_reads::{Walk, Walked};
 use crate::holders::{Asking, Clears, LastMeasure, LastWalk};
@@ -13,8 +14,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError};
 use std::thread::JoinHandle;
 
+mod says;
 mod why;
 use why::{Asks, Hour, Why};
+
+/// What hears each line the guard says of a measure.
+type Hears = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// What the next measure of what holds the disks goes by.
 #[derive(Default)]
@@ -27,6 +32,9 @@ pub(super) struct Again {
     cut_short: bool,
     /// When the guard last said its hours keep a measure waiting.
     waited: Option<f64>,
+    /// What hears each line the guard says of a measure, beside the
+    /// line being said: what a case listens with.
+    hears: Option<Hears>,
     /// Each path a clear took from within the day, with when. A place
     /// one lies in, or under, is sized whatever rest its last walk
     /// earned where the clear is no older than the walk, so no holder
@@ -38,6 +46,36 @@ pub(super) struct Again {
 }
 
 impl Again {
+    /// What the next measure goes by as a guard starts, the last
+    /// guard having `left` one unfinished or not: one a clear asked
+    /// for is owed at once still, where cut short by the guard's end
+    /// it waited for its hours as if nobody had asked.
+    pub(super) fn after(left: Option<&LastMeasure>) -> Again {
+        Again {
+            asked: left.is_some_and(|left| left.asked),
+            ..Again::default()
+        }
+    }
+
+    /// Notes a measure cut short, or never begun, as owed: at once
+    /// where a clear `asked` for it, and in its hours otherwise.
+    fn owes(&mut self, asked: bool) {
+        if asked {
+            self.asked = true;
+        } else {
+            self.cut_short = true;
+        }
+    }
+
+    /// Says `line` of a measure in the guard's log, at `level`, and
+    /// hands it to what a case has listen.
+    fn says(&self, level: &str, line: &str) {
+        say!("{level}disk-guard: {line}");
+        if let Some(hears) = &self.hears {
+            hears(line);
+        }
+    }
+
     /// Notes that a clear took from `path` at `at`, in wall seconds,
     /// and says so in the guard's log once more are noted than are
     /// kept apart: folders then stand for them, and each place in or
@@ -65,10 +103,11 @@ impl Again {
     }
 
     /// What the guard's log says where its `hours` keep a measure
-    /// waiting at `now`, the `last` as old as it is (`why::waits`),
-    /// noted as said, so it is said once a day and not at each step.
-    fn waits(&mut self, last: Option<&LastMeasure>, hours: Hours, now: f64) -> Option<String> {
-        let line = why::waits(last, hours, now, self.waited)?;
+    /// waiting at `now`, the last `whole` one as old as it is
+    /// (`why::waits`), noted as said, so it is said once a day and not
+    /// at each step.
+    fn waits(&mut self, whole: Option<f64>, hours: Hours, now: f64) -> Option<String> {
+        let line = why::waits(whole, hours, now, self.waited)?;
         self.waited = Some(now);
         Some(line)
     }
@@ -96,11 +135,12 @@ impl Again {
     }
 }
 
-/// What a whole measure did: of how many places, how many it spared
-/// the walk, how many it rested, how many a fault left short or with
-/// no size, and the costliest of the walks it made.
+/// What a whole measure did: of how many places, how many it walked,
+/// how many it spared the walk, how many it rested, how many a fault
+/// left short or with no size, and the costliest of the walks it made.
 struct Ended {
     places: usize,
+    walks: usize,
     spared: usize,
     rested: usize,
     short: usize,
@@ -175,6 +215,7 @@ impl Handed {
         });
         let ended = Ended {
             places: named,
+            walks: whole.walked,
             spared: whole.spared,
             rested: whole.rested.len(),
             short: whole.short.len(),
@@ -199,45 +240,21 @@ pub(super) struct Measuring {
     asked: bool,
 }
 
-/// What the guard's log says as a measure of `places` places begins,
-/// for `why`: what it reads for, since it reads gigabytes.
-fn begins_line(why: &str, places: usize) -> String {
-    format!(
-        "the measure of what holds the disks begins, {why}: it sizes {places} places to \
-         say what holds each disk, and takes nothing"
-    )
-}
-
-/// What the guard's log says as the measure begun at `at`, in wall
-/// seconds, ends: what it read and how long it took, and of its
-/// places how many it walked, or that it was cut short.
-fn ended_line(at: f64, walked: Walked, ended: Option<&Ended>) -> String {
-    let began = crate::clock::stamp(at);
-    let read = walked
-        .read
-        .map_or_else(|| "an amount not told here".to_owned(), crate::units::shown);
-    let seconds = walked.seconds;
-    let Some(ended) = ended else {
-        return format!(
-            "the measure of what holds the disks begun at {began} was cut short, having \
-             read {read} in {seconds:.0} s: what it sized is kept"
-        );
-    };
-    let (rested, spared) = (ended.rested, ended.spared);
-    let walks = ended.places.saturating_sub(rested + spared);
-    let short = match ended.short {
-        0 => String::new(),
-        short => format!(", {short} of them not sized whole"),
-    };
-    format!(
-        "the measure of what holds the disks begun at {began} read {read} in {seconds:.0} s: \
-         of {} places it walked {walks}{short}, {rested} resting on their last walk and \
-         {spared} spared by their stamps",
-        ended.places
-    )
-}
-
 impl Guard {
+    /// Has `hears` hear each line the guard says of a measure of what
+    /// holds the disks, beside saying it: what a case hands a guard to
+    /// prove what it says of one, and when.
+    pub fn measure_heard_by(&mut self, hears: Hears) {
+        self.remeasure.hears = Some(hears);
+    }
+
+    /// When the last measure to end whole began, in wall seconds: this
+    /// guard's, or the one before's as its ledger kept it.
+    fn measured_whole(&self) -> Option<f64> {
+        let measured = self.measured.lock().unwrap_or_else(PoisonError::into_inner);
+        measured.as_ref().map(|(at, ..)| *at)
+    }
+
     /// Whether a disk is below healthy or holds more than its budget:
     /// only then is what holds the disks measured.
     fn pressed(&self) -> bool {
@@ -258,6 +275,7 @@ impl Guard {
     /// runs.
     pub(super) fn measure_holders(&mut self, now: f64) {
         let held = held_off(self.writers_held, self.worst_band());
+        let hours = self.config.holders.hours;
         if let Some(measuring) = &self.measuring
             && !measuring.thread.is_finished()
         {
@@ -265,17 +283,21 @@ impl Guard {
             // call it read on through it, a quarter of an hour at 70 MB
             // a second on 8 December.
             if held && !measuring.stop.swap(true, Ordering::Relaxed) {
-                say!(
-                    "disk-guard: the measure of what holds the disks stands down for the \
-                     writers' hold, keeping what it sized, and begins again as the hold ends"
-                );
+                let goes_on = says::goes_on(measuring.asked, hours);
+                self.remeasure.says("", &says::stood_down(&goes_on));
             }
             return;
         }
-        if let Some(Measuring { thread, asked, .. }) = self.measuring.take()
-            && let Ok((walked, ended)) = thread.join()
-        {
-            self.measure_ended(now, asked, walked, ended);
+        if let Some(Measuring { thread, asked, .. }) = self.measuring.take() {
+            if let Ok((walked, ended)) = thread.join() {
+                self.measure_ended(now, asked, walked, ended);
+            } else {
+                // Its thread panicked, and no line would say the
+                // measure the log saw begin ever ended.
+                let began = self.memory.holders_measured.as_ref();
+                let at = began.map_or(now, |began| began.at);
+                self.remeasure.says(WARNING_LEVEL, &says::unheard(at));
+            }
         }
         if !self.pressed() {
             return;
@@ -307,12 +329,14 @@ impl Guard {
             last,
             used: &used,
         };
-        let hours = self.config.holders.hours;
         let hour = Hour::at(hours, now);
         let Some(why) = asks.why(hour, now) else {
-            let waits = hours.and_then(|hours| self.remeasure.waits(last, hours, now));
+            // By the last to end whole: the last begun says nothing
+            // of how old the sizes are where each since was cut short.
+            let whole = self.measured_whole();
+            let waits = hours.and_then(|hours| self.remeasure.waits(whole, hours, now));
             if let Some(line) = waits {
-                say!("disk-guard: {line}");
+                self.remeasure.says(WARNING_LEVEL, &line);
             }
             return;
         };
@@ -328,6 +352,7 @@ impl Guard {
             used,
             took: 0.0,
             sources: Some(sources),
+            asked,
         };
         self.begin_measure(began, asked, hour, &why.words(hours));
     }
@@ -337,8 +362,7 @@ impl Guard {
     fn begin_measure(&mut self, began: LastMeasure, asked: bool, hour: Hour, why: &str) {
         let now = began.at;
         let cleared = self.remeasure.begins(now, self.journal.took());
-        // On a disk nearly full, which place grew is worth every walk.
-        let rest = (self.worst_band() < Band::NearlyFull).then(|| hour.rests());
+        let rest = why::rest(self.worst_band(), hour);
         // Said, since restarts closer together than a measure lasts each
         // throw one away.
         if let Some(unfinished) = self.unfinished.take() {
@@ -352,7 +376,8 @@ impl Guard {
         // it unfinished and says so as it measures again.
         self.saved_at = None;
         let places = crate::holders::places(&self.config);
-        say!("disk-guard: {}", begins_line(why, places.len()));
+        let begins = says::begins(now, why, places.len(), rest);
+        self.remeasure.says("", &begins);
         let stop = Arc::new(AtomicBool::new(false));
         let handed = Handed {
             state: self.state().to_owned(),
@@ -373,7 +398,12 @@ impl Guard {
                     asked,
                 });
             }
-            Err(error) => say!("disk-guard: measuring what holds the disks: {error}"),
+            // Kept as begun, it stood for its hours' one measure, and
+            // the night went by with none.
+            Err(error) => {
+                self.remeasure.owes(asked);
+                self.remeasure.says(WARNING_LEVEL, &says::unbegun(&error));
+            }
         }
     }
 
@@ -388,20 +418,20 @@ impl Guard {
         // Stamped when it began, as every other walk is, so it sorts
         // beside the pass it ran with rather than at this later step.
         let at = began.as_ref().map_or(now, |began| began.at);
-        say!("disk-guard: {}", ended_line(at, walked, ended.as_ref()));
         if ended.is_some() {
             if let Some(began) = began {
                 began.took = walked.seconds;
             }
             // Saved at this step, since how long it took spaces the next.
             self.saved_at = None;
-        } else if asked {
-            // Cut short, it took no time yet, so a guard started again
-            // finds it unfinished, as this one does once the hold ends.
-            self.remeasure.asked = true;
         } else {
-            self.remeasure.cut_short = true;
+            // Cut short, it took no time yet, so a guard started again
+            // finds it unfinished, and owed as this one has it.
+            self.remeasure.owes(asked);
         }
+        let goes_on = says::goes_on(asked, self.config.holders.hours);
+        let line = says::ended(at, walked, ended.as_ref(), &goes_on);
+        self.remeasure.says("", &line);
         let mut lines = vec![Line::Walk {
             at,
             step: "holders",
@@ -432,9 +462,8 @@ impl Guard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Again, Ended, Handed};
+    use super::{Again, Handed};
     use crate::anchor::{Counted, Dir};
-    use crate::disk_reads::Walked;
     use crate::holders::{Clears, Kind, Owner, Place, RESTS};
     use crate::hours::Hours;
     use std::ffi::OsStr;
@@ -661,56 +690,6 @@ mod tests {
             later.into_iter().collect::<Vec<_>>(),
             [gone],
             "a clear a day old ends no rest: no walk that rests is older"
-        );
-    }
-
-    // On 10 December a measure read 7 GB in three minutes, twice, and
-    // the guard's log said nothing from before it began until after it
-    // ended: what read the drive was found from its journal.
-    #[test]
-    fn a_measure_says_what_it_reads_for_as_it_begins_and_what_it_read_as_it_ends() {
-        assert_eq!(
-            super::begins_line("the first in its hours, 01:30-07:00", 812),
-            "the measure of what holds the disks begins, the first in its hours, \
-             01:30-07:00: it sizes 812 places to say what holds each disk, and takes nothing",
-            "what a measure reads for isn't said as it begins"
-        );
-        let walked = |read| Walked {
-            seconds: 176.4,
-            read,
-        };
-        let ended = |short| Ended {
-            places: 812,
-            spared: 763,
-            rested: 40,
-            short,
-            costliest: Vec::new(),
-        };
-        let began = crate::clock::stamp(1_796_934_056.0);
-        let said = |read, ended: Option<Ended>| {
-            super::ended_line(1_796_934_056.0, walked(read), ended.as_ref())
-        };
-        assert_eq!(
-            said(Some(7 << 30), Some(ended(0))),
-            format!(
-                "the measure of what holds the disks begun at {began} read 7.0 GiB in 176 s: \
-                 of 812 places it walked 9, 40 resting on their last walk and 763 spared by \
-                 their stamps"
-            ),
-            "what a whole measure read, and of how many places, isn't said as it ends"
-        );
-        assert!(
-            said(Some(7 << 30), Some(ended(2)))
-                .contains("it walked 9, 2 of them not sized whole, 40 resting"),
-            "the places a fault left short aren't counted in the line of a measure's end"
-        );
-        assert_eq!(
-            said(None, None),
-            format!(
-                "the measure of what holds the disks begun at {began} was cut short, having \
-                 read an amount not told here in 176 s: what it sized is kept"
-            ),
-            "a measure cut short, its reads untold as on a Mac, isn't said as it ends"
         );
     }
 

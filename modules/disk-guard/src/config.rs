@@ -893,9 +893,13 @@ pub struct Holders {
 }
 
 impl Holders {
-    /// The night, as for linking the store's files.
+    /// The night, as for linking the store's files, from seven minutes
+    /// later: what a timer starts by the quarter hour reads the disk
+    /// from its first second, and so do the night's count and linking
+    /// from theirs. On 11 December a measure and a sweep of trees
+    /// began in one second and read 13 GB between them.
     fn hours() -> Option<Hours> {
-        Dedupe::hours()
+        Hours::parse("01:37-07:00").ok()
     }
 }
 

@@ -710,11 +710,13 @@ fn a_kind_of_the_stores_holders_that_names_no_link_is_refused_with_the_config() 
 #[test]
 fn what_holds_the_disks_is_measured_by_night_unless_the_config_says_any_hour() {
     let plain = r#"{"version": 1, "scope": "user", "sources": {}}"#;
-    let night = disk_guard::hours::Hours::parse("01:30-07:00").unwrap();
+    // Off the quarter hour, when timers start what reads the disk, and
+    // off 01:30, when the night's count and linking begin.
+    let night = disk_guard::hours::Hours::parse("01:37-07:00").unwrap();
     assert_eq!(
         Config::parse(plain).unwrap().holders.hours,
         Some(night),
-        "by night unless told, as the store's files are linked"
+        "by night unless told, a few minutes after the store's files are linked"
     );
     let roots = r#"{"version": 1, "scope": "user", "sources": {},
                     "holders": {"roots": ["/home/u/.cache"]}}"#;

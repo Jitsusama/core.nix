@@ -4,6 +4,7 @@
 //! asks it by day: on 10 December two read 7 GB each in three minutes
 //! beside the person at the machine.
 
+use crate::band::Band;
 use crate::holders::{LastMeasure, RESTS};
 use crate::hours::Hours;
 use std::collections::BTreeMap;
@@ -40,6 +41,14 @@ impl Hour {
             Hour::Any | Hour::Outside => RESTS,
         }
     }
+}
+
+/// How old a costly walk may be, in seconds, for its place to rest at
+/// a measure begun at `hour` with the fullest disk in the band
+/// `worst`: none on a disk nearly full, where which place grew is
+/// worth every walk.
+pub(super) fn rest(worst: Band, hour: Hour) -> Option<f64> {
+    (worst < Band::NearlyFull).then(|| hour.rests())
 }
 
 /// Why a measure begins.
@@ -121,12 +130,16 @@ impl Asks<'_> {
 pub(super) const WAITED: f64 = 2.0 * RESTS;
 
 /// What the guard's log says where its `hours` keep a measure waiting
-/// at `now`: that none has been made yet, or that the `last` is two
-/// days old or more, the guard having been up in none of its hours
-/// since, as on a machine that sleeps through them. None otherwise,
-/// and none within a day of `said`, when it last said so.
+/// at `now`: that none has ended whole yet, or that the last to do so
+/// began at `whole`, two days ago or more, each since having been cut
+/// short or the guard up in none of its hours, as on a machine that
+/// sleeps through them. Either names what mends it. It goes by the
+/// last whole measure and not the last begun: one begun and cut short
+/// each night, by a call that falls in its hours, kept the last begun
+/// under a day old while no size was newer than the week. None
+/// otherwise, and none within a day of `said`, when it last said so.
 pub(super) fn waits(
-    last: Option<&LastMeasure>,
+    whole: Option<f64>,
     hours: Hours,
     now: f64,
     said: Option<f64>,
@@ -134,24 +147,28 @@ pub(super) fn waits(
     if said.is_some_and(|said| (0.0..RESTS).contains(&(now - said))) {
         return None;
     }
-    let Some(last) = last else {
+    let mends = "a machine never awake in them needs `holders.hours` set to hours it is \
+                 awake in, or to null for any hour";
+    let Some(whole) = whole else {
         return Some(format!(
-            "what holds the disks is measured in its hours, {hours}, and hasn't been yet: \
-             until then no holder is sized"
+            "what holds the disks hasn't been measured whole yet and is next in its hours, \
+             {hours}, so until then no holder is sized: {mends}"
         ));
     };
-    let days = (now - last.at) / RESTS;
-    (now - last.at >= WAITED).then(|| {
+    let days = (now - whole) / RESTS;
+    (now - whole >= WAITED).then(|| {
         format!(
-            "what holds the disks was last measured {days:.0} days ago, no measure having \
-             begun in its hours, {hours}, since: each holder's size is that old"
+            "what holds the disks was last measured whole {days:.0} days ago, each measure \
+             since cut short or none begun in its hours, {hours}, so each holder's size is \
+             that old: {mends}"
         )
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Asks, Hour, Why, waits};
+    use super::{Asks, Hour, Why, rest, waits};
+    use crate::band::Band;
     use crate::holders::{LastMeasure, RESTS};
     use crate::hours::Hours;
     use std::collections::BTreeMap;
@@ -166,6 +183,7 @@ mod tests {
             used: BTreeMap::new(),
             took: 180.0,
             sources: None,
+            asked: false,
         }
     }
 
@@ -297,11 +315,49 @@ mod tests {
                 "at {hour:?} a walk rests {within} s, not {rests}"
             );
         }
-        let night = Hours::parse("01:30-07:00").unwrap();
         assert_eq!(Hour::at(None, NOW), Hour::Any, "with no hours, any is one");
-        // Local time is the test's own, so by the hours' own word.
-        let by_hours = night.held_for_at(NOW).map_or(Hour::Outside, Hour::Within);
-        assert_eq!(Hour::at(Some(night), NOW), by_hours, "by the hours named");
+        // Local time is the test's own, so the hours are named around
+        // it: the two that began ten minutes before `NOW`, to the
+        // second, and the two that begin an hour after it.
+        let minute = crate::clock::minute_of_day(NOW).expect("the test's time has a local minute");
+        let named = |from: u32| {
+            let (from, to) = ((minute + from) % 1440, (minute + from + 120) % 1440);
+            let hours = format!(
+                "{:02}:{:02}-{:02}:{:02}",
+                from / 60,
+                from % 60,
+                to / 60,
+                to % 60
+            );
+            Hours::parse(&hours).unwrap()
+        };
+        assert_eq!(
+            Hour::at(Some(named(1430)), NOW),
+            Hour::Within(600.0 + NOW.rem_euclid(60.0)),
+            "ten minutes into its hours"
+        );
+        assert_eq!(
+            Hour::at(Some(named(60)), NOW),
+            Hour::Outside,
+            "an hour before its hours"
+        );
+    }
+
+    // The window a night's measure rests its places by reached the walk
+    // through three hands, each proven apart and the joining of them by
+    // nothing: a day's rest handed on instead passed every case.
+    #[test]
+    fn a_measure_rests_no_place_on_a_disk_nearly_full_and_by_its_hour_on_any_other() {
+        let night = Hour::Within(90.0);
+        for (worst, hour, rests) in [
+            (Band::Healthy, night, Some(90.0)),
+            (Band::Filling, night, Some(90.0)),
+            (Band::Filling, Hour::Outside, Some(RESTS)),
+            (Band::NearlyFull, night, None),
+            (Band::CriticallyFull, Hour::Any, None),
+        ] {
+            assert_eq!(rest(worst, hour), rests, "in {worst:?} at {hour:?}");
+        }
     }
 
     #[test]
@@ -337,37 +393,40 @@ mod tests {
         assert_eq!(
             never.as_deref(),
             Some(
-                "what holds the disks is measured in its hours, 01:30-07:00, and hasn't \
-                 been yet: until then no holder is sized"
+                "what holds the disks hasn't been measured whole yet and is next in its \
+                 hours, 01:30-07:00, so until then no holder is sized: a machine never \
+                 awake in them needs `holders.hours` set to hours it is awake in, or to \
+                 null for any hour"
             ),
-            "a guard that never measured, waiting for its hours, doesn't say so"
+            "a guard that never measured whole, waiting for its hours, doesn't say so"
         );
-        let stale = last(3.0 * RESTS);
+        let stale = NOW - 3.0 * RESTS;
         assert_eq!(
-            waits(Some(&stale), night, NOW, None).as_deref(),
+            waits(Some(stale), night, NOW, None).as_deref(),
             Some(
-                "what holds the disks was last measured 3 days ago, no measure having \
-                 begun in its hours, 01:30-07:00, since: each holder's size is that old"
+                "what holds the disks was last measured whole 3 days ago, each measure \
+                 since cut short or none begun in its hours, 01:30-07:00, so each \
+                 holder's size is that old: a machine never awake in them needs \
+                 `holders.hours` set to hours it is awake in, or to null for any hour"
             ),
-            "a measure three days old, its hours never met, isn't said"
+            "a whole measure three days old, its hours never met since, isn't said"
         );
-        let short = last(2.0 * RESTS - 1.0);
         assert_eq!(
-            waits(Some(&short), night, NOW, None),
+            waits(Some(NOW - 2.0 * RESTS + 1.0), night, NOW, None),
             None,
-            "a measure under two days old is said to wait"
+            "a whole measure under two days old is said to wait"
         );
         assert!(
-            waits(Some(&last(2.0 * RESTS)), night, NOW, None).is_some(),
-            "a measure two days old, its hours never met, isn't said"
+            waits(Some(NOW - 2.0 * RESTS), night, NOW, None).is_some(),
+            "a whole measure two days old, its hours never met since, isn't said"
         );
         assert_eq!(
-            waits(Some(&stale), night, NOW, Some(NOW - RESTS + 1.0)),
+            waits(Some(stale), night, NOW, Some(NOW - RESTS + 1.0)),
             None,
             "said again within a day"
         );
         assert!(
-            waits(Some(&stale), night, NOW, Some(NOW - RESTS)).is_some(),
+            waits(Some(stale), night, NOW, Some(NOW - RESTS)).is_some(),
             "not said again a day on"
         );
     }

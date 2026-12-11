@@ -80,22 +80,11 @@ fn hours_say_how_long_ago_they_began_and_read_as_they_were_named() {
         let said = Hours::parse(named).unwrap().to_string();
         assert_eq!(said, named, "hours don't read as they were named");
     }
-    // Local time is the test's own, so by the minute of the day the
-    // clock gives: within them the seconds are the minutes' and the
-    // wall time's own past its minute.
+    // Local time is the test's own, so hours named around the minute
+    // the clock gives hold it whatever the zone: within them the
+    // seconds are the minutes' and the wall time's own past its minute.
     let wall = 1_796_900_017.5;
     let minute = disk_guard::clock::minute_of_day(wall).expect("a time the C library places");
-    for hours in [night, late] {
-        let by_minute = hours
-            .held_for(minute)
-            .map(|minutes| f64::from(minutes) * 60.0 + 37.5);
-        assert_eq!(
-            hours.held_for_at(wall),
-            by_minute,
-            "the seconds since {hours} began, at minute {minute} of the day"
-        );
-    }
-    // Hours named around that minute hold it whatever the zone.
     let (from, to) = ((minute + 1435) % 1440, (minute + 5) % 1440);
     let around = format!(
         "{:02}:{:02}-{:02}:{:02}",
@@ -108,6 +97,61 @@ fn hours_say_how_long_ago_they_began_and_read_as_they_were_named() {
         Hours::parse(&around).unwrap().held_for_at(wall),
         Some(337.5),
         "the seconds since {around} began, five minutes before minute {minute}"
+    );
+}
+
+/// The minute of the day a clock shows at each wall time, one that
+/// is set back an hour at the wall second `set_back` of its day, or
+/// never: before then it shows the wall time's own minute.
+fn shown(set_back: Option<f64>) -> impl Fn(f64) -> Option<u32> {
+    move |wall: f64| {
+        let back = set_back.is_some_and(|set_back| wall >= set_back);
+        let local = (wall - if back { 3600.0 } else { 0.0 }).rem_euclid(86_400.0);
+        (0..1440).find(|minute| local < f64::from(minute + 1) * 60.0)
+    }
+}
+
+// The night the clocks are set back, 01:30 comes twice. By the minute
+// alone the hours began again at the second, and what runs once in
+// them, as the measure of what holds the disks does, ran twice.
+#[test]
+fn hours_the_clocks_are_set_back_in_began_when_they_first_did() {
+    let night = Hours::parse("01:30-07:00").unwrap();
+    let at = |hour: f64, minute: f64| hour * 3600.0 + minute * 60.0 + 7.5;
+    let held = |set_back: Option<f64>, wall: f64| night.held_for_by(wall, &shown(set_back));
+    assert_eq!(
+        held(None, at(1.0, 40.0)),
+        Some(607.5),
+        "ten minutes in, on a night the clocks stay as they are"
+    );
+    // Set back at 02:00 to 01:00: the wall's 02:10 shows 01:10, its
+    // 02:40 shows 01:40 again.
+    let two = Some(at(2.0, 0.0) - 7.5);
+    assert_eq!(
+        (
+            held(two, at(1.0, 40.0)),
+            held(two, at(2.0, 10.0)),
+            held(two, at(2.0, 40.0)),
+            held(two, at(4.0, 0.0))
+        ),
+        (Some(607.5), None, Some(4207.5), Some(9007.5)),
+        "at 01:40, at the 01:10 after it, at 01:40 again and at 03:00 after, set back at 02:00"
+    );
+    // Set back at 03:00 to 02:00, within the hours: they never seem
+    // to end, and are an hour longer than the minute says.
+    let three = Some(at(3.0, 0.0) - 7.5);
+    assert_eq!(
+        (held(three, at(2.0, 50.0)), held(three, at(3.0, 10.0))),
+        (Some(4807.5), Some(6007.5)),
+        "at 02:50 and, twenty minutes on, at 02:10 again, set back at 03:00"
+    );
+    // Hours that leave half an hour of the day free: the hour before
+    // they begin is the end of the day before's, and no setting back.
+    let most = Hours::parse("02:00-01:30").unwrap();
+    assert_eq!(
+        most.held_for_by(at(2.0, 10.0), &shown(None)),
+        Some(607.5),
+        "ten minutes into hours that take all the day but half an hour"
     );
 }
 
