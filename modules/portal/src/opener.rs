@@ -1,0 +1,181 @@
+//! What opens a page where Joel is: the desktop's own opener, run
+//! with the page's address as its one word, as the launcher runs it
+//! for a look he opens there. It's run on a thread of its own, so a
+//! key never waits on a browser, and how it went is said back.
+//!
+//! Only a portal on a desktop has one. Through ssh the portal runs on
+//! a machine he isn't at, where a page opened would open for nobody,
+//! and with no display there's nothing to open it in: the window then
+//! says the address, which his terminal opens under the mouse.
+
+use std::os::unix::process::CommandExt;
+use std::process::{Command, Stdio};
+use std::sync::mpsc::{self, Sender};
+use std::thread;
+
+/// The most letters of an address handed to the opener: one longer
+/// is said and not opened.
+pub const MOST: usize = 2_000;
+
+/// The program that opens an address on the desktop the portal runs
+/// on, or none where it runs on none; `set` says what the environment
+/// names a variable.
+pub fn here(set: impl Fn(&str) -> Option<String>) -> Option<&'static str> {
+    let named = |name: &str| set(name).is_some_and(|value| !value.is_empty());
+    if named("SSH_CONNECTION") || named("SSH_TTY") {
+        return None;
+    }
+    if cfg!(target_os = "macos") {
+        return Some("open");
+    }
+    (named("WAYLAND_DISPLAY") || named("DISPLAY")).then_some("xdg-open")
+}
+
+/// One address to open, and the program that opens it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Open {
+    pub with: &'static str,
+    pub target: String,
+}
+
+/// How opening an address went: why not, where it didn't.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Opened {
+    pub target: String,
+    pub went: Result<(), String>,
+}
+
+/// Starts the thread that opens each address sent it, in the order
+/// sent, and says how each went.
+pub fn opening(heard: impl Fn(Opened) + Send + 'static) -> Sender<Open> {
+    let (said, all) = mpsc::channel::<Open>();
+    thread::spawn(move || {
+        for Open { with, target } in all {
+            let went = run(Command::new(with), &target);
+            heard(Opened { target, went });
+        }
+    });
+    said
+}
+
+/// Runs `opener` with `target` as its last word, through no shell,
+/// and waits for it to end: an opener hands the address to a browser
+/// and ends. It reads and writes nothing of the portal's terminal,
+/// and stands in a group of its own, so a browser it starts isn't
+/// ended with the window.
+fn run(mut opener: Command, target: &str) -> Result<(), String> {
+    let name = opener.get_program().to_string_lossy().into_owned();
+    opener
+        .arg(target)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0);
+    match opener.status() {
+        Ok(ended) if ended.success() => Ok(()),
+        Ok(ended) => {
+            let how = ended.code().map_or_else(
+                || "ended by a signal".to_owned(),
+                |code| format!("ended with {code}"),
+            );
+            Err(format!("{name} {how}"))
+        }
+        Err(error) => Err(format!("{name} couldn't be run: {error}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc::channel;
+
+    use super::*;
+
+    /// What a desktop's opener is called on the machine the tests
+    /// run on.
+    const DESK: &str = if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+
+    #[test]
+    fn a_desktop_has_an_opener_and_ssh_or_no_display_has_none() {
+        let with = |set: &[(&str, &str)]| {
+            here(|name| {
+                let held = set.iter().find(|(held, _)| *held == name);
+                held.map(|(_, value)| (*value).to_owned())
+            })
+        };
+        assert_eq!(with(&[("WAYLAND_DISPLAY", "wayland-1")]), Some(DESK));
+        assert_eq!(with(&[("DISPLAY", ":0")]), Some(DESK));
+        // Through ssh a page would open on a machine he isn't at,
+        // whatever display that machine says it has.
+        let far = [("WAYLAND_DISPLAY", "wayland-1"), ("SSH_TTY", "/dev/pts/3")];
+        assert_eq!(with(&far), None, "a tty of ssh's");
+        let far = [
+            ("DISPLAY", ":0"),
+            ("SSH_CONNECTION", "10.0.0.2 1 10.0.0.3 22"),
+        ];
+        assert_eq!(with(&far), None, "a connection of ssh's");
+        // A variable set to nothing names nothing.
+        let unset = [("WAYLAND_DISPLAY", "wayland-1"), ("SSH_TTY", "")];
+        assert_eq!(with(&unset), Some(DESK), "ssh's tty set to nothing");
+        let bare = cfg!(target_os = "macos").then_some(DESK);
+        assert_eq!(with(&[]), bare, "no display");
+        assert_eq!(with(&[("DISPLAY", "")]), bare, "a display set to nothing");
+    }
+
+    /// A shell that ends well only where its one word is `wanted`,
+    /// standing in for an opener.
+    fn shell(wanted: &str) -> Command {
+        let mut shell = Command::new("sh");
+        shell.args(["-c", "test \"$#\" = 1 && test \"$1\" = \"$WANTED\"", "sh"]);
+        shell.env("WANTED", wanted);
+        shell
+    }
+
+    #[test]
+    fn an_address_is_the_opener_s_one_word_whatever_it_holds() {
+        let target = "https://tern.example/plan?a=1;b=$(c)&d=`e`#f g";
+        assert_eq!(run(shell(target), target), Ok(()));
+        assert_eq!(
+            run(shell("https://tern.example/"), target),
+            Err("sh ended with 1".to_owned())
+        );
+        let absent = run(Command::new("no-such-program-as-this"), target);
+        let why = absent.expect_err("a program that isn't there ran");
+        assert!(
+            why.starts_with("no-such-program-as-this couldn't be run: "),
+            "{why}"
+        );
+    }
+
+    #[test]
+    fn each_address_sent_is_opened_in_turn_and_how_it_went_said() {
+        let (says, said) = channel();
+        let opens = opening(move |opened| {
+            // The test has gone where nothing reads it.
+            let _ = says.send(opened);
+        });
+        for target in ["one", "two"] {
+            let sent = opens.send(Open {
+                with: "true",
+                target: target.to_owned(),
+            });
+            assert!(sent.is_ok(), "the thread had gone");
+        }
+        let sent = opens.send(Open {
+            with: "false",
+            target: "three".to_owned(),
+        });
+        assert!(sent.is_ok(), "the thread had gone");
+        drop(opens);
+        let heard: Vec<Opened> = said.iter().collect();
+        let went: Vec<_> = heard
+            .iter()
+            .map(|one| (one.target.as_str(), one.went.is_ok()))
+            .collect();
+        assert_eq!(went, [("one", true), ("two", true), ("three", false)]);
+        assert_eq!(heard[2].went, Err("false ended with 1".to_owned()));
+    }
+}

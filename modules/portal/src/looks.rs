@@ -9,7 +9,9 @@
 //! a portal is opened: a look a room laid is listed on the laptop,
 //! on the Mac and through ssh alike. Each is a word from outside:
 //! its title and its target are drawn on one line, and its target is
-//! only ever said, never opened or run by the portal.
+//! never run by the portal. Only an address on the web is opened,
+//! on his Return, by the desktop's own opener (opener.rs); anything
+//! else is only ever said.
 
 use serde_json::Value;
 use terminal_kit::layout::one_line;
@@ -204,10 +206,9 @@ pub fn among(
     all
 }
 
-/// What the line says of a look he asked to open, since nothing
-/// here opens one yet: an address on the web whole, which his
-/// terminal opens under the mouse, and of anything else where it
-/// is to be read.
+/// What the line says of a look he asked to open that nothing here
+/// opens: an address on the web whole, which his terminal opens
+/// under the mouse, and of anything else where it is to be read.
 pub fn said(look: &Look) -> String {
     match look.kind {
         Kind::Pull | Kind::Page => look.target.clone(),
@@ -216,6 +217,28 @@ pub fn said(look: &Look) -> String {
         }
         Kind::There => "nothing to open here: it's on its cell's machine".to_owned(),
     }
+}
+
+/// The address a look opens in a browser, where it points at a
+/// page on the web and its address is no longer than an opener is
+/// handed: nothing else of a look's names the same thing on the
+/// machine he is at. One whose host isn't plainly named is said
+/// and not opened.
+pub fn opens(look: &Look) -> Option<&str> {
+    let page = matches!(look.kind, Kind::Pull | Kind::Page);
+    let fits = look.target.chars().count() <= crate::opener::MOST;
+    (page && fits && plain(&look.target)).then_some(look.target.as_str())
+}
+
+/// Whether an address names its host plainly. A browser goes to
+/// what follows an `@` in the host's place and takes what stands
+/// before it as a name to sign in by, so `https://one@other/` reads
+/// as one and opens the other; and some read a backslash as a
+/// slash. No look a session lays in good faith holds either.
+fn plain(target: &str) -> bool {
+    let rest = target.strip_prefix("https://").unwrap_or(target);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+    !host.contains('@') && !target.contains('\\')
 }
 
 /// Whether a look answers what's typed: its title, what it points
@@ -300,6 +323,29 @@ mod tests {
             said[2]
         );
         assert!(said[3].starts_with("nothing to open here"), "{}", said[3]);
+        // Only a page on the web is opened where he is, and one
+        // whose address an opener is handed whole.
+        let opened: Vec<_> = all.iter().map(opens).collect();
+        let page = "https://tern.example/plan";
+        assert_eq!(opened, [Some(page), Some(pull), None, None]);
+        let mut long = all[0].clone();
+        long.target = format!("https://tern.example/{}", "a".repeat(crate::opener::MOST));
+        assert_eq!(opens(&long), None, "an address past the most");
+        long.target.truncate(crate::opener::MOST);
+        assert_eq!(opens(&long), Some(long.target.as_str()), "one at the most");
+        // A host that reads as one and opens another is only said.
+        let mut sly = all[0].clone();
+        for (target, opened) in [
+            ("https://tern.example@nest.example/plan", false),
+            ("https://tern.example\\nest.example/plan", false),
+            ("https://tern.example/plan\\2", false),
+            ("https://tern.example/plan@2", true),
+            ("https://tern.example?by=a@b", true),
+            ("https://tern.example#a@b", true),
+        ] {
+            target.clone_into(&mut sly.target);
+            assert_eq!(opens(&sly).is_some(), opened, "{target}");
+        }
         // A file's words are its own a line at a time, each drawn
         // on one line whatever it holds, and said to be cut short.
         let lines: Vec<String> = all[2].lines().collect();
