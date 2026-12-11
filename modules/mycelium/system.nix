@@ -27,6 +27,7 @@
 # Its own keys, a person's, are the machine's to authorize as they are, and
 # a key named here should be no other key, since it is pinned (link-keys
 # makes each realm's). NixOS and nix-darwin both keep authorized keys so.
+# What the machine lets that node do as root, by name, is acts/system.nix's.
 { mycelium }:
 {
   config,
@@ -46,6 +47,8 @@ let
     ''restrict,pty,command="${lib.getExe package} --realm ${realm} ssh --from ${machine}" ${key}'';
 in
 {
+  imports = [ ./acts/system.nix ];
+
   options.jitsusama.mycelium = {
     account = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
