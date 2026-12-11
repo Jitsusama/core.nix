@@ -45,13 +45,14 @@ fn share() -> link::Frame {
 }
 
 /// Returns once the store keeps tern's machine as linking `links`
-/// and no others. Each facts a [`Room`] says are measured anew
-/// (`Room::links`), so they differ from the last kept by when they
-/// were measured and the record is written whole, as said
+/// and no others: at once where it is kept so already, and else
+/// once facts that say `links` and no others are heard. Each facts
+/// a [`Room`] says are measured anew (`Room::links`) and say when,
+/// so those measured at another instant differ from the last kept
+/// and the record is written whole, as said
 /// (`link::stubs::Written::more`): it holds the links of the last
-/// facts heard. So this returns once facts that say `links` and no
-/// others are heard, which are the last of a breath only where no
-/// facts before them in it say the same.
+/// facts heard. A case that waits for the links the record held
+/// before its breath waits for nothing.
 async fn terns_links_kept(store: &Memory, links: &[&str]) {
     let kept = async {
         loop {
@@ -156,9 +157,13 @@ async fn one_said_in_a_breath_with_facts_of_another_machines_name_is_let_go() {
 
     let all = skiff.lists().await;
     assert!(!names(&all, "s-gull"), "it is listed nowhere: {all:?}");
-    // Nor do such facts take what tern's own lent: a word said after
-    // them of a session on wren, which tern links, is weighed by the
-    // links kept of tern and listed.
+    // Nor is a word said after such facts weighed by no links at
+    // all: one of a session on wren, which tern linked before the
+    // breath, is weighed by the links kept of tern and listed. That
+    // shows only where the link draws the word with those facts
+    // still waiting, as one write brings them; drawn apart, the
+    // facts are refused in their turn and this passes whatever
+    // weighs the word.
     assert!(names(&all, "s-near"), "one on wren is listed: {all:?}");
     let near = said_of(before, "s-near");
     assert!(near.is_empty(), "and nothing of it is let go: {near:?}");
