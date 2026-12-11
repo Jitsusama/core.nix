@@ -83,10 +83,10 @@ fn paused(session: &Value) -> bool {
 /// orchestrates them, so a peer could otherwise key one by a working
 /// session's address, lead it, and take the words meant for that
 /// session. One whose address is `asked` in its own case comes first;
-/// and where no living session is listed by `asked`, the one that says
-/// it as another address it goes by ([`said_as`]), as each says its own
-/// address, the end of its id, for its whole life while the one it is
-/// listed by follows its quest. Two that say it are neither.
+/// and where no living session is listed by `asked`, the one whose own
+/// address it is ([`says_its_own`]), as each says its own address, the
+/// end of its id, for its whole life while the one it is listed by
+/// follows its quest. Two that say it so are neither.
 fn session_by_address<'a>(swarm: &'a Swarm, asked: &str) -> Option<&'a Value> {
     let leads = |team: &Value, session: &Value| {
         team["lead"]
@@ -109,7 +109,7 @@ fn session_by_address<'a>(swarm: &'a Swarm, asked: &str) -> Option<&'a Value> {
             })
         })
         .or_else(|| {
-            let mut saying = living().filter(|session| said_as(session, asked).is_some());
+            let mut saying = living().filter(|session| says_its_own(session, asked));
             saying.next().filter(|_| saying.next().is_none())
         })
         .filter(|session| {
@@ -118,6 +118,17 @@ fn session_by_address<'a>(swarm: &'a Swarm, asked: &str) -> Option<&'a Value> {
                 .iter()
                 .any(|team| address(team).eq_ignore_ascii_case(asked) && leads(team, session))
         })
+}
+
+/// Whether `asked` is `session`'s own address, the end of its id
+/// ([`crate::record::own_address`]), in any case, and one it says it
+/// goes by. Any other it says is a quest's, which each session of that
+/// quest says, so it names no one session.
+fn says_its_own(session: &Value, asked: &str) -> bool {
+    said_as(session, asked).is_some()
+        && session["id"]
+            .as_str()
+            .is_some_and(|id| crate::record::own_address(id).eq_ignore_ascii_case(asked))
 }
 
 /// The address `session` says it goes by that is `asked`, in any case,
@@ -1024,6 +1035,7 @@ mod tests {
     #[test]
     fn one_session_goes_by_its_own_address_whatever_it_is_listed_by() {
         let mut swarm = swarm();
+        swarm.sessions[5]["id"] = json!("s-0a1b2c3d");
         swarm.sessions[5]["presence"] = json!({"addresses": ["ALONE", "0A1B2C3D"]});
         let aimed = aim(&swarm, say("Hi"), "0a1b2c3d").expect("aimed");
         assert_eq!(
@@ -1038,14 +1050,59 @@ mod tests {
         );
         let listed = aim(&swarm, say("Hi"), "alone").expect("aimed");
         assert_eq!(addresses(&listed), ["ALONE"], "and still by the one listed");
+        let typed = aim(&swarm, say("Hi"), "0A1B2C3D").expect("aimed");
+        assert_eq!(addresses(&typed), ["0A1B2C3D"], "and typed in capitals");
+        let paused = aim(&swarm, Act::Pause, "0a1b2c3d").expect("aimed");
+        assert_eq!(
+            addresses(&paused),
+            ["0A1B2C3D"],
+            "a pause by it lies where that session alone reads too"
+        );
     }
 
-    // An address two sessions say and neither is listed by names
-    // neither, as it named none before: which was meant can't be told.
+    // A session reads the inbox of each address it says, so one that
+    // does not say its own address is not named by it.
+    #[test]
+    fn an_own_address_its_session_does_not_say_names_none() {
+        let mut swarm = swarm();
+        swarm.sessions[5]["id"] = json!("s-0a1b2c3d");
+        assert_eq!(
+            aim(&swarm, say("Hi"), "0a1b2c3d"),
+            Err("nothing in the swarm is named 0a1b2c3d".to_owned()),
+            "its id's end names it only where it says so"
+        );
+    }
+
+    // An address a session says that is not its own, the end of its
+    // id, is one a quest it was on gave it: listed by no session, it
+    // names none.
+    #[test]
+    fn an_address_a_session_says_that_is_not_its_own_names_none() {
+        let mut swarm = swarm();
+        swarm.sessions[5]["id"] = json!("019b-0a1b-2c3d");
+        swarm.sessions[5]["presence"] = json!({"addresses": ["ALONE", "OLDER1", "0A1B2C3D"]});
+        assert_eq!(
+            aim(&swarm, say("Hi"), "older1"),
+            Err("nothing in the swarm is named older1".to_owned()),
+            "an older quest's address finds no session that only says it"
+        );
+        let own = aim(&swarm, say("Hi"), "0a1b2c3d").expect("aimed");
+        assert_eq!(
+            addresses(&own),
+            ["0A1B2C3D"],
+            "while its own, its id's end with the dashes aside, still does"
+        );
+    }
+
+    // An address two sessions say as their own and neither is listed
+    // by names neither, as it named none before: which was meant can't
+    // be told.
     #[test]
     fn an_address_two_sessions_say_and_neither_is_listed_by_names_neither() {
         let mut swarm = swarm();
+        swarm.sessions[4]["id"] = json!("t-0a1b2c3d");
         swarm.sessions[4]["presence"] = json!({"addresses": ["0A1B2C3D"]});
+        swarm.sessions[5]["id"] = json!("s-0a1b2c3d");
         swarm.sessions[5]["presence"] = json!({"addresses": ["ALONE", "0A1B2C3D"]});
         assert_eq!(
             aim(&swarm, say("Hi"), "0a1b2c3d"),

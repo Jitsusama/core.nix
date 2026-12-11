@@ -16722,10 +16722,12 @@ answers nothing until it has.
 `mycelium fork <session> [-- words]` asks: `session` names it by its id
 or address, and `words`, where given, are the new session's first
 prompt, refused where empty or opening with `-`, `@`, `!` or `/`. An
-address names each session listed by it, and only where none is, each
-that says it among the addresses it goes by: a session says its own
-address, the end of its id, its whole life, while the one it is listed
-by follows the quest it is on. A
+address names each session listed by it, and only where none is, the
+one whose own address it is: a session says its own address, the last
+eight characters of its id with the dashes aside, its whole life, while
+the one it is listed by follows the quest it is on. Any other address
+it says is a quest's, which names a session only while one is listed by
+it. A
 session that runs only on another machine is refused, naming the
 machine whose node keeps its log, as is a name several sessions here
 go by. Who may fork is judged as a reopening is: the person, or an
@@ -16786,9 +16788,12 @@ steer inbox of the session going by `address` on the machine it runs on:
 `park` says when it was asked as `at` and carries only `at` and `from`
 beside its act, or is refused; the session parks itself as it reads
 it. The session going by `address` is one listed by it, or where none
-is, one that says it among the addresses it goes by, its own among
-them; what is said lies in the inbox of the address asked either way,
-which that session reads as it reads the inbox of each address it says.
+is, the one that says it and whose own address it is, the last eight
+characters of its id with the dashes aside; what is said lies in the
+inbox of the address asked either way, which that session reads as it
+reads the inbox of each address it says. An address a session says
+that is neither is a quest's it was on, and reaches no session by that
+alone.
 A `carry` is refused by any address but the one its session is listed
 by, naming that one, since carries are kept and told together by it.
 A session on another machine is steered through the link reaching it. A
