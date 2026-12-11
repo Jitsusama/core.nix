@@ -351,9 +351,13 @@ fn a_guard_takes_no_build_from_a_folder_mounted_again_until_it_has_watched_it_an
     let watched_since = began - (24.5 * 3600.0);
     let mut uses = Uses::default();
     uses.watching(&deps, watched_since);
-    // Enough opens kept that a change beside them is a line's worth.
+    // Enough opens kept that a change beside them is a line's worth:
+    // each of a build of its own crate that is there, since a guard
+    // forgets an open of what is gone as it starts.
     for file in 0..200 {
-        uses.opened(&deps.join(format!("libkept-{file}.rlib")), watched_since);
+        let kept = deps.join(format!("libkept{file}-1111111111111111.rlib"));
+        fs::write(&kept, "x").unwrap();
+        uses.opened(&kept, watched_since);
     }
     let whole = home.root.join("state/uses.json");
     disk_guard::state::save(&whole, &uses).unwrap();
@@ -371,6 +375,12 @@ fn a_guard_takes_no_build_from_a_folder_mounted_again_until_it_has_watched_it_an
         // from before the lines were kept, or one whose lines won't
         // read.
         let kept: Uses = disk_guard::state::load(&whole).unwrap().unwrap();
+        assert!(
+            kept.opened.len() >= 200,
+            "the whole keeps {} opens, so a change beside them is written whole for \
+             its size alone and this case tells no line from a whole",
+            kept.opened.len()
+        );
         kept.watched.get(&deps).copied()
     };
     assert_eq!(step(0.0), Some(watched_since), "watched as it was kept");

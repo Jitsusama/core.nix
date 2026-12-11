@@ -233,9 +233,12 @@ pub struct Kept {
     /// to, or the last save failed and what it wrote is unknown.
     owed: bool,
     /// Whether the changes' file couldn't be begun after the last
-    /// whole, which is said once: each change is written whole until it
-    /// can be.
+    /// whole that landed: each change is written whole until it can be.
     refused: bool,
+    /// Whether that refusal was said and its end not yet. Apart from
+    /// `refused`, which a whole that doesn't land takes back so it is
+    /// owed plainly: a refusal is one, and said once, through it.
+    told: bool,
     tells: Tells,
     whole_bytes: u64,
     /// The bytes of the lines of changes, less the first that names the
@@ -310,6 +313,7 @@ fn read_between(state: &Path, tells: Tells, between: impl FnOnce()) -> (Uses, Ke
         count: kept.whole.max(read.of),
         owed: !found || !read.sound,
         refused: false,
+        told: false,
         tells,
         whole_bytes,
         changed_bytes: read.bytes,
@@ -452,7 +456,9 @@ impl Kept {
     /// not: taken as refused still, the step after wrote nothing, as
     /// if the whole before held what this one was to. The refusal's
     /// end is said once too, or nothing would say when megabytes
-    /// stopped being written at each change.
+    /// stopped being written at each change; what was said is kept
+    /// apart, so a whole that doesn't land between the two neither
+    /// says the refusal again nor leaves its end unsaid.
     fn writes_whole(&mut self, wall: f64) -> io::Result<()> {
         // A count at its last number, as only a file written by hand
         // names, begins again at one: zero is the number that means
@@ -463,7 +469,7 @@ impl Kept {
             whole: self.count,
             written: wall,
         };
-        let refused = std::mem::take(&mut self.refused);
+        self.refused = false;
         state::save(&self.whole, &whole)?;
         // A size that can't be read is taken as none, and the whole is
         // written at the next change: what it costs is one write.
@@ -471,7 +477,7 @@ impl Kept {
         self.changed_bytes = 0;
         self.whole_at = wall;
         let begun = self.begins();
-        match (&begun, refused) {
+        match (&begun, self.told) {
             (Err(error), false) => self.tells.say(format_args!(
                 "beginning what changed of what uses each source again: {error}; each \
                  change is written whole until it can be"
@@ -483,6 +489,7 @@ impl Kept {
             _ => {}
         }
         self.refused = begun.is_err();
+        self.told = self.refused;
         self.owed = self.refused;
         Ok(())
     }

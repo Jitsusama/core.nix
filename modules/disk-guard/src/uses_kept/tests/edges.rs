@@ -76,6 +76,53 @@ fn a_changes_file_that_cant_be_begun_is_said_once_and_so_is_its_end() {
     );
 }
 
+// A full disk that refuses the changes' file fails the next whole
+// too, both being made in one folder: taken for the refusal's end,
+// the failure left the end unsaid, or the refusal said again.
+#[test]
+fn a_whole_that_fails_within_a_refusal_neither_says_it_again_nor_hides_its_end() {
+    let dir = tempfile::tempdir().unwrap();
+    let (uses, mut kept, said) = started_heard(dir.path());
+    busy(&uses);
+    let path = dir.path().join(CHANGED);
+    fs::create_dir(&path).unwrap();
+    let told = || said.lock().unwrap().clone();
+    kept.save(&uses, 100.0).unwrap();
+    // A file stands where a whole is made before it is renamed in.
+    let making = dir.path().join(".writing");
+    let fails = |kept: &mut Kept, lib: &str, at: f64| {
+        fs::remove_dir_all(&making).unwrap();
+        fs::write(&making, "").unwrap();
+        opened(&uses, lib, at);
+        assert!(
+            kept.save(&uses, at).is_err(),
+            "a whole that can't be made was said written"
+        );
+        fs::remove_file(&making).unwrap();
+    };
+    fails(&mut kept, LIB0, 400.0);
+    kept.save(&uses, 405.0).unwrap();
+    let lasting = told();
+    assert_eq!(
+        lasting.len(),
+        1,
+        "a refusal that lasted through a whole that failed was said again: {lasting:?}"
+    );
+    fails(&mut kept, LIB1, 700.0);
+    fs::remove_dir(&path).unwrap();
+    kept.save(&uses, 705.0).unwrap();
+    let ended = told();
+    assert_eq!(
+        ended.len(),
+        2,
+        "a refusal ended after a whole that failed didn't say its end: {ended:?}"
+    );
+    assert!(
+        ended[1].contains("each change is kept as a line once more"),
+        "the refusal's end doesn't say lines are kept again: {ended:?}"
+    );
+}
+
 /// What one mangling does to the two files in a guard's state.
 type Mangled = fn(&Path);
 
@@ -165,10 +212,17 @@ fn a_line_left_that_stops_a_folder_counting_as_watched_owes_the_whole() {
         kept.save(&uses, 100.0).unwrap();
         let path = dir.path().join(CHANGED);
         let mut text = fs::read(&path).unwrap();
-        text.extend(line.as_bytes());
-        text.push(b'\n');
+        // With an open kept after it, as a guard goes on keeping them
+        // until its next whole: the last line read owes nothing.
+        let after = format!("{line}\n{{\"opened\":{{\"{LIB2}\":9.0}}}}\n");
+        text.extend(after.as_bytes());
         fs::write(&path, text).unwrap();
         let (next, mut kept) = started(dir.path());
+        assert_eq!(
+            next.lock().unwrap().opened.get(Path::new(LIB2)),
+            Some(&9.0),
+            "the open kept after a line that {what} wasn't read"
+        );
         let watched = |uses: &Uses| uses.watched.get(Path::new("/t/a")).copied();
         assert_eq!(
             watched(&next.lock().unwrap()),
