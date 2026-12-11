@@ -263,22 +263,31 @@ pub fn about(works: &str, titles: &[&str]) -> String {
 /// of it: that, else what it works on (`about`).
 ///
 /// What it asks is as its drawer says it (`drawer::wanted`): its line
-/// on one line, or that it asks something that can't be shown where
-/// the line is a payload or past the most. Read as the presence
+/// on one line, its whole ask so where only the line is held back, or
+/// that it asks something that can't be shown where nothing of the
+/// ask is served. Read as the presence
 /// writes it, the note drew the very letters the record beside it
 /// held back; then, with a held line read as none, a row needing his
 /// yes said what its session works on where the ask stands (councils,
 /// 2026-12-11). Only a session that asks him is read, where each
 /// row's line was weighed at every making and most thrown away.
 ///
+/// What it works on is held to one line the same way. It is a
+/// session's words as its want's line is and stands in the same
+/// place, after which machine and under whom, and it went out as
+/// written: a break or a mark that turns text round in it bent the
+/// row as the line once did, on every row that asks nothing (two
+/// readers of a later council, 2026-12-11).
+///
 /// The ask is served apart too (`Row::asked`): For You's row of a
 /// session that asks him named itself by the presence's own line, read
 /// in the shell as it is written, so a payload held back on every row
 /// of this daemon's was drawn there all the same (Y2YBTS, 2026-12-11).
-/// A held line is served as no ask, not as the words that it can't be
-/// shown: the shell names the row by its session then, and what it
-/// types to the session as his never quotes this daemon's own words
-/// as what was asked (a council, the same day).
+/// A held line with no ask served beside it is served as no ask, not
+/// as the words that it can't be shown: the shell names the row by
+/// its session then, and what it types to the session as his never
+/// quotes this daemon's own words as what was asked (a council, the
+/// same day).
 fn asked_and_noted(
     presence: Option<&Value>,
     asks: bool,
@@ -288,9 +297,11 @@ fn asked_and_noted(
     let wants = presence
         .and_then(|presence| presence.get("wants"))
         .filter(|_| asks);
-    let noted = wants.map_or_else(String::new, |wants| crate::drawer::wanted(wants, words));
+    let (noted, held) = wants.map_or_else(
+        || (String::new(), false),
+        |wants| crate::drawer::wanted(wants, words),
+    );
     if !noted.is_empty() {
-        let held = wants.is_some_and(crate::wants::held);
         return (if held { String::new() } else { noted.clone() }, noted);
     }
     let asked = String::new();
@@ -298,7 +309,7 @@ fn asked_and_noted(
         text(presence, "/worksOn").unwrap_or(""),
         &[title, text(presence, "/questInfo/title").unwrap_or("")],
     );
-    (asked, working)
+    (asked, crate::drawer::one_line(&working))
 }
 
 /// What a session does, as its row says it: what it wants of Joel, its
@@ -1057,6 +1068,44 @@ mod tests {
             ],
             "how a row stands and what it notes for a held line, one of two lines with a mark \
              that turns text round, one that draws nothing, and a held line that isn't his"
+        );
+    }
+
+    /// A held line beside a whole ask that is words is noted, and
+    /// served as what is asked, as that ask on one line: the row said
+    /// it couldn't be shown over an ask every other reader showed.
+    /// Beside a payload it is still noted as one that can't be shown
+    /// and served as no ask. What a session works on is noted on one
+    /// line too, nothing in it that turns text round, where it asks
+    /// nothing and where its line draws nothing.
+    #[test]
+    fn a_held_line_beside_words_is_noted_as_them_and_work_is_on_one_line() {
+        let payload = r#"{"kind":"secret-ask","item":"op://v/i/f"}"#;
+        let row = |wants: Value, works: &str| {
+            let record = json!({"presence": {"addresses": ["P"], "wants": wants,
+                "worksOn": works}});
+            let row = made(&record, Place::default(), &given());
+            (row.note, row.asked)
+        };
+        let held = |asked: &str| json!({"kind": "approval", "said": payload, "asked": asked});
+        let bent = "mends\n\u{202e}the  reef";
+        assert_eq!(
+            [
+                row(held("Which\n\u{202e}tide?"), "x"),
+                row(held(payload), "x"),
+                row(Value::Null, bent),
+                row(json!({"kind": "approval", "said": "\u{200b}\n"}), bent),
+            ],
+            [
+                ("Which tide?", "Which tide?"),
+                ("what it asks can't be shown here", ""),
+                ("mends the reef", ""),
+                ("mends the reef", ""),
+            ]
+            .map(|(note, asked)| (note.to_owned(), asked.to_owned())),
+            "what a row notes and serves as asked: a held line beside words, one beside a \
+             payload, work said on two lines with a mark that turns text round by a session \
+             that asks nothing, and by one whose line draws nothing"
         );
     }
 
