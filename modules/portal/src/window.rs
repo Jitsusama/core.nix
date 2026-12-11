@@ -12612,6 +12612,7 @@ mod tests {
         assert_eq!(record_said(&opened), "messages \u{b7} :q goes back");
         said_in_normal(&opened, ":q goes back");
         assert_eq!(bar_names(&opened), "Gate on a Room", "the cell still");
+        opened.window.draw().expect("it draws");
         // Nothing typed over the page goes to the cell under it,
         // and the line says so: an Escape would cancel what pi does
         // in a cell he isn't reading.
