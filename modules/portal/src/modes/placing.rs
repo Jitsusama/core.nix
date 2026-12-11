@@ -17,7 +17,8 @@
 //! 2026-12-10: "it should support completion against repos i have
 //! and against their main branch paths"). Any other key takes what's
 //! written as typed, so a `/` after a place and Tab again goes into
-//! its folders.
+//! its folders. The answer `none` asks for work with no repository
+//! (places.rs), which the line names so he needn't remember it.
 
 use std::time::Instant;
 
@@ -55,7 +56,7 @@ impl Modes {
         let words = self.placing.as_ref()?;
         let work = format!("for: {words}");
         Some(parts(&[
-            "it needs a repository: a folder or a place",
+            "it needs a repository: a folder, a place or none",
             &work,
             "Esc leaves it",
         ]))
@@ -205,7 +206,7 @@ mod tests {
 
     const WORK: &str = "mend the gate's hinge";
     const ASKS: [&str; 3] = [
-        "it needs a repository: a folder or a place",
+        "it needs a repository: a folder, a place or none",
         "for: mend the gate's hinge",
         "Esc leaves it",
     ];
