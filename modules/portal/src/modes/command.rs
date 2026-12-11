@@ -159,12 +159,23 @@ fn numbered(after: &str) -> Option<u32> {
 /// he says the work (Joel, 11 December 2026, typed a zone first
 /// after `:Sprout` and was asked for a place), so it is where the
 /// work begins and the words stay whole.
-fn zone(words: &str) -> Option<&str> {
+pub(super) fn zone(words: &str) -> Option<&str> {
     let first = words.split(' ').next()?;
     let path = first.strip_prefix("//")?;
     let plain = |letter: char| letter.is_ascii_alphanumeric() || "-_./".contains(letter);
     let named = !path.is_empty() && !path.starts_with('/') && path.chars().all(plain);
     named.then_some(first)
+}
+
+/// What's typed after the command that starts new work, as far as
+/// `before` goes, where that is the command it names: the place a
+/// line names comes first there, which Tab finishes (placed.rs).
+/// A `!` on the command is no part of what follows it.
+pub(super) fn sprouting(before: &str) -> Option<&str> {
+    let (name, rest) = split(before.trim_start());
+    let named = COMMANDS.iter().find(|known| known.named_by(name))?;
+    let after = rest.strip_prefix('!').unwrap_or(rest).strip_prefix(' ')?;
+    (named.runs == Runs::Sprouts).then(|| after.trim_start())
 }
 
 /// New work as typed after the command: the folder or place named
@@ -320,9 +331,10 @@ impl Modes {
 
     /// Writes the next of what could finish the line, or the one
     /// before: a command's whole name while the name is being typed,
-    /// after `:b` or `:bd` a buffer, and after `:e` any cell, which
-    /// the window is asked for since it holds them. Any other line
-    /// has nothing to finish it. What's finished is the word the
+    /// after `:b` or `:bd` a buffer, after `:e` any cell, and after
+    /// `:Sprout` the place it names first, which the window is asked
+    /// for since it holds them. Any other line has nothing to finish
+    /// it. What's finished is the word the
     /// caret stands after, as in his editor: what follows the caret
     /// stays as it was, and the caret is after the word written.
     pub(super) fn completes(&mut self, back: bool) -> Vec<Does> {
@@ -352,6 +364,9 @@ impl Modes {
             let from = lead.len();
             self.offer(from, offered, back);
             return vec![];
+        }
+        if let Some(typed) = self.place_typed() {
+            return vec![Does::Places { typed, back }];
         }
         let Some((said, every)) = self.names_a_cell() else {
             return vec![];

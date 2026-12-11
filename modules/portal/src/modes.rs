@@ -45,6 +45,7 @@ mod ending;
 mod history;
 mod jumping;
 mod lettered;
+mod placed;
 mod placing;
 mod registered;
 mod rows;
@@ -1829,6 +1830,14 @@ mod tests {
 
     pub(super) fn noted(modes: &Modes) -> Vec<&str> {
         modes.note.iter().flatten().map(String::as_str).collect()
+    }
+
+    /// What's typed on the line a prompt or a command holds.
+    pub(super) fn line(modes: &Modes) -> &str {
+        match &modes.mode {
+            Mode::Command(typed) => typed,
+            other => panic!("the line is gone: {other:?}"),
+        }
     }
 
     pub(super) fn normal() -> Modes {
