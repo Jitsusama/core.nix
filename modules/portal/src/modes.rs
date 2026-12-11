@@ -580,6 +580,8 @@ pub struct Modes {
     /// The lines he ran on the command line, which its keys go
     /// back through (modes/history.rs).
     history: history::History,
+    /// What he sought on the search line, gone back through there.
+    sought: history::History,
     /// The work whose place the command line is asking for, while
     /// it asks (modes/placing.rs).
     placing: Option<String>,
@@ -626,6 +628,7 @@ impl Default for Modes {
             over: None,
             completing: None,
             history: history::History::default(),
+            sought: history::History::default(),
             placing: None,
             selects: None,
             rows: false,
@@ -1361,6 +1364,9 @@ impl Modes {
     /// sought anew at each key as his editor's `incsearch` seeks it,
     /// keeps it at Return, or gives the search up.
     fn search(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
+        if let Some(does) = self.sought_before(key) {
+            return does;
+        }
         let Mode::Search { typed, back } = &mut self.mode else {
             return vec![];
         };
