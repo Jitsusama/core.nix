@@ -1641,7 +1641,8 @@ mod tests {
     /// so the ask leads the lines at rest. Where that ask holds the
     /// line itself it stands alone: at its end or its start, broken
     /// elsewhere than the line is, or with the line its own start cut
-    /// with a mark.
+    /// with a mark, or with a space and three stops as a session
+    /// writes its own.
     #[test]
     fn a_line_past_its_cut_keeps_the_ask_that_holds_its_tail() {
         let line = "Which tide? ".repeat(25);
@@ -1657,6 +1658,7 @@ mod tests {
         let longer = "Which tide? ".repeat(40);
         let longer = longer.trim_end();
         let marked: String = longer.chars().take(250).chain([ELLIPSIS]).collect();
+        let stopped: String = longer.chars().take(250).chain(" ...".chars()).collect();
         assert_eq!(
             [
                 drawn(json!({"kind": "question", "said": line, "asked": asked})),
@@ -1668,6 +1670,7 @@ mod tests {
                 drawn(json!({"kind": "question", "said": line, "asked": holds})),
                 drawn(json!({"kind": "question", "said": broken, "asked": leads})),
                 drawn(json!({"kind": "question", "said": marked, "asked": longer})),
+                drawn(json!({"kind": "question", "said": stopped, "asked": longer})),
             ],
             [
                 (fact.clone(), asked.clone()),
@@ -1678,6 +1681,7 @@ mod tests {
                 (fact.clone(), format!("Left or right?\n\n{line}")),
                 (fact.clone(), holds.clone()),
                 (fact.clone(), leads.clone()),
+                (fact.clone(), longer.to_owned()),
                 (fact, longer.to_owned()),
             ],
             "the drawer's first fact and its body for a line of 299 letters beside the same \
@@ -1685,7 +1689,7 @@ mod tests {
              that draws nothing, beside a payload, beside an ask in other words, beside \
              an ask that ends with the line, a line broken once beside an ask that leads \
              with its words broken elsewhere, and a line that is its ask's start cut \
-             with a mark"
+             with a mark and cut inside a word with a space and three stops"
         );
     }
 
@@ -2262,15 +2266,42 @@ mod tests {
         }
     }
 
+    /// An ask of two lines keeps its prose where either line opens as
+    /// part of a shape, with an indent, a bullet or a number and its
+    /// stop: said once above, two items of a list or a command set
+    /// under its question ran into one line. One line that opens so
+    /// is still said once, and a number with no stop and space after
+    /// it is no mark.
+    #[test]
+    fn an_ask_of_two_lines_that_opens_as_a_shape_keeps_its_prose() {
+        let about = "what it's for, at length";
+        let prose = |said: &str, asked: &str| {
+            first_and_prose(json!({"kind": "question", "said": said, "asked": asked})).1
+        };
+        let pair = "- rebase onto main\n- merge main in";
+        assert_eq!(
+            [
+                prose("Which way?", "Which\n  way?"),
+                prose("- rebase onto main - merge main in", pair),
+                prose("1. rebase 2) merge", "1. rebase\n2) merge"),
+                prose("- rebase onto main", "- rebase  onto main"),
+                prose("1.5 or less? 2.0 or more?", "1.5 or less?\n2.0 or more?"),
+            ],
+            ["Which\n  way?", pair, "1. rebase\n2) merge", about, about],
+            "the prose under an ask whose second line is set in, a list of two items and \
+             a numbered one, each kept, then a list's one item with a space more than \
+             its line and two lines that open with a number and no stop and space, each \
+             said above alone"
+        );
+    }
+
     /// What it asks is its prose only as far as it says more than its
     /// line and is its session's own words: an ask of one line that
     /// is its line but for a space or a letter unseen in either is
     /// said once, as is one of two paragraphs of a line each, where
     /// one written on three lines or more keeps them, a list beside
-    /// its own fold as the harness writes the two among them, and so
-    /// does one of two lines where either opens with an indent or a
-    /// list's mark; one past the most the harness writes is left for
-    /// the line,
+    /// its own fold as the harness writes the two among them; one
+    /// past the most the harness writes is left for the line,
     /// and a secret asked for never has what releases it drawn, in its
     /// prose or anywhere in its drawer, under whatever kind it came.
     /// Its first line keeps its indent, and blank lines never run
@@ -2293,27 +2324,19 @@ mod tests {
         );
         let past = "a\n".repeat(2001);
         let list = "Pick one:\n- rebase onto main\n- merge main in";
-        let pair = "- rebase onto main\n- merge main in";
         assert_eq!(
             [
                 asks("Which way? Now?", "Which way?\n\n \nNow?"),
-                asks("Which way?", "Which\n  way?"),
-                asks("- rebase onto main - merge main in", pair),
-                asks("1. rebase 2) merge", "1. rebase\n2) merge"),
                 asks("Pick one: - rebase onto main - merge main in", list),
                 asks("Which way? Now? Or not?", "Which way?\nNow?\nOr not?"),
             ],
             [
                 json!(about),
-                json!("Which\n  way?"),
-                json!(pair),
-                json!("1. rebase\n2) merge"),
                 json!(list),
                 json!("Which way?\nNow?\nOr not?")
             ],
-            "an ask of two paragraphs said whole above, then one whose second line is set \
-             in, a list of two items, a numbered one, a list beside its own fold and an \
-             ask of three lines, each as its prose"
+            "an ask of two paragraphs said whole above, then a list beside its own fold \
+             and an ask of three lines, each as its prose"
         );
         // Only a line past its cut is its own whole ask: a short one
         // is whole in the fact above, however it was written.
