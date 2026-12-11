@@ -15,20 +15,6 @@ function rowsOf(account: { readonly cargo: readonly { readonly holds: number }[]
   return account.cargo.reduce((sum, row) => sum + row.holds, 0);
 }
 
-/** Every key named `name` anywhere in `value`, by the path to it. */
-function keysNamed(value: unknown, name: string, at = ""): string[] {
-  if (Array.isArray(value)) {
-    return value.flatMap((each, index) => keysNamed(each, name, `${at}[${index}]`));
-  }
-  if (typeof value !== "object" || value === null) {
-    return [];
-  }
-  return Object.entries(value).flatMap(([key, held]) => [
-    ...(key === name ? [`${at}.${key}`] : []),
-    ...keysNamed(held, name, `${at}.${key}`),
-  ]);
-}
-
 /** Bytes as GiB to a tenth, as the day's figures are said. */
 function inGib(bytes: number): number {
   return Math.round((bytes / GIB) * 10) / 10;
@@ -264,31 +250,6 @@ it("Joel's line and the guard's budget are read from what the disk's use is held
     [233, 426.4, { days: 30, oldest: "2026-11-11" }],
     "the guard's budget is past, on each of the thirty days kept",
   );
-});
-
-it("the day is in the shape the daemon tells: no path, and no name of a folder or a root", () => {
-  const day = theDay();
-  assert.deepEqual(keysNamed(day, "path"), [], "the daemon tells no path, at any depth");
-  assert.deepEqual(keysNamed(day["classes"], "roots"), [], "nor where a class's roots are");
-  assert.deepEqual(keysNamed(day["budgets"], "item"), [], "nor which folder is past its line");
-  assert.deepEqual(keysNamed(day["store"], "store"), [], "nor where the store is");
-  const named = (list: unknown): string[] => keysNamed(list, "name");
-  const classes = day["classes"] as { items: object[] }[];
-  assert.deepEqual(named(classes.map((each) => each.items)), [], "no folder of a class is named");
-  const store = day["store"] as { other_roots: object[]; kinds: object[] };
-  assert.deepEqual(named(store.other_roots), [], "no root is named by its link");
-  assert.ok(store.other_roots.length > 0, "though the roots no kind names are still told");
-  assert.deepEqual(named(day["swap_files"]), [], "a swap file is told by its sizes alone");
-  assert.deepEqual(
-    [typeof day["count_notes"], typeof day["budgets_unread"], day["kind"]],
-    ["number", "boolean", "disk-account"],
-    "the count's notes come as how many, unread budgets as a yes or no, with the record's kind",
-  );
-  // What it does keep: the names a machine declares, and the kernel's for a drive.
-  assert.equal(named(classes).length, classes.length, "each class keeps its own name");
-  assert.equal(named(store.kinds).length, store.kinds.length, "each kind of root keeps its name");
-  const written = day["written"] as { disks: object[] }[];
-  assert.equal(named(written).length, written.length, "each day's drive keeps its name");
 });
 
 it("a path or a folder's name an older daemon tells is read into no account", () => {

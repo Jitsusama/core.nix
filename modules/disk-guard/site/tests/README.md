@@ -6,19 +6,27 @@ sites build the page, and the built page read live in a browser.
 
 ## The Record They Read
 
-The daemon is not in this tree: it lands apart from the page, in a
-module of its own, answering the kind `disk-account` with a record keyed
-`disk-account:<mount>` for each disk. So every test here reads a
-record made by hand to the shape that daemon tells, and no test here
-holds the daemon to it; that is the daemon's own to prove. The shape is
-`disk-guard account --json` with `key`, `kind` and `read_at`, less its
+The disk-account daemon is a module of its own (`modules/disk-account`),
+answering the kind `disk-account` with a record keyed
+`disk-account:<mount>` for each disk. Its own suite builds the record it
+tells of an account that says every field (`tells`, in
+`modules/disk-account/src/serve/tests/tells.rs`), and that record is kept
+here as `daemons-record.json`, the one file both suites read: a case
+there fails, saying which field, once the daemon tells otherwise, and
+`daemon.test.ts` here reads it whole and draws it. The day the other
+tests read (`disk-account.json`) is made by hand, for figures a disk
+might hold, and is held to that record's fields: each one, in its shape,
+and no other. The shape is `disk-guard account --json` with `key`, `kind`
+and `read_at`, which the daemon adds as it serves a record, less its
 `schema` word, since a record is known by its kind, and less what would
 say where anything is:
 
 - no `path`, and no `path` of a swap file, whose sizes stay;
 - no `roots` of a class, and no `name` of a class's folder, whose sizes
   stay, the largest first;
-- no `name` of a root in the store's `other_roots`;
+- no `name` of a root in the store's `other_roots`, and no `store`, the
+  store's own path;
+- no `item` of a budget, the folder it is on;
 - `count_notes` as how many notes the count had, and `budgets_unread` as
   true or false, where the command's answer holds sentences that open on
   a path.
@@ -27,13 +35,9 @@ It keeps each class's name with who makes it and what it's for, each
 kind of root's name, and the kernel's name for each drive in `written`.
 A word among those that holds a slash it tells as nothing, lest a path
 stand under a word's name, so a class its machine named with one comes
-with its sizes and no name, and the budget on it with no class. Two
-fields the command also fills with a place are left out of the day here
-too, on the reading that the daemon tells no path but the mount its key
-names, and no folder's name anywhere: the store's own path, and the
-folder a budget is on. The page reads neither. The key's mount is the
-one place a record tells: the feed always passes a key, and the page
-draws the mount where it says which disk it shows.
+with its sizes and no name, and the budget on it with no class. The
+key's mount is the one place a record tells: the feed always passes a
+key, and the page draws the mount where it says which disk it shows.
 
 `disk.nix` declares the fields the feed passes, each whole, so the feed
 itself holds back only `swap_files`, which the page draws nothing from,
@@ -53,12 +57,19 @@ older daemon's might, reads into no account and is drawn nowhere.
   only a class that says no size unread; each class against what it may
   hold, and at its line within what a tenth of a GiB can say or a
   twentieth of the line, whichever is less, as a folder is; a folder
-  past its line counted and never named; the day in the shape the
-  daemon tells, and a path or a folder's name an older daemon tells read
-  into no account; a disk off Btrfs, which waits for no count, and one
-  not yet counted; budgets that went unread, and a yes to that left
-  stale; the count's notes as how many; a record it can't read said; two
-  disks with `/` first; and each drive kept under its name.
+  past its line counted and never named; a path or a folder's name an
+  older daemon tells read into no account; a disk off Btrfs, which waits
+  for no count, and one not yet counted; budgets that went unread, and a
+  yes to that left stale; the count's notes as how many; a record it
+  can't read said; two disks with `/` first; and each drive kept under
+  its name.
+- `daemon.test.ts` tries the record the daemon's own suite tells: read
+  whole, with nothing unread, each class a row, the rows summing to the
+  disk's use and each figure where the record says it; each part of the
+  page it feeds drawn from it, the sentence, the lede, a class's row and
+  the filesystem's own, the sum, the disk's lines, the count's notes,
+  the log, the stores, the hold and the stamps; and the day in its
+  shape, naming each field it has, in the shape it has it, and no other.
 - `words.test.ts` tries the words: sizes as the guard's own command
   writes them, with no comma and a tie to the even digit; a moment by
   the clock or with its day; the sentence and each of its turns; the
@@ -99,6 +110,9 @@ older daemon's might, reads into no account and is drawn nowhere.
 - `day.ts` is no test: it gives those tests the day in
   `disk-account.json`, read as the daemon tells it or as an account, and
   moves it on to a day more was written or cleared on since the count.
+- `daemons-record.json` is the record the daemon's own suite tells, a
+  few bytes to a field. Nothing here shapes it: the daemon's case fails
+  until it says what `tells` builds.
 - `disk-account.json` is a day's account in the shape above: a laptop's
   1 TB disk on 10 December 2026 at 69.2% full with four classes past
   what they may hold, under made-up names for the classes and kinds its
@@ -128,4 +142,5 @@ Each of those needs no browser and no daemon.
   no line it can't read, so for that one case the test stands between
   the two in the browser and sends the page a line of its own.
 
-A VM test that the page finds its daemon comes with the daemon.
+No test here runs the page against the daemon itself: that record is
+what ties the two.

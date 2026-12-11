@@ -134,6 +134,62 @@ fn tells() -> Value {
     })
 }
 
+/// What `tells()` builds, kept as a file where the disk's page's own
+/// tests read it, so the page is drawn against what this suite holds a
+/// record to and not against a record made by hand beside it.
+const DRAWN: &str = include_str!("../../../../disk-guard/site/tests/daemons-record.json");
+
+/// Each place `told` and `kept` differ, by the field's path and what
+/// each says there, so a failure names the field to mend.
+fn differs(told: &Value, kept: &Value, at: &str, into: &mut Vec<String>) {
+    match (told, kept) {
+        (Value::Object(told), Value::Object(kept)) => {
+            let dot = if at.is_empty() { "" } else { "." };
+            for (name, said) in told {
+                let at = format!("{at}{dot}{name}");
+                match kept.get(name) {
+                    Some(kept) => differs(said, kept, &at, into),
+                    None => into.push(format!("{at} is told as {said} and isn't in the file")),
+                }
+            }
+            for (name, said) in kept {
+                if !told.contains_key(name) {
+                    into.push(format!(
+                        "{at}{dot}{name} is {said} in the file and isn't told"
+                    ));
+                }
+            }
+        }
+        (Value::Array(told), Value::Array(kept)) if told.len() == kept.len() => {
+            for (nth, (told, kept)) in told.iter().zip(kept).enumerate() {
+                differs(told, kept, &format!("{at}[{nth}]"), into);
+            }
+        }
+        _ if told == kept => {}
+        _ => into.push(format!("{at} is told as {told} and is {kept} in the file")),
+    }
+}
+
+// The disk's page is drawn, in its own tests, against the record this
+// suite holds the daemon to: one file both read. A field the table
+// comes to tell, or to tell another way, fails here until the file says
+// it too, and the page's tests then read it.
+#[test]
+fn the_record_the_pages_tests_draw_is_the_one_told_here() {
+    let kept: Value = match serde_json::from_str(DRAWN) {
+        Ok(kept) => kept,
+        Err(why) => panic!("the record the page's tests draw isn't JSON: {why}"),
+    };
+    let mut differing = Vec::new();
+    differs(&tells(), &kept, "", &mut differing);
+    assert!(
+        differing.is_empty(),
+        "what a record tells isn't what the page's tests draw, in \
+         modules/disk-guard/site/tests/daemons-record.json: {}",
+        differing.join("; ")
+    );
+}
+
 // Asked over the socket, as a page asks: the record of a disk whose
 // account says every field holds each size, day and declared word, and
 // neither a path, a folder's name nor a field nothing here names.

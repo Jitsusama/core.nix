@@ -1,0 +1,282 @@
+// The record the disk-account daemon's own suite tells, read here from the
+// one file both suites read (daemons-record.json, which a case in
+// modules/disk-account/src/serve/tests/tells.rs holds to what the daemon
+// tells): that the page reads it whole, that each part of the page it feeds
+// is drawn from it, and that the day the other tests read is in its shape,
+// field for field. So a field the daemon comes to tell another way, or to
+// leave out, fails here rather than drawing a page that looks whole. Its
+// sizes are a few bytes each, so the page says them in bytes.
+
+import assert from "node:assert/strict";
+import { test as it } from "node:test";
+import { caveatOf, linesOf, logOf, notesOf, rowOf, storesOf, sumOf } from "../draw.ts";
+import { holdOf } from "../hold.ts";
+import { type Account, accountsOf, type Cargo } from "../model.ts";
+import { headline, lede, stamps } from "../words.ts";
+import { holding, read, theDaemons, theDay } from "./day.ts";
+import { NOW, row, words } from "./drawn.ts";
+
+/** A row that is no class, as the daemon's record has each: held to no line. */
+function beside(kind: Cargo["kind"], name: string, holds: number): Cargo {
+  return {
+    key: kind,
+    kind,
+    name,
+    named: true,
+    holds,
+    may: null,
+    over: 0,
+    shared: 0,
+    madeBy: "",
+    whatFor: "",
+    folders: [],
+    each: null,
+  };
+}
+
+/**
+ * The stamps of a disk read and counted on days long before the one they are said on,
+ * as the daemon's record has them, each by its day and the clock, the count with its age.
+ */
+const THEN = String.raw`on \d+ \w+ \d{4} at \d\d:\d\d`;
+const STAMPS = new RegExp(`^Disk read ${THEN} · classes counted ${THEN}, [\\d,]+ nights ago$`, "u");
+
+/** One kind of Btrfs chunk as the daemon's record has all three. */
+const CHUNKS = { cut: 9, stored: 7, empty: 2 };
+
+/** The daemon's record as the page should read it, each figure the one the record says. */
+const READ: Account = {
+  key: "disk-account:/",
+  mount: "/",
+  size: 100,
+  free: 40,
+  used: 60,
+  lines: [{ name: "data stored", bytes: 7 }],
+  btrfs: true,
+  pool: { devices: 100, unallocated: 30, data: CHUNKS, metadata: CHUNKS, system: CHUNKS },
+  divided: 7,
+  cargo: [
+    beside("own", "the filesystem's own", 53),
+    {
+      key: "class:work trees",
+      kind: "class",
+      name: "work trees",
+      named: true,
+      holds: 5,
+      may: null,
+      over: 0,
+      shared: 1,
+      madeBy: "the work broker",
+      whatFor: "checkouts",
+      folders: [3, 2],
+      each: { may: 2, past: [3] },
+    },
+    beside("uncounted", "not yet counted", 1),
+    beside("between", "shared between classes", 1),
+  ],
+  countedAt: 50,
+  readAt: 100,
+  cleared: 0,
+  notes: 2,
+  unnamed: { classes: 0, budgets: 0 },
+  line: null,
+  budget: null,
+  unjudged: false,
+  peaks: [{ day: "2026-12-10", used: 4, onDisk: 3, programs: 6 }],
+  days: [
+    {
+      day: "2026-12-10",
+      swappedOut: 2,
+      drives: [
+        {
+          name: "nvme0n1",
+          written: 11,
+          discarded: 1,
+          usedPercent: 3,
+          writtenInLife: 99,
+          hoursOn: 12,
+        },
+      ],
+    },
+  ],
+  store: {
+    at: 60,
+    paths: 20,
+    bytes: 30,
+    keepers: [
+      {
+        name: "generations",
+        roots: 4,
+        alone: 10,
+        shared: 5,
+        madeBy: "a switch",
+        whatFor: "rollbacks",
+      },
+      { name: "running", roots: 2, alone: 1, shared: 0, madeBy: "", whatFor: "" },
+    ],
+    unrootedPaths: 2,
+    unrooted: 3,
+    shared: 5,
+  },
+};
+
+/**
+ * Each field of `value` that holds no list or object, by its path as the guard's list of
+ * its answer's fields spells one (`classes[].items[].own_bytes`), with what it holds
+ * there where it holds anything: a number, a word, a yes or no.
+ */
+function fieldsOf(
+  value: unknown,
+  at = "",
+  into = new Map<string, Set<string>>(),
+): Map<string, Set<string>> {
+  if (Array.isArray(value)) {
+    for (const each of value) {
+      fieldsOf(each, `${at}[]`, into);
+    }
+  } else if (typeof value === "object" && value !== null) {
+    for (const [name, held] of Object.entries(value)) {
+      fieldsOf(held, at === "" ? name : `${at}.${name}`, into);
+    }
+  } else {
+    const holds = into.get(at) ?? new Set<string>();
+    if (value !== null) {
+      holds.add(typeof value);
+    }
+    into.set(at, holds);
+  }
+  return into;
+}
+
+it("the record as the daemon tells it is read whole: nothing unread, and every class a row", () => {
+  const record = theDaemons();
+  const { accounts, unread } = accountsOf(holding([record]));
+  assert.deepEqual(unread, [], "something of the daemon's record was said as unread");
+  assert.deepEqual(
+    accounts,
+    [READ],
+    "the daemon's record didn't read as its one disk, each figure where the record says it",
+  );
+  const classes = (record["classes"] as { name: string }[]).map((each) => each.name);
+  const rows = accounts.flatMap((account) => account.cargo);
+  assert.deepEqual(
+    rows.filter((each) => each.kind === "class").map((each) => each.name),
+    classes,
+    "each class the daemon tells should be a row, and no other",
+  );
+  assert.equal(
+    rows.reduce((sum, each) => sum + each.holds, 0),
+    record["used_bytes"],
+    "the rows should sum to what the daemon says the disk has in use",
+  );
+});
+
+// The most swap in use is said in the row of the class the guard counts swap files in,
+// and the daemon's record has no such class, so those days are held as read, above, and
+// drawn of the day (draw.test.ts).
+it("every part of the page the daemon's record feeds is drawn from it", () => {
+  const account = read(theDaemons());
+  const rowNamed = (name: string): string => words(rowOf(row(account, name), account, true));
+  const said = headline(account);
+  const parts: readonly (readonly [string, string, readonly string[]])[] = [
+    ["the sentence", `${said.lead} ${said.turn}`, ["60.0% full, one folder over."]],
+    ["the lede", lede(account, NOW), ["The disk holds 60 B of its 100 B."]],
+    [
+      "the class's row",
+      rowNamed("work trees"),
+      [
+        "For Checkouts.",
+        "Made by The work broker.",
+        "Shares 1 B more that something outside it holds too",
+        "Folders Two counted apart",
+        "Each may hold 2 B: one is past it, at 3 B.",
+      ],
+    ],
+    [
+      "the filesystem's own row",
+      rowNamed("the filesystem's own"),
+      ["Metadata 7 B stored, and 2 B its chunks hold empty", "System 9 B of chunks."],
+    ],
+    [
+      "the sum",
+      words(sumOf(account, NOW)),
+      ["60 B in the hold and 40 B open make the disk's 100 B."],
+    ],
+    ["the disk's own lines", words(linesOf(account)), ["data stored 7 B 100.0%"]],
+    ["the count's notes", words(notesOf(account)), ["The count had two notes"]],
+    [
+      "the log",
+      words(logOf(account, NOW)),
+      [
+        "11 B written to the drive on 10 Dec, the one day kept.",
+        "3 in a hundred of the drive's rated life is used, after 99 B written in 12 hours",
+        "the machine swapped 2 B of memory out",
+      ],
+    ],
+    [
+      "the stores",
+      words(storesOf(account.store, NOW)),
+      [
+        "30 B unpacked in 20 paths of the Nix store. No root keeps 3 B of it, in 2 paths",
+        "Rollbacks made by a switch 4 roots",
+        "Running 2 roots",
+        "More than one kind keeps 5 B.",
+      ],
+    ],
+    [
+      "the hold",
+      holdOf(account, 960, null),
+      [
+        'data-key="class:work trees"',
+        'data-key="between"',
+        'data-key="uncounted"',
+        'data-key="own"',
+        ">40 B <",
+        ">60 B<",
+      ],
+    ],
+  ];
+  for (const [part, drawn, wanted] of parts) {
+    for (const each of wanted) {
+      assert.ok(
+        drawn.includes(each),
+        `${part} should say "${each}" of the daemon's record, and is: ${drawn}`,
+      );
+    }
+  }
+  assert.match(
+    stamps(account, NOW),
+    STAMPS,
+    "the stamps should say when the daemon read the disk and when its classes were counted",
+  );
+  assert.equal(
+    caveatOf(account),
+    "",
+    "a record whose budgets were read and whose classes are counted and named has no caveat",
+  );
+});
+
+it("the day is in the shape the daemon tells: each field its record has, and no other", () => {
+  const day = fieldsOf(theDay());
+  const daemons = fieldsOf(theDaemons());
+  assert.deepEqual(
+    [...day.keys()].filter((field) => !daemons.has(field)),
+    [],
+    "the day names fields the daemon's record doesn't have, which no daemon tells the page",
+  );
+  assert.deepEqual(
+    [...daemons.keys()].filter((field) => !day.has(field)),
+    [],
+    "the day misses fields the daemon's record has, so no test of the day reads them",
+  );
+  // A field said as nothing in one of the two, as a budget's class is, says no shape there.
+  const said = (kinds: ReadonlySet<string>): string => [...kinds].join(" or ");
+  const shaped = [...daemons].flatMap(([field, tells]) => {
+    const holds = day.get(field) ?? new Set<string>();
+    const same = holds.size === tells.size && [...holds].every((each) => tells.has(each));
+    return holds.size === 0 || tells.size === 0 || same
+      ? []
+      : [`${field} is ${said(holds)} in the day and ${said(tells)} as the daemon tells it`];
+  });
+  assert.deepEqual(shaped, [], "the day holds fields in another shape than the daemon tells");
+});

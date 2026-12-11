@@ -23,6 +23,9 @@ rustPlatform.buildRustPackage rec {
       ../disk-guard/Cargo.toml
       ../disk-guard/src
       ../disk-guard/tests/guard/account_fields.txt
+      # The record a case tells, as the disk's page's tests draw it:
+      # a case holds the two to each other.
+      ../disk-guard/site/tests/daemons-record.json
       ../daemon-client/Cargo.toml
       ../daemon-client/src
       ../daemon-serve/Cargo.toml

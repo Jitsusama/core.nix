@@ -144,7 +144,9 @@ import ./ask-checks.nix args
   };
 
   # The disk's page typechecks on the kit and builds, its tests passing
-  # (modules/disk-guard/site/tests), on the same plain looks.
+  # (modules/disk-guard/site/tests), on the same plain looks. Among them
+  # the page reads and draws the record the disk-account daemon's own
+  # suite tells, from the one file both read.
   disk-site-holds = sites.localSite {
     name = "disk";
     src = ../disk-guard/site;

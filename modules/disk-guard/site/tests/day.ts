@@ -6,7 +6,9 @@
 // to what it stores; `since` moves it on to the ordinary daytime, when more
 // has been written or cleared than the count knows. The names of the
 // classes and kinds its machine declared are made up, since core names
-// nothing built on it.
+// nothing built on it. Beside it is the record the daemon's own suite
+// tells (daemons-record.json), which no hand here shapes: daemon.test.ts
+// draws it and holds the day to its fields.
 
 import { readFileSync } from "node:fs";
 import { Held } from "../../../local-sites/kit/records.ts";
@@ -25,6 +27,21 @@ interface Told {
 function theDay(): Told {
   const day = JSON.parse(readFileSync(new URL("./disk-account.json", import.meta.url), "utf8"));
   return day.kinds["disk-account"][0];
+}
+
+/** When the daemon's own suite has its record read, in seconds since 1970. */
+const READ_AT = 100;
+
+/**
+ * The record the disk-account daemon's own suite tells of an account that says every
+ * field (`tells`, modules/disk-account/src/serve/tests/tells.rs), from the one file both
+ * suites read: a case there fails once the daemon tells otherwise. With it is what the
+ * daemon adds as it serves a record (`record`, modules/disk-account/src/serve.rs): its
+ * key, here the root's, its kind and when it was read.
+ */
+function theDaemons(): Told {
+  const tells = JSON.parse(readFileSync(new URL("./daemons-record.json", import.meta.url), "utf8"));
+  return { ...tells, key: "disk-account:/", kind: "disk-account", read_at: READ_AT };
 }
 
 /** A Btrfs disk's lines as a record tells them, and each kind of chunk in them. */
@@ -153,4 +170,4 @@ function at(stamp: string): number {
 }
 
 export type { Told };
-export { at, GIB, holding, laced, nameless, read, STRAY, since, theDay, told };
+export { at, GIB, holding, laced, nameless, read, STRAY, since, theDaemons, theDay, told };
