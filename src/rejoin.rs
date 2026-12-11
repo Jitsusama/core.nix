@@ -361,6 +361,41 @@ pub fn still(sessions: &[Session], on: &str, target: &Target) -> Still {
     Still::Ended(name)
 }
 
+/// Where a join of a hold that holds its session no more is led on:
+/// the hold this machine's node says the session stands in now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Led {
+    /// The hold the join named, which its session stood in before.
+    pub was: String,
+    /// The hold the node says it stands in now, joined in its place.
+    pub now: String,
+    /// The session, by its title or else the id of that hold.
+    pub name: String,
+}
+
+/// What hears the keys of a window that stays ([`Joining::hears`]).
+pub struct Hearing {
+    /// The person's next key that says anything, once it is typed.
+    pub key: oneshot::Receiver<Key>,
+    /// What, let go, has the terminal read for that key no more;
+    /// none where nothing reads one.
+    pub leaves: Option<std::os::unix::net::UnixStream>,
+}
+
+impl Hearing {
+    /// Has the terminal read for a key no more, and answers the key
+    /// heard before that, where one was. Once it answers, nothing of
+    /// this reads the terminal: what is typed from then is the next
+    /// join's, whole.
+    pub async fn left(mut self) -> Option<Key> {
+        let Some(leaves) = self.leaves.take() else {
+            return self.key.try_recv().ok();
+        };
+        drop(leaves);
+        self.key.await.ok()
+    }
+}
+
 /// A session joined over a way that drops.
 pub trait Joining {
     /// Runs the words that join it once, answering the code they ended
@@ -369,6 +404,12 @@ pub trait Joining {
 
     /// Whether it still runs there, as this machine's node knows it.
     fn still(&mut self) -> impl Future<Output = Still>;
+
+    /// Where this machine's node leads the join on from the hold it
+    /// names, which no session it lists stands in: the hold of the
+    /// one session it says stood in that hold before, which the next
+    /// try joins in its place. None where it leads nowhere.
+    fn led(&mut self) -> impl Future<Output = Option<Led>>;
 
     /// Puts the person's terminal back as it was before the join there
     /// set its modes, which a dropped way leaves set.
@@ -400,8 +441,10 @@ pub trait Joining {
     /// the person was asked: a Return typed before answers nothing.
     /// A terminal the try left read by the character is left
     /// answering each key as it comes, whatever least count it had.
-    /// It borrows nothing, so the node is asked on while it waits.
-    fn hears(&mut self, returns: Arc<AtomicBool>) -> oneshot::Receiver<Key>;
+    /// It borrows nothing, so the node is asked on while it waits,
+    /// and the terminal is read for that key until what this
+    /// answers is let go ([`Hearing`]).
+    fn hears(&mut self, returns: Arc<AtomicBool>) -> Hearing;
 
     /// Says `line` to the person, dropping first what was typed and
     /// not yet heard, which answers nothing asked since.
@@ -2837,7 +2880,7 @@ impl Over {
                     () = tokio::time::sleep_until(asks_at) => None,
                 }
             };
-            let left = match came(heard_or(&mut pressed, windows, left).await, code) {
+            let left = match came(heard_or(&mut pressed.key, windows, left).await, code) {
                 Ok(left) => left,
                 Err(ended) => return self.handed_back_or(ended, code),
             };
@@ -2858,7 +2901,7 @@ impl Over {
                 None => {
                     let now = tokio::time::Instant::now();
                     let asked = carried(&node, &saw.id, &on, None);
-                    let asked = heard_or(&mut pressed, windows, asked).await;
+                    let asked = heard_or(&mut pressed.key, windows, asked).await;
                     let takes = match came(asked, code) {
                         Ok(takes) => takes,
                         Err(ended) => return self.handed_back_or(ended, code),
@@ -2886,7 +2929,7 @@ impl Over {
                     std::future::pending().await
                 }
             };
-            let left = match came(heard_or(&mut pressed, windows, left).await, code) {
+            let left = match came(heard_or(&mut pressed.key, windows, left).await, code) {
                 Ok(left) => left,
                 Err(ended) => return ended.unwrap_or(code),
             };
@@ -3118,6 +3161,10 @@ impl Joining for Over {
         }
     }
 
+    async fn led(&mut self) -> Option<Led> {
+        None
+    }
+
     fn reset(&mut self) {
         crate::lines::to_terminal(RESET);
     }
@@ -3154,7 +3201,7 @@ impl Joining for Over {
             && crate::lines::read_at_a_terminal()
     }
 
-    fn hears(&mut self, returns: Arc<AtomicBool>) -> oneshot::Receiver<Key> {
+    fn hears(&mut self, returns: Arc<AtomicBool>) -> Hearing {
         // What was typed at a join that has ended was meant for the
         // program joined: a Ctrl+C among it closes no window.
         let terminal = rustix::stdio::stdin();
@@ -3182,7 +3229,10 @@ impl Joining for Over {
         std::thread::spawn(move || {
             let _ = answer.send(typed(&returns));
         });
-        answered
+        Hearing {
+            key: answered,
+            leaves: None,
+        }
     }
 
     fn asks(&mut self, line: &str) {
@@ -3290,7 +3340,7 @@ async fn ends_with(
     let mut pressed = joining.hears(Arc::clone(&returns));
     let runs = tokio::select! {
         biased;
-        key = &mut pressed => return closes(key.unwrap_or(Key::Gone), ended),
+        key = &mut pressed.key => return closes(key.unwrap_or(Key::Gone), ended),
         () = &mut *interrupted => return Some(INTERRUPTED),
         name = outlives(&mut *joining, waits.settles) => name,
     };
@@ -3308,13 +3358,13 @@ async fn ends_with(
         // person chose is not lost to the node's word of the session.
         tokio::select! {
             biased;
-            key = &mut pressed => return closes(key.unwrap_or(Key::Gone), ended),
+            key = &mut pressed.key => return closes(key.unwrap_or(Key::Gone), ended),
             () = &mut *interrupted => return Some(INTERRUPTED),
             () = tokio::time::sleep(waits.settles) => {}
         }
         let still = tokio::select! {
             biased;
-            key = &mut pressed => return closes(key.unwrap_or(Key::Gone), ended),
+            key = &mut pressed.key => return closes(key.unwrap_or(Key::Gone), ended),
             () = &mut *interrupted => return Some(INTERRUPTED),
             still = joining.still() => still,
         };
@@ -3474,6 +3524,14 @@ mod tests {
         /// How many times what was typed and not yet heard was
         /// dropped, as a line was said that asks.
         dropped: usize,
+        /// Where its node leads it on each time it is asked, if
+        /// anywhere.
+        leads: Option<Led>,
+        /// How many times its node was asked where it leads.
+        led: usize,
+        /// The key the person presses as its node says where it
+        /// leads.
+        presses_as_led: Option<Key>,
     }
 
     impl Scripted {
@@ -3536,6 +3594,21 @@ mod tests {
             }
         }
 
+        fn led(&mut self) -> impl Future<Output = Option<Led>> {
+            self.led += 1;
+            // The key is typed as the answer is waited for, not as
+            // it is asked: a key typed before is heard before it.
+            let pressing = (self.presses_as_led.take())
+                .map(|key| (key, self.unpressed.take().expect("a key is waited for")));
+            let leads = self.leads.clone();
+            async move {
+                if let Some((key, unpressed)) = pressing {
+                    unpressed.send(key).expect("its answer is waited for");
+                }
+                leads
+            }
+        }
+
         fn reset(&mut self) {
             self.told.push("(reset)".to_owned());
         }
@@ -3561,10 +3634,13 @@ mod tests {
             self.keys.is_some()
         }
 
-        fn hears(&mut self, _returns: Arc<AtomicBool>) -> oneshot::Receiver<Key> {
+        fn hears(&mut self, _returns: Arc<AtomicBool>) -> Hearing {
             let (answer, answered) = oneshot::channel();
             self.unpressed = Some(answer);
-            answered
+            Hearing {
+                key: answered,
+                leaves: None,
+            }
         }
 
         fn asks(&mut self, line: &str) {
@@ -3828,6 +3904,121 @@ mod tests {
             "joined again as Return was pressed, the node given two seconds to say it ended"
         );
         assert_eq!(joining.keys, Some(VecDeque::new()), "Return was read once");
+    }
+
+    /// What a window says as it is led on from the hold 0e500e50 to
+    /// the hold 7bf12940 its session stands in now.
+    const LED: &str = "Joining 7bf12940 on skiff in place of 0e500e50: \"Harbour work\" stood in \
+                       0e500e50 before, and this machine's node says it is held as 7bf12940 now.";
+
+    /// The lead that line says.
+    fn lead_said() -> Led {
+        Led {
+            was: "0e500e50".to_owned(),
+            now: "7bf12940".to_owned(),
+            name: "Harbour work".to_owned(),
+        }
+    }
+
+    // Seen on a room on 11 December 2026: a join from another machine
+    // by the id of a hold a boot had ended found nothing held there
+    // and closed its window, though the session was back in another
+    // hold and its row said both. The join there runs as the
+    // provider's account and is led nowhere by that machine's node,
+    // so it is this machine's node that leads it: the window says
+    // where, once, and joins the hold the session stands in.
+    #[tokio::test(start_paused = true)]
+    async fn a_join_of_a_hold_its_session_left_is_led_on_to_the_one_it_stands_in_and_says_so() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            unlisted: true,
+            leads: Some(lead_said()),
+            ..Scripted::ending(&[(1, 0), (0, 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(ended.expect("it ends"), 0, "as the join it was led to did");
+        assert_eq!(
+            joining.told,
+            ["(reset)", LED],
+            "said once, on a terminal put back, before the hold is joined"
+        );
+        assert_eq!(joining.gaps(), [0], "joined at once, no key asked for");
+        assert_eq!(joining.led, 1, "the node asked once where it leads");
+    }
+
+    // A row says the hold its session stands in now, so one lead
+    // reaches it. A node that leads on at every try, as one whose
+    // rows say what no hold bears out, is followed three times
+    // running and no further: the window then ends as where no row
+    // leads, with the code of its last try.
+    #[tokio::test(start_paused = true)]
+    async fn a_join_led_on_at_every_try_is_led_three_times_running_and_no_further() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            unlisted: true,
+            leads: Some(lead_said()),
+            ..Scripted::ending(&[(1, 0), (1, 0), (1, 0), (7, 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(ended.expect("it ends"), 7, "the code of its fourth try");
+        assert_eq!(
+            joining.told,
+            ["(reset)", LED, "(reset)", LED, "(reset)", LED],
+            "each lead said, and nothing of the fourth try"
+        );
+        assert_eq!(joining.led, 3, "the node is asked no fourth time");
+    }
+
+    // The three count only tries that joined nothing: a try that
+    // held, as a window open through a second boot, is led on again
+    // as the first was.
+    #[tokio::test(start_paused = true)]
+    async fn a_join_led_on_three_times_is_led_on_again_after_a_try_that_held() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            unlisted: true,
+            leads: Some(lead_said()),
+            ..Scripted::ending(&[(1, 0), (1, 0), (1, 0), (1, 45), (0, 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(ended.expect("it ends"), 0, "as the join it was led to did");
+        assert_eq!(joining.led, 4, "led on once more after the try that held");
+        assert_eq!(joining.gaps(), [0, 0, 0, 45], "each joined at once");
+    }
+
+    // A key is heard until the terminal is read for one no more:
+    // Ctrl+C typed as the node says where it leads closes the
+    // window, as Ctrl+C typed while it finds out whether the
+    // session runs does, and no hold is joined.
+    #[tokio::test(start_paused = true)]
+    async fn ctrl_c_heard_as_a_join_is_led_on_closes_its_window_and_joins_nothing() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            unlisted: true,
+            leads: Some(lead_said()),
+            presses_as_led: Some(Key::CtrlC),
+            ..Scripted::ending(&[(1, 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(
+            ended.expect("it ends"),
+            INTERRUPTED,
+            "as Ctrl+C closes a window"
+        );
+        assert!(
+            joining.told.is_empty(),
+            "no lead is said: {:?}",
+            joining.told
+        );
+        assert_eq!(joining.tried.len(), 1, "and no hold is joined");
     }
 
     /// What a window says as it closes on a join that ended with 3.
