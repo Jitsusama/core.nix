@@ -361,6 +361,12 @@ areas sharing one would hide one from a reader:
   itself is pinned, each with nobody told and no carry kept: a hold
   not its node's word, a quest that is no plain name, a room beside
   that is full.
+- `eased_where.rs`: where a node's look to ease its own machine may
+  carry, as the node hands the look its machines. Held to a file of
+  the only machines it carries onto that names none, the look is
+  handed no machine but its own and chooses no carry, though another
+  says it has room; the same node carries there once the file names
+  it.
 - `room_given.rs`: a room's own carry held to what its own disk says
   the room beside would refuse the seat's start for. Its carry
   refuses, and its look passes over every room for, a quest the room
