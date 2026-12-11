@@ -194,3 +194,51 @@ async fn a_line_not_asked_yet_is_told_with_what_it_waits_on() {
         "after a look that found memory short it waits on that: {state}, {why}"
     );
 }
+
+/// Has skiff read its kernel's words of memory from `dir`, which
+/// say `free` of `total` kB are free.
+fn reads_memory(skiff: &mut Shared<Memory>, dir: &Path, free: u64, total: u64) {
+    let procs = dir.join("proc");
+    fs::create_dir_all(&procs).expect("the kernel's folder");
+    let meminfo = format!("MemTotal:       {total} kB\nMemAvailable:   {free} kB\n");
+    fs::write(procs.join("meminfo"), meminfo).expect("what the kernel says of memory");
+    skiff.processes = Arc::new(Processes::Folder(procs));
+}
+
+/// Lays five lines an earlier boot left in `dir`, of the holds `m1`
+/// to `m5` and the sessions `s-1` to `s-5`, the longest held first.
+fn five_left(skiff: &Shared<Memory>, dir: &Path) {
+    for hour in 1..=5 {
+        let more = json!({"since": format!("2026-12-09T0{hour}:00:00Z"), "ran": "none"});
+        let (id, session) = (format!("m{hour}"), format!("s-{hour}"));
+        left_by_a_boot(skiff, dir, &id, (&session, &format!("LANE0{hour}")), &more);
+    }
+}
+
+// A session begun again that says it is here has taken its memory
+// where the kernel reads it, so it costs the starts after it
+// nothing more: on a machine with over a fifth free and room for no
+// more than three sessions not yet here, five whose presences each
+// say so before the next is asked are all begun at one look.
+#[tokio::test]
+async fn a_session_begun_and_here_already_costs_the_next_start_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = booted(dir.path());
+    reads_memory(&mut skiff, dir.path(), 3_400_000, 10_000_000);
+    five_left(&skiff, dir.path());
+    skiff.settle_carries();
+    let mut let_go = Vec::new();
+    for nth in 1..=5 {
+        let (given, held) = begun(dir.path(), 1).await;
+        let session = given_after(&given[0], "--session").to_owned();
+        assert_eq!(session, format!("s-{nth}"), "each at the one look");
+        // Its pi has read its log and says it is here, before the
+        // node reads what its start came to.
+        let here = json!({"session": session, "addresses": [format!("LANE0{nth}")],
+                          "groups": [], "busy": false, "state": "listening",
+                          "at": jiff::Timestamp::now().to_string()});
+        skiff.store.start_here(&session, here, true);
+        skiff.read_sessions();
+        let_go.push(held);
+    }
+}
