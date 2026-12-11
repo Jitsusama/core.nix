@@ -811,6 +811,12 @@ pass "${aged}"
 remade refuses "${aged}" "${lone}" "not within the thirty minutes a pass carries for" \
   "a tip made over thirty minutes ago carries no pass, however lately its record was written"
 ended 3 "a tip too old for its pass to carry is one a build would answer"
+# The clock is read anew for the one that must merge: it is under
+# thirty minutes old for 60 seconds from the read, and until the
+# change after 11 December 2026's fourteenth those ran from the
+# read above, across the case before it, so it went red, by a
+# room's load alone, where that case took them.
+now=$(date +%s)
 young=$(GIT_COMMITTER_DATE="$((now - 1740)) +0000" laid "${was}" "${carried}")
 pass "${young}"
 remade merges "${young}" "${lone}" "made again there: the same 1 head in" \
