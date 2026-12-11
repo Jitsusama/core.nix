@@ -2131,9 +2131,10 @@ if [[ -n ${no_result} ]]; then
       "function under \`#[test]\` the build doesn't leave out (a \`#[cfg]\` over it or its" \
       "module, a file no \`mod\` names), then run this again."
   else
-    echo "Next: cargo ran no test at all. Run \`${cargo} test --no-run\` from the" \
-      "repository's top in the dev shell (\`nix develop\`) for cargo's own words, mend" \
-      "what it names, then run this again."
+    echo "Next: no test program said a result: cargo ran none, or one it ran ended" \
+      "before any. Run \`${cargo} test --no-run\` from the repository's top in the dev" \
+      "shell (\`nix develop\`) for cargo's own words, mend what it names, then run" \
+      "this again."
   fi
   exit 2
 fi
@@ -2141,7 +2142,7 @@ printf '%s' "${said}"
 # How each test that stood and a `test` commit changed ended on
 # main's code, said and counted and nothing more: no end of one
 # changes how this run ends.
-stood_fail=0 stood_pass=0
+stood_fail=0 stood_pass=0 stood_split=0
 for name in ${stood_asked[@]+"${stood_asked[@]}"}; do
   verdicts=$(verdicts_of "${name}")
   case ${verdicts} in
@@ -2156,6 +2157,12 @@ for name in ${stood_asked[@]+"${stood_asked[@]}"}; do
     *)
       echo "stood, changed, no one result on main's code: ${name}"
       stood_unrun=$((stood_unrun + 1))
+      # One whose name ran more than once and disagreed ran; one
+      # the run left out, or names nowhere, didn't.
+      case ${verdicts} in
+        *ok* | *FAILED*) stood_split=$((stood_split + 1)) ;;
+        *) ;;
+      esac
       ;;
   esac
 done
@@ -2238,10 +2245,15 @@ if ((${#unnamed[@]} + ${#skipped[@]} + ${#unclear[@]})); then
 fi
 # Tests were asked for here, so the line doesn't say nothing is
 # judged, as it did until the change after the one that built for
-# them. It says they ran only where a result of one was read.
+# them. It says they ran only where a result of one was read, and
+# that none ran only where no name of them ran at all.
 if [[ -n ${stood_alone} ]]; then
   stood_ran="ran on main's code."
-  ((stood_fail + stood_pass)) || stood_ran="were asked of main's code, and none ran."
+  if ! ((stood_fail + stood_pass)); then
+    stood_ran="were asked of main's code, and none ran."
+    ((stood_split == 0)) ||
+      stood_ran="were asked of main's code, and none said one result."
+  fi
   echo "HEAD adds no test over BASE, so none is judged red first: those that stood" \
     "and a \`test\` commit changed ${stood_ran} ${lone_said} ${stood_said}"
   exit 0
