@@ -560,9 +560,19 @@ let
   ];
 in
 {
+  # A machine still naming the pack loop's option, which went with the
+  # loop, is told why nothing reads it now.
   imports = [
     ../signing/home.nix
     ./state-subvolume.nix
+    (lib.mkRemovedOptionModule
+      [
+        "jitsusama"
+        "mycelium"
+        "packs"
+      ]
+      "mycelium runs no pack loop now: the loop that acted on the balance's pack verdict went with the verb it called."
+    )
   ];
 
   options.jitsusama.mycelium = {

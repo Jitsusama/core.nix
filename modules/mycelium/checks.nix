@@ -1502,6 +1502,30 @@ onLinux {
         && refused (mac (both // named))
       );
 
+  # The pack loop's option went with the loop. A machine still naming
+  # it, on or off, is told that and why, where the module system alone
+  # would say only that no such option is, and one that never named it
+  # is told nothing.
+  mycelium-says-the-pack-loop-went =
+    holds "mycelium-says-the-pack-loop-went"
+      "A machine still naming the pack loop's option isn't told that the loop went, or one that never named it is."
+      (
+        let
+          told =
+            home:
+            lib.any (
+              one:
+              !one.assertion
+              && lib.hasInfix "jitsusama.mycelium.packs" one.message
+              && lib.hasInfix "runs no pack loop now" one.message
+            ) home.assertions;
+        in
+        told (linux (both // { packs = true; }))
+        && told (linux (both // { packs = false; }))
+        && told (mac (both // { packs = true; }))
+        && !told bothOn
+      );
+
   # Only a machine told a reader hands its home realm's node one, as the
   # one JSON list the node reads a command from. A machine told none
   # hands none, so its node answers each search of what sessions wrote as
