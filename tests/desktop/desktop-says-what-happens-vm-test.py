@@ -361,8 +361,9 @@ def test_a_notices_drawer_says_who_sent_it_and_its_keys_scroll_it(desktop: Deskt
     assert drawer["eyebrow"] == "from notify-send \u00b7 notice", drawer
     assert drawer["more"], f"forty lines fit the drawer: {drawer}"
     # Its foot counts each of the log's lines it hides as one, the drawer showing no more of
-    # them than its pitch fits in its height.
-    hidden = re.fullmatch(r"(\d+) more \u00b7 Ctrl\+W l", drawer["moreSays"])
+    # them than its pitch fits in its height, and names the way in by its arrow, which is
+    # Ctrl+W l on every layout (Drawer.qml's moreKey).
+    hidden = re.fullmatch(r"(\d+) more \u00b7 Ctrl\+W \u2192", drawer["moreSays"])
     assert hidden, drawer
     assert int(hidden[1]) >= page.LINES - int(drawer["height"]) // PITCH, drawer
     assert "\u21e7" not in page.rows["selected"]["told"], page.rows["selected"]

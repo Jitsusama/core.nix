@@ -31,22 +31,25 @@ pub(super) struct Again {
 impl Again {
     /// Notes that a clear took from `path` at `at`, in wall seconds,
     /// and says so in the guard's log once more are noted than are
-    /// kept apart: each place walked before the newest of them is then
-    /// walked again, which on a full home reads gigabytes.
+    /// kept apart: folders then stand for them, and each place in or
+    /// over one that was walked before the newest clear beneath it is
+    /// walked again, which where the root is one reads gigabytes.
     pub(super) fn took(&mut self, path: &Path, at: f64) {
         self.took_to(&mut std::io::stderr(), path, at);
     }
 
     /// As `took`, saying its line to `log`.
     fn took_to(&mut self, log: &mut dyn std::io::Write, path: &Path, at: f64) {
-        if crate::holders::took(&mut self.cleared, path, at) {
-            let most = crate::holders::CLEARS;
+        if let Some(folded) = crate::holders::took(&mut self.cleared, path, at) {
+            let (most, kept) = (crate::holders::CLEARS, folded.kept);
+            let shallowest = crate::quoted(&folded.shallowest);
             crate::tell(
                 log,
                 format_args!(
                     "disk-guard: clears took from more than {most} paths within a day, so \
-                     the root stands for them all: no place rests on a walk older than the \
-                     newest of them"
+                     each folder holding more than one of them stands for them, the \
+                     shallowest {shallowest}, {kept} kept in all: no place in or over such \
+                     a folder rests on a walk older than the newest clear beneath it"
                 ),
             );
         }
@@ -438,7 +441,7 @@ mod tests {
     }
 
     #[test]
-    fn the_root_coming_to_stand_for_every_clear_is_said_once_in_the_guards_log() {
+    fn folders_coming_to_stand_for_the_clears_beneath_them_is_said_once_in_the_guards_log() {
         let mut again = Again::default();
         let mut log = Vec::new();
         for index in 0..most() {
@@ -448,7 +451,7 @@ mod tests {
         again.took_to(&mut log, &gone(0), 101.0);
         assert!(
             log.is_empty() && again.cleared.len() == crate::holders::CLEARS,
-            "the root was said to stand for clears within the most kept: {}",
+            "folders were said to stand for clears within the most kept: {}",
             String::from_utf8_lossy(&log)
         );
         again.took_to(&mut log, &gone(most()), 102.0);
@@ -457,20 +460,27 @@ mod tests {
         assert!(
             said.lines().count() == 1
                 && said.contains("more than 4096 paths within a day")
-                && said.ends_with("no place rests on a walk older than the newest of them\n"),
-            "the log doesn't say once that the root stands for every clear: {said}"
+                && said.contains("each folder holding more than one of them stands for them")
+                && said.contains("the shallowest \"/proc/trees\", 2 kept in all")
+                && said.ends_with("older than the newest clear beneath it\n"),
+            "the log doesn't say once that folders stand for the clears: {said}"
         );
+        let trees = PathBuf::from("/proc/trees");
         assert_eq!(
-            again.begins(104.0, Vec::new()).get(Path::new("/")),
-            Some(&102.0),
-            "the root doesn't stand at the time of the clear that brought it"
+            again.begins(104.0, Vec::new()),
+            Clears::from([
+                (trees.clone(), 101.0),
+                (trees.join("gone-4096"), 102.0),
+                (trees.join("gone-4097"), 103.0),
+            ]),
+            "the folder doesn't stand at the newest of its clears, with the later ones apart"
         );
     }
 
     // A guard that runs on notes its own clears, and lets go of them
     // only as a measure begins. Between two measures the day-old ones
     // counted towards the most kept, so fewer than that within a day
-    // had the root stand for them all.
+    // had folders stand for them.
     #[test]
     fn clears_a_day_older_than_the_one_noted_count_for_nothing_towards_the_most_kept() {
         let mut again = Again::default();
@@ -482,7 +492,7 @@ mod tests {
         again.took_to(&mut log, &fresh.0, fresh.1);
         assert!(
             log.is_empty(),
-            "the root was said to stand for clears a day apart: {}",
+            "folders were said to stand for clears a day apart: {}",
             String::from_utf8_lossy(&log)
         );
         let handed = again.begins(fresh.1 + 1.0, Vec::new());
