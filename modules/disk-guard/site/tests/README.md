@@ -214,7 +214,8 @@ Each of those needs no browser and no daemon.
   its start and that of one that went and is told again in once more,
   while a reading of the disk shown leaves the row where the reader
   panned it, the row asking for no scrollbar and none taking room in
-  it, Tab from the eighth place bringing the ninth wholly into the row
+  it, Tab from the eighth place bringing the ninth, panned half into
+  the row and held to be so, wholly into it
   with its ring inside its box, at both widths under the same probes, a
   place wider than a
   phone's row brought to its start with its digit in view, the row's

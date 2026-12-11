@@ -248,8 +248,9 @@ onLinux {
   # one told later moving nothing with the disks' row under the head and
   # over the hold's first ink, nine on that one line, which scrolls within
   # itself and brings in the place of the disk shown and no other, one
-  # wider than the row to its start, with no scrollbar asked for and the
-  # place Tab reaches brought wholly in, its ring inside its box,
+  # wider than the row to its start, with no scrollbar asked for and a
+  # place the row cuts brought wholly in once Tab reaches it, its ring
+  # inside its box,
   # the row clear of the drawing's words however full the disk
   # shown, an address naming no disk by words from no root or by a name
   # no reader could see whole, a name from the root that no disk has said

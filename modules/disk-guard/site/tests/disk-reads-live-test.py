@@ -32,8 +32,8 @@ row wholly under the head and over the hold's first ink, where a press on the
 head's link still arrives, keep nine disks on that one line, which scrolls
 within itself, bring the place of a disk newly shown into the row, to its middle
 or to the start of one wider than the row, and leave the row where the reader
-panned it at a reading, ask for no scrollbar on that row and bring the place Tab
-reaches wholly into it with its ring inside its box,
+panned it at a reading, ask for no scrollbar on that row and bring a place the row
+cuts wholly into it once Tab reaches it, with its ring inside its box,
 keep the row's foot over the hold's first ink once the disk shown
 is nearly full, keep a disk through an address that names none, take words in
 the address that open on no slash as no disk, and a name holding what no reader
@@ -195,6 +195,12 @@ OFF_CENTRE = """() => {
 # How far along a reader pans the disks' row in pixels: past its first place, and short of
 # where nine disks' row ends at either width.
 PANNED = 120
+# The disks' row panned so the place at `nth` stands half in it, cut by the row's far edge.
+HALF_IN = """(nth) => {
+  const row = document.querySelector("#disks");
+  const place = row.querySelectorAll("a")[nth];
+  row.scrollLeft = place.offsetLeft + place.offsetWidth / 2 - row.clientWidth;
+}"""
 # What a first visit to the page may cost, drawn from the day's account: the
 # hold's crates and the twenty-two rows with their gauges and folds are most of
 # its elements, and its five sheets, seven modules and the theme's parts.css,
@@ -1334,21 +1340,34 @@ def the_row_shows_no_scrollbar(page: Page, where: str) -> None:
     assert bar == 0, f"a scrollbar takes {bar} px of the height of the disks' row {where}"
 
 
-def tab_brings_the_last_place_wholly_in(page: Page, where: str) -> None:
-    """Tab from the place before the last of nine, and find the last in the row with its ring.
+def cut_by_the_rows_far_edge(page: Page, nth: int, where: str) -> Locator:
+    """Pan the disks' row so the place at `nth` stands half in it, and hold that it does.
 
-    The ring is drawn inside the place's own box, since a row that scrolls cuts what passes
+    A browser brings in a place that stood wholly out of the row by itself, so a case of a
+    place the row cuts sets that state and asserts it, and rests on no mount's width.
+    """
+    place = page.locator("#disks a").nth(nth)
+    page.evaluate(HALF_IN, nth)
+    expect(place, f"the place panned half into the row is out of it {where}").to_be_in_viewport()
+    expect(
+        place, f"the place panned half into the row is wholly in it {where}"
+    ).not_to_be_in_viewport(ratio=0.99)
+    return place
+
+
+def tab_brings_the_last_place_wholly_in(page: Page, where: str) -> None:
+    """Tab from the eighth of nine places onto the ninth, which the row cuts, and find it whole.
+
+    Its ring is drawn inside the place's own box, since a row that scrolls cuts what passes
     its edge. Focus goes back to the page after, where the keys answer, and the row to its
     start.
     """
     places = page.locator("#disks a")
     places.nth(7).focus()
-    expect(places.last, "the last place was in the row before Tab").not_to_be_in_viewport(
-        ratio=0.99
-    )
+    cut_by_the_rows_far_edge(page, 8, where)
     page.keyboard.press("Tab")
     expect(places.last, "Tab from the eighth place didn't reach the ninth").to_be_focused()
-    expect(places.last, "Tab left the place it reached out of the row").to_be_in_viewport(
+    expect(places.last, f"Tab left the place it reached cut by the row {where}").to_be_in_viewport(
         ratio=0.99
     )
     drawn_ring, width, offset = places.last.evaluate(
