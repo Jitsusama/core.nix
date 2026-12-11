@@ -6,6 +6,10 @@ What `../sprout.rs` keeps apart from itself for its length:
   words, where it begins, and the name, model, needs and cell it may
   name too; what its lane is told first and runs as; and what its
   asker is answered of that lane.
+- `below.rs`: a lane begun below its asker's hold on this machine,
+  answered the address its session is present as once one is, no
+  later than a hundred seconds after its ask, and as it began where
+  none is by then.
 - `beside.rs`: where a sprout begins, here in a folder of its asker's
   tree or with no repository, or on a room beside this one, and the
   fence it declares there.
