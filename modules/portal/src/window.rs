@@ -12797,6 +12797,29 @@ mod tests {
     }
 
     #[test]
+    fn a_note_he_types_past_in_a_cell_leaves_the_line_and_is_kept_to_read_back() {
+        let mut opened = recorded_by("echo the gate; sleep 30", "true");
+        // The keys are the cell's as the line says something that
+        // takes none of them, as work that came back late does.
+        opened.type_in("i");
+        let late = "The Mirror Builds ended";
+        opened.window.modes.note = Some(vec![late.to_owned()]);
+        opened.window.draw().expect("it draws");
+        // A letter typed at once leaves it, unread as it must be,
+        // and one typed three seconds on takes it.
+        opened.type_in("x");
+        let stands = opened.window.modes.note.as_deref();
+        assert_eq!(stands, Some(&[late.to_owned()][..]), "gone unread");
+        opened.window.draw().expect("it draws");
+        let read = Instant::now() + Duration::from_secs(3);
+        opened.pressed_at(KeyCode::Char('y'), read);
+        assert_eq!(opened.window.modes.note, None, "it stood past his key");
+        assert_eq!(opened.window.modes.mode, Mode::Cell, "the key was taken");
+        let kept: Vec<String> = opened.window.recorded.told.words().collect();
+        assert!(kept.iter().any(|said| said == late), "lost: {kept:?}");
+    }
+
+    #[test]
     fn another_cell_opened_over_a_record_takes_its_place() {
         let record = "echo all said in $1; sleep 30";
         let mut opened = recorded_by("echo the gate; sleep 30", record);
