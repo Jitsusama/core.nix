@@ -769,6 +769,13 @@ fi
 #   above, and lays a head;
 # - the tip is dated within the thirty minutes a pass carries for,
 #   which no pass of it comes before;
+# - each merge of that line is of the tip's own making, dated as
+#   the tip is and worded as the making words one, so the commit
+#   where it meets main's line is the main it was made on. Where
+#   one isn't, main was set back since the tip was made and that
+#   merge was a main, taken out: until the change after 11 December
+#   2026's seventh its head rode with the tip's own, put back by a
+#   landing that named neither;
 # - the tip made again lays those heads, whole and in their order,
 #   after the heads before them, each merge the tree git itself
 #   makes.
@@ -844,6 +851,26 @@ laid() {
     at=${merge}
   done <<< "${merges}"
   printf '%s' "${heads}"
+}
+# Whether each commit of the line from `base` to `tip`, which `laid`
+# has read as merges, is of the tip's own making: authored and
+# committed at the tip's one time and worded as the making of a
+# train words a merge, naming its second parent, as the landing
+# reads it too. It says `one` where each is, and nothing where one
+# isn't or where git can't read it.
+made_as_one() {
+  local base=$1 tip=$2 dated merges merge head said words
+  dated=$(git log -1 --no-show-signature --format=%ct "${tip}") || return 0
+  merges=$(git rev-list --first-parent --parents "${base}..${tip}") ||
+    return 0
+  while read -r merge _ head; do
+    [[ -n ${merge} ]] || continue
+    said=$(git log -1 --no-show-signature --format='%at %ct %s' "${merge}") ||
+      return 0
+    words="Merge ${head:0:12} on the merge train"
+    [[ ${said} == "${dated} ${dated} ${words}" ]] || return 0
+  done <<< "${merges}"
+  echo one
 }
 not_merges="isn't a line of merges, each the tree git itself makes of the one"
 not_merges+=" before and a head"
@@ -1905,6 +1932,15 @@ if [[ -n ${passed_at} ]]; then
           "carries for," \
           "so its heads ride on no pass: lay ${passed_at:0:12}'s heads again" \
           "without them." >&2
+        end_as 3
+      fi
+      rode_own=$(made_as_one "${rode_on}" "${rode_tip}")
+      if [[ -z ${rode_own} ]]; then
+        echo "merge-gate: ${rode_tip:0:12}, named as riding, meets main's" \
+          "line at ${rode_on:0:12} through a merge that isn't of its own" \
+          "making, so main no longer holds the main it was made on: main" \
+          "was set back since, and what was taken out would ride with its" \
+          "heads. Lay ${passed_at:0:12}'s heads again without it." >&2
         end_as 3
       fi
       rode+=$'\n'"${rode_laid}"

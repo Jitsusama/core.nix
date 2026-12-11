@@ -122,7 +122,8 @@
 # unreadable after it leaves the landing unknown, and land says so.
 #
 # A tip made again carries, after its own heads, those of every
-# other landing that has begun: on 11 December 2026 each main that
+# other landing that has said on origin it has begun, which one
+# whose tip still holds main never does: on 11 December 2026 each main that
 # landed stopped every other landing's type-check, so one head
 # landed per check, the landing on the slowest room lost each time,
 # and two were made again six times, a quarter hour each. A landing
@@ -132,9 +133,11 @@
 # branch down as it ends. Each making reads those branches and lays
 # their tips' heads after its own, oldest tip first, each tip whole
 # or not at all: none dated ahead or more than twenty-five minutes
-# back, none with a head main holds, none the gate's --owes doesn't
+# back, none with a head main holds, none made on a main that
+# main's line no longer holds, none the gate's --owes doesn't
 # answer for here, none that clashes with a head before it; each
-# left out is said, and stops nothing. The gate is asked of the tip
+# left out is said, but one whose every head main holds and one
+# taken down as spent, and stops nothing. The gate is asked of the tip
 # with each such tip named (--remade PASSED SHA RIDING...), and one
 # type-check answers for the join. What rides so rides on its own
 # landing's word, not on a pass kept here: the last line says so by
@@ -142,8 +145,14 @@
 # once and says how they end to each rider's writer. Each merge is
 # made, and signed where the checkout signs, by the checkout that
 # lands it, a carried head's among them. A tip that carries and
-# gets no yes of the gate, or doesn't type-check, is laid once more
-# with none carried, as every tip of that landing is from then on.
+# gets no yes of the gate, or doesn't type-check, or can't be
+# type-checked, or one of whose words is gone from origin as it is
+# about to be pushed, is laid once more with none carried, as every
+# tip of that landing is from then on. A landing stopped by INT or
+# TERM takes its word down; one killed outright leaves it, and its
+# writer takes it down: git push origin --delete landing/TIP. Of
+# the mains one landing lays, only the tip it pushed has a check
+# built at it, so only that one is named for a machine.
 # A landing whose heads another carried finds main holding them and
 # ends well, naming the merge that laid each and the train it was
 # of: its writer's landing line is of that merge.
@@ -899,6 +908,33 @@ says_begun() {
     "carries its heads. It goes on." >&2
 }
 
+# The first word of a tip this one carries that origin no longer
+# holds at that tip, said as a clause, or nothing where each still
+# stands. Only the branch itself counts, as `drop` reads one back.
+# A read that fails is said as a word gone: the push goes on no
+# word unread.
+word_gone() {
+  local each listed at name stands
+  for each in "${carried_tips[@]}"; do
+    if ! listed=$(git ls-remote origin "refs/heads/landing/${each}" \
+      2> /dev/null); then
+      echo "origin's branch landing/${each:0:12} couldn't be read just" \
+        "before the push"
+      return 0
+    fi
+    stands=""
+    while read -r at name; do
+      [[ ${name} != "refs/heads/landing/${each}" ]] || stands=${at}
+    done <<< "${listed}"
+    if [[ ${stands} != "${each}" ]]; then
+      echo "origin's branch landing/${each:0:12} no longer stands there," \
+        "as it did when the gate read it: its landing ended or took its" \
+        "word back"
+      return 0
+    fi
+  done
+}
+
 # Which landings' heads ride after this one's own: `$1` is its passed
 # tip, the rest its own heads in their order, and `carried_tips` and
 # `carried_heads` are left saying which. The words are read as each
@@ -908,20 +944,31 @@ says_begun() {
 #
 # - isn't named by its own whole id, or is this landing's own;
 # - is dated ahead of this clock or more than `rides_within` seconds
-#   back (past thirty minutes its word is taken down as spent);
+#   back (over thirty minutes either way its word is taken down as
+#   spent: one dated further ahead would stand until its date came,
+#   and ride then on a pass older than any clock here says);
 # - lays no head onto a main of main's own line, or one main holds
 #   or that rides already (where main holds them all, its own
 #   landing says so and takes its word down, and nothing is said);
+# - was made on a main that main's own line no longer holds, read
+#   from the tip as `laid_on` reads it: main was set back since,
+#   and until the change after 11 December 2026's seventh the heads
+#   of each main taken out rode with its own, put back by a landing
+#   that named none of them;
 # - main's gate, asked what tests it owes, doesn't answer for: its
 #   tests are kept where its writer built them, not here;
 # - doesn't merge clean after those before it.
 #
 # Each left out is said, with why, and is no stop for the rest. A
-# read of origin that fails leaves this landing riding alone for
-# this making.
+# branch under landing/ not named by the commit it stands at is no
+# word: it is said, with how to take it down, and where it stands
+# at a train's merge dated over thirty minutes from this clock it
+# is taken down as a spent word is; any other commit may be its
+# writer's only copy, and is left. A read of origin that fails
+# leaves this landing riding alone for this making.
 rides_with() {
   local own_tip=$1 at try tree head heads sha ref now made age gate owed
-  local held why words spent
+  local held why words spent under own on name
   local -a theirs
   shift
   carried_tips=()
@@ -947,14 +994,28 @@ rides_with() {
     at=$(merge_of "${tree}" "${at}" "${head}" "${now}")
   done
   while read -r sha ref; do
-    [[ ${ref} == "refs/remotes/origin/landing/${sha}" ]] || continue
     [[ ${sha} != "${own_tip}" ]] || continue
     made=$(git log -1 --no-show-signature --format=%ct "${sha}" 2> /dev/null) ||
       continue
     age=$((now - made))
-    if ((age > 1800)); then
+    name=${ref#refs/remotes/origin/}
+    if [[ ${name} != "landing/${sha}" ]]; then
+      under=$(laid_on "${sha}")
+      if [[ -n ${under} ]] && ((age > 1800 || age < -1800)); then
+        spent="merge-train: couldn't delete ${name}, a train's tip"
+        spent+=" dated over thirty minutes from this clock."
+        drop "${name}" "${sha}" "${spent}"
+        continue
+      fi
+      echo "merge-train: origin's branch ${name} isn't named by the id of" \
+        "the commit it stands at, ${sha:0:12}, so it is no landing's word" \
+        "and nothing rides on it. Whoever pushed it takes it down: git" \
+        "push origin --delete ${name}" >&2
+      continue
+    fi
+    if ((age > 1800 || age < -1800)); then
       spent="merge-train: couldn't delete landing/${sha:0:12}, a word"
-      spent+=" past the thirty minutes a pass carries for."
+      spent+=" dated over thirty minutes from this clock."
       drop "landing/${sha}" "${sha}" "${spent}"
       continue
     fi
@@ -976,6 +1037,21 @@ rides_with() {
       done
       ((held != ${#theirs[@]})) || continue
       ((held == 0)) || why="main holds ${held} of its ${#theirs[@]} heads"
+    fi
+    if [[ -z ${why} ]]; then
+      # The merges of its own making, by their one date and words,
+      # are fewer than the merges between it and main's line: one
+      # between was a main, taken out since.
+      under=$(laid_on "${sha}")
+      own=0
+      [[ -z ${under} ]] || own=$(wc -l <<< "${under}")
+      on=${under##*$'\n'}
+      if ((${#theirs[@]} > own)); then
+        why="main's own line doesn't hold ${on:0:12}, the main it was"
+        why+=" made on, so what was taken out of main would ride with it"
+        [[ -n ${on} ]] ||
+          why="its merges aren't a making's, so nothing says its main"
+      fi
     fi
     if [[ -z ${why} ]]; then
       owed=0
@@ -1465,7 +1541,8 @@ type_checks() {
       echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again" \
         "and carries ${#carried_heads[@]} heads of other landings, doesn't" \
         "type-check. Cargo's first word of it:" \
-        "${first}${place:+, at ${place}}." >&2
+        "${first}${place:+, at ${place}}. The tips it carried:" \
+        "${carried_tips[*]}." >&2
       unjoined=1
       return 0
     fi
@@ -1475,6 +1552,19 @@ type_checks() {
       "${passed_at:0:12} passed and what its heads bring no longer build as" \
       "one: mend the head on main as it is now, and make the train again." >&2
     exit 1
+  fi
+  # Nor is a tip that carries named to be built at and landed where
+  # cargo couldn't be asked: landed so, no word of those it carries
+  # would be read. Until the change after 11 December 2026's seventh
+  # it was, other landings' heads in it and unsaid.
+  if ((${#carried_heads[@]} > 0)); then
+    echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again" \
+      "and carries ${#carried_heads[@]} heads of other landings," \
+      "couldn't be type-checked here: the check ended ${ended} with no" \
+      "word from cargo that it doesn't compile, saying last:" \
+      "${said##*$'\n'}. The tips it carried: ${carried_tips[*]}." >&2
+    unjoined=1
+    return 0
   fi
   echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again," \
     "couldn't be type-checked here, so nothing landed: \`nix develop" \
@@ -1490,6 +1580,9 @@ type_checks() {
 
 land_train() {
   local tip signing
+  # What a round before this one carried is none of this round's.
+  carried_tips=()
+  carried_heads=()
   tip=$(known "${1:?Name the tip of the train: ${usage}}")
   signing=$(signs)
   git fetch -q --no-tags origin "${main_fetched}"
@@ -1725,6 +1818,25 @@ land_train() {
       return
     fi
     if [[ -n ${unjoined} ]]; then
+      lay_once_more "${passed_at}" "${tip}" "" alone
+      return
+    fi
+    # Each word the tip carries on is read once more, here, just
+    # before the push: the gate read it before the landing waited
+    # its turn and cargo checked, minutes ago, and a landing that
+    # ended since, or was stopped to keep its head out, took its
+    # word down. Until the change after 11 December 2026's seventh
+    # its head landed all the same, its writer told nothing had.
+    local gone
+    gone=$(word_gone)
+    if [[ -n ${gone} ]]; then
+      git fetch -q --no-tags origin "${main_fetched}"
+      if ! git merge-base --is-ancestor "${main_ref}" "${tip}"; then
+        lay_once_more "${passed_at}" "${tip}"
+        return
+      fi
+      echo "merge-train: ${gone}, so ${tip:0:12}, which carries its" \
+        "heads, isn't pushed." >&2
       lay_once_more "${passed_at}" "${tip}" "" alone
       return
     fi
