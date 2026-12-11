@@ -16697,7 +16697,11 @@ answers nothing until it has.
 `"Fork"` starts a new session from one of this machine's, as
 `mycelium fork <session> [-- words]` asks: `session` names it by its id
 or address, and `words`, where given, are the new session's first
-prompt, refused where empty or opening with `-`, `@`, `!` or `/`. A
+prompt, refused where empty or opening with `-`, `@`, `!` or `/`. An
+address names each session listed by it, and only where none is, each
+that says it among the addresses it goes by: a session says its own
+address, the end of its id, its whole life, while the one it is listed
+by follows the quest it is on. A
 session that runs only on another machine is refused, naming the
 machine whose node keeps its log, as is a name several sessions here
 go by. Who may fork is judged as a reopening is: the person, or an
@@ -16757,7 +16761,13 @@ steer inbox of the session going by `address` on the machine it runs on:
 `--steer` names, under a temporary name renamed to end in `.json`. A
 `park` says when it was asked as `at` and carries only `at` and `from`
 beside its act, or is refused; the session parks itself as it reads
-it. A session on another machine is steered through the link reaching it. A
+it. The session going by `address` is one listed by it, or where none
+is, one that says it among the addresses it goes by, its own among
+them; what is said lies in the inbox of the address asked either way,
+which that session reads as it reads the inbox of each address it says.
+A `carry` is refused by any address but the one its session is listed
+by, naming that one, since carries are kept and told together by it.
+A session on another machine is steered through the link reaching it. A
 parked session counts as running on its machine, since it reads its
 inbox as it wakes, so what is said is there before it is woken. The node
 there then wakes it, when it parked this boot, by writing its holder's
@@ -23633,7 +23643,8 @@ the inbox of the session going by `address`, on the one machine running
 it, as `Steer` does: here, or over the link reaching that machine. It is
 answered once that machine has it, and the connection's other asks are
 answered meanwhile, so a steer to a far machine holds up no watch. A
-session no machine runs, or one two do, is `refused`, saying which.
+session no machine runs, or one two do, is `refused`, saying which, as
+is a carry told by an address its session is not listed by.
 An `update` asks `machine` to update itself, as `"Update"` does, and
 is answered once its updater says how it ended, the connection's other
 asks answered meanwhile; one no updater or link answers is `refused`.

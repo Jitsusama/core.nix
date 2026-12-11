@@ -7917,6 +7917,27 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
     }
 }
 
+/// The sessions among `all` that `name` names, in any case: each listed
+/// by it as its address, and only where none is, each that says it as
+/// another address it goes by ([`Session::goes_by`]). A session says its
+/// own address, the end of its id, from its first word to its last,
+/// while the one it is listed by follows the quest it is on; so a name
+/// told of it before it took a quest, as a sprout's last line tells one,
+/// still finds it. The listed address comes first, so whatever a name
+/// found before this still finds, though another session comes to say
+/// that name too.
+fn sessions_going_by<'a>(all: &'a [Session], name: &str) -> Vec<&'a Session> {
+    let listed: Vec<&Session> = all
+        .iter()
+        .filter(|one| one.address.eq_ignore_ascii_case(name))
+        .collect();
+    if listed.is_empty() {
+        all.iter().filter(|one| one.goes_by(name)).collect()
+    } else {
+        listed
+    }
+}
+
 /// The one machine a steer for `address` goes to, of those it runs on
 /// (`running`, each once), `sessions` being every session going by it:
 /// the only one; or `only`, where what is said was meant for that machine
@@ -16469,7 +16490,13 @@ impl<S: Store> Shared<S> {
 
     /// Puts what the person says into the inbox of the session going by
     /// `address`, on the one machine it runs on: here, or through the link
-    /// reaching that machine. A parked session counts as running there,
+    /// reaching that machine. The session is one listed by `address`,
+    /// or where none is, one that says it as another address it goes
+    /// by ([`sessions_going_by`]); the inbox is that address's either way, which
+    /// its session reads as it reads each address it says. A carry is
+    /// told only by the address its session is listed by, as carries
+    /// are kept and told together by that one. A parked session counts
+    /// as running there,
     /// since it reads its inbox as it wakes, and the person's words are
     /// left for it before the node there wakes it. A talk's file is opened here first,
     /// so the replies carried back land where the person's launcher reads
@@ -16669,13 +16696,27 @@ impl<S: Store> Shared<S> {
         // then once, to say where it runs; the wake reads its own look,
         // after the inbox and the carry are written ([`Self::steer_here`]).
         let looked = std::cell::OnceCell::new();
-        let sessions: Vec<Session> = self
-            .lock()
-            .state
-            .sessions()
+        let all = self.lock().state.sessions();
+        let sessions: Vec<Session> = sessions_going_by(&all, &address)
             .into_iter()
-            .filter(|session| session.address.eq_ignore_ascii_case(&address))
+            .cloned()
             .collect();
+        // What refusing gives: a carry is kept, and told together with
+        // others, by the address its session is listed by, so one kept
+        // under another would be found by no carry told with it. It was
+        // refused before too, as a name none went by.
+        let carries = steer.body.get("act").and_then(serde_json::Value::as_str) == Some("carry");
+        if carries
+            && let Some(one) = sessions
+                .iter()
+                .find(|one| !one.address.eq_ignore_ascii_case(&address))
+        {
+            return Err(format!(
+                "{address} is another address of the session listed as {listed}, and a carry \
+                 is told by the address its session is listed by: tell {listed}",
+                listed = one.address
+            ));
+        }
         let mut running: Vec<String> = sessions
             .iter()
             .filter(|session| {
@@ -22842,14 +22883,24 @@ impl<S: Store> Shared<S> {
         })
     }
 
-    /// The one session `named` names, by its id or address, to fork
-    /// here: refused where it runs only on another machine, whose node
-    /// holds its log, where none goes by it, and where several here do.
+    /// The one session `named` names, by its id or the address it is
+    /// listed by, and where neither names one, by any other address it
+    /// says it goes by ([`sessions_going_by`]), to fork here: refused where it
+    /// runs only on another machine, whose node holds its log, where
+    /// none goes by it, and where several here do.
     fn forked_from(&self, named: &str) -> Result<Session, String> {
         let all = self.lock().state.sessions();
-        let (here, elsewhere): (Vec<&Session>, Vec<&Session>) = all
+        let listed: Vec<&Session> = all
             .iter()
             .filter(|one| one.id == named || one.address.eq_ignore_ascii_case(named))
+            .collect();
+        let found = if listed.is_empty() {
+            sessions_going_by(&all, named)
+        } else {
+            listed
+        };
+        let (here, elsewhere): (Vec<&Session>, Vec<&Session>) = found
+            .into_iter()
             .partition(|one| one.machine == self.machine);
         let shown = named.escape_debug();
         match (here.as_slice(), elsewhere.first()) {
@@ -48935,6 +48986,111 @@ esac
         );
     }
 
+    // The harness reads the inbox of each address its session goes by,
+    // so a steer by its own address lies where that session alone
+    // reads, and none lies in the inbox every session of its quest does.
+    #[tokio::test]
+    async fn a_steer_reaches_a_session_by_its_own_address_in_that_address_s_inbox() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        store.start_here("here", listening("here", &["QUEST1", "0A1B2C3D"]), true);
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let mut client = Speaking::greeted(&socket).await;
+
+        let said = json!({"act": "pause", "from": "joel", "at": "2026-12-11T02:00:00Z"});
+        client
+            .ask(json!({"id": 2, "ask": "steer", "address": "0a1b2c3d", "steer": said}))
+            .await;
+        let steered = client.next().await;
+        assert_eq!(
+            (&steered["id"], &steered["steered"]["machine"]),
+            (&json!(2), &json!("skiff")),
+            "a session here is steered by its own address: {steered}"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("0A1B2C3D")).len(),
+            1,
+            "what was said is in its own address's inbox, once"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("QUEST1")),
+            Vec::<Value>::new(),
+            "and not in the inbox its quest's sessions share"
+        );
+    }
+
+    // The address a session is listed by names it to a steer before
+    // any other a session says it goes by, so what a name reached it
+    // still reaches, though a session elsewhere comes to say that name.
+    #[tokio::test]
+    async fn a_steer_reaches_the_session_listed_by_an_address_before_one_that_only_says_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        store.start_here("here", listening("here", &["QUEST1"]), true);
+        store
+            .put_presence(
+                "s-far",
+                "tern",
+                &json!({"session": "s-far", "addresses": ["OTHER1", "QUEST1"], "groups": [],
+                        "busy": false, "state": "listening", "quest": "QEST-1",
+                        "at": jiff::Timestamp::now().to_string()}),
+            )
+            .expect("its session is kept");
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let mut client = Speaking::greeted(&socket).await;
+
+        let said = json!({"act": "pause", "from": "joel", "at": "2026-12-11T02:00:00Z"});
+        client
+            .ask(json!({"id": 2, "ask": "steer", "address": "quest1", "steer": said}))
+            .await;
+        let steered = client.next().await;
+        assert_eq!(
+            (&steered["id"], &steered["steered"]["machine"]),
+            (&json!(2), &json!("skiff")),
+            "the one listed by it is the one steered: {steered}"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("QUEST1")).len(),
+            1,
+            "what was said is in its inbox here, once"
+        );
+    }
+
+    // A carry is kept, and told together with others, by the address
+    // its session is listed by; told by another, a later carry with it
+    // would not find it, so it is refused with the name to tell it by.
+    #[tokio::test]
+    async fn a_carry_steered_by_a_session_s_own_address_is_refused_naming_the_one_listed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        store.start_here("here", listening("here", &["QUEST1", "0A1B2C3D"]), true);
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let mut client = Speaking::greeted(&socket).await;
+
+        let said = json!({"act": "carry", "to": "tern"});
+        client
+            .ask(json!({"id": 2, "ask": "steer", "address": "0a1b2c3d", "steer": said}))
+            .await;
+        assert_eq!(
+            client.next().await["error"],
+            json!({"code": "refused",
+                   "message": "0A1B2C3D is another address of the session listed as QUEST1, and a \
+                               carry is told by the address its session is listed by: tell \
+                               QUEST1"}),
+            "a carry by another address is refused, saying which to tell"
+        );
+        for inbox in ["0A1B2C3D", "QUEST1"] {
+            assert_eq!(
+                held_in(&inboxes(&socket).join(inbox)),
+                Vec::<Value>::new(),
+                "nothing refused reaches {inbox}'s inbox"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn a_steer_asked_in_the_daemon_interface_reaches_its_sessions_inbox() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -72664,6 +72820,56 @@ exec sleep 30 >/dev/null 2>&1
                 "{named}"
             );
         }
+        assert_eq!(timed_in(dir.path()), Vec::new(), "no fork was begun");
+    }
+
+    // The address a session is listed by names it before any other a
+    // session says it goes by, so a name that found one session still
+    // finds that one, whatever another comes to list.
+    #[tokio::test]
+    async fn a_fork_names_the_session_listed_by_an_address_before_one_that_only_says_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[("s-far", "SHARED", "tern")], By::Person);
+        skiff.store.start_here(
+            "s-here",
+            json!({"session": "s-here", "addresses": ["OTHER1", "SHARED"], "groups": [],
+                   "busy": false, "state": "listening", "quest": "QEST-1",
+                   "at": jiff::Timestamp::now().to_string(),
+                   "cwd": dir.path().join("harbour")}),
+            true,
+        );
+        skiff.read_sessions();
+        assert_eq!(
+            skiff.fork(fork_of("shared")).await,
+            Err("shared runs on tern, whose node keeps its log: fork it from there".to_owned()),
+            "the one listed by it is the one named"
+        );
+        assert_eq!(timed_in(dir.path()), Vec::new(), "no fork was begun");
+    }
+
+    // A session says its own address, the end of its id, from its first
+    // word to its last, while the address it is listed by follows the
+    // quest it is on: a name told of it early must still name it.
+    #[tokio::test]
+    async fn a_fork_names_a_session_by_its_own_address_whatever_it_is_listed_by() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[], By::Person);
+        skiff
+            .store
+            .put_presence(
+                "s-far",
+                "tern",
+                &json!({"session": "s-far", "addresses": ["QUEST1", "0A1B2C3D"], "groups": [],
+                        "busy": false, "state": "listening", "quest": "QEST-1",
+                        "at": jiff::Timestamp::now().to_string()}),
+            )
+            .expect("its session is kept");
+        skiff.read_sessions();
+        assert_eq!(
+            skiff.fork(fork_of("0a1b2c3d")).await,
+            Err("0a1b2c3d runs on tern, whose node keeps its log: fork it from there".to_owned()),
+            "found by the address it says last, in any case"
+        );
         assert_eq!(timed_in(dir.path()), Vec::new(), "no fork was begun");
     }
 
