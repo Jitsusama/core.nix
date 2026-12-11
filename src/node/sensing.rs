@@ -560,6 +560,9 @@ pub(super) struct Sensing {
     /// cells here held as strictly as a fence, by the unit as written:
     /// the loosest such fence, and that machine's name.
     shut_by_maker: Mutex<BTreeMap<String, (Kind, String)>>,
+    /// Each unit each cell here sensed at the last gathering, by its
+    /// session, so a cell that comes to sense a unit anew is told.
+    sensed_last: Mutex<BTreeSet<(String, String)>>,
 }
 
 #[derive(Default)]
@@ -823,6 +826,7 @@ impl Sensing {
             left_out: Mutex::default(),
             serves_more: Arc::default(),
             shut_by_maker: Mutex::default(),
+            sensed_last: Mutex::default(),
         }
     }
 
@@ -918,9 +922,11 @@ impl Sensing {
     /// was asked at, so each cell here so held is refused it from the
     /// next gathering on ([`Self::refused_by_maker`]): whether that
     /// moved what is kept. Only a unit `fences` names, one this room
-    /// asked of, is kept, at the loosest fence it was shut at, for as
-    /// long as the node runs; at most [`SHUT_BY_MAKER_MOST`] are, and
-    /// one past them is asked of again as cells sense it.
+    /// asked of, is kept, at the loosest fence it was shut at, till a
+    /// cell here comes to sense it anew or that machine answers again
+    /// after asks of it failed ([`Self::let_go_of_maker`]); at most
+    /// [`SHUT_BY_MAKER_MOST`] are, and one past them is asked of again
+    /// as cells sense it.
     pub(super) fn shut_by_maker(
         &self,
         maker: &str,
@@ -953,11 +959,29 @@ impl Sensing {
     /// made this room says is shut to a cell held as strictly as its
     /// cell is ([`Self::shut_by_maker`]), saying that machine and
     /// the fence. Its cell is told that a looser cell may sense it
-    /// there, and nothing of any other unit.
+    /// there, and nothing of any other unit. A unit a cell senses that
+    /// it didn't at the last gathering is let go of first, so it is
+    /// asked of that machine again, as often as cells here come to
+    /// sense it.
     fn refused_by_maker(&self, cells: &mut BTreeMap<String, Cell>) {
-        let kept = (self.shut_by_maker)
+        let sensed: BTreeSet<(String, String)> = cells
+            .iter()
+            .flat_map(|(session, cell)| {
+                let units = cell.taken.iter().map(|wanted| wanted.sense.unit());
+                units.map(|unit| (session.clone(), unit.to_string()))
+            })
+            .collect();
+        let mut last = (self.sensed_last)
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
+        let mut kept = (self.shut_by_maker)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        for (_, unit) in sensed.difference(&last) {
+            kept.remove(unit);
+        }
+        *last = sensed;
+        drop(last);
         if kept.is_empty() {
             return;
         }
@@ -984,6 +1008,19 @@ impl Sensing {
             }
             cell.taken = taken;
         }
+    }
+
+    /// Lets go of each unit `maker` was kept as saying is shut
+    /// ([`Self::shut_by_maker`]), as it answers again after asks of it
+    /// failed, since it may have read its table anew as it started:
+    /// how many were let go, each to be asked of once more.
+    pub(super) fn let_go_of_maker(&self, maker: &str) -> usize {
+        let mut kept = (self.shut_by_maker)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let was = kept.len();
+        kept.retain(|_, (_, by)| by != maker);
+        was - kept.len()
     }
 
     /// What receptors are asked to read as the daemon interface holds
