@@ -1677,6 +1677,22 @@ pub struct Entries {
     /// follows nothing.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub follow: bool,
+    /// How many of the last entries its asker wants of those the
+    /// ask would be said, so a long log is read from its end back, a
+    /// page at a time. The reader is handed the word and is what
+    /// counts. Left out for all of them, so a node from before the
+    /// word reads an ask for the whole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last: Option<u32>,
+    /// The entry its asker wants only what was written before, by
+    /// its id: the page before the one that began with it. Left out
+    /// for what the log holds to its end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+    /// Whether its asker wants each entry in the reader's lighter
+    /// form, which the reader alone knows. Left out when not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lean: bool,
 }
 
 /// What a node says of a session's entries as its reader says them,

@@ -540,6 +540,9 @@ async fn an_asker_that_never_takes_its_first_line_is_hung_up_on_and_its_turn_is_
         session: "s-a".to_owned(),
         after: None,
         follow: false,
+        last: None,
+        before: None,
+        lean: false,
     };
     let turns = Arc::clone(&shared.entries_here);
     let answered = tokio::spawn(async move {
@@ -587,6 +590,9 @@ async fn an_asker_refused_that_takes_nothing_is_hung_up_on() {
         session: "s-a".to_owned(),
         after: None,
         follow: false,
+        last: None,
+        before: None,
+        lean: false,
     };
     let answered = tokio::spawn(async move {
         entries::hand_on(&shared, asked, lines, writing).await;

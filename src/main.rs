@@ -1002,6 +1002,12 @@ enum Action {
     /// own, saying the entry it ended after: ask again with --after
     /// and that entry for what follows.
     ///
+    /// With --last it prints only that many of the last entries,
+    /// and with --before only those written before an entry: a long
+    /// log read from its end back, a page at a time. The reader of
+    /// the machine that answers is what counts them, and one from
+    /// before the words prints the whole.
+    ///
     /// With --follow it prints each entry as it is written and
     /// doesn't end of itself: where the node ends its answer at a
     /// bound of its own it asks again after the entry the node
@@ -1029,6 +1035,16 @@ enum Action {
         /// Print each entry as it is written, until stopped.
         #[arg(long)]
         follow: bool,
+        /// Print only this many of the last entries, 1 to 2000.
+        #[arg(long, value_name = "COUNT")]
+        last: Option<u32>,
+        /// The id of the entry to print only what was written
+        /// before; with --last, and never with --follow.
+        #[arg(long, value_name = "ID")]
+        before: Option<String>,
+        /// Print each entry in the reader's lighter form.
+        #[arg(long)]
+        lean: bool,
     },
     /// Steers a session by its address, from standard input.
     ///
@@ -4723,11 +4739,17 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             session,
             after,
             follow,
+            last,
+            before,
+            lean,
         } => {
             let asked = Entries {
                 session,
                 after,
                 follow,
+                last,
+                before,
+                lean,
             };
             return entries(&socket, asked);
         }
@@ -9962,7 +9984,11 @@ enum EntriesEnd {
 /// which a node names having sent it whole, so each ask again has
 /// read something new; or the same again where the node said the
 /// answer quiet and cut no line short, which costs the node's own
-/// wait each time. That wait is held to the one clock here: an
+/// wait each time. An ask again counts no last entries
+/// ([`Entries::last`]) once an entry was passed, or where the
+/// answer held no whole line: the page was said, or there was none
+/// to say, and a count would leave out what was written past it
+/// since. That wait is held to the one clock here: an
 /// answer said quiet that ended sooner after its ask than a node
 /// takes to say so ([`QUIET_EVERY`]) cost no such wait, and is not
 /// asked again. A cut that is neither says nothing of what asking
@@ -9998,6 +10024,12 @@ fn entries(socket: &Path, mut asked: Entries) -> io::Result<ExitCode> {
         if asked.follow && (past || quiet) {
             if past {
                 asked.after = after;
+            }
+            // What follows is asked whole from here on: the page
+            // was said, or the log held none to say, and a count of
+            // the last would leave out what was written since.
+            if past || !read {
+                asked.last = None;
             }
             continue;
         }

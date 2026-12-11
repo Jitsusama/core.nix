@@ -191,7 +191,8 @@ struct Begun {
     turn: Option<tokio::sync::OwnedSemaphorePermit>,
 }
 
-/// Why `asked` is none a reader is handed.
+/// Why `asked` is none a reader is handed: a name in it is no id,
+/// or its page is out of shape ([`unpaged`]).
 fn unasked(asked: &Entries) -> Result<(), String> {
     if !recall::plain(&asked.session) {
         return Err(format!(
@@ -199,13 +200,63 @@ fn unasked(asked: &Entries) -> Result<(), String> {
             recall::ID_LONGEST
         ));
     }
-    match &asked.after {
-        Some(after) if !recall::plain(after) => Err(format!(
-            "the entry to read after is named by its id, of letters, digits, - and _, {} at most",
-            recall::ID_LONGEST
-        )),
-        _ => Ok(()),
+    for (entry, which) in [(&asked.after, "after"), (&asked.before, "before")] {
+        if entry.as_ref().is_some_and(|id| !recall::plain(id)) {
+            return Err(format!(
+                "the entry to read {which} is named by its id, of letters, digits, - and _, \
+                 {} at most",
+                recall::ID_LONGEST
+            ));
+        }
     }
+    unpaged(asked)
+}
+
+/// The most of a log's last entries one ask says it wants
+/// ([`Entries::last`]): a page a portal shows at once, and few
+/// enough that a reader which holds them all to count them holds
+/// little.
+pub const LAST_MOST: u32 = 2000;
+
+/// Why the page `asked` says it wants is none: how many of the
+/// last entries is no count from one to [`LAST_MOST`]; it names an
+/// entry to read before and no count, which would ask for all a
+/// log held before it; it names one and follows, where what is
+/// written next comes after that entry and so is never in the page;
+/// or it names one and an entry to read on after, where a page is
+/// counted back from the one and so begins after none.
+fn unpaged(asked: &Entries) -> Result<(), String> {
+    if asked
+        .last
+        .is_some_and(|last| !(1..=LAST_MOST).contains(&last))
+    {
+        return Err(format!(
+            "an ask for the last of a session's entries says how many, from 1 to {LAST_MOST}"
+        ));
+    }
+    if asked.before.is_none() {
+        return Ok(());
+    }
+    if asked.last.is_none() {
+        return Err(
+            "an ask for the entries before one says how many of the last it wants".to_owned(),
+        );
+    }
+    if asked.follow {
+        return Err(
+            "an ask for the entries before one follows nothing: what is written next comes \
+             after it"
+                .to_owned(),
+        );
+    }
+    if asked.after.is_some() {
+        return Err(
+            "an ask for the entries before one reads on after none: its page is counted \
+             back from that one"
+                .to_owned(),
+        );
+    }
+    Ok(())
 }
 
 /// How the answer to `asked` that the node ended at `bound`, a
