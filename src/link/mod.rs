@@ -31226,9 +31226,16 @@ mod tests {
         }
     }
 
+    // Of a session this machine's own rows show here, that is: what a
+    // lent machine may name is held in `tests/room_starter.rs`.
     #[tokio::test]
     async fn a_worker_names_no_starter() {
         let skiff = Memory::default();
+        skiff.start_here(
+            "home",
+            json!({"session": "home", "addresses": ["OAR001"], "groups": []}),
+            true,
+        );
         let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
             skiff.clone(),
             |connection| Connection {
@@ -31249,11 +31256,12 @@ mod tests {
             ],
         )
         .await;
-        until(&skiff, |store| !store.presences().is_empty()).await;
+        until(&skiff, |store| store.presences().len() == 2).await;
         assert_eq!(
             starter_kept(&skiff, "lent"),
             Value::Null,
-            "whoever runs on a lent machine runs its node, so its book is nobody's word"
+            "whoever runs on a lent machine runs its node, so its book is nobody's word \
+             of a session this machine shows as its own"
         );
     }
 
