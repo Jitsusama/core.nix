@@ -6603,6 +6603,69 @@ pub(crate) mod tests {
         );
     }
 
+    // The person's sprout that named no machine landed on a room of an
+    // older image and failed there (10 December): only work needing a
+    // cloud machine weighed a kit, and a start that says nothing needs
+    // none.
+    #[test]
+    fn a_start_that_needs_nothing_fills_the_newest_kits_rooms_alone() {
+        let realm = [
+            room_carrying("osprey", 20, "/nix/store/aaaa-kit-1"),
+            room_carrying("tern", 30, "/nix/store/bbbb-kit-2"),
+            room_carrying("kestrel", 40, "/nix/store/bbbb-kit-2"),
+        ];
+        let plain = needing(Vec::new());
+        assert_eq!(
+            drawn(&plain, &realm, &Kits::default(), &Weights::STARTING),
+            ["osprey"],
+            "with no kit heard, the tightest room"
+        );
+        let kits = heard_in_turn(&realm[..1], &realm);
+        assert_eq!(
+            drawn(&plain, &realm, &kits, &Weights::STARTING),
+            ["tern"],
+            "the tightest of the newest kit's rooms, though osprey, on an older kit, \
+             is tighter still"
+        );
+        assert_eq!(
+            drawn(&plain, &realm[..1], &kits, &Weights::STARTING),
+            ["osprey"],
+            "and an older kit's room where no newer one is, so a start is never \
+             refused for its kit"
+        );
+    }
+
+    // A machine that is no room to fill carries no kit a room's is
+    // weighed against: it stands among the newest kit's rooms as it
+    // stood among all, and an older kit's room, however roomy, moves
+    // nothing between them.
+    #[test]
+    fn an_older_kits_room_moves_nothing_among_the_rest() {
+        let own = machine("skiff", "linux", 30, &[]);
+        let newest = room_carrying("tern", 28, "/nix/store/bbbb-kit-2");
+        let older = room_carrying("osprey", 48, "/nix/store/aaaa-kit-1");
+        let kits = heard_in_turn(
+            std::slice::from_ref(&older),
+            &[older.clone(), newest.clone()],
+        );
+        let plain = needing(Vec::new());
+        let without = drawn(
+            &plain,
+            &[own.clone(), newest.clone()],
+            &kits,
+            &Weights::STARTING,
+        );
+        assert!(
+            without.contains(&"skiff".to_owned()),
+            "the person's own machine, with the most room, has its share: {without:?}"
+        );
+        assert_eq!(
+            drawn(&plain, &[own, newest, older], &kits, &Weights::STARTING),
+            without,
+            "as it does beside an older kit's room with more room than both"
+        );
+    }
+
     #[test]
     fn the_kits_heard_are_kept_past_a_restart_each_as_first_heard() {
         let dir = tempfile::tempdir().expect("a folder");
