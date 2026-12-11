@@ -489,7 +489,8 @@ impl<Out: Write> Window<Out> {
         window.shows.keep(&window.cell.address);
         window.takes_up_buffers();
         let ran = window.where_he_was.beside("history");
-        window.modes.takes_up_lines(ran);
+        let sought = window.where_he_was.beside("searches");
+        window.modes.takes_up_lines(ran, sought);
         window.sees();
         window.read_waits();
         if opens.came != Came::Named {
@@ -11015,6 +11016,8 @@ mod tests {
         let (opens, state) = keeping("history", "echo ready; sleep 30", Came::Named);
         let mut opened = window_on(opens, (60, 14));
         runs(&mut opened, "nonesuch");
+        opened.type_in("/ready");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
         drop(opened);
         let next = Opens {
             last: state.last("home"),
@@ -11025,6 +11028,13 @@ mod tests {
         opened.press(KeyCode::Up, KeyModifiers::NONE);
         let ran = Mode::Command("nonesuch".to_owned());
         assert_eq!(opened.window.modes.mode, ran, "the last window's line");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // What it sought is at Up on the search line, and no line.
+        opened.type_in("?");
+        opened.press(KeyCode::Up, KeyModifiers::NONE);
+        let (typed, back) = ("ready".to_owned(), true);
+        let sought = Mode::Search { typed, back };
+        assert_eq!(opened.window.modes.mode, sought, "what it sought");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         // The file gone, and a link in its place into a folder that
         // isn't there: the next line he runs can't be written, which
