@@ -3,18 +3,20 @@
 // case in modules/disk-account/src/serve/tests/tells.rs holds to what the
 // daemon serves, its key, its kind and when it was read among its fields):
 // that the page reads it whole, that each part of the page it feeds
-// is drawn from it, and that the day the other tests read is in its shape,
-// field for field. So a field the daemon comes to tell another way, or to
+// is drawn from it, that it reads as the same account once trimmed to the
+// fields the feed passes, and that the day the other tests read is in its
+// shape, field for field. So a field the daemon comes to tell another way, or to
 // leave out, fails here rather than drawing a page that looks whole. Its
 // sizes are a few bytes each, so the page says them in bytes.
 
 import assert from "node:assert/strict";
+import { env } from "node:process";
 import { test as it } from "node:test";
 import { caveatOf, linesOf, logOf, notesOf, rowOf, storesOf, sumOf } from "../draw.ts";
 import { holdOf } from "../hold.ts";
 import { type Account, accountsOf, type Cargo } from "../model.ts";
 import { headline, lede, stamps } from "../words.ts";
-import { holding, read, theDaemons, theDay } from "./day.ts";
+import { holding, read, type Told, theDaemons, theDay } from "./day.ts";
 import { NOW, row, words } from "./drawn.ts";
 
 /** A row that is no class, as the daemon's record has each: held to no line. */
@@ -169,6 +171,42 @@ it("the record as the daemon tells it is read whole: nothing unread, and every c
     rows.reduce((sum, each) => sum + each.holds, 0),
     record["used_bytes"],
     "the rows should sum to what the daemon says the disk has in use",
+  );
+});
+
+/**
+ * The fields the disk's feed passes of a record, as a machine declares the feed
+ * (modules/local-sites/disk.nix). The build hands the feed's kinds in as DISK_KINDS, as
+ * the live test is handed them, so this is the list the server trims by and no copy of it.
+ */
+function passedByTheFeed(): readonly string[] {
+  const fields: unknown = JSON.parse(env["DISK_KINDS"] ?? "{}")?.["disk-account"]?.fields;
+  if (!Array.isArray(fields) || fields.length === 0) {
+    throw new Error(
+      "the build handed these tests no DISK_KINDS naming the fields the disk's feed passes",
+    );
+  }
+  return fields;
+}
+
+// The other cases hand the page records whole, and the server hands it only the fields
+// the feed names, with the key. So a field the page reads that the feed drops, however the
+// page's code spells the read, draws its fallback live with every other case green: here
+// it reads as another account.
+it("the record trimmed to the fields the feed passes reads as the same account", () => {
+  const record = theDaemons();
+  const passed = new Set(["key", ...passedByTheFeed()]);
+  const trimmed: Told = { key: record.key };
+  for (const [field, said] of Object.entries(record)) {
+    if (passed.has(field)) {
+      trimmed[field] = said;
+    }
+  }
+  assert.deepEqual(
+    accountsOf(holding([trimmed])),
+    accountsOf(holding([record])),
+    "the page reads a field off the daemon's record that its feed doesn't pass: name it " +
+      "in fields, in modules/local-sites/disk-fields.nix",
   );
 });
 

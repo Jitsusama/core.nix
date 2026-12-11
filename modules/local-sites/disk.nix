@@ -39,6 +39,9 @@ in
       src = ../disk-guard/site;
       inherit webKit;
       tint = "voice";
+      # The page's tests, run as it builds, read the same account from the
+      # daemon's record trimmed to the fields this machine's feed passes.
+      env.DISK_KINDS = builtins.toJSON config.jitsusama.local-sites.feeds.disk.kinds;
     };
 
     rows.disk = {

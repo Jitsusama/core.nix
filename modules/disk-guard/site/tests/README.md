@@ -85,7 +85,10 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   disk's use and each figure where the record says it; each part of the
   page it feeds drawn from it, the sentence, the lede, a class's row and
   the filesystem's own, the sum, the disk's lines, the count's notes,
-  the log, the stores, the hold and the stamps; and the day in its
+  the log, the stores, the hold and the stamps; the same account read
+  from it once trimmed to the fields the feed passes, which the build
+  hands in as `DISK_KINDS`, so a field the page reads however its code
+  spells the read is one the feed passes; and the day in its
   shape, naming each field it has, in the shape it has it, and no other.
 - `words.test.ts` tries the words: sizes as the guard's own command
   writes them, with no comma and a tie to the even digit; a moment by

@@ -252,11 +252,14 @@ onLinux {
         src = ../disk-guard/site;
         inherit webKit;
         tint = "voice";
+        # The page's own tests read the feed's fields as it builds.
+        env.DISK_KINDS = kinds;
       };
+      kinds = builtins.toJSON inRealm.jitsusama.local-sites.feeds.disk.kinds;
     in
     readsLive "disk-site-reads-live" {
       DISK_SITE = "${page}";
-      DISK_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.disk.kinds;
+      DISK_KINDS = kinds;
       DISK_HELD_BACK = builtins.toJSON (import ./disk-fields.nix).heldBack;
     } "${../disk-guard/site/tests}/disk-reads-live-test.py";
   # Code, built on the theme's own web kit as a machine builds it, read in
