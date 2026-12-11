@@ -1124,6 +1124,7 @@ def calendars_from_now(desktop: Desktop) -> None:
     That's the way Joel goes (2026-11-07: "Now -> Date -> Calendars does not work from the
     launcher"), each a step by Return rather than a search, so Date is held under Now.
     """
+    since = desktop.mark()
     desktop.answer("")
     desktop.normal()
     desktop.down_to("Now")
@@ -1139,11 +1140,30 @@ def calendars_from_now(desktop: Desktop) -> None:
     desktop.step_in()
     calendars = ["Chinese", "Japanese", "Hebrew", "Islamic"]
     # The wait covers the reader's whole start, given the 60 s a restart gives it.
-    desktop.launcher_until(
-        lambda shown: shown["rows"][: len(calendars)] == calendars,
-        timeout=dt.timedelta(seconds=60),
-    )
+    try:
+        desktop.launcher_until(
+            lambda shown: shown["rows"][: len(calendars)] == calendars,
+            timeout=dt.timedelta(seconds=60),
+        )
+    except AssertionError:
+        print(calendars_said(desktop, since))
+        raise
     desktop.close_launcher()
+
+
+def calendars_said(desktop: Desktop, since: str) -> str:
+    """Say what the shell and the reader each did of calendars that never filled their place.
+
+    A walk that ran out on 2026-12-11 left the place waiting, and nothing kept said whether the
+    shell never asked or the reader never answered: these are the shell's own lines of its asks
+    since the walk began, then the reader's socket and service with the last they logged.
+    """
+    read = (
+        "journalctl --user --unit=quickshell --no-pager --output=short-precise"
+        f" --after-cursor={shlex.quote(since)} --grep='calendars |timekeeping';"
+        " systemctl --user status --no-pager --lines=30 timekeeping.socket timekeeping.service"
+    )
+    return textwrap.indent(desktop.diagnosis(read), "  ")
 
 
 def the_shell_restarted(desktop: Desktop, said: str) -> None:
