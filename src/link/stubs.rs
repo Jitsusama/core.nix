@@ -1853,6 +1853,46 @@ mod tests {
     }
 
     #[test]
+    fn no_stub_is_told_of_a_session_whose_word_says_it_ended() {
+        // A pi that goes on to another session, a new one, one
+        // resumed or one it rolls over to, says the one it left
+        // ended, as that session's last word, and runs on: its own
+        // machine reads the word as living while its writer runs,
+        // and another reads it as living whatever it says. A stub
+        // holds no `ended`, so where one was told the far end read
+        // a living session and took what was sent to it. And the
+        // session that sits on its quest since goes by the quest's
+        // address as it did, so that one was told by its id alone.
+        let mut left = lane("k1", "kestrel", &["K1K1K1"]);
+        Arc::make_mut(&mut left.body)["ended"] = json!("2026-12-01T05:00:00Z");
+        let presences = [left, lane("k2", "kestrel", &["K1K1K1"])];
+
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
+        let (to_a_maker, _) = beside(&presences, "tern", &BTreeSet::new());
+
+        assert_eq!(
+            to_tern.stubs.keys().collect::<Vec<_>>(),
+            ["k2"],
+            "a stub is told of the one that says it ended: {to_tern:?}"
+        );
+        assert_eq!(
+            to_tern.stubs["k2"]["addresses"],
+            json!(["K1K1K1"]),
+            "the one that ended holds the name of the one that lives"
+        );
+        assert_eq!(
+            to_a_maker.keys().collect::<Vec<_>>(),
+            ["k2"],
+            "a room tells its maker of the one that says it ended: {to_a_maker:?}"
+        );
+        assert_eq!(
+            to_a_maker["k2"]["addresses"],
+            json!(["K1K1K1"]),
+            "and there it holds the name of the one that lives"
+        );
+    }
+
+    #[test]
     fn a_stub_stands_for_no_mark_ahead_of_the_clock_nor_over_a_twin_in_reach() {
         // Proves a stub told stands through its session's link being
         // down only where the mark of that reads right: one dated

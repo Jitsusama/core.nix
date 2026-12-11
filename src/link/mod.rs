@@ -30820,6 +30820,103 @@ mod tests {
         );
     }
 
+    // A pi that goes on to another session, a new one, one resumed
+    // or one it rolls over to, says the one it left ended, as that
+    // session's last word, and runs on, so the store reads the word
+    // as living, by the process that wrote it. Said on as living,
+    // cut to a stub's fields for a worker, it reads at the far end
+    // as a session there to send to.
+    #[tokio::test]
+    async fn a_session_whose_word_says_it_ended_is_said_to_no_end_as_living() {
+        let skiff = Memory::default();
+        let left = json!({"session": "left", "addresses": ["QUEST73"],
+                          "ended": "2026-12-01T05:00:00Z"});
+        skiff.start_here("left", left, true);
+        skiff.start_here("running", json!({"session": "running"}), true);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = end(&skiff, "skiff", near);
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        // The running one sorts last.
+        let heard = heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Presence { session, .. } if session == "running"),
+        )
+        .await;
+        let said: Vec<String> = (heard.into_iter())
+            .filter_map(|frame| match frame {
+                Frame::Presence { session, .. } => Some(session),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            said,
+            ["running"],
+            "a session whose own word says it ended is said as living"
+        );
+    }
+
+    // And the name it went by is its quest's, which the session
+    // that sits on that quest since goes by too, here or on a room:
+    // held for the one that ended, it was kept from a worker's
+    // session for as long as the pi that left it ran, a day at
+    // most, and so was one another machine's word says ended.
+    #[tokio::test]
+    async fn a_session_whose_word_says_it_ended_holds_no_name_against_a_workers_word() {
+        let skiff = Memory::default();
+        let ended = |session: &str, name: &str| json!({"session": session, "addresses": [name], "ended": "2026-12-01T05:00:00Z"});
+        skiff.start_here("left71", ended("left71", "QUEST71"), true);
+        skiff
+            .put_presence("ospr72", "osprey", &ended("ospr72", "QUEST72"))
+            .expect("osprey's word of its session is kept");
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                planted("lane71", "QUEST71"),
+                planted("lane72", "QUEST72"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| {
+            holds(store, "lane71") && holds(store, "lane72")
+        })
+        .await;
+        for (session, name) in [("lane71", "QUEST71"), ("lane72", "QUEST72")] {
+            let held = skiff.presences();
+            let held = held.iter().find(|presence| presence.session == session);
+            assert_eq!(
+                held.map(|presence| presence.body["addresses"].clone()),
+                Some(json!([name])),
+                "a name a session that says it ended went by is kept from {session}: {:?}",
+                crate::lines::said()
+            );
+        }
+    }
+
     /// The carries skiff's node ordered, as it tells them.
     fn skiffs_carries(why: &str) -> Vec<Value> {
         vec![json!({
