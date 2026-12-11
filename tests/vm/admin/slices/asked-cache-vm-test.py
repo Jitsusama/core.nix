@@ -74,7 +74,7 @@ class Asked:
     def files(self, *names: str) -> Iterator[None]:
         """Keep a file of the idle size for each name, in no cache, and remove them after.
 
-        The units that stayed go with them, and a stop that fails says so, once.
+        The units that stayed are each stopped with them, and a stop that fails says so, once.
         """
         paths = " ".join(f"{FILES}/{name}" for name in names)
         try:
@@ -83,9 +83,10 @@ class Asked:
             self.machine.succeed("sync && echo 1 > /proc/sys/vm/drop_caches")
             yield
         finally:
+            stayed, self.staying = " ".join(self.staying), []
             try:
-                while self.staying:
-                    self.machine.succeed(f"systemctl -M alice@ --user stop {self.staying.pop()}")
+                stop = f"systemctl -M alice@ --user stop {stayed}"
+                self.machine.succeed(f"test -z '{stayed}' || {stop}")
             finally:
                 self.machine.succeed(f"rm -f {paths}")
 
@@ -152,11 +153,10 @@ def asked(machine: BaseMachine, values: dict[str, Any]) -> Asked:
     """Give alice's slices once background.slice and agents.slice are held open."""
     vm_helpers.pace_the_driver({})
     machine.wait_for_unit("user@1000.service")
-    # The answers are one kernel's, so the check holds itself to the series modules/kernel is of.
+    # The answers are one kernel's, so the check holds its own to the series asked-cache.nix names.
     kernel = machine.succeed("uname -r").strip()
     assert kernel.startswith(f"{values['series']}."), (
-        f"modules/kernel is of {values['series']}, and this check's kernel {kernel}:"
-        " asked-cache.nix says how it moves"
+        f"asked-cache.nix names {values['series']}, and the kernel it gave this check is {kernel}"
     )
     # Whether it sorts pages by generation, for reading a failure.
     machine.succeed(f"cat /sys/kernel/mm/lru_gen/enabled >&2 || true; mkdir -p {FILES}")
