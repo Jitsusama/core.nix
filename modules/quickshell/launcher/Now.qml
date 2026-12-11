@@ -2209,9 +2209,14 @@ Provider {
     }
 
     // A look as ForYou.js weighs it, blocking the session that left it
-    // while that session waits on Joel (ForYou.js's lookThing).
+    // while that session waits on Joel (ForYou.js's lookThing). One that
+    // asks nothing, To Read's, blocks none, wherever it was read from, a
+    // file of the looks folder or a session's presence: its session waits
+    // on something else, and a look only to be read said "blocks 1
+    // session" at its side (K205V7's read at home, 2026-12-11). One that
+    // asks is weighed as it was, so what lifts it and lights the tray is.
     function lookThing(one) {
-        return ForYou.lookThing(one, wantingHeard);
+        return ForYou.lookThing(one, Looks.asksNothing(one) ? [] : wantingHeard);
     }
 
     // A look's drawer: its quest, by its title in the index, and that it's
