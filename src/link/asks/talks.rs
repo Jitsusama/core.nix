@@ -43,6 +43,8 @@ pub(in crate::link) struct Unfollowed {
     /// opened came up short or failed, or the other end, no worker by
     /// its way in, had yet to say what would have it told
     /// ([`Homed::tells_talks`]).
+    ///
+    /// [`Homed::tells_talks`]: crate::link::Homed::tells_talks
     opening: bool,
     /// Whether the last reading a look asked for to judge these by
     /// failed outright, which the log says once.
@@ -111,6 +113,8 @@ impl<S: Store> End<S> {
     /// which has the least of its wait to lose and is asked for at
     /// the next look. So while the writing fails in more talks than
     /// are counted, a look still asks for one or two of them.
+    ///
+    /// [`UNSETTLED_LOOKS_MOST`]: crate::link::UNSETTLED_LOOKS_MOST
     pub(in crate::link) fn keep_replies(&mut self, replies: &Replies) {
         let Some(inboxes) = self.inboxes.as_deref() else {
             return;
@@ -189,6 +193,8 @@ impl<S: Store> End<S> {
     /// end no worker by its way in is told only where the word is sure
     /// to be wanted ([`Homed::tells_talks`]); where it isn't yet, the
     /// telling is owed to a look ([`Self::follow_again`]).
+    ///
+    /// [`Homed::tells_talks`]: crate::link::Homed::tells_talks
     pub(in crate::link) async fn send_follow(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
@@ -249,6 +255,8 @@ impl<S: Store> End<S> {
     /// what has it told ([`Homed::tells_talks`]), each unjudged. One
     /// that isn't told them is asked for none: it would drop the
     /// word.
+    ///
+    /// [`Homed::tells_talks`]: crate::link::Homed::tells_talks
     pub(in crate::link) async fn follow_again(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
@@ -348,6 +356,8 @@ impl<S: Store> End<S> {
     /// refused ([`Homed::refuses_asks`]), once it has said what it
     /// declares and isn't heard as a worker. A worker's are let go, as
     /// they are refused where it says them declared.
+    ///
+    /// [`Homed::refuses_asks`]: crate::link::Homed::refuses_asks
     pub(in crate::link) fn follow_awaited(&mut self) {
         if self.homed.refuses_asks() {
             return;
