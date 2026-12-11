@@ -12734,10 +12734,14 @@ window isn't kept to join it again: its join ended with 3, which is
 how the host says so.`,
 having dropped what was typed and not yet read, which was meant for
 the program joined and not for what runs in the window next;
-elsewhere it says nothing. A join that is its hold's own has by then
-asked of a carry of its session, as after every code but 255 and
-130 (below), and where one takes the session it waits as said there
-and says no such line. This node's `Sessions` are not asked
+elsewhere it says nothing. A join that is its hold's own, where it
+saw its session, has by then asked of a carry of it, as after every
+code but 255 and 130 (below), and where one takes the session it
+waits as said there and says no such line. Where none does, a line
+typed while it asked, five seconds at most, is dropped with the
+rest, though the program joined had ended and what runs next would
+have read it.
+This node's `Sessions` are not asked
 then, and nothing but the code says the host did: any words that
 end 3 for another reason close a window that Return would have
 joined again.
