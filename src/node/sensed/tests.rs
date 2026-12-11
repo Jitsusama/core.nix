@@ -7,8 +7,10 @@ use std::path::Path;
 
 use serde_json::json;
 
+use super::found::Found;
 use super::*;
 use crate::link::membership::{Membership as _, Realm};
+use crate::sense::changes;
 use crate::sense::{Refused, Sense, Wanted};
 use crate::store::memory::Memory;
 
