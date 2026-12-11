@@ -3781,10 +3781,10 @@ fn a_window_read_that_a_signal_interrupts_is_read_again() {
             std::thread::spawn(|| {
                 for _ in 0..STROKES {
                     let started: Vec<_> = (0..8)
-                        .filter_map(|_| Command::new("true").spawn().ok())
+                        .map(|_| Command::new("true").spawn().expect("true starts"))
                         .collect();
                     for mut child in started {
-                        let _ = child.wait();
+                        child.wait().expect("true ends");
                     }
                 }
             })
@@ -3792,7 +3792,7 @@ fn a_window_read_that_a_signal_interrupts_is_read_again() {
         .collect();
     let shows = std::thread::spawn(move || {
         for start in starts {
-            let _ = start.join();
+            start.join().expect("no thread panicked");
         }
         far.write_all(b"shown at last").expect("the far end writes");
         far
@@ -3801,4 +3801,111 @@ fn a_window_read_that_a_signal_interrupts_is_read_again() {
     let all = sees(&mut window, "shown at last");
     assert_eq!(all, "shown at last", "all it showed, and once");
     let _far = shows.join().expect("no thread panicked");
+}
+
+/// A stand-in for a window whose reads end in turn as it was
+/// scripted, each after `each`, and interrupted from then on,
+/// keeping every wait it was set.
+struct Ends {
+    scripted: std::collections::VecDeque<Result<&'static [u8], std::io::ErrorKind>>,
+    each: Duration,
+    waits: Vec<Duration>,
+}
+
+impl Ends {
+    /// One whose reads end as `ends` says, each after `each`.
+    fn of(ends: &[Result<&'static [u8], std::io::ErrorKind>], each: Duration) -> Self {
+        Self {
+            scripted: ends.iter().copied().collect(),
+            each,
+            waits: Vec::new(),
+        }
+    }
+}
+
+impl Read for Ends {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        std::thread::sleep(self.each);
+        let end = self.scripted.pop_front();
+        let shown = end.unwrap_or(Err(std::io::ErrorKind::Interrupted))?;
+        buffer[..shown.len()].copy_from_slice(shown);
+        Ok(shown.len())
+    }
+}
+
+impl timed::Timed for Ends {
+    fn waits(&mut self, left: Duration) -> std::io::Result<()> {
+        self.waits.push(left);
+        Ok(())
+    }
+}
+
+/// A read that was interrupted is made again for what is left of
+/// its wait, and the window is left waiting as long as it was: made
+/// again for the whole wait each time, a look's patience bounded
+/// nothing where reads were interrupted (our council 000150). It
+/// needs no signal, so it holds wherever the case above shows
+/// nothing.
+#[test]
+fn a_read_interrupted_is_made_again_for_what_is_left_of_its_wait() {
+    let within = Duration::from_secs(10);
+    let interrupted = Err(std::io::ErrorKind::Interrupted);
+    let ends = [interrupted, interrupted, Ok(&b"shown"[..])];
+    let mut window = Ends::of(&ends, Duration::from_millis(5));
+    let mut buffer = [0u8; 16];
+
+    let read = timed::read(&mut window, &mut buffer, within).expect("the third read's end");
+
+    assert_eq!(&buffer[..read], b"shown", "what the third read showed");
+    let [first, second, third, last] = window.waits[..] else {
+        panic!("four waits are set: {:?}", window.waits)
+    };
+    assert_eq!(first, within, "the whole wait first");
+    assert!(
+        third < second && second < within,
+        "then what is left of it: {second:?}, {third:?}"
+    );
+    assert_eq!(last, within, "and the window is left waiting as it was");
+}
+
+/// A read that ends is answered as it ended, its wait set once:
+/// with what it showed, with nothing as a window that closed, timed
+/// out as a patience that ran out, or by any other error. Only an
+/// interrupted read is made again, so no real end is hidden by it.
+#[test]
+fn a_read_that_ends_is_answered_as_it_ended() {
+    let within = Duration::from_secs(10);
+    let ends = [
+        Ok(&b"shown"[..]),
+        Ok(&b""[..]),
+        Err(std::io::ErrorKind::WouldBlock),
+        Err(std::io::ErrorKind::ConnectionReset),
+    ];
+    for end in ends {
+        let mut window = Ends::of(&[end], Duration::ZERO);
+        let mut buffer = [0u8; 16];
+
+        let read = timed::read(&mut window, &mut buffer, within);
+
+        let read = read.map_err(|error| error.kind());
+        assert_eq!(read, end.map(<[u8]>::len), "as it ended");
+        assert_eq!(window.waits, [within], "its wait set once");
+    }
+}
+
+/// A read interrupted until its wait is over ends timed out, as a
+/// patience that ran out, and no sooner than that wait.
+#[test]
+fn a_read_interrupted_until_its_wait_is_over_ends_timed_out() {
+    let within = Duration::from_millis(40);
+    let mut window = Ends::of(&[], Duration::from_millis(5));
+    let mut buffer = [0u8; 16];
+    let began = Instant::now();
+
+    let read = timed::read(&mut window, &mut buffer, within);
+
+    let read = read.map_err(|error| error.kind());
+    assert_eq!(read, Err(std::io::ErrorKind::TimedOut), "its wait is over");
+    assert!(began.elapsed() >= within, "and no sooner than that");
+    assert_eq!(window.waits.last(), Some(&within), "left waiting as it was");
 }
