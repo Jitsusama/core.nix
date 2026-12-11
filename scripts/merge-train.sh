@@ -75,11 +75,11 @@
 # since, so land then type-checks the tip made again itself, and
 # lints it: its whole tree, every target, for the machine it runs
 # on, by the dev shell's own cargo and clippy with every warning
-# refused (`nix develop path:TREE -c cargo clippy --color never
-# --locked --all-targets -- -D warnings`), laid in
+# refused (`nix develop path:TREE -c cargo-clippy clippy --color
+# never --locked --all-targets -- -D warnings`), laid in
 # merge-train-check in the checkout's git folder with the build kept
-# there from one landing to the next, under a minute to about three
-# so and up to five with none kept. Only where that passes does main move
+# there from one landing to the next, one minute to four so by the
+# measures README.md gives. Only where that passes does main move
 # to the tip made again, with no second run of the checks: nothing
 # else was built there, so the gate names every check to build at
 # main. Where it doesn't type-check nothing lands, and land says
@@ -1589,7 +1589,19 @@ lets_go() {
 # refused. What is asked is clippy, every warning refused, as the
 # check built at main asks it: it type-checks as `cargo check`
 # does and costs about what that cost, and a lint that two
-# landings break together is refused here and not at main. The
+# landings break together is refused here and not at main. It is
+# asked by its program's own name, `cargo-clippy clippy`, and not
+# as `cargo clippy`: clippy is no command built into cargo, so an
+# alias named `clippy` in a cargo config, the tip's own or one of
+# the checkout the tip is laid in, answers in its place, and one
+# that ran some other thing and ended well would land a tip that
+# doesn't compile, which no alias could do to `cargo check`. The
+# lander's own compiler flags are taken out of what cargo is given
+# (`RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`, `CARGO_BUILD_RUSTFLAGS`):
+# with `--cap-lints allow` among them every lint would pass, and
+# the landing would say of the tip what was true of its lander.
+# What a cargo config names besides, a compiler or a wrapper of
+# one, is trusted as it was when cargo was asked to type-check. The
 # lint is read off the first note of one that cargo gives, and
 # where its first error has a code, or it gives no such note, the
 # tip is said as one that doesn't type-check. Cargo is given
@@ -1637,8 +1649,9 @@ type_checks() {
   rm -f "${checks_laid}/moved" "${checks_laid}"/moved.*
   set -m
   (cd "${tree}" && CARGO_TARGET_DIR="${checks_laid}/target" CARGO_TERM_COLOR=never \
-    exec nix develop "path:${tree}" -c cargo clippy --color never --locked --all-targets \
-    -- -D warnings > "${heard}" 2>&1 < /dev/null) &
+    exec env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS -u CARGO_BUILD_RUSTFLAGS \
+    nix develop "path:${tree}" -c cargo-clippy clippy --color never --locked \
+    --all-targets -- -D warnings > "${heard}" 2>&1 < /dev/null) &
   checking=$!
   looks "${tip}" &
   looking=$!
@@ -1686,8 +1699,9 @@ type_checks() {
         "doesn't pass clippy, so nothing landed and nothing was pushed to" \
         "main: the lint ${lint}${place:+, at ${place}}. Cargo's first word" \
         "of it: ${first}. What main gained since ${passed_at:0:12} passed" \
-        "and what its heads bring each pass clippy and don't as one: mend" \
-        "the head on main as it is now, and make the train again." >&2
+        "and what its heads bring don't pass clippy as one on this" \
+        "machine: mend the head on main as it is now, and make the train" \
+        "again." >&2
       exit 1
     fi
     echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again," \
@@ -1712,7 +1726,7 @@ type_checks() {
   fi
   echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again," \
     "couldn't be type-checked here, so nothing landed: \`nix develop" \
-    "path:${tree} -c cargo clippy --color never --locked --all-targets" \
+    "path:${tree} -c cargo-clippy clippy --color never --locked --all-targets" \
     "-- -D warnings\` ended ${ended}" \
     "with no word from" \
     "cargo that it doesn't compile, saying last: ${said##*$'\n'}" >&2
