@@ -169,11 +169,12 @@ Each of those needs no browser and no daemon.
   where its socket isn't there, with no reading promised, and as not
   answering, with why and no path, where its socket refuses, each at
   both widths and held to the skill's shift probe as it arrives, then
-  live with the account drawn once a daemon answers there, the page of
-  a machine that runs none keeping what it said while the sites' server
-  is away and back, never as how it stood, the server back while the
-  daemon is gone said over the account with why and no socket's path,
-  a record it can't read with the disk
+  live with the account drawn once a daemon answers there and as it
+  opens once that disk goes, the page of a machine that runs none
+  keeping what it said while the sites' server is away and back, never
+  as how it stood, the server back while the daemon is gone said over
+  the account with why and no socket's path, a record it can't read
+  with the disk
   shown named beside it, a disk named where it stands in place of the
   root's, a line of the feed the page couldn't take said until the
   records come whole again, a path or a folder's name an older daemon

@@ -13,11 +13,12 @@
   disk-account daemon running on this machine where its socket isn't there, with no reading
   promised, and as not answering, with why and no socket's path, where its socket refuses,
   each at a phone's width and a desk's and held to the skill's shift probe as it arrives,
-  then live with the account drawn once a daemon answers there, the page of a machine that
-  runs none keeping what it said while the sites' server is away and back, saying only that
-  it isn't reaching the server and never how anything stood, held to the shift probe through
-  both, the server back while the daemon is gone said broken over the account kept, with why
-  and no socket's path, held to the probe too, a record it can't
+  then live with the account drawn once a daemon answers there and as it opens once that
+  disk goes, the page of a machine that runs none keeping what it said while the sites'
+  server is away and back, saying only that it isn't reaching the server and never how
+  anything stood, held to the shift probe through both, the server back while the daemon is
+  gone said broken over the account kept, with why and no socket's path, held to the probe
+  too, a record it can't
   read said so while the rest stays drawn with the disk shown named beside it, a disk that
   stands where the root's would named, the root's alone and whole left unnamed, a line of the
   feed the page couldn't take said until the records come whole again, a path or a folder's

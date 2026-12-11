@@ -80,6 +80,11 @@ NONE_RUNS = (
     "so there is no account to draw."
 )
 NONE_HERE = "The disk's account shows on a machine that runs its daemon."
+# What it says under its head as it opens, of a daemon that will tell an account.
+ONE_WILL = (
+    "The disk's account shows here once its daemon tells one. Until then, "
+    "disk-guard account says it in a terminal."
+)
 # Words that are markup, and a quote that would break out of an attribute.
 HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>"
 # What the page counts of its own layout shift from when this runs, in a tab whose
@@ -540,6 +545,8 @@ def heard_once_told(page: Page, asked: Path, day: Record) -> None:
     """Start a daemon at `asked`, where none answered, and read the page live with its account.
 
     The server asks there again every two seconds, so the page is live inside BACK_MS.
+    Then the disk goes while the daemon answers on, and the page is read as it opens,
+    with nothing left of what it said while none answered.
     """
     stand_in = StandIn(asked, "disk-account", {"disk-account": [day]}).start()
     try:
@@ -552,6 +559,11 @@ def heard_once_told(page: Page, asked: Path, day: Record) -> None:
             "The disk holds 659.4 GiB, 7.6 under your 70% line."
         )
         expect(page.locator("#waiting"), "the page still waited for an account").to_be_hidden()
+        stand_in.tell("disk-account", gone=[str(day["key"])])
+        the_page_says(page, "Sounding the hold.", "a daemon that answers was still said unheard")
+        expect(
+            page.locator("#waiting"), "the page didn't say again that an account will show"
+        ).to_have_text(ONE_WILL)
     finally:
         stand_in.leave()
 
@@ -639,10 +651,7 @@ def test_a_daemon_whose_socket_refuses_is_said_as_not_answering_and_why_without_
         ).to_have_text("Disk not yet read · classes not yet counted")
         expect(
             page.locator("#waiting"), "the page stopped promising the account a daemon here tells"
-        ).to_have_text(
-            "The disk's account shows here once its daemon tells one. Until then, "
-            "disk-guard account says it in a terminal."
-        )
+        ).to_have_text(ONE_WILL)
         opened.holds_every_pixel()
         opened.passes_the_skills_checks()
         heard_once_told(page, refusing, day)
