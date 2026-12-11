@@ -209,7 +209,6 @@ impl Modes {
     /// Opens the command line, over the finder's list where what's
     /// typed there is given.
     pub(super) fn commands(&mut self, over: Option<String>) {
-        self.note = None;
         self.over = over;
         self.completing = None;
         self.mode = Mode::Command(String::new());
@@ -859,7 +858,8 @@ mod tests {
         for typed in ["", "qu", "qux", "b", "b ", "b g", "z "] {
             assert_eq!(typed_on(typed).note, None, "what :{typed} says");
         }
-        // What was said before the line opened goes as it opens.
+        // What was said before the line opened goes at the key that
+        // opens it, as at any key of Normal's.
         let mut modes = normal();
         modes.note = Some(parts(&["sprouting"]));
         pressed(&mut modes, &[letter(':')]);
