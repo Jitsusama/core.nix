@@ -82,7 +82,9 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   older daemon tells read into no account; a disk off Btrfs, which waits
   for no count, and one not yet counted; budgets that went unread, and a
   yes to that left stale; the count's notes as how many; a record it
-  can't read said, and a disk whose record read into no account told
+  can't read said, one whose mount opens on no slash, or is empty, read
+  into no account however whole it is, and a disk whose record read
+  into no account told
   from one no record names; two disks with `/` first; and each drive
   kept under its name.
 - `daemon.test.ts` tries the record the daemon's own suite has it
@@ -198,7 +200,9 @@ Each of those needs no browser and no daemon.
   records come whole again, a path or a folder's name an older daemon
   tells drawn nowhere, with each field the feed declares sent and none
   it holds back or leaves undeclared, a record's words kept as words
-  wherever the page writes them, the keys, from
+  wherever the page writes them, a record keyed by those words on no
+  slash, or by no mount, said unread and offered as no place, the keys,
+  from
   either end where no row is stepped to, and a tap on j, k, a, g or G in
   the list of keys, with no digit offered to one, a second disk told
   after the page is drawn moving nothing, its row lying wholly under the

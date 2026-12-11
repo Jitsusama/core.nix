@@ -22,7 +22,8 @@ of a machine that runs none while the server is away, say why with no path
 where the server comes back to a daemon gone, say a record it can't
 read and name the disk it shows beside one, name a disk that stands where the
 root's would, say a line of the feed it couldn't take until the records come
-whole again, draw a record's words as words and never as markup, draw no path
+whole again, draw a record's words as words and never as markup, say a record
+whose mount opens on no slash unread and offer it as no place, draw no path
 and no folder's name an older daemon tells, step its rows by the keys, from
 either end with no row stepped to, and by a tap on j, k, a, g or G in the list
 its head's "?" opens, with no key and no switch in that head, show a second
@@ -1061,6 +1062,21 @@ def test_a_records_words_are_drawn_as_words_wherever_the_page_writes_them(
     # And the hostile disk itself, drawn whole.
     page.locator("#disks a").nth(1).click()
     the_page_says(page, SAID, "the hostile disk wasn't shown")
+    # The same words keyed on no slash, and a key with no mount at all. This case once
+    # pressed the place of such a record, which showed it. An address names a disk only
+    # by a mount from the root, so that place would now take a press and answer nothing:
+    # the page reads each into no account instead, says it unread as it says any other,
+    # in words, and offers it as no place.
+    for key in (f"disk-account:{HOSTILE}", "disk-account:"):
+        accounting_daemon.tell("disk-account", changed=[{**day, "key": key}])
+        expect(
+            page.locator("#standing"), "a record whose mount opens on no slash wasn't said unread"
+        ).to_contain_text(f"{key}, which names no disk or says no size and room", timeout=PACE_MS)
+    expect(page.locator("#standing"), "the two weren't said as what couldn't be read").to_have_text(
+        re.compile(r"^Live since \d\d:\d\d\. Couldn't read: disk-account:.+; disk-account:.+\.$")
+    )
+    expect(page.locator("#disks a"), "a mount on no slash was offered as a place").to_have_count(2)
+    the_page_says(page, SAID, "a record read into no account took the disk shown away")
     markup = page.locator('b:has-text("Hull"), img[src="x"], [onmouseover]')
     expect(markup, "a record's words were drawn as markup somewhere").to_have_count(0)
 

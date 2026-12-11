@@ -241,7 +241,9 @@ onLinux {
   # shown named wherever it might be taken for another, a line of the feed
   # the page couldn't take said until the records come whole again, a path
   # or a folder's name an older daemon tells drawn nowhere, a record's
-  # words drawn as words, its keys, from either end, and a tap on j, k, a,
+  # words drawn as words, a record whose mount opens on no slash said
+  # unread and offered as no place,
+  # its keys, from either end, and a tap on j, k, a,
   # g or G in the list its head's "?" opens, a second disk as a place to go,
   # one told later moving nothing with the disks' row under the head and
   # over the hold's first ink, nine on that one line, which scrolls within

@@ -1320,7 +1320,11 @@ or launchd, and [`home.nix`][2] the account's.
   disk's mount, which the feed always passes and the page draws wherever
   it must say which disk it shows: where more than one is told, where the
   one shown isn't `/`, where any record went unread, and where the one
-  asked for has no account. The disks are then a row of places under
+  asked for has no account. A key whose mount opens on no slash, the
+  empty mount among them, names no disk, as the address has it: the
+  page reads that record into no account and says it unread on its
+  standing line, so no place is offered that no address could open on.
+  The disks are then a row of places under
   the head, laid out of the flow over room the page already keeps,
   between the standing line and the hold's first ink, so a disk told
   later moves nothing, and the drawing writes no word over its hull's

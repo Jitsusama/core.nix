@@ -26,7 +26,9 @@
   feed the page couldn't take said until the records come whole again, a path or a folder's
   name an older daemon tells drawn nowhere with each field the feed declares sent and none it
   holds back or leaves undeclared, a record's words drawn as words wherever the page writes
-  them, j, k, a, g, G, Return and ? answering, G, End and k going to the last row and g and
+  them, a record keyed by a mount that opens on no slash, or by none, said unread on the
+  standing line and offered as no place,
+  j, k, a, g, G, Return and ? answering, G, End and k going to the last row and g and
   Home to the first where no row is stepped to, its head showing one "?" and no key or switch,
   a tap on j, k, a, g or G in the list that "?" opens closing the list and doing what
   typing it does, with no digit offered to a tap, a second disk a place to go, one told after

@@ -362,6 +362,26 @@ it("a record that says no size is said as unread while the rest still draw", () 
   );
 });
 
+it("a record whose mount opens on no slash reads into no account, however whole it is", () => {
+  // The page's address names a disk only by a mount from the root, so a place for any
+  // other could be offered and never shown: the record is unread, as one with no size is.
+  const keys = ["disk-account:tank", "disk-account:", "disk-account: /home", "disk-account:~"];
+  const others = keys.map((key) => ({ ...theDay(), key }));
+  const { accounts, unread } = accountsOf(holding([theDay(), ...others]));
+  assert.deepEqual(
+    accounts.map((account) => account.mount),
+    ["/"],
+    "only the record whose mount opens on a slash is a disk",
+  );
+  assert.equal(unread.length, keys.length, `${unread.length} records were said as unread`);
+  for (const key of keys) {
+    assert.ok(
+      unread.includes(`${key}, which names no disk or says no size and room`),
+      `${key} wasn't said as unread, by its key`,
+    );
+  }
+});
+
 it("a disk whose record reads into no account is told from one no record names", () => {
   const classes = [{ name: "caches" }];
   const { unread } = accountsOf(

@@ -25,6 +25,12 @@ import { count, listed } from "./read.ts";
 
 /** What a record's key opens with, before its disk's mount. */
 const KEYED = "disk-account:";
+/**
+ * What the key of a record that names a disk opens with: a mount is a path from the
+ * root, as the page's address has it too (`namedBy`, words.ts), so no place is offered
+ * for a mount that no address could open on.
+ */
+const MOUNTED = `${KEYED}/`;
 
 /**
  * A twentieth of a GiB. The page says sizes to a tenth of one, so a size
@@ -369,13 +375,17 @@ function wentUnread(unread: readonly string[], mount: string): boolean {
   return unread.includes(noAccount(`${KEYED}${mount}`));
 }
 
-/** One disk's account from its record, or why it can't be drawn. */
+/**
+ * One disk's account from its record, or why it can't be drawn. A record whose mount opens
+ * on no slash, the empty mount among them, names no disk and is said unread as one with no
+ * size is, however whole the rest of it.
+ */
 function accountOf(record: Told, unread: string[]): Account | undefined {
   const { key } = record;
   const size = count(record, "size_bytes");
   const free = count(record, "free_bytes");
   const pool = poolOf(record);
-  if (!key.startsWith(KEYED) || size === undefined || free === undefined || size === 0) {
+  if (!key.startsWith(MOUNTED) || size === undefined || free === undefined || size === 0) {
     unread.push(noAccount(key));
     return undefined;
   }
