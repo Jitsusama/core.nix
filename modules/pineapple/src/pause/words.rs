@@ -83,9 +83,9 @@ fn plain(said: &str, gap: &str) -> String {
 /// nothing. No character that stood between two words is taken out
 /// without a blank left there, so a name that differs from a
 /// record's by a character the kit keeps from a terminal, a soft
-/// hyphen or a selector isn't said as the record's; a name holding
-/// any of these is said near enough to find it by, not to the
-/// letter. A mark drawn onto the letter before it, and any other
+/// hyphen, a selector or a vowel's filler isn't said as the
+/// record's; a name holding any of these is said near enough to find
+/// it by, not to the letter. A mark drawn onto the letter before it, and any other
 /// character neither rule names, is said as it comes, whatever a
 /// terminal makes of it. The list of stops draws its words
 /// through the kit, which changes nothing of what this answers, so a
@@ -183,11 +183,15 @@ fn sequence(from: &str) -> Option<usize> {
 }
 
 /// Whether a character is never drawn though it [`breaks`] nothing: a
-/// soft hyphen, or a selector of how the character before it is drawn.
+/// soft hyphen, a selector of how the character before it is drawn,
+/// or the filler that stands for a Hangul syllable's vowel, which the
+/// kit lets by to shape that script and which draws nothing after a
+/// letter of another.
 fn unseen(character: char) -> bool {
     matches!(
         character,
         '\u{AD}'
+            | '\u{1160}'
             | '\u{180B}'..='\u{180D}'
             | '\u{180F}'
             | '\u{FE00}'..='\u{FE0F}'

@@ -57,15 +57,22 @@ impl LeftOut {
     /// stop again in an hour and the drop would end a copy that
     /// stands rightly. Where making a name plain for the
     /// line changed it, or the name holds a character no terminal
-    /// draws, the words typed would name another machine or stop, so
-    /// the drop is named without them, with the realm it was asked in
-    /// where that can be told as it is, since a drop typed without it
-    /// is asked of mycelium's own. Any other is told plainly: one of
-    /// Joel's own machines answers so each time it is asked.
+    /// draws, two blanks together or a blank at either end, which no
+    /// eye counts in a journal, the words typed would name another
+    /// machine or stop, so the drop is named without them, with the
+    /// realm it was asked in where that can be told as it is, since a
+    /// drop typed without it is asked of mycelium's own, and with
+    /// which of the three isn't as the line shows it. The line's
+    /// opening says each name closed ([`closed`]), a blank where what
+    /// isn't drawn stood, so such a name is found by it and doesn't
+    /// read there as another's; a realm that can't be told is said so
+    /// too. Any other is told plainly: one of Joel's own machines
+    /// answers so each time it is asked.
     pub(super) fn line(&self) -> String {
         let what = self.gift.said();
-        let machine = one_line(&self.machine, " ");
-        let name = one_line(&self.name, " ");
+        let near = |word: &str| one_line(&closed(word), " ");
+        let machine = near(&self.machine);
+        let name = near(&self.name);
         let said = self.said.as_deref().map_or_else(
             || "its node takes no word of this machine's".to_owned(),
             |said| one_line(said, BROKE),
@@ -94,25 +101,39 @@ impl LeftOut {
         let asked = self.realm.as_deref();
         let realm = asked.map_or_else(String::new, |realm| format!(" --realm {}", typed(realm)));
         let told = asked.is_none_or(whole);
-        if !(whole(&self.machine) && whole(&self.name) && told) {
-            let within = match asked {
-                None => String::new(),
-                Some(_) if told => format!("{realm} ahead of stops, and with"),
-                Some(_) => {
-                    " --realm ahead of stops and the realm it was asked in, and with".to_owned()
-                }
-            };
+        let odd: Vec<&str> = [
+            (whole(&self.machine), "the machine's name"),
+            (whole(&self.name), "the stop's name"),
+            (told, "the realm"),
+        ]
+        .into_iter()
+        .filter_map(|(whole, word)| (!whole).then_some(word))
+        .collect();
+        let Some((last, rest)) = odd.split_last() else {
             return format!(
-                "<4>{left}, {stands} mycelium stops drop, typed on the machine that made \
-                 it with{within} the machine's name and the stop's whole, which this \
-                 line doesn't tell"
+                "<4>{left}, {stands} mycelium{realm} stops drop -- {} {}, typed on the \
+                 machine that made it, whose word alone its node takes",
+                typed(&machine),
+                typed(&name)
             );
-        }
+        };
+        let within = match asked {
+            None => String::new(),
+            Some(_) if told => format!(" with{realm} ahead of stops"),
+            Some(asked) => format!(
+                " with --realm ahead of stops and the realm it was asked in, said here as {}",
+                near(asked)
+            ),
+        };
+        let (odd, are, each) = if rest.is_empty() {
+            ((*last).to_owned(), "is", "it")
+        } else {
+            (format!("{} and {last}", rest.join(", ")), "are", "them")
+        };
         format!(
-            "<4>{left}, {stands} mycelium{realm} stops drop -- {} {}, typed on the \
-             machine that made it, whose word alone its node takes",
-            typed(&machine),
-            typed(&name)
+            "<4>{left}, {stands} mycelium stops drop, typed on the machine that made \
+             it{within}, and after a -- with the machine's name and the stop's whole; \
+             {odd} {are} said here near enough to find {each} by, not to the letter"
         )
     }
 }
@@ -223,56 +244,138 @@ mod tests {
         );
     }
 
+    /// The line for the machine, the stop and the realm given, held
+    /// and left out of a resume, from where it names the drop.
+    fn drop_of(machine: &str, name: &str, realm: Option<&str>) -> String {
+        let odd = LeftOut {
+            name: name.to_owned(),
+            realm: realm.map(str::to_owned),
+            held: true,
+            ..left(machine, Gift::Resume, None)
+        };
+        let line = odd.line();
+        assert!(
+            line.starts_with("<4>left "),
+            "the line is a warning that opens with who was left out: {line}"
+        );
+        let from = line.find("a person ends such a copy by ");
+        line[from.expect("the line names the drop")..].to_owned()
+    }
+
     #[test]
     fn a_drop_is_named_without_words_the_line_would_tell_as_other_than_they_are() {
-        const NAMES: &str = "the machine's name and the stop's whole, which this line \
-                             doesn't tell";
-        let hidden = "room\u{200b}";
-        let soft = "ro\u{ad}om";
-        let drawn = "room\u{fe0f}";
+        const BARE: &str = "a person ends such a copy by mycelium stops drop, typed on the \
+                            machine that made it, and after a -- with the machine's name \
+                            and the stop's whole; ";
+        const MACHINE: &str = "the machine's name is said here near enough to find it by, \
+                               not to the letter";
+        const STOP: &str = "the stop's name is said here near enough to find it by, not to \
+                            the letter";
         let long = "r".repeat(SAID_MOST + 1);
-        for (machine, name, realm, within) in [
-            (hidden, "stop-all-1", None, ""),
-            (long.as_str(), "stop-all-1", None, ""),
-            ("room", "stop\nall", None, ""),
-            (soft, "stop-all-1", None, ""),
-            ("room", drawn, None, ""),
+        for (machine, name, odd) in [
+            // A hidden mark, a name cut short and a break in a name.
+            ("room\u{200b}", "stop-all-1", MACHINE),
+            (long.as_str(), "stop-all-1", MACHINE),
+            ("room", "stop\nall", STOP),
+            // What no terminal draws: a soft hyphen, a selector, a
+            // filler the kit keeps from a terminal and one it lets by.
+            ("ro\u{ad}om", "stop-all-1", MACHINE),
+            ("room", "room\u{fe0f}", STOP),
+            ("room\u{3164}", "stop-all-1", MACHINE),
+            ("room\u{1160}", "stop-all-1", MACHINE),
+            // Blanks no eye counts: one that is no space, two
+            // together and one at an end.
+            ("a\u{a0}room", "stop-all-1", MACHINE),
+            ("a  room", "stop-all-1", MACHINE),
+            ("room ", "stop-all-1", MACHINE),
             (
-                "room",
-                "stop-all-1",
-                Some(hidden),
-                " --realm ahead of stops and the realm it was asked in, and with",
-            ),
-            (
-                "room",
-                "stop-all-1",
-                Some(soft),
-                " --realm ahead of stops and the realm it was asked in, and with",
-            ),
-            (
-                hidden,
-                "stop-all-1",
-                Some("my realm"),
-                " --realm 'my realm' ahead of stops, and with",
+                "ro\u{ad}om",
+                "stop\nall",
+                "the machine's name and the stop's name are said here near enough to find \
+                 them by, not to the letter",
             ),
         ] {
-            let odd = LeftOut {
-                name: name.to_owned(),
-                realm: realm.map(str::to_owned),
-                held: true,
-                ..left(machine, Gift::Resume, None)
-            };
-            let line = odd.line();
-            assert!(
-                line.ends_with(&format!(
-                    "a person ends such a copy by mycelium stops drop, typed on the \
-                     machine that made it with{within} {NAMES}"
-                )),
-                "a name the line can't tell as it is, cut short or holding a character \
-                 no terminal draws, would be typed as another's, so the drop is given \
-                 without it, and with the realm asked in where that is told as it is, \
-                 for {machine:?} {name:?} {realm:?}: {line}"
+            assert_eq!(
+                drop_of(machine, name, None),
+                format!("{BARE}{odd}"),
+                "a name the line can't tell as it is, cut short, holding a character no \
+                 terminal draws or blanks no eye counts, would be typed as another's, so \
+                 the drop is given without it and the line says which name isn't as it \
+                 shows it, for {machine:?} {name:?}"
             );
         }
+        let soft = LeftOut {
+            held: true,
+            ..left("ro\u{ad}om", Gift::Resume, None)
+        };
+        assert!(
+            soft.line()
+                .starts_with("<4>left ro om out of the resume of stop-all-1: its node "),
+            "and the line's opening shows a blank where what no terminal draws stood, \
+             so the name doesn't read there as another machine's: {}",
+            soft.line()
+        );
+    }
+
+    #[test]
+    fn a_drop_named_without_its_words_says_the_realm_where_that_reads_as_it_is() {
+        const AFTER: &str = ", and after a -- with the machine's name and the stop's whole; ";
+        const REALM: &str = "the realm is said here near enough to find it by, not to the \
+                             letter";
+        let by = "a person ends such a copy by mycelium stops drop, typed on the machine \
+                  that made it with --realm";
+        for (machine, realm, within, odd) in [
+            (
+                "room",
+                "work\u{200b}",
+                " ahead of stops and the realm it was asked in, said here as work",
+                REALM.to_owned(),
+            ),
+            (
+                "room",
+                "wo\u{ad}rk",
+                " ahead of stops and the realm it was asked in, said here as wo rk",
+                REALM.to_owned(),
+            ),
+            (
+                "room",
+                "my  realm",
+                " ahead of stops and the realm it was asked in, said here as my realm",
+                REALM.to_owned(),
+            ),
+            (
+                "room\u{200b}",
+                "my realm",
+                " 'my realm' ahead of stops",
+                "the machine's name is said here near enough to find it by, not to the \
+                 letter"
+                    .to_owned(),
+            ),
+            (
+                "room\u{200b}",
+                "work\u{200b}",
+                " ahead of stops and the realm it was asked in, said here as work",
+                "the machine's name and the realm are said here near enough to find them \
+                 by, not to the letter"
+                    .to_owned(),
+            ),
+        ] {
+            assert_eq!(
+                drop_of(machine, "stop-all-1", Some(realm)),
+                format!("{by}{within}{AFTER}{odd}"),
+                "a drop typed without its realm is asked of mycelium's own, so the bare \
+                 drop names the realm as a shell takes it where that reads as it is, and \
+                 where it doesn't says it near enough to find and that it is so said, \
+                 for {machine:?} {realm:?}"
+            );
+        }
+        let all = drop_of("room\u{200b}", "stop\nall", Some("work\u{200b}"));
+        assert!(
+            all.ends_with(
+                "; the machine's name, the stop's name and the realm are said here near \
+                 enough to find them by, not to the letter"
+            ),
+            "each word that isn't as the line shows it is named: {all}"
+        );
     }
 }
