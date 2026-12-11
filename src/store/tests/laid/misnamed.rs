@@ -352,3 +352,93 @@ fn such_a_file_is_read_again_once_it_is_laid_anew_for_its_session() {
         "its stamp moved, and it is read"
     );
 }
+
+// The control: a file that says no machine, or a null one, reads as
+// a session of this machine's own and is judged as it was, whatever
+// its name. That is the file's own word, which this leaves as it is.
+#[test]
+fn a_presence_that_names_no_machine_is_read_whatever_its_name() {
+    for machine in [None, Some(Value::Null)] {
+        let (_dir, store, presence) = alone();
+        let mut own = carried("stray");
+        let fields = own.as_object_mut().expect("an object");
+        fields.remove("machine");
+        fields.extend(machine.clone().map(|null| ("machine".to_owned(), null)));
+        lay_as(&presence, "copy.json", &own, 0o644);
+
+        let held = store.presences();
+        assert_eq!(held.len(), 1, "read as it was, {machine:?}: {held:?}");
+        assert_eq!(held[0].session, "stray");
+        assert_eq!(held[0].elsewhere, None, "as this machine's own");
+    }
+    assert_eq!(
+        lines_saying("a session its name is not of"),
+        0,
+        "and nothing is said of either"
+    );
+}
+
+// The control of the put written over such a file: one named for
+// its session is skiff's word of it, and tern's is refused.
+#[test]
+fn a_put_from_another_machine_is_refused_by_a_file_named_for_its_session() {
+    let (_dir, store, presence) = alone();
+    lay_as(&presence, "tern01.json", &carried("tern01"), 0o644);
+    let laid = fs::read(presence.join("tern01.json")).expect("as laid");
+
+    let refused = (store.put_presence("tern01", "tern", &tern01()))
+        .expect_err("tern01 is skiff's session by the file named for it");
+
+    assert_eq!(refused.kind(), std::io::ErrorKind::PermissionDenied);
+    assert_eq!(
+        fs::read(presence.join("tern01.json")).expect("still there"),
+        laid,
+        "and the file is as laid"
+    );
+}
+
+// A machine that is no word makes the file no presence at all, as
+// it was, whatever its name: it is not asked whose name it bears.
+#[test]
+fn a_file_whose_machine_is_a_number_is_no_presence_under_any_name() {
+    for name in ["copy.json", "stray.json"] {
+        let (_dir, store, presence) = alone();
+        let mut odd = carried("stray");
+        odd["machine"] = json!(7);
+        lay_as(&presence, name, &odd, 0o644);
+
+        assert!(sessions_of(&store).is_empty(), "no presence as {name}");
+    }
+    assert_eq!(
+        lines_saying("a session its name is not of"),
+        0,
+        "and nothing is said of either"
+    );
+}
+
+// A second link to a session's own file is the very file under
+// another name, as on a volume that folds case. A file of two links
+// is read under no name, so it is no such answer.
+#[test]
+fn a_file_of_two_links_is_read_under_neither_of_its_names() {
+    let (_dir, store, presence) = alone();
+    if folds(&presence) {
+        return;
+    }
+    lay_as(&presence, "TERN01.json", &carried("TERN01"), 0o644);
+    fs::hard_link(presence.join("TERN01.json"), presence.join("tern01.json")).expect("linked");
+
+    assert!(sessions_of(&store).is_empty(), "neither name is read");
+    (store.put_presence("tern01", "tern", &tern01())).expect("tern's word of tern01 is taken");
+
+    let held = store.presences();
+    let mut held: Vec<_> = (held.iter())
+        .map(|one| (one.session.as_str(), one.elsewhere.as_deref()))
+        .collect();
+    held.sort_unstable();
+    assert_eq!(
+        held,
+        [("TERN01", Some("skiff")), ("tern01", Some("tern"))],
+        "written over the link, which leaves the session's own file its one name"
+    );
+}
