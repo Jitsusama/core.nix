@@ -191,20 +191,34 @@ Programs run beside the repository rather than built into the command:
   ends neither well nor as a refusal of its own, 1 or 3, judged
   nothing, since git failed under it or it was stopped: `land` says
   so, and to land the tip again. A tip made again also lays, after
-  its own heads, those of each other landing that has begun: a
-  landing says so as origin's branch `landing/TIP`, at its passed
-  tip, once the gate has said yes to its own kept pass, and takes
-  it down as it ends. Each making reads those branches, oldest tip
-  first, and leaves out, saying why, a tip dated ahead or more
-  than twenty-five minutes back, one with a head main holds, one
-  the gate's `--owes` doesn't answer for here, and one that clashes
-  with a head before it. The gate is asked with each such tip named
+  its own heads, those of each other landing that has said on origin
+  it has begun: a landing main moved under says so as origin's branch
+  `landing/TIP`, at its passed tip, once the gate has said yes to its
+  own kept pass, and takes it down as it ends, as one stopped by INT
+  or TERM does. One killed outright leaves it, and its writer takes
+  it down by hand: `git push origin --delete landing/TIP`. A landing
+  whose tip still holds main says nothing and is carried by none.
+  Each making reads those branches, oldest tip first, and leaves
+  out, saying why, a tip dated ahead or more than twenty-five
+  minutes back, one some of whose heads main holds, one made on a
+  main that main's line no longer holds (main was set back since,
+  and what was taken out would ride with it), one the gate's
+  `--owes` doesn't answer for here, and one that clashes with a
+  head before it. A tip whose every head main holds is passed over
+  unsaid; a word dated over thirty minutes from the clock, either
+  way, is taken down; a branch under `landing/` not named by the
+  commit it stands at is said, with how to take it down, and
+  carries nothing. The gate is asked with each such tip named
   (`--remade PASSED SHA RIDING...`), one type-check answers for the
   join, and the last line says by count and by head what rode on a
   pass said on origin and not kept here: whoever pushed the tip
   builds its checks once and tells each rider's writer how they
-  end. A tip that carries and gets no yes, or doesn't type-check,
-  is laid once more with none carried. A landing whose heads
+  end. Of the mains one landing lays, only the tip it pushed has
+  its checks built, so only that one is named for a machine. Each
+  word a tip carries on is read once more just before the push. A
+  tip that carries and gets no yes, doesn't type-check, can't be
+  type-checked, or finds a word gone at that last read is laid once
+  more with none carried. A landing whose heads
   another carried ends well, naming the merge that laid each. Until
   the change after 11 December 2026's sixth each landing laid its
   own heads alone, every main that landed stopped every other
