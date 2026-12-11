@@ -22,8 +22,8 @@
 //! kept without the sentence its node's log has, which stays on its
 //! machine, and only where the hold a boot ended it in is an id a
 //! hold could have; the hold that resumes it is left out where it
-//! is none, and its reason is kept as the one line a row reads
-//! ([`one_line`]). Anything else is read as none said: it costs the
+//! is none, and its reason is kept as one line of the length a
+//! row reads ([`one_line`]). Anything else is read as none said: it costs the
 //! word and never the presence.
 //!
 //! What it grants: nothing. A machine names only holds of its own,
@@ -123,14 +123,17 @@ fn kept(returning: Returning) -> Option<Returning> {
     })
 }
 
-/// `why`, a far node's reason, as the one line a row reads of it:
-/// without its control and format letters, and cut where a letter
-/// ends to [`WHY_MOST`] bytes at the most.
+/// `why`, a far node's reason, as one line: without its control
+/// letters, its line and paragraph separators and its format
+/// letters, and cut where a letter ends to [`WHY_MOST`] bytes at
+/// the most.
 ///
-/// What it gives: one rule at the link and at the row. A node says
-/// its own reason in one line of that length with each control
-/// escaped, so its word comes through whole, and what a far end
-/// says past that is kept as a row would show it and no longer.
+/// What it gives: a reason no longer than a row cuts one to, and
+/// cleaned of more than a row cleans, which takes out controls
+/// alone as it reads ([`crate::mesh`]). A node says its own reason
+/// in one line of that length with each control escaped, so its
+/// word comes through whole. The row's reading stands as it was:
+/// a body this fn never laid is cleaned by the row's rule alone.
 fn one_line(why: &str) -> String {
     let mut line = String::new();
     for letter in why.chars().filter(|letter| !declared::escaped(*letter)) {

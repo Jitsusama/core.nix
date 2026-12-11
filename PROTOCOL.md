@@ -2403,8 +2403,9 @@ The lines are:
    id, never the `held` one, none twice and eight at most. The return
    is kept only where its `was` is such an id, without a `hold` that
    is none, its `why` as one line: without its control and format
-   characters, and cut where a character ends to 160 bytes at most,
-   which is the most its node says and the most a row reads. Either
+   characters and its line and paragraph separators, and cut where a
+   character ends to 160 bytes at most, which is the most its node
+   says and the most a row reads. Either
    word in a shape the end can't read is read as none
    said: it costs neither the presence nor the word beside it. A
    return so kept is drawn and never weighed: no judge, look or
@@ -6429,7 +6430,8 @@ Three seams shape a link:
   nothing beside. One that says a fence, a lease, a holder, a
   starter, a hold stood in before, a return or any field else is
   dropped whole, a list of no leases
-  being none, and so is one of a session the node holds a presence
+  being none, as a hold before or a return said in a shape the node
+  can't read is, and so is one of a session the node holds a presence
   of, or holds as gone. A session held is weighed by every name it
   goes by, its id and each address, in either case, against the
   word's id and each address it says, since a session that says no
@@ -12037,8 +12039,10 @@ in having said the machine is stopped, no dial is on its way, so the
 wait ends: what was asked is answered as of any machine no link
 reaches, and the run or the carry is judged as of one. A way gives
 its machine's name itself once a link over it has said one in this
-run of the node, and a way to a machine the node made gives it from
-the node's book before any link. One that gives none yet is counted
+run of the node, and the way the node dials a machine it made by
+gives it from the node's book before any link, where a `--via` or a
+vias line to that machine gives none until then. One that gives none
+yet is counted
 to the machine whose name the node keeps over it: among the ways kept
 to a machine by the name read as the way is first kept, among those
 aside by the name read as it stands aside. The node keeps such a name

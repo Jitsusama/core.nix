@@ -372,8 +372,8 @@ impl AtRest {
 
     /// Counts a way as kept, until what this gives is dropped:
     /// `machine` names the machine it reaches at each look, none
-    /// until a link over it has said one, but that a way to a
-    /// machine the node made names it from the first. Counted from
+    /// until a link over it has said one, but that the way a node
+    /// dials a machine it made by names it from the first. Counted from
     /// when the way is first kept, and not from when it first hears
     /// a rest: where a rest couldn't be marked, the way that took
     /// it dialled again before the other heard of it, and that way
