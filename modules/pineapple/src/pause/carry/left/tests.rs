@@ -59,10 +59,11 @@ fn a_machine_left_out_of_a_stop_is_told_plainly_unless_its_node_keeps_no_stops()
 fn names_a_line_says_unmarked_are_said_marked_beside_a_drop_named_without_its_words() {
     assert_eq!(
         (
-            marked("room", "stop-all-1"),
-            marked("room one", "it's all"),
-            marked("r\u{e9}sum\u{e9}", "stop-all-1"),
-            marked("room", "two  blanks"),
+            marked(None, "room", "stop-all-1"),
+            marked(Some("work's"), "room one", "it's all"),
+            marked(None, "r\u{e9}sum\u{e9}", "stop-all-1"),
+            marked(None, "room", "two  blanks"),
+            marked(Some("b\u{fc}ro"), "room one", "stop-all-1"),
         ),
         (
             None,
@@ -73,9 +74,11 @@ fn names_a_line_says_unmarked_are_said_marked_beside_a_drop_named_without_its_wo
                     .to_owned()
             ),
             Some("the machine being room and the stop (not to the letter) 'two blanks'".to_owned()),
+            Some("the machine being 'room one' and the stop stop-all-1".to_owned()),
         ),
-        "where both names are whole the drop spells them out, so nothing more is \
-         said; where either isn't, each is said as a line marks a name"
+        "where both names are whole, and the realm asked in where one was, the drop \
+         spells them out, so nothing more is said; where any isn't, each name is \
+         said as a line marks a name"
     );
 }
 

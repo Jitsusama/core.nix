@@ -149,6 +149,15 @@ use super::super::{AT_ONCE, Runs, unstarted};
 use super::look::BROKE;
 use super::{Failed, Gift, Here, left, taken_away};
 
+/// Which road what failed was asked by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::pause) enum Road {
+    /// An act asked of the machine's node.
+    Act,
+    /// A run on the machine.
+    Run,
+}
+
 /// mycelium's word for the acts on a machine's stops, said before
 /// `keep`, the one act asked from here.
 const ACT: &str = "stops";
@@ -375,6 +384,7 @@ pub(in crate::pause) fn read(answer: Result<String, String>, unstarted: &str) ->
                 never_ran: false,
                 alone: false,
                 refused: false,
+                road: Road::Act,
             });
         }
         Ok(text) => {
@@ -386,6 +396,7 @@ pub(in crate::pause) fn read(answer: Result<String, String>, unstarted: &str) ->
                 never_ran: false,
                 alone: false,
                 refused: false,
+                road: Road::Act,
             });
         }
         Err(why) => why,
@@ -410,6 +421,7 @@ pub(in crate::pause) fn read(answer: Result<String, String>, unstarted: &str) ->
         alone: refused || unsent(&why, unstarted),
         refused,
         never_ran: ended == Some(UNREACHED),
+        road: Road::Act,
         why: reach::without_begun(&why),
     })
 }
@@ -424,10 +436,15 @@ pub(in crate::pause) fn read(answer: Result<String, String>, unstarted: &str) ->
 /// was the words to end it by should it last, as where the copy the
 /// node holds is stamped far ahead of this machine's clock. The drop
 /// is worded where a machine left out has it worded (`left.rs`), and
-/// said apart from why the give failed, which the line cuts where it
-/// is long (`carried_line` in `look.rs`), so the words to type are
-/// never cut. A refused stop has none: its machine runs on, which the
-/// row says, and a drop would stop nothing.
+/// said apart from why the give failed, ahead of it in the line
+/// (`carried_line` in `look.rs`), so the words to type are never cut
+/// with it and nothing the node said stands where they do. It says
+/// what a copy standing there does, and not that one stands: a node
+/// refuses a record sent before the copy it holds, which may be a
+/// resumed one, as it refuses one its folder has no room for or it
+/// couldn't write, holding nothing of the stop. A refused stop has
+/// none: its machine runs on, which the row says, and a drop would
+/// stop nothing.
 pub(super) fn by_hand(failed: &Failed, gift: Gift, target: &Reached, name: &str) -> Option<String> {
     if !failed.refused || gift == Gift::Stop {
         return None;
@@ -438,15 +455,16 @@ pub(super) fn by_hand(failed: &Failed, gift: Gift, target: &Reached, name: &str)
         &target.machine,
         name,
     );
-    Some(match left::marked(&target.machine, name) {
+    let asked = target.realm.as_deref();
+    Some(match left::marked(asked, &target.machine, name) {
         Some(marked) => format!("{drop}, {marked}"),
         None => drop,
     })
 }
 
 /// What a refused resume or end says ahead of its drop.
-const WHILE_REFUSED: &str = "the stop holds there while this is refused, and should that last, a \
-                     person ends it by";
+const WHILE_REFUSED: &str = "a copy of the stop standing there, if one is, holds while this is \
+                     refused, and should that last, a person ends it by";
 
 /// Whether `why` is the client here saying it couldn't start, so
 /// nothing was sent: it opens as `unstarted` does and names neither a
@@ -498,6 +516,7 @@ pub(super) fn give(
             never_ran: false,
             alone: true,
             refused: false,
+            road: Road::Act,
         };
         return at.iter().map(|_| Err(failed())).collect();
     };
@@ -608,6 +627,7 @@ pub(in crate::pause) fn run_failed(why: &str, said: Option<String>, unstarted: &
         alone: unsent(why, unstarted),
         refused: false,
         never_ran: reach::didnt_run(why),
+        road: Road::Run,
         // The run's words cut on their own where the two are long, so
         // the journal's line keeps how the run ended and who said the
         // rest.

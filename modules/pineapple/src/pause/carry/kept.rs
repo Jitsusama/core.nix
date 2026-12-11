@@ -33,7 +33,8 @@ pub(super) fn live(stops: &Path) -> Vec<(String, Value)> {
 
 /// Each machine noted under `state` as holding, or as one that may
 /// hold, a copy that stands of a stop whose record here is resumed,
-/// by name: the next look gives each the resume, and nothing else
+/// by name: the daemon gives each the resume, at a look where the
+/// machine doesn't wait to be tried again, and nothing else
 /// does, so a resume Joel types names them as still to be given it
 /// (src/pause/typed.rs). None noted as lacking the stop, which is
 /// owed no resume, and none of a stop whose record here stands, is

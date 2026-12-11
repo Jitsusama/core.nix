@@ -18,7 +18,7 @@ use serde_json::json;
 use super::super::ahead::Peeking;
 use super::super::carry::{gave, heard, keep};
 use super::super::locked::held;
-use super::super::realms::NO_LINKS;
+use super::super::realms::{LINK_DOWN, NO_LINKS};
 use super::super::{FORKS, Machine, json as read, machine, resumed, scratch};
 use super::every::{ALL, at_room, keeps_at};
 use super::{NAME, look, naming};
@@ -374,6 +374,42 @@ fn a_stop_on_everything_no_look_finds_free_for_a_minute_is_told_of_once() {
         "a stop whose press noted no machine as holding it, left alone at every \
          look while the pause folder is held and the room lacks it, is kept for the \
          journal once a minute of looks has left it, and not again at the look after"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_lacking_a_stop_is_owed_it_and_no_resume_while_the_lock_is_held() {
+    let state = scratch("node-pressing-passed-lacking");
+    let named = naming(&["room"]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &named, &state, 0, &mut here);
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
+    here.unreached = Some(LINK_DOWN);
+    look(&mut carrier, &named, &state, 1_000, &mut here);
+    let noted = read(&state.join(format!("carried/{ALL}.json")));
+    let _holder = held(&state);
+    let mut told = Vec::new();
+
+    // The room is listed no longer, so only its note says it is owed.
+    for at in [2_000, 32_000, 62_000, 92_000] {
+        look(&mut carrier, &naming(&[]), &state, at, &mut here);
+        told.extend(carrier.take_passed_over());
+    }
+    resumed(&state, 93_000);
+    for at in [102_000, 132_000, 162_000, 192_000] {
+        look(&mut carrier, &named, &state, at, &mut here);
+        told.extend(carrier.take_passed_over());
+    }
+
+    assert_eq!(
+        (noted["machines"][0]["holds"].clone(), told),
+        (json!("lacking"), vec![passed_over(Gift::Stop)]),
+        "a room no link carried the stop to is noted as lacking it: owed the stop \
+         while that stands, so a minute of looks that left it alone is told, and \
+         owed no resume, so a resume left alone as long leaves no machine stopped \
+         and nothing is told of it: {noted}"
     );
     let _ = fs::remove_dir_all(&state);
 }

@@ -151,7 +151,7 @@ fn each_machine_a_stop_is_put_to_is_noted_as_owed_it_before_the_put() {
 
 /// Notes the room, in the note at `note`, as asked and unanswered,
 /// as a daemon cut off while a give to it ran leaves it.
-fn cut_off_at_room(note: &Path) {
+pub(super) fn cut_off_at_room(note: &Path) {
     let mut noted = json(note);
     let machines = noted["machines"].as_array_mut();
     let mut machines = machines.into_iter().flatten();

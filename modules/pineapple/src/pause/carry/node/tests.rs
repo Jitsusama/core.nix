@@ -6,8 +6,8 @@ use serde_json::json;
 mod copies;
 
 use super::{
-    ACT_SAID, Act, Answer, CUT, Failed, Gift, HERE_SAID, NODE_SAID, Reached, WORDS_MOST, asked,
-    by_hand, copy, read, run_failed,
+    ACT_SAID, Act, Answer, CUT, Failed, Gift, HERE_SAID, NODE_SAID, Reached, Road, WORDS_MOST,
+    asked, by_hand, copy, read, run_failed,
 };
 
 /// How `answer` to an act reads: which way, and for a failure
@@ -227,6 +227,7 @@ fn a_refused_resume_or_end_names_the_drop_as_a_person_types_it_and_a_stop_names_
         never_ran: false,
         alone: true,
         refused: true,
+        road: Road::Act,
     };
     let at = |machine: &str, realm: Option<&str>| Reached {
         machine: machine.to_owned(),
@@ -238,8 +239,8 @@ fn a_refused_resume_or_end_names_the_drop_as_a_person_types_it_and_a_stop_names_
         refused: false,
         ..refused()
     };
-    let holds = "the stop holds there while this is refused, and should that last, a \
-                 person ends it by mycelium";
+    let holds = "a copy of the stop standing there, if one is, holds while this is refused, \
+                 and should that last, a person ends it by mycelium";
     let drop_by = |typed: &str| {
         Some(format!(
             "{holds}{typed}, typed on the machine that made it, whose word alone its \
@@ -275,5 +276,16 @@ fn a_refused_resume_or_end_names_the_drop_as_a_person_types_it_and_a_stop_names_
         "a machine whose name the line can't say to the letter has the drop named \
          without its words, and each name said marked after it, since the line \
          says them unmarked ahead"
+    );
+    let far = at("room one", Some("b\u{fc}ro"));
+    let said = by_hand(&refused(), Gift::Resume, &far, "stop-all-1").unwrap_or_default();
+    assert!(
+        said.ends_with(
+            "said here as (perhaps not to the letter) 'b\u{fc}ro', and after a -- with \
+             the machine's name and the stop's whole, neither taken from a name this \
+             line marks, the machine being 'room one' and the stop stop-all-1"
+        ),
+        "a realm the line can't say to the letter loses the drop its words too, so \
+         each name is said after it as a shell takes it, though both are whole: {said}"
     );
 }

@@ -1,10 +1,12 @@
 //! A machine noted as lacking a stop for certain: its first give
 //! never reached its node, or it waited untried since another stop
-//! failed there. It is owed the stop while that stands and nothing
-//! after it, where a machine that may hold the stop is owed its resume
-//! and its end. And what a refused resume tells: the way out by hand.
-//! And which machines a resume Joel types names as still to be given
-//! it, at the daemon's next look.
+//! failed there, and the daemon saw the stop begin. It is owed the
+//! stop while that stands and nothing after it, where a machine that
+//! may hold the stop is owed its resume and its end: one whose note
+//! was lost, one a daemon started since can't vouch for, one whose
+//! next give was cut off, and one a run was to stop. And what a
+//! refused resume tells: the way out by hand. And which machines a
+//! resume Joel types names as still owed it, which the daemon gives.
 
 use std::fs;
 use std::path::Path;
@@ -15,11 +17,12 @@ use serde_json::{Value, json};
 
 use super::super::carry::{gave, heard, keep};
 use super::super::realms::{ANSWER_LOST, LINK_DOWN};
-use super::super::{Machine, asked_with, json, machine, scratch};
+use super::super::{FORKS, Machine, asked_with, json, machine, scratch};
+use super::all::UNSTARTED;
 use super::ended::to_room;
 use super::refused::resumed;
-use super::sent::{noted_at_first_put, peeking};
-use super::{BY_HAND, HOLDS, LATER, NAME, kept_on, look, naming};
+use super::sent::{cut_off_at_room, noted_at_first_put, peeking};
+use super::{BY_HAND, HOLDS, LATER, NAME, kept_on, look, naming, runs_on};
 
 /// What the note under `state` of the stop kept under `name` says the
 /// room holds; none where no note is kept or it names no room.
@@ -33,9 +36,21 @@ fn noted(state: &Path, name: &str) -> Option<Value> {
 
 /// What `note` says the room holds; none where it names no room.
 fn of_room(note: &Value) -> Option<Value> {
+    of(note, "room")
+}
+
+/// What `note` says `machine` holds; none where it doesn't name it.
+fn of(note: &Value, machine: &str) -> Option<Value> {
     let mut machines = note["machines"].as_array().into_iter().flatten();
-    let room = machines.find(|one| one["machine"] == "room");
-    room.map(|room| room["holds"].clone())
+    let named = machines.find(|one| one["machine"] == machine);
+    named.map(|named| named["holds"].clone())
+}
+
+/// The look at which the carrier next gives the room the resume of
+/// the stop: the room waits to be tried again.
+fn resume_due(carrier: &Carrier) -> u64 {
+    let due = carrier.again_at("room", Gift::Resume, NAME);
+    due.expect("the room waits to be tried again")
 }
 
 /// How many times the room's node was asked to keep anything.
@@ -43,15 +58,16 @@ fn asks(here: &Machine) -> usize {
     asked_with(here, "mycelium stops keep -- room ").len()
 }
 
-/// A stop heard under `state` that no link carried to the room at its
-/// first give: the record, the machine with its link down still, and
-/// the carrier.
+/// A stop heard under `state`, since the daemon's first look, that
+/// no link carried to the room at its first give: the record, the
+/// machine with its link down still, and the carrier.
 fn never_reached(state: &Path) -> (Value, Machine, Carrier) {
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &naming(&["room"]), state, 0, &mut here);
     let record = heard("slack:C1:1.000000");
     keep(state, NAME, &record);
-    let mut here = machine();
     here.unreached = Some(LINK_DOWN);
-    let mut carrier = Carrier::default();
     let gives = look(&mut carrier, &naming(&["room"]), state, 0, &mut here);
     assert_eq!(
         to_room(gives).len(),
@@ -284,6 +300,27 @@ fn a_room_waiting_untried_after_another_stop_lacks_the_one_it_was_never_asked() 
 }
 
 #[test]
+fn a_room_waiting_untried_may_hold_a_stop_kept_before_the_daemons_first_look() {
+    let state = scratch("node-lacking-waiting-unseen");
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    keep(&state, LATER, &heard("slack:C2:2.000000"));
+    let mut here = machine();
+    here.unreached = Some(LINK_DOWN);
+    let mut carrier = Carrier::default();
+
+    look(&mut carrier, &naming(&["room"]), &state, 0, &mut here);
+
+    assert_eq!(
+        (asks(&here), noted(&state, NAME), noted(&state, LATER)),
+        (1, Some(Value::Null), Some(Value::Null)),
+        "a daemon that saw neither stop begin asks the room one, which no link \
+         carries, and notes it as one that may hold the other too, though it waits \
+         untried: a note of it may have been lost with a copy landed"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_machine_that_waits_is_noted_as_lacking_a_stop_before_any_other_is_put_it() {
     let state = scratch("node-lacking-noted-first");
     // A stop the room is out of reach for, which holds it a minute,
@@ -307,6 +344,251 @@ fn a_machine_that_waits_is_noted_as_lacking_a_stop_before_any_other_is_put_it() 
         "as the stop heard since is first put to another machine, its note already \
          names the room, which waits untried, as lacking it: a daemon cut off there \
          leaves Joel's row naming the room: {first}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+/// Holds that the room, noted under `state` as one that may hold the
+/// stop `record`, is given its resume once that is kept here and a
+/// link reaches it.
+fn owed_the_resume(state: &Path, record: &Value, mut here: Machine, mut carrier: Carrier) {
+    assert_eq!(
+        (noted(state, NAME), unreached(state, NAME)),
+        (Some(Value::Null), vec!["room".to_owned()]),
+        "the room is noted as one that may hold the stop or not, never as lacking \
+         it, and Joel's row names it"
+    );
+    keep(state, NAME, &resumed(record));
+    here.unreached = None;
+    let due = resume_due(&carrier);
+
+    let gives = look(&mut carrier, &naming(&["room"]), state, due, &mut here);
+
+    assert_eq!(
+        (
+            to_room(gives),
+            kept_on(&here, "room").map(|kept| kept["resumed"].is_null())
+        ),
+        (vec![gave(NAME, "room", Gift::Resume)], Some(false)),
+        "so the resume is given it once a link reaches it, and its node keeps the \
+         stop as resumed"
+    );
+}
+
+#[test]
+fn a_stop_kept_before_the_daemons_first_look_leaves_a_room_no_link_reached_owed_its_resume() {
+    let state = scratch("node-lacking-unseen");
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &record);
+    let mut here = machine();
+    here.unreached = Some(LINK_DOWN);
+    let mut carrier = Carrier::default();
+
+    // A daemon that didn't see the stop begin can't tell a room never
+    // given it from one whose note was lost with a copy landed.
+    look(&mut carrier, &naming(&["room"]), &state, 0, &mut here);
+
+    owed_the_resume(&state, &record, here, carrier);
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_room_given_a_stop_whose_note_is_then_lost_is_still_owed_its_resume() {
+    let state = scratch("node-lacking-note-lost");
+    let named = naming(&["room"]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &named, &state, 0, &mut here);
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &record);
+    let gives = look(&mut carrier, &named, &state, 1_000, &mut here);
+    assert_eq!(
+        to_room(gives),
+        vec![gave(NAME, "room", Gift::Stop)],
+        "the room takes the stop"
+    );
+    fs::remove_file(state.join(format!("carried/{NAME}.json"))).expect("the note lost");
+    here.unreached = Some(LINK_DOWN);
+
+    // The daemon saw the stop begin, and put it to the room since.
+    look(&mut carrier, &named, &state, 2_000, &mut here);
+
+    owed_the_resume(&state, &record, here, carrier);
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_room_lacking_a_stop_that_no_link_reaches_again_lacks_it_still() {
+    let state = scratch("node-lacking-again");
+    let (_, mut here, mut carrier) = never_reached(&state);
+
+    let gives = look(
+        &mut carrier,
+        &naming(&["room"]),
+        &state,
+        AGAIN_MS,
+        &mut here,
+    );
+
+    assert_eq!(
+        (to_room(gives).len(), noted(&state, NAME)),
+        (1, Some(json!("lacking"))),
+        "a minute on the stop is tried at the room again, and no link carrying it \
+         leaves the room noted as lacking it, as it was before the try"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_that_couldnt_start_here_leaves_a_room_lacking_it_and_one_a_node_refused_doesnt() {
+    let state = scratch("node-lacking-unstarted");
+    let named = naming(&["room", "full"]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &named, &state, 0, &mut here);
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    here.refusing = Some("keep -- room ");
+    here.refusal = Some(UNSTARTED);
+
+    look(&mut carrier, &named, &state, 1_000, &mut here);
+
+    let note = json(&state.join(format!("carried/{NAME}.json")));
+    assert_eq!(
+        (of(&note, "room"), of(&note, "full")),
+        (Some(json!("lacking")), Some(Value::Null)),
+        "an ask that couldn't start here sent nothing, so the room lacks the stop \
+         for certain; a node that refused the stop answered, and may hold \
+         something of it, so its machine is noted as one that may: {note}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_waiting_untried_alone_is_let_go_of_a_stop_resumed_before_it_was_asked() {
+    let state = scratch("node-lacking-alone-let-go");
+    let named = naming(&[]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    here.unreached = Some("machine=mac");
+    look(&mut carrier, &named, &state, 0, &mut here);
+    let later = heard("slack:C2:2.000000");
+    keep(&state, LATER, &later);
+    look(&mut carrier, &named, &state, 1_000, &mut here);
+    let note = state.join(format!("carried/{LATER}.json"));
+    let lacking = (of(&json(&note), "mac"), unreached(&state, LATER));
+    keep(&state, LATER, &resumed(&later));
+    let ran = runs_on(&here, "mac");
+
+    look(&mut carrier, &named, &state, 2_000, &mut here);
+
+    assert_eq!(
+        (
+            lacking,
+            runs_on(&here, "mac") - ran,
+            note.exists(),
+            unreached(&state, LATER)
+        ),
+        (
+            (Some(json!("lacking")), vec!["mac".to_owned()]),
+            0,
+            false,
+            Vec::new()
+        ),
+        "the Mac, waiting untried since the first stop's run failed there, is noted \
+         as lacking the stop heard since; resumed before it was asked, that stop \
+         owes it nothing, and with no other machine to give anything the look \
+         still forgets the note, so Joel's row names the Mac no longer"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_room_lacking_a_stop_is_noted_as_asked_while_its_next_give_is_put() {
+    let state = scratch("node-lacking-asked-again");
+    let named = naming(&["room"]);
+    let mut here = peeking(&state);
+    let mut carrier = Carrier::default();
+    let _held = FORKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    carrier.carry(&named, &state, "here", 0, &mut here);
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &record);
+    here.machine.unreached = Some(LINK_DOWN);
+    carrier.carry(&named, &state, "here", 0, &mut here);
+    let lacking = noted(&state, NAME);
+    here.machine.unreached = None;
+    let asked = here.machine.asked.len();
+
+    carrier.carry(&named, &state, "here", AGAIN_MS, &mut here);
+
+    let first = noted_at_first_put(&here, asked);
+    assert_eq!(
+        (lacking, of_room(&first), noted(&state, NAME)),
+        (Some(json!("lacking")), Some(json!("asking")), Some(record)),
+        "as its next give is put, the room noted as lacking the stop is noted as \
+         asked, which may hold it: a daemon cut off there leaves it owed the \
+         resume, where one that found it noted as lacking would let it go with the \
+         stop landed: {first}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_room_lacking_a_stop_whose_next_give_was_cut_off_is_owed_its_resume_by_a_daemon_since() {
+    let state = scratch("node-lacking-cut-off");
+    let (record, mut here, _) = never_reached(&state);
+    // Its next give is cut off as it is put, which leaves it noted as
+    // asked, and the daemon started since finds no link to it.
+    cut_off_at_room(&state.join(format!("carried/{NAME}.json")));
+    let mut carrier = Carrier::default();
+
+    look(
+        &mut carrier,
+        &naming(&["room"]),
+        &state,
+        AGAIN_MS,
+        &mut here,
+    );
+
+    owed_the_resume(&state, &record, here, carrier);
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_whose_run_of_a_stop_never_ran_is_owed_its_resume_all_the_same() {
+    let state = scratch("node-lacking-run");
+    let named = naming(&[]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &named, &state, 0, &mut here);
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &record);
+    here.unreached = Some("machine=mac");
+
+    look(&mut carrier, &named, &state, 1_000, &mut here);
+
+    let note = json(&state.join(format!("carried/{NAME}.json")));
+    assert_eq!(
+        of(&note, "mac"),
+        Some(Value::Null),
+        "a run that never ran may be one whose link dropped as it began, its word \
+         that it did lost and the stop written, so its machine is noted as one \
+         that may hold the stop, never as lacking it: {note}"
+    );
+    keep(&state, NAME, &resumed(&record));
+    here.unreached = None;
+    let due = carrier.again_at("mac", Gift::Resume, NAME);
+    let due = due.expect("the Mac waits to be tried again");
+    let ran = runs_on(&here, "mac");
+
+    let gives = look(&mut carrier, &named, &state, due, &mut here);
+
+    assert_eq!(
+        (gives, runs_on(&here, "mac") - ran),
+        (vec![gave(NAME, "mac", Gift::Resume)], 1),
+        "so its resume is given it by a run once it is in reach"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -376,7 +658,7 @@ fn a_typed_resume_names_each_machine_that_holds_or_may_hold_the_stop_until_given
         named_at_a_resume(&state),
         ["mac", "room", "slow"],
         "the room and the machine a run stopped hold the stop, and the slow machine, \
-         whose answer was lost, may: each is resumed only by the daemon's next look, \
+         whose answer was lost, may: each is resumed only by the daemon, at a look of its own, \
          so a resume typed names all three"
     );
     look(&mut carrier, &named, &state, AGAIN_MS, &mut here);

@@ -70,25 +70,30 @@ pub struct Beside {
     pub unpaused: Option<String>,
     /// Each other machine noted as holding still, or as one that may
     /// hold, a copy of a stop resumed here ([`carry::resume_owed`]):
-    /// only the daemon gives it the resume, at its next look, so
-    /// until one runs its agents may stay stopped whatever was undone
-    /// here.
+    /// only the daemon gives it the resume, at a look where the
+    /// machine doesn't wait to be tried again, so until then its
+    /// agents may stay stopped whatever was undone here.
     pub carried: Vec<String>,
 }
 
 /// What [`line()`] says of the machines still to be given a stop's
 /// resume: of what each holds it says nothing, since one of them may
-/// hold no copy.
+/// hold no copy; of which stop nothing either, since it may be one
+/// resumed before this; and of when only that the daemon tries, a
+/// machine out of reach waiting up to an hour between tries and one
+/// whose node refuses the resume being asked each minute.
 fn carried(beside: &Beside) -> String {
     let machines: Vec<&str> = beside.carried.iter().map(String::as_str).collect();
     match machines.len() {
         0 => String::new(),
         1 => format!(
-            "; {} is still to be given the resume, at the daemon's next look",
+            "; {} is still owed the resume of a stop resumed here, which the daemon \
+             gives, trying until it takes it",
             one_line(machines[0], " ")
         ),
         _ => format!(
-            "; {} are still to be given the resume, at the daemon's next look",
+            "; {} are still owed the resume of a stop resumed here, which the daemon \
+             gives, trying until each takes it",
             and(&machines)
         ),
     }

@@ -46,8 +46,8 @@ const OLDER_HERE: &str = "\u{2715} unrecognized subcommand 'stops' tip: a simila
 
 /// What a refused resume or end tells after what the node said, up
 /// to the words a person types after mycelium's name and any realm.
-const HOLDS: &str = "the stop holds there while this is refused, and should that last, a \
-                     person ends it by mycelium ";
+const HOLDS: &str = "a copy of the stop standing there, if one is, holds while this is \
+                     refused, and should that last, a person ends it by mycelium ";
 
 /// What it tells after those words.
 const BY_HAND: &str = ", typed on the machine that made it, whose word alone its node takes";

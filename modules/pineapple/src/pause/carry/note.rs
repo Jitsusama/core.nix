@@ -34,7 +34,18 @@
 //! older stamp, as well as none. In each a keep is refused until it
 //! is stamped no sooner than the copy the node holds, which each
 //! minute's try raises by one, or by as much as the clock has moved.
+//!
+//! A note's silence about a machine proves nothing was put there
+//! only to the daemon that saw its stop begin: a note lost, torn or
+//! put back is silent too. So a machine is noted as [`lacking`] a
+//! stop for certain only by what the daemon holds in mind
+//! ([`Begun`]), and one noted so is noted as asked again before its
+//! next give is put. What that leaves: a power loss within moments
+//! of such a give landing may put back the note that says the
+//! machine lacks the stop, and a resume before the next give lands
+//! then lets go a machine that holds it.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -151,15 +162,67 @@ pub(super) fn asking() -> Value {
 
 /// What a machine is noted as holding that lacks the stop for
 /// certain: nothing of this stop was ever put there that can have
-/// landed, its first give having never run or reached its node, or
-/// the machine having waited untried since another stop failed
-/// there. It is owed the stop while that stands and nothing after: a
+/// landed ([`Begun`]), its first give having never reached its node
+/// or never started here, or the machine having waited untried
+/// since another stop failed there. A run that mycelium says never
+/// ran leaves no machine noted so: a link that dropped as the run
+/// began may have lost its word that it did, with the stop written.
+/// It is owed the stop while that stands and nothing after: a
 /// resume or an end lets it go unasked, where one noted as null is
 /// asked each, a keep its node would write though it never held the
 /// stop. A daemon from before this reads it as nothing any record
-/// equals, so it gives the stop again, and its resume and end too.
+/// equals, so it gives the stop again, and its resume and end too,
+/// and its row names the machine only once a give of its own has
+/// failed there.
 pub(super) fn lacking() -> Value {
     json!("lacking")
+}
+
+/// The stops this daemon saw begin, and each machine it has put one
+/// to since: what tells a machine a note doesn't name as never put
+/// the stop, which alone leaves it [`lacking`] the stop for certain,
+/// from one whose note was lost, torn or put back. Kept in memory
+/// only: after a restart no stop kept here already is known to have
+/// begun, so a machine its note doesn't name is read as one that may
+/// hold it, the cautious reading, and is owed its resume and its end.
+#[derive(Debug, Default)]
+pub(super) struct Begun {
+    /// The stops kept here at the last look, by name; none before
+    /// the first, which sees no stop begin.
+    kept: Option<BTreeSet<String>>,
+    /// Each stop first kept here between two looks, by name, with
+    /// each machine a put of it has begun to.
+    since: BTreeMap<String, BTreeSet<String>>,
+}
+
+impl Begun {
+    /// Takes in the `stops` kept here at a look: each not kept at
+    /// the look before began since, with nothing put anywhere, and
+    /// one kept here no longer is forgotten.
+    pub(super) fn look(&mut self, stops: &[(String, Value)]) {
+        let names: BTreeSet<String> = stops.iter().map(|(name, _)| name.clone()).collect();
+        for name in self.kept.iter().flat_map(|kept| names.difference(kept)) {
+            self.since.insert(name.clone(), BTreeSet::new());
+        }
+        self.since.retain(|name, _| names.contains(name));
+        self.kept = Some(names);
+    }
+
+    /// Whether nothing of the stop kept under `name` was ever put to
+    /// `machine`, for certain: this daemon saw the stop begin and
+    /// has begun no put of it there.
+    pub(super) fn unput(&self, name: &str, machine: &str) -> bool {
+        let unput = |put: &BTreeSet<String>| !put.contains(machine);
+        self.since.get(name).is_some_and(unput)
+    }
+
+    /// Notes that a put of the stop kept under `name` begins to each
+    /// of `machines`.
+    pub(super) fn put(&mut self, name: &str, machines: &[Reached]) {
+        if let Some(put) = self.since.get_mut(name) {
+            put.extend(machines.iter().map(|one| one.machine.clone()));
+        }
+    }
 }
 
 /// What a machine is noted as holding where it is known to hold a
@@ -268,9 +331,34 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        CARRIED, Note, after_failing, asking, beside, forget, lacking, some_copy, unreached,
+        Begun, CARRIED, Note, after_failing, asking, beside, forget, lacking, some_copy, unreached,
     };
     use crate::pause::reach::Reached;
+
+    #[test]
+    fn a_stop_is_known_to_have_begun_between_two_looks_and_unput_until_a_put_of_it_begins() {
+        let stop = |name: &str| (name.to_owned(), json!({}));
+        let mut begun = Begun::default();
+        begun.look(&[stop("old")]);
+        begun.look(&[stop("old"), stop("new")]);
+        let seen = (begun.unput("old", "room"), begun.unput("new", "room"));
+        let room = [Reached {
+            machine: "room".to_owned(),
+            realm: None,
+            asked: false,
+        }];
+        begun.put("old", &room);
+        begun.put("new", &room);
+        let put = (begun.unput("new", "room"), begun.unput("new", "mac"));
+        begun.look(&[stop("old")]);
+        assert_eq!(
+            (seen, put, begun.since.len()),
+            ((false, true), (false, true), 0),
+            "a stop kept at the first look isn't known to have begun, and one kept \
+             since is, with nothing put to a machine until a put to it begins; a \
+             stop kept here no longer is forgotten"
+        );
+    }
 
     #[test]
     fn only_a_give_that_failed_where_a_copy_was_held_is_noted_as_a_copy() {

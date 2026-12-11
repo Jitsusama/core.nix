@@ -342,6 +342,7 @@ fn give(
                     never_ran: false,
                     alone: true,
                     refused: false,
+                    road: node::Road::Act,
                 }),
                 Answer::Failed(failed) => Err(failed),
             }

@@ -159,9 +159,10 @@ pub(super) fn dropped(stands: &str, asked: Option<&str>, machine: &str, name: &s
 /// The machine `machine` and the stop kept under `name`, each as a
 /// line marks a name ([`near`]), for a line that says them unmarked
 /// elsewhere and names a drop without its words: nothing where both
-/// are [`whole`], since the drop then spells them out.
-pub(super) fn marked(machine: &str, name: &str) -> Option<String> {
-    if whole(machine) && whole(name) {
+/// are [`whole`], and the realm `asked` where one was, since the
+/// drop then spells them out.
+pub(super) fn marked(asked: Option<&str>, machine: &str, name: &str) -> Option<String> {
+    if asked.is_none_or(whole) && whole(machine) && whole(name) {
         return None;
     }
     Some(format!(

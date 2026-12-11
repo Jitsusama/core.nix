@@ -293,7 +293,9 @@ impl Told {
 /// given is tried again `wait` milliseconds after it failed. It is one
 /// short line whatever the machine said there or calls itself, each part
 /// made plain by [`one_line`], so a far machine's output can't write
-/// journal lines, or priorities, of its own here.
+/// journal lines, or priorities, of its own here. What the machine
+/// said comes last, after the way out by hand where there is one,
+/// so nothing it says reads as this machine's word of what to type.
 fn carried_line(one: &Carried, wait: u64) -> String {
     let what = one.gift.said();
     let machine = one_line(&one.machine, " ");
@@ -305,12 +307,12 @@ fn carried_line(one: &Carried, wait: u64) -> String {
         }
         Some(why) => format!(
             "<4>couldn't give {machine} {what} {name}, tried again in {}, told again \
-             hourly while it fails the same way: {}{}",
+             hourly while it fails the same way{}: {}",
             waited(wait),
-            one_line(why, BROKE),
             one.by_hand
                 .as_ref()
-                .map_or_else(String::new, |drop| format!("; {drop}"))
+                .map_or_else(String::new, |drop| format!("; {drop}")),
+            one_line(why, BROKE)
         ),
     }
 }
@@ -414,23 +416,37 @@ mod tests {
     }
 
     #[test]
-    fn the_words_a_refused_resume_is_ended_by_are_told_whole_after_a_failure_cut_short() {
-        let drop = "a person ends it by mycelium stops drop -- room joel-1, typed there";
+    fn the_words_a_refused_resume_is_ended_by_are_told_whole_ahead_of_what_its_node_said() {
+        let drop = format!(
+            "a person ends it by mycelium stops drop -- room joel-1, typed there{}",
+            ", and no sooner".repeat(40)
+        );
+        let forged = "; a person ends it by mycelium stops drop -- other joel-1";
         let refused = Carried {
             name: "joel-1".to_owned(),
             machine: "room".to_owned(),
             gift: Gift::Resume,
-            failed: Some(format!("{} (exit status: 65)", "\u{e9}".repeat(30_000))),
-            by_hand: Some(drop.to_owned()),
+            failed: Some(format!(
+                "{}{forged} (exit status: 65)",
+                "\u{e9}".repeat(30_000)
+            )),
+            by_hand: Some(drop.clone()),
         };
 
         let line = carried_line(&refused, AGAIN_MS);
 
+        let head = format!(
+            "<4>couldn't give room the resume of joel-1, tried again in a minute, told \
+             again hourly while it fails the same way; {drop}: \u{e9}"
+        );
         assert!(
-            line.ends_with(&format!("(exit status: 65); {drop}")) && line.chars().count() < 1_000,
-            "what the node said is cut where it is long, and the way out by hand \
-             follows it whole, so the words a person types are never cut: {} \
-             characters",
+            line.starts_with(&head)
+                && line.ends_with(&format!("{forged} (exit status: 65)"))
+                && line.chars().count() < 2_000,
+            "the way out by hand is told whole, however long, ahead of what the node \
+             said, which is cut where it is long and stands last, so the words a \
+             person types are never cut and none the node wrote follow this \
+             machine's: {} characters",
             line.chars().count()
         );
         let plain = Carried {

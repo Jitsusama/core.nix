@@ -98,11 +98,11 @@
 //! it holds the machine back from nothing else. A refused resume or
 //! end is asked again each minute for as long as it is refused, and
 //! its line tells the drop a person ends the stop there by, should
-//! that last (`told` in `node.rs`).
+//! that last (`by_hand` in `node.rs`).
 //! A machine that holds nothing of a stop for certain, its first give
 //! having never reached its node or the machine having waited untried
-//! since another stop failed there, is noted as lacking it
-//! (`note.rs`): it is owed the stop while that stands, and is let go
+//! since another stop failed there, is noted as lacking it, where
+//! this daemon saw the stop begin (`note.rs`): it is owed the stop while that stands, and is let go
 //! unasked at the stop's resume or end, where one that may hold it is
 //! asked each.
 //! An act asked of a node is built to end 1 there too, by its owners'
@@ -293,6 +293,8 @@ pub struct Carrier {
     /// Each stop on everything that look after look leaves alone, the
     /// pause folder's lock being held (`passed.rs`).
     passed: passed::Passed,
+    /// The stops this daemon saw begin, and where it has put each.
+    begun: note::Begun,
 }
 
 /// Why a machine couldn't take what it was given: said plainly, whether
@@ -307,6 +309,7 @@ pub(super) struct Failed {
     never_ran: bool,
     alone: bool,
     refused: bool,
+    road: node::Road,
 }
 
 impl Failed {
@@ -322,9 +325,11 @@ impl Failed {
     /// Whether what was asked left nothing there for certain, and
     /// changed nothing: it can't have landed, and no node answered
     /// that it refused it, which says its machine holds something
-    /// else of the stop.
+    /// else of the stop. A run that never ran isn't certain, though
+    /// it waits as one: where its link dropped as it began, its word
+    /// that it did may be lost and the stop written (`reach.rs`).
     pub(super) fn left_nothing(&self) -> bool {
-        !self.may_have_landed() && !self.refused
+        !self.refused && (self.alone || (self.never_ran && self.road == node::Road::Act))
     }
 
     /// Whether mycelium never ran what was asked there, or never put
@@ -367,6 +372,7 @@ impl Carrier {
         runs: &mut dyn Runs,
     ) -> (Vec<Carried>, Vec<String>) {
         let stops = live(&state.join("stops"));
+        self.begun.look(&stops);
         // Before anything ends the look, so a stop kept here no longer
         // is forgotten though it was the last.
         self.ask_again(&stops, at);
@@ -438,7 +444,8 @@ impl Carrier {
     }
 
     /// Notes, before the stop kept under `name`, or its end, is put to
-    /// `lacking`, each of them `note` doesn't name, as one asked,
+    /// `lacking`, each of them `note` doesn't name, or names as
+    /// lacking the stop, as one asked,
     /// which may hold it, and when its next copy says it was sent: no
     /// sooner than now, and later than the last put for it, whatever
     /// the clock reads (`note.rs`). A note that can't be written is
@@ -448,9 +455,13 @@ impl Carrier {
         if lacking.is_empty() {
             return;
         }
+        let lacks = note::lacking();
         for target in lacking {
-            if note.holds(&target.machine).is_none() {
-                note.machines.push((target.clone(), note::asking()));
+            let named = |(one, _): &&mut (Reached, Value)| one.machine == target.machine;
+            match note.machines.iter_mut().find(named) {
+                None => note.machines.push((target.clone(), note::asking())),
+                Some((_, holds)) if *holds == lacks => *holds = note::asking(),
+                Some(_) => {}
             }
         }
         note.sent = reach::now_from(runs, here.at).max(note.sent.saturating_add(1));
@@ -513,14 +524,17 @@ impl Carrier {
             })
             .collect();
         // Those of them a give that can't have landed leaves lacking
-        // the stop for certain: nothing was put there before.
+        // the stop for certain: nothing was put there before, which
+        // the note says of one it names so, and of one it doesn't
+        // name only what this daemon holds in mind says (`Begun`).
         let lacks = note::lacking();
+        let unput = |machine: &str| match note.holds(machine) {
+            None => self.begun.unput(name, machine),
+            Some(holds) => *holds == lacks,
+        };
         let fresh: BTreeSet<String> = unheld
             .iter()
-            .filter(|target| {
-                note.holds(&target.machine)
-                    .is_none_or(|holds| *holds == lacks)
-            })
+            .filter(|target| unput(&target.machine))
             .map(|target| target.machine.clone())
             .collect();
         let asked = note::asking();
@@ -532,19 +546,25 @@ impl Carrier {
             // is noted as lacking this one too, before anything is
             // put, so Joel's row names it until it takes it: one the
             // note doesn't name, never asked this stop, as lacking it
-            // for certain, and one a give that was cut off left noted
-            // as asked, of which no more is known, as holding it or
-            // not.
+            // for certain, where this daemon saw the stop begin, and
+            // one a give that was cut off left noted as asked, of
+            // which no more is known, as holding it or not.
             let named = &target.machine;
+            let unasked = if self.begun.unput(name, named) {
+                lacks.clone()
+            } else {
+                Value::Null
+            };
             let mut noted = note.machines.iter_mut();
             match noted.find(|(one, _)| one.machine == *named) {
-                None => note.machines.push((target.clone(), lacks.clone())),
+                None => note.machines.push((target.clone(), unasked)),
                 Some((_, holds)) if *holds == asked => *holds = Value::Null,
                 Some(_) => continue,
             }
             waiting = true;
         }
         Self::owed(here, runs, name, &mut note, &unheld);
+        self.begun.put(name, &unheld);
         let kept = (name, Act::Keep(record));
         let answers = self.put(here, runs, &unheld, kept, &mut note.sent);
         let answered = answered_at(here, runs);
