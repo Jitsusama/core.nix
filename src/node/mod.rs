@@ -4483,16 +4483,27 @@ async fn rested_before(
         return;
     };
     let after = refused::looked_after(words);
+    // Only one said stopped is dialled as a take names it.
+    let or_a_take = match &rests {
+        refused::Rests::Stopped(_) => ", a take names its machine",
+        refused::Rests::Gone(_) => "",
+    };
     said!(
         "{} said before this node started that its machine is {} ({}), so it isn't dialled \
-         until {} or {} seconds on, whichever is first",
+         until {}{or_a_take} or {} seconds on, whichever is first",
         dial.describe(),
         rests.word(),
         rests.said(),
         named.afresh_by(),
         after.as_secs()
     );
-    let aside = stood_aside(dial, store, whose, whose.write(), &rests);
+    let aside = stood_aside(
+        dial,
+        (store, &refusals.at_rest),
+        whose,
+        whose.write(),
+        &rests,
+    );
     let _ = tokio::time::timeout(after, aside).await;
     rest_ended(dial, refusals, words);
 }
@@ -4532,7 +4543,7 @@ async fn rested(
             dial.describe()
         );
     }
-    stood_aside(dial, store, whose, write, rests).await;
+    stood_aside(dial, (store, &refusals.at_rest), whose, write, rests).await;
     rest_ended(dial, refusals, words);
 }
 
@@ -5017,7 +5028,7 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
             Whose::Given(named) => {
                 said!(
                     "{described} says its machine is stopped ({why}), so it isn't dialled again \
-                     until {}",
+                     until {} or a take names its machine",
                     named.afresh_by()
                 );
                 Heeded::Afresh(refused::Rests::Stopped(why))
@@ -5167,9 +5178,17 @@ fn said_otherwise(dial: &impl Dial, store: &impl Store) {
 /// only waits. One named as the machine that keeps copies is
 /// ([`link::copies::says_its_name`]) reads as it did, said once, and
 /// its sessions stay: nothing is kept or moved under that name.
+///
+/// One said stopped whose name is known, and that isn't the machine
+/// that keeps copies, waits no longer either once a take asked of
+/// this node names it ([`link::aside::StoodAside::names`], kept in
+/// `at_rest`): it is dialled once more, since a machine started
+/// again with what names it left as it was is named afresh by
+/// nothing, and read stopped though it ran for as long as this node
+/// did.
 async fn stood_aside(
     dial: &impl Dial,
-    store: &impl Store,
+    (store, at_rest): (&impl Store, &link::at_rest::AtRest),
     whose: &Whose,
     write: u64,
     said: &refused::Rests,
@@ -5223,7 +5242,11 @@ async fn stood_aside(
             said!("{machine} is said stopped, but another link holds it, so it stays");
         }
     }
-    named.afresh(write).await;
+    let aside = at_rest.aside().stands(&machine);
+    tokio::select! {
+        () = named.afresh(write) => {}
+        () = aside.named() => {}
+    }
 }
 
 /// What `dial` says of releasing its machine as its work hands over. For

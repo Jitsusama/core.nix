@@ -49,6 +49,7 @@
 //! [`discovery`]'s.
 
 mod ahead;
+pub mod aside;
 pub mod at_rest;
 mod beside;
 mod brake;
