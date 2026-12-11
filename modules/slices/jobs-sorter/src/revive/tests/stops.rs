@@ -513,6 +513,58 @@ fn a_count_of_floors_taken_from_that_cannot_be_read_after_an_ask_counts_as_risen
 }
 
 #[test]
+fn a_short_answer_across_which_a_floor_was_taken_from_says_both_and_keeps_which_in_its_row() {
+    // What the group's memory.events says as the kernel answers short,
+    // what the ask's line adds of it, and what the next ask's says.
+    for (name, events, adds, after) in [
+        (
+            "short-floor",
+            events(1),
+            ", a floor in it taken from",
+            "a floor in agents.slice was taken from 1 s ago",
+        ),
+        (
+            "short-unread",
+            "high 0\nmax 0\n".to_owned(),
+            ", whether from under a floor in it unread",
+            "whether a floor in agents.slice was taken from couldn't be read 1 s ago",
+        ),
+    ] {
+        let both = of_agents(move |group| {
+            fs::write(group.join("memory.events"), &events)?;
+            short()
+        });
+        let (heard, said) = asked_twice(name, both);
+        assert_eq!(
+            heard,
+            agents_once(0),
+            "the group that answered short is asked no more, and counted as giving nothing"
+        );
+        assert_eq!(
+            said[said.len() - 2..],
+            [
+                format!(
+                    "kswapd gave up reclaiming, 285 MiB short of its high marks, and \
+                     agents.slice gave back less than 300 MiB of idle cache in 0.0 s{adds}, so \
+                     background.slice gave back 200 MiB of idle cache above its floors and \
+                     the jobs slice 370 MiB more off cache and programs alike to bring it back."
+                ),
+                format!(
+                    "kswapd gave up reclaiming and stayed so 1 s after background.slice was \
+                     asked for 200 MiB and the jobs slice for 370 MiB, and {after} and its idle \
+                     cache is left alone for 60 s from then, so background.slice gave back \
+                     200 MiB of idle cache above its floors and the jobs slice 253 MiB more off \
+                     cache and programs alike to bring it back."
+                ),
+            ],
+            "the short answer's line says what the group's count of floors taken from said \
+             across it, and the row keeps that for the asks after: a short answer alone \
+             would read «gave less 1 s ago»"
+        );
+    }
+}
+
+#[test]
 fn a_group_gone_as_the_kernel_answers_its_ask_kept_no_floor_and_is_left_no_row() {
     let (heard, said) = asked_twice("gone-after", of_agents(|group| fs::remove_dir_all(group)));
     assert_eq!(
