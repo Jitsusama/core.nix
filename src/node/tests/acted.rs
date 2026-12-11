@@ -1,0 +1,439 @@
+//! A named act asked of a node: the person, 11 December 2026, "we
+//! need to support running commands across machines connected to the
+//! mycelium", having just run one by hand as root on a machine of his
+//! to let a cell use it. A machine declares fixed words under a name,
+//! and its node runs those words for whoever asks the name: here, or
+//! on the machine named through the link that reaches it. Nothing of
+//! the asker's reaches what runs. Each case asks as a client does, in
+//! the words of the wire, so it reads on a node from before acts too,
+//! which answers that it knows no such request.
+
+use super::*;
+
+/// Where `name` is found on the path, as the store holds it.
+fn stored(name: &str) -> String {
+    std::env::split_paths(&std::env::var_os("PATH").expect("a path"))
+        .map(|folder| folder.join(name))
+        .find(|program| program.exists())
+        .expect("the program is on the path")
+        .to_str()
+        .expect("a path in words")
+        .to_owned()
+}
+
+/// Writes what the machine of the node on `socket` declares, beside
+/// it, where that node reads it: nothing but `acts`. Its folder is
+/// made its owner's alone where no node has made it yet, as a node
+/// wants the folder its socket goes in.
+fn declares_acts(socket: &Path, acts: &Value) {
+    let said = json!({
+        "reach": [], "outlives": [], "costs_money": false, "taints": [],
+        "acts": acts,
+    });
+    let folder = socket.parent().expect("its folder");
+    if !folder.exists() {
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(folder)
+            .expect("its folder, its owner's alone");
+    }
+    fs::write(socket.with_file_name("declared.json"), said.to_string())
+        .expect("the declaration is written");
+}
+
+/// An ask for the act `name` on `machine`, as a client says it.
+fn act_of(name: &str, machine: &str) -> Request {
+    serde_json::from_value(json!({"Act": {"name": name, "on": machine}}))
+        .expect("an act by its name and its machine reads as a request")
+}
+
+/// Asks the node at `socket` for `asked`, a run or an act, holding
+/// the ask open, and answers it with the node's first answer.
+async fn asked_open(socket: PathBuf, asked: Request) -> (Client, Result<Response, String>) {
+    let asking = tokio::task::spawn_blocking(move || {
+        let mut client = Client::connect(&socket).expect("the client connects");
+        let answered = client.ask(&asked).expect("the node answers");
+        (client, answered)
+    });
+    tokio::time::timeout(PATIENCE, asking)
+        .await
+        .expect("the node answers in time")
+        .expect("the client asks")
+}
+
+/// Asks the node at `socket` for `asked`, a run or an act, and reads
+/// all it says, or why it won't run.
+async fn asked_through(socket: PathBuf, asked: Request) -> Result<Came, String> {
+    let (mut client, answered) = asked_open(socket, asked).await;
+    answered?;
+    let read = tokio::task::spawn_blocking(move || {
+        let mut came = Came::default();
+        while let Some(ran) = client.next_ran().expect("the node says more") {
+            match ran {
+                Ran::Out(piece) => came.out.extend(run::bytes(&piece).expect("base64")),
+                Ran::Err(piece) => came.err.extend(run::bytes(&piece).expect("base64")),
+                ended => {
+                    came.ended = Some(ended);
+                    break;
+                }
+            }
+        }
+        came
+    });
+    Ok(tokio::time::timeout(PATIENCE, read)
+        .await
+        .expect("the act ends in time")
+        .expect("its answer is read"))
+}
+
+/// The first line of the record of runs the node on `socket` keeps:
+/// what it kept as a run or an act began.
+fn first_kept(socket: &Path) -> Value {
+    let kept = fs::read_to_string(socket.with_file_name("runs.jsonl")).expect("it is kept");
+    serde_json::from_str(kept.lines().next().expect("its start is kept")).expect("JSON")
+}
+
+#[tokio::test]
+async fn an_act_a_machine_declares_runs_its_words_and_is_kept_by_its_name_with_who_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let printf = stored("printf");
+    declares_acts(
+        &socket,
+        &json!({"says-so": {"runs": [printf, "%s", "ran"], "does": "says it ran"}}),
+    );
+    let (_stop, _node) = alone(&Memory::default(), "skiff", &socket);
+    asks_as_person(&socket);
+    let came = asked_through(socket.clone(), act_of("says-so", "skiff"))
+        .await
+        .expect("an act this machine declares runs here");
+    assert_eq!(
+        String::from_utf8_lossy(&came.out),
+        "ran",
+        "it runs the words declared for its name"
+    );
+    assert_eq!(came.ended, Some(Ran::Exited(0)), "and ends as they end");
+    let kept = first_kept(&socket);
+    assert_eq!(
+        (&kept["act"], &kept["asker"], &kept["from"], &kept["on"]),
+        (
+            &json!("says-so"),
+            &json!("the person"),
+            &json!("skiff"),
+            &json!("skiff")
+        ),
+        "the record keeps the act by its name, who asked it, from where and on which machine: \
+         {kept}"
+    );
+    assert_eq!(
+        kept["command"],
+        json!([printf, "%s", "ran"]),
+        "and the words it ran: {kept}"
+    );
+}
+
+#[tokio::test]
+async fn nothing_of_an_askers_reaches_what_an_act_runs() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    declares_acts(
+        &socket,
+        &json!({
+            "says-its-variables": {"runs": [stored("env")]},
+            "says-its-folder": {"runs": [stored("pwd")]},
+            "reads-its-input": {"runs": [stored("cat")]},
+        }),
+    );
+    let (_stop, _node) = alone(&Memory::default(), "skiff", &socket);
+    asks_as_person(&socket);
+    for (name, said, why) in [
+        (
+            "says-its-variables",
+            "",
+            "it is given no variable, the node's or anyone's",
+        ),
+        ("says-its-folder", "/\n", "it runs in the root folder"),
+        ("reads-its-input", "", "it is given nothing to read"),
+    ] {
+        let came = asked_through(socket.clone(), act_of(name, "skiff"))
+            .await
+            .unwrap_or_else(|why| panic!("{name} is declared, and runs: {why}"));
+        assert_eq!(String::from_utf8_lossy(&came.out), said, "{name}: {why}");
+        assert_eq!(came.ended, Some(Ran::Exited(0)), "{name} ends well");
+    }
+}
+
+#[tokio::test]
+async fn a_run_saying_an_act_and_a_command_too_runs_neither() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    declares_acts(
+        &socket,
+        &json!({"says-so": {"runs": [stored("printf"), "%s", "the act ran"]}}),
+    );
+    let (_stop, _node) = alone(&Memory::default(), "skiff", &socket);
+    asks_as_person(&socket);
+    let mut both = serde_json::to_value(run_of("skiff", "echo the command ran")).expect("JSON");
+    both["act"] = json!({"name": "says-so"});
+    let both = Request::Run(serde_json::from_value(both).expect("a run saying its act reads"));
+    let refused = asked_through(socket, both).await;
+    assert_eq!(
+        refused.map(|came| String::from_utf8_lossy(&came.out).into_owned()),
+        Err(
+            "an act runs the words its machine declares and no others: this ask names a \
+             command too, so nothing is run"
+                .to_owned()
+        ),
+        "which was meant is not the node's to choose, so the whole ask is refused"
+    );
+}
+
+// Who asked an act is the node's word, never the asker's: the record
+// is what says afterwards who had root's work done, so a run asked at
+// the socket that says its act with an asker of its own choosing is
+// kept by who the node judged asks.
+#[tokio::test]
+async fn an_asker_an_ask_names_for_itself_is_not_kept_as_who_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    declares_acts(
+        &socket,
+        &json!({"says-so": {"runs": [stored("printf"), "%s", "ran"]}}),
+    );
+    let (_stop, _node) = alone(&Memory::default(), "skiff", &socket);
+    asks_as_person(&socket);
+    let mut forged = serde_json::to_value(run_of("skiff", "true")).expect("JSON");
+    forged["command"] = json!([]);
+    forged["act"] = json!({"name": "says-so", "asker": "K3STR1"});
+    let forged = Request::Run(serde_json::from_value(forged).expect("a run saying its act reads"));
+    let came = asked_through(socket.clone(), forged)
+        .await
+        .expect("a run that names no command and says its act is that act");
+    assert_eq!(
+        (String::from_utf8_lossy(&came.out).as_ref(), came.ended),
+        ("ran", Some(Ran::Exited(0))),
+        "the act runs, as one asked by its name alone"
+    );
+    let kept = first_kept(&socket);
+    assert_eq!(
+        kept["asker"],
+        json!("the person"),
+        "the record keeps who the node judged asks, never the asker the ask named: {kept}"
+    );
+}
+
+#[tokio::test]
+async fn an_act_no_declaration_names_is_refused_saying_those_it_does() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let printf = stored("printf");
+    declares_acts(
+        &socket,
+        &json!({
+            "says-so": {"runs": [printf, "ran"]},
+            "mend-clock": {"runs": [printf, "mended"]},
+            "Says So": {"runs": [printf, "ran"]},
+            "runs-nothing": {"runs": []},
+        }),
+    );
+    let (_stop, _node) = alone(&Memory::default(), "skiff", &socket);
+    asks_as_person(&socket);
+    let undeclared = asked_through(socket.clone(), act_of("wake", "skiff")).await;
+    assert_eq!(
+        undeclared.err(),
+        Some("skiff declares no act named wake; it declares: mend-clock, says-so".to_owned()),
+        "a name it doesn't declare is refused with the names it does, a row out of shape \
+         left out"
+    );
+    let unnamed = asked_through(socket.clone(), act_of("Says So", "skiff")).await;
+    assert_eq!(
+        unnamed.err(),
+        Some("an act's name is one to 64 small letters, digits and dashes".to_owned()),
+        "a name that is none an act goes by is refused as that, declared or not"
+    );
+    let empty = asked_through(socket, act_of("runs-nothing", "skiff")).await;
+    assert_eq!(
+        empty.err(),
+        Some(
+            "skiff declares no act named runs-nothing; it declares: mend-clock, says-so".to_owned()
+        ),
+        "a row that runs no words declares no act"
+    );
+}
+
+// The words are believed as the rest of the declaration is, so a
+// program in a system's profile, outside the store, is an act's as
+// one inside it is: its word stays the same across builds, and a
+// switch that changes nothing of an act starts no node again. Only a
+// word that is no whole path is refused, since it would be found by
+// where the node happens to stand.
+#[tokio::test]
+async fn an_act_runs_a_program_outside_the_store_and_none_named_by_no_whole_path() {
+    use std::os::unix::fs::symlink;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    // Under its own name, since the program reads what it is from it.
+    let outside = dir.path().join("profile").join("printf");
+    fs::create_dir_all(outside.parent().expect("its folder")).expect("a profile");
+    symlink(stored("printf"), &outside).expect("a program in a profile, outside the store");
+    let outside = outside.to_str().expect("a path in words");
+    declares_acts(
+        &socket,
+        &json!({
+            "mend-clock": {"runs": [outside, "%s", "mended"]},
+            "found-by-name": {"runs": ["printf", "ran"]},
+            "found-from-here": {"runs": ["./printf", "ran"]},
+        }),
+    );
+    let (_stop, _node) = alone(&Memory::default(), "skiff", &socket);
+    asks_as_person(&socket);
+    let came = asked_through(socket.clone(), act_of("mend-clock", "skiff"))
+        .await
+        .expect("a program outside the store is an act's as the declaration says it");
+    assert_eq!(
+        (String::from_utf8_lossy(&came.out).as_ref(), came.ended),
+        ("mended", Some(Ran::Exited(0))),
+        "it runs by the word declared, wherever that leads"
+    );
+    for (name, program) in [("found-by-name", "printf"), ("found-from-here", "./printf")] {
+        let refused = asked_through(socket.clone(), act_of(name, "skiff")).await;
+        assert_eq!(
+            refused.err(),
+            Some(format!(
+                "skiff's act {name} runs {program}, which is no whole path, so it isn't run"
+            )),
+            "a program named by no whole path is never looked for"
+        );
+    }
+}
+
+#[tokio::test]
+async fn one_act_of_a_name_runs_on_a_machine_at_a_time_and_again_once_it_ended() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    declares_acts(
+        &socket,
+        &json!({
+            "waits": {"runs": [stored("sleep"), "600"]},
+            "says-so": {"runs": [stored("printf"), "ran"]},
+        }),
+    );
+    let (_stop, _node) = alone(&Memory::default(), "skiff", &socket);
+    asks_as_person(&socket);
+    let (first, began) = asked_open(socket.clone(), act_of("waits", "skiff")).await;
+    assert!(
+        matches!(began, Ok(Response::Running { .. })),
+        "the first of its name runs: {began:?}"
+    );
+    let second = asked_through(socket.clone(), act_of("waits", "skiff")).await;
+    assert_eq!(
+        second.err(),
+        Some("skiff runs waits now, asked by the person".to_owned()),
+        "a second of its name is refused while the first runs, saying who asked that one"
+    );
+    let other = asked_through(socket.clone(), act_of("says-so", "skiff")).await;
+    assert_eq!(
+        other.map(|came| came.ended),
+        Ok(Some(Ran::Exited(0))),
+        "an act of another name runs beside it"
+    );
+    // Its asker lets go, which stops the words the node ran; nothing
+    // says when, so this asks again every few milliseconds.
+    drop(first);
+    let again = tokio::time::timeout(PATIENCE, async {
+        loop {
+            let (asking, began) = asked_open(socket.clone(), act_of("waits", "skiff")).await;
+            drop(asking);
+            if began.is_ok() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await;
+    assert!(
+        again.is_ok(),
+        "once the first ended, an act of its name runs again"
+    );
+}
+
+#[tokio::test]
+async fn an_act_asked_by_a_session_is_kept_and_refused_by_that_sessions_address() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
+    // The declaration the fixture wrote says no act, so it is said anew.
+    declares_acts(
+        &socket,
+        &json!({"waits": {"runs": [stored("sleep"), "600"]}}),
+    );
+    asks_below(&socket, P7001);
+    let (first, began) = asked_open(socket.clone(), act_of("waits", "skiff")).await;
+    assert!(
+        matches!(began, Ok(Response::Running { .. })),
+        "a session's act runs, as the person's does: the declaration is the grant: {began:?}"
+    );
+    let kept = first_kept(&socket);
+    assert_eq!(
+        (&kept["act"], &kept["asker"]),
+        (&json!("waits"), &json!("WCJQSG")),
+        "the record keeps the address of the session proved to ask: {kept}"
+    );
+    let second = asked_through(socket.clone(), act_of("waits", "skiff")).await;
+    assert_eq!(
+        second.err(),
+        Some("skiff runs waits now, asked by WCJQSG".to_owned()),
+        "and whoever asks the name meanwhile is told that address"
+    );
+    drop(first);
+}
+
+#[tokio::test]
+async fn an_act_asked_of_another_machine_runs_what_that_machine_declares_and_each_keeps_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let printf = stored("printf");
+    let near_socket = dir.path().join("skiff").join("work.sock");
+    let far_socket = dir.path().join("kestrel").join("work.sock");
+    declares_acts(
+        &near_socket,
+        &json!({"says-so": {"runs": [printf, "skiff ran"]}}),
+    );
+    declares_acts(
+        &far_socket,
+        &json!({"says-so": {"runs": [printf, "kestrel ran"]}}),
+    );
+    let (near_socket, nodes) = linked_to_kestrel(dir.path(), true).await;
+    let came = asked_through(near_socket.clone(), act_of("says-so", "kestrel"))
+        .await
+        .expect("skiff asks it of kestrel");
+    assert_eq!(
+        (String::from_utf8_lossy(&came.out).as_ref(), came.ended),
+        ("kestrel ran", Some(Ran::Exited(0))),
+        "the machine named runs the words it declares itself, never the asking machine's"
+    );
+    for socket in [&near_socket, &far_socket] {
+        let kept = first_kept(socket);
+        assert_eq!(
+            (&kept["act"], &kept["asker"], &kept["from"], &kept["on"]),
+            (
+                &json!("says-so"),
+                &json!("the person"),
+                &json!("skiff"),
+                &json!("kestrel")
+            ),
+            "each machine it crosses keeps the act, who asked and from where: {kept}"
+        );
+    }
+    let undeclared = asked_through(near_socket, act_of("wake", "kestrel"))
+        .await
+        .expect("skiff asks it of kestrel");
+    assert_eq!(
+        undeclared.ended,
+        Some(Ran::Failed(
+            "kestrel refused the run: kestrel declares no act named wake; it declares: says-so"
+                .to_owned()
+        )),
+        "what the machine named refuses comes back in its own words"
+    );
+    stop(nodes).await;
+}

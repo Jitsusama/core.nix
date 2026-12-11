@@ -4433,4 +4433,71 @@ mod tests {
             "a word beside the ones this build knows costs none of them: {read:?}"
         );
     }
+
+    // The person, 11 December 2026: "we need to support running
+    // commands across machines connected to the mycelium", having just
+    // run one by hand as root on a machine of his to let a cell use it.
+    // A named act is asked of a node by its name and its machine and
+    // by nothing else, so no word of an asker's is there to reach what
+    // runs: an ask saying more, or less, is no request at all.
+    #[test]
+    fn an_act_is_asked_by_its_name_and_its_machine_and_by_no_other_word() {
+        let said = r#"{"Act":{"name":"wake-watcher","on":"tern"}}"#;
+        let request = serde_json::from_str::<Request>(said).expect("an act reads");
+        assert_eq!(
+            serde_json::to_string(&request).expect("an act writes"),
+            said,
+            "an act writes as it was said"
+        );
+        for other in [
+            r#"{"Act":{"name":"wake-watcher","on":"tern","command":["true"]}}"#,
+            r#"{"Act":{"name":"wake-watcher","on":"tern","folder":"/"}}"#,
+            r#"{"Act":{"name":"wake-watcher","on":"tern","asker":"K3STR1"}}"#,
+            r#"{"Act":{"name":"wake-watcher"}}"#,
+            r#"{"Act":{"on":"tern"}}"#,
+        ] {
+            assert!(
+                serde_json::from_str::<Request>(other).is_err(),
+                "an act saying more than its name and its machine, or less, is no request: \
+                 {other}"
+            );
+        }
+    }
+
+    // Between nodes an act is a run that names no command and says
+    // its act, with who asked it where a node proved a session asks.
+    // A run that is none says nothing of it, so a node from before the
+    // word reads every run as it did; and that node reads past the
+    // word in one that says it, and is left a run with no command,
+    // which it refuses.
+    #[test]
+    fn a_run_says_the_act_it_is_only_where_it_is_one_so_an_older_node_reads_it() {
+        let act = r#""act":{"name":"wake-watcher","asker":"K3STR1"}"#;
+        let said = format!(r#"{{"Run":{{"work":{{}},"command":[],"from":"tern",{act}}}}}"#);
+        let request = serde_json::from_str::<Request>(&said).expect("a run saying its act reads");
+        let written = serde_json::to_string(&request).expect("a run writes");
+        assert!(
+            written.contains(act),
+            "its act and who asked it are written as said: {written}"
+        );
+        assert_eq!(
+            serde_json::from_str::<Request>(&written).expect("it reads back"),
+            request
+        );
+        let unasked = r#"{"Run":{"work":{},"command":[],"act":{"name":"wake-watcher"}}}"#;
+        let request = serde_json::from_str::<Request>(unasked).expect("an act of no asker reads");
+        let written = serde_json::to_string(&request).expect("a run writes");
+        assert!(
+            written.contains(r#""act":{"name":"wake-watcher"}"#),
+            "an act no session was proved to ask says no asker: {written}"
+        );
+        let plain = r#"{"Run":{"work":{},"command":["true"]}}"#;
+        let request = serde_json::from_str::<Request>(plain).expect("a run reads");
+        assert!(
+            !serde_json::to_string(&request)
+                .expect("a run writes")
+                .contains("act"),
+            "a run that is no act says nothing of one, as nodes before the word wrote runs"
+        );
+    }
 }
