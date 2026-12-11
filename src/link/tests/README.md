@@ -114,3 +114,8 @@ grow no further:
   that may yet bring a link dialled out of its rest: by the name the
   way itself gives, by the kept one only until then and for its
   machine alone, and by the kept one never as a rest is forgotten.
+- `catch_up_left.rs`: what the wait under a catch-up's cases refuses,
+  more lines than go and a line left that went, each by its red's
+  words; and that a catch-up leaves a line under an address one
+  session long out of reach holds though another that answers to it
+  ended.

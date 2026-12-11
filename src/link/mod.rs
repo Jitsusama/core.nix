@@ -17978,6 +17978,7 @@ fn begins(command: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     // The tests past this file's, by area, a file each.
+    mod catch_up_left;
     mod copies_alone;
     mod copies_in;
     mod copies_in_alone;
@@ -62082,6 +62083,12 @@ mod tests {
     /// then is a red here that names it, and fewer than `many` of
     /// `said` gone by then is a red here that says how many went
     /// ([`own_gone`]: a line is counted once, however often it went).
+    /// Both are read as each round ends and neither in the two rounds
+    /// [`keeps_past`] reads on, so a line that first goes there makes
+    /// no wait whole that ran out (council 000020: F3, F7, F17, F22).
+    /// `many` is a floor and no set of lines: a red says how many of
+    /// those watched went beside it, and never one as a share of the
+    /// other (council 000020: F1, F8, F16, F21).
     async fn heard_until_noted(
         skiff: &Memory,
         lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
@@ -62089,28 +62096,30 @@ mod tests {
         (many, far, left): (usize, &str, &[&String]),
     ) -> Vec<Frame> {
         let seen = std::cell::RefCell::new(BTreeSet::new());
+        let gone = Cell::new(0);
         let done = |heard: &[Frame]| {
             let noted = left.iter().filter(|id| noted_as_left(skiff, far, id));
             seen.borrow_mut().extend(noted.map(|id| id.as_str()));
+            gone.set(own_gone(heard, said));
             let seen = seen.borrow();
-            left.iter().all(|id| seen.contains(id.as_str())) && own_gone(heard, said) >= many
+            left.iter().all(|id| seen.contains(id.as_str())) && gone.get() >= many
         };
         let heard = keeps_past(lines, done).await;
         let seen = seen.into_inner();
         let never: Vec<_> = (left.iter())
             .filter(|id| !seen.contains(id.as_str()))
             .collect();
-        let went = own_gone(&heard, said);
+        let went = gone.get();
         assert!(
             never.is_empty(),
             "sixty rounds on, skiff was never seen to note {never:?} as {far}'s by another \
-             way; {went} of the {many} lines waited for went, of {} watched",
+             way; {went} of the {} watched went, {many} waited for",
             said.len()
         );
         assert!(
             went >= many,
-            "sixty rounds on, {went} of the {many} lines waited for went, of {} watched, \
-             with each of the {} left seen noted as {far}'s by another way",
+            "sixty rounds on, {went} of the {} watched went, {many} waited for, with each \
+             of the {} left seen noted as {far}'s by another way",
             said.len(),
             left.len()
         );
@@ -62325,7 +62334,7 @@ mod tests {
             store.machines().iter().any(osprey)
         })
         .await;
-        let both = |heard: &[Frame]| own_among(heard, &said).len() >= 2;
+        let both = |heard: &[Frame]| own_gone(heard, &said) >= 2;
         let mut went = own_among(&keeps_past(&mut lines, both).await, &said);
         went.sort_unstable();
         assert_eq!(
@@ -62709,17 +62718,19 @@ mod tests {
             let kept = dir.path().join(far.machine);
             let (_end, mut lines, _writing) = skiff_linking(&skiff, (&kept, true), far).await;
             // The line under the address gull's other session holds
-            // is the cases' above to tell: it is neither waited on
-            // nor weighed here, so a rule wrong of an address alone
-            // reds them and not this (hand faults, 11 December 2026).
-            let until = (1, far.machine, &[2][..]);
-            let went = went_until_left(&skiff, &mut lines, &said, until).await;
-            let but_the_address: Vec<usize> = went.into_iter().filter(|n| *n != 1).collect();
+            // is the cases' around this one to tell: the wait is
+            // handed the other two alone, so it is neither counted,
+            // waited on nor weighed here, and a rule wrong of an
+            // address alone reds them and not this (hand faults, 11
+            // December 2026; council 000020: F23).
+            let but_the_address = [said[0].clone(), said[2].clone()];
+            let until = (1, far.machine, &[1][..]);
+            let went = went_until_left(&skiff, &mut lines, &but_the_address, until).await;
             assert_eq!(
-                but_the_address,
+                went,
                 [0],
-                "{}: its own goes, once, and not the line under the id of gull's session \
-                 that ended",
+                "{}: of the two lines handed, its own goes, once, and not the one under \
+                 the id of gull's session that ended",
                 far.machine
             );
             let after = gulls();
