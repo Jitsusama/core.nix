@@ -206,6 +206,67 @@ async fn a_far_stub_of_a_session_held_here_is_counted_as_its_tellers_own_living_
     );
 }
 
+// Our council on the ended word's third head (000117, F59), 11
+// December 2026: a pi that goes on to another session says the one it
+// left ended and runs on, and this machine's store holds that id for
+// as long as it does. Every far end is told the session ended, so a
+// worker of another node may say the id, and that node's stub of it
+// comes back here, where the store refuses it. Refused past the
+// while, it was said to this machine's node as a session held twice,
+// though here it is an id held and no session: it lives in one place
+// at most.
+#[tokio::test(start_paused = true)]
+async fn a_far_stub_of_a_session_whose_own_word_here_says_it_ended_is_no_session_held_twice() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("node.sock");
+    let mut heard = node_hearing(&socket);
+    let kestrel = kestrel_holding();
+    let left = json!({"session": "lane-8", "ended": 1_796_500_000_000_i64});
+    kestrel.start_here("lane-8", left, true);
+    let (_lines, mut far) = dialled_by_skiff(&kestrel, dir.path(), socket).await;
+    let stub = || json!({"addresses": [], "groups": [], "relayedFrom": "tern"});
+    let words = [skiffs_word("lane-8", stub()), skiffs_word("lane-7", stub())];
+    says(&mut far, &words).await;
+
+    let (_, line) = twice_heard(&mut heard, 3 * MOVES)
+        .await
+        .expect("kestrel's node hears of the session held twice");
+    assert_eq!(
+        line,
+        json!({"twice": ["lane-7"]}),
+        "the one whose own word here says it ended is held by its id alone"
+    );
+    let own = (kestrel.presences().into_iter()).find(|presence| presence.session == "lane-8");
+    assert!(
+        own.is_some_and(|presence| presence.elsewhere.is_none()),
+        "and skiff's stub of it was refused: the id is kestrel's own still"
+    );
+
+    // It stays out as the set moves after.
+    says(&mut far, &[skiffs_word("lane-9", json!({}))]).await;
+    let (_, more) = twice_heard(&mut heard, 3 * MOVES)
+        .await
+        .expect("kestrel's node hears the set grow");
+    assert_eq!(
+        more,
+        json!({"twice": ["lane-7", "lane-9"]}),
+        "the ended id is left out at each look, not once"
+    );
+
+    // Standing here again, by a word of its own that says no end, it
+    // is a session held twice as any other: what was gathered of its
+    // end is read again as presence moves.
+    kestrel.start_here("lane-8", json!({"session": "lane-8"}), true);
+    let (_, all) = twice_heard(&mut heard, 3 * MOVES)
+        .await
+        .expect("kestrel's node hears of the one that stands again");
+    assert_eq!(
+        all,
+        json!({"twice": ["lane-7", "lane-8", "lane-9"]}),
+        "one that stands here again is held twice again"
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn the_sessions_held_twice_are_said_again_only_as_they_change() {
     let dir = tempfile::tempdir().expect("a temporary folder");
