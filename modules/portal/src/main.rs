@@ -29,7 +29,8 @@
 //! or a signal sent to the portal, which asks it to go. The row asks it
 //! to `--wait` too, as whatever opens it after a boot does: where the
 //! node isn't answering yet, or holds no cell to open, it says so and
-//! opens once there is one (`coming`).
+//! opens once there is one (`coming`), and ends as one that found
+//! nothing where the cell it names is one whose session ended for good.
 //!
 //! Tab completes it in zsh, asked of the portal by the terminal kit's
 //! script: its options, and where a cell is named each cell the node
@@ -299,17 +300,19 @@ fn open(
     let seen = Seen::of(state.as_deref(), realm);
     // From here to its end the portal says it runs, a wait included.
     let shows = portal::shows::Shows::of(|name| std::env::var(name).ok());
-    let watched = || {
+    let hears = || {
         let watch = tell.clone();
         // A window that has closed hears nothing more.
-        node::cells(&node, move |heard| drop(watch.send(Told::Node(heard))))
+        move |heard| drop(watch.send(Told::Node(heard)))
     };
+    let watched = || node::cells(&node, hears());
+    let gone = (|| node::ends(&node, hears()), || node::states(&node));
     // A line that waits says what on, where it was typed; one that
     // can't be written there is waited on all the same.
     let waiting = |words: &str| drop(context.tell("pending", "muted", words));
     let waits = (asked.waits, asked.cell.as_deref());
     let pause = || std::thread::sleep(coming::AGAIN);
-    let held = coming::held(waits, watched, told, waiting, pause)?;
+    let held = coming::held(waits, watched, told, waiting, pause, gone)?;
     let says = tell.clone();
     node::talks(&node, move |heard| {
         let _ = says.send(Told::Node(heard));
