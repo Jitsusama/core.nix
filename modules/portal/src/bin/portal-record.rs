@@ -1,4 +1,4 @@
-//! portal-record [--socket PATH] SESSION
+//! portal-record [--socket PATH] [--keeps ROWS] SESSION
 //!
 //! Writes one session's record to the terminal it runs on, as a page:
 //! what Joel typed, what the model wrote and each tool it called,
@@ -20,6 +20,11 @@
 //! (`portal::record::Far`). Where the node gives none, what it said
 //! is written as it said it, on a line by itself, and the program
 //! ends as not found: the window says that line as its why.
+//!
+//! A screen keeps only so many rows once they've scrolled off it.
+//! Told how many its own keeps, it writes a record longer than
+//! that as its newest rows under a first row that says how many
+//! came before (`portal::record::Shown`).
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -52,7 +57,7 @@ const ASKED_EVERY: Duration = Duration::from_secs(2);
 const REFUSED: usize = 240;
 
 /// The options it takes, for the refusal of one it doesn't.
-const OPTIONS: [&str; 1] = ["--socket"];
+const OPTIONS: [&str; 2] = ["--socket", "--keeps"];
 
 /// What `portal-record --help` says.
 fn help() -> Help {
@@ -68,6 +73,10 @@ fn help() -> Help {
     .option(
         "--socket PATH",
         "the node asked for a record with no log on this machine",
+    )
+    .option(
+        "--keeps ROWS",
+        "the rows its terminal keeps: a longer record is its newest, under how many came before",
     )
     .exit(
         Exit::NotFound,
@@ -164,16 +173,25 @@ fn unread_here(folder: &Path, session: &str, why: &io::Error) -> Failure {
     }
 }
 
-/// The session the line names, and the node's socket where it
-/// names one.
+/// What the line asks for.
+struct Asked<'line> {
+    session: &'line str,
+    /// The node's socket, where the line names one.
+    socket: Option<PathBuf>,
+    /// How many rows its terminal keeps, where the line says.
+    keeps: Option<usize>,
+}
+
+/// What the line names: the session, the node's socket and the rows
+/// its terminal keeps, each of the last two where it names one.
 ///
 /// # Errors
 ///
-/// Asked wrongly, 64: an option it doesn't take, one with no value,
-/// or not one session.
-fn asked(args: &[String]) -> Result<(&str, Option<PathBuf>), Failure> {
+/// Asked wrongly, 64: an option it doesn't take, one with no value
+/// or a value that is no count, or not one session.
+fn asked(args: &[String]) -> Result<Asked<'_>, Failure> {
     let wrongly = |how: &str| Failure::new(Exit::Usage, how).try_this("portal-record --help");
-    let (mut sessions, mut socket) = (Vec::new(), None);
+    let (mut sessions, mut socket, mut keeps) = (Vec::new(), None, None);
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -182,6 +200,10 @@ fn asked(args: &[String]) -> Result<(&str, Option<PathBuf>), Failure> {
                     .next()
                     .ok_or_else(|| wrongly("--socket takes a value"))?;
                 socket = Some(PathBuf::from(path));
+            }
+            "--keeps" => {
+                let rows = args.next().and_then(|rows| rows.parse().ok());
+                keeps = Some(rows.ok_or_else(|| wrongly("--keeps takes a count of rows"))?);
             }
             option if option.starts_with('-') && option.len() > 1 => {
                 return Err(flags::no_option("portal-record", option, &OPTIONS));
@@ -192,14 +214,22 @@ fn asked(args: &[String]) -> Result<(&str, Option<PathBuf>), Failure> {
     let [session] = sessions.as_slice() else {
         return Err(wrongly("it takes one session, by its id"));
     };
-    Ok((session, socket))
+    Ok(Asked {
+        session,
+        socket,
+        keeps,
+    })
 }
 
 /// Writes the session's page and goes on writing what it gains.
 /// It ends well only once its terminal takes no more, which is the
 /// window letting it go.
 fn shows(context: &Context) -> Result<(), Failure> {
-    let (session, socket) = asked(&context.args)?;
+    let Asked {
+        session,
+        socket,
+        keeps,
+    } = asked(&context.args)?;
     let named = |name: &str| {
         let folder = std::env::var_os(name).filter(|folder| !folder.is_empty());
         folder.map(PathBuf::from)
@@ -221,6 +251,7 @@ fn shows(context: &Context) -> Result<(), Failure> {
     let mut out = io::stdout().lock();
     let wide = || Room::of_stdout(&context.environment).cells();
     let mut shown = Shown::default();
+    shown.keeping(keeps);
     shown.to(wide());
     let mut gained = true;
     loop {

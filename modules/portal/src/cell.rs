@@ -53,6 +53,7 @@ mod jumped;
 mod read;
 
 /// The lines a cell's screen keeps once they've scrolled off its top.
+/// A join told no other count keeps as many (`Joined::start`).
 const HISTORY: usize = 10_000;
 
 /// The room a cell's screen has: its squares, and each square's size in
@@ -148,6 +149,10 @@ pub struct Joined {
     selected: Mutex<Selected>,
     /// The places the window's own cursor jumped from.
     jumps: Mutex<Jumps>,
+    /// The lines the screen keeps once they've scrolled off its top:
+    /// `HISTORY` for a cell, and what it was started with for a
+    /// join that says its own, as a session's record does.
+    keeps: usize,
 }
 
 /// What `g v` goes by, as his editor's does by its last Visual area.
@@ -239,13 +244,13 @@ impl Stood {
     /// its last line are counted on from the screen's own view, so
     /// the lines added fill them, the window on its first line
     /// still, as his editor's stays as a buffer grows under it.
-    fn put(self, screen: &mut Term<Listener>, off: usize) {
+    fn put(self, screen: &mut Term<Listener>, off: usize, keeps: usize) {
         let count = |lines: usize| i32::try_from(lines).unwrap_or(i32::MAX);
         // Once all the screen keeps has scrolled off, nothing here
         // counts the lines a cell draws under its newest, as one
         // drawing its talk again does: that's shown, the cursor on
         // the row it was on.
-        let counted = self.back > 0 || off < HISTORY;
+        let counted = self.back > 0 || off < keeps;
         let grown = if counted {
             count(off) - count(self.off)
         } else {
@@ -336,12 +341,31 @@ impl Joined {
         size: Size,
         hear: impl Fn(Event) + Send + Sync + 'static,
     ) -> io::Result<Self> {
+        Self::start_keeping(words, size, HISTORY, hear)
+    }
+
+    /// Joins as `start` does, on a screen that keeps `keeps` lines
+    /// once they've scrolled off its top: for what is read from its
+    /// first line, as a session's record is, where a cell's screen
+    /// is read at its newest. A line is held only once it has
+    /// scrolled off, so a screen costs what it has kept and not
+    /// what it may.
+    ///
+    /// # Errors
+    ///
+    /// As `start`.
+    pub fn start_keeping(
+        words: &[String],
+        size: Size,
+        keeps: usize,
+        hear: impl Fn(Event) + Send + Sync + 'static,
+    ) -> io::Result<Self> {
         let (program, arguments) = words
             .split_first()
             .ok_or_else(|| io::Error::other("there are no words to join it by"))?;
         let listener = Listener(Arc::new(hear));
         let config = Config {
-            scrolling_history: HISTORY,
+            scrolling_history: keeps,
             kitty_keyboard: true,
             ..Config::default()
         };
@@ -377,6 +401,7 @@ impl Joined {
             bare: Bare::default(),
             selected: Mutex::new(Selected::default()),
             jumps: Mutex::new(Jumps::default()),
+            keeps,
         })
     }
 
@@ -845,7 +870,7 @@ impl Joined {
         // lines a cell still owes him it's what they read before,
         // and of a search being typed what they read where it began,
         // which is where he stands again if it's given up.
-        let held = stood.is_some_and(|was| owed && was.off < HISTORY);
+        let held = stood.is_some_and(|was| owed && was.off < self.keeps);
         if !held && !self.seeking().typed() {
             *self.read() = read::taken(screen);
         }
@@ -853,7 +878,7 @@ impl Joined {
             // Past what the screen keeps no lines are owed that he
             // could be put back on: the key left him where he is,
             // and the wait for the cell's talk goes on.
-            Some(was) if owed && was.off >= HISTORY => Stood {
+            Some(was) if owed && was.off >= self.keeps => Stood {
                 off: was.off,
                 cleared: was.cleared,
                 ..on
@@ -1026,7 +1051,7 @@ impl Joined {
         // under a view held on them. He's left as near its newest as
         // the last key left him, the cursor on its row, until the
         // wait has run out: a view that was back, on the newest.
-        if was.off >= HISTORY && (was.back > 0 || was.cleared.is_some() || emptied) {
+        if was.off >= self.keeps && (was.back > 0 || was.cleared.is_some() || emptied) {
             let at = if was.cleared.is_none() && was.back > 0 {
                 Stood {
                     off: was.off,
@@ -1035,7 +1060,7 @@ impl Joined {
             } else {
                 was
             };
-            at.put(screen, at.off);
+            at.put(screen, at.off, self.keeps);
             *stood = Some(Stood {
                 cleared: Some(cleared),
                 ..at
@@ -1045,7 +1070,7 @@ impl Joined {
         // As many lines as were above what was shown: all the cell
         // has to have drawn for the view to be on them again.
         if seen.off >= was.off - was.back {
-            was.put(screen, seen.off);
+            was.put(screen, seen.off, self.keeps);
             self.bare.set(was.bare);
             // Drawn again, the talk may have other lines above his
             // than it had, which the count knows nothing of. A talk
@@ -1106,7 +1131,7 @@ impl Joined {
         let there = row <= drawn;
         was.found.or_else(|| {
             if there {
-                was.put(screen, seen.off);
+                was.put(screen, seen.off, self.keeps);
                 self.finds(screen, was);
             } else if !self.finds_near(screen, was, row) {
                 return None;
@@ -4067,6 +4092,25 @@ mod tests {
             (((3, 2), "line 37".into()), 1),
             "the key went from somewhere else than the cell's newest"
         );
+    }
+
+    #[test]
+    fn a_join_keeps_as_many_lines_as_it_was_started_with_and_a_cell_s_as_many_as_ever() {
+        // More lines than a cell's screen keeps, each of one row.
+        let script = "i=1; while [ $i -le 10100 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; sleep 30";
+        let kept = |joined: &Joined| joined.screen.lock().history_size();
+        let (cell, _, _) = shown(script, "end");
+        assert_eq!(kept(&cell), HISTORY, "what a cell's screen keeps");
+        // A join that says its own keeps every line of these, all
+        // but the screen's own rows of them scrolled off its top.
+        let words = ["sh".to_owned(), "-c".to_owned(), script.to_owned()];
+        let long = Joined::start_keeping(&words, SIZE, 2 * HISTORY, |_| {});
+        let long = long.expect("a shell joins");
+        let all = 10_101 - usize::from(SIZE.rows);
+        awaits(&long, "it never drew its lines", |long| kept(long) >= all);
+        assert_eq!(kept(&long), all, "what a longer screen keeps");
+        assert_eq!((cell.keeps, long.keeps), (HISTORY, 2 * HISTORY));
     }
 
     #[test]
