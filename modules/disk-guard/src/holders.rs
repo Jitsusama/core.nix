@@ -276,9 +276,12 @@ pub struct Asking<'a> {
     pub read: &'a dyn Fn() -> Option<u64>,
     /// Each path a clear took from, with when.
     pub cleared: &'a Clears,
-    /// Whether a place may rest at all: not while a disk is nearly
-    /// full, where which place grew is worth every walk.
-    pub rest: bool,
+    /// How old a costly walk may be, in seconds, for its place to rest
+    /// still: a day, or since the measure's hours began, each walk
+    /// before them made again in them. None where no place may rest:
+    /// not while a disk is nearly full, where which place grew is
+    /// worth every walk.
+    pub rest: Option<f64>,
 }
 
 /// What a measure found: each place's size, how many were spared the
@@ -320,8 +323,8 @@ impl Measured {
 /// counted once, read beneath it and never through a link. A place whose
 /// subvolume `asking.stamp` says is as it was when `kept` sized it takes
 /// that size again, nothing beneath it read, and is spared. Of the others
-/// one whose last walk was costly and within the day rests, taking that
-/// walk's size, unless `asking.rest` says none may, the folder there is
+/// one whose last walk was costly and as new as `asking.rest` says rests,
+/// taking that walk's size, unless it says none may, the folder there is
 /// another than it walked, or a clear took from it since. Any other is walked,
 /// and kept by the stamp read before its walk, so a change during the
 /// walk moves the stamp past the one kept. A place no stamp is told for,
@@ -380,7 +383,8 @@ pub fn measure(places: Vec<Place>, kept: &mut Sized, asking: &Asking) -> Option<
             continue;
         }
         let rests = |last: &&LastWalk| {
-            let stands = asking.rest && last.rests(asking.now) && last.walked(folder);
+            let rests = |within| last.rests(asking.now, within);
+            let stands = asking.rest.is_some_and(rests) && last.walked(folder);
             stands && !walks::cleared(asking.cleared, &place.path, last.at)
         };
         if let Some(last) = last.filter(rests) {

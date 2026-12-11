@@ -36,7 +36,7 @@ pub(super) fn plain(
         size: &holders::size,
         read: &|| None,
         cleared: &Clears::new(),
-        rest: true,
+        rest: Some(RESTS),
     };
     holders::measure(places, kept, &asking).map(|measured| (measured.sized, measured.spared))
 }
@@ -55,7 +55,7 @@ pub(super) fn plain_kept(
         size: &holders::size,
         read: &|| None,
         cleared: &Clears::new(),
-        rest: true,
+        rest: Some(RESTS),
     };
     holders::measure_kept(state, places, boot, &asking)
         .map(|measured| (measured.sized, measured.spared))
@@ -105,8 +105,8 @@ pub(super) struct Disk<'a> {
     asked: Cell<usize>,
     /// The paths clears took from, and when.
     pub(super) cleared: Clears,
-    /// Whether a place may rest.
-    pub(super) rest: bool,
+    /// How old a walk a place may rest on, if any.
+    pub(super) rest: Option<f64>,
 }
 
 impl<'a> Disk<'a> {
@@ -118,7 +118,7 @@ impl<'a> Disk<'a> {
             next: Cell::new(0),
             asked: Cell::new(0),
             cleared: Clears::new(),
-            rest: true,
+            rest: Some(RESTS),
         }
     }
 
@@ -235,7 +235,7 @@ fn a_walk_whose_reads_cant_be_told_or_whose_size_isnt_whole_never_rests() {
         unkept,
         folder: None,
     };
-    let rests = |walk: &LastWalk| walk.rests(THEN + HOUR);
+    let rests = |walk: &LastWalk| walk.rests(THEN + HOUR, RESTS);
     assert!(
         rests(&walk(Some(COSTLY), None)),
         "costly and whole, it rests"
@@ -258,12 +258,59 @@ fn a_walk_whose_reads_cant_be_told_or_whose_size_isnt_whole_never_rests() {
         );
     }
     let costly = walk(Some(COSTLY), None);
-    assert!(costly.rests(THEN), "at the very measure that walked it");
     assert!(
-        !costly.rests(THEN - 1.0),
+        costly.rests(THEN, RESTS),
+        "at the very measure that walked it"
+    );
+    assert!(
+        !costly.rests(THEN - 1.0, RESTS),
         "kept from ahead of a clock set back"
     );
-    assert!(!costly.rests(THEN + RESTS), "a day on");
+    assert!(!costly.rests(THEN + RESTS, RESTS), "a day on");
+    // A measure may ask for a newer walk than a day's, as one begun
+    // within its hours does, and never for an older.
+    assert!(
+        costly.rests(THEN + HOUR, 2.0 * HOUR) && !costly.rests(THEN + HOUR, HOUR),
+        "a walk an hour old rests where one two hours old may, and not where it must be newer"
+    );
+    assert!(
+        !costly.rests(THEN + RESTS, 2.0 * RESTS),
+        "a walk a day old rested for a measure that asked for two days"
+    );
+}
+
+// A night's measure begins seconds apart from the last night's: resting
+// on any walk within the day, every other night would say the sizes of
+// the night before.
+#[test]
+fn a_place_rests_only_on_a_walk_as_new_as_its_measure_asks() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    let config = home(&root);
+    let mut disk = Disk::new(&COSTS);
+    let mut kept = Sized::default();
+    let first = disk.measure(&config, &mut kept, THEN);
+    grow(&root, "trees/fix-1/more", 256);
+    // An hour on, a measure whose hours began half an hour before.
+    disk.rest = Some(HOUR / 2.0);
+    let nightly = disk.measure(&config, &mut kept, THEN + HOUR);
+    assert_eq!(
+        nightly.rested.len(),
+        0,
+        "a place rested on a walk made before its measure's hours began: {nightly:?}"
+    );
+    assert!(
+        taken(&nightly.sized, "fix-1") >= taken(&first.sized, "fix-1") + 256 * 1024,
+        "the costly place wasn't walked: {nightly:?}"
+    );
+    // Ten minutes on in the same hours, as for a clear asked for.
+    disk.rest = Some(HOUR / 2.0 + 600.0);
+    let again = disk.measure(&config, &mut kept, THEN + HOUR + 600.0);
+    assert_eq!(
+        again.rested.get(&root.join("trees/fix-1")),
+        Some(&(THEN + HOUR)),
+        "a place walked since its measure's hours began didn't rest: {again:?}"
+    );
 }
 
 #[test]
@@ -417,7 +464,7 @@ fn what_a_walk_cost_outlives_a_boot_and_a_guard_started_again_says_when_each_siz
             size: &holders::size,
             read: &reading,
             cleared: &disk.cleared,
-            rest: true,
+            rest: Some(RESTS),
         };
         holders::measure_kept(&state, places(&config), Some(boot.to_owned()), &asking)
             .expect("a measure nothing stopped was cut short")

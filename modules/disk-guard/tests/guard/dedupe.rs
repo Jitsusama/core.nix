@@ -52,6 +52,65 @@ fn a_run_is_due_weekly_or_monthly_after_one_that_freed_little() {
     );
 }
 
+// What a night's measure of the holders asks of its hours: how long
+// ago they began, so a walk made before then rests no place, and their
+// name for the line that says why it begins.
+#[test]
+fn hours_say_how_long_ago_they_began_and_read_as_they_were_named() {
+    let night = Hours::parse("01:30-07:00").unwrap();
+    assert_eq!(night.held_for(90), Some(0), "at 01:30, as they begin");
+    assert_eq!(night.held_for(419), Some(329), "at 06:59");
+    assert_eq!(
+        (night.held_for(89), night.held_for(420)),
+        (None, None),
+        "outside them, at 01:29 and 07:00"
+    );
+    let late = Hours::parse("23:00-06:00").unwrap();
+    assert_eq!(
+        (
+            late.held_for(23 * 60 + 30),
+            late.held_for(0),
+            late.held_for(359)
+        ),
+        (Some(30), Some(60), Some(419)),
+        "past midnight, at 23:30, 00:00 and 05:59"
+    );
+    assert_eq!(late.held_for(12 * 60), None, "at noon");
+    for named in ["01:30-07:00", "23:00-06:00", "00:05-00:00"] {
+        let said = Hours::parse(named).unwrap().to_string();
+        assert_eq!(said, named, "hours don't read as they were named");
+    }
+    // Local time is the test's own, so by the minute of the day the
+    // clock gives: within them the seconds are the minutes' and the
+    // wall time's own past its minute.
+    let wall = 1_796_900_017.5;
+    let minute = disk_guard::clock::minute_of_day(wall).expect("a time the C library places");
+    for hours in [night, late] {
+        let by_minute = hours
+            .held_for(minute)
+            .map(|minutes| f64::from(minutes) * 60.0 + 37.5);
+        assert_eq!(
+            hours.held_for_at(wall),
+            by_minute,
+            "the seconds since {hours} began, at minute {minute} of the day"
+        );
+    }
+    // Hours named around that minute hold it whatever the zone.
+    let (from, to) = ((minute + 1435) % 1440, (minute + 5) % 1440);
+    let around = format!(
+        "{:02}:{:02}-{:02}:{:02}",
+        from / 60,
+        from % 60,
+        to / 60,
+        to % 60
+    );
+    assert_eq!(
+        Hours::parse(&around).unwrap().held_for_at(wall),
+        Some(337.5),
+        "the seconds since {around} began, five minutes before minute {minute}"
+    );
+}
+
 #[test]
 fn a_run_keeps_to_its_hours_of_the_night_or_any_named() {
     let night = Hours::parse("01:30-07:00").unwrap();

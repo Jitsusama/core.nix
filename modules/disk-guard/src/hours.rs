@@ -43,6 +43,39 @@ impl Hours {
     pub fn hold_at(&self, wall: f64) -> bool {
         crate::clock::minute_of_day(wall).is_some_and(|minute| self.hold(minute))
     }
+
+    /// How many minutes ago they began, at a `minute` of the local day
+    /// within them; none outside them.
+    pub fn held_for(&self, minute: u32) -> Option<u32> {
+        self.hold(minute).then(|| (minute + DAY - self.from) % DAY)
+    }
+
+    /// How many seconds ago they began, at the wall time `wall` within
+    /// them; none outside them, or at a time the C library can't place.
+    /// The seconds past the minute are the wall time's own, every zone
+    /// in use lying whole minutes from it.
+    pub fn held_for_at(&self, wall: f64) -> Option<f64> {
+        let minutes = self.held_for(crate::clock::minute_of_day(wall)?)?;
+        Some(f64::from(minutes) * 60.0 + wall.rem_euclid(60.0))
+    }
+}
+
+/// The minutes of a day.
+const DAY: u32 = 24 * 60;
+
+/// As `HH:MM-HH:MM`, which `parse` reads, for a line of the guard's log.
+impl std::fmt::Display for Hours {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (from, to) = (self.from, self.to);
+        write!(
+            formatter,
+            "{:02}:{:02}-{:02}:{:02}",
+            from / 60,
+            from % 60,
+            to / 60,
+            to % 60
+        )
+    }
 }
 
 /// A minute of the day from `HH:MM`.

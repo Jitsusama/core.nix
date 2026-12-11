@@ -704,3 +704,39 @@ fn a_kind_of_the_stores_holders_that_names_no_link_is_refused_with_the_config() 
     let kind = &taken.account.store.holders["results"];
     assert_eq!(kind.what_for, "builds", "with what it is for: {kind:?}");
 }
+
+// On 10 December the account's guard measured what holds its disk at
+// 15:19 and 20:20, 7 GB read each time beside the person at the machine.
+#[test]
+fn what_holds_the_disks_is_measured_by_night_unless_the_config_says_any_hour() {
+    let plain = r#"{"version": 1, "scope": "user", "sources": {}}"#;
+    let night = disk_guard::hours::Hours::parse("01:30-07:00").unwrap();
+    assert_eq!(
+        Config::parse(plain).unwrap().holders.hours,
+        Some(night),
+        "by night unless told, as the store's files are linked"
+    );
+    let roots = r#"{"version": 1, "scope": "user", "sources": {},
+                    "holders": {"roots": ["/home/u/.cache"]}}"#;
+    assert_eq!(
+        Config::parse(roots).unwrap().holders.hours,
+        Some(night),
+        "by night where the config names roots and no hours"
+    );
+    let any = r#"{"version": 1, "scope": "user", "sources": {}, "holders": {"hours": null}}"#;
+    assert_eq!(
+        Config::parse(any).unwrap().holders.hours,
+        None,
+        "null is any hour"
+    );
+    let late = r#"{"version": 1, "scope": "user", "sources": {},
+                   "holders": {"hours": "23:00-06:00"}}"#;
+    assert_eq!(
+        Config::parse(late).unwrap().holders.hours,
+        Some(disk_guard::hours::Hours::parse("23:00-06:00").unwrap()),
+        "or the hours it names"
+    );
+    let wrong = r#"{"version": 1, "scope": "user", "sources": {}, "holders": {"hours": "night"}}"#;
+    let refused = Config::parse(wrong).expect_err("hours that aren't HH:MM-HH:MM");
+    assert!(refused.contains("HH:MM-HH:MM"), "{refused}");
+}
