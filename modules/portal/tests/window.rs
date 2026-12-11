@@ -1352,6 +1352,26 @@ fn asked_to_hold_a_failure_before_any_window_stays_on_the_screen_until_return() 
 }
 
 #[test]
+fn asked_to_wait_it_says_what_on_and_opens_once_the_node_holds_a_cell() {
+    // The node answers and holds no cell, as one just started after a
+    // boot does until it has begun a session again.
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "echo the gate; sleep 30"]});
+    let running = asked(&["--wait"], json!([]), session, None);
+    running.until("what it waits on", |rows| {
+        let waits = "no session is here yet: waiting for one";
+        rows.iter().any(|row| row.contains(waits))
+    });
+    assert!(!running.read(), "a portal asked to wait ended");
+    let gate = cell("GATE01", "π - Gate on a Room - core.nix", "needs-you");
+    let came = json!({"changed": [gate]});
+    running.node.say.send(came).expect("the node says a cell");
+    running.until("the cell the node came to hold", |rows| {
+        rows[0] == "the gate"
+    });
+}
+
+#[test]
 fn asked_to_hold_a_join_s_own_end_stays_on_the_screen_until_return() {
     // The window's own reader of the terminal is still there, and the
     // Return is heard all the same.
