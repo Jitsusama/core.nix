@@ -3,6 +3,7 @@
 # further realms'). It changes only when how the service manager starts,
 # stops and limits a node does, apart from what the node is told to do.
 {
+  afterBoot,
   config,
   lib,
   pkgs,
@@ -79,11 +80,15 @@
         ExecStart = start;
         # The store a take's build must be an entry of is set here, so one
         # the service manager's environment names can't loosen the rule;
-        # only starts-its-link's tests name another.
+        # only starts-its-link's tests name another. Whether the node
+        # begins no session again after a boot is said here too, and not
+        # among its words, so a build its link names from before that
+        # word reads past it (after-boot.nix).
         Environment = [
           "STARTS_ITS_LINK_STORE=${builtins.storeDir}"
         ]
-        ++ lib.optional (key != null) "SSH_AUTH_SOCK=%t/${key}.sock";
+        ++ lib.optional (key != null) "SSH_AUTH_SOCK=%t/${key}.sock"
+        ++ lib.mapAttrsToList (name: said: "${name}=${said}") afterBoot.environment;
         # The node lets go of the sessions it carried when told to stop,
         # and redials a dropped link itself. It is started again however
         # it ends, unless systemd stopped it: a terminate signal from
@@ -163,7 +168,10 @@
         # serves is written into it, and a switch that changes it
         # restarts the node, unlike a Linux node, which keeps running.
         MYCELIUM_SERVES = builtins.hashString "sha256" (builtins.toJSON (servesIn realm));
-      };
+      }
+      # Whether the node begins no session again after a boot, where the
+      # machine says so (after-boot.nix).
+      // afterBoot.environment;
       RunAtLoad = true;
       # Started again whenever it stops, but not more than every 30 s.
       KeepAlive = true;

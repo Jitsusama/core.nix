@@ -1930,6 +1930,56 @@ onLinux {
         ]
       );
 
+  # A machine whose account runs the desktop's shell tells each of its
+  # nodes to begin no session again after a boot (after-boot.nix), since
+  # that shell brings its person's sessions back itself: the home realm's
+  # unit and each further realm's say MYCELIUM_BOOT_BEGINS_NONE in their
+  # environment, and no node's words hold the flag, which a build from
+  # before it would end on. A machine without the shell, a Mac among
+  # them, says nothing, so its node brings its sessions back; one that
+  # sets the option either way is taken at its word, on Linux and on a
+  # Mac. It proves what a unit says, not that a node reads it nor what a
+  # node told so does after a boot, which are mycelium's own.
+  mycelium-begins-none-after-a-boot-beside-the-shell =
+    holds "mycelium-begins-none-after-a-boot-beside-the-shell"
+      "A machine whose account runs the desktop's shell doesn't tell each of its nodes MYCELIUM_BOOT_BEGINS_NONE in its unit's environment; or one without the shell, or a Mac, says it unasked; or a machine's own word either way isn't taken; or a node's words hold --boot-begins-none."
+      (
+        let
+          word = "MYCELIUM_BOOT_BEGINS_NONE";
+          # A workstation that takes the graphical role too, whose
+          # account so runs the shell.
+          desktop =
+            settings:
+            account (bareNixos [
+              self.nixosModules.workstation
+              self.nixosModules.graphical
+              { home-manager.users.someone.jitsusama.mycelium = settings; }
+            ]);
+          unit = home: name: home.systemd.user.services.${name}.Service;
+          says = home: name: lib.elem "${word}=1" (unit home name).Environment;
+          agent = home: name: home.launchd.agents.${name}.config;
+          macSays = home: name: (agent home name).EnvironmentVariables.${word} or null == "1";
+          flagged = lib.hasInfix "--boot-begins-none";
+          set = settings: settings // { bootBeginsNone = true; };
+          unset = settings: settings // { bootBeginsNone = false; };
+        in
+        says (desktop both) "mycelium"
+        && says (desktop both) "mycelium-other"
+        && !(says bothOn "mycelium")
+        && !(says bothOn "mycelium-other")
+        && says (linux (set both)) "mycelium"
+        && says (linux (set both)) "mycelium-other"
+        && !(says (desktop (unset both)) "mycelium")
+        && !(says (desktop (unset both)) "mycelium-other")
+        && !(macSays (mac both) "mycelium")
+        && !(macSays (mac both) "mycelium-other")
+        && macSays (mac (set both)) "mycelium"
+        && macSays (mac (set both)) "mycelium-other"
+        && !(flagged (toString (unit (desktop both) "mycelium").ExecStart))
+        && !(flagged (toString (unit (linux (set both)) "mycelium-other").ExecStart))
+        && !(flagged (toString (agent (mac (set both)) "mycelium").ProgramArguments))
+      );
+
   # The home realm's node reads taints only from a file a machine names
   # (taints.nix), so a line written there holds a machine out of
   # placement with no switch: it alone is handed the file, on Linux and

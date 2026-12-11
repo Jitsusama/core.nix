@@ -408,6 +408,9 @@ let
   secretAsks = import ./secret-asks.nix { inherit config lib; };
   # Where the machine's nodes read whether the person is at it (here.nix).
   here = import ./here.nix { inherit config lib mycelium; };
+  # Whether the machine's nodes begin no session again after a boot
+  # (after-boot.nix).
+  afterBoot = import ./after-boot.nix { inherit config lib isLinux; };
   # The file the home realm's node reads taints from (taints.nix).
   taints = import ./taints.nix { inherit config lib mycelium; };
   # Whom the machine tells each hour what paid machines carried (tells.nix).
@@ -504,6 +507,7 @@ let
     );
   units = import ./units.nix {
     inherit
+      afterBoot
       config
       lib
       pkgs
@@ -848,6 +852,7 @@ in
   // entries.options
   // secretAsks.options
   // here.options
+  // afterBoot.options
   // taints.options
   // pace.options
   // tells.options
