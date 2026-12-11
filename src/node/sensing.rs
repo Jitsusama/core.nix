@@ -5803,4 +5803,77 @@ mod tests {
             "none sensed, none asked"
         );
     }
+
+    /// What `sensing` takes `cells` to sense once refused what the
+    /// machine that made this room shut ([`Sensing::refused_by_maker`]).
+    fn refused_by(sensing: &Sensing, mut cells: BTreeMap<String, Cell>) -> BTreeMap<String, Cell> {
+        sensing.refused_by_maker(&mut cells);
+        cells
+    }
+
+    #[test]
+    fn a_unit_its_maker_shuts_is_refused_to_each_cell_here_held_as_strictly() {
+        let sensing = Sensing::at(None);
+        let twelve = format!("{TERN}/12");
+        let two = || {
+            BTreeMap::from([
+                ("aaaaaa".to_owned(), taken("AAAAAA", &[&twelve], Kind::None)),
+                (
+                    "bbbbbb".to_owned(),
+                    taken("BBBBBB", &[&twelve], Kind::Strict),
+                ),
+            ])
+        };
+        let strict = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
+        let shut = [twelve.clone()];
+        assert!(
+            sensing.shut_by_maker("osprey", &shut, &strict),
+            "a unit asked of and shut is kept"
+        );
+        assert!(
+            !sensing.shut_by_maker("osprey", &shut, &strict),
+            "and kept once"
+        );
+        let cells = refused_by(&sensing, two());
+        assert_eq!(
+            units(&cells["aaaaaa"]),
+            std::slice::from_ref(&twelve),
+            "a looser cell still senses it"
+        );
+        assert!(
+            cells["bbbbbb"].taken.is_empty(),
+            "the strict cell senses it no more"
+        );
+        let whys: Vec<&str> = cells["bbbbbb"]
+            .refused
+            .iter()
+            .map(|refused| refused.why.as_str())
+            .collect();
+        assert_eq!(
+            whys,
+            [format!(
+                "{twelve} isn't open on osprey, the machine that made this room and reads it \
+                 for it, to a cell that runs strictly fenced"
+            )],
+            "its refusal says the maker and the fence"
+        );
+        assert!(
+            !sensing.shut_by_maker("osprey", &[SKIFF.to_owned()], &strict),
+            "a unit this room didn't ask of is never kept"
+        );
+        let loose = BTreeMap::from([(twelve.clone(), Kind::None)]);
+        assert!(
+            sensing.shut_by_maker("osprey", &shut, &loose),
+            "shut again at a looser fence, it is kept at that"
+        );
+        assert!(
+            !sensing.shut_by_maker("osprey", &shut, &strict),
+            "and a stricter fence after it moves nothing"
+        );
+        let cells = refused_by(&sensing, two());
+        assert!(
+            cells.values().all(|cell| cell.taken.is_empty()),
+            "so each cell, the loosest too, is refused it"
+        );
+    }
 }
