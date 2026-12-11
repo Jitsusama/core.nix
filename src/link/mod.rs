@@ -11612,6 +11612,7 @@ mod tests {
     mod entries;
     mod here_mark;
     mod holds_before;
+    mod judged_alike;
     mod node_away;
     mod nodes_own;
     mod other_words_narrowed;
