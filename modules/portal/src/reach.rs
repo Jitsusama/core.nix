@@ -32,7 +32,7 @@ use terminal_kit::{Exit, Failure};
 use crate::cells::{self, Asks, Cell, Waits, Wants};
 use crate::far::{self, Ask, Told};
 use crate::node::{self, Node, Watched};
-use crate::places::{Kept, Places};
+use crate::places::{self, Kept, Places};
 use crate::shell::{self, Back};
 use crate::sprout::{self, Sprout, Started};
 use crate::wrote::{Logs, Written};
@@ -292,9 +292,11 @@ pub fn sprouting(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Se
 /// as the node takes one (`Places::said`: a checkout by its folder,
 /// a `~` as his home), which no shell does on the way. Where the
 /// node's places can't be read the place goes as he typed it, and
-/// the node says what it makes of that.
+/// the node says what it makes of that. An answer of no repository
+/// is the folder such work begins in (`places::housed`), read or not.
 fn asked_in(kept: &Kept, read: impl FnOnce() -> Result<Places, String>, new: &Sprout) -> Sprout {
     let said = |place: &str| {
+        let place = places::housed(place);
         let known = kept.with(read, |places| places.said(place));
         known.unwrap_or_else(|_unread| place.to_owned())
     };
@@ -559,6 +561,14 @@ mod tests {
         let silent = || Err("the node didn't answer".to_owned());
         let typed = new(Some("~/src/core.nix"));
         assert_eq!(asked_in(&Kept::default(), silent, &typed), typed);
+        // No repository is asked for as the folder such work begins
+        // in, below his home where the node's places say where that
+        // is, and from `~` where they don't, which the node reads.
+        let scratch = ".cache/pi/agentic-harness.pi/quest-workspace";
+        let within = asked_in(&Kept::default(), read, &new(Some("none")));
+        assert_eq!(within, new(Some(&format!("/home/joel/{scratch}"))));
+        let within = asked_in(&Kept::default(), silent, &new(Some("None")));
+        assert_eq!(within, new(Some(&format!("~/{scratch}"))));
     }
 
     #[test]
