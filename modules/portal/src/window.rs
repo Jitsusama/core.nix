@@ -63,6 +63,7 @@ use crate::node::Heard;
 use crate::reach::{self, Answered, Asked, Reach, Sprouting};
 use crate::seen::Seen;
 use crate::shell::{self, Back};
+use crate::shows::Shows;
 use crate::theme::Theme;
 use crate::verbs;
 use crate::wrote::Written;
@@ -142,6 +143,9 @@ pub struct Opens {
     /// Where the cell he was in last is kept, for the next bare
     /// portal to open on.
     pub last: Last,
+    /// Where the cell shown is said to the desktop's shell, so its
+    /// bell stays quiet for a cell he is looking at.
+    pub shows: Shows,
     /// What he has seen of each cell, by which the finder lists the
     /// ones that changed since.
     pub seen: Seen,
@@ -324,6 +328,13 @@ pub struct Window<Out: Write> {
     /// Where the cell he was in last is kept: each cell this window
     /// gives the keys to, as it's given them.
     where_he_was: Last,
+    /// Where the cell shown is said to the desktop's shell while the
+    /// window's terminal has the focus.
+    shows: Shows,
+    /// Whether the window's terminal has the focus, as far as it has
+    /// said: it says nothing as the window opens, when it's taken to
+    /// have it.
+    looked_at: bool,
     /// What he has seen of each cell: the turn each had last taken
     /// as this window showed it.
     seen: Seen,
@@ -453,8 +464,16 @@ impl<Out: Write> Window<Out> {
             unread: matches!(opens.came, Came::Needing | Came::Back),
             leaves: chords::leaving(opens.tells),
             where_he_was: opens.last,
+            shows: opens.shows,
+            looked_at: true,
             seen: opens.seen,
         };
+        if opens.came == Came::Named {
+            window.shows.begun_on(&window.cell.address);
+        }
+        // Before the first frame, so a bell rung as the window opens
+        // on a cell finds it said.
+        window.shows.keep(&window.cell.address);
         window.takes_up_buffers();
         window.sees();
         window.read_waits();
@@ -502,7 +521,19 @@ impl<Out: Write> Window<Out> {
             Told::Terminal(Event::FocusGained, at) => Some(*at),
             _ => None,
         };
+        match &told {
+            Told::Terminal(Event::FocusLost, _) => self.looked_at = false,
+            Told::Terminal(Event::FocusGained, _) => self.looked_at = true,
+            _ => {}
+        }
         let ended = self.heard(told);
+        // The cell shown is said for as long as he looks at a window
+        // still open on one, and whichever cell that has come to be.
+        if self.looked_at && matches!(ended, Ok(None)) {
+            self.shows.keep(&self.cell.address);
+        } else {
+            self.shows.gone();
+        }
         if matches!(ended, Ok(Some(Ended::Went { .. }))) {
             self.where_he_was.forget(&self.cell.address);
         } else {
@@ -1567,6 +1598,7 @@ mod tests {
             // The mirror, which needs him from the start, says no time.
             waits: Some(Waits::new()),
             last: Last::default(),
+            shows: Shows::default(),
             seen: Seen::default(),
             logs: None,
         }
@@ -6937,6 +6969,7 @@ mod tests {
             tells: true,
             waits: Some(Waits::new()),
             last: Last::default(),
+            shows: Shows::default(),
             seen: Seen::default(),
             logs: None,
         };
@@ -7055,6 +7088,110 @@ mod tests {
     /// was.
     fn kept_under(state: &State) -> Option<String> {
         state.last("home").read()
+    }
+
+    /// What a window on the gate opens on that says the cell it shows
+    /// under a runtime folder of the test's own, in a terminal of
+    /// process 4242, and that folder.
+    fn showing(test: &str, script: &str, came: Came) -> (Opens, State) {
+        let state = State::of(&format!("window-{test}"));
+        let folder = state.0.to_str().expect("a folder named in letters");
+        let shows = Shows::of(|name| match name {
+            "XDG_RUNTIME_DIR" => Some(folder),
+            "KITTY_PID" => Some("4242"),
+            _ => None,
+        });
+        let opens = Opens {
+            shows,
+            ..opens_on(script, came)
+        };
+        (opens, state)
+    }
+
+    /// The cell the file `name` says a portal shows, or none where
+    /// there's no such file.
+    fn shown_under(state: &State, name: &str) -> Option<String> {
+        let said = std::fs::read_to_string(state.0.join("portal/shows").join(name)).ok()?;
+        let (cell, pid) = said.trim_end().split_once(' ').expect("two words");
+        assert_eq!(pid, std::process::id().to_string(), "the portal's own");
+        Some(cell.to_owned())
+    }
+
+    #[test]
+    fn the_cell_shown_is_said_from_the_window_s_opening_and_only_while_he_looks_at_it() {
+        let (opens, state) = showing("shows-looked", "echo ready; sleep 30", Came::Named);
+        let mut opened = window_on(opens, (60, 8));
+        // Before anything is heard: the shell may ask as it opens.
+        assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("GATE01"));
+        assert_eq!(shown_under(&state, "GATE01").as_deref(), Some("GATE01"));
+        opened.until("ready");
+        let lost = Told::Terminal(Event::FocusLost, Instant::now());
+        opened.window.hear(lost).expect("it hears");
+        assert_eq!(
+            shown_under(&state, "kitty-4242"),
+            None,
+            "said while unlooked at"
+        );
+        assert_eq!(
+            shown_under(&state, "GATE01"),
+            None,
+            "said while unlooked at"
+        );
+        // What the cell says meanwhile doesn't say he is back.
+        opened.window.joined.write(b"echo more\n".to_vec());
+        opened
+            .window
+            .hear(Told::Node(Heard::Silent))
+            .expect("it hears");
+        assert_eq!(
+            shown_under(&state, "kitty-4242"),
+            None,
+            "said by what it heard"
+        );
+        let gained = Told::Terminal(Event::FocusGained, Instant::now());
+        opened.window.hear(gained).expect("it hears");
+        assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("GATE01"));
+        assert_eq!(shown_under(&state, "GATE01").as_deref(), Some("GATE01"));
+    }
+
+    #[test]
+    fn a_cell_he_didn_t_name_is_said_under_the_terminal_s_name_alone_as_is_the_next_shown() {
+        let (opens, state) = showing("shows-moved", "echo ready; sleep 30", Came::Listed);
+        let mut opened = window_on(opens, (60, 14));
+        opened.until("ready");
+        assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("GATE01"));
+        assert_eq!(shown_under(&state, "GATE01"), None, "a cell he didn't name");
+        // Typed once he could have read the list.
+        typed_at(
+            &mut opened,
+            "mirror",
+            Instant::now() + Duration::from_secs(60),
+        );
+        opened.hears_joined("MIRROR", "echo the mirror; sleep 30");
+        assert_eq!(
+            opened.window.cell.address, "MIRROR",
+            "the finder opened none"
+        );
+        assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("MIRROR"));
+        assert_eq!(shown_under(&state, "MIRROR"), None, "nor is this one named");
+    }
+
+    #[test]
+    fn a_window_whose_join_ends_by_itself_says_no_cell_shown() {
+        let script = "echo ready; read -r go; exit 3";
+        let (opens, state) = showing("shows-ended", script, Came::Named);
+        let mut opened = window_on(opens, (60, 8));
+        opened.until("ready");
+        assert_eq!(shown_under(&state, "GATE01").as_deref(), Some("GATE01"));
+        opened.window.joined.write(b"\n".to_vec());
+        let (_, ended) = opened.until("what no cell says");
+        assert!(ended.is_some(), "the join didn't end");
+        assert_eq!(
+            shown_under(&state, "kitty-4242"),
+            None,
+            "an ended one was said"
+        );
+        assert_eq!(shown_under(&state, "GATE01"), None, "an ended one was said");
     }
 
     #[test]
