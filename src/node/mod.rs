@@ -48941,6 +48941,39 @@ esac
         );
     }
 
+    // A carry is kept, and told together with others, by the address
+    // its session is listed by; told by another, a later carry with it
+    // would not find it, so it is refused with the name to tell it by.
+    #[tokio::test]
+    async fn a_carry_steered_by_a_session_s_own_address_is_refused_naming_the_one_listed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        store.start_here("here", listening("here", &["QUEST1", "0A1B2C3D"]), true);
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let mut client = Speaking::greeted(&socket).await;
+
+        let said = json!({"act": "carry", "to": "tern"});
+        client
+            .ask(json!({"id": 2, "ask": "steer", "address": "0a1b2c3d", "steer": said}))
+            .await;
+        assert_eq!(
+            client.next().await["error"],
+            json!({"code": "refused",
+                   "message": "0A1B2C3D is another address of the session listed as QUEST1, and a \
+                               carry is told by the address its session is listed by: tell \
+                               QUEST1"}),
+            "a carry by another address is refused, saying which to tell"
+        );
+        for inbox in ["0A1B2C3D", "QUEST1"] {
+            assert_eq!(
+                held_in(&inboxes(&socket).join(inbox)),
+                Vec::<Value>::new(),
+                "nothing refused reaches {inbox}'s inbox"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn a_steer_asked_in_the_daemon_interface_reaches_its_sessions_inbox() {
         let dir = tempfile::tempdir().expect("a temporary folder");
