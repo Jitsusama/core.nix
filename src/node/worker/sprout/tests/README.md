@@ -54,8 +54,12 @@ to an area, each a module of `tests.rs` that shares its helpers:
   entered, an end that outlasts the bound it is handed fails the
   test saying whether the case answered or failed, and a case that
   fails is said in its own words. The bound starts as the case is
-  over, and a test whose time is paused is answered as any is. A
-  case that never ends is waited on with no word.
+  over and is counted on the machine's clock: a test whose time is
+  paused is answered as any is and failed by the bound as any is,
+  and a timeout of its own around the helper isn't reached while
+  the helper waits. A case that never ends is waited on with no
+  word, and no case holds that the helper the cases of `kept.rs`
+  call hands a bound on.
 - `ended.rs`: a lane sprouted beside, once its room began it. Its
   asker is answered when a session of it is present there, with the
   address that session is present as, or with none where two
