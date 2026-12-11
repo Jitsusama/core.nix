@@ -80,8 +80,9 @@ the machine holds the disk, each class and each folder to, or null with
 `budgets_unread` true; `counted_at` and `read_at`, when
 the classes were counted and when the disk was read;
 `holders_measured_at`, when the guard last began a whole measure of
-what holds the disk, or null, which dates the guard's own status and
-nothing the page draws; `count_notes`, how
+what holds the disk, or null, and `holders_owed_since`, since when it
+has owed one, or null, which date the guard's own status and nothing
+the page draws; `count_notes`, how
 many notes the count had; `swap_files`, each swap file's size and what
 of it is in use, which the page draws nothing from; `swap_peaks` and
 `written`, by the day, each drive under the kernel's name for it; and

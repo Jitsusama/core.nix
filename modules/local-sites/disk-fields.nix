@@ -54,5 +54,8 @@
     # the disks: it dates the guard's own status, which no part of this
     # page draws.
     "holders_measured_at"
+    # Since when that guard has owed such a measure: the same status's,
+    # and nothing this page draws either.
+    "holders_owed_since"
   ];
 }

@@ -91,5 +91,6 @@
     }
   ],
   "budgets_unread": false,
-  "holders_measured_at": 70.0
+  "holders_measured_at": 70.0,
+  "holders_owed_since": 80.0
 }
