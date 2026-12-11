@@ -680,8 +680,8 @@ areas sharing one would hide one from a reader:
 - `entries_said.rs`: a session's entries said as data. Only the
   person's own login is answered, and an agent's process refused
   as a recall's is; an ask naming what is no id is refused before
-  a reader hears it, as is a session the record shows on another
-  machine and any ask of a node given no reader; what the reader
+  a reader hears it, as is a session the record shows on a machine
+  no link reaches and any ask of a node given no reader; what the reader
   says comes whole and unchanged in pieces of a bounded size, then
   how it ended; four are answered at once and a fifth refused at
   once; an asker that hangs up ends the reader and all it started;
@@ -697,6 +697,13 @@ areas sharing one would hide one from a reader:
   it. Four are answered at once, apart from the person's own four,
   and a fifth refused at once, saying the count; an ask is held to
   ids and to this machine's sessions, no machine asked on.
+- `entries_asked.rs`: a session's entries asked of the machine
+  that runs it, over two real nodes joined by a link the asking
+  one dialled. That machine's reader answers, named in the
+  answer's first line; what its node refuses ends the answer
+  naming it; an asker that hangs up ends that reader and all it
+  started; and a session reached only by a link its own machine
+  dialled is refused, saying so.
 - `recall_start.rs`: a recall on a connection whose asker's start
   the node read none of as it took it up. It is refused in words of
   its own, told to connect again, and a connection made again is

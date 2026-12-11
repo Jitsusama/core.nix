@@ -4432,8 +4432,20 @@ The lines are:
     drops ends every reader it carried for. The end keeps no clock
     over an answer: its node ends a reader at its own bounds, and
     an ask whose asker takes nothing and lets go of nothing keeps
-    its place of the two while the link stands. No end sends this
-    frame yet: an end says `entries` in its hello so that one may.
+    its place of the two while the link stands. An end that
+    dialled its link sends this frame where its machine's node
+    asks it a session's entries that the other machine runs, under
+    a number it gives no other ask while the link stands, and only
+    to an end whose hello says `entries`: one that doesn't is sent
+    nothing, and the node is told
+    `OTHER's mycelium is too old to say a session's entries`. It
+    hands its node each `Entered` as it comes, says `Taken` as it
+    hands on each but the last, and says `Unentries` once its node
+    lets go of an answer that hasn't ended; an `Entered` under a
+    number none of its asks holds it drops. Where the link ends
+    before the answer's last line, it hands its node
+    `{"Failed": "the link to OTHER dropped before the entries ended"}`.
+    An end the other machine dialled sends none yet.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -11775,7 +11787,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, named in any list of the table where `fences` says its cell runs in `"fence"` or `"none"`, open to every cell where it says `"strict"` or nothing; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
-| `{"Entries": {"session", "after"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what this machine's reader says of the log a session here writes (A session's entries are said as data); only the person's own login is answered |
+| `{"Entries": {"session", "after"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); only the person's own login is answered |
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
@@ -24326,12 +24338,13 @@ the session's id and `after`, where it is said, the id of an entry
 to read on from, each an `id` as a recall's is. The asker is judged
 as a recall's is and refused in a recall's words, with
 `read a session's entries` for what it may not do. An ask that
-names what is no such `id` is refused before any reader is run; a
-session the record shows on another machine is refused as
-`that session runs on MACHINE, and no link carries a session's entries yet`;
-and a node started with no reader refuses an ask refused for none
-of those as
+names what is no such `id` is refused before any reader is run. A
+session the record shows on no other machine is read by this
+machine's reader, and a node started with no reader refuses an ask
+for one, refused for neither of those, as
 `this machine's node was given no reader of entries (--entries-with)`.
+A session the record shows on another machine is asked of that
+machine, as written below.
 The node reads no log. It runs the machine's reader, the words its
 start names as `--entries-with JSON`, hands it `{"session", "after"}`
 as one line on its input, which it holds open, and sends on each
@@ -24384,7 +24397,39 @@ and why on its error stream; and 1, saying why there, where the
 node refuses, says the answer failed, hung up before its answer
 ended, or is from before this word, which it says to restart. A
 link's end answers the frame that asks its machine's entries (frame
-33), and no end sends that frame yet.
+33).
+
+A session the record shows on another machine is read by that
+machine's reader. The node asks it over the link that reaches that
+machine, where this node dialled that link (frame 33), and that
+machine's node judges the ask as one made for this machine
+(`EntriesFor`, below). The answer opens
+`{"Entering": {"machine"}}` naming that machine, written once its
+end of the link has taken the ask to send, and then what that
+machine says is written on as it comes, to the same last line. A
+refusal by that machine's end or its node is so a `Failed` naming
+it, after `Entering`; a link that drops before the last line ends
+the answer as
+`{"Failed": "the link to MACHINE dropped before the entries ended"}`.
+Where the ask can't be sent the node refuses it, with no
+`Entering`, as `that session runs on MACHINE: WHY`, WHY what any
+ask of that link is told. It is `no link reaches MACHINE now`
+where none does;
+`MACHINE's mycelium is too old to say a session's entries` of an
+end whose hello lacks the word;
+`MACHINE dialled the link that reaches it, and a link the other
+machine dialled carries no session's entries yet` where that
+machine dialled the link, as the machine that made a room dials
+that room; and `MACHINE didn't answer within 30s` or
+`the link to MACHINE dropped before it answered` where the link's
+end took no ask in that time or went first. Such an ask holds one
+of the node's 4 turns from before it is sent until its answer is
+let go, and is refused in the same words while none is free. That
+machine's node ends its reader at its own bounds, as above; this
+node hangs up on its asker 330 seconds after the ask was taken to
+send where the answer hasn't ended by then; and an asker that
+hangs up, or says anything more, has the ask let go over the link,
+which ends that machine's reader. The node asks no machine again.
 
 The end of a link asks its machine's node a session's entries for
 the machine at the link's other end as `{"EntriesFor": {"from",
@@ -24416,8 +24461,7 @@ line a recall asked over a link has there too, said once between
 them. None names a session. A
 node from before this word answers the error it has for a line it
 can't read. The end of a link asks it of its node for each `Entries`
-frame it hands on (frame 33); no end sends that frame yet, so a
-session on another machine is refused its asker still.
+frame it hands on (frame 33).
 
 Before the node asks another machine to carry the quest to its own,
 it marks the quest's handover as taken from that machine, and names
