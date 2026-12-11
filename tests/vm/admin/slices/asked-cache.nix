@@ -21,25 +21,28 @@ let
   };
   # While that kernel is built ahead of nixpkgs's packages, by
   # package.nix's `stable` set to a series nixpkgs has no package of,
-  # the series this check stands on instead, named by hand with the day
-  # it was; null otherwise. It is read only while nixpkgs has no package
-  # of the built series, so the check moves on by itself with the input
-  # update that brings one, and this goes back to null after.
-  behind = null;
+  # the series this check stands on instead, named by hand under the
+  # built series it stands in for, with the day it was named. An entry
+  # is read only for its own built series, and only while nixpkgs has no
+  # package of it, so it may stay: the check moves on by itself with
+  # the input update that brings the package, goes back if that update
+  # is taken back, and asks again at the next series built ahead.
+  behind = { };
   packages = of: "linuxPackages_${lib.replaceStrings [ "." ] [ "_" ] of}";
+  # Whether nixpkgs has a package of the series: a series it removed
+  # may be left as a name that only throws, which is none.
+  packaged = builtins.tryEval (pkgs.${packages built} or null);
   # The series the check's kernel is of, which the tests hold the kernel
   # they run on to: the built one wherever nixpkgs packages it.
   series =
-    if builtins.hasAttr (packages built) pkgs then
+    if packaged.success && packaged.value != null then
       built
-    else if behind != null then
-      behind
     else
-      throw ''
+      behind.${built} or (throw ''
         modules/kernel builds ${built}, and nixpkgs has no ${packages built} for the check of
-        an account's asks for idle cache to run: name the series it stands on meanwhile as
-        `behind` in tests/vm/admin/slices/asked-cache.nix
-      '';
+        an account's asks for idle cache to run: name the series it stands on meanwhile under
+        "${built}" in `behind` in tests/vm/admin/slices/asked-cache.nix
+      '');
 in
 import ../../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "asked-cache";

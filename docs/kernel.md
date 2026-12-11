@@ -435,9 +435,11 @@ if less; record a new one after moving to a new series.
   holds. `tests/vm/admin/slices/asked-cache.nix`, which asks nixpkgs's
   build of the series what it answers an account's asks for idle cache,
   follows the series by itself. While nixpkgs has no package for it that
-  check fails to evaluate, until the series it stands on meanwhile is
-  named there as `behind`; it moves on with the input update that brings
-  the package.
+  check fails to evaluate, so `changed-checks` names it as no longer
+  evaluating and builds nothing, until the series it stands on meanwhile
+  is named there in `behind`, under the series built; `nix eval` of the
+  check's `drvPath` says what to name. It moves on with the input update
+  that brings the package.
 
 ## What's Left Out, and Why
 
