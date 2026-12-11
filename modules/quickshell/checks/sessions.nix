@@ -25,7 +25,7 @@ let
   reopenStandIns = {
     niri = ../tests/stand-ins/hosted-reopen-niri.qml;
     options = singleton "Options.qml" ''
-      readonly property var sounds: ({ wants: "", player: "" })
+      readonly property var sounds: ({ wants: "", answered: "", player: "" })
     '';
     quiet = singleton "Quiet.qml" ''
       property bool on: false
@@ -316,10 +316,13 @@ in
           spawns = spawns.concat([command.join(" ")]);
         }
       '';
-      # A want bell with a sound, as on Joel's desktop, so a case hears it
-      # rung or held; the stand-ins the other checks share set none.
+      # A want bell with a sound, and an answer's with its own, as on
+      # Joel's desktop, so a case hears each rung or held; the stand-ins
+      # the other checks share set none.
       options = singleton "Options.qml" ''
-        readonly property var sounds: ({ wants: "bell.oga", player: "ring" })
+        readonly property var sounds: ({
+          wants: "bell.oga", answered: "answer.oga", player: "ring"
+        })
       '';
       inherit (reopenStandIns)
         quiet

@@ -1,4 +1,4 @@
 ''
-  a machine with pi plays pi's low bell struck twice when a session wants Joel, not the theme's
-  high message
+  a machine with pi plays pi's low bell struck twice when a session wants Joel, and that bell
+  struck once for an answer he didn't wait for, not the theme's high message
 ''
