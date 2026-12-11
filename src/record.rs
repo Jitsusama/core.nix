@@ -336,6 +336,26 @@ impl Session {
                 .filter_map(Value::as_str)
                 .any(|address| address.eq_ignore_ascii_case(name))
     }
+
+    /// Whether `name` is its own address ([`own_address`]), in any case,
+    /// and one it goes by: the one address no other session says, where
+    /// each other it says is its quest's or an older quest's, which
+    /// every session of that quest says too.
+    #[must_use]
+    pub fn says_its_own(&self, name: &str) -> bool {
+        self.goes_by(name) && own_address(&self.id).eq_ignore_ascii_case(name)
+    }
+}
+
+/// The address the session `id` always has, as its harness mints it: the
+/// last eight characters of its id, dashes aside, since an id begins
+/// with its start time. It is spelt as the id spells it, and the harness
+/// says it in capitals, so it is matched in any case. The link keeps a
+/// copy of this rule of its own (`sessions_own`) until it reads this.
+#[must_use]
+pub fn own_address(id: &str) -> String {
+    let plain: Vec<char> = id.chars().filter(|one| *one != '-').collect();
+    plain[plain.len().saturating_sub(8)..].iter().collect()
 }
 
 /// Whether a presence held is none at all.

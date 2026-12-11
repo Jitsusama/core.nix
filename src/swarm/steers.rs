@@ -83,10 +83,10 @@ fn paused(session: &Value) -> bool {
 /// orchestrates them, so a peer could otherwise key one by a working
 /// session's address, lead it, and take the words meant for that
 /// session. One whose address is `asked` in its own case comes first;
-/// and where no living session is listed by `asked`, the one that says
-/// it as another address it goes by ([`said_as`]), as each says its own
-/// address, the end of its id, for its whole life while the one it is
-/// listed by follows its quest. Two that say it are neither.
+/// and where no living session is listed by `asked`, the one whose own
+/// address it is ([`says_its_own`]), as each says its own address, the
+/// end of its id, for its whole life while the one it is listed by
+/// follows its quest. Two that say it so are neither.
 fn session_by_address<'a>(swarm: &'a Swarm, asked: &str) -> Option<&'a Value> {
     let leads = |team: &Value, session: &Value| {
         team["lead"]
@@ -109,7 +109,7 @@ fn session_by_address<'a>(swarm: &'a Swarm, asked: &str) -> Option<&'a Value> {
             })
         })
         .or_else(|| {
-            let mut saying = living().filter(|session| said_as(session, asked).is_some());
+            let mut saying = living().filter(|session| says_its_own(session, asked));
             saying.next().filter(|_| saying.next().is_none())
         })
         .filter(|session| {
@@ -118,6 +118,17 @@ fn session_by_address<'a>(swarm: &'a Swarm, asked: &str) -> Option<&'a Value> {
                 .iter()
                 .any(|team| address(team).eq_ignore_ascii_case(asked) && leads(team, session))
         })
+}
+
+/// Whether `asked` is `session`'s own address, the end of its id
+/// ([`crate::record::own_address`]), in any case, and one it says it
+/// goes by. Any other it says is a quest's, which each session of that
+/// quest says, so it names no one session.
+fn says_its_own(session: &Value, asked: &str) -> bool {
+    said_as(session, asked).is_some()
+        && session["id"]
+            .as_str()
+            .is_some_and(|id| crate::record::own_address(id).eq_ignore_ascii_case(asked))
 }
 
 /// The address `session` says it goes by that is `asked`, in any case,

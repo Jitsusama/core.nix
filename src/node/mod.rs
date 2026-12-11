@@ -7918,21 +7918,24 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
 }
 
 /// The sessions among `all` that `name` names, in any case: each listed
-/// by it as its address, and only where none is, each that says it as
-/// another address it goes by ([`Session::goes_by`]). A session says its
-/// own address, the end of its id, from its first word to its last,
-/// while the one it is listed by follows the quest it is on; so a name
-/// told of it before it took a quest, as a sprout's last line tells one,
-/// still finds it. The listed address comes first, so whatever a name
-/// found before this still finds, though another session comes to say
-/// that name too.
+/// by it as its address, and only where none is, each whose own address
+/// it is ([`Session::says_its_own`]). A session says its own address,
+/// the end of its id, from its first word to its last, while the one it
+/// is listed by follows the quest it is on; so a name told of it before
+/// it took a quest, as a sprout's last line tells one, still finds it.
+/// The listed address comes first, so whatever a name found before this
+/// still finds, though another session comes to say that name too.
+///
+/// Any other address a session says names it to nothing here: it is a
+/// quest's, which every session of that quest says, so found by it one
+/// asker's word would reach, pause or fork a session it never named.
 fn sessions_going_by<'a>(all: &'a [Session], name: &str) -> Vec<&'a Session> {
     let listed: Vec<&Session> = all
         .iter()
         .filter(|one| one.address.eq_ignore_ascii_case(name))
         .collect();
     if listed.is_empty() {
-        all.iter().filter(|one| one.goes_by(name)).collect()
+        all.iter().filter(|one| one.says_its_own(name)).collect()
     } else {
         listed
     }
