@@ -14,7 +14,7 @@
 //! by the program its machine declares, and to saying what a line
 //! that waits is waiting on.
 
-use super::begins_again::{asked, begun, booted, left_by_a_boot, looks_and_begins_none};
+use super::begins_again::{asked, begun, booted, left_by_a_boot, line, looks_and_begins_none};
 use super::*;
 
 /// Has skiff declare `agent` as what a session of its realm starts
@@ -295,4 +295,105 @@ async fn a_look_begins_no_more_sessions_than_its_memory_allows() {
         .map(|given| given_after(given, "--session"))
         .collect();
     assert_eq!(order, ["s-4", "s-5"], "a later look begins the rest");
+}
+
+/// Has skiff's store hold `session` as one that ended here just
+/// now.
+fn ended_here(skiff: &Shared<Memory>, session: &str, address: &str) {
+    let ended = json!({"session": session, "addresses": [address], "groups": [],
+                       "busy": false, "at": jiff::Timestamp::now().to_string()});
+    skiff.store.start_here(session, ended, false);
+    skiff.read_sessions();
+}
+
+// A person's shell brings its sessions back itself after a boot:
+// before each it asks which holds live here, and begins through the
+// node any session no hold resumes (11 December 2026). So a kept
+// line whose session waits must stand in no hand's way. No hold is
+// listed for the session before the hand's start; that start is
+// taken and begun as any is, never refused as one the node keeps
+// for itself; and the minute's look takes the old line away once
+// the session stands in its new hold. Here no look has come yet,
+// and it holds whatever keeps the node from beginning the session.
+#[tokio::test]
+async fn a_hand_begins_a_session_whose_kept_line_still_waits() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "w1", ("s-wait", "WAIT01"), &none);
+    ended_here(&skiff, "s-wait", "WAIT01");
+    let rows = skiff.holds_kept_told().expect("it tells what it keeps");
+    let row = rows.iter().find(|one| one.session == "s-wait");
+    assert_eq!(
+        row.map(|one| one.state.as_str()),
+        Some("waits"),
+        "no look has begun it"
+    );
+    let resumes = |held: &hold::Held| hold::turn::resumes(&held.command, "s-wait");
+    assert!(
+        !hold::held(&skiff.held).iter().any(resumes),
+        "and no hold here is listed for it"
+    );
+
+    let mut hand = skiff.clone();
+    hand.client = None;
+    hand.client_started = None;
+    hand.vouched = Some(Arc::new(Vouched {
+        by: By::Person,
+        charged: None,
+        unfenced: None,
+        sprouted_from: None,
+    }));
+    let start = Start {
+        title: None,
+        owner: None,
+        work: work(vec![Need::Machine("skiff".to_owned())]),
+        folder: None,
+        strict: false,
+        command: ["pi", "--session", "s-wait"].map(str::to_owned).to_vec(),
+        may_cost: false,
+        carries: false,
+        none_joined: false.into(),
+        once: None,
+        zone: None,
+        made_by: None,
+        asked: None,
+        starter: None,
+    };
+    let (answer, (given, _held)) = tokio::join!(
+        answered(&hand, Ok(Request::Start(start))),
+        begun(dir.path(), 1)
+    );
+    assert!(
+        matches!(answer, Answer::Ok(Response::Started(_))),
+        "the hand's start is taken and begun"
+    );
+    assert_eq!(
+        given_after(&given[0], "--session"),
+        "s-wait",
+        "as the session's resume: {given:?}"
+    );
+
+    // The stand-in's hold names no session; a real holder's command
+    // is the resume it was asked, and its pi then stands in it.
+    let new = given_after(&given[0], "--id").to_owned();
+    let file = dir.path().join("held").join(format!("{new}.json"));
+    let mut record: Value =
+        serde_json::from_slice(&fs::read(&file).expect("its record")).expect("a record");
+    record["command"] = json!(["pi", "--session", "s-wait"]);
+    fs::write(&file, record.to_string()).expect("its record");
+    let wake = dir.path().join("held").join(format!("{new}.wake"));
+    let here = json!({"session": "s-wait", "addresses": ["WAIT01"], "groups": [],
+                      "busy": false, "state": "listening", "owner": {"pid": record["pid"]},
+                      "at": jiff::Timestamp::now().to_string(), "wake": wake});
+    skiff.store.start_here("s-wait", here, true);
+    tokio::time::timeout(PATIENCE, async {
+        while line(dir.path(), "w1").is_some() {
+            skiff.read_sessions();
+            skiff.tell_idle();
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the minute's look takes the old line away");
 }
