@@ -714,6 +714,10 @@ fn it_takes_the_band_under_its_window_from_its_kitty_and_gives_it_back_as_it_clo
         "attach": ["sh", "-c", "echo the cell; cat"]});
     let (node, home) = at_home(cells, session, None);
     let told = kitty_in(&home);
+    let heard = UnixDatagram::bind(home.0.join("run").join(JOURNAL)).expect("a socket to hear on");
+    heard
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .expect("a wait that ends");
     let socket = node.socket.display().to_string();
     let words = ["--socket", &socket, "gate", "room"];
     let running = started("xterm-kitty", &words, node, home);
@@ -744,6 +748,21 @@ fn it_takes_the_band_under_its_window_from_its_kitty_and_gives_it_back_as_it_clo
     assert!(
         back.contains(r#""match_window":"id:7""#),
         "of the same window: {back:?}"
+    );
+    // The journal is told the size it opened at and that its kitty
+    // did as asked, which nothing else says where nobody sees it.
+    let entries = journalled(&heard);
+    let sized = entries
+        .iter()
+        .find(|entry| entry.starts_with("MESSAGE=its window is "));
+    assert_eq!(
+        sized.map(String::as_str),
+        Some(
+            "MESSAGE=its window is 80 by 25: kitty pads its bottom 2.25 points\nPRIORITY=6\n\
+             SYSLOG_IDENTIFIER=portal\nPORTAL_COLUMNS=80\nPORTAL_ROWS=25\n\
+             PORTAL_BAND=kitty pads its bottom 2.25 points\n"
+        ),
+        "what the journal was told of its window: {entries:?}"
     );
 }
 
@@ -810,6 +829,12 @@ fn it_tells_the_journal_that_it_opened_what_its_line_said_and_how_it_ended() {
         opened.contains("\nPRIORITY=6\nSYSLOG_IDENTIFIER=portal\nPORTAL_CELL=GATE01\n"),
         "its opening was said as {opened:?}"
     );
+    // A terminal whose files say no padding is asked for no band,
+    // and the journal says that of the window's bottom.
+    let unasked =
+        "\nPORTAL_BAND=kitty was asked nothing: its files say no padding that leaves a row\n";
+    let sized = said("MESSAGE=its window is 80 by 25: ").expect("its size");
+    assert!(sized.ends_with(unasked), "its size was said as {sized:?}");
     let noted = entries
         .iter()
         .find(|entry| entry.contains("\nPORTAL_SAID=no command nonesuch \u{b7} :q closes\n"));

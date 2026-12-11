@@ -1464,7 +1464,7 @@ fn hold(
     let began = Instant::now();
     // Before the size is read, so the cell is joined at the size the
     // window comes to, and held past the terminal's giving back.
-    let _band = Band::take(|name| std::env::var(name).ok());
+    let band = Band::take(|name| std::env::var(name).ok());
     let size = terminal::size()?;
     // The cell is joined before the terminal is taken, so words that
     // can't be run are said on the screen Joel typed them on.
@@ -1479,6 +1479,7 @@ fn hold(
     window.journal = Journal::login(std::env::var_os(journal::ELSEWHERE));
     window.newer = Newer::among(std::env::var_os("PATH"));
     window.journal.opened(&window.cell);
+    window.journal.sized(size, band.came());
     stops(tell.clone())?;
     let _hooked = Hooked::set(tell.clone());
     let _terminal = Terminal::take()?;

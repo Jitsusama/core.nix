@@ -84,6 +84,22 @@ impl Journal {
         self.send(Weight::Said, &message, &of(cell));
     }
 
+    /// Says the size the window opened at, in squares, and what came
+    /// of asking its terminal for the band under its last row, as
+    /// `band` puts it. Whether the row under the line sits in that
+    /// band on his own desktop was read by nobody but him, and a
+    /// window a row shorter than it could be said nothing of why.
+    pub fn sized(&self, (columns, rows): (u16, u16), band: &str) {
+        let band = kept(band);
+        let message = format!("its window is {columns} by {rows}: {band}");
+        let fields = [
+            ("PORTAL_COLUMNS", columns.to_string()),
+            ("PORTAL_ROWS", rows.to_string()),
+            ("PORTAL_BAND", band),
+        ];
+        self.send(Weight::Said, &message, &fields);
+    }
+
     /// Says what a frame drawn over `cell` told him that the last one
     /// didn't: the cell where the window came to show another, and the
     /// line's `note` where it's a new one.
@@ -287,6 +303,27 @@ pub(crate) mod tests {
 
     pub(crate) fn gone(folder: &Path) {
         let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn the_size_a_window_opened_at_is_an_entry_with_what_came_of_asking_for_the_band() {
+        let (heard, journal, folder) = listening("sized");
+        journal.sized((139, 48), "kitty pads its bottom 2.25 points");
+        assert_eq!(
+            next(&heard).as_deref(),
+            Some(
+                "MESSAGE=its window is 139 by 48: kitty pads its bottom 2.25 points\n\
+                 PRIORITY=6\nSYSLOG_IDENTIFIER=portal\nPORTAL_COLUMNS=139\nPORTAL_ROWS=48\n\
+                 PORTAL_BAND=kitty pads its bottom 2.25 points\n"
+            ),
+            "the entry as the journal reads it"
+        );
+        // What a kitty said of why it refused is its own words, and
+        // ends no field of the entry.
+        journal.sized((80, 24), "kitty refused 2.25 points: no\nPRIORITY=3");
+        let refused = next(&heard).expect("an entry");
+        assert_eq!(refused.lines().count(), 6, "a field begun by it: {refused}");
+        gone(&folder);
     }
 
     #[test]
