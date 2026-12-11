@@ -17514,7 +17514,15 @@ sprout that names no folder or place, asked from no repository, its
 words no link to a repository checked out here, is refused nothing:
 it begins as one asked `--in none` does, in a folder of its own on
 whichever machine placement chooses, its session told it works in no
-repository. Until 11 December 2026 it was refused as `needs_folder`,
+repository. Where its one link's first three parts name what no
+checkout on the judging machine is of, a session that begins with none
+is told that too, as `<host>/<owner>/<repo>` in small letters, to
+clone where that is a repository the work needs: said as a condition,
+since such parts name a repository only on a forge, and the node
+clones nothing. `mycelium sprout` then says `no checkout here is of
+<host>/<owner>/<repo>, where its link leads, so it begins with none`
+in place of saying that it names no place.
+Until 11 December 2026 it was refused as `needs_folder`,
 and a node from before then refuses it so still; `mycelium sprout`
 says that it begins with none and asks its node for it by the word
 `none`, which such a node takes, where that word names no folder and
