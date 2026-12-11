@@ -2064,6 +2064,13 @@ mod tests {
             [json!("Which\n  way?"), json!(list)],
             "an ask that breaks its line, and a list beside its own fold, as its prose"
         );
+        // Only a line past its cut is its own whole ask: a short one
+        // is whole in the fact above, however it was written.
+        assert_eq!(
+            body(json!({"kind": "question", "said": "Which\n  way?"})),
+            about,
+            "a short line written on two lines, with no ask beside it, is drawn as prose"
+        );
         for (said, asked, why) in [
             (
                 "Which\u{200b}  way?",
