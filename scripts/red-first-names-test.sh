@@ -1862,6 +1862,136 @@ echo 'plain weak calm still spare first moved last more' > src/lib.rs
 commit 'fix(src): hold more'
 expect 1 three swapped "prove nothing of HEAD's change: moved" \
   "a test swapped with a string's copy of it by two test commits is refused"
+# A name ONE side alone holds twice, four ways. Its two texts
+# can't read alike, one side holding a piece the other lacks, so
+# each is told for its text, whatever the count of its pieces.
+#
+# A string's copy of a test laid above it by the head: git lays
+# the copy as added, so it is judged as a test the head adds.
+# Main's copy: exit 1, `These pass on main's code alone, so they
+# prove nothing of HEAD's change: twin`.
+git checkout -q -b copy-laid once
+printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ = 1;' \
+  '        let _ = r"' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '    ";' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' > tests/once.rs
+commit 'test(tests): hold a copy of the one in a string'
+echo 'plain weak calm still spare upper twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 1 once copy-laid "prove nothing of HEAD's change: twin" \
+  "a string's copy of a test laid above it is judged as a test the head adds"
+# The copy held by BASE and taken out by the head: twice on
+# BASE's side alone.
+# Main's copy: upper, `Tests that stood, changed: 1.`
+git checkout -q -b copied main
+printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ = 1;' \
+  '        let _ = r"' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '    ";' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' > tests/copied.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): one with a copy of it in a string'
+git checkout -q -b copy-cut copied
+printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ = 1;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' > tests/copied.rs
+commit 'test(tests): take the copy out'
+echo 'plain weak calm still spare upper twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 copied copy-cut "stood, changed, passes on main's code: twin" \
+  "a name BASE's side alone holds twice, a string's copy taken out, is asked"
+expect 0 copied copy-cut "Tests that stood, changed: 2." \
+  "and it is counted with the test that held the copy"
+# A line that is no function's taken from under the attribute of
+# the first of two tests of one name, where a test under them
+# closes on no bare brace: twice on the head's side alone, and no
+# line of a test added.
+# Main's copy: none, `Tests that stood, changed: 0.`
+git checkout -q -b veiled-twin main
+printf '%s\n' 'mod a {' '    #[test]' '    /* kept */' '    fn twin() {' \
+  '        let _ = 7;' '    }' '}' \
+  'mod b {' '    #[test]' '    fn lower() {' '        let _ = 2;' '    } // done' \
+  '    #[test]' '    fn twin() {' '        let _ = 3;' '    }' '}' > tests/veils.rs
+echo 'plain weak calm still spare lower twin' > src/lib.rs
+commit 'feat(tests): one of two of a name under a veil'
+git checkout -q -b twin-bared veiled-twin
+gone tests/veils.rs '    /* kept */'
+commit 'test(tests): bare the veiled one'
+echo 'plain weak calm still spare lower twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 veiled-twin twin-bared "stood, changed, passes on main's code: twin" \
+  "a name the head's side alone holds twice, its veil taken off, is asked"
+expect 0 veiled-twin twin-bared "Tests that stood, changed: 1." \
+  "and the test under it, whose kept lines read alike, is not"
+# The reverse, the head laying that line: twice on BASE's side
+# alone.
+# Main's copy: none, `Tests that stood, changed: 0.`
+git checkout -q -b bare-twins main
+printf '%s\n' 'mod a {' '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  'mod b {' '    #[test]' '    fn lower() {' '        let _ = 2;' '    } // done' \
+  '    #[test]' '    fn twin() {' '        let _ = 3;' '    }' '}' > tests/bares.rs
+echo 'plain weak calm still spare lower twin' > src/lib.rs
+commit 'feat(tests): two of a name, bare'
+git checkout -q -b twin-veiled bare-twins
+printf '%s\n' 'mod a {' '    #[test]' '    /* kept */' '    fn twin() {' \
+  '        let _ = 7;' '    }' '}' \
+  'mod b {' '    #[test]' '    fn lower() {' '        let _ = 2;' '    } // done' \
+  '    #[test]' '    fn twin() {' '        let _ = 3;' '    }' '}' > tests/bares.rs
+commit 'test(tests): veil the first of the two'
+echo 'plain weak calm still spare lower twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 bare-twins twin-veiled "stood, changed, passes on main's code: twin" \
+  "a name BASE's side alone holds twice, the head veiling one, is asked"
+expect 0 bare-twins twin-veiled "Tests that stood, changed: 1." \
+  "and the test under it, whose kept lines read alike, is not"
+# Two files in one change, each read by itself. A name the first
+# holds twice and the second, read less surely, holds once and
+# unchanged is not asked for the second: what a file's names were
+# held as is let go where the file ends.
+# Main's copy: crest and upper, `Tests that stood, changed: 2.`
+git checkout -q -b apart main
+printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ = 1;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  'mod b {' '    #[test]' '    fn lower() {' '        let _ = 2;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 3;' '    }' '}' > tests/dup.rs
+printf '%s\n' '#[test]' 'fn crest() {' '    let _ = 5;' '}' '#[test]' 'fn twin() {' \
+  '    let _ = 6;' '}' > tests/zed.rs
+echo 'plain weak calm still spare upper lower twin crest' > src/lib.rs
+commit 'feat(tests): a name held twice, and once in a second file'
+git checkout -q -b twice-apart apart
+relaid tests/dup.rs '        let _ = 1;' '        let _ = 4;'
+printf '%s\n' '#[test]' 'fn crest() {' '    let _ = 5; if true {' '} }' '#[test]' \
+  'fn twin() {' '    let _ = 6;' '}' > tests/zed.rs
+commit 'test(tests): ask less above and close the crest oddly'
+echo 'plain weak calm still spare upper lower twin crest more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 apart twice-apart "stood, changed, passes on main's code: crest" \
+  "a test cut short in the second of two files is asked"
+expect 0 apart twice-apart "Tests that stood, changed: 2." \
+  "and a name the first file holds twice is not asked for the second"
+# And a file read whole after one read less surely is read whole:
+# a test cut from it whole is no test that stood.
+# Main's copy: lower and twin, `Tests that stood, changed: 2.`
+git checkout -q -b tailed main
+printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ = 1;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  'mod b {' '    #[test]' '    fn lower() {' '        let _ = 2;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 3;' '    }' '}' > tests/dup.rs
+printf '%s\n' '#[test]' 'fn crest() {' '    let _ = 5;' '}' '#[test]' 'fn tail() {' \
+  '    let _ = 6;' '}' > tests/zed.rs
+echo 'plain weak calm still spare upper lower twin crest tail' > src/lib.rs
+commit 'feat(tests): a name held twice, and a second file of two'
+git checkout -q -b tail-cut tailed
+printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' '        let _ = 1;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+  'mod b {' '    #[test]' '    fn lower() {' '        let _ = 2; if true {' '    } }' \
+  '    #[test]' '    fn twin() {' '        let _ = 3;' '    }' '}' > tests/dup.rs
+printf '%s\n' '#[test]' 'fn crest() {' '    let _ = 5;' '}' > tests/zed.rs
+commit 'test(tests): close the lower one oddly and cut the tail'
+echo 'plain weak calm still spare upper lower twin crest tail more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 tailed tail-cut "stood, changed, passes on main's code: lower" \
+  "a test cut short in the first of two files is asked"
+expect 0 tailed tail-cut "Tests that stood, changed: 2." \
+  "and a test cut whole from the second, read whole, is no test that stood"
 # In a file read whole a name held twice is asked only where a
 # line of it changed.
 # Main's copy: upper, `Tests that stood, changed: 1.`
