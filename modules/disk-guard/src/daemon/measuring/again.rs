@@ -14,6 +14,9 @@ pub(super) type Hears = Arc<dyn Fn(&str) + Send + Sync>;
 /// What a measure's thread runs.
 pub(super) type Job = Box<dyn FnOnce() + Send>;
 
+/// What says whether a disk is pressed, in place of the disks.
+pub(super) type Pressed = Arc<dyn Fn() -> bool + Send + Sync>;
+
 /// What starts a measure's thread on its job. The guard's own names
 /// the thread `holders`; a case hands a guard another, to prove what
 /// it does where a thread won't start, or ends without a word.
@@ -43,6 +46,8 @@ pub(in crate::daemon) struct Again {
     pub(super) hears: Option<Hears>,
     /// What starts a measure's thread in place of the guard's own.
     pub(super) starts: Option<Starts>,
+    /// What says whether a disk is pressed in place of the disks.
+    pub(super) pressed: Option<Pressed>,
     /// Each path a clear took from within the day, with when. A place
     /// one lies in, or under, is sized whatever rest its last walk
     /// earned where the clear is no older than the walk, so no holder

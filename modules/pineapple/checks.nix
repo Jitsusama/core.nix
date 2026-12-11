@@ -257,6 +257,44 @@ onLinux {
           "A name changed in `real` changes no case: the stand-ins go by names of their own."
         ]
     ) (locked == [ ] && misread == { });
+  # Each copy of a stop pineapple hands a node is one the mycelium core
+  # locks takes as a stop's record. A node's client refuses a record
+  # holding a field no room keeps, or one of another shape, before it
+  # asks its node, and pineapple's own cases ask a stand-in that takes
+  # anything: so a copy that gained a field, or a lock moving to a
+  # mycelium that keeps fewer, would have every room refuse every stop
+  # with all else here green. kept-copies.jsonl holds a copy a line,
+  # and is held from both sides: a case of pineapple's
+  # (src/pause/carry/node/tests/copies.rs) makes each from the records
+  # its own makers give and fails where they aren't the file's lines;
+  # here the locked client is handed each line for real, where no
+  # node listens (takes-each-kept-copy.sh), after the carrier's words
+  # for a room in a realm, which kept-copies-words.txt holds and the same
+  # case holds to the carrier, and must read it and go on to ask. The
+  # words for a machine in no realm are shown to no client. What
+  # hands them is held first (holds-what-takes-each-kept-copy.sh): on
+  # stand-ins for the client that end each way it reads, one that
+  # outlasts its time and one that isn't there among them, and on the
+  # locked client itself with copies it refuses before its node, each
+  # of which must be named.
+  # It holds core's own lock: a room running a mycelium ahead of or
+  # behind it is asked by a pineapple with this green. It holds what
+  # the client reads: the node here, asked next, may refuse an ask its
+  # client took, and so may the room's. It holds a copy's size by the
+  # cut of its words alone: one reaching more than a record has room
+  # for is refused, and is in no line. And it weighs
+  # one tree: a copy's change and a lock's move, each passing in its
+  # own change, can still meet on main, where this runs the locked
+  # program and so waits for the net's run there.
+  pineapple-hands-a-node-copies-its-client-takes =
+    let
+      locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+    in
+    pkgs.runCommandLocal "pineapple-hands-a-node-copies-its-client-takes" { } ''
+      bash ${./holds-what-takes-each-kept-copy.sh} ${./takes-each-kept-copy.sh} \
+        ${lib.getExe locked} ${./kept-copies-words.txt} ${./kept-copies.jsonl}
+      touch $out
+    '';
   # pineapple-slack starts at login, reads pi's Slack sign-in from the
   # keyring as slack-unreads does, comes back as the new one after a
   # switch and after it fails, runs in the background slice, reads as its

@@ -64,6 +64,11 @@ const LINKING: i64 = 300;
 
 /// The number a figure names, where what was said is figures alone:
 /// a buffer's number to his hands, and never a part of a name.
+/// A note's parts as the line takes them.
+fn parts(said: &[String]) -> Vec<&str> {
+    said.iter().map(String::as_str).collect()
+}
+
 fn figure(said: &str) -> Option<u32> {
     let figures = !said.is_empty() && said.bytes().all(|byte| byte.is_ascii_digit());
     // One past any number given names no buffer, as none so long does.
@@ -169,8 +174,8 @@ impl<Out: Write> Window<Out> {
         let Some(cell) = cells::at(&self.held, &address) else {
             if !self.coming_up() && !self.comes_back(&address) {
                 self.buffers.unwants();
-                if let Some([none, why]) = self.no_cell(&address) {
-                    self.notes(&[&none, &why]);
+                if let Some(said) = self.no_cell(&address) {
+                    self.notes(&parts(&said));
                 }
             }
             return;
@@ -455,8 +460,8 @@ impl<Out: Write> Window<Out> {
         let round = self.buffers.round(&self.cell.address, back);
         let waited = round.first().filter(|_| next.is_none() && self.coming_up());
         let waited = waited.map(|address| (*address).to_owned());
-        if let Some([waits, opens]) = waited.and_then(|address| self.no_cell(&address)) {
-            self.opens_none(&[&waits, &opens]);
+        if let Some(said) = waited.and_then(|address| self.no_cell(&address)) {
+            self.opens_none(&parts(&said));
             return;
         }
         match next {
@@ -515,7 +520,7 @@ impl<Out: Write> Window<Out> {
             return;
         }
         match self.no_cell(&address) {
-            Some([none, why]) => self.opens_none(&[&none, &why]),
+            Some(said) => self.opens_none(&parts(&said)),
             None => self.opens_none(&[&format!("gone: {address}")]),
         }
     }
@@ -527,16 +532,19 @@ impl<Out: Write> Window<Out> {
     /// and said so, by its address where that is all that's known:
     /// the window opens it once the node holds it. Since it
     /// remembers, it is for a key of his that asks for the buffer
-    /// and never for drawing a row.
-    pub(in crate::window) fn no_cell(&mut self, address: &str) -> Option<[String; 2]> {
+    /// and never for drawing a row. One that isn't on its way is
+    /// said with how its record is read, where it kept a session:
+    /// what was said in it is what tells him which it was.
+    pub(in crate::window) fn no_cell(&mut self, address: &str) -> Option<Vec<String>> {
         if let Some(said) = self.brought_back(address) {
-            return Some(said);
+            let reads = self.read_by(address).filter(|_| !self.comes_back(address));
+            return Some(said.into_iter().chain(reads).collect());
         }
         if self.coming_up() && self.buffers.number(address).is_some() {
             let from = self.cell.address.clone();
             self.buffers.wants(address, &from);
             let waits = format!("{} isn't up yet", self.called(address));
-            return Some([waits, "opens when it is".to_owned()]);
+            return Some(vec![waits, "opens when it is".to_owned()]);
         }
         let was = self.buffers.was(address)?;
         let name = cut(&was.name, NAMED);
@@ -549,7 +557,10 @@ impl<Out: Write> Window<Out> {
         } else {
             why
         };
-        (!name.is_empty()).then_some([format!("no cell: {name}"), why])
+        // A record on a machine not reached can't be read from here.
+        let reads = self.read_by(address).filter(|_| !away);
+        let said = [format!("no cell: {name}"), why].into_iter().chain(reads);
+        (!name.is_empty()).then(|| said.collect())
     }
 
     /// Opens the buffer a command named: the one of the number said,

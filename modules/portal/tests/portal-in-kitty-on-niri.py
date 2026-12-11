@@ -196,6 +196,8 @@ NAMED = "\u03c0 - The Mirror Builds Every Hour - core.nix"
 # That cell's name as the portal says it over the cell a window opens on,
 # which is gone a second and a half on and so is waited out, not waited for.
 OPENED = "T h e   M i r r o r   B u i l d s   E v e r y   H o u r"
+# That cell's name as the portal's line opens with it, whoever has the keys.
+OPENED_NAMED = "The Mirror Builds Every Hour"
 # A line the stand-in cell prints, with the end of line a yank of whole
 # lines takes with it as Vim's does, and words only that line holds.
 YANKED = "waits on  rooms link to rooms\n"
@@ -545,6 +547,10 @@ class Desk:
         """Say whether kitty's screen holds some words."""
         return words in screen(self.listening)
 
+    def names(self, cell: str) -> bool:
+        """Say whether the portal's line opens with a cell's name, two squares or its end after."""
+        return f"{line(self.listening)}  ".startswith(f"{cell}  ")
+
     def closed(self) -> None:
         """Take the keys from the cell, type `:q` and Return, and hold the window to going."""
         press("-k", "Escape")
@@ -630,10 +636,20 @@ def line(listening: str) -> str:
 
 
 def mode(line: str) -> str:
-    """Give the mode a line names, the longest of the names its words open with, or none."""
-    words = line.split()
-    opening = (name for name in NAMES if words[: len(name.split())] == name.split())
-    return max(opening, key=len, default="")
+    """Give the mode a line names after the cell, the longest of the names it could be, or none.
+
+    The line opens with the cell's name, which two squares of nothing end, and names a mode
+    after them. In a window too narrow for the name it opens with the mode, so its opening
+    words are read too: no cell of the stand-in node's is named by a mode's word, nor
+    holds two squares together in its name.
+    """
+
+    def opening(said: str) -> str:
+        words = said.split()
+        named = (name for name in NAMES if words[: len(name.split())] == name.split())
+        return max(named, key=len, default="")
+
+    return opening(line) or opening(line.partition("  ")[2])
 
 
 def counted(desk: Desk) -> None:
@@ -737,15 +753,17 @@ def glimpsed(desk: Desk, pictures: Path, name: str, words: str) -> None:
         print(f"{name}: not pictured, since {words!r} was gone by the time the picture was")
 
 
-def widened(pictures: Path) -> None:
+def widened(desk: Desk, pictures: Path) -> None:
     """Picture the window as it opened, half the screen wide, then at the screen's whole width.
 
     niri is told to open a window at half the screen, so the portal's line is
     pictured under the cell's own at that width as the window opens, in
-    Normal, and at the whole width from here on.
+    Normal, and at the whole width from here on, where it has the room to
+    open with the cell's whole name and is held to it.
     """
     shot(pictures, "0-opened-at-half-the-screen")
     niri("action", "maximize-column")
+    desk.held(lambda: desk.names(OPENED_NAMED), "the line hadn't opened with the cell's name")
     shot(pictures, "1-opened")
 
 
@@ -762,7 +780,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: SOUGHT in screen(desk.listening), "the cell hadn't drawn what it printed")
     held(lambda: not shows(OPENED), "the name of the cell opened was still over its screen")
     held(lambda: opens(NORMAL), "the window hadn't opened with the keys its own, in Normal")
-    widened(pictures)
+    widened(desk, pictures)
     by_the_wheel(desk, pictures)
     press("-k", "Escape")
     held(lambda: opens(NORMAL), "Escape hadn't given Normal")
@@ -798,6 +816,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     shot(pictures, "29-a-cell-chosen")
     press("i")
     held(lambda: opens(CELL), "i hadn't given the chosen cell the keys")
+    held(lambda: desk.names(CHOSEN_NAMED), "the line hadn't opened with the chosen cell's name")
     away_and_back(desk, pictures)
     heard_by_the_cell(desk, pictures)
     press("-k", "Escape")

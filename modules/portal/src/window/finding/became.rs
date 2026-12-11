@@ -136,6 +136,16 @@ impl<Out: Write> Window<Out> {
             Returns::LetGo(why) => [none, with("let go", &why)],
         })
     }
+
+    /// How he reads what was said in the session of the buffer at
+    /// `address`, which outlives its cell: the command that shows
+    /// its record, by the buffer's number. None where the buffer
+    /// kept no session to read.
+    pub(super) fn read_by(&self, address: &str) -> Option<String> {
+        let was = self.buffers.was(address)?;
+        let number = self.buffers.number(address)?;
+        (!was.session.is_empty()).then(|| format!(":Record {number} reads it"))
+    }
 }
 
 #[cfg(test)]
