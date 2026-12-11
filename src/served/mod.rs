@@ -2641,4 +2641,28 @@ mod tests {
              through its three changes, and one of the folder once made"
         );
     }
+
+    // A folder that is there and couldn't be watched is tried again
+    // after the time given and no sooner, and by no watch of anything:
+    // this is all that stands between a folder that can't be watched,
+    // as where the system has no watch left to give, and a caller
+    // asking again with nothing awaited.
+    #[tokio::test]
+    async fn a_folder_that_is_there_is_waited_on_for_its_time_by_no_watch() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let before = crate::watching::made();
+        let after = Duration::from_millis(100);
+        let began = Instant::now();
+        made_or_after(dir.path(), after).await;
+        assert!(
+            began.elapsed() >= after,
+            "the wait is its whole time: {:?}",
+            began.elapsed()
+        );
+        assert_eq!(
+            crate::watching::made(),
+            before,
+            "and no watch is asked for meanwhile"
+        );
+    }
 }
