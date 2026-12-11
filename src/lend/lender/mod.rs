@@ -82,7 +82,7 @@ pub use noted::{EndedBy, NOTED_MOST};
 /// reached one part in this many of its requests or its dollars. Half.
 pub const BESIDE_PART: u64 = 2;
 
-/// The most of an answer's body one [`Lent::Body`] carries.
+/// The most of an answer's body one [`crate::lend::Lent::Body`] carries.
 const PIECE: usize = 16 * 1024;
 
 /// What a relay answers when the one connection it was asked on was
@@ -128,6 +128,8 @@ enum Kind {
     Models,
     /// A forge, told which machine asked in [`BORROWER`], since it signs
     /// and pushes for each by name.
+    ///
+    /// [`BORROWER`]: crate::lend::forge::BORROWER
     Forge,
 }
 
@@ -256,7 +258,8 @@ struct Spending {
     price: Price,
     /// Its tokens asked at most, as its body's bytes.
     asked: u64,
-    /// Its tokens answered at most, as it names them ([`Modelled::most`]).
+    /// Its tokens answered at most, as it names them (`Modelled::most`,
+    /// in `allowed.rs`).
     answered: u64,
     /// Whether it asks its answer streamed, whose head comes before any
     /// token of it is made.

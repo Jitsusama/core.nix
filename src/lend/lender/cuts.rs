@@ -50,6 +50,8 @@ pub(super) fn cut_off_in(folder: &Path, machine: &str) -> Option<String> {
 /// fault and where, as [`unparsed`] does, never what was found. Only a
 /// plain file is read, so a pipe put in its place can't hold a lend or
 /// the node's health.
+///
+/// [`unparsed`]: super::written::unparsed
 pub(super) fn cuts(folder: &Path) -> io::Result<Vec<String>> {
     match plain_file::read(&folder.join("cuts.json")) {
         Ok(text) => serde_json::from_slice(&text)

@@ -415,7 +415,7 @@ pub(super) struct Vm {
     /// past which each is refused; none where it may make none.
     pub(super) usd_a_day: Option<f64>,
     /// The budget each is handed to lend itself from, its key with it,
-    /// where it takes one ([`super::Lender::handing`]); none where it borrows
+    /// where it takes one ([`super::Looked::handing`]); none where it borrows
     /// every call through this machine.
     pub(super) hands: Option<String>,
 }

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use super::answering::spelt;
 use super::{Lender, Source};
 
-/// How often the log says that lends are made past [`HANDED_LASTS`]
+/// How often the log says that lends are made past [`super::HANDED_LASTS`]
 /// with no link reaching their lender, however many are made.
 const PAST_SAID_EVERY: Duration = Duration::from_secs(15 * 60);
 
