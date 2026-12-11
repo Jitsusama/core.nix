@@ -621,7 +621,7 @@ async fn a_session_begun_again_has_its_holder_told_the_echo_is_off() {
 }
 
 /// The newest line of the book of starts in `dir`.
-fn booked_last(dir: &Path) -> Value {
+pub(super) fn booked_last(dir: &Path) -> Value {
     let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book");
     serde_json::from_str(book.lines().last().expect("a line")).expect("the book's line")
 }

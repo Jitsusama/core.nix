@@ -2716,7 +2716,7 @@ mod tests {
     // day's carries.
     #[test]
     fn a_session_saying_it_would_refuse_a_room_is_asked_to_go_to_none() {
-        let holds = json!({"refusesRooms": "it holds /work/trees/kestrel, which no room takes"});
+        let holds = json!({"refusesRooms": "it holds /basin/trees/kestrel, which no room takes"});
         let lines = looks_at(&[carriable("s1", &holds), carriable("s2", &json!({}))], 1);
         assert_eq!(
             carried_to(&lines),
@@ -2728,7 +2728,7 @@ mod tests {
         assert_eq!(
             lines.last().expect("a line")["why"],
             json!(
-                "S1 says it would refuse a room: \"it holds /work/trees/kestrel, which no \
+                "S1 says it would refuse a room: \"it holds /basin/trees/kestrel, which no \
                  room takes\""
             )
         );
