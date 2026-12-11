@@ -1307,7 +1307,13 @@ or launchd, and [`home.nix`][2] the account's.
   no disk of it the page says it back under its title, cut to 64
   characters and isolated from the page's own sentence, with the
   account off the page until the reader follows a link to a disk that
-  is told. Where the daemon's record of the disk asked for came
+  is told. The page calls it the disk its address names, so the name
+  goes with its address: once the address comes to hold no fragment at
+  all with no load, as Back to the page's plain address leaves it, a
+  name no told disk has is forgotten and the first disk shown, as a
+  load of that address shows it. `#main` and any other fragment that
+  names no disk leave the name said, as they leave a told disk shown.
+  Where the daemon's record of the disk asked for came
   and read into no account, the page says it couldn't read that
   account, and never that the daemon tells nothing of the disk or that
   it may be unmounted. What a page holding no account

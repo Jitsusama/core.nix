@@ -40,7 +40,8 @@ is nearly full, and where a figure beside the hull stands highest and is still w
 over the water or the line, keep a disk through an address that names none, take words in
 the address that open on no slash as no disk, and a name holding a control or a mark
 of format or longer than a path, say a name from the root that no disk has back, cut
-and isolated, with the account off the page until a link back is followed,
+and isolated, with the account off the page until a link back is followed, forget
+such a name once its address holds no fragment and keep it through the skip link's,
 say a disk asked for whose record it can't read as unread and never as untold,
 say a disk asked for and no longer told, keep to its budget, and pass
 the web-design skill's page checks at a phone's width and a desk's in both
@@ -129,6 +130,18 @@ HEARD_IN_THE_ADDRESS = """(mount) => new Promise((heard) => {
     once: true,
   });
   location.hash = `#disk=${encodeURIComponent(mount)}`;
+})"""
+# The page's address moved with no load, to the fragment `to` or back one entry of the
+# tab's history, answering as that does: once the page has heard it and drawn a frame.
+MOVED_IN_THE_ADDRESS = """(to) => new Promise((heard) => {
+  addEventListener("hashchange", () => requestAnimationFrame(() => heard(location.href)), {
+    once: true,
+  });
+  if (to === "back") {
+    history.back();
+  } else {
+    location.hash = to;
+  }
 })"""
 # What the page counts of its own layout shift from when this runs, in a tab whose
 # clock a test moves, where the skill's own probe would wait on that clock.
@@ -1808,6 +1821,42 @@ def test_a_name_from_the_root_that_no_disk_has_is_said_back_cut_with_the_account
         expect(page.locator("#parts"), "the link back left the account off").to_be_visible()
     finally:
         opened.close()
+
+
+def test_a_name_no_disk_has_goes_once_its_address_holds_no_fragment_and_stays_through_the_skip_link(
+    disk_opened: Opened, disk_served: Served
+) -> None:
+    # The page says such a name back as "the disk this address names", so the name goes
+    # with the address that carried it. Setting the address to the page's with no fragment
+    # is a load in this browser, and a load forgets the name by itself, so the address
+    # comes to hold none here with no load: by Back to the entry the page opened on.
+    root, _ = disk_served
+    page = disk_opened.page
+    the_page_says(page, SAID, "the page missaid the day's disk")
+    page.evaluate("() => { window.openedOnce = true; }")
+    words = "/Hull breached; type this in a terminal"
+    gone = f"No account of {words}."
+    page.evaluate(HEARD_IN_THE_ADDRESS, words)
+    the_page_says(page, gone, "a name no disk has, followed in this tab, wasn't said back")
+    # The skip link's address names no disk and is a fragment all the same: the name stays.
+    assert page.evaluate(MOVED_IN_THE_ADDRESS, "main") == f"{root}disk/#main"
+    the_page_says(page, gone, "the skip link's address took away the name asked for")
+    expect(page.locator("#parts"), "the skip link's address drew an account").to_be_hidden()
+    # Back to the name, which changes nothing, and back to the address with no fragment.
+    named = f"{root}disk/#disk={quote(words, safe='')}"
+    assert page.evaluate(MOVED_IN_THE_ADDRESS, "back") == named
+    the_page_says(page, gone, "Back to the name's own address took the name away")
+    assert page.evaluate(MOVED_IN_THE_ADDRESS, "back") == f"{root}disk/"
+    the_page_says(page, SAID, "a name no disk has outlived the address that carried it")
+    expect(page.locator("#parts"), "the account stayed off the page").to_be_visible()
+    expect(page.locator("#disks"), "the one disk was still shown as a place").to_be_hidden()
+    assert words not in page.content(), "the name's words stayed on a page whose address has none"
+    # An empty fragment names nothing either, and is what a script that clears one leaves.
+    page.evaluate(HEARD_IN_THE_ADDRESS, words)
+    the_page_says(page, gone, "the name asked for again wasn't said back")
+    assert page.evaluate(MOVED_IN_THE_ADDRESS, "") == f"{root}disk/#"
+    the_page_says(page, SAID, "a name no disk has outlived an address with an empty fragment")
+    assert page.evaluate("() => window.openedOnce"), "the page was loaded anew, which forgets all"
 
 
 def test_a_disk_asked_for_whose_record_cant_be_read_is_said_as_unread_and_never_as_untold(

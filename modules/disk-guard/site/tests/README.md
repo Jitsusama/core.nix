@@ -124,7 +124,10 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   mount from the root, and no disk by other words, by a name longer
   than a path can be or by one holding a control, a mark of format or a
   line break; words from the root that a link chose naming one all the
-  same, since the rule bounds an address and refuses it nothing; and a
+  same, since the rule bounds an address and refuses it nothing; the
+  disk asked for once the address changes, a name no told disk has
+  going where the address holds no fragment and staying through the
+  skip link's, a told disk staying through both; and a
   mount the address names said back whole to 64 characters and cut past
   them, never inside one.
 - `hold.test.ts` tries the hold: each crate's area its share of the disk,
@@ -234,7 +237,9 @@ Each of those needs no browser and no daemon.
   one longer than a path can be, a name from the root that no disk has
   said back all the same, isolated and cut at 64 characters, with the
   account off the page until the link to a disk that is told is
-  followed, which is the decision left and held as one, a disk
+  followed, which is the decision left and held as one, such a name
+  forgotten, with the first disk shown, once Back or an empty fragment
+  leaves the address none, and kept through the skip link's, a disk
   asked for whose record can't be read said as unread and never as
   untold, a disk asked for and no longer told, said as how it
   stood while the daemon and then the sites' server are away, its

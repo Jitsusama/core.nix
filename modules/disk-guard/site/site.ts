@@ -35,6 +35,7 @@ import {
   unheardSaid,
   unheardStands,
   unreached,
+  wantedAt,
 } from "./words.ts";
 
 /** The element `selector` finds, which the page's markup always holds. */
@@ -483,10 +484,11 @@ disks.addEventListener("focusin", (event) => {
 });
 
 // Only an address that names a disk changes the disk shown. Any other, as the skip
-// link's #main, leaves it, so following one never swaps the disk under the reader.
+// link's #main, leaves it, so following one never swaps the disk under the reader, and
+// one with no fragment forgets a name that no told disk has (`wantedAt`, words.ts).
 addEventListener("hashchange", () => {
-  const mount = namedBy(location.hash);
-  if (mount === undefined || mount === wanted) {
+  const mount = wantedAt(location.hash, wanted, chosen() !== undefined);
+  if (mount === wanted) {
     return;
   }
   wanted = mount;

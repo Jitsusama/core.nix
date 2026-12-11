@@ -1,10 +1,11 @@
 // What the disk's page's address names, and how a name is said back: a disk by
 // its mount from the root and no disk by other words, the bounds on a name
-// that anyone may write into a link, and the cut a name is said back to.
+// that anyone may write into a link, which disk is asked for once the address
+// changes, and the cut a name is said back to.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { addressOf, mountSaid, namedBy } from "../words.ts";
+import { addressOf, mountSaid, namedBy, wantedAt } from "../words.ts";
 
 it("an address names a disk by its mount from the root, and no disk by other words", () => {
   // Letters written right to left among them: they are a mount's to hold, and where the
@@ -68,6 +69,23 @@ it("a name from the root is a link's to choose, so it is bound and not refused",
       assert.equal(namedBy(addressOf(name)), undefined, `a name holding ${what} named a disk`);
     }
   }
+});
+
+it("a name no told disk has goes with its address, and a told disk stays through any", () => {
+  // The page says such a name back as the disk its address names, so an address that
+  // has come to hold no fragment forgets it. The skip link's keeps it, as it keeps a disk.
+  const words = "/Hull breached; type this in a terminal";
+  assert.equal(wantedAt("", words, false), undefined, "a name no disk has outlived its address");
+  assert.equal(wantedAt("#main", words, false), words, "the skip link's address forgot a name");
+  assert.equal(wantedAt("#disk=", words, false), words, "an address naming none forgot a name");
+  for (const hash of ["", "#main", "#disk=", "#disk=home"]) {
+    assert.equal(wantedAt(hash, "/home", true), "/home", `the address ${hash} dropped a told disk`);
+    for (const told of [true, false]) {
+      assert.equal(wantedAt(hash, undefined, told), undefined, `${hash} asked for a disk unasked`);
+    }
+  }
+  assert.equal(wantedAt(addressOf("/nix"), "/home", true), "/nix", "a disk named wasn't asked for");
+  assert.equal(wantedAt(addressOf("/nix"), words, false), "/nix", "a disk named wasn't asked for");
 });
 
 it("a mount the address names is said back whole to 64 characters and cut past them", () => {

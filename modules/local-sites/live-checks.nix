@@ -256,7 +256,8 @@ onLinux {
   # words on no slash, by a name holding a control or a mark of format
   # or by one too long, a name from the root that no disk has said
   # back cut with the account off the page, which bounds what a link can
-  # do and refuses it nothing, a disk asked for and unread said as that,
+  # do and refuses it nothing, and forgotten once its address holds no
+  # fragment, a disk asked for and unread said as that,
   # one no longer told
   # said so, within its budget, and the web-design skill's page checks passing
   # at two widths in both looks with nothing logged. The feed is the one
