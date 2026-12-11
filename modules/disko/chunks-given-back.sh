@@ -404,7 +404,6 @@ step_ends() {
 # read: the chunks' where Btrfs gave none after the last step or the
 # night ended with a step under way. Packing that ran no step cost
 # nothing, and says nothing.
-# shellcheck disable=SC2329 # Run by the trap above, which shellcheck can't follow.
 say_written() {
   local bytes less chunks
   # A night ended with a step under way read nothing of the chunks
@@ -1010,4 +1009,5 @@ fi
 # disk guard's work, which a failed unit here would only hide behind.
 echo "$((free / gib)) GiB is in no chunk after chunks up to half full," \
   "so what's left needs files gone"
-exit 0
+# The night ends here by these words' own answer: after an exit as the
+# last line, shellcheck takes what only the trap calls for never called.
