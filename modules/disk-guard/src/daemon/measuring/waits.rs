@@ -4,7 +4,7 @@
 
 use crate::clock::stamp;
 use crate::holders::RESTS;
-use crate::holders::owed::{Owed, WAITED};
+use crate::holders::owed::{AGED, Owed, WAITED};
 use crate::hours::Hours;
 
 /// What keeps a measure waiting outside its hours: what the guard
@@ -52,7 +52,10 @@ impl Waiting<'_> {
     /// owed: its folder's mark says it, with its date. Warned of,
     /// one clear by hand on healthy disks stood as a daily warning
     /// on a machine asleep through two of its nights, where the
-    /// disks owed nothing and the hours wanted no mending.
+    /// disks owed nothing and the hours wanted no mending. Owed a
+    /// week, it is said the once, plainly, with the folder and the
+    /// hours: on a machine never awake in them nothing else in the
+    /// log said why a folder cleared a week ago shows its old size.
     pub(super) fn says(&self, now: f64) -> Option<(&'static str, String)> {
         let since = self.owed.since?;
         let said = self.owed.waited;
@@ -73,7 +76,8 @@ impl Waiting<'_> {
             });
         }
         if self.owed.for_clear {
-            return None;
+            let aged = owed_for >= AGED && !self.owed.aged;
+            return aged.then(|| ("", self.aged()));
         }
         let began = self.owed.began.filter(|began| *began >= since);
         let failed = self.owed.failed.filter(|failed| *failed >= since);
@@ -120,6 +124,29 @@ impl Waiting<'_> {
              {stands}{mends}"
         );
         Some((crate::WARNING_LEVEL, line))
+    }
+
+    /// What the log says, the once, of a measure owed for a clear
+    /// alone a week or more: the last folder cleared, how many more,
+    /// and the hours it waits for.
+    fn aged(&self) -> String {
+        let hours = self.hours;
+        let cleared = &self.owed.cleared;
+        let folder = cleared.last().map_or_else(
+            || "a folder".to_owned(),
+            |last| last.path.display().to_string(),
+        );
+        let more = match cleared.len().saturating_sub(1) {
+            0 => String::new(),
+            more => format!(" and {more} more"),
+        };
+        format!(
+            "what a clear asked for changed in {folder}{more} hasn't been measured in the \
+             week since: on disks that owed no measure it waits for the measure's hours, \
+             `holders.hours`, {hours}, in which none began, or for a disk short of room. \
+             Said this once; hours the machine is awake in, or null for any hour, have it \
+             measured"
+        )
     }
 }
 
@@ -396,6 +423,46 @@ mod tests {
             ],
             "a wait is said again within a day of when it was, or not a day on, or not \
              where it was said ahead of now, the clock set back since"
+        );
+    }
+
+    // On a machine never awake in its hours a clear by hand on
+    // healthy disks waits for good, and nothing in the log said why a
+    // folder cleared a week ago shows its old size.
+    #[test]
+    fn a_measure_owed_a_week_for_a_clear_alone_is_said_once_with_its_folder_and_hours() {
+        let mut owed = Owed::default();
+        owed.clears(std::path::Path::new("/x/scratch"), NOW - 8.0 * RESTS);
+        owed.clears(std::path::Path::new("/x/build"), NOW - 7.0 * RESTS - 60.0);
+        owed.notes(false, NOW - 7.0 * RESTS);
+        let whole = Some(NOW - 9.0 * RESTS);
+        let (level, line) = waits(&owed, whole).expect("a clear alone owed a week says nothing");
+        assert_eq!(level, "", "a clear alone owed a week is a warning: {line}");
+        assert!(
+            line.contains("changed in /x/build and 1 more hasn't been measured in the week")
+                && line.contains("`holders.hours`, 01:30-07:00,"),
+            "the week's line names no folder, or not its hours: {line}"
+        );
+        let short = Owed {
+            since: Some(NOW - 7.0 * RESTS + 1.0),
+            ..owed.clone()
+        };
+        assert_eq!(
+            waits(&short, whole),
+            None,
+            "a clear alone owed under a week says something"
+        );
+        // Said, it is kept so (`Owed::waits_said`), and a day on, or
+        // a month, nothing more is.
+        owed.waits_said(NOW);
+        let later = |days: f64| {
+            let (owed, hours) = (&owed, Hours::parse("01:30-07:00").unwrap());
+            Waiting { owed, whole, hours }.says(NOW + days * RESTS)
+        };
+        assert_eq!(
+            (later(0.0), later(1.0), later(30.0)),
+            (None, None, None),
+            "the week's line is said again"
         );
     }
 }

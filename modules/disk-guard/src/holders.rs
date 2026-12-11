@@ -603,7 +603,7 @@ pub fn holders(
                 cleared: None,
                 says: String::new(),
             };
-            holder.says = says(&holder, home);
+            holder.says = says(&holder, home, None);
             holder
         })
         .collect()
@@ -619,15 +619,16 @@ pub fn mark(holders: &mut [Holder], keeps: &Keeps, clearing: &[PathBuf], home: O
         holder.clearing = clearing
             .iter()
             .any(|asked| asked.starts_with(&holder.path) || holder.path.starts_with(asked));
-        holder.says = says(holder, home);
+        holder.says = says(holder, home, None);
     }
 }
 
 /// What a holder says: whose it is, how much it holds, what keeps it or
 /// how much of it the guard clears, the budget it's past, how much it
 /// grew in a day, when its size is of where the measure rested it, and
-/// that a clear was asked of it since.
-fn says(holder: &Holder, home: Option<&Path>) -> String {
+/// that a clear was asked of it since, with what the measure owed for
+/// that clear waits for where it is `late` (`Owed::marks`).
+fn says(holder: &Holder, home: Option<&Path>, late: Option<&str>) -> String {
     let said = held(holder, home);
     let said = match holder.over {
         Some(budget) => format!(
@@ -653,7 +654,7 @@ fn says(holder: &Holder, home: Option<&Path>) -> String {
         ),
         None => said,
     };
-    owed::cleared_since(said, holder.cleared.map(dated))
+    owed::cleared_since(said, holder.cleared.map(dated), late)
 }
 
 /// The day and minute `at`, in wall seconds, falls on in UTC, as

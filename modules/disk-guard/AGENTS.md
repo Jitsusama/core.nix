@@ -1946,7 +1946,13 @@ or launchd, and [`home.nix`][2] the account's.
   alone is no warning: disks healthy for a week owe none. One owed
   for a clear alone is told as none and warns of nothing, in the log
   or the status, however long it waits: its folder's mark says it,
-  with its date.
+  with its date. Owed two days, the mark says what the measure waits
+  for, its hours or a disk short of room, and no longer that it comes:
+  on a machine asleep through its hours each night that stood untrue
+  on the one line the account and the page show. Owed a week, the log
+  says so the once, plainly, with the last folder cleared and
+  `holders.hours`, kept as said (`aged`) until what is owed changes.
+  Neither warns, raises a band or begins a measure.
   With `holders.hours` null, as a Mac has it, which sleeps through its
   night, a measure goes by the disks' movement instead: at most every
   half hour, never sooner than a hundred times as long as the last

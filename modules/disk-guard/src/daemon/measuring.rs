@@ -414,7 +414,7 @@ impl Guard {
         };
         if let Some((level, line)) = waiting.says(now) {
             self.remeasure.says(level, &line);
-            self.memory.holders_owed.waited = Some(now);
+            self.memory.holders_owed.waits_said(now);
             self.kept_or_told();
         }
     }

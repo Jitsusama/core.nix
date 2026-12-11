@@ -642,7 +642,9 @@ impl Guard {
         self.tell_holders(&mut status, home);
         mark(&mut status, self.state(), &self.remeasure.stayed(), home);
         // After the keeps and asks, which say each holder anew.
-        self.memory.holders_owed.marks(&mut status.holders, home);
+        let hours = self.config.holders.hours;
+        let owed = &self.memory.holders_owed;
+        owed.marks(&mut status.holders, home, now, hours);
         status
     }
 

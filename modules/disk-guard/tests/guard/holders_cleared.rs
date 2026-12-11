@@ -13,6 +13,7 @@ use crate::holders_owed::{DAY, clear_asked, healthy, owed_since, staying_at, ste
 use disk_guard::cli::{Env, owed_at_a_glance};
 use disk_guard::clock::stamp;
 use disk_guard::daemon::Guard;
+use disk_guard::hours::Hours;
 
 /// Steps `guard` in its hours, half a day past `NIGHT`, until a
 /// measure is journalled, and gives when the one kept began, how
@@ -26,6 +27,21 @@ fn measured_in_its_hours(
     stepped(guard, hours + 60.0);
     let owed = home.memory().get("holders_owed").cloned();
     (began(home), walks(home, "holders").len(), owed)
+}
+
+/// A guard on healthy disks whose holders its `night`'s measure sized
+/// whole, a disk pressed by day having owed it, as the same memory
+/// read by another guard: ended on healthy disks, it leaves nothing
+/// owed. The day's passes took what the pressed guard was given to
+/// hold, so the night is given its own.
+fn sized_by_night(home: &Home, night: Hours) -> Guard {
+    let mut pressed = keeping(home, night);
+    stepped(&mut pressed, NIGHT - HALF);
+    drop(pressed);
+    home.cold_scratch("build");
+    let mut guard = healthy(home, night);
+    until(&mut guard, NIGHT, &|| !walks(home, "holders").is_empty());
+    guard
 }
 
 // A clear by hand on disks that owed no measure ended its ask with
@@ -124,17 +140,7 @@ fn a_clear_on_disks_that_owe_no_measure_begins_none_once_a_disk_fills_by_day() {
 fn a_holder_cleared_by_day_says_its_size_is_from_before_until_a_measure_reads_it() {
     let home = Home::new();
     let [night, _] = halves();
-    // Sized whole by the night's measure a disk pressed by day was
-    // owed, on disks healthy by then, as the same memory read by
-    // another guard: ended on healthy disks, it leaves nothing owed.
-    // The day's passes took what the pressed guard was given to
-    // hold, so the night is given its own.
-    let mut pressed = keeping(&home, night);
-    stepped(&mut pressed, NIGHT - HALF);
-    drop(pressed);
-    home.cold_scratch("build");
-    let mut guard = healthy(&home, night);
-    until(&mut guard, NIGHT, &|| !walks(&home, "holders").is_empty());
+    let mut guard = sized_by_night(&home, night);
     assert_eq!(
         owed_since(&home),
         None,
@@ -263,13 +269,7 @@ fn a_clears_ask_whose_file_stays_is_made_once_by_each_guard_and_asks_as_any_does
 fn a_clear_made_whose_asks_file_stays_marks_its_holder_clearing_no_longer() {
     let home = Home::new();
     let [night, _] = halves();
-    // Sized by the night's measure a disk pressed by day was owed.
-    let mut pressed = keeping(&home, night);
-    stepped(&mut pressed, NIGHT - HALF);
-    drop(pressed);
-    home.cold_scratch("build");
-    let mut guard = healthy(&home, night);
-    until(&mut guard, NIGHT, &|| !walks(&home, "holders").is_empty());
+    let mut guard = sized_by_night(&home, night);
     let day = NIGHT + HALF;
     let sized = guard.status(day).holders;
     let holder = &sized
@@ -365,5 +365,63 @@ fn a_clears_ask_whose_file_stays_on_healthy_disks_owes_its_hours_one_measure() {
         (Some(NIGHT + HALF), 1, None),
         "what a clear whose file stayed changed wasn't measured once as its hours came, \
          or something is owed still"
+    );
+}
+
+// A machine asleep through its hours each night never reads what a
+// clear by hand changed on healthy disks. Its holder said «it's
+// sized again at the next measure» for as long as the disks stayed
+// so, and nothing in the log said why its size stood.
+#[test]
+fn a_clear_alone_never_read_in_its_hours_says_so_on_its_holder_and_once_in_the_log() {
+    let home = Home::new();
+    let [night, _] = halves();
+    let mut guard = sized_by_night(&home, night);
+    let day = NIGHT + HALF;
+    let sized = guard.status(day).holders;
+    let path = &sized
+        .first()
+        .expect("the night's measure sized no holder")
+        .path;
+    disk_guard::clears::ask(&home.root.join("state"), path, day).unwrap();
+    // Its ask ends at the second step, the measure owed its hours.
+    stepped(&mut guard, day);
+    let says = |guard: &Guard, at: f64| {
+        let told = guard.status(at).holders;
+        let marked = told.into_iter().find(|told| &told.path == path);
+        marked.expect("a holder a clear was asked of is gone").says
+    };
+    let soon = says(&guard, day + 2.0 * DAY);
+    assert!(
+        soon.ends_with("it's sized again at the next measure."),
+        "a clear owed its hours under two days doesn't say its measure comes: {soon}"
+    );
+    let late = says(&guard, day + 2.0 * DAY + 5.0);
+    let waits = format!("it waits for the measure's hours, {night}, or for a disk short of room.");
+    assert!(
+        late.contains("and it isn't sized since") && late.ends_with(&waits),
+        "a clear owed its hours two days says its measure comes still: {late}"
+    );
+    // Awake by day alone, a week on, and started again the day after.
+    let heard = hearing(&mut guard);
+    let week = day + 7.0 * DAY + 5.0;
+    step_at(&mut guard, week - 5.0).unwrap();
+    heard_only(&heard, &[]);
+    step_at(&mut guard, week).unwrap();
+    step_at(&mut guard, week + 5.0).unwrap();
+    drop(guard);
+    let mut again = healthy(&home, night);
+    let heard_again = hearing(&mut again);
+    step_at(&mut again, week + DAY).unwrap();
+    step_at(&mut again, week + DAY + 5.0).unwrap();
+    heard_only(&heard, &["hasn't been measured in the week since"]);
+    heard_only(&heard_again, &[]);
+    assert_eq!(
+        (
+            began(&home),
+            home.memory()["holders_owed"]["aged"].as_bool()
+        ),
+        (Some(NIGHT), Some(true)),
+        "a clear alone a week old began a measure by day, or isn't kept as said"
     );
 }
