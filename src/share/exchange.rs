@@ -3396,7 +3396,7 @@ const MOST_BEGUN: usize = 64;
 const TAKEN_UP: &[u8] = b"taken\n";
 
 /// The most that is read of a README for a seat's ask, in bytes
-/// ([`Exchange::seat_named_above`]): a seat writes it, and the turn
+/// ([`Places::seat_named_above`]): a seat writes it, and the turn
 /// every seat's ask waits in is held while it is read.
 const SEAT_README_MOST: u64 = 1 << 20;
 

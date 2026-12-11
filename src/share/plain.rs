@@ -19,15 +19,26 @@ use rustix::io::Errno;
 /// What a read here says of a name that is there and no plain file.
 const NO_PLAIN: &str = "it is no plain file";
 
+/// What a read here says of a file that is no text.
+const NO_TEXT: &str = "stream did not contain valid UTF-8";
+
 /// The folder at `path`, opened as itself and through no link at
-/// its own name, to open what lies in it by ([`text_in`]).
+/// its own name, to open what lies in it by ([`text_in`]). The open
+/// waits on no pipe: one laid at the name is refused as no folder
+/// by the flag, whichever a kernel judges first. No open here
+/// takes a terminal it finds for the node's own.
 ///
 /// # Errors
 ///
 /// When it isn't there or can't be opened, and, in so many words,
 /// when it is a link or anything else that is no folder.
 pub(crate) fn folder(path: &Path) -> io::Result<File> {
-    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let flags = OFlags::RDONLY
+        | OFlags::DIRECTORY
+        | OFlags::NOFOLLOW
+        | OFlags::NONBLOCK
+        | OFlags::NOCTTY
+        | OFlags::CLOEXEC;
     match rustix::fs::open(path, flags, Mode::empty()) {
         Ok(folder) => Ok(File::from(folder)),
         // What a link answers an open that follows none.
@@ -46,7 +57,8 @@ pub(crate) fn folder(path: &Path) -> io::Result<File> {
 /// When what is there is no plain file, holds more than `most`
 /// bytes, is no text or can't be read.
 pub(crate) fn text_in(folder: &File, name: &str, most: u64) -> io::Result<Option<String>> {
-    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let flags =
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
     let file = match rustix::fs::openat(folder, name, flags, Mode::empty()) {
         Ok(file) => File::from(file),
         Err(Errno::NOENT) => return Ok(None),
@@ -64,7 +76,9 @@ pub(crate) fn text_in(folder: &File, name: &str, most: u64) -> io::Result<Option
     if u64::try_from(bytes.len()).is_ok_and(|read| read > most) {
         return Err(io::Error::other(format!("it holds more than {most} bytes")));
     }
+    // In the words a read of the whole file as text says, which
+    // every other reader of a README gives.
     String::from_utf8(bytes)
         .map(Some)
-        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, NO_TEXT))
 }
