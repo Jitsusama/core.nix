@@ -298,10 +298,11 @@ fn idle_cache_the_kernel_gives_less_of_is_followed_by_the_whole_ask_the_plain_wa
         [
             format!("{} swappiness=0", 400 * MIB),
             ASKED.to_string(),
-            WHOLE.to_string(),
+            ASKED.to_string(),
         ],
         "all 570 MiB the plain way after the cache gave less, not the 170 MiB it left nor \
-         the 400 MiB again; and a give-up within the minute is not asked for cache first"
+         the 400 MiB again; and a give-up within the minute is not asked for cache first, \
+         nor for more than its shortfall is sized to"
     );
     assert_eq!(
         reviver.said,
@@ -315,8 +316,9 @@ fn idle_cache_the_kernel_gives_less_of_is_followed_by_the_whole_ask_the_plain_wa
             "kswapd gave up reclaiming again 19 s after it came back with the jobs slice asked \
              for 570 MiB in all, 285 MiB short of its high marks, and the jobs slice's idle \
              cache gave less 20 s ago and \
-             is left alone for 60 s from then, so the jobs slice gave back 1024 MiB off cache and \
-             programs alike to bring it back.",
+             is left alone for 60 s from then, so the jobs slice gave back 570 MiB off cache and \
+             programs alike to bring it back, 570 MiB being what a shortfall of 285 MiB is \
+             sized to.",
         ],
         "the ask counts once at its size, and the ending says what was asked besides"
     );
@@ -350,10 +352,10 @@ fn a_slice_short_both_ways_is_asked_for_no_rest_and_waits_as_one_that_fell_short
         [
             format!("{LEAST} swappiness=0"),
             LEAST.to_string(),
-            WHOLE.to_string(),
+            LEAST.to_string(),
         ],
-        "cache alone, the whole ask the plain way, then a gibibyte the plain way after the \
-         wait"
+        "cache alone, the whole ask the plain way, then after the wait what the shortfall \
+         is sized to the plain way, the give-up's second ask as it is"
     );
     let error = io::Error::from_raw_os_error(11);
     assert_eq!(
@@ -367,10 +369,11 @@ fn a_slice_short_both_ways_is_asked_for_no_rest_and_waits_as_one_that_fell_short
             "kswapd gave up reclaiming and stayed so 5 s after the jobs slice was asked for \
              64 MiB, and the jobs slice's idle cache gave less 5 s ago and \
              is left alone for 60 s from then, so the jobs slice \
-             gave back 1024 MiB off cache and programs alike to bring it back."
+             gave back 64 MiB off cache and programs alike to bring it back, 64 MiB being \
+             what a shortfall of 0 MiB is sized to."
                 .to_owned(),
             "kswapd came back 6 s after giving up, 0 MiB short of its high marks: the jobs \
-             slice was asked 2 times, 1 of them falling short, for 1088 MiB in all, besides \
+             slice was asked 2 times, 1 of them falling short, for 128 MiB in all, besides \
              64 MiB asked of idle cache that gave less, last 1 s before."
                 .to_owned(),
         ]
@@ -526,11 +529,12 @@ fn idle_cache_that_cannot_be_read_is_said_at_each_ask_and_asked_the_plain_way() 
         *told.lock().unwrap(),
         [
             LEAST.to_string(),
-            (WHOLE - LEAST).to_string(),
+            LEAST.to_string(),
             format!("{WHOLE} swappiness=0"),
             WHOLE.to_string(),
         ],
-        "the plain way while it can't be read, and cache alone as soon as it can"
+        "the plain way while it can't be read, the second ask held to what the shortfall \
+         is sized to, and cache alone as soon as it can"
     );
     let folder = fs::read_to_string(own.0.join("memory.stat")).unwrap_err();
     assert_eq!(
@@ -542,11 +546,11 @@ fn idle_cache_that_cannot_be_read_is_said_at_each_ask_and_asked_the_plain_way() 
                 .to_owned(),
             "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
              64 MiB, and the idle cache the jobs slice holds can't be read (its memory.stat \
-             names no file_dirty), so the jobs slice gave back 960 MiB off cache and programs \
-             alike to bring it back."
+             names no file_dirty), so the jobs slice gave back 64 MiB off cache and programs \
+             alike to bring it back, 64 MiB being what a shortfall of 0 MiB is sized to."
                 .to_owned(),
             "kswapd gave up reclaiming and stayed so 5 s after the jobs slice was asked for \
-             960 MiB, so the jobs slice gave back 1024 MiB of idle cache to bring it back."
+             64 MiB, so the jobs slice gave back 1024 MiB of idle cache to bring it back."
                 .to_owned(),
             format!(
                 "kswapd gave up reclaiming and stayed so 10 s after the jobs slice was asked \
@@ -555,7 +559,7 @@ fn idle_cache_that_cannot_be_read_is_said_at_each_ask_and_asked_the_plain_way() 
                  alike to bring it back."
             ),
             "kswapd came back 17 s after giving up, 0 MiB short of its high marks: the jobs \
-             slice was asked 4 times, for 3072 MiB in all, 1024 MiB of it of idle cache \
+             slice was asked 4 times, for 2176 MiB in all, 1024 MiB of it of idle cache \
              alone, last 1 s before."
                 .to_owned(),
         ],

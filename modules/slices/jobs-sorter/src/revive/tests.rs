@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 mod alone;
 mod cache;
+mod held;
 mod reads;
 
 /// A fresh folder of the test's own, standing in for the jobs slice.
@@ -347,10 +348,11 @@ fn a_give_up_the_sized_ask_clears_is_asked_of_no_more() {
 }
 
 #[test]
-fn a_give_up_that_comes_straight_back_gets_the_whole() {
+fn a_give_up_that_comes_straight_back_with_no_cache_read_is_asked_its_shortfall_again() {
     // A sized ask that brings kswapd back and doesn't keep it back would
-    // flap, each flap ending as an ask that was enough: the gibibyte
-    // gave more room over the high mark than twice a shortfall does.
+    // flap, so one come straight back is asked a gibibyte, but of idle
+    // cache alone: this slice has none to read, and what comes off
+    // cache and programs alike is held to what its shortfall is sized to.
     let folder = folder("comes-back");
     let mut reviver = reviver(folder.as_path());
     let began = Instant::now();
@@ -370,8 +372,8 @@ fn a_give_up_that_comes_straight_back_gets_the_whole() {
     );
     assert_eq!(
         asked(folder.as_path()),
-        WHOLE,
-        "and for the whole gibibyte, though it is short of nothing"
+        LEAST,
+        "and for the least, short of nothing as it is: the gibibyte is for idle cache alone"
     );
     assert_eq!(
         reviver.said,
@@ -382,7 +384,7 @@ fn a_give_up_that_comes_straight_back_gets_the_whole() {
              slice was asked once, for 64 MiB in all, last 1 s before.",
             "kswapd gave up reclaiming again 59 s after it came back with the jobs slice asked \
              for 64 MiB in all, 0 MiB short of its high marks, so the jobs slice gave back \
-             1024 MiB to bring it back.",
+             64 MiB to bring it back, 64 MiB being what a shortfall of 0 MiB is sized to.",
         ],
         "the line that begins again names what the give-up before was asked in all"
     );
@@ -397,17 +399,17 @@ fn a_give_up_that_comes_straight_back_gets_the_whole() {
     );
     assert_eq!(
         asked(folder.as_path()),
-        WHOLE,
-        "and for the whole too: each give-up's end is what the next is held against"
+        LEAST,
+        "and held the same way: each give-up's end is what the next is held against"
     );
     assert_eq!(
         reviver.said.last().map(String::as_str),
         Some(
             "kswapd gave up reclaiming again 1 s after it came back with the jobs slice asked \
-             for 1024 MiB in all, 0 MiB short of its high marks, so the jobs slice gave back \
-             1024 MiB to bring it back."
+             for 64 MiB in all, 0 MiB short of its high marks, so the jobs slice gave back \
+             64 MiB to bring it back, 64 MiB being what a shortfall of 0 MiB is sized to."
         ),
-        "and says the gibibyte the second was asked, so it isn't read as a sized ask failing"
+        "and says what the second was truly asked, not the gibibyte it was sized to"
     );
 }
 
@@ -488,14 +490,15 @@ fn a_sized_ask_that_fell_short_is_followed_by_no_rest_and_is_not_counted_as_enou
     assert!(
         second.starts_with(
             "kswapd gave up reclaiming and stayed so 5 s after the jobs slice was asked for \
-             570 MiB, and the jobs slice gave back less than 1024 MiB: "
+             570 MiB, and the jobs slice gave back less than 570 MiB, 570 MiB being what a \
+             shortfall of 285 MiB is sized to: "
         ),
-        "the second ask is the whole gibibyte: {second}"
+        "the second ask is held to what the shortfall is sized to: {second}"
     );
     assert_eq!(
         ended,
         "kswapd came back 7 s after giving up, 285 MiB short of its high marks: the jobs \
-         slice was asked 2 times, 2 of them falling short, for 1594 MiB in all, last 2 s before."
+         slice was asked 2 times, 2 of them falling short, for 1140 MiB in all, last 2 s before."
     );
 
     let once = self::folder("fell-short-once");

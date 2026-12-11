@@ -134,8 +134,9 @@ fn the_time_a_short_ask_for_cache_took_is_said_and_the_cache_left_alone_from_its
             "kswapd gave up reclaiming again 58 s after it came back with the jobs slice asked \
              for 570 MiB in all, 285 MiB short of its high marks, and the jobs slice's idle \
              cache gave less 58 s ago and \
-             is left alone for 60 s from then, so the jobs slice gave back 1024 MiB off cache and \
-             programs alike to bring it back.",
+             is left alone for 60 s from then, so the jobs slice gave back 570 MiB off cache and \
+             programs alike to bring it back, 570 MiB being what a shortfall of 285 MiB is \
+             sized to.",
         ],
         "the clock is read as the ask for cache is made and again as the kernel answers, \
          and the minute counts from the answer: 66 s after the look is 58 s after it"
@@ -145,7 +146,7 @@ fn the_time_a_short_ask_for_cache_took_is_said_and_the_cache_left_alone_from_its
 #[test]
 fn the_cache_is_left_alone_for_a_minute_and_no_longer() {
     for (seconds, asked) in [
-        (59, WHOLE.to_string()),
+        (59, ASKED.to_string()),
         (60, format!("{WHOLE} swappiness=0")),
     ] {
         let (own, mut reviver, told) = telling(&format!("edge-{seconds}"), vec![short()]);
