@@ -117,19 +117,25 @@ pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held:
     }
 }
 
-/// What is said after a machine's steps that wait on nothing of
-/// their own, for `act`: of a resume, that they are tried again each
-/// minute, or, where a step of `stop`'s among `took` says a typed
-/// resume's record couldn't be written beside a try it notes, that
-/// no look tries before that ([`undoing::UNTIL_NOTED`]). That holds
-/// for each step of that stop and for no other stop's on the line,
-/// each stop's record noting its own try.
-fn after(act: &str, took: &[Took], stop: &str) -> &'static str {
+/// Whether a step of `stop`'s among `took` says a typed resume's
+/// record couldn't be written beside a try it notes more than a
+/// minute off. That holds for each step of that stop and for no
+/// other stop's on the line, each stop's record noting its own try.
+fn notes_a_try(took: &[Took], stop: &str) -> bool {
     let noted =
         |one: &Took| one.stop == stop && one.failed.iter().any(|step| undoing::waits_noted(step));
+    took.iter().any(noted)
+}
+
+/// What is said after a machine's steps that wait on nothing of
+/// their own, for `act`: of a resume, that they are tried again each
+/// minute, or, where `noted` says their stop's record notes a try
+/// ([`notes_a_try`]), that no look tries before that
+/// ([`undoing::UNTIL_NOTED`]).
+fn said_after(act: &str, noted: bool) -> &'static str {
     if act != "resuming" {
         ""
-    } else if took.iter().any(noted) {
+    } else if noted {
         undoing::UNTIL_NOTED
     } else {
         ", tried again each minute"
@@ -192,14 +198,20 @@ fn said_as(
             Some(realm) => format!("{machine} in {}", one_line(realm, " ")),
             None => machine,
         };
-        let after = after(act, took, &one.stop);
+        let noted = notes_a_try(took, &one.stop);
+        let after = said_after(act, noted);
         let so = if act == "resuming" {
-            // A try the stop's record notes holds a machine out of
-            // reach too: no look asks it before that try, so it isn't
+            // A try the stop's record notes holds every step of that
+            // stop: no look takes one up before that try, so none is
             // said tried each minute.
-            let noted = after == undoing::UNTIL_NOTED;
             let wait = undoing::waits(&one.failed, held)
-                .filter(|wait| !(noted && *wait == undoing::UNTIL_REACHED))
+                .and_then(|wait| {
+                    if noted {
+                        undoing::beside_noted(wait)
+                    } else {
+                        Some(wait)
+                    }
+                })
                 .unwrap_or(after);
             let again = undoing::said_again(wait);
             let said = if wait == undoing::UNTIL_REACHED {

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde_json::json;
 
-use super::{NO_MYCELIUM_THERE, UNWRITTEN, UNWRITTEN_BESIDE};
+use super::{NO_MYCELIUM, NO_MYCELIUM_THERE, UNWRITTEN, UNWRITTEN_BESIDE};
 use super::{
     Plan, RETRY_MOST_MS, RETRY_MS, Reached, Took, UNTIL_NOTED, UNTIL_REACHED, Unmarked, beyond,
     rested, undo, wait, waits,
@@ -370,5 +370,40 @@ fn a_try_one_stops_record_notes_is_said_of_that_stops_steps_alone() {
          own steps, a machine out of reach among them, though not in place of what a \
          machine waits on beyond any try, and the other stop's are tried as the look \
          after tries them"
+    );
+}
+
+#[test]
+fn a_start_left_beside_a_try_its_stops_record_notes_is_not_said_tried_each_minute() {
+    let step = |what: &str| format!("couldn't {what}: read-only");
+    let here = |stop: &str| Took {
+        machine: "here".to_owned(),
+        failed: vec![NO_MYCELIUM.to_owned(), step(UNWRITTEN_BESIDE)],
+        recorded: false,
+        reached: true,
+        realm: None,
+        stop: stop.to_owned(),
+    };
+    // A record another hand left, which names starts beside a try far
+    // off, undone under a plan that names no mycelium: twice, so the
+    // plan is said whole once and pointed back to after.
+    let line = crate::pause::said("resuming", &[here("stop-all-1"), here("stop-all-2")], None);
+    assert_eq!(
+        line,
+        "resuming nothing fully; here this machine names no mycelium to let agents \
+         start, couldn't write down what was undone, beside a try its record notes: \
+         read-only, and no look tries again until the try its record notes, nor does a \
+         try find a mycelium until the plan it reads names one that is there: a resume \
+         typed here reads the plan anew, the daemon only as it starts; here this machine \
+         names no mycelium to let agents start, couldn't write down what was undone, \
+         beside a try its record notes: read-only, and no look tries again until the try \
+         its record notes, nor does a try find a mycelium until such a plan is read",
+        "no look takes up a step of a stop before the try its record notes, so a step \
+         beside one left for want of a mycelium is said to wait for that try, never as \
+         tried each minute"
+    );
+    assert!(
+        line.contains(UNTIL_NOTED),
+        "and it is said by the words the noted try is said by wherever it holds"
     );
 }

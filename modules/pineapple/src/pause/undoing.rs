@@ -389,11 +389,21 @@ const UNTIL_NAMED: &str = until_named!(", and no try finds one");
 /// cause, which a try each minute may yet mend.
 const BESIDE_NAMED: &str = until_named!(", tried again each minute, and no try finds a mycelium");
 
-/// What [`UNTIL_NAMED`] and [`BESIDE_NAMED`] are said as after another
-/// machine's part of the same line said one of them whole.
+/// As [`BESIDE_NAMED`], under a stop whose record notes a try more
+/// than a minute off: it opens as [`UNTIL_NOTED`] does, since no look
+/// tries the step beside before that try, each minute or otherwise.
+const NOTED_NAMED: &str = until_named!(
+    ", and no look tries again until the try its record notes, nor does a try find a mycelium"
+);
+
+/// What [`UNTIL_NAMED`], [`BESIDE_NAMED`] and [`NOTED_NAMED`] are said
+/// as after another machine's part of the same line said one of them
+/// whole.
 const UNTIL_SUCH: &str = ", and no try finds one until such a plan is read";
 const BESIDE_SUCH: &str =
     ", tried again each minute, and no try finds a mycelium until such a plan is read";
+const NOTED_SUCH: &str = ", and no look tries again until the try its record notes, nor does a \
+                          try find a mycelium until such a plan is read";
 
 /// `wait`, one [`waits`] answered, as a line that has said the plan a
 /// try must read says it again: the want of a mycelium is one cause
@@ -404,8 +414,24 @@ pub(super) fn said_again(wait: &'static str) -> &'static str {
     match wait {
         UNTIL_NAMED => UNTIL_SUCH,
         BESIDE_NAMED => BESIDE_SUCH,
+        NOTED_NAMED => NOTED_SUCH,
         UNTIL_REACHED => AS_REACHED,
         wait => wait,
+    }
+}
+
+/// `wait`, one [`waits`] answered of a machine's steps, as it is said
+/// under a stop whose record notes a try more than a minute off, and
+/// none where that try is all there is to say of them
+/// ([`UNTIL_NOTED`]). No look tries a step of such a stop before the
+/// try, a machine out of reach or a step beside one left for want of
+/// a mycelium included, so neither is said tried each minute; a wait
+/// that names no minute is said as it is.
+pub(super) fn beside_noted(wait: &'static str) -> Option<&'static str> {
+    match wait {
+        UNTIL_REACHED => None,
+        BESIDE_NAMED => Some(NOTED_NAMED),
+        wait => Some(wait),
     }
 }
 
