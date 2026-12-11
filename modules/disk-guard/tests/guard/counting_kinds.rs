@@ -339,7 +339,9 @@ pub(crate) const OWN: u64 = 100;
 pub(crate) const REST: u64 = 7;
 
 /// What has `root`, and each root within it, on a disk of its own,
-/// and every other root on one other.
+/// and every other root on one other. A counter beside it answers
+/// each count as of one of the two, never as of the disk the case
+/// runs on, which may bear either number.
 pub(crate) fn on_its_own(root: &std::path::Path) -> Placing {
     let alone = root.to_owned();
     Arc::new(move |root| Ok(Some(if root.starts_with(&alone) { OWN } else { REST })))

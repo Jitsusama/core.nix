@@ -5,7 +5,7 @@
 //! these are.
 
 use crate::counting_by_night::{
-    NIGHT, also, begins, declaring, found, heard_only, hearing, still, until,
+    NIGHT, also, begins, declaring, found, heard_only, hearing, still, until, until_or,
 };
 use crate::counting_kinds::{
     Asked, OWN, REST, answering, on_its_own, taken_up, taken_up_at, two_roots,
@@ -122,12 +122,17 @@ fn a_disk_held_at_each_of_a_nights_thirteen_passes_is_left_with_the_command_that
     let beside = busy.join("beside");
     fs::create_dir(&beside).unwrap();
     also(&mut config, "c beside", &beside);
+    // The disk it does count is answered as the one the look named
+    // for it. Answered as the disk the case runs on, it was done as
+    // the held one wherever that disk bore the held one's number, as
+    // a builder's hundredth mount does: no pass asked through the held
+    // disk again, and the case waited here for ever.
     let on = busy.clone();
     let (mut guard, heard, asked) = answering(&home, config, move |root| {
         if root.starts_with(&on) {
             return Err(under_way());
         }
-        found(root)
+        found_on(&on, root)
     });
     guard.count_placed_with(on_its_own(&busy));
     // The first pass asks through both disks, each after the held one.
@@ -136,7 +141,11 @@ fn a_disk_held_at_each_of_a_nights_thirteen_passes_is_left_with_the_command_that
             &heard,
             &["waits for another count"][..usize::from(passes > 1)],
         );
-        until(&mut guard, pass(passes), &|| tried(&asked) == asks);
+        let unmet = || {
+            let through = asked.lock().unwrap();
+            format!("pass {passes} to have asked through {asks} roots, not {through:?}")
+        };
+        until_or(&mut guard, pass(passes), &|| tried(&asked) == asks, &unmet);
         taken_up_at(&mut guard, pass(passes));
     }
     // The thirteenth ends the night as the disk it did count has it,
