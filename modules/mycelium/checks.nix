@@ -1942,11 +1942,14 @@ onLinux {
   # itself: the home realm's unit and each further realm's say
   # MYCELIUM_BOOT_BEGINS_NONE=1 in their environment, and no node's words
   # hold the flag, which a build from before it would end on. A Mac
-  # whose account loads the sessions-come-back agent says the same in
-  # each node's agent, since that agent starts each kept session after
-  # a boot itself: the Mac here is in the workstation role, which loads
-  # it, and the case reads that it does, so a role that drops the agent
-  # fails here until the word comes off with it. A Linux machine
+  # whose account runs the sessions-come-back agent says the same in
+  # each node's agent, since that agent starts again each pi session it
+  # kept from before a boot: the Mac here is in the workstation role,
+  # which loads it enabled, and the case reads that it does, so a role
+  # that drops the agent fails here and the case is written again. A
+  # Mac whose account turns that agent off names the variable nowhere,
+  # so the default is tied to the agent and not to the system, and one
+  # told the word there says it all the same. A Linux machine
   # without the shell names the variable nowhere, so its node brings
   # its sessions back; one that sets the option either way is taken at
   # its word, on Linux and on a Mac. The locked
@@ -1958,7 +1961,7 @@ onLinux {
   # mycelium's own.
   mycelium-begins-none-after-a-boot-beside-the-shell =
     holds "mycelium-begins-none-after-a-boot-beside-the-shell"
-      "A machine whose account declares the desktop's shell doesn't tell each of its nodes MYCELIUM_BOOT_BEGINS_NONE=1 in its unit's environment; or a Mac whose account loads the sessions-come-back agent doesn't tell each of its nodes the same, or the workstation role no longer loads that agent; or a Linux machine without the shell names the variable unasked; or a machine's own word either way isn't taken; or a node's words hold --boot-begins-none; or the locked mycelium's src/main.rs no longer sets BOOT_BEGINS_NONE_SAID to that name, so a node would read past what its unit says."
+      "A machine whose account declares the desktop's shell doesn't tell each of its nodes MYCELIUM_BOOT_BEGINS_NONE=1 in its unit's environment; or a Mac whose account runs the sessions-come-back agent doesn't tell each of its nodes the same, or the workstation role no longer loads that agent enabled, or a Mac whose account turns the agent off names the variable unasked; or a Linux machine without the shell names the variable unasked; or a machine's own word either way isn't taken; or a node's words hold --boot-begins-none; or the locked mycelium's src/main.rs no longer sets BOOT_BEGINS_NONE_SAID to that name, so a node would read past what its unit says."
       (
         let
           word = "MYCELIUM_BOOT_BEGINS_NONE";
@@ -1985,13 +1988,27 @@ onLinux {
             "mycelium-other"
           ];
           # Each machine once: with the shell, with it and told not to,
-          # without it and told to, and a Mac left alone and told not
-          # to.
+          # without it and told to, a Mac left alone and told not to,
+          # and a Mac whose account turns the agent off, left alone
+          # and told to.
           shelled = desktop both;
           shelledUnset = desktop (both // { bootBeginsNone = false; });
           plainSet = linux (both // { bootBeginsNone = true; });
           macPlain = mac both;
           macUnset = mac (both // { bootBeginsNone = false; });
+          agentOff =
+            settings:
+            account (bareDarwin [
+              self.darwinModules.workstation
+              {
+                home-manager.users.someone = {
+                  jitsusama.mycelium = settings;
+                  launchd.agents.sessions-come-back.enable = lib.mkForce false;
+                };
+              }
+            ]);
+          macOff = agentOff both;
+          macOffSet = agentOff (both // { bootBeginsNone = true; });
         in
         lib.all (
           name:
@@ -2001,11 +2018,14 @@ onLinux {
           && silent shelledUnset name
           && macNamed macPlain name == "1"
           && macNamed macUnset name == null
+          && macNamed macOff name == null
+          && macNamed macOffSet name == "1"
           && !(flagged (toString (unit shelled name).ExecStart))
           && !(flagged (toString (unit plainSet name).ExecStart))
           && !(flagged (toString (agent macPlain name).ProgramArguments))
         ) nodes
-        && macPlain.launchd.agents ? sessions-come-back
+        && (macPlain.launchd.agents.sessions-come-back.enable or false)
+        && !macOff.launchd.agents.sessions-come-back.enable
         && lib.elem "const BOOT_BEGINS_NONE_SAID: &str = \"${word}\";" (lockedLines "main.rs")
       );
 

@@ -752,13 +752,15 @@ in
       # desktop's shell (modules/quickshell's Sessions.qml), a systemd
       # unit; on a Mac the login's sessions-come-back agent
       # (modules/sessions-come-back), which the workstation role loads
-      # for an account in a realm. Each is read by its unit's name, so
-      # a role that stops loading one stops the word with it; a Mac's
-      # node that begins sessions again after a boot would otherwise
-      # begin each beside that agent (KP0L6A, 2026-12-11 [767abc3e]).
+      # for an account in a realm and which brings back its pi
+      # sessions. The shell is read by its unit's name and the agent
+      # by whether it is enabled, so a Mac that drops the agent or
+      # turns it off stops the word with it; a Mac's node that begins
+      # sessions again after a boot would otherwise begin each beside
+      # that agent (KP0L6A, 2026-12-11 [767abc3e]).
       default =
         (isLinux && config.systemd.user.services ? quickshell)
-        || (isDarwin && config.launchd.agents ? sessions-come-back);
+        || (isDarwin && (config.launchd.agents.sessions-come-back.enable or false));
       defaultText = lib.literalExpression "whether the account declares what brings sessions back";
       example = false;
       description = ''
@@ -771,9 +773,11 @@ in
         began. So a machine whose account declares that shell's unit
         tells its nodes to begin none: each session the boot ended is
         kept and told as ever, and the shell, or a hand, begins it. A
-        Mac whose account loads the sessions-come-back agent is told
-        the same, since that agent starts each kept session after a
-        boot itself. By default set on those two and unset elsewhere,
+        Mac whose account runs the sessions-come-back agent is told
+        the same, since that agent starts again each pi session it
+        kept from before a boot; a session that isn't pi's is begun
+        again by neither there, as on a Mac before the word. By
+        default set on those two and unset elsewhere,
         so a machine nobody sits at, such as a room, has its node bring
         its sessions back; a machine that declares the shell's unit and
         runs no shell sets it false.
