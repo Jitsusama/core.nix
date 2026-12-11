@@ -2486,6 +2486,17 @@ over to-ignored-strung "an attribute over one whose string over lines holds a ma
   '#[ignore]' '#[doc = "the mark */ shuts' ' a comment"]'
 over to-ignored-strung-under "and so is one over an attribute whose later line holds the mark" \
   '#[ignore]' '#[doc = "a' ' [ */ ]' ' b"]'
+# What the first reading of attributes kept over a test is the
+# test's still, however its lines read less their strings: a mark
+# quoted in a comment between, a comment that a string's line in
+# ordinary code seems to open, and quotes that pair one off under
+# a string over lines each hid the attribute above.
+over to-ignored-quoted "an attribute over a comment that quotes an opening mark is the test's" \
+  '#[ignore]' '/* why "/*" so */ */'
+over to-ignored-seeming "and one under a string whose line seems to open a comment" \
+  'const NOTE: &str = "the mark' '   */ #[x] /* is kept";' '#[ignore] // why */ so'
+over to-ignored-paired "and one over an attribute whose strings pair one off" \
+  '#[ignore]' '#[cfg_attr(any(), note("a' ' b", ["c"],' ' "d"))]'
 # An attribute runs as far as its own brackets do: one a string or
 # a comment of its lines holds ends none, so what is laid under it
 # is the attribute's still.
