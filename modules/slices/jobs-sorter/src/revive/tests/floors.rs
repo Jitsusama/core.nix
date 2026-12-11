@@ -6,7 +6,7 @@
 
 use super::cache::{ASKED, MIB};
 use super::held::short_by;
-use super::wide::{asking, cache, floors, group, loose, meets, plain, service};
+use super::wide::{asking, cache, floors, group, loose, made, meets, plain, service};
 use super::*;
 use crate::revive::floors::{Unread, failed};
 
@@ -209,25 +209,39 @@ fn the_group_with_the_most_above_its_floors_is_asked_first() {
     );
 }
 
-#[test]
-fn a_group_never_asked_is_asked_for_none_though_it_holds_the_most() {
-    let own = service("never");
+/// What the kernel is told and what the reviver says at a give-up
+/// 285 MiB short, where `app.slice` holds 8 GiB of idle cache,
+/// `session.slice` 2 GiB and `agents.slice` 100 MiB, each above no
+/// floor, of a reviver that `make` tells never to ask the first two.
+fn never_asking(
+    name: &str,
+    make: fn(Reviver, &[String]) -> Reviver,
+) -> (Vec<(String, String)>, Vec<String>) {
+    let own = service(name);
     loose(&own.0.join("app.slice"), 8 * WHOLE);
     loose(&own.0.join("session.slice"), 2 * WHOLE);
     loose(&own.0.join("agents.slice"), 100 * MIB);
-    let (mut reviver, heard) = asking(&own.0, &["app.slice", "session.slice"], meets());
+    let never = ["app.slice".to_owned(), "session.slice".to_owned()];
+    let (mut reviver, heard) = made(&own.0, meets(), |reviver| make(reviver, &never));
     assert!(
         reviver.step(&laptop(23_044, 1), Instant::now()),
         "asked at once"
     );
+    let heard = heard.lock().unwrap().clone();
+    (heard, reviver.said)
+}
+
+#[test]
+fn a_group_never_asked_is_asked_for_none_though_it_holds_the_most() {
+    let (heard, said) = never_asking("never", |reviver, never| reviver.wide().never(never));
     assert_eq!(
-        *heard.lock().unwrap(),
+        heard,
         [cache("agents.slice", 100 * MIB), plain(ASKED - 100 * MIB)],
         "the two groups the sorter is told never to ask hold 10 GiB of idle cache above \
          no floor between them and are asked for none of it"
     );
     assert_eq!(
-        reviver.said,
+        said,
         [
             "No idle cache is asked of app.slice or session.slice when kswapd gives up: the \
              sorter is told never to ask them, and their share is left to the kernel's own \
@@ -237,6 +251,31 @@ fn a_group_never_asked_is_asked_for_none_though_it_holds_the_most() {
              cache and programs alike to bring it back.",
         ],
         "the groups never asked are named once, as the reviver starts"
+    );
+}
+
+#[test]
+fn the_groups_never_asked_are_left_unasked_whichever_of_never_and_wide_is_said_first() {
+    let wide_first = never_asking("wide-first", |reviver, never| reviver.wide().never(never));
+    let never_first = never_asking("never-first", |reviver, never| reviver.never(never).wide());
+    assert_eq!(
+        never_first, wide_first,
+        "a reviver told which groups never to ask before it was told to ask the groups \
+         asked other groups, or said other lines, than one told the other way round: the \
+         names were dropped, or the line that names them said of nothing"
+    );
+    // Told the names and never to ask the groups, it leaves none
+    // unasked by them.
+    let never_alone = never_asking("never-alone", Reviver::never);
+    assert_eq!(
+        never_alone.1,
+        [
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, and under a mebibyte \
+             of the jobs slice's cache reads as surely idle, so the jobs slice gave back \
+             570 MiB off cache and programs alike to bring it back.",
+        ],
+        "a reviver that asks no group beside the jobs slice said it never asks the two \
+         named, where the names took no effect: it asks no group whatever it is told"
     );
 }
 

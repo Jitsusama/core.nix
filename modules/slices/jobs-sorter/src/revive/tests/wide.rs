@@ -93,12 +93,21 @@ fn in_turn(answers: Vec<io::Result<()>>) -> Answer {
 /// the folder `service`, and of the groups beside it for idle cache,
 /// but those named `never`. The kernel answers each ask as `answer`
 /// says, on a clock that stands still. With what the kernel is told.
-pub(super) fn asking(service: &Path, never: &[&str], mut answer: Answer) -> (Reviver, Heard) {
+pub(super) fn asking(service: &Path, never: &[&str], answer: Answer) -> (Reviver, Heard) {
+    let never: Vec<String> = never.iter().map(|&group| group.to_owned()).collect();
+    made(service, answer, |reviver| reviver.wide().never(&never))
+}
+
+/// The same, told which groups to ask as `make` tells it.
+pub(super) fn made(
+    service: &Path,
+    mut answer: Answer,
+    make: impl FnOnce(Reviver) -> Reviver,
+) -> (Reviver, Heard) {
     let heard = Heard::default();
     let told = Arc::clone(&heard);
     let under = service.to_path_buf();
-    let never: Vec<String> = never.iter().map(|&group| group.to_owned()).collect();
-    let mut reviver = Reviver::telling(
+    let reviver = Reviver::telling(
         &service.join("jobs.slice"),
         Some(4096),
         Box::new(move |file, words| {
@@ -112,9 +121,8 @@ pub(super) fn asking(service: &Path, never: &[&str], mut answer: Answer) -> (Rev
             told.lock().unwrap().push((name, words.to_owned()));
             answer(group, words)
         }),
-    )
-    .wide()
-    .never(&never);
+    );
+    let mut reviver = make(reviver);
     let stood = Instant::now();
     reviver.slice.clock = Box::new(move || stood);
     (reviver, heard)

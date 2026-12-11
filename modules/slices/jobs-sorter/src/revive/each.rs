@@ -179,11 +179,12 @@ pub(super) struct Groups {
 }
 
 impl Groups {
-    /// The groups under `service`, none of them left alone yet.
-    pub(super) fn new(service: PathBuf) -> Groups {
+    /// The groups under `service`, none of them left alone yet, and
+    /// those named `never` never asked.
+    pub(super) fn new(service: PathBuf, never: &[String]) -> Groups {
         Groups {
             service,
-            never: Vec::new(),
+            never: never.to_vec(),
             rows: BTreeMap::new(),
             refused: BTreeSet::new(),
             told: BTreeSet::new(),

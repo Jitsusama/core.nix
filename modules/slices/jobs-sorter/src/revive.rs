@@ -622,21 +622,18 @@ impl Reviver {
     /// that must agree with the first can be wrong, or missing from a
     /// unit written before it, with nothing to say so.
     pub fn wide(mut self) -> Reviver {
-        self.slice.wide();
+        let unasked = unasked(self.slice.wide());
+        self.said.extend(unasked);
         self
     }
 
     /// The same, never asking the groups named `never` for their
-    /// idle cache, which is said once.
+    /// idle cache, whether this is said before [`Reviver::wide`] or
+    /// after it. That is said once, and only where it took effect:
+    /// a reviver that asks no group leaves none unasked by a name.
     pub fn never(mut self, never: &[String]) -> Reviver {
-        self.slice.never(never);
-        if !never.is_empty() {
-            self.said.push(format!(
-                "No idle cache is asked of {} when kswapd gives up: the sorter is told never \
-                 to ask them, and their share is left to the kernel's own reclaim.",
-                joined(never, "or")
-            ));
-        }
+        let unasked = unasked(self.slice.never(never));
+        self.said.extend(unasked);
         self
     }
 
@@ -746,6 +743,18 @@ impl Reviver {
         gave_up.count(&self.slice.ask(ask, held, now, true, &why, &mut self.said));
         true
     }
+}
+
+/// The line that says the groups named `never` are never asked for
+/// their idle cache, where any is.
+fn unasked(never: &[String]) -> Option<String> {
+    (!never.is_empty()).then(|| {
+        format!(
+            "No idle cache is asked of {} when kswapd gives up: the sorter is told never to \
+             ask them, and their share is left to the kernel's own reclaim.",
+            joined(never, "or")
+        )
+    })
 }
 
 /// The reviver the sorter runs for the cgroup at `jobs`: one that asks

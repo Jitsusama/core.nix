@@ -188,6 +188,9 @@ pub(super) struct Slice {
     /// path names nothing over it, or once they can't be listed for
     /// want of leave.
     groups: Option<Groups>,
+    /// The groups never asked for their idle cache, by name, whether
+    /// or not any group is asked.
+    never: Vec<String>,
     tell: Tell,
     /// Whether the kernel takes an ask for cache alone, as far as is
     /// known: it is until the kernel refuses one as no ask at all.
@@ -208,6 +211,7 @@ impl Slice {
         Slice {
             cgroup: jobs.to_path_buf(),
             groups: None,
+            never: Vec::new(),
             tell,
             cache_alone: true,
             left_alone: None,
@@ -216,19 +220,33 @@ impl Slice {
     }
 
     /// Has idle cache asked of the groups under the group that holds
-    /// the jobs slice, where its path names one.
-    pub(super) fn wide(&mut self) {
+    /// the jobs slice, where its path names one, but those it was
+    /// told never to ask, and says which names took effect by that.
+    pub(super) fn wide(&mut self) -> &[String] {
         self.groups = self
             .cgroup
             .parent()
             .filter(|over| !over.as_os_str().is_empty())
-            .map(|over| Groups::new(over.to_path_buf()));
+            .map(|over| Groups::new(over.to_path_buf(), &self.never));
+        self.unasked()
     }
 
-    /// Never asks the groups named `never` for their idle cache.
-    pub(super) fn never(&mut self, never: &[String]) {
+    /// Never asks the groups named `never` for their idle cache,
+    /// whether it is told so before or after it is told to ask the
+    /// groups, and says which names took effect by that.
+    pub(super) fn never(&mut self, never: &[String]) -> &[String] {
+        self.never = never.to_vec();
         if let Some(groups) = &mut self.groups {
             groups.never(never);
+        }
+        self.unasked()
+    }
+
+    /// The groups left unasked by name: none where no group is asked.
+    fn unasked(&self) -> &[String] {
+        match self.groups {
+            Some(_) => &self.never,
+            None => &[],
         }
     }
 
