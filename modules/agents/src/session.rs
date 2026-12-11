@@ -175,6 +175,17 @@ impl<'a> Session<'a> {
         (title, folder)
     }
 
+    /// The folder it runs in, whole, as its presence says it, with no
+    /// slash at its end, or none said. The root alone keeps its slash.
+    pub fn folder(self) -> &'a str {
+        let said = self.said("cwd").unwrap_or("");
+        let trimmed = said.trim_end_matches('/');
+        if trimmed.is_empty() && said.starts_with('/') {
+            return "/";
+        }
+        trimmed
+    }
+
     /// How the node says it stands this boot.
     pub fn lives(self) -> Lives {
         match self.0.get("standing").and_then(Value::as_str) {
@@ -552,7 +563,18 @@ mod tests {
             ("Kelp - Water".into(), "reef-a".into()),
             "from its label, split at the last dash"
         );
+        let root = json!({"presence": {"addresses": ["P"], "cwd": "//"}});
+        assert_eq!(
+            (Session(&record).folder(), Session(&root).folder()),
+            ("/src/reef", "/"),
+            "its folder ends in no slash, but for the root's own"
+        );
         let bare = json!({"presence": {"addresses": ["P"]}});
+        assert_eq!(
+            Session(&bare).folder(),
+            "",
+            "and one that says none has none"
+        );
         assert_eq!(
             Session(&bare).named(),
             ("P".into(), String::new()),

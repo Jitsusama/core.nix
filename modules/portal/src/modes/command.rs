@@ -63,6 +63,10 @@ enum Runs {
     /// from the talk's first word: no command of Vim's, so it's
     /// named by a capital as a command of his own is there.
     Records,
+    /// Lists what cells point him at, the finder's list of them,
+    /// the keys its own: no command of Vim's, so it's named by a
+    /// capital as a command of his own is there.
+    Looks,
 }
 
 /// A command the line knows.
@@ -111,7 +115,7 @@ const fn known(whole: &'static str, short: &'static str, says: &'static str, run
 /// The commands the command line knows, in the order its menu lists
 /// them. Two that do one thing are Vim's two names for it, and the
 /// menu lists the first alone.
-const COMMANDS: [Known; 19] = [
+const COMMANDS: [Known; 20] = [
     known("quit", "q", "closes", Runs::Closes),
     known("nohlsearch", "noh", "unlights", Runs::Unlights),
     known("ls", "ls", "lists", Runs::Lists),
@@ -131,11 +135,19 @@ const COMMANDS: [Known; 19] = [
     known("Sprout", "Sp", "sprouts", Runs::Sprouts),
     known("sprout", "sprout", "sprouts", Runs::Sprouts),
     known("Record", "Rec", "shows history", Runs::Records),
+    known("Looks", "Lo", "lists looks", Runs::Looks),
 ];
 
 /// What names the folder or place new work begins in, before its
 /// words, as `++enc=` names an encoding before a file's name there.
 pub(super) const IN: &str = "++in=";
+
+/// The buffer's number that what's typed after a command is, where
+/// it is one and nothing else: digits alone, as `:b 3` names one.
+fn numbered(after: &str) -> Option<u32> {
+    let digits = !after.is_empty() && after.bytes().all(|byte| byte.is_ascii_digit());
+    after.parse().ok().filter(|_| digits)
+}
 
 /// New work as typed after the command: the folder or place named
 /// first by `++in=`, where one is, and the words, whole. None where
@@ -533,6 +545,12 @@ impl Modes {
                 self.note = Some(parts(&["no ! allowed"]));
                 vec![]
             }
+            // A number after it names a buffer, as `:b` takes one:
+            // the record is of that buffer's session, cell or none.
+            Some(Runs::Records) if numbered(after).is_some() => {
+                self.mode = Mode::Normal;
+                vec![Does::Record(numbered(after))]
+            }
             Some(_) if !after.is_empty() => {
                 // Vim's own words for it, E488.
                 self.note = Some(vec![format!("trailing characters: {after}")]);
@@ -546,13 +564,14 @@ impl Modes {
             // is of the cell shown under it and takes that one's place.
             Some(Runs::Records) => {
                 self.mode = Mode::Normal;
-                vec![Does::Record]
+                vec![Does::Record(None)]
             }
             Some(Runs::Unlights) => vec![Does::Seek(Seek::Unlights)],
             // Over a list too, which the one named takes the place
             // of, as the keys' own does.
             Some(Runs::Lists) => self.floated(Does::Buffers),
             Some(Runs::Browses) => self.floated(Does::Browse),
+            Some(Runs::Looks) => self.floated(Does::Looks),
             Some(Runs::Steps { back }) => vec![Does::Along { back }],
             Some(Runs::Ends { last }) => vec![Does::Edge { last }],
         }
@@ -664,7 +683,9 @@ mod tests {
         both("Ex", "Explore", &[Does::Browse]);
         // A letter more than a name, or fewer than its short form, is
         // no command, as in Vim.
-        for line in ["qx", "no", "l", "bnx", "LS", "E", "ex", "bdx", "edits"] {
+        for line in [
+            "qx", "no", "l", "bnx", "LS", "E", "ex", "bdx", "edits", "L", "looks",
+        ] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let unknown = format!("no command {line}");
@@ -723,29 +744,41 @@ mod tests {
     }
 
     #[test]
-    fn record_asks_for_the_record_of_the_session_shown_and_takes_nothing_after_it() {
+    fn record_asks_for_the_record_of_the_session_shown_or_of_a_buffer_by_its_number() {
         for line in ["Rec", "Reco", "Record"] {
             let mut modes = normal();
-            assert_eq!(ran(&mut modes, line), [Does::Record], ":{line}");
+            assert_eq!(ran(&mut modes, line), [Does::Record(None)], ":{line}");
             assert_eq!(modes.mode, Mode::Normal, ":{line}");
             assert_eq!(modes.note, None, "what :{line} says");
         }
         // Over the finder's list it takes the finder away: the
         // record is of the cell shown under it.
         let mut modes = listing();
-        assert_eq!(ran(&mut modes, "Rec"), [Does::Record]);
+        assert_eq!(ran(&mut modes, "Rec"), [Does::Record(None)]);
         assert_eq!(modes.mode, Mode::Normal);
+        // A number after it is a buffer's, as `:b` takes one, and
+        // the record is of that buffer's session.
+        for (line, number) in [("Record 3", 3), ("Rec 12", 12), ("Record  0", 0)] {
+            let mut modes = listing();
+            assert_eq!(ran(&mut modes, line), [Does::Record(Some(number))]);
+            assert_eq!(modes.mode, Mode::Normal, ":{line}");
+            assert_eq!(modes.note, None, "what :{line} says");
+        }
         // Nothing is forced by it, so it takes no `!`, with words
         // after it or none.
-        for line in ["Record!", "Rec!", "Record! GATE01"] {
+        for line in ["Record!", "Rec!", "Record! GATE01", "Record! 3"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             assert_eq!(noted(&modes), ["no ! allowed"], "what :{line} says");
         }
-        // It's of the cell shown and no other, so it names none.
-        let mut modes = normal();
-        assert_eq!(ran(&mut modes, "Record GATE01"), []);
-        assert_eq!(noted(&modes), ["trailing characters: GATE01"]);
+        // A buffer is named by its number alone, so words after it
+        // that are none are refused, as are words after a number.
+        for after in ["GATE01", "3 4", "-3", "+3", "3rd", "99999999999"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, &format!("Record {after}")), []);
+            let trailing = format!("trailing characters: {after}");
+            assert_eq!(noted(&modes), [trailing.as_str()]);
+        }
         // Short of its short form, or in small letters, it's none.
         for line in ["R", "Re", "rec", "record", "Records"] {
             let mut modes = normal();
@@ -761,6 +794,9 @@ mod tests {
             ("ls", Does::Buffers),
             ("Ex", Does::Browse),
             ("e .", Does::Browse),
+            ("Looks", Does::Looks),
+            ("Lo", Does::Looks),
+            ("Look", Does::Looks),
         ] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), from_ref(&floats), ":{line}");
@@ -914,11 +950,11 @@ mod tests {
             let mut modes = typed_on("");
             // Back from the line as typed is the menu's last.
             pressed(&mut modes, from_ref(&before));
-            assert_eq!(line(&modes), "Record", "{before:?} from nothing");
+            assert_eq!(line(&modes), "Looks", "{before:?} from nothing");
             pressed(&mut modes, from_ref(&before));
-            assert_eq!(line(&modes), "Sprout", "{before:?} again");
+            assert_eq!(line(&modes), "Record", "{before:?} again");
             pressed(&mut modes, from_ref(&next));
-            assert_eq!(line(&modes), "Record", "Tab after");
+            assert_eq!(line(&modes), "Looks", "Tab after");
             pressed(&mut modes, from_ref(&next));
             assert_eq!(line(&modes), "quit", "Tab past the last");
         }

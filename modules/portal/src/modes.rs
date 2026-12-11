@@ -460,6 +460,8 @@ pub enum Does {
     Buffers,
     /// The finder floats on every cell, as `:Explore` lists a folder.
     Browse,
+    /// The finder floats on what cells point him at.
+    Looks,
     /// What could finish the name being typed after a command is
     /// offered to the command line, which writes the first of them,
     /// or the last: every cell, or the buffers alone.
@@ -496,10 +498,12 @@ pub enum Does {
         words: String,
         place: Option<String>,
     },
-    /// The record of the session shown takes the cell's place: all
-    /// that was said in it from its first word, as a page the keys
-    /// that move over a cell's screen move over.
-    Record,
+    /// The record of a session takes the cell's place: all that was
+    /// said in it from its first word, as a page the keys that move
+    /// over a cell's screen move over. It is of the session shown,
+    /// or of the buffer of the number he gave, whose cell may be
+    /// long gone: its session's record outlives it.
+    Record(Option<u32>),
 }
 
 /// How the key that asked was last heard: pressed once, pressed again

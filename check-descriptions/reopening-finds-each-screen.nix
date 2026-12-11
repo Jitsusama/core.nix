@@ -37,5 +37,7 @@
   list joining a walk that the walk has queued or begun another way is named once with how
   the walk has it, one the walk takes or has the same way never, so not one it began held
   by that very word, nor one whose id every object has a name for, and with no realm none
-  is said held
+  is said held; and his press joining a boot's own walk takes over each that walk holds
+  queued and untold where it stood and tells each it had begun untold, said in the journal,
+  where a list that isn't his press, or is untold itself, takes none and tells none
 ''

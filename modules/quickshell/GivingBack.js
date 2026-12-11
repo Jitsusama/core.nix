@@ -1,8 +1,9 @@
 .pragma library
 // Which window Reopen Them All (Sessions.qml) takes as Joel's, the only one
 // a wait gives the focus back to, and what the journal says of it as
-// sessions join a walk or one begins. tests/places.qml holds each to its
-// cases.
+// sessions join a walk or one begins; and which of a boot's own walk's
+// sessions his press takes over as it joins that walk. tests/places.qml
+// holds each to its cases.
 
 // The window a walk takes as Joel's (Sessions' giveBack), as sessions join
 // it, it settles again or one begins: the one `current`ly focused, unless
@@ -70,4 +71,42 @@ function followedSaid(current) {
     }
     return `sessions: Joel went to window ${current}, none of the reopening's, `
         + "so it gives the focus back there";
+}
+
+// What his press takes over as it joins a boot's own walk, which tells
+// none it brings (`untold`): `queue`, the walk's `held` entries with each
+// untold one his press names put in its place by the press's own entry,
+// so it opens and is told as his press does, where it stood in the
+// walk's order; `taken`, their ids; and `tells`, the press's entries for
+// those the walk `began` untold already, which are told to carry on once
+// they run, since his press tells every one it reaches, whoever began
+// it (KP0L6A, 2026-12-11). Only his `press` takes any: a hand-over's
+// list joining the walk had the entry's window, focus and folder become
+// the hand-over's, in a boot nobody pressed (#9537's last round), so it
+// leaves the walk's as they are, as does a list that is itself untold.
+function takenOver(held, joining, press, began) {
+    const his = press ? joining.filter(entry => entry.one.untold !== true) : [];
+    const named = id => his.find(entry => entry.one.id === id);
+    const taken = held.filter(entry => entry.one.untold === true && named(entry.one.id))
+        .map(entry => entry.one.id);
+    return {
+        queue: held.map(entry => (taken.includes(entry.one.id) ? named(entry.one.id) : entry)),
+        taken,
+        tells: his.filter(entry => began.includes(entry.one.id))
+    };
+}
+
+// The journal line said as his press takes over `taken` of a boot's own
+// walk and tells `told` it had begun, each by its id as `said` shows one;
+// none where it does neither.
+function tookSaid(taken, told, said) {
+    if (taken.length + told.length === 0) {
+        return "";
+    }
+    const listed = ids => ids.map(said).join(", ");
+    return "sessions: his press joins the boot's own walk"
+        + (taken.length > 0 ? `, taking over ${taken.length} it held queued, each opened and `
+            + `told as his press does (${listed(taken)})` : "")
+        + (told.length > 0 ? `, and telling ${told.length} it had begun untold to carry on `
+            + `once each runs (${listed(told)})` : "");
 }

@@ -65,6 +65,7 @@ pub mod last;
 mod letters;
 pub mod line;
 pub mod lines;
+pub mod looks;
 pub mod menu;
 pub mod modes;
 pub mod mouse;
