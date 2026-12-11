@@ -1027,7 +1027,7 @@ pub struct Start {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<String>,
     /// The zone its work is in, within the checkout it was asked from,
-    /// as `home/someone/dotfiles`, where a rule moved it out of that
+    /// as `home/someone/harbour`, where a rule moved it out of that
     /// checkout ([`crate::sprout::Sprouted::cut`]): a machine declaring
     /// how to cut a tree ([`crate::declared::Trees`]) cuts one with that
     /// zone and begins it there. A node that knows no zone passes over
@@ -3838,12 +3838,12 @@ mod tests {
             "so an older end reads it: {written}"
         );
         let zoned = Start {
-            zone: Some(PathBuf::from("home/someone/dotfiles")),
+            zone: Some(PathBuf::from("home/someone/harbour")),
             ..start
         };
         let written = serde_json::to_string(&zoned).expect("a start writes");
         assert!(
-            written.contains(r#""zone":"home/someone/dotfiles""#),
+            written.contains(r#""zone":"home/someone/harbour""#),
             "{written}"
         );
         assert_eq!(
