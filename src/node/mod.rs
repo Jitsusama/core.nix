@@ -77,6 +77,7 @@ mod cell;
 mod comes_back;
 mod held_before;
 mod kept_told;
+mod line_kept;
 pub use kept_told::AfterBoot;
 mod made_again;
 mod returning;
@@ -7103,6 +7104,9 @@ struct Shared<S> {
     /// What paces the beginning again of the sessions a boot ended
     /// ([`Self::begin_kept_again`]).
     begun_again: Arc<begins_again::Pace>,
+    /// The seats the judgement before this one found, and the one
+    /// turn at keeping the lines of holds ([`line_kept`]).
+    kept_seats: Arc<line_kept::Seats>,
     /// What each session's row says of its return after a boot
     /// ([`returning`]).
     returns: Arc<returning::Book>,
@@ -10706,6 +10710,7 @@ impl<S: Store> Shared<S> {
             hostname: rustix::system::uname().nodename().to_string_lossy().into(),
             unreadable: Arc::default(),
             begun_again: Arc::default(),
+            kept_seats: Arc::default(),
             returns: Arc::default(),
             held_before: Arc::default(),
             carries_asking: Arc::default(),
@@ -11218,6 +11223,9 @@ impl<S: Store> Shared<S> {
         // one that ran on long enough to take its line is owed it no
         // more.
         self.rouse_judged();
+        // A seat or a hold found anew has its line kept now, and not
+        // at the minute's look.
+        self.keep_seated(&held);
     }
 
     /// The questions waiting and holds standing on the mesh as the daemon
@@ -32532,6 +32540,8 @@ mod tests {
     mod secret;
     // And the holds a node keeps word of past a boot.
     mod comes_back;
+    // And a line kept as its session is found in the hold.
+    mod line_kept;
     // And the sessions a boot ended, begun again.
     mod begins_again;
     // And one begun whose hold ended before it was here.
