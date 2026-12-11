@@ -43122,6 +43122,33 @@ mod tests {
         }
     }
 
+    // A room this node's own program reached at the place it names
+    // itself as has its fences handed on, and is still lent nothing
+    // by a lend that names it whole: no make booked the name.
+    #[tokio::test]
+    async fn a_lend_naming_a_machine_whole_is_no_machines_its_program_placed_alone() {
+        let placed = |connection| Connection {
+            releases: true,
+            named: Some(Arc::default()),
+            way: Some("maker-link tern".to_owned()),
+            ..connection
+        };
+        let said = said_to_tern_lent_by(handing_tern_alone, placed).await;
+        assert_eq!(
+            lent_among(&said),
+            Some(Lent::Refused {
+                status: 403,
+                why: ONLY_SAID.to_owned(),
+            }),
+            "a name a program's place alone held is lent nothing whole"
+        );
+        assert_eq!(
+            handed_among(&said),
+            Some(Hands::taken_back()),
+            "and is handed no key"
+        );
+    }
+
     // No link that comes in by a key is one a lend file lends over
     // today, so a key proves no name to a lend: were such a link ever
     // a worker's, the lend that names it whole would wait for a make
