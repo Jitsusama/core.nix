@@ -3102,8 +3102,7 @@ Singleton {
             { wants: wanting.some(session => session.presence?.session === one.id) }));
         const due = Reopening.carryOnsDue(asked, told, machineQueue.text(), now / 1000);
         for (const one of due) {
-            steerUnasked(runs(one.id).address,
-                { text: carryOn, id: `carry-on-${now}-${one.id}` });
+            steerUnasked(runs(one.id).address, carryOnSteer());
             carryingOn.told.push({ id: one.id, at: now / 1000 });
         }
         const telling = due.map(one => one.id);
@@ -3191,8 +3190,7 @@ Singleton {
     // (carryOnLater), as one woken is (wakeReopened).
     function carryOnJoined(session, next) {
         if (carryOnNow(next.one, next.kept))
-            steerUnasked(session.address,
-                { text: carryOn, id: `carry-on-${Date.now()}-${next.one.id}` });
+            steerUnasked(session.address, carryOnSteer());
         else
             carryOnLater(next.one, next.kept);
     }
@@ -3204,6 +3202,25 @@ Singleton {
     readonly property string carryOn: "[Automated message, no human input: the machine "
         + "restarted, and Reopen Them All reopened this session.] Carry on from where you "
         + "left off: your plan's next open item."
+    // The same through a session's steer inbox, said as the machine's and
+    // not as his: a press holds no word of his, and laid as his the line
+    // was kept among his own, eighteen of them after the restart of
+    // 2026-12-10, six listed as asks of his that no session owned (J7XHQN,
+    // 2026-12-11). The harness heads a machine's steer as automated
+    // itself, so these words carry no header of their own. No `by` names
+    // the launcher: the node refuses one on a steer that is no ordered
+    // carry, so until it passes one the session reads the node as the
+    // sayer. And it carries no id: an id opens a talk at the node, which
+    // the launcher lists under what he said to a session, and a machine's
+    // line is no talk of his. So nothing says back that a session took it,
+    // which the launcher never read (XL4N3E, 2026-12-11: with no id the
+    // harness writes no record of it).
+    readonly property string carryOnSteered: "The machine restarted, and Reopen Them All "
+        + "reopened this session. Carry on from where you left off: your plan's next open "
+        + "item."
+    function carryOnSteer() {
+        return { text: carryOnSteered, from: "machine" };
+    }
     // Each kept place found on its own screen as it's connected now, or a
     // gone screen's after the one in use's (Places.js), then in order.
     function reopenHere(here, gone, kept, told, momentOf, arranged, counted) {
@@ -3964,8 +3981,7 @@ Singleton {
         console.info(`sessions: waking ${id}, parked here, kept at ${root.keptSaid(at)}`);
         const telling = root.toTell(next) === root.carryOn;
         if (telling && !wokenByViewing(session) && carryOnNow(next.one, next.kept)) {
-            steerUnasked(session.address,
-                { text: carryOn, id: `carry-on-${Date.now()}-${id}` });
+            steerUnasked(session.address, carryOnSteer());
             return;
         }
         wake(session, true);
