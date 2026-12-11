@@ -633,18 +633,17 @@ def test_a_daemon_whose_socket_refuses_is_said_as_not_answering_and_why_without_
     bound = socket.socket(socket.AF_UNIX)
     bound.bind(str(refusing))
     bound.close()
-    with unheard_at(browser, tmp_path, refusing, size) as (opened, _):
+    unanswering = "Not hearing the disk's account. Its daemon isn't answering on this machine."
+    refused = "Not reaching its daemon: Connection refused (os error 111)."
+    with unheard_at(browser, tmp_path, refusing, size) as (opened, served):
         page = opened.page
         expect(
             page.locator("#lede"), "the page didn't say its daemon isn't answering"
-        ).to_have_text(
-            "Not hearing the disk's account. Its daemon isn't answering on this machine; "
-            "the line below says why."
-        )
+        ).to_have_text(unanswering)
         # Why, as the server said it less its socket's path, and not that anything stood.
         expect(
             page.locator("#standing"), "the standing line didn't say why in the page's words"
-        ).to_have_text("Not reaching its daemon: Connection refused (os error 111).")
+        ).to_have_text(refused)
         # Its daemon may yet start, so the page goes on saying what will come.
         expect(
             page.locator("#stamps"), "the stamps stopped saying a reading may come"
@@ -654,7 +653,23 @@ def test_a_daemon_whose_socket_refuses_is_said_as_not_answering_and_why_without_
         ).to_have_text(ONE_WILL)
         opened.holds_every_pixel()
         opened.passes_the_skills_checks()
-        heard_once_told(page, refusing, day)
+        # The sites' server goes: the standing line now says that and no longer why the
+        # daemon isn't answering, so the words under the title point at no line.
+        root, server = served
+        opened.loses(server)
+        the_page_stands(page, "stale")
+        expect(
+            page.locator("#lede"), "the words under the title changed as the server went"
+        ).to_have_text(unanswering)
+        expect(
+            page.locator("#standing"), "the standing line didn't say the server is away"
+        ).to_have_text("Not reaching the sites' server. Trying again.")
+        with serving_again(tmp_path, root):
+            the_page_stands(page, "broken", BACK_MS)
+            expect(
+                page.locator("#standing"), "the standing line didn't say why again"
+            ).to_have_text(refused)
+            heard_once_told(page, refusing, day)
 
 
 def test_a_disk_that_goes_leaves_none_drawn_as_if_it_stood(
@@ -1095,6 +1110,17 @@ def test_an_address_that_names_no_disk_leaves_the_disk_shown_and_one_no_longer_t
     expect(page.locator("#stamps"), "the stamps were another disk's").to_have_text("")
     expect(places, "the one disk told wasn't a place to go").to_have_count(1)
     expect(page.locator("#disks"), "the disks told weren't shown").to_be_visible()
+    # The daemon stops with that disk still asked for: the other's figure stays among the
+    # places to go, so the line says since when and that this is how it stood.
+    accounting_daemon.leave()
+    the_page_stands(page, "broken")
+    expect(
+        page.locator("#standing"), "a figure kept on the page wasn't said as how it stood"
+    ).to_have_text(re.compile(r"^Not live since \d\d:\d\d: .+\. This is how it stood then\.$"))
+    expect(places, "the disk kept was no longer a place to go").to_have_count(1)
+    accounting_daemon.start()
+    the_page_stands(page, "live", BACK_MS)
+    the_page_says(page, "No account of /home.", "the page back live forgot the disk asked for")
     # The link in the sentence goes to the disk that is told.
     page.locator("#lede a").click()
     the_page_says(page, SAID, "the disk still told wasn't shown when asked for")

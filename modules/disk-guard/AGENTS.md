@@ -1254,14 +1254,17 @@ or launchd, and [`home.nix`][2] the account's.
   says since when that isn't live and why. No reason reaches the
   standing line with the socket's whole path, which takes lines the
   head keeps no room for: the page cuts the server's line for a socket
-  it couldn't reach to why, over a disk drawn as over none. A page with
-  no disk drawn says why on its standing line in its own words, and
-  never that this is how it stood then, since nothing stood: not while
-  its daemon doesn't answer, and not while the sites' server is away,
-  when it says only that it isn't reaching the server and is trying
-  again. What it said of its daemon under its title and under its head
-  stays through the server's going and its return, as true as before,
-  until a disk is drawn, the daemon answers or the watch breaks for
+  it couldn't reach to why, over a disk drawn as over none. A page
+  holding no account says why on its standing line in its own words,
+  and never that this is how it stood then, since nothing stood: not
+  while its daemon doesn't answer, and not while the sites' server is
+  away, when it says only that it isn't reaching the server and is
+  trying again. A page whose address names a disk not told still shows
+  the other disks' figures as places to go, so it keeps the kit's
+  line, since when and how it stood. What a page holding no account
+  said of its daemon under its title and under its head stays through
+  the server's going and its return, pointing at no other line, until
+  an account is held, the daemon answers or the watch breaks for
   another reason.
   The feed passes the fields the page reads off a record's top and no
   other, from a list written by hand beside the list of those the

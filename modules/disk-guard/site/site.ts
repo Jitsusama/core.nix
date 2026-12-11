@@ -185,21 +185,24 @@ function sayWhen(): void {
   const trouble = problems.length > 0 ? ` Couldn't read: ${problems.join("; ")}.` : "";
   const account = chosen();
   const state = standing?.state;
-  if (account !== undefined || state === "live") {
+  // A disk asked for and not told still shows the others' figures as places to go, so
+  // only a page holding no account at all has nothing that stood.
+  const none = accounts.length === 0;
+  if (!none || state === "live") {
     unheardFor = undefined;
   } else if (state === "broken") {
     unheardFor = standing?.reason;
   }
-  // With no disk drawn, nothing stood to say "how it stood then" of, so the page says a
-  // watch that broke and a server that went in its own words, and the kit's stay for a
-  // disk drawn. The server's reason for a socket it couldn't reach reaches neither whole:
-  // its socket's path first takes lines the head keeps no room for.
+  // With no account held, nothing stood to say "how it stood then" of, so the page says a
+  // watch that broke and a server that went in its own words, and the kit's stay wherever
+  // a figure is on the page. The server's reason for a socket it couldn't reach reaches
+  // neither whole: its socket's path first takes lines the head keeps no room for.
   const why = unreached(standing?.reason);
   if (standing === undefined) {
     tell(standingLine, `Reaching its daemon.${trouble}`, "connecting");
-  } else if (account === undefined && state === "broken") {
+  } else if (none && state === "broken") {
     tell(standingLine, `${unheardStands(standing.reason)}${trouble}`, state);
-  } else if (account === undefined && state === "stale") {
+  } else if (none && state === "stale") {
     tell(standingLine, `${SERVER_AWAY}${trouble}`, state);
   } else {
     show(standingLine, why === undefined ? standing : { ...standing, reason: why }, trouble);

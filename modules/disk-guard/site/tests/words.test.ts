@@ -439,7 +439,7 @@ it("a daemon never heard is said by why: none on this machine, or one that didn'
   ]) {
     assert.equal(
       unheardSaid(reason),
-      "Its daemon isn't answering on this machine; the line below says why.",
+      "Its daemon isn't answering on this machine.",
       `a daemon that is there and said "${reason}" is one that isn't answering`,
     );
   }

@@ -415,6 +415,7 @@
         ],
         "counted_at": 1796884320.5,
         "holders_measured_at": 1796866920,
+        "holders_owed_since": null,
         "read_at": 1796911507,
         "count_notes": 0,
         "shared_between_classes_bytes": 1073741824,

@@ -388,13 +388,14 @@ function runsNone(reason: string | undefined): boolean {
  * machine that runs it, so a socket that isn't there is a machine that runs none: one that
  * imports the local sites without the daemon's module, which the workstation role brings
  * to every account, or one whose socket is gone. The page says so in its own words. Any
- * other reason is a daemon that is there and didn't answer, which the standing line says
- * why of.
+ * other reason is a daemon that is there and didn't answer. The standing line says why
+ * while the watch stands broken, and these words point at no line, since they stay while
+ * the sites' server is away and that line says another thing.
  */
 function unheardSaid(reason: string | undefined): string {
   return runsNone(reason)
     ? "No disk-account daemon runs on this machine, so there is no account to draw."
-    : "Its daemon isn't answering on this machine; the line below says why.";
+    : "Its daemon isn't answering on this machine.";
 }
 
 /**
