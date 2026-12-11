@@ -1068,8 +1068,10 @@ areas sharing one would hide one from a reader:
   node that begins none says it once its rows say each return; one
   started again in the same boot says it before its own look ends;
   a mark an earlier boot left ends none; one that can't be kept is
-  said once in the log, the look over all the same; and one half
-  written ends none and is written over.
+  said once in the log, the look over all the same; one half
+  written ends none and is written over; and the look is over only
+  once the rows were judged, so a node that never judged its
+  sessions says it with their rows there.
 - `returning.rs`: what a session's row says of its return after a
   boot. One a line is kept of says it waits, the hold the boot ended
   and why, from the node's first judgement and before any look; one

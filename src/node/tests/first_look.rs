@@ -229,3 +229,37 @@ async fn a_mark_half_written_ends_no_first_look_and_is_written_over() {
         "and nothing is left under the name it was written by"
     );
 }
+
+// The word waits on a judgement of the sessions, so the rows say
+// each return before it turns. A node that never judged its
+// sessions holds no row at all: where it is started to begin none,
+// its first look's minute asks that judgement, and once the record
+// says the look is over the row of a session a line is kept of is
+// there and says it waits. A node that said the word without that
+// judgement would say it over rows that say nothing.
+#[tokio::test]
+async fn the_first_look_is_over_only_once_the_rows_were_judged() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let folder = dir.path().join("comes-back");
+    fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&folder)
+        .expect("the folder its lines are kept in");
+    let line = json!({"id": "j1", "boot": "an-earlier-boot", "since": "2026-12-09T05:00:00Z",
+                      "folder": dir.path().join("harbour"), "cwd": dir.path().join("harbour"),
+                      "session": "s-one", "address": "LANE01", "ran": "none"});
+    fs::write(folder.join("j1.json"), line.to_string()).expect("its line");
+    let mut skiff = booted(dir.path());
+    skiff.after_boot = AfterBoot::BeginsNone;
+    assert!(
+        skiff.lock().state.sessions().is_empty(),
+        "no session is judged before its node first looks"
+    );
+    skiff.settle_carries();
+    is_over(&skiff).await;
+    assert_eq!(
+        returns(&skiff, "s-one")["state"],
+        "waits",
+        "its row is there and says it by the time the look is over"
+    );
+}
