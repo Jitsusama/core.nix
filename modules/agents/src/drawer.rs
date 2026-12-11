@@ -177,6 +177,12 @@ fn text<'a>(record: Option<&'a Value>, path: &str) -> &'a str {
         .unwrap_or("")
 }
 
+/// Each that says anything, a dot between them.
+fn joined_all(parts: &[String]) -> String {
+    let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+    joined(&parts, DOT)
+}
+
 /// The budget a session drew on last and how it stands, as its Budget
 /// says it: "Your AI proxy token · $24,349 of $40,000". None when the
 /// budgets don't name the session or the budget it names.
@@ -206,9 +212,13 @@ fn budget(budgets: Option<&Value>, session: &str) -> String {
         .unwrap_or_default()
 }
 
-/// What it landed last, newest by when: what and its ref, each an item
-/// the drawer keeps whole on its line, and when. Each is put on one
-/// line and cut as a pinned line is, since the same presence says them.
+/// What it landed last, newest by when of those that say anything:
+/// what and its ref, each an item the drawer keeps whole on its line,
+/// and when. Each is put on one line and cut as a pinned line is,
+/// since the same presence says them. One recorded with no words has
+/// nothing to say, so it is never the one read: read as the newest, it
+/// hid a landing with words under it, and an older line of the
+/// session's own led over that one (a council, 2026-12-11).
 fn landed(presence: Option<&Value>) -> Option<(Vec<String>, Option<i64>)> {
     let landings = presence?.get("landings")?.as_array()?;
     let at = |one: &Value| {
@@ -217,17 +227,21 @@ fn landed(presence: Option<&Value>) -> Option<(Vec<String>, Option<i64>)> {
             .unwrap_or("")
             .to_owned()
     };
-    let last = landings
+    let items = |one: &Value| -> Vec<String> {
+        [text(Some(one), "/what"), text(Some(one), "/ref")]
+            .into_iter()
+            .map(one_line)
+            .filter(|item| !item.is_empty())
+            .collect()
+    };
+    let (last, items) = landings
         .iter()
-        .fold(None::<&Value>, |newest, one| match newest {
-            Some(newest) if at(newest) >= at(one) => Some(newest),
+        .map(|one| (one, items(one)))
+        .filter(|(_, items)| !items.is_empty())
+        .fold(None::<(&Value, Vec<String>)>, |newest, one| match newest {
+            Some(newest) if at(newest.0) >= at(one.0) => Some(newest),
             _ => Some(one),
         })?;
-    let items = [text(Some(last), "/what"), text(Some(last), "/ref")]
-        .into_iter()
-        .map(one_line)
-        .filter(|item| !item.is_empty())
-        .collect();
     Some((items, last.get("at").and_then(clock::ms_of)))
 }
 
@@ -304,10 +318,10 @@ impl Fact {
 /// landed since. A line with no time it can be placed by gives way to a
 /// landing that has one, and is said where none does or none was
 /// recorded. A landing recorded with no words has nothing to say in its
-/// place, so its own words are said then, however old: the newer one
-/// silenced both (a council, 2026-12-11). Beside it, the landing it
-/// recorded where its own words took the place, with when, for the
-/// fold, or nothing to say there.
+/// place and is passed over (`landed`), so where every one is so its
+/// own words are said, however old. Beside it, the landing it recorded
+/// where its own words took the place, with when, for the fold, or
+/// nothing to say there.
 fn landed_last(presence: Option<&Value>) -> [Fact; 2] {
     let (items, at) = landed(presence).unwrap_or_default();
     let recorded = |id| Fact {
@@ -478,7 +492,12 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
         "own"
     };
     let hours = hours(known.spend, id);
-    let wants = joined(&[&one_line(said("/wants/said")), &needs.join(DOT)], DOT);
+    // Its quest's to-dos are words from outside as its want is, so each
+    // is put on one line the same way: joined as written, a title that
+    // turned text round bent the rest of the line (a council,
+    // 2026-12-11).
+    let needs: Vec<String> = needs.iter().map(|need| one_line(need)).collect();
+    let wants = joined(&[&one_line(said("/wants/said")), &joined_all(&needs)], DOT);
     let now = line(presence, "now");
     // Its step is folded where what it says it does, or what it needs
     // Joel for, took its place: it is what was measured, and was said
@@ -795,7 +814,9 @@ mod tests {
         presence["wants"] = json!({"said": "which way?"});
         let needs = |quest: &str| {
             assert_eq!(quest, "QEST-1", "asked for its own quest's needs");
-            vec!["Sign In".to_owned()]
+            // A title with a break, a mark that turns text round and
+            // one of nothing seen, which is no to-do to say.
+            vec!["Sign\n In\u{202e}".to_owned(), "\u{200b} ".to_owned()]
         };
         let known = Known {
             needs: &needs,
@@ -805,7 +826,7 @@ mod tests {
         let facts = facts(&drawn);
         assert!(
             facts.starts_with("Needs You For=which way? \u{b7} Sign In; Last Landing="),
-            "{facts}"
+            "its want, then each to-do on one line with nothing unseen in it: {facts}"
         );
         let fold = folded(&drawn);
         assert!(
@@ -1095,6 +1116,17 @@ mod tests {
         ] {
             assert_eq!(glance(strip), want, "{what}");
         }
+        // A landing recorded since with no words is never the one read:
+        // the newest that says anything is, so an older line of its own
+        // doesn't lead over it.
+        let presence = json!({"addresses": ["A"],
+            "landings": [landing[0].clone(), {"what": "\u{200b}", "at": "2026-11-10T21:00:00Z"}],
+            "strip": {"landed": {"text": "The one before", "at": "2026-11-10T20:43:59Z"}}});
+        assert_eq!(
+            facts(&alone(&presence)),
+            recorded,
+            "a landing with words under a newer one with none, both after its own line"
+        );
     }
 
     #[test]
