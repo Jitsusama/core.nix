@@ -15837,6 +15837,7 @@ mod tests {
     };
 
     use super::super::aside::fake::Failing;
+    use super::super::lock::{LOCK, LOCK_RETRY};
     use super::super::settle::theirs_beside;
     use super::super::watch::HEARD_WITHIN;
     use rustix::io::Errno;
@@ -20565,6 +20566,133 @@ mod tests {
             kestrel.read("attachments/map.md"),
             None,
             "and its removal did"
+        );
+    }
+
+    /// Lays a session's lock on the quest's record on `machine`: one
+    /// dated now whose holder this process can't look for, so the
+    /// node there waits on it. Answers where it lies.
+    fn held_by_a_session(machine: &Machine) -> PathBuf {
+        let lock = machine.places.quests.join(QUEST).join(LOCK);
+        let record = serde_json::json!({
+            "pid": 1,
+            "startedAt": jiff::Timestamp::now().as_millisecond(),
+            "pidns": "pid:[1]",
+        });
+        fs::write(&lock, record.to_string()).expect("a session's lock");
+        lock
+    }
+
+    /// Has a session on `machine` that holds the quest's lock at
+    /// `lock` write `text` as the record's `path` and then let the
+    /// lock go, once the node there has had the time of eight tries
+    /// for the lock to come to wait on it. A node that looks only
+    /// once it holds the lock needs none of that time.
+    fn writes_and_lets_go(
+        machine: &Machine,
+        lock: PathBuf,
+        path: &str,
+        text: &'static str,
+    ) -> std::thread::JoinHandle<()> {
+        let at = machine.places.quests.join(QUEST).join(path);
+        std::thread::spawn(move || {
+            std::thread::sleep(LOCK_RETRY * 8);
+            fs::write(at, text).expect("the session writes");
+            fs::remove_file(lock).expect("the session lets go");
+        })
+    }
+
+    /// Skiff and kestrel, each holding `text` as the quest's `path`,
+    /// and the two ends of their talk.
+    fn both_hold(path: &str, text: &str) -> ((Machine, Machine), (Exchange, Exchange)) {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write(path, text);
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert_eq!(kestrel.read(path).as_deref(), Some(text), "it crossed");
+        ((skiff, kestrel), (near, far))
+    }
+
+    // A session writes a record's file while it holds the quest's
+    // lock, and the node waited on that lock only to write: what it
+    // wrote it had settled from a look made before the wait. So the
+    // other end's copy went over what the session wrote meanwhile,
+    // which was kept nowhere.
+    #[test]
+    fn what_a_session_wrote_holding_the_quests_lock_isnt_written_over() {
+        const MAP: &str = "attachments/map.md";
+        let ((skiff, kestrel), (mut near, mut far)) = both_hold(MAP, "map\n");
+        skiff.write(MAP, "skiff's map\n");
+        let lock = held_by_a_session(&kestrel);
+        let session = writes_and_lets_go(&kestrel, lock, MAP, "the session's map\n");
+        talk(&mut near, &mut far);
+        session.join().expect("the session ended");
+        assert_eq!(
+            kestrel.read(MAP).as_deref(),
+            Some("the session's map\n"),
+            "what the session wrote under the lock stands"
+        );
+        let attached = kestrel.places.quests.join(QUEST).join("attachments");
+        let beside = fs::read_dir(attached)
+            .expect("listed")
+            .filter_map(Result::ok)
+            .filter(|entry| {
+                fs::read_to_string(entry.path()).is_ok_and(|text| text == "skiff's map\n")
+            })
+            .count();
+        assert_eq!(beside, 1, "and skiff's copy is put beside it");
+    }
+
+    // So with a deletion, which took away what the session wrote.
+    #[test]
+    fn what_a_session_wrote_holding_the_quests_lock_isnt_taken_away() {
+        const MAP: &str = "attachments/map.md";
+        let ((skiff, kestrel), (mut near, mut far)) = both_hold(MAP, "map\n");
+        fs::remove_file(skiff.places.quests.join(QUEST).join(MAP)).expect("removed");
+        let lock = held_by_a_session(&kestrel);
+        let session = writes_and_lets_go(&kestrel, lock, MAP, "the session's map\n");
+        talk(&mut near, &mut far);
+        session.join().expect("the session ended");
+        assert_eq!(
+            kestrel.read(MAP).as_deref(),
+            Some("the session's map\n"),
+            "what the session wrote under the lock stands"
+        );
+        talk(&mut near, &mut far);
+        assert_eq!(
+            skiff.read(MAP).as_deref(),
+            Some("the session's map\n"),
+            "and crosses to the end that deleted its copy"
+        );
+    }
+
+    // And with a merge, made of this end's copy as it was read before
+    // the wait: the line the session wrote meanwhile was in neither.
+    #[test]
+    fn what_a_session_wrote_holding_the_quests_lock_is_merged_too() {
+        const LOG: &str = "harness.log";
+        let ((skiff, kestrel), (mut near, mut far)) = both_hold(LOG, "began\n");
+        skiff.write(LOG, "began\nskiff's line\n");
+        kestrel.write(LOG, "began\nkestrel's line\n");
+        let lock = held_by_a_session(&kestrel);
+        let text = "began\nkestrel's line\nthe session's line\n";
+        let session = writes_and_lets_go(&kestrel, lock, LOG, text);
+        talk(&mut near, &mut far);
+        session.join().expect("the session ended");
+        let merged = kestrel.read(LOG).unwrap_or_default();
+        let lines: BTreeSet<&str> = merged.lines().collect();
+        let all = [
+            "began",
+            "kestrel's line",
+            "skiff's line",
+            "the session's line",
+        ];
+        assert_eq!(
+            lines,
+            BTreeSet::from(all),
+            "each end's lines and the session's are in the merge: {merged:?}"
         );
     }
 

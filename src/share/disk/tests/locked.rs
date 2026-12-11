@@ -190,3 +190,28 @@ fn a_quests_lock_with_no_record_is_left_once_its_file_is_thirty_seconds_old() {
         });
     }
 }
+
+// The node looks at a record's file under the quest's lock, and the
+// write that look settles takes the lock for itself: the thread that
+// holds a lock takes it again at once, and it is let go once, by
+// whichever of the two is done last.
+#[test]
+fn a_quests_lock_is_taken_again_at_once_by_the_thread_that_holds_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let lock = dir.path().join(LOCK);
+    for first_done_first in [false, true] {
+        let held = QuestLock::take(dir.path()).expect("taken");
+        let again = QuestLock::take(dir.path());
+        let refused = again.as_ref().err().map(ToString::to_string);
+        assert_eq!(refused, None, "the thread that holds it takes it again");
+        let (one, other) = if first_done_first {
+            (Ok(held), again)
+        } else {
+            (again, Ok(held))
+        };
+        drop(one);
+        assert!(lock.exists(), "held until both are done");
+        drop(other);
+        assert!(!lock.exists(), "and then let go");
+    }
+}
