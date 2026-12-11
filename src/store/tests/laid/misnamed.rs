@@ -47,11 +47,22 @@
 //! a file named for its session, of skiff's, still refuses tern's
 //! word of that session.
 //!
+//! And of the folder's answer itself: two names are the very same
+//! file only where that file has the one link, so a second link
+//! laid to a session's own file is no answer of a folding volume's.
+//!
 //! Where the folder these cases make folds letters' case, a name
 //! and a session that differ by case alone are one file's, so the
 //! cases of that kind hold instead that the file is read as its
-//! session's and refuses tern's word, as it did. No gate runs them
-//! there.
+//! session's and refuses tern's word, as it did. The checks run
+//! on Linux, where nothing folds, run none of that; a Mac's tests
+//! run it, and there the case of a file beside the one truly
+//! named, and the case that a file of two links is read under
+//! neither of its names, end at once and hold nothing.
+//!
+//! No case here runs a closed folder, a look the folder fails, a
+//! file written whole between the folder's looks, or a file whose
+//! name ends in other letters than the suffix's own.
 //!
 //! The row of our own review of the pins in `stray.rs` (10 December
 //! 2026), which the seat that reads for the machines' safety ranked
@@ -165,16 +176,22 @@ fn a_file_whose_name_and_session_differ_by_letters_case_alone_holds_no_place() {
         let (_dir, store, presence) = alone();
         let folds = folds(&presence);
         lay_as(&presence, name, &carried(session), 0o644);
+        let read = sessions_of(&store);
         let mut word = tern01();
         word["session"] = json!(of);
         let put = store.put_presence(of, "tern", &word);
 
         if folds {
+            assert_eq!(read, [session], "its session's own file, to the reading");
             assert_eq!(sessions_of(&store), [session], "its session's own file");
             let refused = put.expect_err("skiff's, by the file the folder answers with");
             assert_eq!(refused.kind(), std::io::ErrorKind::PermissionDenied);
             continue;
         }
+        assert!(
+            read.is_empty(),
+            "none to the reading before any put: {read:?}"
+        );
         put.expect("tern's word of the session the name is of is taken");
         let held = store.presences();
         assert_eq!(held.len(), 1, "the one presence, under {name}: {held:?}");
@@ -183,6 +200,33 @@ fn a_file_whose_name_and_session_differ_by_letters_case_alone_holds_no_place() {
             (of, Some("tern"))
         );
     }
+}
+
+// The folder's answer is of one file with the one link. A second
+// link gives two names the same file too, and is no such answer.
+#[test]
+fn two_names_are_the_same_file_only_where_it_has_the_one_link() {
+    let (_dir, _store, presence) = alone();
+    let stamp = |name: &str| {
+        (crate::store::folder::stamp_at(&presence.join(name)).expect("looked at")).expect("there")
+    };
+    lay_as(&presence, "stray.json", &carried("stray"), 0o644);
+    lay_as(&presence, "other.json", &carried("other"), 0o644);
+    assert!(
+        stamp("stray.json").same_file(&stamp("stray.json")),
+        "one name, asked twice"
+    );
+    assert!(
+        !stamp("stray.json").same_file(&stamp("other.json")),
+        "two files"
+    );
+
+    fs::hard_link(presence.join("stray.json"), presence.join("linked.json")).expect("linked");
+
+    assert!(
+        !stamp("stray.json").same_file(&stamp("linked.json")),
+        "two links to one file"
+    );
 }
 
 #[test]
