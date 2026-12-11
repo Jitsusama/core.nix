@@ -1016,6 +1016,9 @@ def test_a_link_no_checkout_is_of_begins_in_a_folder_of_its_own(
         assert "asked for with no repository" in told, (
             f"pi wasn't told it works in no repository: {told!r}"
         )
+        assert "Its link leads to github.com/harbour/nowhere" in told, (
+            f"pi wasn't told which repository its link leads to: {told!r}"
+        )
     finally:
         desktop.launcher_left_closed()
         # Its window too, opened or not by the time a failure came, so the next walk has none.
