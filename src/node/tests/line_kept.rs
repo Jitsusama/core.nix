@@ -497,3 +497,107 @@ async fn three_lines_where_each_took_the_one_before_begin_their_session_at_the_l
         "and the session is begun once"
     );
 }
+
+// A line is believed to have taken another over only where it is
+// the node's account's alone to write. One another account could
+// write would else take an honest line away by naming it, and have
+// the session begun by its own word. Such a pair is left as two
+// lines that name no other are: the session is begun by neither,
+// both stand, and the log says why.
+#[tokio::test]
+async fn a_line_another_account_could_write_takes_no_line_over_by_naming_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let before = crate::lines::said().len();
+    let older = json!({"since": "2026-12-09T01:00:00Z", "ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "o1", ("s-one", "LANE01"), &older);
+    let newer = json!({"since": "2026-12-09T02:00:00Z", "ran": "none", "took": "o1"});
+    left_by_a_boot(&skiff, dir.path(), "n1", ("s-one", "LANE01"), &newer);
+    let open = fs::Permissions::from_mode(0o664);
+    fs::set_permissions(dir.path().join("comes-back").join("n1.json"), open)
+        .expect("opened to a group's writing");
+
+    assert!(
+        looks_and_begins_none(&skiff, dir.path()).await,
+        "the session is begun by neither"
+    );
+    assert!(
+        line(dir.path(), "o1").is_some() && line(dir.path(), "n1").is_some(),
+        "and both lines stand"
+    );
+    let said = crate::lines::said()[before..].join("\n");
+    assert!(
+        said.contains("the holds n1 and o1 each keep it as theirs"),
+        "which the log says: {said}"
+    );
+}
+
+// Two lines that each name the other as the line it took over tell
+// nothing of which is the session's own, and no node lays such a
+// pair. Until this was cased each was begun in its turn, since
+// each left the other out of its count. The session is begun by
+// neither and both stand.
+#[tokio::test]
+async fn two_lines_that_each_name_the_other_as_taken_over_begin_their_session_by_neither() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let before = crate::lines::said().len();
+    let older = json!({"since": "2026-12-09T01:00:00Z", "ran": "none", "took": "n1"});
+    left_by_a_boot(&skiff, dir.path(), "o1", ("s-one", "LANE01"), &older);
+    let newer = json!({"since": "2026-12-09T02:00:00Z", "ran": "none", "took": "o1"});
+    left_by_a_boot(&skiff, dir.path(), "n1", ("s-one", "LANE01"), &newer);
+
+    assert!(
+        looks_and_begins_none(&skiff, dir.path()).await,
+        "the session is begun by neither"
+    );
+    assert!(
+        line(dir.path(), "o1").is_some() && line(dir.path(), "n1").is_some(),
+        "and both lines stand"
+    );
+    let said = crate::lines::said()[before..].join("\n");
+    assert!(
+        said.contains("the holds n1 and o1 each keep it as theirs"),
+        "which the log says: {said}"
+    );
+}
+
+// A hold that resumes a line's session is laid no line where the
+// kept lines can't be listed: whether one of that hold is kept
+// already can't be told, so nothing is written over what may
+// stand there, and the old line stands. Until this was cased a
+// listing that failed read as no line kept, and the write was
+// tried.
+#[tokio::test]
+async fn a_hold_resuming_a_session_whose_lines_cant_be_listed_is_laid_no_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut skiff = keeping(dir.path(), &store);
+    fs::create_dir(dir.path().join("kept-disk")).expect("the kept disk");
+    let named = dir.path().join("kept-disk").join("holds");
+    skiff.holds_kept = Some(named.clone());
+    let kept = skiff.kept_holds();
+    let old = json!({"id": "o1", "boot": "an-earlier-boot", "since": "2026-12-09T05:00:00Z",
+                     "folder": dir.path().join("harbour"), "session": "s-one",
+                     "address": "LANE01", "ran": "none"});
+    let old = serde_json::from_value(old).expect("a line");
+    kept.keep(&old).expect("the old line is kept");
+    let resumes = json!({"command": ["pi", "--session", "s-one"]});
+    holds(dir.path(), "n1", &resumes);
+    fs::set_permissions(&named, fs::Permissions::from_mode(0o750)).expect("opened to a group");
+    assert!(kept.lines().is_err(), "the lines can't be listed");
+
+    let before = crate::lines::said().len();
+    let came = skiff.taken_over(&kept, "this-boot", &old, false, &[]);
+    assert!(came.is_err(), "the old line is to stand");
+    let said = crate::lines::said()[before..].join("\n");
+    assert!(
+        !said.contains("can't be kept"),
+        "and no write of the hold's line is tried: {said}"
+    );
+    fs::set_permissions(&named, fs::Permissions::from_mode(0o700)).expect("shut again");
+    assert!(
+        !named.join("n1.json").exists() && named.join("o1.json").exists(),
+        "none is laid, and the old line stands"
+    );
+}

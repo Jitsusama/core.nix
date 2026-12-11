@@ -1013,7 +1013,14 @@ areas sharing one would hide one from a reader:
   it took over, which each look leaves while no session stands
   there; two lines of one session where one names the other begin
   it once, by the newer; and a line let go for another cause lays
-  none.
+  none. A line another account could write takes none over by
+  naming it, nor do two that each name the other: each such pair
+  begins its session by neither. Three where each took the one
+  before begin theirs at the look after. A hold whose line can't
+  be written leaves the old line, said once, and one whose lines
+  can't be listed is laid none; a hold with a line already keeps
+  it, and the line laid keeps the stricter fence and the hold's
+  own model.
 - `returning.rs`: what a session's row says of its return after a
   boot. One a line is kept of says it waits, the hold the boot ended
   and why, from the node's first judgement and before any look; one
