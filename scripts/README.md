@@ -122,12 +122,23 @@ Programs run beside the repository rather than built into the command:
   before main gained what the tip made again holds, so before main
   moves `land` type-checks that tip itself and lints it, laid as a
   folder in `merge-train-check` in the checkout's git folder with
-  the build kept beside it: `nix develop path:TREE -c cargo clippy
-  --color never --locked --all-targets -- -D warnings`, under a
-  minute to about three with a build kept, by what else the machine
-  runs, and three and a half to five with none; over one copy of
-  a kept build clippy took 230 to 236 seconds where the type-check
-  it replaced took 206 to 221. A tip that doesn't
+  the build kept beside it: `nix develop path:TREE -c cargo-clippy
+  clippy --color never --locked --all-targets -- -D warnings`,
+  clippy asked by its program's own name, since an alias named
+  `clippy` in a cargo config of the tip's or the checkout's would
+  answer `cargo clippy` in its place, and one that ended well
+  would land a tip that doesn't compile. The lander's `RUSTFLAGS`,
+  `CARGO_ENCODED_RUSTFLAGS` and `CARGO_BUILD_RUSTFLAGS` are taken
+  out of what cargo is given, since flags there can quiet every
+  lint; a compiler or a wrapper that a cargo config of the
+  lander's names is still trusted, as it was when cargo was asked
+  to type-check. With a build kept it took 62 to 236 seconds in
+  the measures of 11 December 2026: 230 to 236 where the
+  type-check it replaced took 206 to 221 over the same copy, and
+  62 and 63 in the two askings after the last of those; what
+  parts the long ones from the short was not found. With no build kept it
+  wasn't measured: the type-check took three and a half to five
+  minutes so. A tip that doesn't
   type-check doesn't land, and `land` says cargo's first error and
   its place. A tip that a lint or a warning refuses doesn't land
   either: `land` names the lint and its place, as `the lint
@@ -199,9 +210,9 @@ Programs run beside the repository rather than built into the command:
   another hand holds the folder, and only where it didn't, `rm -rf
   "$d/tree"`, `mkdir -p "$d/tree" "$d/target"`, `git archive
   origin/main | tar -xm -C "$d/tree"`, then in `$d/tree`,
-  `CARGO_TARGET_DIR="$d/target" nix develop "path:$d/tree" -c cargo
-  clippy --color never --locked --all-targets -- -D warnings <
-  /dev/null`, and last
+  `CARGO_TARGET_DIR="$d/target" nix develop "path:$d/tree" -c
+  cargo-clippy clippy --color never --locked --all-targets -- -D
+  warnings < /dev/null`, and last
   `rm "$d/held"`. A hand that leaves its `held` has every landing of
   the checkout wait for as long as its shell lives.
   Where
