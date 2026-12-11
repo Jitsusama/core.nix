@@ -290,7 +290,9 @@ let
   # moving is Scrolling there, since Moving is the picture viewer's. The
   # lines in view, and the links and files, are groups of their own, so
   # none lists more than the launcher's thirteen rows. An arrow moves as its
-  # letter but is never listed. Zoom is the reader's own, as Vim has none.
+  # letter and is listed after it, with the letter's words, since his
+  # keyboard has h, j, k and l on no row (Joel, 2026-12-10: "hjkl really
+  # don't work for me"). Zoom is the reader's own, as Vim has none.
   key = group: act: chord: does: {
     inherit
       group
@@ -324,8 +326,10 @@ let
   onFind = on "on the find line";
   keys = [
     (moving "down" "j" "Down a line")
+    (moving "down" "Down" "Down a line")
     (moving "scroll-down" "Ctrl+E" "The view down a line")
     (moving "up" "k" "Up a line")
+    (moving "up" "Up" "Up a line")
     (moving "scroll-up" "Ctrl+Y" "The view up a line")
     (moving "half-down" "Ctrl+D" "Down half a screen")
     (moving "half-up" "Ctrl+U" "Up half a screen")
@@ -367,7 +371,9 @@ let
     (searching "next" "n" "On to the next match")
     (searching "previous" "N" "Back to the match before")
     (leftRight "left" "h" "A character left")
+    (leftRight "left" "Left" "A character left")
     (leftRight "right" "l" "A character right")
+    (leftRight "right" "Right" "A character right")
     (leftRight "word-on" "w" "On to the next word")
     (leftRight "word-back" "b" "Back to a word's start")
     (leftRight "word-end" "e" "On to a word's end")
@@ -417,8 +423,10 @@ let
     (onLines "delete-to-start" "Ctrl+U" "Delete everything typed")
     (onCommand "run" "Return" "Run the command typed")
     (onFind "open" "Return" "Search for what's typed")
+    (onCommand "next-row" "Down" "Choose the next command in the menu")
     (onCommand "next-row" "Tab" "Choose the next command in the menu")
     (onCommand "next-row" "Ctrl+N" "Choose the next command in the menu")
+    (onCommand "previous-row" "Up" "Choose the command before in the menu")
     (onCommand "previous-row" "Shift+Tab" "Choose the command before in the menu")
     (onCommand "previous-row" "Ctrl+P" "Choose the command before in the menu")
     (onCommand "take-name" "Ctrl+Y" "Take the command chosen")

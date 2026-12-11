@@ -1004,9 +1004,12 @@ QtObject {
     // The drawer as a window: Vim's window keys go into it from the rows,
     // where its keys are a page's in normal, Ctrl+W l to the window right,
     // and Ctrl+W h, ZZ or :q come back, Ctrl+W w going either way. No arrow
-    // goes in or out of it; inside, each is its letter's move and nothing
-    // else, as in a buffer (Joel, 2026-11-05: "In normal mode, in a buffer,
-    // arrows move the cursor"). q alone only says how to close there, as
+    // alone goes in or out of it; inside, each is its letter's move and
+    // nothing else, as in a buffer (Joel, 2026-11-05: "In normal mode, in a
+    // buffer, arrows move the cursor"), and after Ctrl+W each is its letter
+    // too, as Vim's own is (Joel, 2026-12-10: "in the launcher ctrl-w only
+    // accept h and l", on Colemak Mod-DH, where h j k l sit on no row).
+    // q alone only says how to close there, as
     // Joel asked of every modal surface, and Escape at rest does nothing in
     // a window (2026-11-04, VKCF3Z's spec v2).
     function drawerKeys(holds) {
@@ -1023,6 +1026,15 @@ QtObject {
                 ["normal", "drawer", "rows", "next"]],
             ["and Ctrl+W h comes back to the rows", into.concat(["Ctrl+w", "h"]),
                 ["normal", "drawer", "rows"]],
+            ["Ctrl+W and the right arrow go in as Ctrl+W l, and the left comes back as h",
+                ["Escape", "Ctrl+w", "Right", "Ctrl+w", "Left", "j"],
+                ["normal", "drawer", "rows", "next"]],
+            ["Ctrl+W and the left arrow do nothing on the rows, nor the right in the drawer",
+                ["Escape", "Ctrl+w", "Left", "Ctrl+w", "Right", "Ctrl+w", "Right", "Ctrl+w",
+                    "Left", "j"],
+                ["normal", "drawer", "rows", "next"]],
+            ["Ctrl+W and an arrow up or down are no window's, and let go",
+                ["Escape", "Ctrl+w", "Down", "Ctrl+w", "Up", "j"], ["normal", "next"]],
             ["Ctrl+W w goes to the other either way",
                 ["Escape", "Ctrl+w", "w", "Ctrl+w", "w"], ["normal", "drawer", "rows"]],
             ["Ctrl+W h does nothing on the rows, nor Ctrl+W l in the drawer",
@@ -3186,7 +3198,8 @@ QtObject {
             insert: "Insert", page: "Drawer", pageVisual: "Choosing" };
         const list = Listed.keyList(Keys.table, lines, modes);
         const keyed = value => (list.find(line => line.value === value) ?? {}).label;
-        holds("the list's rows, Vim's alone", keyed("rows"), "j  k");
+        holds("the list's rows, Vim's and then their arrows", keyed("rows"),
+            "j  k  \u2193  \u2191");
         holds("the list's ends, a sequence as Vim writes it", keyed("ends"), "gg  G");
         holds("the list's screens, Ctrl's before the named keys", keyed("screen"),
             "Ctrl+F  Ctrl+B");
@@ -3230,15 +3243,18 @@ QtObject {
         holds("the command line's menu, as Vim's", keyed("menu"), "Ctrl+N  Ctrl+P");
         holds("no line scrolls the drawer with Shift and an arrow",
             list.filter(line => (line.label ?? "").includes("\u21e7+\u2193")).length, 0);
-        holds("the list's way into the drawer, Vim's window keys first",
-            keyed("into the drawer"), "Ctrl+W l");
-        // In the drawer, its lines and along them, Vim's first and the arrow,
-        // a line scrolled by Ctrl, and Space with the left arrow back.
-        holds("the drawer's lines", keyed("lines"), "j  k");
-        holds("the drawer's letters along a line", keyed("along"), "h  l");
+        // With room for one way alone, the window key every layout reaches:
+        // Ctrl+W and the arrow, not Ctrl+W and the letter it is.
+        holds("the list's way into the drawer, Vim's window key and the arrow",
+            keyed("into the drawer"), "Ctrl+W \u2192");
+        // In the drawer, its lines and along them, Vim's first and then the
+        // arrows, a line scrolled by Ctrl, and Ctrl+W with the left arrow back.
+        holds("the drawer's lines", keyed("lines"), "j  k  \u2193  \u2191");
+        holds("the drawer's letters along a line", keyed("along"),
+            "h  l  \u2190  \u2192");
         holds("the drawer's scroll by a line", keyed("scroll"), "Ctrl+E  Ctrl+Y");
-        holds("the drawer's way back, Vim's window key and :q", keyed("back"),
-            "Ctrl+W h  :q");
+        holds("the drawer's way back, Vim's window key with the arrow and :q", keyed("back"),
+            "Ctrl+W \u2190  :q");
         holds("the drawer's search, either way", keyed("seek"), "/  ?");
         holds("and on to its next match, either way", keyed("seek on"), "n  N");
         holds("the drawer's visual, by letters and lines", keyed("select"), "v  V");
@@ -3277,7 +3293,8 @@ QtObject {
         holds("the drawer's moves, as normal's on the rows",
             ["gg  G", "H  M  L", "Ctrl+D  Ctrl+U", "Ctrl+F  Ctrl+B", "3j  12G"]
                 .filter(keys => !sections.Drawer.includes(keys.split("  ")[0])), []);
-        holds("the find's next row, Ctrl+N", keyed("next row"), "Ctrl+N");
+        holds("the find's next row, Ctrl+N and its arrow", keyed("next row"),
+            "Ctrl+N  \u2193");
         holds("the find's caret", keyed("caret"), "\u2190  \u2192");
         holds("the find's word deleted", keyed("word"), "Ctrl+W");
         // The find's foot names Tab on a row holding parts, so its list
@@ -3297,33 +3314,57 @@ QtObject {
             facts.filter(line => line.label === "").length, 0);
         // In normal, in a buffer, the arrows move the cursor (Joel,
         // 2026-11-05 12:1x): where nothing types, an arrow is bound only
-        // beside its letter, as its motion, and the list names it never.
+        // beside its letter, to what the letter does, and the list names it
+        // after the letter (Joel, 2026-12-10: "hjkl really don't work for
+        // me"). On a row h and l move nothing and only say so, which no
+        // arrow does.
         const arrows = ["Up", "Down", "Left", "Right"];
         const letterOf = { Down: "j", Up: "k", Left: "h", Right: "l" };
-        const motions = ["next", "previous", "letterBack", "letterNext", "left", "right"];
-        holds("an arrow alone is only its letter's motion, the drawer's page's too", Keys.table
+        holds("an arrow alone is only its letter's act, the drawer's page's too", Keys.table
             .filter(one => ["normal", "visual", "words", "page", "pageVisual"]
                 .includes(one.mode))
             .filter(one => one.keys.some(key => arrows.includes(key)
-                && (!motions.includes(one.act) || !one.keys.includes(letterOf[key]))))
+                && !one.keys.includes(letterOf[key])))
             .map(one => one.act), []);
-        // Nor with Shift, nor as any key of a sequence, as the key language's
-        // own check refuses (#1865), which can't see this table, the drawer's
-        // page and its visual among them. A chord his
-        // leader begins, as his Neovim's Space and an arrow, may overlay
-        // Vim's own keys (Joel, 5 November): only those may hold an arrow.
+        // Nor with Shift, and in a sequence only as its letter there: the
+        // same keys with the letter in the arrow's place are the act's
+        // too, as Ctrl+W and an arrow are Vim's own. The key language's
+        // check can't see this table, the drawer's page and its visual
+        // among them. A chord his leader begins, as his Neovim's Space
+        // and an arrow, may overlay Vim's own keys (Joel, 5 November).
         const arrowed = key => arrows.some(arrow => key === arrow || key === `Shift+${arrow}`);
         const led = keys => Array.isArray(keys) && keys[0] === "Space";
-        holds("nor with Shift or in a sequence, the drawer's page's too", Keys.table
+        const byLetter = keys => JSON.stringify(keys.map(key => letterOf[key] ?? key));
+        const asLetter = (one, keys) => !keys.some(key => key.startsWith("Shift+"))
+            && one.keys.some(other => Array.isArray(other) && !other.some(arrowed)
+                && JSON.stringify(other) === byLetter(keys));
+        holds("nor with Shift, nor in a sequence but as its letter there", Keys.table
             .filter(one => ["normal", "visual", "words", "page", "pageVisual"]
                 .includes(one.mode))
             .filter(one => one.keys.some(keys => !led(keys) && (Array.isArray(keys)
-                ? keys.some(arrowed) : keys.startsWith("Shift+") && arrowed(keys))))
+                ? keys.some(arrowed) && !asLetter(one, keys)
+                : keys.startsWith("Shift+") && arrowed(keys))))
             .map(one => one.act), []);
-        holds("and its sections name no arrow", sections.Drawer.concat(sections.Choosing)
-            .filter(key => arrows.map(Listed.face).includes(key)), []);
-        holds("normal's section names no arrow alone",
-            sections.Normal.filter(key => arrows.map(Listed.face).includes(key)), []);
+        holds("every sequence ending in h or l that moves between windows has its arrow",
+            Keys.table.filter(one => one.keys.some(keys => Array.isArray(keys)
+                && keys[0] === "Ctrl+w" && ["h", "l"].includes(keys[1])
+                && !one.keys.some(other => Array.isArray(other)
+                    && byLetter(other) === JSON.stringify(keys) && other.some(arrowed))))
+                .map(one => one.act), []);
+        const faced = arrows.map(Listed.face);
+        holds("the drawer's section names each arrow, after its letter",
+            ["j", "k", "h", "l"].map(key => sections.Drawer.indexOf(key) >= 0
+                && sections.Drawer.indexOf(key)
+                    < sections.Drawer.indexOf(Listed.face({ j: "Down", k: "Up", h: "Left",
+                        l: "Right" }[key]))),
+            [true, true, true, true]);
+        holds("choosing in it names none of its own",
+            sections.Choosing.filter(key => faced.includes(key)), []);
+        holds("normal's section names the rows' arrows, after their letters",
+            [sections.Normal.indexOf("j") < sections.Normal.indexOf("\u2193"),
+                sections.Normal.indexOf("k") < sections.Normal.indexOf("\u2191"),
+                sections.Normal.includes("\u2190")],
+            [true, true, false]);
         // The narrowest plate's names sit whole at 16 figures; 14 leaves a
         // glyph's room.
         holds("every line's keys are short enough to sit whole",
