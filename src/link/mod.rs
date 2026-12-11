@@ -61907,6 +61907,36 @@ mod tests {
         );
     }
 
+    // Our councils on the rest of a way that keeps no name (000127:
+    // F1, F6, F15; 000128: F19, F22, F28), 11 December 2026: the far
+    // end of a link taken over is taken over too, at its own
+    // machine, and closes, and which of the two a link hears first
+    // is by chance. One that heard the close before its own look at
+    // the asks ended as one whose far end left, and said of no newer
+    // link, so what keeps a way's link up learned on some rounds
+    // alone whose newer link it was.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_whose_far_end_left_as_a_newer_link_asked_ends_as_taken_over() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let (end, lines, writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        // The link is at rest in its loop, its next look at the asks
+        // most of a second off.
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        skiff.supersede("tern").expect("a memory store asks");
+        drop((lines, writing));
+        let ended = tokio::time::timeout(PATIENCE, end)
+            .await
+            .expect("the link ends as its far end went")
+            .expect("its task runs to its end");
+        assert!(
+            ended
+                .as_ref()
+                .is_err_and(|why| why.to_string() == "a newer link with tern took over"),
+            "a newer link asked for its claim as its far end left: {ended:?}"
+        );
+    }
+
     // Council 000146: a link that died as it said lines again had
     // taken its keep's worth out of what it owed before it wrote
     // any, so those unwritten were in no count as it ended, and
