@@ -11360,6 +11360,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, open at the fence `fences` says its cell runs in, the strictest where it says none; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
+| `{"Entries": {"session", "after"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what this machine's reader says of the log a session here writes (A session's entries are said as data); only the person's own login is answered |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
@@ -23512,6 +23513,54 @@ doesn't read as its maker it says once what it read, the name its
 record holds among it. No frame of a link
 bears a recall yet, so no end asks this of its node: a session on
 another machine is `unread` still.
+
+A session's entries are said as data. They are the lines of the log
+it writes, and the person's own login asks them of this machine's
+node as `{"Entries": {"session", "after"}}` on its socket: `session`
+the session's id and `after`, where it is said, the id of an entry
+to read on from, each an `id` as a recall's is. The asker is judged
+as a recall's is and refused in a recall's words, with
+`read a session's entries` for what it may not do. An ask that
+names what is no such `id` is refused before any reader is run; a
+session the record shows on another machine is refused as
+`that session runs on MACHINE, and no link carries a session's entries yet`;
+and a node started with no reader refuses each ask as
+`this machine's node was given no reader of entries (--entries-with)`.
+The node reads no log. It runs the machine's reader, the words its
+start names as `--entries-with JSON`, hands it `{"session", "after"}`
+as one line on its input, which it holds open, and sends on each
+line the reader prints as it comes. It answers
+`{"Entering": {"machine"}}`, this machine's name, and then a line
+each of `{"Out": BYTES}`, the base64 of 65536 bytes at most of what
+the reader printed, each written before the next is taken and four
+waiting at most, so an asker that reads slowly slows the reader.
+One line ends the answer: `"Ended"`, the reader ended well;
+`{"Cut": {"after", "why"}}`, the node ended it at a bound of its
+own; or `{"Failed": WHY}`, the reader didn't start, ended badly,
+printed a line past 68157440 bytes, or reached a bound before the
+node had sent an entry whole. The node holds one line of the
+reader's at a time and reads of it only `entry.id`, where that is
+such an `id`, to know the last entry it sent whole. It ends the
+reader once it has sent an entry whole and the reader's lines come
+to 33554432 bytes or more, or once it has answered for 300 seconds,
+and its `Cut` says as `after` the id of the last entry it sent
+whole and a `why` that ends `ask again after this entry`. Before a
+`Cut` or a `Failed`, what was sent after the last line break is no
+line and is dropped by its asker. A node answers 4 such asks at once
+and refuses the next at once, as
+`4 asks for a session's entries are being answered here already, the
+most at once: ask again once one has ended`,
+holding none to wait: the node paces no asker, so one that asks
+again paces itself. An asker that hangs up, or says anything more,
+ends the reader, which is killed with all it started in its process
+group however the answer ends. The node asks no reader again and
+keeps nothing of an ask or of what was said; its log says
+`a reader of entries failed: WHY` where one did, with no session
+named and no line said. A node that stops as it answers closes the
+connection with no last line, and its asker asks again after the
+last entry it read whole. A node from before this word reads no
+such request and answers the error it has for a line it can't
+read. No frame of a link bears entries yet.
 
 Before the node asks another machine to carry the quest to its own,
 it marks the quest's handover as taken from that machine, and names
