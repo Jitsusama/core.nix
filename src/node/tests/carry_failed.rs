@@ -38,7 +38,8 @@ pub(super) fn carried_on_listed(
 }
 
 /// As [`carried_on_listed`], the carry's line saying `also` and no
-/// more beside what a line kept before 10 December 2026 says.
+/// more beside what a line kept before 8 December 2026 says, which
+/// keeps neither the fence its session ran in nor its folder.
 pub(super) fn carried_on_listed_keeping(
     dir: &Path,
     by: &str,
@@ -49,7 +50,7 @@ pub(super) fn carried_on_listed_keeping(
 }
 
 /// As [`carried_on`], the carry's line saying `also` beside what a
-/// line kept before 10 December 2026 says.
+/// line kept before 8 December 2026 says.
 fn carried_on_saying(
     dir: &Path,
     by: &str,
