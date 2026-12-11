@@ -347,8 +347,10 @@ mod tests {
         let none = Notes::of(&[]).expect("no notes are notes");
         assert_eq!(read(&none, Some(80)), format!(" {NONE}\n"));
         let cleared = "\u{1b}[1;1H\u{1b}[2J\u{1b}[3J";
-        assert!(written(&none, Some(80), true).starts_with(cleared));
-        assert!(!written(&none, Some(80), false).contains(cleared));
+        let anew = written(&none, Some(80), true);
+        assert!(anew.starts_with(cleared), "not cleared first: {anew:?}");
+        let first = written(&none, Some(80), false);
+        assert!(!first.contains(cleared), "cleared unasked: {first:?}");
     }
 
     #[test]
