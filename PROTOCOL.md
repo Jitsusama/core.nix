@@ -23608,7 +23608,16 @@ named and no line said. A node that stops as it answers closes the
 connection with no last line, and its asker asks again after the
 last entry it read whole. A node from before this word reads no
 such request and answers the error it has for a line it can't
-read. No frame of a link bears entries yet.
+read. `mycelium entries SESSION` asks it, with `--after ID` for
+what follows an entry, and prints what the reader said as it is,
+a whole line at a time; what follows the last line break it
+prints where the node says the answer ended, and not where the
+answer ends short. It ends 0 where the node says the answer
+ended; 75 where the node cut it after an entry, saying that entry
+and why on its error stream; and 1, saying why there, where the
+node refuses, says the answer failed, hung up before its answer
+ended, or is from before this word, which it says to restart. No
+frame of a link bears entries yet.
 
 Before the node asks another machine to carry the quest to its own,
 it marks the quest's handover as taken from that machine, and names
