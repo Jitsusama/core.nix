@@ -767,7 +767,7 @@ def heard_by_the_cell(desk: Desk, pictures: Path) -> None:
 
 
 def by_the_wheel(desk: Desk, pictures: Path) -> None:
-    """Turn the wheel back over the cell's lines and on again, and give the cell its keys back."""
+    """Turn the wheel back over the cell's lines and on again, and give the cell the keys."""
     held, opens, shows = desk.held, desk.opens, desk.shows
     pointer("move", *OVER)
     pointer("scroll", f"-{TURN}", "0")
@@ -779,7 +779,7 @@ def by_the_wheel(desk: Desk, pictures: Path) -> None:
     shot(pictures, "1b-the-wheel-turned-on")
     by_a_click(desk, pictures)
     press("i")
-    held(lambda: opens(CELL), "i hadn't given the cell its keys back")
+    held(lambda: opens(CELL), "i hadn't given the cell the keys")
 
 
 def clicked_on() -> int:
