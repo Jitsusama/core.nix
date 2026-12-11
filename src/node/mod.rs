@@ -32359,6 +32359,8 @@ mod tests {
     mod rests_weighed;
     // And the links it lets rest, and dials again.
     mod at_rest;
+    // And a room beside rested on over a way that keeps no name.
+    mod rests_nameless;
     // And what keeps a rest honest: it goes with its way, none is
     // taken under an ask, and a start dials one though it dropped.
     mod rest_kept;
@@ -34729,6 +34731,10 @@ mod tests {
         /// Whether what it reaches now closes before it says hello, as a
         /// way in to a machine it can't reach does.
         mute: std::sync::atomic::AtomicBool,
+        /// Whether it never keeps the name of the machine it reaches,
+        /// whatever links over it said, as the node's own `--ssh`
+        /// doesn't.
+        nameless: std::sync::atomic::AtomicBool,
         /// The pipe it then dials.
         elsewhere: Piped,
     }
@@ -34758,6 +34764,7 @@ mod tests {
                 broken: false.into(),
                 astray: false.into(),
                 mute: false.into(),
+                nameless: false.into(),
                 elsewhere: Piped {
                     machine: "skiff",
                     store: far.clone(),
@@ -34821,7 +34828,8 @@ mod tests {
 
         fn machine(&self) -> Option<String> {
             let linked = self.linked.load(std::sync::atomic::Ordering::SeqCst);
-            (self.known || linked).then(|| "wren".to_owned())
+            let nameless = self.nameless.load(std::sync::atomic::Ordering::SeqCst);
+            (!nameless && (self.known || linked)).then(|| "wren".to_owned())
         }
     }
 
@@ -34936,6 +34944,9 @@ mod tests {
         Undeclared,
         /// No link over this way has said yet that it reaches wren.
         Unnamed,
+        /// This way never keeps that it reaches wren, whatever links
+        /// over it said, as the node's own `--ssh` doesn't.
+        Nameless,
         /// This node keeps no folders shared, so no record of its maker.
         NoShares,
         /// This machine declares itself no worker.
@@ -35051,13 +35062,12 @@ mod tests {
             name: "work".to_owned(),
             machine: here.to_owned(),
         };
+        let way = WayToWren::over(dir, &far, ("the way", wren != Wren::Unnamed), &dialled);
+        let nameless = wren == Wren::Nameless;
+        way.nameless
+            .store(nameless, std::sync::atomic::Ordering::SeqCst);
         let keeping = tokio::spawn(keep_linked(
-            Arc::new(WayToWren::over(
-                dir,
-                &far,
-                ("the way", wren != Wren::Unnamed),
-                &dialled,
-            )),
+            Arc::new(way),
             near.clone(),
             membership,
             (

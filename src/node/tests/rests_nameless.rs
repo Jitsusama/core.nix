@@ -1,0 +1,35 @@
+//! A room's dial of a room beside it over a way that never keeps the
+//! name of the machine it reaches, as the node's own `--ssh` doesn't:
+//! it rests on the room whose newer link took its own link over.
+
+use super::*;
+
+// Two rooms' journals on 11 December 2026, ten minutes of each: 15
+// links taken over on one and 32 on the other, and the line that
+// says a dial rests said by neither. The first was given its six
+// neighbours as `--ssh`, a way that keeps no name, and the rest
+// looked only at a way that names its machine, so that room dialled
+// each neighbour whose name sorts first about once a minute though
+// the neighbour's own dial stood here.
+#[tokio::test(start_paused = true)]
+async fn a_way_that_keeps_no_name_rests_on_the_room_beside_whose_link_took_its_own_over() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut room = room_beside(dir.path(), "wrentit", Wren::Nameless);
+    // Wren's own dial is down as this node starts, so its way to
+    // wren is dialled and its link stands.
+    room.theirs = None;
+    assert_eq!(room.dialled_within(Duration::from_secs(60)).await, 1);
+    room.theirs_comes_again().await;
+    assert_eq!(
+        room.dialled_within(Duration::from_secs(600)).await,
+        0,
+        "taken over by wren's own dial, the way rests on it though it keeps no name"
+    );
+    // It rests and hasn't stopped: wren's dial drops once more.
+    room.theirs = None;
+    assert_eq!(
+        room.dialled_within(Duration::from_millis(1500)).await,
+        1,
+        "and dials within a second of wren's link dropping again"
+    );
+}

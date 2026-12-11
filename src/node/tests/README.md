@@ -605,6 +605,10 @@ areas sharing one would hide one from a reader:
   Each thing that keeps a link is said, in the order weighed; all it
   weighs is named, and what it weighs of none yet is in its line;
   and it is answered apart from the node's one thread.
+- `rests_nameless.rs`: a room's dial of a room beside it over a way
+  that never keeps the name of the machine it reaches, as the node's
+  own `--ssh`. Taken over by that room's own dial, it rests on it
+  and dials within a second of that dial dropping.
 - `says_its_maker.rs`: which machine a node says made its own. The
   one it reads for itself from the record laid as the machine was
   made, whoever works there; none where the record was kept on an
