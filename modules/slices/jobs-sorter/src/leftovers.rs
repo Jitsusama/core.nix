@@ -182,7 +182,7 @@ fn figure(path: &Path) -> Result<u64, String> {
 }
 
 /// What a `memory.stat` says of `key`, or why it doesn't.
-fn stat_of(stat: &str, key: &str) -> Result<u64, String> {
+pub fn stat_of(stat: &str, key: &str) -> Result<u64, String> {
     stat.lines()
         .find_map(|line| line.strip_prefix(key)?.strip_prefix(' '))
         .and_then(|bytes| bytes.trim().parse().ok())
@@ -255,15 +255,6 @@ fn cold(cgroup: &Path) -> Result<Option<Cold>, String> {
         inactive,
         unmapped: file.saturating_sub(mapped),
     }))
-}
-
-/// The bytes of cache the cgroup at `cgroup` holds that an ask for file
-/// pages alone takes without going on to pages its programs map: its
-/// inactive cache or its file pages nothing maps, whichever is fewer.
-/// None when it has no memory controller of its own, or why it can't be
-/// read.
-pub fn idle_cache(cgroup: &Path) -> Result<Option<u64>, String> {
-    Ok(cold(cgroup)?.map(Cold::ask))
 }
 
 /// What a look sees of one cgroup under the slice.

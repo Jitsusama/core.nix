@@ -1,9 +1,10 @@
 //! How the reviver splits an ask of the jobs slice: off its idle cache
 //! alone as far as that goes, the plain way for the rest, and the plain
-//! way for it all where the cache gave less or no such ask is taken,
-//! with each line it says held word for word.
+//! way for it all where the cache gave less, can't be read or no such
+//! ask is taken, with each line it says held word for word.
 
 use super::*;
+use crate::tests::{OwnDir, own_dir};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
@@ -14,23 +15,25 @@ type Told = Arc<Mutex<Vec<String>>>;
 const MIB: u64 = 1 << 20;
 
 /// The bytes asked for where the laptop's Normal zone has 23,044 pages
-/// free: twice the 73,011 pages it is short, 570 MiB.
+/// free: twice the 73,011 pages it is short, 570 MiB and a part.
 const ASKED: u64 = 73_011 * 4096 * 2;
 
-/// Writes a `memory.stat` to `folder` that says the slice holds `file`
-/// bytes of file pages, `mapped` of them mapped, and `inactive` bytes
-/// of inactive cache.
-fn holds(folder: &Path, file: u64, mapped: u64, inactive: u64) {
-    fs::write(
-        folder.join("memory.stat"),
-        format!("anon 1\nfile {file}\nfile_mapped {mapped}\ninactive_file {inactive}\n"),
+/// What is left of a gibibyte after [`ASKED`]: 453 MiB and a part.
+const REST: u64 = WHOLE - ASKED;
+
+/// A `memory.stat` that counts `inactive` bytes of inactive cache,
+/// `mapped` mapped, `dirty` dirty and `writeback` being written back.
+fn stat(inactive: u64, mapped: u64, dirty: u64, writeback: u64) -> String {
+    format!(
+        "anon 1\nfile 2\nfile_mapped {mapped}\nfile_dirty {dirty}\n\
+         file_writeback {writeback}\ninactive_file {inactive}\n"
     )
-    .unwrap();
 }
 
-/// Writes one that says the slice holds `idle` bytes of idle cache.
-fn idle(folder: &Path, idle: u64) {
-    holds(folder, idle, 0, idle);
+/// Writes a `memory.stat` to `folder` that counts `idle` bytes of
+/// inactive cache, none of it mapped, dirty or being written back.
+fn holds(folder: &Path, idle: u64) {
+    fs::write(folder.join("memory.stat"), stat(idle, 0, 0, 0)).unwrap();
 }
 
 /// The kernel's answer to an ask it met in part, `EAGAIN`.
@@ -52,14 +55,14 @@ fn denied() -> io::Result<()> {
 /// test's own, whose asks the kernel answers with `answers` in turn
 /// and meets once they run out; the folder, and what the kernel is
 /// told.
-fn telling(name: &str, answers: Vec<io::Result<()>>) -> (Reviver, PathBuf, Told) {
-    let folder = folder(&format!("cache-{name}"));
+fn telling(name: &str, answers: Vec<io::Result<()>>) -> (OwnDir, Reviver, Told) {
+    let own = own_dir(&format!("revive-cache-{name}"));
     let told = Told::default();
     let heard = Arc::clone(&told);
-    let reclaim = folder.join("memory.reclaim");
+    let reclaim = own.0.join("memory.reclaim");
     let mut answers = VecDeque::from(answers);
     let reviver = Reviver::telling(
-        &folder,
+        &own.0,
         Some(4096),
         Box::new(move |file, words| {
             assert_eq!(file, reclaim, "an ask goes to the slice's memory.reclaim");
@@ -67,13 +70,45 @@ fn telling(name: &str, answers: Vec<io::Result<()>>) -> (Reviver, PathBuf, Told)
             answers.pop_front().unwrap_or(Ok(()))
         }),
     );
-    (reviver, folder, told)
+    (own, reviver, told)
+}
+
+#[test]
+fn idle_cache_is_the_inactive_less_all_that_is_mapped_dirty_or_being_written_back() {
+    assert_eq!(
+        idle(&stat(1000, 300, 200, 100)),
+        Ok(400),
+        "each of the three comes off the inactive"
+    );
+    assert_eq!(
+        idle(&stat(1000, 0, 0, 0)),
+        Ok(1000),
+        "with none of them, all the inactive is idle"
+    );
+    assert_eq!(
+        idle(&stat(500, 300, 200, 100)),
+        Ok(0),
+        "more mapped, dirty and written back than is inactive leaves none, not a wrapped count"
+    );
+    for key in [
+        "inactive_file",
+        "file_mapped",
+        "file_dirty",
+        "file_writeback",
+    ] {
+        let without = stat(1000, 300, 200, 100).replace(key, "other");
+        assert_eq!(
+            idle(&without),
+            Err(format!("its memory.stat names no {key}")),
+            "a memory.stat with no {key} was read as if it had one"
+        );
+    }
 }
 
 #[test]
 fn an_ask_comes_off_idle_cache_alone_where_the_slice_holds_enough() {
-    let (mut reviver, folder, told) = telling("enough", Vec::new());
-    idle(&folder, 8 * WHOLE);
+    let (own, mut reviver, told) = telling("enough", Vec::new());
+    holds(&own.0, 8 * WHOLE);
     let began = Instant::now();
     let at = |seconds| began + Duration::from_secs(seconds);
     assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
@@ -86,7 +121,7 @@ fn an_ask_comes_off_idle_cache_alone_where_the_slice_holds_enough() {
         *told.lock().unwrap(),
         [
             format!("{ASKED} swappiness=0"),
-            format!("{} swappiness=0", WHOLE - ASKED),
+            format!("{REST} swappiness=0"),
         ],
         "each ask is for cache alone, and no plain ask follows one that was met"
     );
@@ -107,21 +142,31 @@ fn an_ask_comes_off_idle_cache_alone_where_the_slice_holds_enough() {
 
 #[test]
 fn what_the_idle_cache_lacks_of_an_ask_is_asked_the_plain_way() {
-    let (mut reviver, folder, told) = telling("lacks", Vec::new());
-    idle(&folder, 400 * MIB);
+    let (own, mut reviver, told) = telling("lacks", Vec::new());
+    fs::write(
+        own.0.join("memory.stat"),
+        stat(1000 * MIB, 300 * MIB, 200 * MIB, 100 * MIB),
+    )
+    .unwrap();
     let began = Instant::now();
-    assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
+    let at = |seconds| began + Duration::from_secs(seconds);
+    assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
+    holds(&own.0, 300 * MIB);
     assert!(
-        !reviver.step(&laptop(461_199, 0), began + Duration::from_secs(2)),
-        "cleared: no ask"
+        reviver.step(&laptop(23_044, 1), at(1)),
+        "still standing at the next look: asked for the rest"
     );
+    assert!(!reviver.step(&laptop(461_199, 0), at(2)), "cleared: no ask");
     assert_eq!(
         *told.lock().unwrap(),
         [
             format!("{} swappiness=0", 400 * MIB),
             (ASKED - 400 * MIB).to_string(),
+            format!("{} swappiness=0", 300 * MIB),
+            (REST - 300 * MIB).to_string(),
         ],
-        "the idle cache alone, then only what it left of the ask the plain way"
+        "the idle cache alone as read before each ask, then only what it left of the ask \
+         the plain way"
     );
     assert_eq!(
         reviver.said,
@@ -129,42 +174,21 @@ fn what_the_idle_cache_lacks_of_an_ask_is_asked_the_plain_way() {
             "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
              gave back 400 MiB of idle cache and 170 MiB more off cache and programs alike \
              to bring it back.",
+            "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
+             570 MiB, so the jobs slice gave back 300 MiB of idle cache and 153 MiB more off \
+             cache and programs alike to bring it back.",
             "kswapd came back 2 s after giving up, 285 MiB short of its high marks: the jobs \
-             slice was asked once, for 570 MiB in all, 400 MiB of it of idle cache alone, \
-             last 2 s before.",
+             slice was asked 2 times, for 1024 MiB in all, 700 MiB of it of idle cache \
+             alone, last 1 s before.",
         ],
-        "the ask counts once in all, split or not"
-    );
-}
-
-#[test]
-fn the_cache_asked_for_alone_is_no_more_than_nothing_maps_nor_than_is_inactive() {
-    let (mut reviver, folder, told) = telling("unmapped", Vec::new());
-    holds(&folder, 1000 * MIB, 900 * MIB, 500 * MIB);
-    let began = Instant::now();
-    assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
-    holds(&folder, 1000 * MIB, 0, 200 * MIB);
-    assert!(
-        reviver.step(&laptop(23_044, 1), began + Duration::from_secs(1)),
-        "still standing at the next look: asked for the rest"
-    );
-    assert_eq!(
-        *told.lock().unwrap(),
-        [
-            format!("{} swappiness=0", 100 * MIB),
-            (ASKED - 100 * MIB).to_string(),
-            format!("{} swappiness=0", 200 * MIB),
-            (WHOLE - ASKED - 200 * MIB).to_string(),
-        ],
-        "100 MiB nothing maps of 500 MiB inactive, then 200 MiB inactive of 1000 MiB unmapped, \
-         read again before each ask"
+        "an ask counts once in all, split or not"
     );
 }
 
 #[test]
 fn a_slice_with_under_a_mebibyte_of_idle_cache_is_asked_the_plain_way_alone() {
-    let (mut reviver, folder, told) = telling("none", Vec::new());
-    idle(&folder, MIB - 4096);
+    let (own, mut reviver, told) = telling("none", Vec::new());
+    holds(&own.0, MIB - 4096);
     let began = Instant::now();
     assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
     assert!(
@@ -188,31 +212,79 @@ fn a_slice_with_under_a_mebibyte_of_idle_cache_is_asked_the_plain_way_alone() {
 }
 
 #[test]
-fn an_ask_the_idle_cache_covers_to_within_a_mebibyte_has_no_plain_part() {
-    let (mut reviver, folder, told) = telling("within", Vec::new());
-    idle(&folder, ASKED - 4096);
+fn an_ask_the_idle_cache_covers_to_within_a_mebibyte_is_said_as_met_by_cache_alone() {
+    let (own, mut reviver, told) = telling("within", Vec::new());
+    holds(&own.0, 570 * MIB - 4096);
+    let began = Instant::now();
+    assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
     assert!(
-        reviver.step(&laptop(23_044, 1), Instant::now()),
-        "asked at once"
+        !reviver.step(&laptop(461_199, 0), began + Duration::from_secs(2)),
+        "cleared: no ask"
     );
     assert_eq!(
         *told.lock().unwrap(),
-        [format!("{} swappiness=0", ASKED - 4096)],
-        "a page is not asked for the plain way"
+        [format!("{} swappiness=0", 570 * MIB - 4096)],
+        "under a mebibyte is not asked for the plain way"
     );
     assert_eq!(
         reviver.said,
         [
-            "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice gave \
-          back 570 MiB of idle cache to bring it back."
-        ]
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
+             gave back 570 MiB of idle cache to bring it back.",
+            "kswapd came back 2 s after giving up, 285 MiB short of its high marks: the jobs \
+             slice was asked once, for 570 MiB in all, 570 MiB of it of idle cache alone, \
+             last 2 s before.",
+        ],
+        "569 MiB and a part of cache, with nothing asked of programs, read as a mebibyte \
+         asked of them"
     );
 }
 
 #[test]
 fn idle_cache_the_kernel_gives_less_of_is_followed_by_the_whole_ask_the_plain_way() {
-    let (mut reviver, folder, told) = telling("less", vec![short()]);
-    idle(&folder, 8 * WHOLE);
+    let (own, mut reviver, told) = telling("less", vec![short()]);
+    holds(&own.0, 400 * MIB);
+    let began = Instant::now();
+    let at = |seconds| began + Duration::from_secs(seconds);
+    assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
+    assert!(!reviver.step(&laptop(461_199, 0), at(1)), "cleared: no ask");
+    assert!(
+        reviver.step(&laptop(23_044, 1), at(20)),
+        "a give-up 19 s after the last is asked of at once"
+    );
+    assert_eq!(
+        *told.lock().unwrap(),
+        [
+            format!("{} swappiness=0", 400 * MIB),
+            ASKED.to_string(),
+            format!("{} swappiness=0", 400 * MIB),
+            (WHOLE - 400 * MIB).to_string(),
+        ],
+        "all 570 MiB the plain way after the cache gave less, not the 170 MiB it left nor \
+         the 400 MiB again"
+    );
+    assert_eq!(
+        reviver.said,
+        [
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, and the jobs slice \
+             gave back less than 400 MiB of idle cache, so it gave back 570 MiB off cache and \
+             programs alike to bring it back.",
+            "kswapd came back 1 s after giving up, 285 MiB short of its high marks: the jobs \
+             slice was asked once, for 570 MiB in all, besides 400 MiB asked of idle cache \
+             that gave less, last 1 s before.",
+            "kswapd gave up reclaiming again 19 s after it came back with the jobs slice asked \
+             for 570 MiB in all, 285 MiB short of its high marks, so the jobs slice gave back \
+             400 MiB of idle cache and 624 MiB more off cache and programs alike to bring it \
+             back.",
+        ],
+        "the ask counts once at its size, and the ending says what was asked besides"
+    );
+}
+
+#[test]
+fn an_ask_made_whole_after_its_cache_gave_less_counts_once_towards_the_rest() {
+    let (own, mut reviver, told) = telling("rest", vec![short()]);
+    holds(&own.0, 8 * WHOLE);
     let began = Instant::now();
     let at = |seconds| began + Duration::from_secs(seconds);
     assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
@@ -221,66 +293,28 @@ fn idle_cache_the_kernel_gives_less_of_is_followed_by_the_whole_ask_the_plain_wa
         "the plain ask was met and the give-up stands: asked for the rest of a gibibyte"
     );
     assert!(!reviver.step(&laptop(461_199, 0), at(2)), "cleared: no ask");
-    assert!(
-        reviver.step(&laptop(23_044, 1), at(20)),
-        "a give-up 18 s after the last is asked of at once"
-    );
     assert_eq!(
         *told.lock().unwrap(),
         [
             format!("{ASKED} swappiness=0"),
             ASKED.to_string(),
-            format!("{} swappiness=0", WHOLE - ASKED),
-            format!("{WHOLE} swappiness=0"),
+            format!("{REST} swappiness=0"),
         ],
-        "the whole ask the plain way after the cache fell short, then the rest of a gibibyte \
-         less the ask counted once, for cache alone again"
+        "the rest is a gibibyte less the ask counted once, for cache alone again"
     );
     assert_eq!(
-        reviver.said,
-        [
-            "kswapd gave up reclaiming, 285 MiB short of its high marks, and the jobs slice \
-             gave back less than 570 MiB of idle cache, so it gave back 570 MiB off cache and \
-             programs alike to bring it back.",
-            "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
-             570 MiB, so the jobs slice gave back 453 MiB of idle cache to bring it back.",
-            "kswapd came back 2 s after giving up, 285 MiB short of its high marks: the jobs \
-             slice was asked 2 times, for 1024 MiB in all, 453 MiB of it of idle cache alone, \
-             last 1 s before.",
-            "kswapd gave up reclaiming again 18 s after it came back with the jobs slice asked \
-             for 1024 MiB in all, 285 MiB short of its high marks, so the jobs slice gave back \
-             1024 MiB of idle cache to bring it back.",
-        ],
-        "an ask made both ways counts once, so the lines read as they do for one made one way"
-    );
-}
-
-#[test]
-fn a_sized_ask_made_both_ways_that_did_not_hold_is_named_at_its_size_when_it_comes_again() {
-    let (mut reviver, folder, _) = telling("held", vec![short()]);
-    idle(&folder, 8 * WHOLE);
-    let began = Instant::now();
-    let at = |seconds| began + Duration::from_secs(seconds);
-    assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
-    assert!(!reviver.step(&laptop(461_199, 0), at(1)), "cleared: no ask");
-    assert!(reviver.step(&laptop(23_044, 1), at(20)), "asked at once");
-    assert_eq!(
-        reviver.said[1..],
-        [
-            "kswapd came back 1 s after giving up, 285 MiB short of its high marks: the jobs \
-             slice was asked once, for 570 MiB in all, last 1 s before.",
-            "kswapd gave up reclaiming again 19 s after it came back with the jobs slice asked \
-             for 570 MiB in all, 285 MiB short of its high marks, so the jobs slice gave back \
-             1024 MiB of idle cache to bring it back.",
-        ],
-        "570 MiB, not twice it: the line that says a sized ask didn't hold"
+        reviver.said[2],
+        "kswapd came back 2 s after giving up, 285 MiB short of its high marks: the jobs \
+         slice was asked 2 times, for 1024 MiB in all, 453 MiB of it of idle cache alone, \
+         besides 570 MiB asked of idle cache that gave less, last 1 s before.",
+        "the cache that gave less is counted neither in all nor as given"
     );
 }
 
 #[test]
 fn a_slice_short_both_ways_is_asked_for_no_rest_and_waits_as_one_that_fell_short() {
-    let (mut reviver, folder, told) = telling("both", vec![short(), short()]);
-    idle(&folder, 8 * WHOLE);
+    let (own, mut reviver, told) = telling("both", vec![short(), short()]);
+    holds(&own.0, 8 * WHOLE);
     let began = Instant::now();
     let at = |seconds| began + Duration::from_secs(seconds);
     assert!(
@@ -315,15 +349,16 @@ fn a_slice_short_both_ways_is_asked_for_no_rest_and_waits_as_one_that_fell_short
         [
             format!(
                 "kswapd gave up reclaiming, 0 MiB short of its high marks, and the jobs slice \
-                 gave back less than 64 MiB of idle cache, and less than 64 MiB off cache and \
-                 programs alike: {error}"
+                 gave back less than 64 MiB of idle cache, and it gave back less than 64 MiB \
+                 off cache and programs alike: {error}"
             ),
             "kswapd gave up reclaiming and stayed so 5 s after the jobs slice was asked for \
              64 MiB, so the jobs slice gave back 1024 MiB of idle cache to bring it back."
                 .to_owned(),
             "kswapd came back 6 s after giving up, 0 MiB short of its high marks: the jobs \
              slice was asked 2 times, 1 of them falling short, for 1088 MiB in all, 1024 MiB \
-             of it of idle cache alone, last 1 s before."
+             of it of idle cache alone, besides 64 MiB asked of idle cache that gave less, \
+             last 1 s before."
                 .to_owned(),
         ]
     );
@@ -331,8 +366,8 @@ fn a_slice_short_both_ways_is_asked_for_no_rest_and_waits_as_one_that_fell_short
 
 #[test]
 fn a_plain_part_the_slice_falls_short_of_is_counted_as_falling_short_beside_what_cache_gave() {
-    let (mut reviver, folder, told) = telling("part", vec![Ok(()), short()]);
-    idle(&folder, 400 * MIB);
+    let (own, mut reviver, told) = telling("part", vec![Ok(()), short()]);
+    holds(&own.0, 400 * MIB);
     let began = Instant::now();
     let at = |seconds| began + Duration::from_secs(seconds);
     assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
@@ -364,36 +399,9 @@ fn a_plain_part_the_slice_falls_short_of_is_counted_as_falling_short_beside_what
 }
 
 #[test]
-fn a_slice_whose_idle_cache_runs_out_is_asked_the_plain_way_for_the_rest() {
-    let (mut reviver, folder, told) = telling("out", Vec::new());
-    idle(&folder, 8 * WHOLE);
-    let began = Instant::now();
-    let at = |seconds| began + Duration::from_secs(seconds);
-    assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
-    idle(&folder, 0);
-    assert!(
-        reviver.step(&laptop(23_044, 1), at(1)),
-        "still standing at the next look: asked for the rest"
-    );
-    assert!(!reviver.step(&laptop(461_199, 0), at(2)), "cleared: no ask");
-    assert_eq!(
-        *told.lock().unwrap(),
-        [format!("{ASKED} swappiness=0"), (WHOLE - ASKED).to_string()],
-        "cache while there is some, the plain way once there is none"
-    );
-    assert_eq!(
-        reviver.said[2],
-        "kswapd came back 2 s after giving up, 285 MiB short of its high marks: the jobs \
-         slice was asked 2 times, for 1024 MiB in all, 570 MiB of it of idle cache alone, \
-         last 1 s before.",
-        "what the cache gave is a part of the whole, not all of it"
-    );
-}
-
-#[test]
 fn a_kernel_that_takes_no_ask_for_cache_alone_is_asked_the_plain_way_from_then_on() {
-    let (mut reviver, folder, told) = telling("unknown", vec![unknown(), short()]);
-    idle(&folder, 8 * WHOLE);
+    let (own, mut reviver, told) = telling("unknown", vec![unknown(), short()]);
+    holds(&own.0, 400 * MIB);
     let began = Instant::now();
     let at = |seconds| began + Duration::from_secs(seconds);
     assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at 0 s");
@@ -405,97 +413,125 @@ fn a_kernel_that_takes_no_ask_for_cache_alone_is_asked_the_plain_way_from_then_o
     assert_eq!(
         *told.lock().unwrap(),
         [
-            format!("{ASKED} swappiness=0"),
+            format!("{} swappiness=0", 400 * MIB),
             ASKED.to_string(),
             ASKED.to_string(),
         ],
-        "cache alone is tried once, refused, and never again"
+        "cache alone is tried once, refused, the whole ask made the plain way, and cache \
+         never tried again"
     );
     let error = io::Error::from_raw_os_error(11);
     assert_eq!(
         reviver.said,
         [
-            "The kernel takes no ask for cache alone, so each time kswapd gives up the jobs \
-             slice is asked the plain way, which takes its programs' memory too."
-                .to_owned(),
             format!(
-                "kswapd gave up reclaiming, 285 MiB short of its high marks, and the jobs \
-                 slice gave back less than 570 MiB: {error}"
+                "kswapd gave up reclaiming, 285 MiB short of its high marks, and the kernel \
+                 takes no ask for cache alone, and it gave back less than 570 MiB off cache \
+                 and programs alike: {error}"
             ),
             "kswapd came back 2 s after giving up, 285 MiB short of its high marks: the jobs \
              slice was asked once, which fell short, for 570 MiB in all, last 2 s before."
                 .to_owned(),
-            "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
-             gave back 570 MiB to bring it back."
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, and the kernel takes \
+             no ask for cache alone, so it gave back 570 MiB off cache and programs alike to \
+             bring it back."
                 .to_owned(),
         ],
-        "said once, and a plain ask the slice falls short of is counted so"
+        "each give-up's own line says why it wasn't asked for cache first"
     );
 }
 
 #[test]
-fn an_ask_for_cache_refused_for_another_reason_is_still_made_the_plain_way() {
-    let (mut reviver, folder, told) = telling("denied", vec![denied()]);
-    idle(&folder, 8 * WHOLE);
+fn an_ask_for_cache_refused_for_another_reason_is_made_the_plain_way_and_cache_tried_again() {
+    let (own, mut reviver, told) = telling("denied", vec![denied()]);
+    holds(&own.0, 400 * MIB);
+    let began = Instant::now();
     assert!(
-        reviver.step(&laptop(23_044, 1), Instant::now()),
+        reviver.step(&laptop(23_044, 1), began),
         "a give-up is asked of at once"
+    );
+    assert!(
+        reviver.step(&laptop(23_044, 1), began + Duration::from_secs(1)),
+        "still standing at the next look: asked for the rest"
     );
     assert_eq!(
         *told.lock().unwrap(),
-        [format!("{ASKED} swappiness=0"), ASKED.to_string()],
-        "no give-up goes without the plain ask it had before"
+        [
+            format!("{} swappiness=0", 400 * MIB),
+            ASKED.to_string(),
+            format!("{} swappiness=0", 400 * MIB),
+            (REST - 400 * MIB).to_string(),
+        ],
+        "the whole ask the plain way, so no give-up goes without what it had before, and \
+         cache alone again at the next ask"
     );
     let error = io::Error::from_raw_os_error(13);
     assert_eq!(
         reviver.said,
         [
             format!(
-                "The jobs slice took no ask for 570 MiB of idle cache, so it is asked the \
-                 plain way: {error}"
+                "kswapd gave up reclaiming, 285 MiB short of its high marks, and the jobs \
+                 slice took no ask for 400 MiB of idle cache ({error}), so it gave back \
+                 570 MiB off cache and programs alike to bring it back."
             ),
-            "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
-             gave back 570 MiB to bring it back."
+            "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
+             570 MiB, so the jobs slice gave back 400 MiB of idle cache and 53 MiB more off \
+             cache and programs alike to bring it back."
                 .to_owned(),
         ]
     );
 }
 
 #[test]
-fn idle_cache_that_cannot_be_read_is_said_once_for_each_reason_and_asked_the_plain_way() {
-    let (mut reviver, folder, told) = telling("unread", Vec::new());
-    fs::write(folder.join("memory.stat"), "file 1\nfile_mapped 0\n").unwrap();
+fn idle_cache_that_cannot_be_read_is_said_at_each_ask_and_asked_the_plain_way() {
+    let (own, mut reviver, told) = telling("unread", Vec::new());
+    let without = |key: &str| stat(8 * WHOLE, 0, 0, 0).replace(key, "other");
+    fs::write(own.0.join("memory.stat"), without("file_dirty")).unwrap();
     let began = Instant::now();
     let at = |seconds| began + Duration::from_secs(seconds);
     assert!(reviver.step(&zoneinfo(1, 0), at(0)), "asked at once");
     assert!(reviver.step(&zoneinfo(1, 0), at(1)), "asked for the rest");
-    fs::write(
-        folder.join("memory.stat"),
-        "inactive_file 1\nfile_mapped 0\n",
-    )
-    .unwrap();
+    holds(&own.0, 8 * WHOLE);
     assert!(reviver.step(&zoneinfo(1, 0), at(6)), "asked after the wait");
+    fs::remove_file(own.0.join("memory.stat")).unwrap();
+    fs::create_dir(own.0.join("memory.stat")).unwrap();
+    assert!(
+        reviver.step(&zoneinfo(1, 0), at(16)),
+        "asked after twice it"
+    );
     assert_eq!(
         *told.lock().unwrap(),
         [
             LEAST.to_string(),
             (WHOLE - LEAST).to_string(),
-            WHOLE.to_string()
+            format!("{WHOLE} swappiness=0"),
+            WHOLE.to_string(),
         ],
-        "each ask the plain way"
+        "the plain way while it can't be read, and cache alone as soon as it can"
     );
+    let folder = fs::read_to_string(own.0.join("memory.stat")).unwrap_err();
     assert_eq!(
-        reviver
-            .said
-            .iter()
-            .filter(|line| line.starts_with("How much idle cache"))
-            .collect::<Vec<_>>(),
+        reviver.said,
         [
-            "How much idle cache the jobs slice holds can't be read, so it is asked the plain \
-             way, which takes its programs' memory too: its memory.stat names no inactive_file",
-            "How much idle cache the jobs slice holds can't be read, so it is asked the plain \
-             way, which takes its programs' memory too: its memory.stat names no file",
+            "kswapd gave up reclaiming, 0 MiB short of its high marks, and the idle cache the \
+             jobs slice holds can't be read (its memory.stat names no file_dirty), so it gave \
+             back 64 MiB off cache and programs alike to bring it back."
+                .to_owned(),
+            "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
+             64 MiB, and the idle cache the jobs slice holds can't be read (its memory.stat \
+             names no file_dirty), so it gave back 960 MiB off cache and programs alike to \
+             bring it back."
+                .to_owned(),
+            "kswapd gave up reclaiming and stayed so 5 s after the jobs slice was asked for \
+             960 MiB, so the jobs slice gave back 1024 MiB of idle cache to bring it back."
+                .to_owned(),
+            format!(
+                "kswapd gave up reclaiming and stayed so 10 s after the jobs slice was asked \
+                 for 1024 MiB, and the idle cache the jobs slice holds can't be read \
+                 ({folder}), so it gave back 1024 MiB off cache and programs alike to bring \
+                 it back."
+            ),
         ],
-        "once for the first reason over two asks, and again when the reason changes"
+        "each ask says why it wasn't for cache first, so a give-up reads whole by itself"
     );
 }
