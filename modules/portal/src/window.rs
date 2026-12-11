@@ -11690,10 +11690,22 @@ mod tests {
             &opened,
             &["nothing cancelled", "record of The Mirror Builds"],
         );
-        let rest = opened
-            .window
-            .recording(vec![Does::Send(b"this\n".to_vec())]);
-        assert_eq!(rest, [], "what was sent went on");
+        // Anything else sent there goes nowhere too, and is said
+        // as what it is: only an Escape would have cancelled, however
+        // the terminal spells one.
+        let whose = "record of The Mirror Builds";
+        for (sent, said) in [
+            (&b"this\n"[..], "nothing sent"),
+            (b"\x1b[27u", "nothing cancelled"),
+            (b"\x1b[27;1:3u", "nothing cancelled"),
+            (b"\x1b[27~", "nothing sent"),
+            (b"\x1b[270u", "nothing sent"),
+            (b"\x1b", "nothing cancelled"),
+        ] {
+            let rest = opened.window.recording(vec![Does::Send(sent.to_vec())]);
+            assert_eq!(rest, [], "what was sent went on");
+            notes(&opened, &[said, whose]);
+        }
         opened.type_in("j");
         assert_eq!(under(&opened), mirror, "what the line says after");
         // The number of the cell shown, or none, is that cell's own
