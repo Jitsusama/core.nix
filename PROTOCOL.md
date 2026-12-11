@@ -2332,9 +2332,18 @@ The lines are:
    holder there keeps it by, which the other end writes into the carried
    presence as `heldAs`. `started_by` is the cell that machine's node's
    book of starts names as that hold's starter, which the other end writes
-   into the presence as `startedByAs`, only where it is an address, the
-   presence names a `held` id, and the sending end is no worker, whose
-   node is whoever runs on the machine lent. Either field a presence
+   into the presence as `startedByAs`, only where it is an address and
+   the presence names a `held` id. A worker's node is whoever runs on
+   the machine lent, so its word is kept only of an address the hearing
+   machine's rows show on no machine but that worker: none that a
+   living session of the hearing machine's own lists, and none that a
+   session any other machine sent lists, however long that machine has
+   been out of reach. So a worker names its own sessions, and a cell
+   nothing there has heard of yet, and no other; one not kept is said
+   in the log once a link, with the address. It is judged as the
+   presence is heard, so one kept stays until the worker says that
+   presence again, whatever has come to show the address since. Until
+   11 December 2026 none of a worker's word was kept. Either field a presence
    says of itself is dropped first, by the sender and again by the
    other end, so neither is ever the session's own word. So are
    `heldBeforeAs` and `returningAs`, by which a row of another
@@ -23680,7 +23689,9 @@ names, each only as an address other than its own) with
 as `presence` is the session's own claim; for a session elsewhere,
 `book` is its own machine's node's word as this machine's store keeps
 it, which its link writes there, so whatever can write that store can
-say it, as it can any presence; a hold two living sessions claim
+say it, as it can any presence, and of a worker's session it is the
+word of whoever runs on that worker, kept only of an address no other
+machine's rows show (The Link); a hold two living sessions claim
 takes no starter from this node's book, which can't say which of them
 it started), `made_by` (who its session's record says asked for its
 cell: `{"cell": ADDRESS}`, only as an address other than its own and
