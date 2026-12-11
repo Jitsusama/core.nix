@@ -3914,6 +3914,19 @@ mod tests {
         footed() { rows 1 30; foot; read -r go; again; rows 31 33; foot; read -r go; \
         again; rows 34 34; foot; read -r go; again; rows 35 36; sleep 30; }; footed";
 
+    /// Joins that cell with the keys the window's, once its cursor
+    /// is under its foot: the foot's words are on the screen before
+    /// the end of their row is, and a key pressed between the two
+    /// would go from a row over where the cell leaves its cursor.
+    fn footed() -> Joined {
+        let (joined, _, _) = shown(FOOTED, "still being read");
+        awaits(&joined, "its cursor never came under its foot", |joined| {
+            joined.stand(true);
+            stood(joined).0 == (0, 5)
+        });
+        joined
+    }
+
     /// Tells that cell to go on, waits until its newest line is
     /// `last` with its foot under it, or gone where it no longer
     /// `stands`, and looks as the window does at whatever a cell has
@@ -3939,12 +3952,12 @@ mod tests {
         // Held on a line of the page's, he's on it through each: the
         // foot erased and written again reads as no screen cleared,
         // and the view goes back by as many lines as the page gained.
-        let (joined, _, _) = shown(FOOTED, "still being read");
-        joined.stand(true);
+        let joined = footed();
         joined.go(Motion::Up, 3);
         assert_eq!(
             (stood(&joined), joined.back()),
-            (((0, 2), "line 30".into()), 0)
+            (((0, 2), "line 30".into()), 0),
+            "three rows over the cell's cursor, before the page gains a line"
         );
         for (step, back) in steps.into_iter().zip([3, 4, 4]) {
             footed_until(&joined, step);
@@ -3957,10 +3970,13 @@ mod tests {
         // Held on the foot's own row, he keeps that row of the page,
         // the thirty-second, and reads there what the page writes on
         // it next: the foot is no line of the page's to stay on.
-        let (joined, _, _) = shown(FOOTED, "still being read");
-        joined.stand(true);
+        let joined = footed();
         joined.go(Motion::Up, 1);
-        assert_eq!(stood(&joined), ((0, 4), " still being read".into()));
+        assert_eq!(
+            stood(&joined),
+            ((0, 4), " still being read".into()),
+            "one row over the cell's cursor, before the page gains a line"
+        );
         for (step, back) in steps.into_iter().zip([1, 2, 2]) {
             footed_until(&joined, step);
             assert_eq!(
@@ -3972,8 +3988,7 @@ mod tests {
         // With no key pressed he rides the cell's own cursor, under
         // the foot, and under the page's last line once the foot has
         // gone: no row of nothing is left between him and the page.
-        let (joined, _, _) = shown(FOOTED, "still being read");
-        joined.stand(true);
+        let joined = footed();
         for step in steps {
             footed_until(&joined, step);
             assert_eq!(
