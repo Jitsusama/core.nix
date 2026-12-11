@@ -50,6 +50,7 @@ use crate::watched::Watched;
 use crate::words::{self, Word};
 
 mod jumped;
+mod read;
 
 /// The lines a cell's screen keeps once they've scrolled off its top.
 const HISTORY: usize = 10_000;
@@ -135,6 +136,9 @@ pub struct Joined {
     /// Where the window's own cursor and what's shown were last seen
     /// among the screen's lines, once a key has moved them.
     stood: Mutex<Option<Stood>>,
+    /// What the rows round the cursor read where he stood, by which
+    /// he's found on a talk drawn again with other lines above him.
+    read: Mutex<Option<read::Read>>,
     /// The folds of this screen he has closed.
     folds: Mutex<Folds>,
     /// The rows of nothing a key of his left under the screen's last
@@ -252,6 +256,20 @@ impl Stood {
         }
     }
 
+    /// Puts the cursor on `line`, where his rows read as they did,
+    /// and what's shown as far over it as it was, or as near that as
+    /// the screen has lines for.
+    fn put_on(self, screen: &mut Term<Listener>, line: i32) {
+        let count = |lines: usize| i32::try_from(lines).unwrap_or(i32::MAX);
+        screen.vi_mode_cursor.point.line = Line(line);
+        seat(screen);
+        let over = self.line.saturating_add(count(self.back));
+        let by = over.saturating_sub(line) - count(screen.grid().display_offset());
+        if by != 0 {
+            screen.scroll_display(Scroll::Delta(by));
+        }
+    }
+
     /// Where a search given up from here began: `lines` under the
     /// cursor, what's shown `back` lines further back. Whether that's
     /// the last line isn't known of lines a cell still owes, so he's
@@ -343,6 +361,7 @@ impl Joined {
             half: AtomicI32::new(0),
             seeking: Mutex::new(Seeking::default()),
             stood: Mutex::new(None),
+            read: Mutex::new(None),
             folds: Mutex::new(Folds::default()),
             bare: Bare::default(),
             selected: Mutex::new(Selected::default()),
@@ -717,6 +736,29 @@ impl Joined {
         self.stood.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// What the rows round the cursor read where he stood.
+    fn read(&self) -> MutexGuard<'_, Option<read::Read>> {
+        self.read.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Puts him on the rows that read as his did, where the count
+    /// of a talk drawn again has put him on others: asked the once,
+    /// as the count puts him. A selection's end and a search being
+    /// typed are left to the count, which they're counted by too.
+    fn finds(&self, screen: &mut Term<Listener>, was: Stood) {
+        if screen.selection.is_some() || self.seeking().typed() {
+            return;
+        }
+        let put = screen.vi_mode_cursor.point.line.0;
+        let found = self
+            .read()
+            .as_ref()
+            .and_then(|read| read::found(screen, read, put));
+        if let Some(line) = found.filter(|line| *line != put) {
+            was.put_on(screen, line);
+        }
+    }
+
     /// What `g v` goes by.
     fn selected(&self) -> MutexGuard<'_, Selected> {
         self.selected.lock().unwrap_or_else(PoisonError::into_inner)
@@ -778,6 +820,14 @@ impl Joined {
         }
         let on = Stood::on(screen, &self.bare);
         let mut stood = self.stood();
+        // What his rows read is kept with where he stands: of the
+        // lines a cell still owes him it's what they read before,
+        // and of a search being typed what they read where it began,
+        // which is where he stands again if it's given up.
+        let held = stood.is_some_and(|was| owed && was.off < HISTORY);
+        if !held && !self.seeking().typed() {
+            *self.read() = read::taken(screen);
+        }
         *stood = Some(match *stood {
             // Past what the screen keeps no lines are owed that he
             // could be put back on: the key left him where he is,
@@ -859,6 +909,7 @@ impl Joined {
         // lines as they wrapped before, and begins where he is.
         let Some(was) = stood.filter(|_| his) else {
             *stood = his.then_some(seen);
+            *self.read() = his.then(|| read::taken(screen)).flatten();
             self.seeking().loses();
             return false;
         };
@@ -923,6 +974,7 @@ impl Joined {
         let cleared = was.cleared.unwrap_or(now);
         if now.saturating_duration_since(cleared) >= REDRAWN {
             *stood = Some(seen);
+            *self.read() = read::taken(screen);
             self.seeking().loses();
             return false;
         }
@@ -955,6 +1007,15 @@ impl Joined {
         if seen.off >= was.off - was.back {
             was.put(screen, seen.off);
             self.bare.set(was.bare);
+            // Drawn again, the talk may have other lines above his
+            // than it had, which the count knows nothing of. A talk
+            // that nothing has scrolled off draws over its own rows,
+            // his among them, and isn't known to have cleared any.
+            let fewer = seen.back < was.back || seen.off < was.off;
+            let anew = emptied || was.cleared.is_some() || fewer;
+            if anew && was.off > 0 {
+                self.finds(screen, was);
+            }
             *stood = Some(Stood::on(screen, &self.bare));
             return false;
         }
@@ -979,6 +1040,7 @@ impl Joined {
         let there = row <= drawn;
         if there && !was.found {
             was.put(screen, seen.off);
+            self.finds(screen, was);
         }
         *stood = Some(Stood {
             cleared: Some(cleared),
@@ -1384,7 +1446,16 @@ impl Joined {
                 seeking.unlights();
                 None
             }
-            Seek::Keeps { said, back } => Some(seeking.keeps(&mut screen, said, *back)),
+            Seek::Keeps { said, back } => {
+                // A cell that still owes his lines puts him back on
+                // the match he was last on, and the rows kept read
+                // where the search began: none are looked for, and
+                // the count alone puts him.
+                if owed {
+                    *self.read() = None;
+                }
+                Some(seeking.keeps(&mut screen, said, *back))
+            }
             Seek::Again { turned, times } => Some(seeking.again(&mut screen, *turned, *times)),
             Seek::Word { back, times } => Some(seeking.word(&mut screen, *back, *times)),
             Seek::Part { back, times } => Some(seeking.part(&mut screen, *back, *times)),
@@ -3785,6 +3856,45 @@ mod tests {
         }
     }
 
+    /// A cell that draws thirty lines and, told to, clears its screen
+    /// and what scrolled off and draws them again as a talk does that
+    /// has changed above what he reads: under `$1` lines more, from
+    /// its line `$2` on, and the lines from thirty-one to `$3` after.
+    const CHANGES_ABOVE: &str = "stty -echo; lines() { i=$1; while [ $i -le $2 ]; do echo line $i; \
+                                 i=$((i+1)); done; }; changes() { lines 1 30; printf end; \
+                                 read -r go; printf '\\033[2J\\033[H\\033[3J'; i=0; \
+                                 while [ $i -lt $1 ]; do echo more $i; i=$((i+1)); done; \
+                                 lines $2 $3; printf again; sleep 30; }; changes";
+
+    #[test]
+    fn a_talk_drawn_again_with_other_lines_above_him_leaves_the_cursor_on_what_he_read() {
+        // A count from the talk's top finds the lines he was on only
+        // while as many are above them as were: two more, or two
+        // fewer, and it's what his rows read that finds them. From a
+        // view that's back, and from one of the cell's newest.
+        let stands = [(8, ((3, 2), "line 23"), 5), (2, ((3, 3), "line 29"), 0)];
+        for (more, from) in [(2, 1), (0, 3)] {
+            for (up, (at, reads), back) in stands {
+                let script = format!("{CHANGES_ABOVE} {more} {from} 30");
+                let (joined, _, _) = shown(&script, "end");
+                joined.stand(true);
+                joined.go(Motion::Up, up);
+                let was = ((at, reads.to_owned()), back);
+                assert_eq!((stood(&joined), joined.back()), was);
+                told_until(&joined, "again");
+                let cleared = Instant::now();
+                for after in [Duration::ZERO, REDRAWN] {
+                    joined.keep(cleared + after);
+                    assert_eq!(
+                        (stood(&joined), joined.back()),
+                        was,
+                        "{more} more and from line {from}, {after:?} after"
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn a_key_long_after_a_cell_cleared_its_lines_goes_from_its_newest() {
         let (joined, _, _) = shown(&format!("{REDRAWS} 2"), "end");
@@ -5424,14 +5534,40 @@ mod tests {
             told_until(&joined, "grown");
             (stood(&joined), joined.back())
         };
+        // The forty lines the cell goes on with hold rows that read
+        // as his did, nearer than the hundred he's looked for within:
+        // he's on those, counted onto a line 3 before them.
         let began = gives_up(8, false);
-        assert_eq!(began.1, 35, "the view isn't back where it began");
+        assert_eq!(began, (((3, 2), "line 23".into()), 15));
         assert_eq!(gives_up(8, true), began);
         // Begun with the cell's newest shown, and found on its last
         // line: he isn't taken for following it from there.
         let began = gives_up(2, false);
-        assert_eq!(began, (((3, 3), "line 9".into()), 30));
+        assert_eq!(began, (((3, 3), "line 29".into()), 10));
         assert_eq!(gives_up(2, true), began);
+    }
+
+    #[test]
+    fn a_search_kept_while_a_cell_still_owes_its_lines_is_left_where_the_count_puts_him() {
+        // The rows kept read where the search began, two lines over
+        // the match he's put back on: looked for from there, they'd
+        // take him off it to rows that read as those did.
+        let (joined, _, _) = shown(&format!("{REDRAWS} 20"), "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        let sought = Seek::Tries {
+            said: "line 25".to_owned(),
+            back: false,
+        };
+        joined.seek(&sought);
+        assert_eq!(stood(&joined).1, "line 25");
+        told_until(&joined, "again");
+        joined.seek(&Seek::Keeps {
+            said: "line 25".to_owned(),
+            back: false,
+        });
+        told_until(&joined, "grown");
+        assert_eq!(stood(&joined).1, "line 5");
     }
 
     #[test]
