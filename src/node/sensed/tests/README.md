@@ -163,7 +163,9 @@ a module of `tests.rs` that shares its helpers:
   units over every room, each source apart: a line said of it is
   held though no cell here senses it, a full tray lets it go no
   sooner than what a cell senses, and says how much of it is held
-  for rooms alone.
+  for rooms alone. A unit only a room asks of is one this node's
+  reader is asked to read, and counted as wanted of its source,
+  and one shut to the room is neither.
 - `sources.rs`: a source the machine's table says. A line is held to
   the table's kinds, one outside them refused whole and said once with
   a count; what rested is taken up again only under a table that
