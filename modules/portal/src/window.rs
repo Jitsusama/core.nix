@@ -1002,7 +1002,7 @@ impl<Out: Write> Window<Out> {
         let says = Says {
             mode,
             named: self.record_names().unwrap_or(&self.cell.name),
-            standing: self.cell.standing,
+            standing: self.shown_stands(),
             // A note on the line names the chord to Normal in its own
             // words where it says one, and twice is once too many.
             leaves: self.leaves.as_deref().filter(|_| beside.is_none()),
@@ -5153,6 +5153,50 @@ mod tests {
         said_in_normal(&opened, "buffer 3 deleted");
         runs(&mut opened, "b 3");
         said_in_normal(&opened, "buffer 3 does not exist");
+    }
+
+    #[test]
+    fn a_buffer_with_no_cell_says_what_its_session_was_for_in_the_room_its_row_leaves() {
+        // What the node still says the lanes' session is for: its
+        // quest's title, which is the buffer's name but for one
+        // letter's case, then what the quest is about.
+        let works = "Lanes Are Woven: the lanes of a room are woven two at a time, \
+            the widest first, each named for its room";
+        let asked_at = |columns: u16| {
+            let mut opened = opened_in("echo ready; sleep 30", (columns, 15));
+            opened.until("ready");
+            let lanes = says("NEARBY", "lanes Are Woven", "quiet");
+            node_says(&mut opened, std::slice::from_ref(&lanes));
+            opened.press(KeyCode::Esc, KeyModifiers::NONE);
+            buffered(&mut opened, &["NEARBY"]);
+            let gone = Told::Node(Heard::Answer(json!({"gone": ["cell:NEARBY"]})));
+            opened.window.hear(gone).expect("it hears");
+            let ended = json!([{"key": "session:NEARBY", "kind": "session",
+                "state": "ended", "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z",
+                "presence": {"worksOn": works}}]);
+            let heard = Told::Reach(Answered::States(ended.as_array().cloned()));
+            opened.window.hear(heard).expect("it hears");
+            runs(&mut opened, "b 2");
+            let note = opened.window.modes.note.clone().unwrap_or_default();
+            (opened.starting("no cell:"), note)
+        };
+        // At his screen's width the row says all of it after why
+        // there is no cell, the name said once.
+        let (row, note) = asked_at(139);
+        let about = "about: the lanes of a room are woven two at a time, the widest first, \
+            each named for its room";
+        assert_eq!(note, ["no cell: lanes Are Woven", "ended 12 min", about]);
+        assert!(row.ends_with(about), "{row:?} at 139 squares");
+        // At eighty it is cut at a whole word to the room the
+        // name and the why leave, and neither gives way to it.
+        let (row, note) = asked_at(80);
+        let cut = "about: the lanes of a room are woven\u{2026}";
+        assert_eq!(note, ["no cell: lanes Are Woven", "ended 12 min", cut]);
+        assert!(row.ends_with(cut), "{row:?} at 80 squares");
+        assert!(width(&row) <= 80, "{row:?} is wider than its row");
+        // With no room to say enough of it, it isn't said.
+        let (_, note) = asked_at(60);
+        assert_eq!(note, ["no cell: lanes Are Woven", "ended 12 min"]);
     }
 
     #[test]
@@ -11991,6 +12035,26 @@ mod tests {
         assert_eq!(said("GATE01").as_deref(), Some("GATE01"));
         opened.until("gate heard this");
         assert_eq!(opened.window.record_says(), None, "the record stayed");
+    }
+
+    #[test]
+    fn a_cell_under_a_record_is_counted_among_those_that_need_him() {
+        let record = "echo all said in $1; sleep 30";
+        let mut opened = recorded_by("echo the gate; sleep 30", record);
+        let mut gate = says("GATE01", "Gate on a Room", "needs-you");
+        gate["id"] = json!("s1");
+        let needs = Told::Node(Heard::Answer(json!({"changed": [gate]})));
+        opened.window.hear(needs).expect("it hears");
+        // Shown, the cell says on its own screen that it needs him,
+        // and the bar counts the other alone.
+        let counts = |opened: &Opened| at_right(&opened.rows()[13]).to_owned();
+        assert_eq!(counts(&opened), "W 1 more needs you");
+        // Its record says how no cell stands, so the bar counts it.
+        records(&mut opened);
+        assert_eq!(counts(&opened), "W 2 need you");
+        runs(&mut opened, "q");
+        back_at_the_gate(&mut opened, ":q");
+        assert_eq!(counts(&opened), "W 1 more needs you");
     }
 
     /// What the bar opens with: the name two squares of nothing end,

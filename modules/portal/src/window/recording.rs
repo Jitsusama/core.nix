@@ -50,7 +50,7 @@ use terminal_kit::layout::cut;
 
 use super::{Ended, Said, Told, Window};
 use crate::cell::Joined;
-use crate::cells;
+use crate::cells::{self, Standing};
 use crate::modes::{Does, Mode};
 
 /// The program that writes a session's record, as it's named beside
@@ -453,6 +453,18 @@ impl<Out: Write> Window<Out> {
     pub(super) fn record_names(&self) -> Option<&str> {
         let shown = self.recorded.shown.as_ref()?;
         (!shown.own).then_some(shown.name.as_str())
+    }
+
+    /// How what's shown stands, as the bar's counts are told it. A
+    /// cell shown says how it stands on its own screen, so the bar
+    /// leaves it out of those that need him; a record says how no
+    /// cell stands, its own included, so under one none is left out
+    /// and the cell under it is counted with the rest.
+    pub(super) fn shown_stands(&self) -> Standing {
+        match self.recorded.shown {
+            Some(_) => Standing::Unsaid,
+            None => self.cell.standing,
+        }
     }
 }
 

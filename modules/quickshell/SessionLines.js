@@ -221,22 +221,31 @@ function markedAway(records, machine) {
 
 // What becomes of a want's bell: "rung"; "held" while he's marked away,
 // since it rang twice in his sleep on 2026-12-10 with nobody to hear it;
-// "stilled" while the shell itself says him away, its keys still (`still`,
-// Away.qml's word); or "" where no sound is set or notices are held, which
-// says nothing. The mark alone was asked, and it says only that he told a
-// session of this machine he was leaving: on 2026-12-11 it read "here",
-// unwritten for fifteen hours, and the bell rang at 06:25Z with the shell
-// saying him away, against his "when i am away it should be silenced"
-// (2026-12-10). One held is never rung later: For You lists what gathered,
-// and a bell for each as he sits down is the ringing he asked to be rid of.
-function wantBell(sound, quiet, away, still) {
+// "stilled" while the shell itself says him away (`shellAway`, which is
+// given Away.qml's `now`: nothing typed or moved for ten minutes with
+// nothing keeping the screen awake, or the shell before this one having
+// said so and no key since); or "" where no sound is set or notices are
+// held, which says nothing. The mark alone was asked, and it says only
+// that he told a session of this machine he was leaving: on 2026-12-11 it
+// read "here", unwritten for fifteen hours, and the bell rang at 06:25Z
+// with the shell saying him away, against his "when i am away it should
+// be silenced" (2026-12-10). One held is never rung later: For You lists
+// what gathered, and a bell for each as he sits down is the ringing he
+// asked to be rid of.
+//
+// What the shell's away leaves open, both ways: he may sit in the room
+// with his keys still past ten minutes, and the bell that would have
+// called him over stays silent; and a call or a video left keeping the
+// screen awake, or a screen he locked under ten minutes ago, leaves the
+// shell saying him here, so it may still ring with nobody there.
+function wantBell(sound, quiet, away, shellAway) {
     if (sound === "" || quiet) {
         return "";
     }
     if (away) {
         return "held";
     }
-    return still ? "stilled" : "rung";
+    return shellAway ? "stilled" : "rung";
 }
 
 // Why a sound was held, by what became of it (wantBell), as its line ends:

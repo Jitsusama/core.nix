@@ -283,11 +283,13 @@ COME_TO = "2 %a"
 RAN_LAST = ":q"
 # What the list of buffers calls the buffer whose cell was closed, the word
 # its row then says became of its session, the command that asks for that
-# buffer by its number, and what the portal says of it then.
+# buffer by its number, what the portal says of it then, and how that opens
+# what the node still says its session was for, less the name said already.
 LEFT_BEHIND = "The Steward Keeps"
 ENDED_SO = "ended"
 ASKS_FOR_IT = ":b 2"
 NO_CELL = "no cell: The Steward Keeps"
+WAS_FOR = "about: what he is asked"
 # What is typed in the finder to open the one cell whose session the
 # stand-in node says it brings back once its cell is closed, the title that
 # node gives it, what the list of buffers calls it and says of its return,
@@ -1654,6 +1656,7 @@ def a_buffer_left_behind(desk: Desk, pictures: Path) -> None:
     press(ASKS_FOR_IT)
     press("-k", "Return")
     held(lambda: shows(NO_CELL), ":b and its number hadn't said the buffer has no cell, by name")
+    held(lambda: shows(WAS_FOR), "a buffer with no cell hadn't said what its session was for")
     shot(pictures, "30b2-no-cell-by-name")
     held(lambda: desk.opens(NORMAL), "a buffer with no cell asked for hadn't left Normal")
 

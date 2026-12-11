@@ -86,10 +86,24 @@ again (`tools/merge-net/src/ready/stands.rs`).
 
 A head behind origin's main merges as it stands where
 main has moved none of its files since. Where main has moved one, or one
-in a crate the change's crates read or are read by, `ready` builds again,
+in a crate the change's crates read or are read by, it merges as it
+stands all the same where git merges the two with no conflict: its pass
+at the head stands, only the checks that judge the whole tree are built
+at what it lands as, and what the two changes make together is the net's
+to judge after the merge (`tools/merge-net/src/ready/once.rs`, since
+2026-12-11). Two changes that pass apart and break together so stand red
+on main until one is fixed forward or reverted, and each yes said this
+way is kept as a line of `left.jsonl` in the net's state folder.
+
+A few such heads are weighed as they were before that day: one sharing
+`flake.nix` or `flake.lock` with main's moves, or a list each change
+adds to beside another file; one whose change took a path away, which a
+file main moved may name; one whose own full run at the head failed or
+still goes; and any on a machine that doesn't build the checks' system.
+For those alone does `ready` build again,
 at what the head lands as, each check the earlier pass's run named, VM
 tests apart: one main's moves don't reach builds nothing, and nothing is
-taken in.
+taken in. The rest of this section is of that case.
 
 The crates are the head's and main's both, each tree's alone and the two
 joined: a crate main added since that reads the change's counts, and so
@@ -481,9 +495,11 @@ shared, and formatting went red on main.
 
 `ready` is a command its writer
 runs alone, and its writer merges on its yes: nothing queues a head. A
-head that shares files with what main moved has the checks its pass
+head that shares files with what main moved merges on its own pass where
+git merges the two with no conflict; one that shares `flake.nix` or
+`flake.lock` with it has the checks its pass
 named built again at the merge, by `ready` itself; where that can't be
-done it takes main in, and on the head that makes `ready` starts the run
+done, or git can't merge the two, it takes main in, and on the head that makes `ready` starts the run
 again itself. Asked with `MERGE_NET_TAKES_MAIN_IN=1` set, `ready` makes
 that merge too, in a tree at the head asked
 of, on a branch of its own, asked from its top, with nothing uncommitted
@@ -515,8 +531,8 @@ main's moves; a clean pass past those goes unread, which costs a run at
 the head, and never lets a stale
 pass merge. `ready` holds no head for another's gate: a writer
 merges the minute its own checks pass at its head, and one whose pass a
-merge then left stale has `ready` build again what that pass named, at
-the merge.
+merge then left stale merges on it all the same where git merges the two
+with no conflict.
 
 Until 2026-12-07 two changes sharing a file merged in the order their
 gates started: `ready` held the later one while the earlier gate ran and
