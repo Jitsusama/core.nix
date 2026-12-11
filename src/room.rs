@@ -177,7 +177,8 @@ pub struct Room {
     /// that doesn't say: it isn't there, as after a boot until its
     /// keeper first writes it, it can't be read as one, or nobody kept
     /// it within two minutes ([`lacks_unsaid`]). One line of
-    /// [`LACKS_UNSAID_AT_MOST`] characters at most, which holds no age
+    /// [`LACKS_UNSAID_AT_MOST`] characters at most that opens `its
+    /// queue's record`, which holds no age
     /// and no time, so the same fault says the same word at every
     /// look. Left out where the room says what it lacks, where its
     /// record is kept and leaves that out, as an older harness's does,
@@ -292,15 +293,30 @@ fn lacks_unread(said: &str, how: &str) {
 /// words is cut here.
 pub const LACKS_UNSAID_AT_MOST: usize = 160;
 
+/// What every word of why a room says none of what it lacks opens
+/// with ([`lacks_unsaid`]). A node hears no word that opens otherwise
+/// ([`lacks_unsaid_heard`]), so a word that opens as no node's does
+/// is never passed on; a word said by a later build must open so
+/// too, or a node of this build reads the room without it. Known
+/// wrong: past its opening a word is held to its length and its
+/// letters alone, so one that opens so and says what no node would
+/// is heard still.
+const LACKS_UNSAID_OPENS: &str = "its queue's record ";
+
 /// What a room says of a queue's record nobody kept within
 /// [`UNKEPT_SECONDS`] ([`lacks_unsaid`]): never how long ago, which
 /// would be another word at each look.
 const LACKS_UNSAID_UNKEPT: &str = "its queue's record wasn't kept within two minutes";
 
-/// Whether `letter` would part a line or steer a terminal: a control,
-/// or one of Unicode's own line and paragraph separators.
+/// Whether `letter` would part a line, steer a terminal or turn the
+/// way a line reads: a control, one of Unicode's own line and
+/// paragraph separators, or one of its embeddings, overrides and
+/// isolates (U+202A to U+202E, U+2066 to U+2069), by which what a
+/// terminal shows could read in another order than it was said in.
 fn parts_a_line(letter: char) -> bool {
-    letter.is_control() || matches!(letter, '\u{2028}' | '\u{2029}')
+    letter.is_control()
+        || matches!(letter, '\u{2028}' | '\u{2029}')
+        || matches!(letter, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
 /// Why the room read from the queue's record at `queue`, as `told`
@@ -309,8 +325,10 @@ fn parts_a_line(letter: char) -> bool {
 /// whether or not it says what is lacked; that nobody kept it within
 /// two minutes; or its fault, the path left out, since every node that
 /// hears the room is told the word and the path is its own machine's
-/// to know. One line of [`LACKS_UNSAID_AT_MOST`] characters at most:
-/// what would part a line is left out and the rest is cut there.
+/// to know. One line of [`LACKS_UNSAID_AT_MOST`] characters at most
+/// that opens as every such word does ([`LACKS_UNSAID_OPENS`]): what
+/// would part a line or turn the way it reads is left out and the
+/// rest is cut there.
 #[must_use]
 pub fn lacks_unsaid(queue: &Path, told: &Result<Option<Told>, String>) -> Option<String> {
     let why = match told {
@@ -319,7 +337,7 @@ pub fn lacks_unsaid(queue: &Path, told: &Result<Option<Told>, String>) -> Option
         Err(fault) => {
             let at = format!("{} ", queue.display());
             let fault = fault.strip_prefix(&at).unwrap_or(fault);
-            format!("its queue's record {fault}")
+            format!("{LACKS_UNSAID_OPENS}{fault}")
         }
     };
     let line = why.chars().filter(|&letter| !parts_a_line(letter));
@@ -327,12 +345,14 @@ pub fn lacks_unsaid(queue: &Path, told: &Result<Option<Told>, String>) -> Option
 }
 
 /// Why a room says none of what it lacks, as heard from another node:
-/// held to the one line a node says it by ([`lacks_unsaid`]), so no
-/// node passes on words no node could have said. What is no text, is
-/// empty, is longer or would part a line is none said, so it costs
-/// only itself and never the room it is said of: the room then reads
-/// as one that says none of it, as it did to a node older than the
-/// word.
+/// held to the one line a node says it by ([`lacks_unsaid`]) in its
+/// opening, its length and its letters, and no further. What is no
+/// text, is
+/// longer, opens otherwise than a node's word does
+/// ([`LACKS_UNSAID_OPENS`]) or would part a line or turn the way it
+/// reads is none said, so it costs only itself and never the room it
+/// is said of: the room then reads as one that says none of it, as it
+/// did to a node older than the word.
 fn lacks_unsaid_heard<'de, D>(heard: D) -> Result<Option<String>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -341,7 +361,7 @@ where
     let serde_json::Value::String(why) = heard else {
         return Ok(None);
     };
-    let formed = !why.is_empty()
+    let formed = why.starts_with(LACKS_UNSAID_OPENS)
         && why.chars().count() <= LACKS_UNSAID_AT_MOST
         && !why.chars().any(parts_a_line);
     Ok(formed.then_some(why))
