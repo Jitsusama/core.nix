@@ -6232,7 +6232,12 @@ struct HeldBack {
     /// peer they are for lives there, until one does or a Have asks for
     /// them, each with what this link judges it again by ([`HeldBy`]).
     /// A message from there answering one has it judged again at once.
-    held: HashMap<String, HeldBy>,
+    /// Kept in the order of their ids, so each reading of them gives
+    /// the least id first, the same each run, and not as a hash map
+    /// happens to hold them. A catch-up still sends what is within
+    /// its reach ahead of what was held from before it
+    /// (`reached_or_held`), so there the oldest go last.
+    held: BTreeMap<String, HeldBy>,
     /// What the aims kept in `held` count for ([`usable::Aim::weight`]),
     /// never over [`MOST_KEPT_OF_HELD`].
     kept: usize,
@@ -6414,10 +6419,6 @@ impl HeldBack {
         }
         self.released
             .retain(|id| store::folders::sent_since(id, since));
-        // A burst let go leaves no table sized for it behind.
-        if self.held.capacity() > 4 * self.held.len().max(64) {
-            self.held.shrink_to_fit();
-        }
     }
 
     /// Holds back again, to be judged, what was set aside past the
@@ -17106,8 +17107,8 @@ struct LeftToTheirs {
     many: usize,
     /// The first left, by its id, and the name it was said under:
     /// the least id among them, the oldest by its stamp, whatever
-    /// order they were left in, since lines held back until an end
-    /// says what it declares are sent in no order a link keeps.
+    /// order they were left in, since a catch-up sends what is within
+    /// its reach ahead of what the link held back from before it.
     first: Option<(String, String)>,
 }
 
@@ -26964,6 +26965,47 @@ mod tests {
             !early.iter().any(|frame| message_of(frame, &held)),
             "a message for osprey's peer went to kestrel: {early:?}"
         );
+    }
+
+    // Until 11 December what a link held back went in the order a hash
+    // map kept it, another each run, so which line a far end met first
+    // of those let go together, and which its log named, was chance.
+    #[tokio::test]
+    async fn messages_held_back_go_in_the_order_of_their_ids() {
+        // Proves the messages a link held back go least id first once
+        // a far session takes the address they are for, whatever order
+        // the link came to hold them in.
+        let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        let kestrel = |addresses: Value| Frame::Presence {
+            session: "kestrel-1".to_owned(),
+            body: json!({"session": "kestrel-1", "addresses": addresses}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(&mut far_writing, &[kestrel(json!(["7ARV2T"]))]).await;
+        let held: Vec<String> = (0..12).rev().map(|n| recent(0, "16V6F4", n)).collect();
+        for id in &held {
+            said(&skiff, id, "@20KSI7");
+        }
+        let unknown = recent(0, "16V6F4", 12);
+        said(&skiff, &unknown, "@CIJMZQ");
+        heard_until(&mut lines, |frame| message_of(frame, &unknown)).await;
+        says(&mut far_writing, &[kestrel(json!(["7ARV2T", "20KSI7"]))]).await;
+
+        let mut went = Vec::new();
+        for _ in &held {
+            let heard = heard_until(&mut lines, |frame| {
+                held.iter().any(|id| message_of(frame, id))
+            })
+            .await;
+            if let Some(Frame::Message { id, .. }) = heard.last() {
+                went.push(id.clone());
+            }
+        }
+        let mut least_first = held.clone();
+        least_first.sort();
+        assert_eq!(went, least_first, "what was held back goes least id first");
     }
 
     // On 5 December a node with 32 rooms linked spent four tenths of
@@ -61956,7 +61998,7 @@ mod tests {
     // session, on a room under load, where both lines were left
     // and counted and the log named the other of them. The line named was the first a sending came
     // to; and lines held back until an end says what it declares
-    // are sent in the order a map of them gives, which is its
+    // were then sent in the order a map of them gave, which was its
     // hasher's. So the one named is the least by id, the oldest by
     // its stamp, whatever order they were left in.
     #[test]
