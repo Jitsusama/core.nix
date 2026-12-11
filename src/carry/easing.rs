@@ -529,7 +529,11 @@ pub const OUT_OF_REACH_LEADS: SignedDuration = SignedDuration::from_hours(1);
 /// reach by `now`, from the marks its store keeps in the lane's presence:
 /// what earlier runs saw, `unreachableSeenFor`, and since when this run has
 /// seen it, `unreachableSeen`. A seen time this node's clock has since set
-/// behind it adds nothing, and takes nothing from what earlier runs saw. A
+/// behind it adds nothing, and takes nothing from what earlier runs saw.
+/// What earlier runs saw is read as no less than nothing: no store comes
+/// to less by itself, and a figure below it, which only a hand lays,
+/// would take from what this run sees, one far enough below holding the
+/// lane past any hour. A
 /// mark this run hasn't seen, as one a link running apart from the node
 /// left, or one its start couldn't mark again, is timed from its
 /// `unreachableSince`, as an older node's is, so a doubt lets the lane go
@@ -537,7 +541,10 @@ pub const OUT_OF_REACH_LEADS: SignedDuration = SignedDuration::from_hours(1);
 /// mark is seen by the next start, so a lane let go meanwhile may count
 /// again from then for what is left of the hour.
 pub(crate) fn seen_out_of_reach(presence: &Value, now: i64) -> Option<i64> {
-    let earlier = presence.get("unreachableSeenFor").and_then(Value::as_i64);
+    let earlier = presence
+        .get("unreachableSeenFor")
+        .and_then(Value::as_i64)
+        .map(|seen_for| seen_for.max(0));
     match presence.get("unreachableSeen").and_then(Value::as_i64) {
         Some(seen) => Some(
             earlier
@@ -1965,6 +1972,95 @@ mod tests {
             leads(lane(120, None, None)).is_empty(),
             "and over the hour since it dropped, it no longer leads"
         );
+    }
+
+    // The security read of #2540 (2026-12-11): what earlier runs saw was
+    // added whole, so a figure below nothing, which only a hand lays in a
+    // presence file, took from what this run saw, and one far enough
+    // below held the lane, and the names kept for it, past any hour.
+    #[test]
+    fn a_time_seen_laid_below_nothing_takes_nothing_from_what_this_run_saw() {
+        const MINUTE: i64 = 60_000;
+        let at = now().as_millisecond();
+        let seen = |mins: i64, earlier: i64| {
+            seen_out_of_reach(
+                &json!({"unreachableSince": at - 300 * MINUTE,
+                        "unreachableSeen": at - mins * MINUTE,
+                        "unreachableSeenFor": earlier}),
+                at,
+            )
+        };
+        assert_eq!(
+            seen(10, 55 * MINUTE),
+            Some(65 * MINUTE),
+            "what earlier runs saw joins what this run sees, as it did"
+        );
+        for below in [-1, -55 * MINUTE, -1_000_000_000_000_000, i64::MIN] {
+            assert_eq!(
+                seen(61, below),
+                Some(61 * MINUTE),
+                "{below} laid of earlier runs takes nothing from this run's 61 minutes"
+            );
+        }
+        let unseen = |marks: Value| seen_out_of_reach(&marks, at);
+        assert_eq!(
+            unseen(json!({"unreachableSince": at - 120 * MINUTE, "unreachableSeenFor": -5})),
+            Some(120 * MINUTE),
+            "not seen by this run: from its drop, as it was"
+        );
+        assert_eq!(
+            unseen(json!({"unreachableSeenFor": -5})),
+            Some(0),
+            "and with no drop told, seen for no time, never for less"
+        );
+    }
+
+    #[test]
+    fn a_lane_seen_gone_over_the_hour_leads_nobody_whatever_is_laid_of_earlier_runs() {
+        let lane = |seen: i64, earlier: i64| {
+            session(
+                "s2",
+                "tern",
+                &json!({"orchestrated_by": "S1", "state": "unreachable",
+                        "presence": {"session": "s2",
+                                     "unreachableSince": ago(300).as_millisecond(),
+                                     "unreachableSeen": ago(seen).as_millisecond(),
+                                     "unreachableSeenFor": earlier}}),
+            )
+        };
+        let (fences, sizes) = (BTreeMap::new(), BTreeMap::new());
+        let (queued, orchestrators) = (BTreeSet::new(), BTreeSet::new());
+        let leads = |lane: Session| {
+            let sessions = [session("s1", "skiff", &json!({})), lane];
+            let looked = Looked {
+                sessions: &sessions,
+                fences: &fences,
+                holdings: &[],
+                queued: &queued,
+                unparked: &BTreeSet::new(),
+                sizes: &sizes,
+                orchestrators: Some(&orchestrators),
+                boot: Some("b2"),
+                began: Some(began()),
+                now: now(),
+            };
+            leading(&looked)
+        };
+        assert_eq!(
+            leads(lane(10, -1_000_000_000_000_000)),
+            [(
+                "s1".to_owned(),
+                Some(true),
+                Some("S2, out of reach on tern".to_owned())
+            )],
+            "seen gone ten minutes, it still leads"
+        );
+        for below in [-120_000, -1_000_000_000_000_000, i64::MIN] {
+            assert!(
+                leads(lane(61, below)).is_empty(),
+                "seen gone 61 minutes by this run, with {below} laid of earlier runs"
+            );
+        }
     }
 
     /// The lane S4, parked in a boot that can't be told, as a reason names it.

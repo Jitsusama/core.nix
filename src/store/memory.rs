@@ -1373,11 +1373,12 @@ impl Store for Memory {
                 .and_then(|seen| seen.as_i64())
         {
             // As the folders put it away: what this run saw joins what
-            // earlier runs saw.
+            // earlier runs saw, read as no less than nothing.
             let earlier = fields
                 .get("unreachableSeenFor")
                 .and_then(Value::as_i64)
-                .unwrap_or(0);
+                .unwrap_or(0)
+                .max(0);
             let all = earlier.saturating_add(at.saturating_sub(seen).max(0));
             fields.insert("unreachableSeenFor".to_owned(), Value::from(all));
             held.tell(&Change::Presence);

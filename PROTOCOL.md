@@ -11496,6 +11496,9 @@ the lane go; a clock set behind adds nothing seen. Never from when the
 lane's machine says it wrote it, since that clock may be another's and
 an idle lane leaves it old. What earlier runs saw is kept, so a node
 restarted more often than hourly still lets a gone machine's lanes go.
+An `unreachableSeenFor` below nothing, which no node comes to by
+itself, counts as no time seen wherever a node counts by it, and
+as its stop adds to it.
 A lane parked elsewhere never
 reaches this node, since links send only the sessions that live. A
 machine closed or retired may stay in the realm's records, never
