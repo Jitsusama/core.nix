@@ -27,8 +27,10 @@ impl Timed for UnixStream {
 /// no longer than `within`, and leaves `from` waiting that long. A
 /// read that was interrupted is made again for what is left of
 /// `within`, so the wait stays the bound it was: made again for the
-/// whole of it, a look's patience bounded nothing where reads were
-/// interrupted (our council 000150).
+/// whole of it, a read's patience bounded nothing where reads were
+/// interrupted (our council 000150). The bound is this one read's: a
+/// look that reads on after each chunk shown gives each read
+/// `within` anew.
 ///
 /// A read under a wait ends interrupted, nothing read, when the word
 /// of a signal wakes its thread. With every case of a file in one
@@ -42,9 +44,10 @@ impl Timed for UnixStream {
 ///
 /// # Errors
 ///
-/// As the read itself ends, an end timed out among them: so too once
-/// `within` has passed with every read interrupted, and where the
-/// wait can't be set.
+/// As the read itself ends, a wait that ran out among them, which a
+/// socket says as `WouldBlock`; as `TimedOut` once `within` has
+/// passed with every read interrupted; and where the wait can't be
+/// set.
 pub fn read(from: &mut impl Timed, buffer: &mut [u8], within: Duration) -> io::Result<usize> {
     let until = Instant::now() + within;
     from.waits(within)?;
