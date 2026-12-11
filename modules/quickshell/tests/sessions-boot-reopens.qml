@@ -43,6 +43,12 @@ ShellRoot {
     // Each hello the node hasn't answered yet, and whether it answers now.
     property var unanswered: []
     property bool nodeUp: false
+    // The boot's entry of the one its walk holds queued, as Agents' row
+    // would hand it to his press, and the walk's own entry of it.
+    property var hisEntry: null
+    function queued() {
+        return (Sessions.reopening?.queue ?? []).find(entry => entry.one.id === "s-held");
+    }
 
     // The file the shell notes its boot in, written here before Sessions
     // is made, and read afresh at each look at it after (notedNow).
@@ -211,6 +217,7 @@ ShellRoot {
             [Sessions.puttingBack?.boot, Sessions.puttingBack?.quiet], [root.before, true]);
         Expect.same("once brought, the shell decides nothing more, so none comes twice",
             Sessions.bootsOwn, null);
+        root.hisEntry = Sessions.lastBoot.find(one => one.id === "s-held");
         // None of the boot's is left, as the daemon says once each is back.
         root.tells([], ["s-sat", "s-held", "s-adrift", "s-far"]
             .map(id => `reopen:agents:${id}`).concat(["to-reopen:agents"]));
@@ -234,7 +241,8 @@ ShellRoot {
             Sessions.bootOnce.brought, []);
         // One the daemon lists as the boot's afterwards, as one he stops
         // hours on is, its list short of its count.
-        root.tells([root.offer("boot", "s-later", {}, {}, 1), root.counted(2)], []);
+        root.tells([root.offer("boot", "s-later", { untold: true }, {}, 1),
+            root.counted(2)], []);
         stage = "listed";
     }
 
@@ -274,6 +282,25 @@ ShellRoot {
         Expect.same("one listed as the boot's after the once is spent is brought by nothing",
             [Sessions.bootsOwn, Sessions.bootOnce.brought,
                 Niri.spawns.filter(one => one.includes("s-later"))], [null, [], []]);
+        Expect.same("the boot's walk still holds one queued, which it would tell nothing, "
+            + "and an entry's own word to tell it nothing is no word of his press's",
+            [Sessions.toTell(root.queued()), Sessions.lastBoot.map(one => one.untold)],
+            ["", [false]]);
+        Sessions.reopenThemAll([root.hisEntry]);
+        stage = "taken";
+    }
+
+    // His press as the boot's walk still goes, over one that walk holds
+    // queued: the walk's entry of it is his press's from then.
+    function taken() {
+        ScreensCases.answerOutputs(Niri, { "Virtual-1": root.laptop,
+            "Virtual-2": root.monitor });
+        const held = root.queued();
+        if (held === undefined || Sessions.toTell(held) === "")
+            return;
+        Expect.same("his press tells the one the boot's walk held queued to carry on, and "
+            + "opens it as his press opens one", [Sessions.toTell(held), held.one.quiet === true],
+            [Sessions.carryOn, false]);
         console.log("the shell's first start in a boot reopens what the boot before ended");
         Qt.exit(0);
     }
