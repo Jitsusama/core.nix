@@ -47,6 +47,15 @@
 
 <nav class="disks" id="disks" aria-label="Each disk" hidden></nav>
 <div class="hero">
+  <header class="page-head" data-axis="centre">
+  <button type="button" class="help" aria-label="? Keys and look" aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
+  <p class="eyebrow">the disk, class by class<span class="sep">·</span>below <a href="../system/">your machines</a>' deck</p>
+  <h1>Every Gigabyte, <em>Stowed</em></h1>
+  <!-- Not a live region: it is written again as the disk's figures move, and a screen reader
+       would say it whole every time; the standing line's status speaks for the feed. -->
+  <p class="lede" id="lede"><span id="said">Sounding the hold.</span></p>
+  <p class="standing"><svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.5"/><path d="M1 8H15"/></svg><span id="standing" role="status" data-state="connecting">Reaching its daemon.</span><span id="stamps">Disk not yet read · classes not yet counted</span></p>
+  </header>
   <figure class="hold" aria-hidden="true">
     <div id="hull" class="drawn">
       <svg class="crest" viewBox="0 0 240 120" aria-hidden="true">
@@ -60,15 +69,6 @@
       </svg>
     </div>
   </figure>
-  <header class="page-head" data-axis="centre">
-  <button type="button" class="help" aria-label="? Keys and look" aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
-  <p class="eyebrow">the disk, class by class<span class="sep">·</span>below <a href="../system/">your machines</a>' deck</p>
-  <h1>Every Gigabyte, <em>Stowed</em></h1>
-  <!-- Not a live region: it is written again as the disk's figures move, and a screen reader
-       would say it whole every time; the standing line's status speaks for the feed. -->
-  <p class="lede" id="lede"><span id="said">Sounding the hold.</span></p>
-  <p class="standing"><svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.5"/><path d="M1 8H15"/></svg><span id="standing" role="status" data-state="connecting">Reaching its daemon.</span><span id="stamps">Disk not yet read · classes not yet counted</span></p>
-  </header>
 </div>
 
 <main id="main" class="work" tabindex="-1">

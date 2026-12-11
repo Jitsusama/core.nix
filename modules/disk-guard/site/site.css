@@ -108,11 +108,12 @@ html:not([data-theme="light"]) body {
   border-radius: var(--radius);
 }
 
-/* ---- The first screen: the hold, then the kit's head (head.css) on its
-   centre axis, the page's own only in its title's size and its glyph. ---- */
+/* ---- The first screen: the kit's head (head.css), then the hold, in a
+   column that narrows with the window whatever width the hold has. ---- */
 
 .hero {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--groups);
   padding: var(--frames) var(--inset) var(--groups);

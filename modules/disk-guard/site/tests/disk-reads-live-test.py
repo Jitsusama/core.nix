@@ -121,7 +121,7 @@ WATER_AND_CRATES = """() => {
 # hold's crates and the twenty-two rows with their gauges and folds are most of
 # its elements, and its five sheets, seven modules and the theme's parts.css,
 # for the log's and the stores' counts, thirteen of its files.
-BUDGET = Budget(files=30, kilobytes=472, elements=1113)
+BUDGET = Budget(files=30, kilobytes=473, elements=1113)
 
 
 def the_day() -> Record:
@@ -431,6 +431,27 @@ def test_a_class_counted_anew_changes_its_own_row_which_keeps_its_fold_and_the_k
         caches.locator("details"), "a reading that drew the row afresh shut it"
     ).to_have_attribute("open", "")
     the_keys_are_on(page, "class:caches", "a reading that drew the row afresh took the keys off it")
+
+
+def test_a_window_narrowed_draws_the_hold_again_for_the_room_it_has(
+    browser: Browser, disk_served: Served
+) -> None:
+    root, _ = disk_served
+    wide, narrow = SIZES[1], SIZES[0]
+    opened = Opened(browser, f"{root}disk/", wide, "light")
+    try:
+        opened.first(drawn)
+        page = opened.page
+        # The hold is drawn for the width it has. A window made narrow, as a tiled one is,
+        # must have it drawn again for the room left, and the page no wider than the window.
+        page.set_viewport_size({"width": narrow[0], "height": narrow[1]})
+        fits = "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"
+        page.wait_for_function(fits, timeout=PACE_MS)
+        held = "() => document.querySelector('#hull svg').getBoundingClientRect().width"
+        assert page.evaluate(held) <= narrow[0], "the hold stayed as wide as the window was"
+        the_page_says(page, SAID, "the narrowed page lost its disk")
+    finally:
+        opened.close()
 
 
 def test_a_daemon_that_stops_is_said_broken_with_the_account_kept_then_live(

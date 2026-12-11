@@ -164,7 +164,9 @@ Each of those needs no browser and no daemon.
   its place, and its fold and the keys where the reading draws that row
   afresh, what is written since the count and what is cleared since it,
   the moments said again as the clock moves with nothing told and
-  nothing shifting, a disk whose record goes, the daemon and the server
+  nothing shifting, a window narrowed with the hold drawn again for the
+  room left and the page no wider than it, a disk whose record goes, the
+  daemon and the server
   going, a daemon never reached, said as none running on this machine
   where its socket isn't there, with no reading promised, and as not
   answering, with why and no path, where its socket refuses, each at
