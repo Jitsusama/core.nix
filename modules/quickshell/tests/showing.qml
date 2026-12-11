@@ -103,6 +103,18 @@ QtObject {
             { id: "category:computer", kind: "place", verb: "open", holds: true, drawer: null }),
             { id: "category:computer", name: "Machine", kind: "place", holds: true,
                 key: "category:computer", count: "Disk \u00b7 Power", verb: "open" });
+        // Now's row with three sessions wanting Joel read as nothing at its
+        // right in a terminal on 2026-12-11, its side given way whole.
+        const sided = items => Showing.shaped({ key: "collection:on", name: "Now",
+            side: items.map(item => item.said).join(" \u00b7 "), sideItems: items },
+            { id: "on", kind: "place", verb: "", holds: true, drawer: null }).sideItems;
+        expect("a side that stays is said item by item, an empty one left out",
+            sided([{ said: "Chart the Reef needs you", keep: 1, words: true, stays: true },
+                { said: "", keep: 2, stays: true }, { said: "1 more", keep: 3, stays: true }]),
+            [{ said: "Chart the Reef needs you", stays: true, words: true },
+                { said: "1 more", stays: true }]);
+        expect("a side whose every item may go is said by its string alone",
+            sided([{ said: "Foot", keep: 2 }, { said: "workspace 2", keep: 1 }]), undefined);
         // Its drawer as the drawer draws it.
         expect("a drawer's facts, one not read yet null, a missing one gone",
             Showing.drawer({ title: "nvme0n1", eyebrow: "Disk", facts: [{ label: "Model",

@@ -183,7 +183,12 @@ function isAct(one, verbs, id) {
 // Return does (verb), what it is (kind), whether a step into it holds
 // more, whether its side says something needs Joel now (alerts) or soon
 // (warns), as its side is inked, and its drawer where it has one. A word
-// it doesn't say is left out rather than given empty.
+// it doesn't say is left out rather than given empty. A side with an item
+// that never gives way whole, as Now's first thing waiting and how many
+// more wait, is said item by item too (sideItems), so a terminal too
+// narrow for it cuts it as the card does and never prints it as nothing:
+// on 2026-12-11 `launcher` printed Now's row with no side six times
+// while three sessions needed Joel, its 113 letters given way whole.
 function shaped(one, at) {
     const out = { id: at.id, name: words(one.name), kind: kindOf(one, at.kind),
         holds: at.holds === true };
@@ -201,11 +206,27 @@ function shaped(one, at) {
             out[key] = true;
         }
     }
+    const items = staying(one.sideItems);
+    if (items.length > 0) {
+        out.sideItems = items;
+    }
     const plate = at.drawer ? drawer(at.drawer) : null;
     if (plate !== null) {
         out.drawer = plate;
     }
     return out;
+}
+
+// A side's items as plain JSON where any of them stays, each what it says,
+// whether it `stays` and whether it gives way by whole `words`; none where
+// every item may go whole, since the side's own string says those.
+function staying(items) {
+    const said = (Array.isArray(items) ? items : []).filter(item => words(item?.said) !== "");
+    if (!said.some(item => item.stays === true)) {
+        return [];
+    }
+    return said.map(item => Object.assign({ said: words(item.said) },
+        item.stays === true ? { stays: true } : {}, item.words === true ? { words: true } : {}));
 }
 
 // A drawer as plain JSON (Drawer.qml's shape): its eyebrow, title and
