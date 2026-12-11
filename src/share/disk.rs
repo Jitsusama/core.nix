@@ -12,7 +12,8 @@
 //! writing a hidden file and renaming it over the old, so a record's file
 //! is written here the same way, under the same lock: a session's change
 //! and this machine's are never interleaved, and a reader never sees half
-//! of either.
+//! of either. KNOWN WRONG: the harness has since locked a quest by another
+//! file, so the two are not held apart today (PROTOCOL.md says how far).
 
 use std::fs;
 use std::io;

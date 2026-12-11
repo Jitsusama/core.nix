@@ -7086,12 +7086,13 @@ A worker's copy of a record's file that holds nothing is never taken
 over one here that holds something, whatever it was built on, as its
 deletion never is: a file cut to nothing loses what a deleted one
 does. It is put beside as a copy written apart is, so it is neither
-written nor told where a copy of that worker's already beside holds
-it; this machine's stands and is said newer, and the worker takes it
-back. On 10 December 2026 a room held 62 copies cut to nothing there
-after it had said it held this machine's: once it was given the quest
-to write 58 of them were taken, the four this machine had changed
-since going beside, and each machine sharing the quest cut its own.
+written nor told where anything that opens already stands beside the
+file under a name of that worker's copies, whatever it holds; this
+machine's stands and is said newer, and the worker takes it back. On
+10 December 2026 a room held copies cut to nothing there after it had
+said it held this machine's: once it was given the quest to write 58
+of them were taken, four more of its copies went beside, and each
+machine sharing the quest cut its own.
 What a worker hands over for a carry is taken as it differs, as
 before, and an empty file where this machine holds none or an empty
 one settles as it did.
@@ -8275,11 +8276,24 @@ A change found while hearing the other end is said at the next look:
   A file with no mode, as from an end older than `mode` or a merged journey,
   keeps its own. A change of mode alone waits for the file's next write.
   Each file is written under a hidden name beside it, flushed to its
-  disk and then renamed into place. Before 11 December 2026 it was not
-  flushed: by its journal's reading a room was reset on 4 December
-  seconds after files were laid there, and held each under its name
-  with no bytes, which its node, started again, said as the room's own
-  change.
+  disk and then renamed into place. Where its mode can't be set, or
+  its write, flush or rename fails, the hidden file is removed, tried
+  once; a node killed between leaves it. The folder is not flushed, so
+  after a reset a name may read as it stood before. For a record's
+  file the flush is made under the node's own lock on the quest, the
+  file `.quest.lock` in the quest's folder, which says the node's
+  process and when it was taken. KNOWN WRONG: the node and a session
+  are not held apart by it. By the harness as read on 11 December 2026
+  a session locks a quest by a file of its own, which this node does
+  not take, so the node waits on no session. A session waits on the
+  node's lock, for five seconds and then gives up, only where the
+  node's process is one it can see; where it is not, as on a room
+  whose sessions run among processes of their own, it moves the node's
+  lock aside at once, as it does one thirty seconds old. Before 11
+  December 2026 no file was flushed: by its journal's reading a room
+  was reset on 4 December 2026 seconds after files were laid there,
+  and held at least 58 of one quest under their names with no bytes,
+  which its node, started again, said as the room's own change.
 
 A node started with `--pace-shares FILE` sends the bytes of the files
 it shares, a `Piece` or a `File` with a body, only as one allowance

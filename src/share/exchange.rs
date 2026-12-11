@@ -12984,13 +12984,15 @@ impl Exchange {
     /// that would be taken whole, holds nothing where this end's
     /// holds something. A file cut to nothing loses what a deleted
     /// one does, and a worker's deletion is never taken
-    /// ([`Self::may_write`]): on 10 December 2026, 58 of a room's 62
-    /// copies cut to nothing there after it had said it held this
-    /// end's came home as its writing once it was given the quest
+    /// ([`Self::may_write`]): on 10 December 2026, 58 of a room's
+    /// copies, cut to nothing there after it had said it held this
+    /// end's, came home as its writing once it was given the quest
     /// to write. It goes beside, so this end's stands and is said
     /// newer, the worker takes it back, and the quest's sessions are
-    /// told of the copy as of any put beside: not where one of that
-    /// worker's already beside holds it. One a worker hands over for
+    /// told of the copy as of any put beside: not where anything
+    /// that opens already stands beside the file under a name of
+    /// that worker's copies, whatever it holds. One a worker hands
+    /// over for
     /// a carry is its own to write as it likes, and a file this end
     /// holds empty or not at all loses nothing to an empty one.
     fn cut_to_nothing(
@@ -13976,8 +13978,9 @@ const TOLD_CHANGED: &str = "told-changed";
 /// all go, so each is told of once more. A file outlasts its gift
 /// and its worker: only a link that heard the worker say such a
 /// change, or hears it as a writer of the quest, takes one away
-/// ([`told_no_more`]), so this bound, and no mark of this
-/// machine's, is what holds them.
+/// ([`told_no_more`]), or the link that kept it, at once, where its
+/// telling went to the log alone, so this bound, and no mark of
+/// this machine's, is what holds them.
 const TOLD_OF_KEPT: usize = 16_384;
 
 /// Whether the sessions of quest `id` are told that `worker`, given
@@ -41345,11 +41348,11 @@ mod tests {
         }
     }
 
-    // 10 December 2026: a room held 62 files of a quest at no bytes,
+    // 10 December 2026: a room held files of a quest at no bytes,
     // cut to nothing there after it had said it held home's copies of
     // them. Given the quest to write, so that what it said it changed
-    // would come home, its empties were taken over the 58 that home
-    // had not changed since, and each machine sharing the quest cut
+    // would come home, 58 of its empties were taken over home's own,
+    // and each machine sharing the quest cut
     // its own at home's word. A worker's deletion is never taken, and
     // a file cut to nothing loses what a deleted one does.
     #[test]
