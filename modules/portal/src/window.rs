@@ -4836,10 +4836,20 @@ mod tests {
         runs(&mut opened, "bn");
         asked_for_and_shown(&mut opened, "ROOMS1");
         // It stays a buffer under its number, which says what it
-        // was and how long ago the node let it go.
+        // was, how long ago the node let it go, and how what was
+        // said in its session is read still.
         runs(&mut opened, "b 3");
-        notes(&opened, &["no cell: lanes Are Woven", "gone 1 min"]);
+        let reads = ":Record 3 reads it";
+        notes(&opened, &["no cell: lanes Are Woven", "gone 1 min", reads]);
         assert_eq!(opened.asked(), [""; 0], "a cell the node let go");
+        // One whose cell named no session has no record to read.
+        let mut loose = says("MIRROR", "The Mirror Builds", "needs-you");
+        loose["id"] = json!("");
+        node_says(&mut opened, &[loose]);
+        let gone = Told::Node(Heard::Answer(json!({"gone": ["cell:MIRROR"]})));
+        opened.window.hear(gone).expect("it hears");
+        runs(&mut opened, "b 2");
+        notes(&opened, &["no cell: The Mirror Builds", "gone 1 min"]);
         // And is still his to take off the list, by its address.
         runs(&mut opened, "bd nearby");
         said_in_normal(&opened, "buffer 3 deleted");
@@ -4941,7 +4951,11 @@ mod tests {
         // it has no cell, to Tab, and to `:bd`, which takes it off.
         let _looked = opened.asked();
         runs(&mut opened, "b rewoven");
-        notes(&opened, &["no cell: lanes Are Rewoven", "last seen 3 h"]);
+        let reads = ":Record 3 reads it";
+        notes(
+            &opened,
+            &["no cell: lanes Are Rewoven", "last seen 3 h", reads],
+        );
         assert_eq!(opened.asked(), [""; 0], "a cell not held was asked for");
         opened.type_in(":b rew");
         opened.press(KeyCode::Tab, KeyModifiers::NONE);
@@ -5114,9 +5128,14 @@ mod tests {
         // cell; up after that, it is opened by nothing but him.
         opened.window.clock = || NOW + 300;
         hears(&mut opened, holds(&[&gate]));
-        notes(&opened, &["no cell: The Mirror Builds", "gone 5 min"]);
+        let gone = [
+            "no cell: The Mirror Builds",
+            "gone 5 min",
+            ":Record 2 reads it",
+        ];
+        notes(&opened, &gone);
         hears(&mut opened, holds(&[&gate, &mirror]));
-        notes(&opened, &["no cell: The Mirror Builds", "gone 5 min"]);
+        notes(&opened, &gone);
         assert_eq!(opened.asked(), [""; 0], "a wait given up opened it");
     }
 
@@ -5161,13 +5180,19 @@ mod tests {
         assert_eq!(opened.states(), 0, "asked again within the minute");
         // Its number says which machine, since that says whether
         // it's one he expects away.
+        // A record on a machine not reached can't be read from here,
+        // so no way to read it is said; an ended session's can.
         runs(&mut opened, "b 3");
         notes(
             &opened,
             &["no cell: Rooms Link", "not reached 3 min on room-7"],
         );
         runs(&mut opened, "b 2");
-        notes(&opened, &["no cell: lanes Are Woven", "ended 12 min"]);
+        let reads = ":Record 2 reads it";
+        notes(
+            &opened,
+            &["no cell: lanes Are Woven", "ended 12 min", reads],
+        );
         // A node that didn't say leaves what it last said, and one
         // just back from a silence that says a machine isn't
         // reached is taken at its word.
@@ -5257,10 +5282,14 @@ mod tests {
         assert_eq!(opened.window.buffers.wanted(), wanted);
         runs(&mut opened, "b 3");
         let refused = format!("not brought back: {never}");
-        notes(&opened, &["no cell: Rooms Link", &refused]);
+        notes(
+            &opened,
+            &["no cell: Rooms Link", &refused, ":Record 3 reads it"],
+        );
         runs(&mut opened, "b 4");
         let ran = "let go: it runs [2J already";
-        notes(&opened, &["no cell: The Mirror Builds", ran]);
+        let let_go = ["no cell: The Mirror Builds", ran, ":Record 4 reads it"];
+        notes(&opened, &let_go);
         assert_eq!(opened.window.buffers.wanted(), wanted, "another's refusal");
         // It's waited for as long as the node says it's coming,
         // past any five minutes, and the node is asked by the
@@ -5269,11 +5298,14 @@ mod tests {
         opened.window.clock = || NOW + 360;
         node_says(&mut opened, &[]);
         assert_eq!(opened.window.buffers.wanted(), wanted, "given up");
-        notes(&opened, &["no cell: The Mirror Builds", ran]);
+        notes(&opened, &let_go);
         assert_eq!(opened.states(), 1, "what it says of a return is old");
         // The node gives it up: so does the window, and says why.
         says_states(&mut opened, [failed.clone(), failed.clone(), Value::Null]);
-        notes(&opened, &["no cell: lanes Are Woven", &refused]);
+        notes(
+            &opened,
+            &["no cell: lanes Are Woven", &refused, ":Record 2 reads it"],
+        );
         assert_eq!(opened.window.buffers.wanted(), None, "waited for still");
         // Asked of the machine and not here yet, it's coming still;
         // once held it's said by its number, so nothing moves
