@@ -874,7 +874,7 @@ pub struct Program {
 
 impl Program {
     /// Reads `PROGRAM:PLACE`, as `--via` takes it, such as
-    /// `aquifer-link:sandbox-1`.
+    /// `moorage-link:sandbox-1`.
     ///
     /// # Errors
     ///
@@ -890,7 +890,7 @@ impl Program {
                 worker: true,
             }),
             _ => Err(format!(
-                "{via} isn't a program and a place, written PROGRAM:PLACE, such as aquifer-link:sandbox-1"
+                "{via} isn't a program and a place, written PROGRAM:PLACE, such as moorage-link:sandbox-1"
             )),
         }
     }
