@@ -3,7 +3,7 @@
   one, the sessions that boot ended that are held here come back with no press, once the node
   has listed its sessions and not before: Reopen Them All's own walk opens the one that had a
   window classed as spawned, with no activation token, on its kept screen, niri asked for no
-  focus as it opens, and tells it to carry on, the boot's other windows waiting to be put back
+  focus as it opens, and tells it nothing, the boot's other windows waiting to be put back
   without the keys; one whose folder is gone, one another machine holds and one carried here
   are left, and the shell notes this boot only once it has decided; with none of the boot's
   left, or nothing decided within its patience, the once is spent all the same, so one listed

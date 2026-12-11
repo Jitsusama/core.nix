@@ -1143,8 +1143,11 @@ Singleton {
     // starts in a boot, once, it runs Reopen Them All's own walk over the
     // sessions the boot before ended: one that had a window gets it back
     // on its workspace and one that had none comes back with none
-    // (Reopening.broughtBack), each told to carry on as his press tells
-    // it. A session's window opens unfocused, so none takes the keys from
+    // (Reopening.broughtBack), and none is told to carry on, which only
+    // his press tells: a boot nobody pressed brings each back at rest, to
+    // spend nothing until it is spoken to (KP0L6A, 2026-12-11, as on a
+    // room, which has no shell to tell one). A session's window opens
+    // unfocused, so none takes the keys from
     // what he types in (SessionStarts.bootsOwn): held to its workspace
     // alone, since only a focused column can be moved, so two that sat
     // stacked come back side by side. The boot's other windows are put
@@ -1226,7 +1229,7 @@ Singleton {
         }
         console.info(`sessions: the shell's first start this boot reopens ${own.go.length} of `
             + `the ${lastBoot.length} sessions the boot before ended, as Reopen Them All does, `
-            + "each window unfocused");
+            + "each window unfocused and none told to carry on");
         reopenThemAll(own.go, undefined, undefined, true);
     }
     // How long a shell that found another boot noted waits to decide. A
@@ -3022,6 +3025,11 @@ Singleton {
     }
     // Whether `one` may be told as it opens: none waits ahead of it, and
     // the uplink has room for one more now.
+    // What a walk's entry is told as it is begun or woken: its walk's
+    // word, but nothing for one a boot's own walk brings (bootsOwn).
+    function toTell(next) {
+        return next.one.untold === true ? "" : next.told;
+    }
     function carryOnNow(one, kept) {
         if (carryingOn.pending.length > 0)
             return false;
@@ -3648,11 +3656,11 @@ Singleton {
                 console.info(SessionLines.wordUnkept(next.one.id, "realm", wordsShown));
             if (SessionStarts.comesHeld(next.back, holds)) {
                 reopening.begunHeld[next.one.id] = true;
-                const waits = next.told === root.carryOn
+                const waits = root.toTell(next) === root.carryOn
                     && !root.carryOnNow(next.one, next.kept);
                 console.info(SessionLines.heldWithout(next.one.id, next.back.asked === true,
                     wordsShown));
-                root.reopenedHeld(next.one, next.one.cwd, waits ? "" : next.told);
+                root.reopenedHeld(next.one, next.one.cwd, waits ? "" : root.toTell(next));
                 if (waits)
                     root.carryOnLater(next.one, next.kept);
                 paceFromNow(next.one.id);
@@ -3719,10 +3727,10 @@ Singleton {
             // uplink has room, else it opens untold and waits its turn
             // (carryOnSoon).
             // One joined runs already and is told nothing.
-            const waits = joining === "" && next.told === root.carryOn
+            const waits = joining === "" && root.toTell(next) === root.carryOn
                 && !root.carryOnNow(next.one, next.kept);
             reopening.waiting.classed = joining === ""
-                ? reopened(next.one, next.one.cwd, waits ? "" : next.told, into)
+                ? reopened(next.one, next.one.cwd, waits ? "" : root.toTell(next), into)
                 : root.joinedHere(next.one.id, joining, { cwd: next.one.cwd, into,
                     kind: quiet ? "pi-spawned" : "pi-session" });
             if (waits)
@@ -3875,7 +3883,7 @@ Singleton {
                 column: into.column, at: Date.now(), slept: true, asleep: true,
                 asked: true } }));
         console.info(`sessions: waking ${id}, parked here, kept at ${root.keptSaid(at)}`);
-        const telling = next.told === root.carryOn;
+        const telling = root.toTell(next) === root.carryOn;
         if (telling && !wokenByViewing(session) && carryOnNow(next.one, next.kept)) {
             steerUnasked(session.address,
                 { text: carryOn, id: `carry-on-${Date.now()}-${id}` });

@@ -11,7 +11,7 @@ pragma ComponentBehavior: Bound
 // has listed its sessions. Then, with no press, Reopen Them All's walk is
 // begun over the two held here that can be reopened: the one that had a
 // window is opened classed as spawned, with no activation token, on its
-// kept screen, niri asked for no focus as it opens, and told to carry on;
+// kept screen, niri asked for no focus as it opens, and told nothing;
 // the boot's other windows wait to be put back without the keys; the rest
 // are left, and the shell notes this boot as the one it started in. Then
 // the once itself, put back by hand each time, as a shell that hasn't
@@ -197,9 +197,10 @@ ShellRoot {
             + "activation token, which is how niri gives it no focus, and none other is",
             spawned.length === 1 && spawned[0].startsWith("env -u XDG_ACTIVATION_TOKEN ")
                 && spawned[0].includes(" pi-spawned.") && !spawned[0].includes("pi-session.")
-                && spawned[0].includes(" pi --session s-sat "), JSON.stringify(spawned));
-        Expect.expect("it is told to carry on, as his press tells it",
-            spawned[0].includes(Sessions.carryOn), spawned[0]);
+                && spawned[0].includes(" pi --session s-sat"), JSON.stringify(spawned));
+        Expect.expect("it is told nothing, since nobody pressed",
+            !spawned[0].includes("Automated message") && !spawned[0].includes("Carry on"),
+            spawned[0]);
         const opens = Niri.acts.filter(act => act.OpenNextWindowOn !== undefined);
         const asked = JSON.stringify(Niri.acts);
         Expect.expect("niri is asked to open it on its kept screen, and for no focus as it opens",

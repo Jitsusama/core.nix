@@ -476,7 +476,7 @@ function begunSaid(text, id) {
 // the last boot's sessions, and `counted`, how many the daemon says;
 // `rows`, each one's row, whose `gone` says its folder is.
 // Null while nothing is decided. Else `go`, each to reopen, opened
-// unfocused (`quiet`), but one another machine holds, whose join opens
+// unfocused and told nothing, but one another machine holds, whose join opens
 // where he is; or `waits`, why they wait for his press: with no place
 // kept, which had a window isn't known, and each would get one.
 function bootsOwn(known) {
@@ -493,6 +493,6 @@ function bootsOwn(known) {
         return { go: [], waits: "the boot before this one kept no places" };
     }
     const comes = one => one.machine === undefined && known.rows[one.id]?.gone !== true;
-    const unasked = { quiet: true, focused: false };
+    const unasked = { quiet: true, focused: false, untold: true };
     return { go: known.lost.filter(comes).map(one => Object.assign({}, one, unasked)), waits: "" };
 }

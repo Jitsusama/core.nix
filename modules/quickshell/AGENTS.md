@@ -41,7 +41,8 @@ machine, one path through each connection.
   laptop and the ErgoDox, in the language docs/design.md sets out.
 - **A boot brings its sessions back, once.** As the shell first starts in a
   boot it runs Reopen Them All's own walk over the sessions the boot before
-  ended that are held here, each told to carry on as his press tells it: one
+  ended that are held here, none told to carry on, which only his press
+  tells: one
   that had a window gets it back unfocused, on its workspace though not at
   its column (`a-boot-brings-his-windows-back`), and one that had none comes
   back with none. The boot's other windows that are open by the walk's end

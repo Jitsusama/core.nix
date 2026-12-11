@@ -2249,10 +2249,11 @@ QtObject {
             kept: { "s-sat": { workspace: 1 } } }, fields));
         const none = { go: [], waits: "" };
         expect("a first start in a boot brings back what the boot before ended, each "
-            + "unfocused and as none he asked for by itself, whatever its entry says, but one "
+            + "unfocused, told nothing and as none he asked for, whatever its entry says, but one "
             + "whose folder is gone and one another machine holds", booted({}),
-            { go: [{ id: "s-sat", way: "boot", quiet: true, focused: false },
-                { id: "s-held", way: "boot", focused: false, quiet: true }], waits: "" });
+            { go: [{ id: "s-sat", way: "boot", quiet: true, focused: false, untold: true },
+                { id: "s-held", way: "boot", focused: false, quiet: true, untold: true }],
+                waits: "" });
         expect("and leaves each as it was listed", ended[0], { id: "s-sat", way: "boot" });
         expect("a shell started again in the same boot decides nothing",
             booted({ before: "b-2" }), null);
