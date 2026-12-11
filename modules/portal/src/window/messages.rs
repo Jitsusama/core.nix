@@ -25,7 +25,7 @@
 
 use std::collections::VecDeque;
 use std::io::Write;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use terminal_kit::layout::cut;
 
@@ -105,6 +105,10 @@ impl<Out: Write> Window<Out> {
             &cell.name
         };
         self.recorded.told.drawn(named, news, SystemTime::now());
+        // A key typed into a cell takes a note only once it has
+        // stood a while from this frame, the first he could read it
+        // in (modes.rs).
+        self.modes.drawn(Instant::now());
     }
 
     /// Shows what the window told him as a page in the place of the

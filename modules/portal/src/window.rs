@@ -12805,7 +12805,14 @@ mod tests {
         let late = "The Mirror Builds ended";
         opened.window.modes.note = Some(vec![late.to_owned()]);
         opened.window.draw().expect("it draws");
+        // A letter typed at once leaves it, unread as it must be,
+        // and one typed three seconds on takes it.
         opened.type_in("x");
+        let stands = opened.window.modes.note.as_deref();
+        assert_eq!(stands, Some(&[late.to_owned()][..]), "gone unread");
+        opened.window.draw().expect("it draws");
+        let read = Instant::now() + Duration::from_secs(3);
+        opened.pressed_at(KeyCode::Char('y'), read);
         assert_eq!(opened.window.modes.note, None, "it stood past his key");
         assert_eq!(opened.window.modes.mode, Mode::Cell, "the key was taken");
         let kept: Vec<String> = opened.window.recorded.told.words().collect();
