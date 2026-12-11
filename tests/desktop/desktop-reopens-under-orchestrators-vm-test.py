@@ -931,14 +931,7 @@ def test_new_work_from_a_link_opens_its_session_focused(desktop: Desktop) -> Non
     finally:
         desktop.launcher_left_closed()
         # Its window too, opened or not by the time a failure came, so the next walk has none.
-        for window in desktop.windows():
-            if window["id"] not in before:
-                desktop.close(window)
-        # A pattern its own shell's words don't match, so pkill ends only the stand-in.
-        desktop.as_account(
-            f"rm -f $XDG_RUNTIME_DIR/pi-stays {opened} {first} $XDG_RUNTIME_DIR/pi-owner-sprouted"
-            f" {PI_PRESENCE}/sprout.json; pkill -f 'sleep 60[0-5]'; true"
-        )
+        sprout_swept(desktop, before)
         desktop.as_account("rm -rf ~/src/github.com/harbour")
 
 
@@ -985,22 +978,24 @@ def test_new_work_that_starts_nothing_is_told_once_the_launcher_is_shut(
         desktop.launcher_left_closed()
 
 
-def test_a_link_refused_for_want_of_a_repository_steps_back_to_the_folders(
+def test_a_link_no_checkout_is_of_begins_in_a_folder_of_its_own(
     desktop: Desktop,
 ) -> None:
-    """A link with no checkout, refused for want of a repository, steps Joel back to pick one.
+    """A link whose repository is checked out nowhere here begins its work with none.
 
-    Joel, 2026-11-24 12:23, of a link Start New Work refused that way: "the UI was crap". His
-    Return empties the field, as the launcher's give does once his words are taken, which is
-    no letter of his, so he's still there to be stepped back onto Start New Work's folders,
-    an open quest's among them, rather than left in an empty field told to run a command.
+    Joel, 2026-11-24 12:23, of a link Start New Work refused for want of a repository: "the
+    UI was crap". The launcher then stepped him back onto Start New Work's folders to pick
+    one. The node since begins such a link with no repository, in a folder of its own, its
+    session told so (mycelium's sprout.rs), so his Return starts the work and nothing asks
+    him where: pi begins under the node's own root, told the link and that it works in none.
     """
     machine = desktop.machine
     link = "https://github.com/harbour/nowhere/issues/9"
-    folder = "/home/jitsusama/src/github.com/harbour/lighthouse"
-    desktop.as_account(f"mkdir -p {folder}")
-    quests_listed(desktop, [listed_quest("QEST-20261124-HARBQA", "Harbour", start=folder)])
-    since = desktop.mark()
+    own = "/home/jitsusama/.local/state/mycelium-sprouts/"
+    opened = "$XDG_RUNTIME_DIR/pi-opened"
+    first = "$XDG_RUNTIME_DIR/pi-first-text"
+    desktop.as_account(f"rm -f {opened} {first} && touch $XDG_RUNTIME_DIR/pi-stays")
+    before = {window["id"] for window in desktop.windows()}
     try:
         desktop.as_account("qs ipc call launcher toggle")
         desktop.launcher_ready()
@@ -1012,20 +1007,23 @@ def test_a_link_refused_for_want_of_a_repository_steps_back_to_the_folders(
         machine.send_chars(link)
         machine.send_key("ret")
         machine.wait_until_succeeds(
-            desktop.in_session(
-                "journalctl --user --unit=quickshell --no-pager --output=cat"
-                f" --after-cursor={shlex.quote(since)}"
-                " | grep -q 'launcher: new work wanted a repository; asking where it starts'"
-            ),
-            timeout=dt.timedelta(seconds=60),
+            desktop.in_session(f"grep -q '^{own}' {opened}"),
+            timeout=dt.timedelta(seconds=120),
         )
-        desktop.launcher_until(
-            lambda shown: shown["open"] is True and shown["rows"][:1] == ["From a Link"]
+        # The stand-in writes the first words before pi-opened, so they're there by now.
+        told = desktop.as_account(f"cat {first} 2>/dev/null; true")
+        assert f"sprouted this session from {link}" in told, f"pi wasn't told the link: {told!r}"
+        assert "asked for with no repository" in told, (
+            f"pi wasn't told it works in no repository: {told!r}"
+        )
+        assert "Its link leads to github.com/harbour/nowhere" in told, (
+            f"pi wasn't told which repository its link leads to: {told!r}"
         )
     finally:
         desktop.launcher_left_closed()
-        quests_listed(desktop, [])
-        desktop.as_account("rm -rf ~/src/github.com/harbour")
+        # Its window too, opened or not by the time a failure came, so the next walk has none.
+        sprout_swept(desktop, before)
+        desktop.as_account("rm -rf ~/.local/state/mycelium-sprouts")
 
 
 def test_new_work_in_a_zone_by_its_name_begins_at_its_checkouts_top(desktop: Desktop) -> None:
@@ -1076,14 +1074,7 @@ def test_new_work_in_a_zone_by_its_name_begins_at_its_checkouts_top(desktop: Des
         assert "a tree of your own" in told, f"pi wasn't told to work apart: {told!r}"
     finally:
         desktop.launcher_left_closed()
-        for window in desktop.windows():
-            if window["id"] not in before:
-                desktop.close(window)
-        # A pattern its own shell's words don't match, so pkill ends only the stand-in.
-        desktop.as_account(
-            f"rm -f $XDG_RUNTIME_DIR/pi-stays {opened} {first} $XDG_RUNTIME_DIR/pi-owner-sprouted"
-            f" {PI_PRESENCE}/sprout.json; pkill -f 'sleep 60[0-5]'; true"
-        )
+        sprout_swept(desktop, before)
         desktop.as_account("rm -rf ~/src/github.com/harbour")
 
 
@@ -1177,14 +1168,7 @@ def test_new_work_is_pictured_from_its_folder_to_its_window(  # noqa: PLR0915
         assert again == "", f"the same words started the work again: {again!r}"
     finally:
         desktop.launcher_left_closed()
-        for window in desktop.windows():
-            if window["id"] not in before:
-                desktop.close(window)
-        # A pattern its own shell's words don't match, so pkill ends only the stand-in.
-        desktop.as_account(
-            f"rm -f $XDG_RUNTIME_DIR/pi-stays {opened} {first} $XDG_RUNTIME_DIR/pi-owner-sprouted"
-            f" {PI_PRESENCE}/sprout.json; pkill -f 'sleep 60[0-5]'; true"
-        )
+        sprout_swept(desktop, before)
         quests_listed(desktop, [])
         desktop.as_account("rm -rf ~/src/github.com/harbour")
 
@@ -1351,6 +1335,19 @@ def starts_noticed(desktop: Desktop, body: str | None = None) -> int:
     program = shlex.quote(f"[{which}] | length")
     return int(
         desktop.as_account(f"jq {program} {desktop.NOTICES_KEPT} 2>/dev/null || echo 0").strip()
+    )
+
+
+def sprout_swept(desktop: Desktop, before: set[int]) -> None:
+    """Close each window a start brought, and end its stand-in pi and what it wrote."""
+    for window in desktop.windows():
+        if window["id"] not in before:
+            desktop.close(window)
+    # A pattern its own shell's words don't match, so pkill ends only the stand-in.
+    desktop.as_account(
+        "rm -f $XDG_RUNTIME_DIR/pi-stays $XDG_RUNTIME_DIR/pi-opened $XDG_RUNTIME_DIR/pi-first-text"
+        f" $XDG_RUNTIME_DIR/pi-owner-sprouted {PI_PRESENCE}/sprout.json;"
+        " pkill -f 'sleep 60[0-5]'; true"
     )
 
 
