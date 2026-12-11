@@ -146,7 +146,15 @@ impl Carrier {
         let alone = self
             .alone_at(machine, name)
             .map(|failed_at| failed_at.saturating_add(AGAIN_MS));
-        waits.max(alone)
+        waits.max(alone).max(self.slow_for(machine, gift, name))
+    }
+
+    /// When the press's road may ask `machine` again for `gift` of the
+    /// stop kept under `name`, a stop on everything whose run there
+    /// keeps failing (`every.rs`); none for any other gift.
+    fn slow_for(&self, machine: &str, gift: Gift, name: &str) -> Option<u64> {
+        let (_, until) = self.slow_until(machine, name)?;
+        (gift == Gift::Stop).then_some(until)
     }
 
     /// How long after its last failure `machine` is tried again with
@@ -155,6 +163,8 @@ impl Carrier {
     #[must_use]
     pub fn again_in(&self, machine: &str, gift: Gift, name: &str) -> Option<u64> {
         let until = self.again_at(machine, gift, name)?;
+        // A run the press's road saw fail is a failure of the machine's
+        // too, noted no earlier than its longer wait began.
         let failed_at = self
             .again
             .get(machine)
@@ -194,6 +204,7 @@ impl Carrier {
         for failed_at in self.alone.values_mut() {
             *failed_at = (*failed_at).min(at);
         }
+        self.slow_as_now(at);
     }
 
     /// Holds the stop kept under `name` back from `machine` alone for the
@@ -213,7 +224,9 @@ impl Carrier {
     /// when it hadn't, up to an hour; a stop its machine failed leaves
     /// the wait as it was, since a stop is tried each minute and would
     /// double it sixty times an hour. One that took anything is in
-    /// reach, so it waits on nothing, and one that couldn't start here,
+    /// reach, so it waits on nothing, the longer wait of a stop on
+    /// everything whose run kept failing there (`every.rs`) among it:
+    /// a run has landed. And one that couldn't start here,
     /// or that the machine's node refused, holds back only this stop
     /// from it, for the minute; a refusal, its node's own answer, shows
     /// the machine in reach besides, so whatever was refused, a stop as
@@ -237,6 +250,7 @@ impl Carrier {
     ) {
         let Some(failed) = failed else {
             self.again.remove(machine);
+            self.slow.retain(|(slowed, _), _| slowed != machine);
             return;
         };
         if failed.alone {

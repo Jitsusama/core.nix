@@ -254,14 +254,16 @@ fn a_stops_last_line_ends_as_the_stop_was_taken_with_a_session_mid_turn_or_none(
 /// What Joel is told where the record couldn't name the machines a
 /// stop asks, up to why.
 const UNASKED: &str = "couldn't note which machines it asks, so no other machine was asked to \
-                       stop, and none but one whose own node keeps its stops is until a \
-                       resume and a new stop";
+                       stop, and each is given the stop only by a look that finds no stop \
+                       or resume under way, one that takes the stop by a run only once \
+                       that can be noted";
 
 /// What he is told where it couldn't note that it asked no other
 /// machine, none being listed or the list not read.
 const NONE_ASKED: &str = "couldn't note that it asked no other machine, so one listed after \
-                          this whose own node keeps its stops is given the stop only by a \
-                          look that finds no stop or resume under way";
+                          this is given the stop only by a look that finds no stop or \
+                          resume under way, one that takes the stop by a run only once \
+                          that can be noted";
 
 /// What he is told where it couldn't name the realms whose starts the
 /// stop refuses.
