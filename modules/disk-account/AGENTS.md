@@ -100,9 +100,10 @@ held for them.
   and the `read_at` that `record` adds in `src/serve.rs` are in it
   under the names given there. A case fails, saying which field,
   until the two agree, so change them together. The page's feed
-  declares each field at that record's top
-  (`modules/local-sites/disk.nix`), read from the guard's list, so a
-  field told here reaches the page with no list to mend.
+  decides each field at that record's top by hand, as passed or as
+  held back (`modules/local-sites/disk-fields.nix`), and a check
+  fails until a field told here is in one of the two lists: it
+  reaches no reader of the feed until someone passes it there.
 - The cases ([`src/serve/tests.rs`][tests]) ask over a real socket, each
   with a folder of its own for a disk, and set what the daemon reads:
   the time, what a disk holds at a glance and, where a case is of when

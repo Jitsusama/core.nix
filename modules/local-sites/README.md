@@ -87,6 +87,7 @@ builds, each document still loading a script file of its own.
 | ----------------------------------- | ------------------------------------------------------- |
 | [`home.nix`][module]                | the server's unit, its options, the sites and the home  |
 | [`disk.nix`][disk-nix]              | the disk's page: its mount, its row and its feed        |
+| [`disk-fields.nix`][disk-fields]    | what that feed passes of a record, and what it holds    |
 | [`package.nix`][package]            | the server's build, its tests run as it builds          |
 | [`rows-homes.nix`][rows-homes]      | what a switch refuses in the declared rows' homes       |
 | [`site.nix`][site]                  | how the kit and a live site are built and tested        |
@@ -112,6 +113,7 @@ markup alone, with no browser, holding each to the kit's head.
 [browsers]: ./headless-browsers.nix
 [code]: ../repos/site
 [disk]: ../disk-guard/site
+[disk-fields]: ./disk-fields.nix
 [disk-nix]: ./disk.nix
 [daemons]: ../../docs/daemons.md
 [forage]: ../mycelium/forage

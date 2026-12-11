@@ -17,30 +17,9 @@ let
   # The theme's web kit, which the page reads from the one copy the sites
   # share, as home.nix hands it to every other.
   webKit = config.xdg.dataFile."jitsusama/web".source;
-
-  # Each field of the guard's account that the daemon's record tells, by
-  # the name it has at the record's top, which is all a feed declares. The
-  # guard keeps one list of its answer's fields, at every depth, a line
-  # each; its own suite holds the command's answer to that list and the
-  # daemon's holds its table to it (modules/disk-account/src/serve/told.rs),
-  # a line as it stands being told and one marked after a space, as
-  # `untold`, left out, which is how the daemon's suite reads it too. So a
-  # top-level field is told where any line under its name stands unmarked,
-  # and one added to the answer is on this feed once that list names it.
-  told = lib.pipe ../disk-guard/tests/guard/account_fields.txt [
-    builtins.readFile
-    (lib.splitString "\n")
-    (lib.filter (line: line != "" && !lib.hasPrefix "#" line && !lib.hasInfix " " line))
-    (map (line: lib.head (lib.splitString "." (lib.head (lib.splitString "[" line)))))
-    lib.unique
-  ];
-
-  # What the daemon adds to the account as it serves a record (`record`,
-  # modules/disk-account/src/serve.rs), which no line of that list names:
-  # when the disk was read. It adds the record's key too, which every feed
-  # passes whatever it declares, and its kind, which a page watches by and
-  # reads from no record.
-  added = [ "read_at" ];
+  # The fields of a record the feed passes: those the page reads, written
+  # by hand beside those it holds back.
+  inherit (import ./disk-fields.nix) fields;
 in
 {
   options.jitsusama.local-sites.diskAccount = lib.mkOption {
@@ -93,17 +72,20 @@ in
     # The disk-account daemon's account of each disk, a record a disk: what
     # `disk-guard account --json` says (modules/disk-guard/src/accounting.rs)
     # as the daemon tells it, with when its own figures were read. Any page
-    # here and any process on the machine can read a feed, and this list is
-    # all the feed itself holds back: it names whole fields, and each is
-    # passed as the daemon told it, whatever is inside. The list is every
-    # top-level field the daemon's record has (`told` and `added`, above),
-    # so the feed holds back only what that record never has, as the
-    # answer's `schema` and the `path` asked of, should a daemon come to
-    # tell one; the swap files' sizes pass with the rest, though the page
-    # draws nothing from them. The page's live test holds the list to the
-    # record the daemon's own suite tells, both ways
-    # (modules/disk-guard/site/tests/daemons-record.json). A record's key
-    # the feed always passes, whatever this list names, and the key is
+    # here and any process on the machine can read a feed, and its list of
+    # fields is the one gate between them and the daemon that doesn't
+    # depend on the daemon. So the list is written by hand
+    # (disk-fields.nix): the fields the page reads and no other, with each
+    # field the daemon tells that the feed holds back named beside them, and
+    # why. Today it holds back the swap files' sizes and when the guard
+    # last measured what holds the disks, neither of which the page draws,
+    # and whatever a daemon comes to tell that nobody has decided: the
+    # answer's `schema`, the `path` asked of, or a field added tomorrow.
+    # Two checks hold the lists, to every field the daemon's record has and
+    # to what the page reads (checks.nix). What the list names is whole
+    # fields: each is passed as the daemon told it, whatever is inside, so
+    # the feed keeps nothing out of a field it passes. A record's key the
+    # feed always passes, whatever the list names, and the key is
     # `disk-account:` then the disk's mount, which the page draws where it
     # says which disk it shows: the one place a record tells, and so a
     # mount under an account's folder would carry that folder's name.
@@ -116,11 +98,11 @@ in
     # tell by name is what a machine declares, its classes and its kinds of
     # root, and the kernel's names for its drives. The page for its part
     # reads no field that would hold a place, so a daemon that told one
-    # would have it on the feed and still not on the page, which its tests
-    # hold (modules/disk-guard/site/tests).
+    # inside a field the feed passes would have it on the feed and still
+    # not on the page, which its tests hold (modules/disk-guard/site/tests).
     feeds.disk = {
       socket = cfg.diskAccount;
-      kinds.disk-account.fields = told ++ added;
+      kinds.disk-account = { inherit fields; };
     };
   };
 }

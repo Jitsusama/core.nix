@@ -5,8 +5,7 @@ stand-in disk-account daemon (modules/local-sites/tests/stand_in_daemon.py)
 holding a day's account in the shape the daemon tells (disk-account.json),
 read a minute ago and counted three hours before, through the disk feed exactly
 as modules/local-sites/disk.nix declares it (DISK_KINDS), which must pass each
-field the daemon's own suite has a record tell (daemons-record.json) with when
-it was read, and no other. The page must say
+field it declares and none it holds back (DISK_HELD_BACK). The page must say
 it's live with the disk's sentence and every class listed, take the disk's use
 as the daemon reads it and a class as it's counted while moving nothing under
 the reader, keep a row's fold and the keys on it through a reading that draws
@@ -64,12 +63,11 @@ ROWS = 22
 # counted holds nothing and the filesystem's own lies under them as ballast.
 CRATES = 20
 # A path as an older daemon might tell one in a field that is nothing else, which the
-# feed's declaration leaves out, and one inside a field the feed passes whole.
+# feed's declaration leaves out, one inside a field the feed holds back, and one inside
+# a field the feed passes whole.
 UNDECLARED = "/home/someone/undeclared"
+HELD_BACK = "/home/someone/held-back"
 NESTED = "/home/someone/nested"
-# What a record as served has that no feed declares: its key, which every feed passes,
-# and its kind, which a page watches by and reads from no record.
-UNDECLARED_BY_ANY = {"key", "kind"}
 # Words that are markup, and a quote that would break out of an attribute.
 HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>"
 # What the page counts of its own layout shift from when this runs, in a tab whose
@@ -116,12 +114,6 @@ def the_day() -> Record:
     record["read_at"] = now - 60
     record["counted_at"] = now - 3 * 3600
     return record
-
-
-def the_daemons_record() -> Record:
-    """Give the record the daemon's own suite has it serve, from the file both suites read."""
-    told: Record = json.loads(Path(__file__).with_name("daemons-record.json").read_text())
-    return told
 
 
 def listed(record: Record, field: str) -> list[Record]:
@@ -525,7 +517,7 @@ def stray(day: Record) -> Record:
     return {
         "key": day["key"],
         "path": UNDECLARED,
-        "swap_files": [{"path": NESTED, "bytes": GIB, "used_bytes": GIB}],
+        "swap_files": [{"path": HELD_BACK, "bytes": GIB, "used_bytes": GIB}],
         "classes": classes,
         "count_notes": [f"{NESTED} is reached through a link, so nothing is counted as it"],
         "budgets": [{**held, "item": NESTED} for held in listed(day, "budgets")],
@@ -534,17 +526,14 @@ def stray(day: Record) -> Record:
     }
 
 
-def test_the_feed_declares_each_field_the_daemons_record_has_and_no_other() -> None:
-    declared = set(json.loads(os.environ["DISK_KINDS"])["disk-account"]["fields"])
-    told = set(the_daemons_record()) - UNDECLARED_BY_ANY
-    assert not told - declared, (
-        f"the feed drops {sorted(told - declared)}, which the daemon's record tells, so the "
-        "page would never hear it: disk.nix declares each field that record has"
-    )
-    assert not declared - told, (
-        f"the feed declares {sorted(declared - told)}, which the daemon's record never tells: "
-        "a field the guard's list names is told in daemons-record.json, or marked untold"
-    )
+def fields_heard(lines: list[str]) -> set[str]:
+    """Give each field any record on the feed's `lines` was told with, at its top."""
+    heard: set[str] = set()
+    for line in lines:
+        said = json.loads(line)
+        for record in [*said.get("records", []), *said.get("changed", [])]:
+            heard.update(record)
+    return heard
 
 
 def test_a_path_or_a_folders_name_an_older_daemon_tells_is_drawn_nowhere(
@@ -559,11 +548,24 @@ def test_a_path_or_a_folders_name_an_older_daemon_tells_is_drawn_nowhere(
 
         page.on("websocket", opened)
 
+    declared = set(json.loads(os.environ["DISK_KINDS"])["disk-account"]["fields"])
+    held_back = set(json.loads(os.environ["DISK_HELD_BACK"]))
+    assert held_back <= set(day), (
+        f"the day doesn't tell {sorted(held_back - set(day))}, which the feed holds back, so "
+        "nothing here would show the server passing it"
+    )
     root, _ = disk_served
     opened = Opened(browser, f"{root}disk/", SIZES[-1], "dark", listening)
     try:
         opened.first(drawn)
         page = opened.page
+        # The day tells every field a record has, and the server under test passes the
+        # page those disk.nix declares, with the key, and none of the rest.
+        passed = fields_heard(heard)
+        assert passed == declared | {"key"}, (
+            f"of the day's fields the feed passed {sorted(passed)}, which isn't each field "
+            f"disk.nix declares and the key: {sorted(passed ^ (declared | {'key'}))} differ"
+        )
         accounting_daemon.tell("disk-account", changed=[stray(day)])
         expect(page.locator("#notes"), "the count's notes weren't said as how many").to_have_text(
             "The count had one note on what this machine declares. "
@@ -591,6 +593,9 @@ def test_a_path_or_a_folders_name_an_older_daemon_tells_is_drawn_nowhere(
         )
         assert not any(UNDECLARED in line for line in heard), (
             "the feed passed a field disk.nix doesn't declare: the path asked of"
+        )
+        assert not any(HELD_BACK in line for line in heard), (
+            "the feed passed a field disk.nix holds back: the swap files"
         )
     finally:
         opened.close()

@@ -42,13 +42,22 @@ with its sizes and no name, and the budget on it with no class. The
 key's mount is the one place a record tells: the feed always passes a
 key, and the page draws the mount where it says which disk it shows.
 
-`disk.nix` declares the fields the feed passes, each whole: every field
-at the record's top that the guard's list of its answer's fields names
-as told (`modules/disk-guard/tests/guard/account_fields.txt`), with
-`read_at`. So the feed itself holds back only what the record never
-has, as a `path` should a daemon come to tell one, and passes the swap
-files' sizes, which the page draws nothing from. What the tests here
-hold of places is therefore the page's half: it reads no field that
+`disk.nix` declares the fields the feed passes, each whole, from a list
+written by hand (`modules/local-sites/disk-fields.nix`): the fields the
+page reads off a record, and no other. Beside it there is the list of
+fields the daemon tells that the feed holds back, each with its reason:
+the swap files' sizes and when the guard last measured what holds the
+disks, which the page draws nothing from, and the record's kind. Two
+checks that need no browser hold the pair:
+`disk-feed-decides-each-field-the-daemon-tells`, that every field the
+daemon's record has at its top is in exactly one of the lists and
+neither names another, and
+`disk-feed-passes-what-its-page-reads-and-no-more`, that the fields
+passed are those `model.ts` and `kept.ts` read off `record`. So a field
+the daemon comes to tell reaches no reader of the feed until it is
+decided there, and a `path`, should a daemon come to tell one, is held
+back with the rest. What the tests here hold of places is therefore the
+page's half: it reads no field that
 would hold one, so a record that does carry a path, a class's roots or a
 folder's name, as an older daemon's might, reads into no account and is
 drawn nowhere. That the daemon tells none is its own suite's to hold.
@@ -141,9 +150,9 @@ Each of those needs no browser and no daemon.
   shown named beside it, a disk named where it stands in place of the
   root's, a line of the feed the page couldn't take said until the
   records come whole again, a path or a folder's name an older daemon
-  tells drawn nowhere and an undeclared field never sent, the feed
-  declaring each field the daemon's record has and no other, a record's
-  words kept as words wherever the page writes them, the keys, from
+  tells drawn nowhere, with each field the feed declares sent and none
+  it holds back or leaves undeclared, a record's words kept as words
+  wherever the page writes them, the keys, from
   either end where no row is stepped to, and a tap on those the head
   shows, a second disk kept through an address that names none, a disk
   asked for and no longer told, its budget, and the web-design skill's

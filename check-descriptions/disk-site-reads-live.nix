@@ -1,8 +1,7 @@
 ''
   the disk's page, served by the local sites' server beside a stand-in disk-account daemon
   through the disk feed as disk.nix declares it for a machine that says where the daemon's
-  socket is, which declares each field the daemon's own suite has a record tell, with when
-  it was read, and no other, reads live in headless Chromium: the disk's sentence and every
+  socket is, reads live in headless Chromium: the disk's sentence and every
   class listed the largest first, when the disk was read and its classes counted, the
   disk's use moving as the daemon reads it and a class as it's counted while the reader's
   row keeps its place, its
@@ -16,7 +15,8 @@
   disk shown named beside it, a disk that stands where the root's would named, the root's
   alone and whole left unnamed, a line of the feed the page couldn't take said until the
   records come whole again, a path or a folder's name an older daemon tells drawn nowhere
-  and the fields disk.nix leaves undeclared never sent, a record's words drawn as words
+  with each field the feed declares sent and none it holds back or leaves undeclared, a
+  record's words drawn as words
   wherever the page writes them, j, k, a, g, G, Return and ? answering, G, End and k going
   to the last row and g and Home to the first where no row is stepped to, a tap on a key its
   head shows doing what typing it does, a second disk a place to go and kept through the

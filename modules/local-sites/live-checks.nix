@@ -237,12 +237,13 @@ onLinux {
   # so, within its budget, and the web-design skill's page checks passing
   # at two widths in both looks with nothing logged. The feed is the one
   # disk.nix declares for a machine that says where the daemon's socket is,
-  # held both ways to the record the daemon's own suite tells
-  # (modules/disk-guard/site/tests/daemons-record.json), so a whole field
-  # the declaration drops or lets through fails here. What
-  # is inside a declared field is passed as told: only the daemon keeps a
-  # name out of one, and the test holds the page to drawing none it is
-  # told. Chromium builds only on Linux.
+  # so the server under test passes the page what a machine's does: each
+  # field the feed declares and none it holds back (disk-fields.nix), of a
+  # day that tells them all, which the test hears on the wire. That those
+  # two lists are the daemon's fields and the page's needs no browser, and
+  # is checks.nix's to hold. What is inside a declared field is passed as
+  # told: only the daemon keeps a name out of one, and the test holds the
+  # page to drawing none it is told. Chromium builds only on Linux.
   disk-site-reads-live =
     let
       page = sites.localSite {
@@ -255,6 +256,7 @@ onLinux {
     readsLive "disk-site-reads-live" {
       DISK_SITE = "${page}";
       DISK_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.disk.kinds;
+      DISK_HELD_BACK = builtins.toJSON (import ./disk-fields.nix).heldBack;
     } "${../disk-guard/site/tests}/disk-reads-live-test.py";
   # Code, built on the theme's own web kit as a machine builds it, read in
   # headless Chromium through the server beside a stand-in repos daemon and a

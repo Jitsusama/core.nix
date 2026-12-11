@@ -13,7 +13,10 @@
 // guard last counted them by night, and both moments are kept, so the page
 // never passes a count off as now. Nothing here touches the page, so every
 // case is proven in node, and what the page couldn't make sense of is said
-// rather than drawn as whole.
+// rather than drawn as whole. A field at a record's top is read off a
+// value named `record`, here and in kept.ts, and nothing else is: the feed
+// passes the page exactly the fields so read, which a check finds by that
+// name (modules/local-sites/checks.nix).
 
 import type { Fields, Held, Record as Told } from "../../local-sites/kit/records.ts";
 import { number, object, text } from "../../local-sites/kit/records.ts";

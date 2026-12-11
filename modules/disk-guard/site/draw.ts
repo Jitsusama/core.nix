@@ -40,7 +40,7 @@ const LISTED = 5;
  * while fewer days are kept.
  */
 const CHART = { wide: 260, tall: 64, days: 30, widest: 26, foot: 18 } as const;
-/** Where the count's own words are, which the feed leaves out for the paths in them. */
+/** Where the count's own words are, which the daemon leaves out for the paths in them. */
 const COMMAND = "<code>disk-guard account</code> in a terminal";
 
 /** A measure as a drawing writes it, to a tenth of a pixel. */
@@ -292,8 +292,8 @@ function linesOf(account: Account): string {
 
 /**
  * That the classes can't be judged or aren't counted, or nothing. Why budgets went
- * unread is the command's to say: it opens on a file's path, which the feed never
- * carries.
+ * unread is the command's to say: it opens on a file's path, which the daemon never
+ * tells.
  */
 function unjudgedSaid(account: Account): string {
   if (account.unjudged) {
@@ -343,7 +343,7 @@ function caveatOf(account: Account): string {
 
 /**
  * That the count had notes on the machine's declaration, and where they are said, or
- * nothing where it had none. Each note opens on a folder's path, so the feed carries how
+ * nothing where it had none. Each note opens on a folder's path, so the daemon tells how
  * many there are and the command says them.
  */
 function notesOf(account: Account): string {

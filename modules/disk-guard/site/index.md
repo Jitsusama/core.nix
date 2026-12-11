@@ -84,5 +84,6 @@ many notes the count had; `swap_files`, each swap file's size and what
 of it is in use, which the page draws nothing from; `swap_peaks` and
 `written`, by the day, each drive under the kernel's name for it; and
 `store`, what keeps the Nix store, each kind by its name. The feed
-passes those fields and no other. What the notes say, and why budgets
-went unread, `disk-guard account` says in a terminal.
+passes the page only the fields it reads, so one it draws nothing from
+is on no feed. What the notes say, and why budgets went unread,
+`disk-guard account` says in a terminal.

@@ -1236,15 +1236,20 @@ or launchd, and [`home.nix`][2] the account's.
   and starts the daemon at the first ask there. While the daemon doesn't
   answer, the page says it isn't hearing the disk's account, or, where it
   has heard it, keeps what it drew and says since when that isn't live.
-  The feed declares every field the daemon's record has at its top, read
-  from the guard's own list of them (`tests/guard/account_fields.txt`)
-  with when the disk was read, so a field added to the account reaches
-  the page's feed once that list names it as told; and the page's tests
-  read and draw the record the daemon's own suite tells
-  (`site/tests/daemons-record.json`), which a case of the daemon's holds
-  to its table. A feed can be read by any page and any process on the
-  machine, and it passes each field it declares whole, so keeping places
-  off it is the daemon's to do: it tells the account as `disk-guard account --json`
+  The feed passes the fields the page reads and no other, from a list
+  written by hand beside the list of those the daemon tells that it
+  holds back, each with its reason (modules/local-sites/disk-fields.nix).
+  Two checks hold the pair, to every field the daemon's record has at
+  its top (the guard's own list of them,
+  `tests/guard/account_fields.txt`, and what the daemon adds as it
+  serves) and to what the page reads, so a field added to the account
+  reaches no reader of the feed until it is decided there; and the
+  page's tests read and draw the record as the daemon's own suite has it
+  served (`site/tests/daemons-record.json`), which a case of the
+  daemon's holds to what it serves. A feed can be read by any page and
+  any process on the machine, and it passes each field it declares
+  whole, so keeping places out of those is the daemon's to do: it tells
+  the account as `disk-guard account --json`
   does, less every path but the mount its key names, every class's roots
   and each folder's and root's own name, with the count's notes as how
   many they are and unread budgets as a yes or no, and the command says
