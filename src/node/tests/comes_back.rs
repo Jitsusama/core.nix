@@ -13,7 +13,7 @@ use crate::carry::ordered;
 
 /// Skiff's node over `dir`, keeping its carries there, so the lines
 /// it keeps of its holds lie in `dir`'s `comes-back`.
-fn keeping(dir: &Path, store: &Memory) -> Shared<Memory> {
+pub(super) fn keeping(dir: &Path, store: &Memory) -> Shared<Memory> {
     let mut skiff = started(dir, store);
     skiff.carries = dir.join("carries.jsonl");
     skiff
@@ -31,7 +31,7 @@ fn program(id: &str) -> u32 {
 
 /// Holds a session in `dir`'s held folder as `id`, by a holder that
 /// runs, its record saying `more` besides.
-fn holds(dir: &Path, id: &str, more: &Value) {
+pub(super) fn holds(dir: &Path, id: &str, more: &Value) {
     let held = dir.join("held");
     fs::create_dir_all(&held).expect("the held folder");
     let mut record = json!({"id": id, "command": ["pi"], "folder": dir.join("harbour"),
@@ -55,7 +55,13 @@ fn goes(dir: &Path, id: &str) {
 /// Stands `session`, addressed `address`, in `store` as one of
 /// skiff's in the hold `id` of `dir`, its presence saying `more`
 /// besides; it runs unless `more` says its process went.
-fn stands_in(store: &Memory, dir: &Path, (session, address): (&str, &str), id: &str, more: &Value) {
+pub(super) fn stands_in(
+    store: &Memory,
+    dir: &Path,
+    (session, address): (&str, &str),
+    id: &str,
+    more: &Value,
+) {
     let wake = dir.join("held").join(format!("{id}.wake"));
     let mut says = json!({"session": session, "addresses": [address], "groups": [],
                           "busy": false, "state": "listening", "owner": {"pid": program(id)},
@@ -68,7 +74,7 @@ fn stands_in(store: &Memory, dir: &Path, (session, address): (&str, &str), id: &
 }
 
 /// The line `dir` keeps of the hold `id`, where it keeps one.
-fn line(dir: &Path, id: &str) -> Option<Value> {
+pub(super) fn line(dir: &Path, id: &str) -> Option<Value> {
     let kept = fs::read(dir.join("comes-back").join(format!("{id}.json"))).ok()?;
     Some(serde_json::from_slice(&kept).expect("a line reads"))
 }
@@ -911,7 +917,7 @@ async fn a_hold_naming_its_session_by_its_logs_path_keeps_the_id_its_presence_sa
 /// Stands `session` in `store` as one of skiff's that no hold seats:
 /// its process is none a hold here runs and, as a pi that runs, it
 /// names no wake file.
-fn stands_unseated(store: &Memory, dir: &Path, (session, address): (&str, &str)) {
+pub(super) fn stands_unseated(store: &Memory, dir: &Path, (session, address): (&str, &str)) {
     let child = json!({"owner": {"pid": program(session) + 40_000}, "wake": null});
     stands_in(store, dir, (session, address), "none", &child);
 }

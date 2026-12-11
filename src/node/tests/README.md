@@ -948,6 +948,9 @@ areas sharing one would hide one from a reader:
   taken away while the look waited is asked for nothing and written
   by nothing; and a look waits on nothing after the last session it
   begins, so the look after it begins a line laid since.
+- `line_kept.rs`: the line of a hold, kept as a session is found
+  in it. A judgement that finds no seat anew writes nothing, so a
+  line a hand took stays away until the look lays it again.
 - `returning.rs`: what a session's row says of its return after a
   boot. One a line is kept of says it waits, the hold the boot ended
   and why, from the node's first judgement and before any look; one

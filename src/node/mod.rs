@@ -32532,6 +32532,8 @@ mod tests {
     mod secret;
     // And the holds a node keeps word of past a boot.
     mod comes_back;
+    // And a line kept as its session is found in the hold.
+    mod line_kept;
     // And the sessions a boot ended, begun again.
     mod begins_again;
     // And one begun whose hold ended before it was here.
