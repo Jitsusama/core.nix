@@ -3,8 +3,9 @@
 # file, are those a list keeps, line for line: a file that says more, or a
 # new one, fails, and so does one that says fewer until its figure in the
 # list is lowered, so the list only shrinks. Every file is read but the
-# checks.nix files, which name the words, the lock file, and git's own
-# where the tree is a checkout.
+# checks.nix files and stands-alone-waits.nix, which name the words, and
+# the lock file. The tree is one without git's own files, as a flake's
+# source is; a checkout's `.git` would be read and counted.
 # usage: stands-alone-waits.sh <tree> <list> <word>...
 set -euo pipefail
 
@@ -20,8 +21,8 @@ cd "${tree}"
 # ripgrep answers 0 for a match, 1 for none and 2 when it can't search.
 status=0
 found=$(rg --ignore-case --fixed-strings --count --hidden --sort path \
-  --glob '!checks.nix' --glob '!flake.lock' --glob '!.git' "${words[@]}" .) ||
-  status=$?
+  --glob '!checks.nix' --glob '!stands-alone-waits.nix' --glob '!flake.lock' \
+  "${words[@]}" .) || status=$?
 [[ ${status} = 0 || ${status} = 1 ]]
 # Each path as the list says it, without the `./` ripgrep leads it with.
 found=${found#./}
