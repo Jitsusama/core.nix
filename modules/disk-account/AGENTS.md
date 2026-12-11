@@ -68,7 +68,7 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
   as the command does, though at most once a second however many ask.
 - While a watch of a disk it serves is open it looks once a minute: one
   `statvfs` a disk, the kernel's list of swap files, and the time, size
-  and identity of the seven files the answer reads (what the guards
+  and identity of the eight files the answer reads (what the guards
   kept, and the machine's declared classes, a link into a store where
   every file is dated the same). It reads whole again only where a file
   moved, what a disk or swap holds moved a tenth of a GiB from the last
@@ -96,7 +96,7 @@ held for them.
   the time, what a disk holds at a glance and, where a case is of when
   a disk is read, the account itself. None waits on the wall but the one
   proving the loop looks by itself.
-- The guard's own suite holds that each of the seven files moves a field
+- The guard's own suite holds that each of the eight files moves a field
   of the account
   (`modules/disk-guard/tests/guard/account_kept_files.rs`): add a file
   the account reads to `cli::account_kept_files`, and to that case.

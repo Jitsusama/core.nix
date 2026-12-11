@@ -5,7 +5,7 @@
 use super::holders::{home, taken};
 use super::holders_rest::{COSTS, Disk, HOUR, THEN, grow, stamp};
 use disk_guard::anchor::{Counted, Dir, NoSize};
-use disk_guard::holders::{self, Asking, Clears, Measured, Place, Sized, Unkept, places};
+use disk_guard::holders::{self, Asking, Clears, Measured, Place, RESTS, Sized, Unkept, places};
 use disk_guard::ledger;
 use std::cell::Cell;
 use std::fs;
@@ -35,7 +35,7 @@ fn measured(
         size: &size,
         read: &|| None,
         cleared: &Clears::new(),
-        rest: true,
+        rest: Some(RESTS),
     };
     let measured = holders::measure(places, kept, &asking)
         .expect("an interrupted call cut the measure short, as a hold beginning does");

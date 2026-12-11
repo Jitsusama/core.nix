@@ -159,6 +159,10 @@ in
         dataHome
         stateHome
       ];
+      # A Mac asleep through the night would measure what holds its disk
+      # in no night's hours, so there a measure begins at any hour, by
+      # how far the disk moved.
+      holders.hours = lib.mkIf isDarwin (lib.mkDefault null);
       sources = {
         src = lib.mkDefault {
           kind = "cargo";
