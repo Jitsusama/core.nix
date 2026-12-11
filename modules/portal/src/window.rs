@@ -7144,7 +7144,7 @@ mod tests {
         opened.gives();
         assert_eq!(
             opened.rows()[7],
-            "Esc normal                        W 1 needs you \u{b7} Alt+n next"
+            format!("INS{}W 1 needs you \u{b7} Alt+n next", " ".repeat(31))
         );
     }
 
@@ -7183,7 +7183,7 @@ mod tests {
         let (rows, _) = opened.until("1 of 2 need you");
         assert_eq!(
             rows[7],
-            "Esc normal                    W 1 of 2 need you \u{b7} Alt+n next"
+            format!("INS{}W 1 of 2 need you \u{b7} Alt+n next", " ".repeat(27))
         );
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         assert_eq!(
@@ -7225,7 +7225,7 @@ mod tests {
         assert_eq!(opened.window.cell.standing, Standing::Unsaid);
         assert_eq!(
             opened.window.frame().row_text(7),
-            "Esc normal                        W 1 needs you \u{b7} Alt+n next",
+            format!("INS{}W 1 needs you \u{b7} Alt+n next", " ".repeat(31)),
             "the cell that went is still counted, or the one elsewhere isn't"
         );
     }
@@ -7837,14 +7837,14 @@ mod tests {
              Ctrl+\\ Ctrl+N takes the keys",
             "the longer chord left the line saying something else"
         );
-        // At rest it's the chord the line names.
+        // In Insert it's the chord the line names after the mode.
         let mut opened = opened_in("sleep 30", (80, 9));
         opened.gives();
         opened.window.leaves = chords::leaving(false);
         let line = opened.rows()[7].clone();
         assert!(
-            line.starts_with("Ctrl+\\ Ctrl+N normal"),
-            "the line at rest says {line:?}"
+            line.starts_with("INS Ctrl+\\ Ctrl+N normal"),
+            "the line in Insert says {line:?}"
         );
     }
 
@@ -8320,7 +8320,7 @@ mod tests {
         assert_eq!((frame.columns, frame.rows), (50, 7));
         assert_eq!(
             frame.row_text(5),
-            "Esc normal              W 1 needs you · Alt+n next"
+            format!("INS{}W 1 needs you · Alt+n next", " ".repeat(21))
         );
         assert_eq!(frame.row_text(6), "", "the row under the line");
     }
