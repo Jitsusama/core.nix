@@ -18,8 +18,10 @@
 # prompt cache (src/run.rs): a run inside the hour builds nothing and says
 # how long is left, and the first run past it swaps in whatever merged
 # meanwhile, together. `pi-packages update --now` swaps at once, for a fix
-# that unblocks work or one somebody waits on; a package with no version
-# yet is never held. `pi-packages hold [--for 2h] WHY` stops every swap,
+# that unblocks work or one somebody waits on, and with `--at KEY=COMMIT`
+# takes that one package to a whole commit somebody cleared, whatever has
+# landed since, refusing one off its branch's line or behind what is
+# installed; a package with no version yet is never held. `pi-packages hold [--for 2h] WHY` stops every swap,
 # the switch's own run and `--now` included, until `pi-packages release`
 # or the time runs out, since stopping the timer doesn't stop a switch. A
 # package whose first install fails, as with no network at the switch,

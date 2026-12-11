@@ -5,7 +5,9 @@
   a viewer and a plain pi kept where their orchestrator isn't at their kept place; and of plain
   pis, brings back held,
   at the walk's pace, those kept nowhere, even one whose folder went, but in a window when no
-  boot's places are known; and the carry-on it tells one woken says no going there of his; and a
+  boot's places are known; and the carry-on it tells one woken says no going there of his and
+  is laid in its inbox once as the machine's word, never his, with no header of its own and
+  no id to open a talk by; and a
   plain pi begun again is begun by nobody where a hold here resumes it, by its id or its log's
   path, unless another session sits in that hold, waiting at his press to be told to carry on
   once it runs here and told nothing otherwise, as one the node says stands or refused and

@@ -436,10 +436,9 @@ pub struct Guard {
     /// The counts of the disks for their account, and the one under way.
     #[cfg(target_os = "linux")]
     counts: counting::Counts,
-    /// When the measure the last guard left unfinished began, said as
-    /// this one measures again, so `plan` and `explain`, which build a
-    /// guard on the daemon's state and never measure, don't say it.
-    unfinished: Option<f64>,
+    /// When the measures the last guard left began, until this one's
+    /// first steps act on them.
+    left: measuring::Left,
 }
 
 /// What holds the disks, as a thread of its own measured it.

@@ -6,7 +6,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use pi_packages::ask::{Asked, asked};
+use pi_packages::ask::{Asked, Named, asked};
 use pi_packages::run::Pace;
 use terminal_kit::Exit;
 
@@ -91,7 +91,8 @@ fn the_other_commands_are_read_as_before() {
         asked(&told(&["update"])),
         Ok(Asked::Update {
             file,
-            pace: Pace::Spaced
+            pace: Pace::Spaced,
+            at: None,
         }),
         "update"
     );
@@ -99,7 +100,8 @@ fn the_other_commands_are_read_as_before() {
         asked(&told(&["update", "--now"])),
         Ok(Asked::Update {
             file,
-            pace: Pace::Now
+            pace: Pace::Now,
+            at: None,
         }),
         "update --now"
     );
@@ -107,7 +109,8 @@ fn the_other_commands_are_read_as_before() {
         asked(&["update", "--config", FILE]),
         Ok(Asked::Update {
             file,
-            pace: Pace::Spaced
+            pace: Pace::Spaced,
+            at: None,
         }),
         "the settings after the command, as the unit names them"
     );
@@ -117,6 +120,58 @@ fn the_other_commands_are_read_as_before() {
         Ok(Asked::Release(file)),
         "release"
     );
+}
+
+const KEY: &str = "github.com/someone/harness";
+const COMMIT: &str = "324419ad564919181936268e1b9ef8751d30022e";
+
+#[test]
+fn an_update_may_name_one_packages_commit_whole() {
+    let file = Path::new(FILE);
+    let named = Some(Named {
+        key: Path::new(KEY),
+        commit: COMMIT,
+    });
+    let at = format!("{KEY}={COMMIT}");
+    let attached = format!("--at={at}");
+    for words in [
+        vec!["update", "--now", "--at", at.as_str()],
+        vec!["update", "--now", attached.as_str()],
+    ] {
+        let line: Vec<&str> = ["--config", FILE]
+            .into_iter()
+            .chain(words.clone())
+            .collect();
+        assert_eq!(
+            asked(&line),
+            Ok(Asked::Update {
+                file,
+                pace: Pace::Now,
+                at: named,
+            }),
+            "{words:?}"
+        );
+    }
+}
+
+#[test]
+fn a_commit_named_short_or_with_no_package_is_refused() {
+    let short = format!("{KEY}=324419ad");
+    let upper = format!("{KEY}={}", COMMIT.to_uppercase());
+    for at in [COMMIT.to_owned(), short, upper, format!("={COMMIT}")] {
+        let line = ["--config", FILE, "update", "--now", "--at", at.as_str()];
+        let failure = asked(&line).expect_err(&format!("--at {at} was taken"));
+        assert_eq!(
+            failure.exit,
+            Exit::Usage,
+            "--at {at} said: {}",
+            failure.what
+        );
+    }
+    let at = format!("{KEY}={COMMIT}");
+    let failure = asked(&["--config", FILE, "status", "--at", at.as_str()])
+        .expect_err("--at was taken by status");
+    assert_eq!(failure.exit, Exit::Usage, "{}", failure.what);
 }
 
 #[test]

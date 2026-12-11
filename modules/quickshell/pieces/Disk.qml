@@ -84,8 +84,8 @@ Piece {
     readonly property var frozen: account.said?.frozen ?? []
     // What holds the disks, as each guard measured it, biggest first; a
     // folder both measured is one holder, as the later says. A guard
-    // measures only while a disk is short of room, so it's empty until one
-    // has: { path, name, bytes, clears, owner: { kind, name }, clearable,
+    // measures in its hours once a disk was short of room since its last,
+    // so it's empty until one has: { path, name, bytes, clears, owner: { kind, name }, clearable,
     // why, says, kept }, and `ours` where the account's guard measured it,
     // since only that guard keeps what Joel asks it to.
     readonly property var holders: {

@@ -2,7 +2,7 @@
 // under a quest's folder (the harness's look-want.ts `copy`, said where the look's words were
 // cut or it has none, as a picture hasn't): the node's share brings a quest's folder home, so
 // the file is here under a path this machine makes itself, and Now.qml's Open copies it out
-// through look-whole.sh and opens that. A room's look carried only the start of a long file
+// through look-whole and opens that. A room's look carried only the start of a long file
 // and nothing of a picture, and four pictures a room made were carried home by hand (WCJQSG,
 // 2026-12-11). What the want says is a session's word, so each part is held to its shape
 // here before any is joined to a path, and the bytes are held to their sum by the script.
@@ -28,6 +28,8 @@ const TRAILING = /\s+$/u;
 // The most lines and letters of a look's words its drawer shows before it's opened.
 const LINES_SHOWN = 6;
 const LETTERS_SHOWN = 480;
+// How look-whole ends where the quest's folder or the file isn't here yet (its help).
+const NOT_HERE = 66;
 
 // Whether `code` is a character no path part or shown word may hold: a control, or one
 // that sets how text runs or hides in it, as the marks that turn its direction do.
@@ -113,7 +115,7 @@ function summed(one) {
     return one;
 }
 
-// What became of an Open of a look's whole file, by how look-whole.sh ended (`code`) and
+// What became of an Open of a look's whole file, by how look-whole ended (`code`) and
 // whether the look carries words of its own (`worded`): "whole" where the file opened;
 // "start" where it didn't and the carried words open in its place, which are only its
 // start where the look was cut; and "none" where nothing can open.
@@ -124,19 +126,21 @@ function fellTo(code, worded) {
     return worded ? "start" : "none";
 }
 
-// Why look-whole.sh left a file unopened, by how it ended, for the journal's line.
+// Why look-whole left a file unopened, by how it ended, for the journal's line.
 function whySaid(code) {
-    return { 3: "it isn't in the quest's folder here yet", 4: "a part of its path is a link",
-        5: "it is past 5 MiB", 6: "its bytes aren't the ones the look named",
-        7: "its copy couldn't be written", 124: "its copy took too long and was ended" }[code]
+    return { 66: "it isn't in the quest's folder here yet",
+        77: "a part of its path is a link, or it is no plain file",
+        65: "it is past 5 MiB, or its bytes aren't the ones the look named",
+        1: "its copy couldn't be written", 64: "the copier was asked wrongly",
+        124: "its copy took too long and was ended" }[code]
         ?? `the copier ended ${code}`;
 }
 
 // Which of the launcher's words tell him what an Open that fell short did (`fell`, as
-// fellTo says it), by how the copier ended: only one that found no file (3) says it isn't
+// fellTo says it), by how the copier ended: only one that found no file (66) says it isn't
 // here yet, which waiting may mend; any other says it couldn't be opened here.
 function shortSaid(code, fell) {
-    return `${fell === "start" ? "start" : "whole"}${code === 3 ? "Away" : "Unopened"}`;
+    return `${fell === "start" ? "start" : "whole"}${code === NOT_HERE ? "Away" : "Unopened"}`;
 }
 
 // The first lines of a look's carried words, for its drawer, so what it is can be read

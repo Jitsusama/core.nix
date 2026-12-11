@@ -12,6 +12,12 @@
 //! tells of a held lock (src/pause/tending.rs) comes only where the
 //! holder isn't the daemon itself, and names neither.
 //!
+//! The press's road to a machine that takes the stop by a run
+//! (carry/every.rs) asks this lock too, for the moment it notes the
+//! machine as asked: a look where it finds the lock held leaves that
+//! machine without the stop, and is counted as one that left the stop
+//! alone; one that met no holder ends the count.
+//!
 //! Only a look that leaves a machine owed is counted: a stop some
 //! machine listed isn't noted as holding, or a resume some machine
 //! noted here hasn't taken. A record every machine holds, as each
@@ -215,8 +221,10 @@ impl Carrier {
     /// Whether `record`, kept under `name`, is a stop on everything
     /// to leave alone this look (`every.rs`), counting each look the
     /// held lock keeps it from a machine of `machines`, or one noted,
-    /// that is owed it. The count ends at the first look that finds
-    /// the lock free or no machine owed. A look that couldn't list
+    /// that is owed it. The count ends at the first look that gives
+    /// the stop and whose press's road meets no holder
+    /// ([`Carrier::passed_by`]), or that finds no machine owed. A
+    /// look that couldn't list
     /// every machine, `whole` being false, counts where it still
     /// finds one owed and can't say none is: where it finds none it
     /// neither counts nor ends the count, and is only stamped, so
@@ -230,10 +238,7 @@ impl Carrier {
         whole: bool,
     ) -> bool {
         match every::under_way(here.state, name, record) {
-            None => {
-                self.passed.free(name);
-                false
-            }
+            None => false,
             Some(Left::Moved) => true,
             Some(Left::Held) => {
                 if self.owes(here, (name, record), machines) {
@@ -268,6 +273,20 @@ impl Carrier {
                     .reached(here.state, name, machines)
                     .iter()
                     .any(|one| lacks(&one.machine)))
+    }
+
+    /// Counts a look that left the stop on everything kept under
+    /// `name` alone, its press's road having found the pause folder
+    /// held at `at` while a machine was owed the stop by it
+    /// (`every.rs`).
+    pub(super) fn passed_over(&mut self, name: &str, at: u64) {
+        self.passed.over(name, Gift::Stop, at);
+    }
+
+    /// Ends the looks on end that left the stop kept under `name`
+    /// alone, a look having given it and met no holder.
+    pub(super) fn passed_by(&mut self, name: &str) {
+        self.passed.free(name);
     }
 
     /// Forgets each stop left alone that is kept here no longer,

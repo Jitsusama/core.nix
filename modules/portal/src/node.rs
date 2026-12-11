@@ -30,6 +30,9 @@ use daemon_serve::watch::{Held, Watch, spoken};
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure};
 
+use crate::cells;
+use crate::looks::Answer;
+
 /// How long to wait before asking a node that hung up again.
 const AGAIN: Duration = Duration::from_secs(2);
 /// How long a node may take to say one session, or its cells the first
@@ -287,6 +290,37 @@ pub fn close(node: &Node, address: &str) -> Result<(), Failure> {
         })
 }
 
+/// The node's ask that tells a session Joel saw the look it wants
+/// seen, at `now` in seconds since 1970: the steer his launcher's
+/// answer to a want is (modules/agents/src/wants.rs, `answer_of`),
+/// with the one value a look that asks nothing offers.
+fn seeing(answer: &Answer, now: i64) -> Value {
+    let mut steer = json!({"act": "answer", "want": answer.want, "from": "joel",
+        "at": cells::stamp(now), "value": "seen"});
+    if let Some(raised) = answer.raised {
+        steer["raised"] = json!(raised);
+    }
+    json!({"id": 2, "ask": "steer", "address": answer.address.to_uppercase(), "steer": steer})
+}
+
+/// Tells a session, as Joel, that he saw the look it wants seen,
+/// which lowers that want: the node hands the steer only to that
+/// session, whose harness takes it only from him and only for the
+/// want it names.
+///
+/// # Errors
+///
+/// Why it wasn't told, in words for the line: the node didn't
+/// answer in time, which isn't that it handed nothing on, or it
+/// refused, in its words.
+pub fn saw(node: &Node, answer: &Answer, now: i64) -> Result<(), String> {
+    match asked(node, &seeing(answer, now)) {
+        Ok(Ok(_)) => Ok(()),
+        Ok(Err(refused)) => Err(reason(&refused).to_owned()),
+        Err(_) => Err("the node didn't answer".to_owned()),
+    }
+}
+
 /// A watch of one session's record, open until this is dropped: the
 /// thread that follows it then reads the connection's end and goes,
 /// saying nothing more of a session nobody looks at.
@@ -460,15 +494,17 @@ pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
 /// The fields of a session `lines` asks the node for, each a path
 /// of dotted steps the node keeps whole: what a look is read from
 /// is among them, and its test holds that nothing it reads isn't.
-pub const LINES: [&str; 8] = [
+pub const LINES: [&str; 10] = [
     "presence.strip",
     "presence.looks",
     "events",
+    "wants.kind",
     "wants.since",
     "wants.said",
     "wants.asked",
     "wants.ask.look",
     "wants.ask.choices",
+    "wants.ask.raised",
 ];
 
 /// Every session the node holds, each with the three lines it keeps
@@ -530,9 +566,11 @@ pub fn holds(node: &Node) -> Option<Vec<Value>> {
 /// machine hasn't been reached (`presence.unreachableSince`),
 /// whether its machine's node brings it back after a boot
 /// (`returning`, which a node from before 11 December 2026 leaves
-/// out) and nothing else of it but its key: what tells a buffer
+/// out), what it says it is for (`presence.worksOn`) and nothing
+/// else of it but its key: what tells a buffer
 /// whose session ended from one whose machine isn't reached and
-/// from one that is to come, the node holding a session's record
+/// from one that is to come, and what such a buffer was about,
+/// the node holding a session's record
 /// after it holds no cell for it. None
 /// where the node isn't answering or won't list them so, which
 /// isn't that no session ended.
@@ -543,6 +581,7 @@ pub fn states(node: &Node) -> Option<Vec<Value>> {
         "at",
         "presence.unreachableSince",
         "returning",
+        "presence.worksOn",
     ];
     let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
     let answer = asked(node, &list).ok()?.ok()?;
@@ -587,6 +626,34 @@ mod tests {
             runtime: Some(PathBuf::from("/run/user/1000")),
             state: None,
         }
+    }
+
+    #[test]
+    fn having_seen_a_look_is_the_steer_his_launcher_s_answer_is() {
+        let answer = Answer {
+            address: "mirror".to_owned(),
+            want: "look@2026-12-08T11:00:00.000Z".to_owned(),
+            raised: Some(3),
+        };
+        let asked = seeing(&answer, 1_796_731_200);
+        let steer = json!({"act": "answer", "want": "look@2026-12-08T11:00:00.000Z",
+            "from": "joel", "at": "2026-12-08T12:00:00.000Z", "value": "seen", "raised": 3});
+        let whole = json!({"id": 2, "ask": "steer", "address": "MIRROR", "steer": steer});
+        assert_eq!(asked, whole);
+        // A want its session doesn't count names no raising.
+        let uncounted = Answer {
+            raised: None,
+            ..answer
+        };
+        let steer = &seeing(&uncounted, 0)["steer"];
+        assert_eq!(steer.get("raised"), None, "{steer}");
+        // A node that isn't there is said, never taken as told.
+        let nowhere = Node {
+            socket: PathBuf::from("/nonexistent/portal-test.sock"),
+            realm: None,
+        };
+        let went = saw(&nowhere, &uncounted, 0);
+        assert_eq!(went, Err("the node didn't answer".to_owned()));
     }
 
     #[test]

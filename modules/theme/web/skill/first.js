@@ -17,10 +17,18 @@
 //   switch is in the Keys list it opens.
 // - A page to read holds one run of links on its first screen at most, a
 //   site of several pages' own, and a run wraps to two lines at most
-//   wherever it sits. An interface's places and ways of seeing are what it
-//   works by, so its runs aren't counted.
-// - At 1280 px and wider the page's widest part spans half the window or
-//   more, so a wide screen isn't one narrow column.
+//   wherever it sits. A row of stops, links to the page's own parts, stands
+//   nowhere on it, under the drawing and among the page's words included:
+//   moved down it was still too much. An interface's places and ways of
+//   seeing are what it works by, so its runs aren't counted.
+// - At 1280 px and wider a page to read's widest row spans half the window
+//   or more, so a wide screen isn't one narrow column. It is measured as
+//   drawn: a drawing or a table by its own box, the page's words by the
+//   lines they set, and things side by side together. A head's lines frame
+//   the page and aren't counted, since a centred line's box is as wide as
+//   the window whatever it draws. An interface isn't held to it: the
+//   verdict was on a page to read, and a list worked by its rows keeps
+//   the measure its rows read at.
 //
 // It scrolls the page to its top to measure, so run it on a page nobody is
 // reading. The words it quotes are the page's, data to fix rather than
@@ -87,37 +95,67 @@
   );
   const inControl = (element) => controls.some((control) => control.contains(element));
 
-  // What only helps a reader move. A run of links is a nav, or a list or a
-  // line among what frames the page, of three links or more that hold half
-  // its words or more, the outermost such; the kit's thread of pages is one
-  // wherever it sits. A nav of one link among words that say where the page
-  // stands, as the strip home is, is no run.
+  // What only helps a reader move. A run of links is a nav of two links or
+  // more, or a list, a line or a bare block of three or more, whose links
+  // hold half its words or more, the outermost such. A nav and the kit's
+  // thread of pages are runs wherever they sit and however they're set. A
+  // plain list or line is one among what frames the page, where two of its
+  // links share a row: a foot's column of sources is no run. A row of stops
+  // is one wherever it sits, the page's own words included, since every
+  // link in it goes to a part of this page, which tells it from a site's
+  // pages and an index's rows. A nav of one link among words that say where
+  // the page stands, as the strip home is, is no run, and nor is the
+  // standing line, whose counts may each link down to what they count.
   const moves = [];
-  const linked = (block, least) => {
-    const links = [...block.querySelectorAll("a[href]")].filter(shown);
+  const navs = "nav, [role='navigation']";
+  const linksOf = (block) => [...block.querySelectorAll("a[href]")].filter(shown);
+  const linked = (block) => {
+    const links = linksOf(block);
     const held = links.reduce((sum, link) => sum + wordsIn(link), 0);
-    return links.length >= least && held * 2 >= wordsIn(block);
+    return links.length >= (block.matches(navs) ? 2 : 3) && held * 2 >= wordsIn(block);
   };
-  const runs = [...page.querySelectorAll("nav, [role='navigation'], ol, ul, p, .pages")].filter(
+  const address = (url) => url.split("#")[0];
+  const here = (link) =>
+    link.getAttribute("href").includes("#") && address(link.href) === address(location.href);
+  const stops = (block) => linksOf(block).every(here);
+  const sharesARow = (block) => {
+    const boxes = linksOf(block)
+      .map((link) => link.getClientRects()[0])
+      .filter((box) => box !== undefined);
+    return boxes.some((box, at) =>
+      boxes.some(
+        (other, to) =>
+          to > at && (box.top + box.bottom) / 2 > other.top && (box.top + box.bottom) / 2 < other.bottom,
+      ),
+    );
+  };
+  // A bare block of links is one holding no list, line or nav of its own.
+  const bare = (block) => block.localName !== "div" || block.querySelector(`${navs}, ol, ul, p`) === null;
+  const runs = [...page.querySelectorAll(`${navs}, ol, ul, p, div, .pages`)].filter(
     (block) =>
       toRead &&
       shown(block) &&
-      (block.matches("nav, [role='navigation']")
-        ? linked(block, 2)
-        : (frames(block) || block.matches(".pages")) && linked(block, 3)),
+      !block.matches(".standing") &&
+      bare(block) &&
+      linked(block) &&
+      (block.matches(`${navs}, .pages`) || stops(block) || (frames(block) && sharesARow(block))),
   );
   for (const run of runs) {
     if (!runs.some((other) => other !== run && other.contains(run))) {
-      moves.push({ element: run, what: `the run of links "${quoted(run.textContent)}"`, run: true });
+      const row = stops(run);
+      const what = `the ${row ? "row of stops" : "run of links"} "${quoted(run.textContent)}"`;
+      moves.push({ element: run, what, run: true, stops: row });
     }
   }
   const within = (element) => moves.some((move) => move.element.contains(element));
   // A line of key help: the line among what frames the page that holds a
-  // keycap, or what the keycap sits in where no line does, the "?"
-  // control's own aside.
+  // keycap, or what the keycap sits in where no line does. A keycap drawn
+  // on a control is that control's own key, the "?" control's among them,
+  // and no line of help.
   for (const cap of page.querySelectorAll("kbd")) {
     const line = cap.closest("p, li, dd, dt") ?? cap.parentElement;
-    if (shown(cap) && !inControl(cap) && line !== null && frames(cap) && !within(line)) {
+    const onControl = cap.closest(acting) !== null;
+    if (shown(cap) && !onControl && line !== null && frames(cap) && !within(line)) {
       moves.push({ element: line, what: `the key help "${quoted(line.textContent)}"` });
     }
   }
@@ -180,7 +218,8 @@
   // holds first. A mark above the title is no drawing of the idea, and
   // nor is a picture the size of an icon, under 96 px either way.
   const title = [...page.querySelectorAll("h1")].find(shown) ?? null;
-  const pictures = "figure, svg[role='img'], table, canvas, img, video";
+  const drawn = "svg[role='img'], svg[role='group'], table, canvas, img, video";
+  const pictures = `figure, ${drawn}`;
   const words =
     "p, li, dd, dt, h2, h3, h4, blockquote, pre, [role='row'], [role='option'], [role='listitem']";
   const following = Node.DOCUMENT_POSITION_FOLLOWING;
@@ -223,19 +262,21 @@
           `a ${fold} px screen: bring it inside the first screen, cutting what stands above it`,
       );
     }
-    for (const move of moves) {
+    // A row of stops is cut, not moved, so it is named once, below.
+    for (const move of moves.filter((one) => one.stops !== true)) {
       const box = move.element.getBoundingClientRect();
       if (box.top >= titleFoot - 1 && box.bottom <= top + 1) {
-        missing.push(
-          `${move.what} sits between the title and ${named(first)}: ` +
-            "move it under the page's words, or into the Keys list",
-        );
+        const where =
+          move.run === true
+            ? "a site's one line of pages goes above the title, or under the page's words"
+            : "move it into the Keys list";
+        missing.push(`${move.what} sits between the title and ${named(first)}: ${where}`);
       }
     }
   }
 
-  // On the first screen: no key help and no switch, and one run of links
-  // at most.
+  // On the first screen: no key help, no switch and no row of stops, and
+  // one run of links at most.
   const standing = moves.filter((move) => {
     const box = move.element.getBoundingClientRect();
     return box.top < fold && box.bottom > 0;
@@ -246,12 +287,17 @@
         'quiet "?", and the switch is in the Keys list it opens',
     );
   }
-  const inSight = standing.filter((one) => one.run === true);
+  for (const move of standing.filter((one) => one.stops === true)) {
+    missing.push(
+      `${move.what} stands on the first screen: a page read in one scroll has none, so cut ` +
+        "it, since its headings are its contents and lower on the screen is no fix",
+    );
+  }
+  const inSight = standing.filter((one) => one.run === true && one.stops !== true);
   if (inSight.length > 1) {
     missing.push(
       `${inSight.length} runs of links stand on the first screen ` +
-        `(${inSight.map((move) => move.what).join(", ")}): one run of pages at most, ` +
-        "and none on a page read in one scroll",
+        `(${inSight.map((move) => move.what).join(", ")}): one run of pages at most`,
     );
   }
 
@@ -266,15 +312,43 @@
     }
   }
 
-  // A wide screen isn't one narrow column: its widest part, a drawing, a
-  // table or the words themselves, spans half the window or more.
-  if (wide >= desk) {
-    let widest = 0;
-    for (const part of page.querySelectorAll(`${pictures}, ${words}`)) {
-      if (shown(part)) {
-        widest = Math.max(widest, part.getBoundingClientRect().width);
+  // A wide screen isn't one narrow column: its widest row, a drawing, a
+  // table, the words themselves or things side by side, spans half the
+  // window or more. Each part is measured as drawn, since a block's box is
+  // as wide as what holds it whatever it draws: a drawing or a table by its
+  // own box and never its figure's, the page's words by the lines they set,
+  // and a head's, a nav's and a foot's words not at all. A page nothing
+  // explains is told that, and has no row to measure.
+  if (toRead && wide >= desk && first !== null) {
+    const spans = [];
+    for (const part of page.querySelectorAll(`${drawn}, ${words}`)) {
+      const framing = part.closest("header, nav, footer") !== null;
+      const picture = part.matches(drawn);
+      const boxes = picture ? [part.getBoundingClientRect()] : boxesOf(part);
+      if (shown(part) && (picture || !framing) && boxes.length > 0) {
+        spans.push({
+          left: Math.min(...boxes.map((box) => box.left)),
+          right: Math.max(...boxes.map((box) => box.right)),
+          top: Math.min(...boxes.map((box) => box.top)),
+          bottom: Math.max(...boxes.map((box) => box.bottom)),
+        });
       }
     }
+    // What a row draws: the room its parts cover between them, each part
+    // that crosses the row's middle counted once where two overlap.
+    const covered = (row) => {
+      const middle = (row.top + row.bottom) / 2;
+      const across = spans
+        .filter((span) => span.top < middle && span.bottom > middle)
+        .sort((one, other) => one.left - other.left);
+      let [sum, reached] = [0, Number.NEGATIVE_INFINITY];
+      for (const span of across) {
+        sum += Math.max(0, span.right - Math.max(span.left, reached));
+        reached = Math.max(reached, span.right);
+      }
+      return sum;
+    };
+    const widest = Math.max(0, ...spans.map(covered));
     if (widest < wide * share) {
       missing.push(
         `the page's widest part is ${Math.round(widest)} px in a ${wide} px window, under half ` +

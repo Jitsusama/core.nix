@@ -13,6 +13,7 @@ use std::io;
 
 use serde_json::{Value, json};
 
+use super::carry::Failed;
 use super::carry::node::{self, Act, Answer};
 use super::reach::{self, Reached};
 use super::system::{Runs, unstarted};
@@ -29,6 +30,39 @@ use super::{Plan, Took, file_of};
 /// carrier reads it: a machine keeps one stops folder however many
 /// realms it joins, so one that holds the stop holds it in each.
 pub(super) const HELD: &str = "held";
+
+/// Where a machine's own entry in a stop's record says whether it
+/// answered, asked in that realm, that it holds the stop. A run
+/// refuses agents' starts realm by realm (src/pause/stop.sh), so a
+/// machine that takes the stop by a run is owed it in each realm it
+/// is listed in, which the press's later road goes by
+/// (src/pause/later.rs): [`HELD`] can't say it, naming no realm. An
+/// entry kept before its machine answered says nothing here.
+pub(super) const HOLDS: &str = "holds";
+
+/// `machine` as a stop's record keeps it once it was asked: whether
+/// its resume is owed (`asked`), and whether it answered that it
+/// holds the stop in that realm ([`HOLDS`]).
+pub(super) fn kept_as(machine: &Reached, asked: bool, holds: bool) -> Value {
+    let mut kept = Reached {
+        asked,
+        ..machine.clone()
+    }
+    .kept();
+    kept[HOLDS] = json!(holds);
+    kept
+}
+
+/// How an ask of a machine failed, for whoever waits on it.
+pub(super) struct Fell {
+    /// The failure as the carrier reads one: whether it may have
+    /// landed, whether no link reached the machine, and whether it is
+    /// the stop's alone.
+    pub(super) how: Failed,
+    /// Whether it was the run that failed, the machine's node having
+    /// answered first that the act isn't for it.
+    pub(super) ran: bool,
+}
 
 /// Asks what the stop `said` on `host` asks beyond it, keeping each in
 /// `paused` with `keep` before it is asked, and answers how each other
@@ -111,13 +145,7 @@ pub(super) fn asked(
         // do nothing should it land after, a run's mark or a node's copy
         // kept as resumed, and is let go if that can't have landed
         // either, rather than tried each minute.
-        kept.push(
-            Reached {
-                asked: one.reached,
-                ..machine.clone()
-            }
-            .kept(),
-        );
+        kept.push(kept_as(machine, one.reached, one.recorded));
         if one.recorded {
             held.push(machine.machine.clone());
         }
@@ -254,6 +282,20 @@ pub(super) fn elsewhere(
     since: u64,
     sent: u64,
 ) -> Took {
+    elsewhere_how(plan, runs, at, said, act, since, sent).0
+}
+
+/// As [`elsewhere`], with how the ask failed where it did; none where
+/// it was taken, nor where this machine has no mycelium to ask by.
+pub(super) fn elsewhere_how(
+    plan: &Plan,
+    runs: &mut dyn Runs,
+    at: &Reached,
+    said: &Value,
+    act: &str,
+    since: u64,
+    sent: u64,
+) -> (Took, Option<Fell>) {
     let stop = said["id"].as_str().unwrap_or_default().to_owned();
     let took = |failed: Vec<String>, reached: bool| Took {
         machine: at.machine.clone(),
@@ -264,12 +306,13 @@ pub(super) fn elsewhere(
         stop: stop.clone(),
     };
     let Some(mycelium) = &plan.mycelium else {
-        return took(vec![super::undoing::NO_MYCELIUM_THERE.to_owned()], false);
+        let none = vec![super::undoing::NO_MYCELIUM_THERE.to_owned()];
+        return (took(none, false), None);
     };
     let there = format!("{act} there");
     let args = node::asked(Act::Keep(said), &file_of(&stop), at, sent);
     let node = match node::read(runs.run(mycelium, &args), &unstarted(mycelium)) {
-        Answer::Done => return took(Vec::new(), true),
+        Answer::Done => return (took(Vec::new(), true), None),
         Answer::Failed(failed) => {
             // An act that never ran was put nowhere that could take
             // it: a machine no link reached, said so in words of this
@@ -282,7 +325,12 @@ pub(super) fn elsewhere(
             } else {
                 there
             };
-            return took(vec![couldnt(&what, &failed.why)], failed.may_have_landed());
+            let one = took(vec![couldnt(&what, &failed.why)], failed.may_have_landed());
+            let fell = Fell {
+                how: failed,
+                ran: false,
+            };
+            return (one, Some(fell));
         }
         Answer::Unkept(node, _) => node,
     };
@@ -297,7 +345,7 @@ pub(super) fn elsewhere(
         ),
     );
     match runs.run(mycelium, &args) {
-        Ok(_) => took(Vec::new(), true),
+        Ok(_) => (took(Vec::new(), true), None),
         Err(why) => {
             let run = couldnt(&there, &reach::without_begun(&why));
             // On the one line a failure here is told on, the run's cause
@@ -311,7 +359,12 @@ pub(super) fn elsewhere(
             // one mycelium never ran there did nothing: the carrier's
             // reading of a failed run, which a heard stop goes by too.
             let failed = node::run_failed(&why, None, &unstarted(mycelium));
-            took(vec![told], failed.may_have_landed())
+            let one = took(vec![told], failed.may_have_landed());
+            let fell = Fell {
+                how: failed,
+                ran: true,
+            };
+            (one, Some(fell))
         }
     }
 }

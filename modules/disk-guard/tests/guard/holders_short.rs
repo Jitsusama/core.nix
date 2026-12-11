@@ -219,6 +219,23 @@ fn a_place_that_opens_again_is_spared_by_the_stamp_kept_and_walked_once_that_mov
         short.sized.iter().all(|(place, _)| place.path != app) && short.short.len() == 1,
         "a place that wouldn't open was given the size kept of it: {short:?}"
     );
+    // Counted apart from the places gone, so the guard's log doesn't
+    // say it twice: as not there to walk, and as not sized whole.
+    assert_eq!(
+        (first.unopened, short.unopened),
+        (0, 1),
+        "a place that wouldn't open for a fault isn't counted, or one that opened is"
+    );
+    // Gone, it holds nothing and is no fault: measured apart, so what
+    // is kept of the place stands for the measures below.
+    fs::remove_file(&app).unwrap();
+    let gone = disk.measure_of(all.clone(), &mut Sized::default(), THEN + HOUR);
+    assert_eq!(
+        (gone.unopened, gone.short.len(), taken(&gone.sized, "app")),
+        (0, 0, 0),
+        "a place gone is counted as one a fault kept shut: {gone:?}"
+    );
+    fs::write(&app, b"").unwrap();
     assert_eq!(
         kept.places.get(&app).copied(),
         keep,

@@ -105,8 +105,9 @@ Network and Code are worth a look.").
 - **A wide screen is used.** Prose keeps its measure; a drawing, a pair, a
   table and a row of counts take the wide line, side by side where they
   compare, so information on a large screen is never one narrow column down
-  its middle. At 1280 px and wider the widest part spans half the window or
-  more (`first.js`).
+  its middle. At 1280 px and wider a page to read's widest row, as it is
+  drawn and not as the box round it, spans half the window or more
+  (`first.js`).
 - **A site of several pages puts every page in sight**: two named groups
   under spaced mono labels, each a run of italic links (the Spring), with
   the hero split as claim beside proof from about 1040 px.

@@ -828,6 +828,16 @@ fn status_says_how_old_the_measure_of_what_holds_the_most_is_and_warns_once_one_
         plain("not measured yet"),
         "a guard that owes a measure, as one of a healthy disk past its budget, and has made none"
     );
+    // The machine the warning is for: asleep through each night from
+    // its first day, it has measured nothing.
+    let since = at - 3.0 * DAY;
+    assert_eq!(
+        says(&format!(
+            r#""holders_at": null, "holders_owed_since": {since}, "holders": []"#
+        )),
+        plain("not measured yet: one owed for 3 d hasn't ended whole"),
+        "a guard that has owed a measure three days and has made none"
+    );
     assert_eq!(
         says(r#""holders_at": null, "holders_owed_since": null, "holders": []"#),
         None,

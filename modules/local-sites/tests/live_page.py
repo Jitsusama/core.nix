@@ -168,6 +168,25 @@ HELP_CORNER = """() => {
     ? ""
     : `the ? is ${down} px down and ${short} px short of the far edge of a ${wide} px page`;
 }"""
+# Which keys in the list of keys wear a keycap's edge: said empty when the ones that act when
+# pressed do and the rest don't, so a finger is told what it can tap, and when a tap on the
+# "?" draws no block of the browser's own over it. Read from the list's styles, shut or open.
+KEYS_EDGED = """() => {
+  const edged = (key) => Number.parseFloat(getComputedStyle(key).borderTopWidth) > 0;
+  const acts = (key) => key.getAttribute("role") === "button";
+  const wrong = [...document.querySelectorAll("#keys kbd")]
+    .filter((key) => edged(key) !== acts(key))
+    .map((key) => key.textContent.trim());
+  if (wrong.length > 0) {
+    return `keys in the list edged apart from whether they act: ${wrong.join(" ")}`;
+  }
+  const help = document.querySelector(".page-head > .help");
+  const flash = help === null ? "" : (getComputedStyle(help).webkitTapHighlightColor ?? "");
+  // A colour's fourth part is how solid it is, and one of none draws nothing.
+  const parts = flash.match(/[0-9.]+/g) ?? [];
+  const solid = flash !== "" && flash !== "transparent" && Number(parts[3] ?? 1) > 0;
+  return solid ? `a tap on the ? flashes ${flash} over it` : "";
+}"""
 # What each first visit cost in this run, said in its summary whether it passed or
 # not (pytest_terminal_summary), since a passing assert says nothing. Each line
 # names the test it came from, since two tests of one page visit the same path.
@@ -678,12 +697,14 @@ class Opened:
     def passes_the_skills_checks(self) -> None:
         """Hold the page to the web-design skill's checks, each finding nothing.
 
-        The head's "?" is held to the page's top corner first, the same place on every page.
+        The head's "?" is held to the page's top corner first, the same place on every page,
+        and its list to edging the keys that act when pressed and no others.
         """
         skill = Path(os.environ["WEB_SKILL"])
         self.unfolded = True
-        astray = self.page.evaluate(HELP_CORNER)
-        assert astray == "", f"{astray} at {self.size} in the {self.look} look"
+        for held in (HELP_CORNER, KEYS_EDGED):
+            astray = self.page.evaluate(held)
+            assert astray == "", f"{astray} at {self.size} in the {self.look} look"
         for check in PAGE_CHECKS:
             found = self.page.evaluate((skill / check).read_text())
             assert found == [], f"{check} at {self.size} in the {self.look} look found {found}"

@@ -17,19 +17,19 @@ use super::every::{ALL, keeps_at};
 use super::{NAME, look, naming, runs_on};
 
 /// The press's record of the stop on everything.
-fn record(state: &Path) -> Value {
+pub(super) fn record(state: &Path) -> Value {
     json(&state.join(format!("paused/{ALL}.json")))
 }
 
 /// Whether the press's record holds `machine` as asked; nothing where
 /// it doesn't name it.
-fn pressed(state: &Path, machine: &str) -> Option<bool> {
+pub(super) fn pressed(state: &Path, machine: &str) -> Option<bool> {
     let named = record(state)["machines"].as_array()?.clone();
     named.iter().find(|one| one["machine"] == machine)?["asked"].as_bool()
 }
 
 /// The machines the press's record names as holding the stop.
-fn holding(state: &Path) -> Vec<String> {
+pub(super) fn holding(state: &Path) -> Vec<String> {
     let held = record(state)["held"]
         .as_array()
         .cloned()
@@ -41,7 +41,7 @@ fn holding(state: &Path) -> Vec<String> {
 
 /// A stop on everything pressed at `at` with no machine but the Mac
 /// listed, and a carrier that has asked nothing yet.
-fn pressed_alone(state: &Path, at: u64) -> (Machine, Carrier) {
+pub(super) fn pressed_alone(state: &Path, at: u64) -> (Machine, Carrier) {
     let mut here = machine();
     pause::stop(&naming(&[]), state, ALL, "here", at, &mut here).expect("stops");
     (here, Carrier::default())
@@ -244,7 +244,18 @@ fn a_machine_the_presss_road_may_have_reached_is_asked_again_until_it_says_it_ho
         "the daemon that asked it asks nothing more within the minute"
     );
 
-    let restarted = look(&mut Carrier::default(), &named, &state, minute, &mut here);
+    carrier.keep(&state).expect("the waits are kept");
+    let mut restarted = Carrier::kept(&state, minute - 1).expect("the waits kept are read");
+    let early = look(&mut restarted, &named, &state, minute - 1, &mut here);
+
+    assert_eq!(
+        (early, keeps_at(&here, "bare"), runs_on(&here, "bare")),
+        (vec![], 2, 1),
+        "a daemon started since takes up the machine's wait as it was kept, and \
+         asks it nothing within the minute either, by its node or by a run"
+    );
+
+    let restarted = look(&mut restarted, &named, &state, minute, &mut here);
 
     assert_eq!(
         (restarted, runs_on(&here, "bare"), holding(&state)),
@@ -253,9 +264,9 @@ fn a_machine_the_presss_road_may_have_reached_is_asked_again_until_it_says_it_ho
             2,
             vec!["mac".to_owned(), "bare".to_owned()]
         ),
-        "a daemon started since, which knows nothing of that ask, asks it again, \
-         the record being all that says who holds the stop; the machine answers \
-         that it does and is named so"
+        "the minute over, that daemon, which knows nothing of the first ask, asks \
+         it again, the record being all that says who holds the stop; the machine \
+         answers that it does and is named so"
     );
 
     let after = look(&mut carrier, &named, &state, minute, &mut here);
