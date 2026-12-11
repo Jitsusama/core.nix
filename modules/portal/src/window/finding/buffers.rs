@@ -12,7 +12,7 @@ use serde_json::Value;
 use terminal_kit::layout::cut;
 
 use super::NAMED;
-use super::became::{became, returns};
+use super::became::{became, returns, worked_on};
 use crate::buffers::{self, Became, Buffers, Was};
 use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Found, Lists};
@@ -217,15 +217,18 @@ impl<Out: Write> Window<Out> {
     /// Takes the node's answer: its sessions, each with how it
     /// stands, by which a buffer with no cell says that its session
     /// ended apart from that its machine isn't reached, and which
-    /// of them it is bringing back after a boot. A node that didn't
-    /// say leaves what it last said.
+    /// of them it is bringing back after a boot, and what each
+    /// says it is for. A node that didn't say leaves what it last
+    /// said.
     pub(in crate::window) fn buffers_states(&mut self, sessions: Option<Vec<Value>>) {
         let Some(sessions) = sessions else { return };
         let said: HashMap<String, _> = sessions.iter().filter_map(became).collect();
         let now = (self.clock)();
         self.buffers.told(|session| said.get(session).cloned(), now);
+        let of = sessions.iter();
         self.buffers
-            .returning(sessions.iter().filter_map(returns).collect());
+            .returning(of.clone().filter_map(returns).collect());
+        self.buffers.working(of.filter_map(worked_on).collect());
         // One that was coming and now isn't is waited for no more.
         self.opens_wanted();
     }
@@ -533,12 +536,10 @@ impl<Out: Write> Window<Out> {
     /// the window opens it once the node holds it. Since it
     /// remembers, it is for a key of his that asks for the buffer
     /// and never for drawing a row. One that isn't on its way is
-    /// said with how its record is read, where it kept a session:
-    /// what was said in it is what tells him which it was.
+    /// said with what tells him which it was (`told_apart`).
     pub(in crate::window) fn no_cell(&mut self, address: &str) -> Option<Vec<String>> {
         if let Some(said) = self.brought_back(address) {
-            let reads = self.read_by(address).filter(|_| !self.comes_back(address));
-            return Some(said.into_iter().chain(reads).collect());
+            return Some(self.told_apart(address, said.into()));
         }
         if self.coming_up() && self.buffers.number(address).is_some() {
             let from = self.cell.address.clone();
@@ -557,10 +558,8 @@ impl<Out: Write> Window<Out> {
         } else {
             why
         };
-        // A record on a machine not reached can't be read from here.
-        let reads = self.read_by(address).filter(|_| !away);
-        let said = [format!("no cell: {name}"), why].into_iter().chain(reads);
-        (!name.is_empty()).then(|| said.collect())
+        let said = vec![format!("no cell: {name}"), why];
+        (!name.is_empty()).then(|| self.told_apart(address, said))
     }
 
     /// Opens the buffer a command named: the one of the number said,

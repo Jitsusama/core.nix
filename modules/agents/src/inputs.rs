@@ -1040,9 +1040,7 @@ impl Inputs {
                 } else {
                     Vec::new()
                 };
-                if let Some(facts) = drawn["drawer"]["facts"].as_array_mut() {
-                    facts.splice(0..0, first);
-                }
+                drawer::talked(*one, &mut drawn, first);
                 drawn
             })
             .collect();
@@ -1759,6 +1757,42 @@ mod tests {
             facts(&served),
             [json!("still lit?"), json!("Yes.")],
             "but its drawer keeps it"
+        );
+    }
+
+    /// A session that asks him at length, with a talk of his answered,
+    /// keeps only what it needs him for over its ask as it is served:
+    /// the talk leads its fold, where put over its glance it stood
+    /// between the two.
+    #[test]
+    fn a_talk_with_one_asking_at_length_leads_its_fold_as_served() {
+        let mut inputs = inputs();
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:p", "standing": "running", "here": true,
+             "presence": {"addresses": ["P"], "session": "s-p",
+                "wants": {"kind": "question", "said": "Which way?",
+                    "asked": "Left or right?\n\nWhich way?"}}}]}));
+        inputs
+            .talks
+            .took(&json!({"records": [{"key": "talk:P/talk-1", "address": "P",
+            "id": "talk-1", "lines": [
+                {"stage": "delivered", "from": "joel", "text": "still lit?"},
+                {"stage": "replied", "at": "2026-11-11T21:01:00Z", "text": "Yes."}]}]}));
+        let served = served(&inputs);
+        let drawer = &served.get("drawer:agents:P").expect("P's drawer")["drawer"];
+        let leads = |list: &Value| -> Vec<Value> {
+            let said = list.as_array().into_iter().flatten();
+            said.take(2).map(|fact| fact["value"].clone()).collect()
+        };
+        assert_eq!(
+            leads(&drawer["facts"]),
+            [json!("Which way?")],
+            "a talk stands between what it needs him for and its ask"
+        );
+        assert_eq!(
+            leads(&drawer["nerd"]),
+            [json!("still lit?"), json!("Yes.")],
+            "a talk with one asking at length doesn't lead its fold"
         );
     }
 

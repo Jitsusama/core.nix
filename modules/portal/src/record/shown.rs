@@ -185,13 +185,6 @@ impl Shown {
         self.keeps = rows.filter(|rows| *rows > 0);
     }
 
-    /// Has the next writing clear the terminal and write the whole
-    /// page, as after the terminal changed its width: a row's ground
-    /// was painted as wide as the terminal was then.
-    pub fn anew(&mut self) {
-        self.anew = true;
-    }
-
     /// Writes `out` the lines of `page` it hasn't been written. Where
     /// the lines written are no longer how the page begins, as when
     /// he went back in the talk and carried on from there, the
@@ -685,8 +678,6 @@ mod tests {
         let whole = format!("{CLEARED}{first}\r\n It failed.{END}");
         assert_eq!(written(&mut shown, &talk, &INKS), whole, "the page whole");
         assert_eq!(written(&mut shown, &talk, &INKS), "", "nothing new again");
-        shown.anew();
-        assert_eq!(written(&mut shown, &talk, &INKS), whole, "asked for anew");
     }
 
     #[test]

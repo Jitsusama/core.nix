@@ -763,17 +763,36 @@ def test_a_word_named_as_the_keys_lists_mark_is_held_to_its_word(tab: Page) -> N
     assert found[0].startswith('a control showing "Look" named "? Keys and look"'), found
 
 
-def keyed(numbers: str, attributes: str = "") -> str:
-    """Give a drawing titled "The gates" whose labels are `numbers`."""
+PARTS = "".join(f'<h2 id="gate-{number}">{number}, the gate</h2>' for number in (1, 2, 3))
+
+
+def pictured(
+    numbers: str, attributes: str = "", role: str = "img", title: str = "The gates"
+) -> str:
+    """Give a drawing titled `title` whose labels are `numbers`, marked `role`."""
     return (
-        f'<main><svg viewBox="0 0 640 280" width="320" height="140" role="img"{attributes}>'
-        f"<title>The gates</title>{numbers}</svg></main>"
+        f'<svg viewBox="0 0 640 280" width="320" height="140" role="{role}"{attributes}>'
+        f"<title>{title}</title>{numbers}</svg>"
     )
 
 
-def badge(number: int, inside: str = "") -> str:
+def keyed(numbers: str, attributes: str = "", role: str = "img") -> str:
+    """Give a page whose one drawing, "The gates", holds `numbers`, then the parts they name."""
+    return f"<main>{pictured(numbers, attributes, role)}{PARTS}</main>"
+
+
+def badge(number: int | str, inside: str = "") -> str:
     """Give a drawing's label that is `number` alone, after `inside`."""
-    return f'{inside}<text x="{number * 100}" y="95" font-size="28">{number}</text>'
+    return f'{inside}<text x="{int(number) * 50}" y="95" font-size="28">{number}</text>'
+
+
+def link(number: int, to: str = "", name: str = "") -> str:
+    """Give `number` as a link to `to`, a part of its page by default, named by its title."""
+    title = f"<title>{number}, the gate</title>" if name == "" else ""
+    return f'<a href="{to or f"#gate-{number}"}"{name}>{badge(number, title)}</a>'
+
+
+LEAD_NOWHERE = 'numbers on "The gates" that lead nowhere ('
 
 
 def test_a_drawings_numbers_that_lead_nowhere_are_named(tab: Page) -> None:
@@ -789,31 +808,99 @@ def test_a_drawings_numbers_that_lead_nowhere_are_named(tab: Page) -> None:
 
 def test_numbers_that_are_links_named_for_what_they_mean_pass(tab: Page) -> None:
     """A link's title is its name and the browser's hover text, with no script."""
-    linked = "".join(
-        f'<a href="#gate-{number}">{badge(number, f"<title>{number}, the {name}</title>")}</a>'
-        for number, name in ((1, "review"), (2, "build"), (3, "merge"))
+    linked = link(1) + link(2) + link(3)
+    assert named(tab, keyed(linked, role="group")) == []
+
+
+def test_a_link_named_by_another_part_or_written_for_an_older_reader_passes(tab: Page) -> None:
+    """A name given by aria-labelledby is a name, and xlink:href a link."""
+    by_part = link(1, name=' aria-labelledby="gate-1"')
+    older = (
+        '<a xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#gate-2">'
+        f"{badge(2, '<title>2, the build</title>')}</a>"
     )
-    assert named(tab, keyed(linked)) == []
+    assert named(tab, keyed(by_part + older, role="group")) == []
 
 
 def test_a_number_linked_and_named_by_its_number_alone_is_named(tab: Page) -> None:
     """A link that says "2" on hover says nothing a reader didn't see."""
-    linked = (
-        f'<a href="#a">{badge(1, "<title>1, the review</title>")}</a>'
-        f'<a href="#b" aria-label="2">{badge(2)}</a>'
-    )
-    found = named(tab, keyed(linked))
+    linked = link(1) + link(2, name=' aria-label="2"')
+    found = named(tab, keyed(linked, role="group"))
     assert len(found) == 1, found
-    assert found[0].startswith('numbers on "The gates" that lead nowhere (2): '), found
+    assert found[0].startswith(f"{LEAD_NOWHERE}2): "), found
+
+
+def test_a_number_linked_to_a_part_the_page_lacks_is_named(tab: Page) -> None:
+    """A press is all a number says on a phone, so a link to a cut or renamed part says nothing."""
+    linked = link(1) + link(2, to="#gate-two") + link(3, to="#")
+    assert named(tab, keyed(linked, role="group")) == [
+        (
+            'numbers on "The gates" linked to no part of this page (2, 3): give each the id of '
+            "the part that says more, since on a phone the press is all a number says"
+        )
+    ]
+    elsewhere = link(1) + link(2, to="gates.html#build")
+    assert named(tab, keyed(elsewhere, role="group")) == [], "another page's part isn't looked for"
+
+
+def test_a_link_round_the_whole_drawing_names_no_number(tab: Page) -> None:
+    """Only a link inside the drawing is a number's own."""
+    round_it = (
+        f'<a href="#gate-1" aria-label="1 2 The gates, in full">{pictured(badge(1) + badge(2))}</a>'
+    )
+    found = named(tab, f"<main>{round_it}{PARTS}</main>")
+    assert len(found) == 1, found
+    assert found[0].startswith(f"{LEAD_NOWHERE}1, 2): "), found
+
+
+def test_links_inside_a_drawing_marked_an_image_are_named(tab: Page) -> None:
+    """An image's parts are never read out, and axe-core fails the page for holding them."""
+    assert named(tab, keyed(link(1) + link(2))) == [
+        (
+            'links inside "The gates", a drawing marked role="img": an image\'s parts are never '
+            'read out, so mark a drawing that holds links role="group" and keep its label'
+        )
+    ]
+
+
+def test_numbers_written_with_a_leading_zero_are_numbers(tab: Page) -> None:
+    """The kit counts its pages 01, 02, 03, so a drawing's badges are likeliest written so."""
+    found = named(tab, keyed(badge("01") + badge("02") + badge("03")))
+    assert len(found) == 1, found
+    assert found[0].startswith(f"{LEAD_NOWHERE}01, 02, 03): "), found
+
+
+def test_a_stray_count_or_a_gap_switches_nothing_off(tab: Page) -> None:
+    """Where a 1 and a 2 stand, every number alone is held, one past a gap and a count too."""
+    found = named(tab, keyed(badge(1) + badge(2) + badge(3) + badge(8)))
+    assert len(found) == 1, found
+    assert found[0].startswith(f"{LEAD_NOWHERE}1, 2, 3, 8): "), found
+    found = named(tab, keyed(link(1) + link(2) + badge(4), role="group"))
+    assert len(found) == 1, found
+    assert found[0].startswith(f"{LEAD_NOWHERE}4): "), found
+    count = f'<g data-numbers="cells in the bed">{badge(8)}</g>'
+    assert named(tab, keyed(link(1) + link(2) + count, role="group")) == []
+
+
+def test_a_pair_of_drawings_shares_one_run_of_numbers(tab: Page) -> None:
+    """Today shows changes 1 and 3 of the three proposed, and its numbers are held as theirs."""
+    today = pictured(badge(1) + badge(3), title="Today")
+    proposed = pictured(link(1) + link(2) + link(3), role="group", title="Proposed")
+    found = named(tab, f"<main><section>{today}{proposed}</section>{PARTS}</main>")
+    assert len(found) == 1, found
+    assert found[0].startswith('numbers on "Today" that lead nowhere (1, 3): '), found
+    apart = f"<main><section>{today}</section><section>{proposed}</section>{PARTS}</main>"
+    assert named(tab, apart) == [], "a drawing in another part of the page keeps its own numbers"
 
 
 def test_numbers_that_are_the_drawings_own_data_pass(tab: Page) -> None:
-    """A scale's ticks say so, and counts that don't run 1, 2, 3 were never a legend's."""
+    """A scale's ticks say so, and counts with no 1 and 2 among them were never a legend's."""
     ticks = badge(1) + badge(2) + badge(3)
     assert named(tab, keyed(ticks, ' data-numbers="a scale of days"')) == []
     assert named(tab, keyed(f'<g data-numbers="a scale">{ticks}</g>')) == []
     assert named(tab, keyed(badge(10) + badge(20) + badge(30))) == []
     assert named(tab, keyed(badge(1))) == []
+    assert named(tab, keyed(badge(1) + badge(3))) == []
 
 
 def test_an_interfaces_numbers_are_held_as_any_pages(tab: Page) -> None:
@@ -821,7 +908,7 @@ def test_an_interfaces_numbers_are_held_as_any_pages(tab: Page) -> None:
     kind = '<script>document.documentElement.dataset.kind = "interface"</script>'
     found = probed(tab, keyed(badge(1) + badge(2)), probes=(NAMES,), head=kind)
     assert len(found) == 1, found
-    assert found[0].startswith('numbers on "The gates" that lead nowhere (1, 2): '), found
+    assert found[0].startswith(f"{LEAD_NOWHERE}1, 2): "), found
     counted = keyed(badge(1) + badge(2), ' data-numbers="cells in each bed"')
     assert probed(tab, counted, probes=(NAMES,), head=kind) == []
 

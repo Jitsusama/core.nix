@@ -15,7 +15,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 use terminal_kit::{Context, Exit, Failure, Format, Help, Room, layout};
 
-use pi_packages::ask::{Asked, asked};
+use pi_packages::ask::{Asked, Named, asked, usage};
 use pi_packages::config::{Config, Package};
 use pi_packages::hold::{self, Hold};
 use pi_packages::run::{self, Done, Outcome, Pace};
@@ -44,7 +44,15 @@ fn help() -> Help {
         sub("update", "each to its branch, swapping hourly at most")
             .example("pi-packages update", "builds each, swapping in on the hour")
             .example("pi-packages update --now", "swaps in now")
+            .example(
+                "pi-packages update --now --at KEY=COMMIT",
+                "that package to that commit alone",
+            )
             .option("--now", "swaps in now, unless a hold stands")
+            .option(
+                "--at KEY=COMMIT",
+                "one package, KEY as status names it, to a whole commit on its line",
+            )
             .exit(Exit::Failed, "a package wasn't updated"),
     )
     .subcommand(
@@ -95,7 +103,7 @@ fn body(context: &Context) -> Result<(), Failure> {
     match asked(&words)? {
         Asked::Help if context.format().is_json() => said(context.answer(&help().json())),
         Asked::Help => said(context.say(&help().text(&context.out, context.room))),
-        Asked::Update { file, pace } => update(context, &read(file)?, pace),
+        Asked::Update { file, pace, at } => update(context, &read(file)?, pace, at),
         Asked::Sweep(file) => sweep(context, &read(file)?),
         Asked::Status(file) => status(context, &read(file)?),
         Asked::Hold { file, why, length } => put_hold(context, &read(file)?, why, length),
@@ -241,8 +249,9 @@ fn minutes_until(now: SystemTime, until: SystemTime) -> u64 {
 }
 
 /// What an update did for one package, as a person reads it.
-fn outcome_lines(name: &str, outcome: &Outcome, now: SystemTime) -> Vec<String> {
+fn outcome_lines(name: &str, outcome: &Outcome, now: SystemTime, named: bool) -> Vec<String> {
     let mut lines = vec![match &outcome.done {
+        Done::Current { commit } if named => format!("{name}: at {}, as named", short(commit)),
         Done::Current { commit } => format!("{name}: at {}, its branch's head", short(commit)),
         Done::Moved {
             from: Some(from),
@@ -332,12 +341,24 @@ fn outcome_fact(name: &str, outcome: &Outcome) -> Value {
     })
 }
 
-fn update(context: &Context, config: &Config, pace: Pace) -> Result<(), Failure> {
+fn update(
+    context: &Context,
+    config: &Config,
+    pace: Pace,
+    at: Option<Named>,
+) -> Result<(), Failure> {
     let mut failed = Vec::new();
     let mut text = Vec::new();
     let mut lines = Vec::new();
     let now = SystemTime::now();
-    for (package, outcome) in run::update(config, now, pace) {
+    let updated = match at {
+        None => run::update(config, now, pace),
+        Some(named) => vec![
+            run::update_at(config, now, pace, named.key, named.commit)
+                .ok_or_else(|| no_package(config, named.key))?,
+        ],
+    };
+    for (package, outcome) in updated {
         let name = name(&package);
         let fact = match outcome {
             Err(why) => {
@@ -346,7 +367,7 @@ fn update(context: &Context, config: &Config, pace: Pace) -> Result<(), Failure>
                 json!({ "package": name, "done": "not_updated", "why": why })
             }
             Ok(outcome) => {
-                text.extend(outcome_lines(&name, &outcome, now));
+                text.extend(outcome_lines(&name, &outcome, now, at.is_some()));
                 if matches!(outcome.done, Done::Failed { .. }) {
                     failed.push(name.clone());
                 }
@@ -375,6 +396,13 @@ fn update(context: &Context, config: &Config, pace: Pace) -> Result<(), Failure>
         &lines,
     )?;
     unless_failed(&failed, "not every package was updated", "not updated")
+}
+
+/// `--at` named a key no package has, saying the keys there are.
+fn no_package(config: &Config, key: &Path) -> Failure {
+    let keys: Vec<String> = config.packages.iter().map(name).collect();
+    usage(format!("no package is {}", key.display()))
+        .because(format!("the packages are {}", keys.join(", ")))
 }
 
 /// A failure naming each package that failed, if any did.

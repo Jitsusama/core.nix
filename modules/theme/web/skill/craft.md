@@ -331,7 +331,7 @@ same on hover and on focus:
 
 ```html
 <figure class="keyed">
-  <svg viewBox="0 0 640 280" role="img" aria-labelledby="flow-t">
+  <svg viewBox="0 0 640 280" role="group" aria-labelledby="flow-t">
     <title id="flow-t">A change passes three gates before it lands.</title>
     <a href="#gate-review" aria-describedby="flow-says">
       <title>1, the review: two people read every change</title>
@@ -348,8 +348,14 @@ same on hover and on focus:
 
 - **The link's `<title>` is its name and the browser's own hover text**, so
   it holds without script: the number, then what it stands for in a
-  sentence's worth of words. `names.js` fails a drawing whose numbers run 1,
-  2 and on with one that is no link or is named by its number alone.
+  sentence's worth of words. `names.js` fails a drawing that holds a 1 and
+  a 2, or shares its part of the page with one that does, with a number
+  that is no link, is named by its number alone, or goes to a part the
+  page lacks; a count or a scale's ticks say so in `data-numbers`.
+- **A drawing that holds links is `role="group"`**, with its label. An
+  image's parts are never read out, so links inside `role="img"` are lost
+  to a screen reader and fail axe-core's `nested-interactive`; the probes
+  read a group as the drawing it is.
 - **The line under the drawing is room kept**, a line tall at every width,
   so filling it moves nothing. Script copies the resting or focused
   number's title into it and leaves it there until another is chosen;
@@ -545,8 +551,8 @@ const mod = mac ? "⌘" : "Ctrl";
 - **Labels placed, never only on hover**, with leader lines to their things,
   and nothing overlapping at any frame of an animation.
 - **Accessible**: `role="img"` with a `<title>` and `<desc>` for a simple
-  figure; a `<figure>` with a `<figcaption>` and a table or list of the same
-  facts for a complex one.
+  figure, `role="group"` where it holds links; a `<figure>` with a
+  `<figcaption>` and a table or list of the same facts for a complex one.
 - **Ornament is drawn the same way**: strokes in `--tint` at 1 to 1.2 px, never
   filled, drawn in once with `pathLength` when it arrives.
 

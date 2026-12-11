@@ -42,8 +42,9 @@ onLinux {
   portal-opens-a-held-cell = pkgs.callPackage ./package.nix { };
   # The account's entry for the portal is all this reads: that it's a
   # program shown, asking for a terminal, and runs the portal with no
-  # cell named and its end held, which is what opens the cell that needs
-  # Joel and keeps a failure in the window. That the launcher lists
+  # cell named, its end held and what isn't there yet waited for, which
+  # is what opens the cell that needs Joel, keeps a failure in the window
+  # and has a row pressed just after a boot open. That the launcher lists
   # such an entry and gives it a terminal is the launcher's to prove.
   portal-is-listed-as-a-terminal-program =
     let
@@ -53,14 +54,14 @@ onLinux {
     holds "portal-is-listed-as-a-terminal-program"
       (
         "An account with the portal should list it as a program, Portal, that runs in a "
-        + "terminal as `portal --hold` with no cell named, and its entry runs: ${runs}"
+        + "terminal as `portal --hold --wait` with no cell named, and its entry runs: ${runs}"
       )
       (
         entry.name or "" == "Portal"
         && entry.terminal or false
         && entry.noDisplay or null != true
         && lib.hasPrefix "${builtins.storeDir}/" runs
-        && lib.hasSuffix "/bin/portal --hold" runs
+        && lib.hasSuffix "/bin/portal --hold --wait" runs
       );
   # The completion an account installs for the portal is the terminal
   # kit's script under the portal's name, and the portal built beside it
@@ -118,6 +119,8 @@ onLinux {
   # search, V and y put the line searched for on the desktop's clipboard,
   # and w, v, $ and y the rest of it from its second word with its end,
   # a finder's row says how long ago its cell took a turn, Page Up
+  # `:Looks` lists the page that cell points him at, Return hands it to
+  # the desktop's opener, standing in too, and tells the cell he saw it,
   # reaches a cell as kitty spells it, [ and b open the cell over the
   # one shown in that list, and :q closes the window; then, opened again with no cell named and
   # none needing him, it is on the cell he left, no finder over it
@@ -168,6 +171,11 @@ onLinux {
           '')
           (pkgs.writeShellScriptBin "mycelium" ''
             exec ${lib.getExe pkgs.python3} ${./tests/mycelium-standing-in.py} "$@"
+          '')
+          # The desktop's opener, standing in: it keeps each address it
+          # is handed, for the walk to read, and opens none.
+          (pkgs.writeShellScriptBin "xdg-open" ''
+            printf '%s\n' "$1" >> "$HOME/pages-opened"
           '')
           pkgs.sway-unwrapped
           pkgs.wl-clipboard

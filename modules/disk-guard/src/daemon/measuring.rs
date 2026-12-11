@@ -44,6 +44,19 @@ type Gave = (Walked, Option<Ended>);
 /// word.
 type Given = Arc<Mutex<Option<Gave>>>;
 
+/// When the measures the last guard left began, in wall seconds, for
+/// this one's first steps to act on.
+pub(super) struct Left {
+    /// The one it left unfinished, said as this one measures again,
+    /// so `plan` and `explain`, which build a guard on the daemon's
+    /// state and never measure, don't say it.
+    pub(super) unfinished: Option<f64>,
+    /// The last whole one the ledger holds, until the guard's first
+    /// step settles what it owes by it: a guard starting knows no
+    /// clock to hold that time to.
+    pub(super) settles: Option<f64>,
+}
+
 /// What a measure's thread is handed: the state folder, when it began in
 /// wall seconds, each clear within the day, how old a walk a place may
 /// rest on, if any, what tells it to stop, and where its sizes go.
@@ -214,6 +227,18 @@ impl Guard {
         let held = held_off(self.writers_held, self.worst_band());
         let hours = self.config.holders.hours;
         let pressed = self.pressed();
+        // One owed since before the last whole measure began is owed
+        // no more: a guard from before what is owed was kept carries
+        // it through its own nights untouched. Settled at the first
+        // step and not as the guard starts, where no clock is known: a
+        // whole measure the ledger dates ahead of now, made while the
+        // clock ran ahead, let go of all that was owed at every start
+        // until the clock passed it.
+        let settled = self
+            .left
+            .settles
+            .take()
+            .is_some_and(|whole| whole <= now && self.memory.holders_owed.settles(whole));
         if let Some(measuring) = &mut self.measuring
             && !measuring.thread.is_finished()
         {
@@ -236,13 +261,22 @@ impl Guard {
         let joined = self.measuring.take().map(|measuring| {
             self.measure_joined(measuring, now);
         });
+        let asked = self.memory.holders_owed.asked;
         let noted = self.memory.holders_owed.notes(pressed, now);
+        let hour = Hour::at(hours, now);
+        if let Some(hours) = hours
+            && hour == Hour::Outside
+            && asked
+            && !self.memory.holders_owed.asked
+        {
+            self.remeasure.says("", &says::cleared_waits(hours));
+        }
         // Kept here where a measure ended or what is owed changed,
         // and not at the step's end: a pass later in the step that the
         // guard's own end stops leaves the step before its save, and
         // the guard started next owed nothing, or measured again what
         // had ended whole.
-        if joined.is_some() || noted {
+        if joined.is_some() || noted || settled {
             self.kept_or_told();
         }
         if self.memory.holders_owed.since.is_none() {
@@ -259,10 +293,12 @@ impl Guard {
         let sources: std::collections::BTreeSet<String> =
             self.config.sources.keys().cloned().collect();
         let last = self.memory.holders_measured.as_ref();
+        let owed = &self.memory.holders_owed;
         let asks = Asks {
-            asked: self.memory.holders_owed.asked,
+            asked: owed.asked,
+            cleared: owed.since.filter(|_| owed.for_clear),
             // One the last guard left unfinished is cut short too.
-            cut_short: self.remeasure.cut_short || self.unfinished.is_some(),
+            cut_short: self.remeasure.cut_short || self.left.unfinished.is_some(),
             // A source the last measure didn't size shows unsized until
             // one does. One gone leaves nothing unsized, so it waits; one
             // renamed is new by its name, which its holders are owned by,
@@ -275,7 +311,6 @@ impl Guard {
             last,
             used: &used,
         };
-        let hour = Hour::at(hours, now);
         let Some(why) = asks.why(hour, now) else {
             if let Some(hours) = hours {
                 self.says_waiting(hours, now);
@@ -384,7 +419,7 @@ impl Guard {
         };
         // Said, since restarts closer together than a measure lasts each
         // throw one away.
-        if let Some(unfinished) = self.unfinished.take() {
+        if let Some(unfinished) = self.left.unfinished.take() {
             say!(
                 "disk-guard: the measure of what holds the disks begun at {unfinished:.0} \
                  didn't finish, so it begins again"

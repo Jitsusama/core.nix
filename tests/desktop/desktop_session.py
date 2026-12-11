@@ -570,6 +570,39 @@ class Desktop:  # The helpers every area shares, as one machine's desktop.
         yield
         self.reported(what, lambda rest: rest == "", since, timeout)
 
+    # What the shell says of a day's calendars, for `saying`: its reports of a day asked, held
+    # or refused, and its warning of a reader's answer it couldn't read, which leaves a place
+    # waiting just as a silent reader does.
+    CALENDARS_SAID = r"report\[calendars |timekeeping said"
+
+    @contextlib.contextmanager
+    def saying(self, words: str, units: str) -> Iterator[None]:
+        """Print, where what's done inside it fails, what was said of it meanwhile.
+
+        A walk into Calendars ran out on 2026-12-11 with its place still waiting, and nothing
+        kept said whether the shell never asked or the reader never answered. So a failure
+        inside, of any kind, prints the shell's lines that match `words` (a journalctl --grep,
+        letter for letter, which the caller anchors: every `showing` report names its rows,
+        and a loose match printed each of them) since it began, then these user units as
+        systemd has them with the last they logged, and is raised as it was. Each read is
+        headed and says how it ended and what it wrote of an error, so a journal that
+        couldn't be read isn't taken for a shell that said nothing.
+        """
+        since = self.mark()
+        try:
+            yield
+        except Exception:
+            journal = (
+                "journalctl --user --unit=quickshell --no-pager --output=short-precise"
+                f" --after-cursor={shlex.quote(since)} --case-sensitive"
+                f" --grep={shlex.quote(words)} 2>&1"
+            )
+            status = f"systemctl --user status --no-pager --lines=30 {units} 2>&1"
+            for heading, read in (("the shell said", journal), ("the units stand", status)):
+                said = textwrap.indent(self.diagnosis(read), "  ")
+                print(f"{heading}, matching {words!r}:\n{said}")
+            raise
+
     def unsettled(
         self,
         timeout: timedelta = timedelta(seconds=10),

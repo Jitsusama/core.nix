@@ -35,7 +35,8 @@ What the theme module gives a website, on every machine:
   names a page wider than its window and a shift as it arrives; `floor.js`,
   beside it, text under its floor; `orphans.js` a block ending on a word
   alone; `words.js` faint text; `names.js` a control named apart from
-  what it shows and a drawing's numbers that lead nowhere; `help.js` a
+  what it shows, a drawing's numbers that lead nowhere and links inside
+  a drawing marked an image; `help.js` a
   page whose keys take room, beyond one quiet "?" that opens its
   Keys list; and `first.js` a first screen that doesn't reach what
   explains the page, or spends room on a reader's way around it.
