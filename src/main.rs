@@ -35,6 +35,7 @@ use mycelium::link::membership::{
 };
 use mycelium::link::refused::Refusals;
 use mycelium::link::share_pace;
+use mycelium::node::entries_bounds::QUIET_EVERY;
 use mycelium::placement::{Need, Work};
 use mycelium::record::Intent;
 use mycelium::share::exchange::Places;
@@ -1007,10 +1008,13 @@ enum Action {
     /// first is printed again. It ends well only where the node or
     /// the reader that answered can't follow, having printed what
     /// the log held, or where what it prints to has closed, which
-    /// it learns as it prints. It ends 75 where the node ended an
-    /// answer that read no new entry whole, and that was not quiet
-    /// or cut a line short: ask again after the last entry read
-    /// whole, and give up where 75 comes again with no entry between.
+    /// it learns as it prints or as the node says the session
+    /// quiet. It ends 75 where the node ended an answer that read
+    /// no new entry whole, unless the node said that answer quiet,
+    /// no sooner than a node does, and cut no line short: ask again
+    /// after the last entry read whole, at a pace of your own and
+    /// never at once, and give up where 75 comes again with no
+    /// entry between.
     /// Refused or hung up on it fails and asks nothing again. Stop
     /// it by a signal, or by closing what reads it.
     #[command(after_help = "Example:\n  mycelium entries 01a2b3c4 --after 9f8e7d6c --follow")]
@@ -4340,12 +4344,17 @@ fn kept_path(homes: [&std::ffi::OsStr; 2], path: &std::ffi::OsStr) -> ExitCode {
 /// gone reader polls as neither an error nor a hang-up, as macOS may,
 /// has the error said too, which errs on the safe side.
 fn reader_left(error: &io::Error, out: impl AsFd) -> bool {
-    use rustix::event::{PollFd, PollFlags, Timespec, poll};
-    if error.kind() != io::ErrorKind::BrokenPipe {
-        return false;
-    }
     // A pipe's writing end polls as an error once nothing reads it, so
     // the look is at `out` itself rather than at whatever broke.
+    error.kind() == io::ErrorKind::BrokenPipe && left(out)
+}
+
+/// Whether what read `out` has gone, as a pipe's writing end says
+/// once nothing reads it: looked at now, waiting for nothing. Not
+/// so of a file or a terminal, nor on a platform whose gone reader
+/// polls as neither an error nor a hang-up, as macOS may.
+fn left(out: impl AsFd) -> bool {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
     let mut looked = [PollFd::new(&out, PollFlags::OUT)];
     let now = Timespec {
         tv_sec: 0,
@@ -9758,12 +9767,16 @@ enum EntriesEnd {
         why: String,
         /// Whether asking the same again loses nothing and costs a
         /// node's whole wait: the node said the answer quiet, which
-        /// it says only of a follow it sent nothing for a time, and
-        /// no line was cut short.
+        /// it says only of a follow it sent nothing for a time
+        /// ([`QUIET_EVERY`]), the answer ended no sooner than that
+        /// time after its ask, and no line was cut short.
         quiet: bool,
         /// Whether a whole line of this answer was printed.
         read: bool,
     },
+    /// What the command prints to had closed as the node said the
+    /// answer quiet, so the command left it there.
+    Left,
 }
 
 /// Asks the node at `socket` for the entries `asked`, and prints
@@ -9783,11 +9796,17 @@ enum EntriesEnd {
 /// which a node names having sent it whole, so each ask again has
 /// read something new; or the same again where the node said the
 /// answer quiet and cut no line short, which costs the node's own
-/// wait each time. A cut that is neither says nothing of what
-/// asking again would read or cost, so it ends as not now: a node
-/// that cuts at once, having sent no whole line and said no quiet,
-/// is not asked in a spin. Under such an ask the reader's end says
-/// that nothing was followed, which is said.
+/// wait each time. That wait is held to the one clock here: an
+/// answer said quiet that ended sooner after its ask than a node
+/// takes to say so ([`QUIET_EVERY`]) cost no such wait, and is not
+/// asked again. A cut that is neither says nothing of what asking
+/// again would read or cost, so it ends as not now: a node that
+/// cuts at once, whatever it said, is not asked in a spin. Under
+/// such an ask the reader's end says that nothing was followed,
+/// which is said; and it ends well, saying nothing, where what it
+/// prints to had closed as the node said an answer quiet, since a
+/// session that writes nothing has it print nothing to learn that
+/// by.
 fn entries(socket: &Path, mut asked: Entries) -> io::Result<ExitCode> {
     let mut out = io::stdout().lock();
     loop {
@@ -9801,6 +9820,7 @@ fn entries(socket: &Path, mut asked: Entries) -> io::Result<ExitCode> {
                 }
                 return Ok(ExitCode::SUCCESS);
             }
+            EntriesEnd::Left => return Ok(ExitCode::SUCCESS),
             EntriesEnd::Cut {
                 after,
                 why,
@@ -9827,7 +9847,8 @@ fn entries(socket: &Path, mut asked: Entries) -> io::Result<ExitCode> {
 
 /// Asks the node at `socket` once for the entries `asked` and
 /// prints to `out` each whole line its reader said; how the node
-/// ended its answer.
+/// ended its answer, or that `out`'s reader had gone as the node
+/// said the answer quiet ([`left`]).
 ///
 /// # Errors
 ///
@@ -9836,8 +9857,9 @@ fn entries(socket: &Path, mut asked: Entries) -> io::Result<ExitCode> {
 fn entries_answered(
     socket: &Path,
     asked: &Entries,
-    out: &mut impl Write,
+    out: &mut (impl Write + AsFd),
 ) -> io::Result<EntriesEnd> {
+    let began = std::time::Instant::now();
     let mut client = Client::connect(socket)?;
     match client.ask(&Request::Entries(asked.clone()))? {
         Ok(Response::Entering { .. }) => {}
@@ -9876,9 +9898,14 @@ fn entries_answered(
                 return Ok(EntriesEnd::Ended);
             }
             // Said to an ask that follows alone.
-            Some(Entered::Quiet) => quiet = true,
+            Some(Entered::Quiet) => {
+                if left(&*out) {
+                    return Ok(EntriesEnd::Left);
+                }
+                quiet = true;
+            }
             Some(Entered::Cut { after, why }) => {
-                let quiet = quiet && held.is_empty();
+                let quiet = quiet && held.is_empty() && began.elapsed() >= QUIET_EVERY;
                 return Ok(EntriesEnd::Cut {
                     after,
                     why,
