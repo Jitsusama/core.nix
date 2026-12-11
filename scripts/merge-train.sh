@@ -654,11 +654,15 @@ gits_words() {
 # as one under landing/ is, so where its delete fails one whose name
 # isn't plain is said as that spent train: until the change after
 # 11 December 2026's tenth it was said by name. It is said with
-# twelve letters of the commit origin listed it at, which git wrote
-# and no pusher chose: until the change after 11 December 2026's
-# eleventh nothing told which train it was.
+# twelve letters of the commit origin listed it at where each of
+# the twelve is a hex digit, read here and not left to git, which
+# takes a name where it takes an id. Its pusher chose that commit,
+# and can make one whose id begins as it likes, but of those
+# sixteen letters alone. Until the change after 11 December 2026's
+# eleventh nothing told which train it was, and until the one after
+# its thirteenth the twelve were said whatever letters they held.
 sweep() {
-  local ref sha trains name spent plain
+  local ref sha trains name spent plain hex=0123456789abcdef
   trains=$(git ls-remote origin 'refs/heads/train/*')
   while read -r sha ref; do
     [[ -n ${sha} && ${ref} == refs/heads/train/* ]] || continue
@@ -668,8 +672,11 @@ sweep() {
       spent="merge-train: couldn't delete the spent ${name}."
       plain_name "${name}"
       if ((plain == 0)); then
-        spent="merge-train: couldn't delete that spent train, which"
-        spent+=" origin listed at ${sha:0:12}."
+        spent="merge-train: couldn't delete that spent train"
+        if ((${#sha} >= 12)) && [[ ${sha:0:12} != *[!${hex}]* ]]; then
+          spent+=", which origin listed at ${sha:0:12}"
+        fi
+        spent+="."
       fi
       drop "${name}" "${sha}" "${spent}"
     fi
