@@ -305,29 +305,39 @@ impl Slice {
     /// says what came of it, or why no such ask was made at `now`: of
     /// the groups under the user's service, each above its floors, or
     /// of the jobs slice's own where there are no such groups or none
-    /// may be asked, which it adds a line to `said` for.
+    /// may be asked, which it adds a line to `said` for, or where the
+    /// floors over the groups leave nothing to ask them for, which
+    /// the ask's own line says.
     fn cache(&mut self, bytes: u64, now: Instant, said: &mut Vec<String>) -> First {
         if !self.cache_alone {
             return First::none(Some(
                 "and the kernel takes no ask for cache alone".to_owned(),
             ));
         }
+        // Why the jobs slice's own cache is asked for where groups
+        // might have been, for the ask's own line.
+        let mut leads = Vec::new();
         if let Some(mut groups) = self.groups.take() {
             let through = Through {
                 tell: &mut self.tell,
                 clock: &mut self.clock,
             };
             match groups.ask(bytes, now, through, said) {
-                Ok(each) if each.askable => {
+                Ok(each) if each.askable && !each.held => {
                     self.groups = Some(groups);
                     return First::of(each);
                 }
-                // No group may be asked: each said why once, as it
-                // was found. This ask goes on to the jobs slice's own
-                // cache, as every ask did before, and the groups are
-                // looked at again at the next.
-                Ok(_) => {
-                    groups.none(said);
+                // The floors over the groups left nothing to ask any
+                // of them for, or no group may be asked, each having
+                // said why once as it was found. This ask goes on to
+                // the jobs slice's own cache, as every ask did before,
+                // and the groups are looked at again at the next.
+                Ok(each) => {
+                    if each.held {
+                        leads = each.leads;
+                    } else {
+                        groups.none(said);
+                    }
                     self.groups = Some(groups);
                 }
                 // What can't be listed once can't be later: the
@@ -340,7 +350,9 @@ impl Slice {
                 )),
             }
         }
-        self.own(bytes, now)
+        let mut first = self.own(bytes, now);
+        leads.append(&mut first.leads);
+        First { leads, ..first }
     }
 
     /// Asks the jobs slice for as much of `bytes` as its own

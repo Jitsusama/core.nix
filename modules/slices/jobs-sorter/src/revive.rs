@@ -201,7 +201,13 @@
 //! slice's path ([`Reviver::wide`] says why). Where no group under it
 //! may be asked, or they can't be listed, the ask for cache falls
 //! back to the jobs slice's own, by its own count, as it was at
-//! first, and that is said once. Each ask's line names each group
+//! first, and that is said once. It falls back the same way, at that
+//! ask, where the user's service or a group over it holds under a
+//! mebibyte above its own floors before any group is asked: what is
+//! asked the plain way is asked inside the service too, so an ask
+//! sent whole that way would keep nothing those floors keep, and
+//! would take programs where cache might do. The ask's own line
+//! says so, and whose floors. Each ask's line names each group
 //! that gave and what was asked of it, in the order asked, and the
 //! jobs slice for the rest. Cache charged to no group under the
 //! root, 11.7 GiB of it idle on that machine at 19:13 UTC, is out of
