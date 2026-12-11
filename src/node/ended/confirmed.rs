@@ -64,7 +64,11 @@
 //! out, which that wait ends: a silence tells it. And a machine no
 //! link reaches, nor rests from, is asked nothing and its lane told
 //! at that look, so a lane on a machine out of reach waits on
-//! nothing.
+//! nothing. Not so the one left to be asked once more: with a cell
+//! yet to be told it waits for a link to its machine for as long
+//! as it is due, and so long too under a name its machine would
+//! refuse the whole ask for, since what was known of it is from
+//! before the presence.
 //!
 //! What a look can't do: a session its machine says runs is hushed
 //! for as long as this node lives, so one that dies there later
