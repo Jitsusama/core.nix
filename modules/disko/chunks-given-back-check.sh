@@ -9,7 +9,9 @@
 # but room, or it can't read the usage. With enough in no chunk it packs
 # metadata chunks holding empty more than half of what's in them and more
 # than 8 GiB, until a quarter of it, 4 GiB at least, is empty or the
-# chunks left are 70% full, ending and failing as the data steps do.
+# chunks left are 70% full, ending and failing as the data steps do;
+# what a unit may name in their place, and what a night of packing
+# says it cost, are chunks-given-back-packing-check.sh's.
 # It starts no step while someone is at the machine, asking each half
 # minute until they go or 06:00 comes; and a step under way as someone
 # comes is ended and run again once they have gone. One case runs its
@@ -474,40 +476,13 @@ expect_said "balancing data chunks up to 0% full was ended as someone came to th
   "a step ended through timeout says so"
 
 # The script ended with a step under way, as a hand at its terminal
-# ends it. Both waits ask twenty times a second, a minute at most: the
-# step's start and its noted end each come in their own time.
+# ends it.
 disk 950 0 "0 lasts"
-echo 03:00:00 >"$work/clock"
-echo 0 >"$work/shift"
-env -u JOURNAL_STREAM CHUNKS_GIVEN_BACK_STATE="$work/state" "${as_given[@]}" \
-  >"$work/out" 2>"$work/err" &
-script=$!
-tries=0
-until [ -e "$work/begun" ]; do
-  tries=$((tries + 1))
-  if [ "$tries" -gt 1200 ]; then
-    echo "a step the script was to be ended under never began"
-    exit 1
-  fi
-  "$real_sleep" 0.05
-done
-kill -TERM "$script"
-status=0
-wait "$script" || status=$?
-tries=0
-until [ -s "$work/ended" ] || [ "$tries" -gt 1200 ]; do
-  tries=$((tries + 1))
-  "$real_sleep" 0.05
-done
+give_ended
 expect_ended "0 " "a script ended with a step under way ends the step"
-expect_nothing_kept
 # It ends by the signal still, under the floor as it is here, having
 # said and kept the room it last read.
-if [ "$status" -ne 143 ]; then
-  echo "a script ended by a signal under the floor ended $status, not by the signal (143)"
-  cat "$work/err"
-  exit 1
-fi
+expect "0 " 143 "a script ended by a signal under the floor ends by the signal"
 expect_said_once "0.0 GiB was in no chunk when the night last read it, under the 10.0 GiB" \
   "a script ended by a signal under the floor says the room it last read"
 expect_kept '{"ended":864010800,"free":0,"floor":10737418240}' \
