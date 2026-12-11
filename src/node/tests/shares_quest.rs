@@ -713,3 +713,73 @@ async fn a_readme_a_seat_lays_as_a_pipe_is_read_by_nothing_and_holds_no_ask() {
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
+
+// The README's bound from its other side, and the honest record
+// with no README: one of exactly a mebibyte is read and its quest
+// shared, and one that isn't there names no quest above and refuses
+// nothing.
+#[tokio::test]
+async fn a_readme_of_exactly_the_bound_is_read_and_one_not_there_refuses_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated_alone(dir.path(), &store).await;
+    let quests = places(dir.path()).join("quests");
+
+    let full = "QEST-20261210-FULL01";
+    made_here(dir.path(), full);
+    let readme = quests.join(full).join("README.md");
+    fs::write(&readme, "x".repeat(1 << 20)).expect("a README of exactly the bound");
+    let shared = asks(&room, share_of(full)).await;
+    assert!(said_of(&shared).is_ok(), "a mebibyte is read: {shared}");
+    assert!(
+        ledger_of(dir.path(), full).exists(),
+        "and its ledger is kept"
+    );
+
+    let none = "QEST-20261210-NONE01";
+    fs::create_dir_all(quests.join(none)).expect("a record with no README");
+    let shared = asks(&room, share_of(none)).await;
+    assert!(
+        said_of(&shared).is_ok(),
+        "no README refuses nothing: {shared}"
+    );
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+// A README that is no text refuses the ask in the words every other
+// reader of a README says of one: the read's own, with no place in
+// the file named.
+#[tokio::test]
+async fn a_readme_that_is_no_text_refuses_the_ask_in_the_reads_own_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated_alone(dir.path(), &store).await;
+    let bytes = "QEST-20261210-BYTE01";
+    made_here(dir.path(), bytes);
+    let readme = places(dir.path())
+        .join("quests")
+        .join(bytes)
+        .join("README.md");
+    fs::write(&readme, [b'#', b' ', 0xff, b'\n']).expect("a README that is no text");
+    let refused = asks(&room, share_of(bytes)).await;
+    assert_eq!(
+        said_of(&refused),
+        Err(
+            "QEST-20261210-BYTE01 isn't shared, since the README of QEST-20261210-BYTE01 \
+             can't be read: stream did not contain valid UTF-8"
+        ),
+        "a README that is no text refuses the ask"
+    );
+    assert!(
+        !ledger_of(dir.path(), bytes).exists(),
+        "and no ledger is kept"
+    );
+
+    // The control: the same README as text, and the quest is shared.
+    fs::write(&readme, "# Text\n").expect("a README that is text");
+    let shared = asks(&room, share_of(bytes)).await;
+    assert!(said_of(&shared).is_ok(), "text is read: {shared}");
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+}
