@@ -986,8 +986,14 @@ mv theirs/words.away theirs/words.md
 # so whatever set the reloader is on reads it and waits: the ask can't
 # be taken before the other file is asked for, however slow the keys.
 # The file put back and the pipe let go, the set ends and the other
-# file opens.
+# file opens. Each line is counted from where the log stood: one said
+# earlier would pass for this one's, and it is said once, with none of
+# the lines for an ask a set had ended (web.rs's cases hold how those
+# open).
 left='^said: No picture asked for: another page was opened first$'
+by_a_set='^said: No picture asked for on the page left: '
+lefts=$(how_many "$left")
+sets_said=$(how_many "$by_a_set")
 mv theirs/words.md theirs/words.away
 mkfifo theirs/words.md
 exec 8<> theirs/words.md
@@ -998,12 +1004,15 @@ press -k Return
 logged "$asking" $((asks + 1))
 press ':e second.md'
 press -k Return
-logged "$left" 1
+logged "$left" $((lefts + 1))
 mv theirs/words.away theirs/words.md
 exec 8>&-
 logged '^opened: (.*/)?second.md, ' $((seconds + 1))
-said_left=$(how_many '^said: No picture asked for on the page left')
-((said_left == 0)) || fail "an ask that stood as he left was said ended by a set"
+said_left=$(how_many "$left")
+((said_left == lefts + 1)) \
+  || fail "an ask that stood as he left was said ended $((said_left - lefts)) times"
+said_by_a_set=$(how_many "$by_a_set")
+((said_by_a_set == sets_said)) || fail "an ask that stood as he left was said ended by a set"
 
 # :q closes it.
 press ':q'
