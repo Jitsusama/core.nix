@@ -815,6 +815,14 @@
       "glyph": "link"
     },
     {
+      "id": "verb:on:look:read",
+      "act": "do",
+      "in": "on",
+      "name": "Read It",
+      "verb": "read",
+      "glyph": "done"
+    },
+    {
       "id": "verb:on:look:answer",
       "command": "answer",
       "in": "on",

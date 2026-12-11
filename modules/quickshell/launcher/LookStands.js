@@ -42,7 +42,8 @@ const TOLD_MOST = 600;
 const STATES = ["waiting", "opened"];
 // What one may be about, and of those what opens here: a page or a pull request, on the
 // web, at an address naming no account ahead of its host and holding no backslash, either
-// of which reads as another host than it opens.
+// of which reads as another host than it opens; and a page of this machine's own sites
+// (LookCopies.js's sitePage).
 const KINDS = ["pr", "page", "file", "diff", "terminal"];
 const ON_THE_WEB = ["pr", "page"];
 const WEB = /^https:\/\/[^\s/@\\]+(?:\/[^\s\\]*)?$/u;
@@ -94,6 +95,13 @@ function choicesOf(given) {
             follows: one.follows }));
 }
 
+// Whether a look of `kind` at `target` is opened here by its address: a page or a pull
+// request on the web, or a page of this machine's own sites.
+function opensHere(kind, target) {
+    return (ON_THE_WEB.includes(kind) && WEB.test(target))
+        || (kind === "page" && LookCopies.sitePage(target));
+}
+
 // The look's record, as its file would hold it, that `given`, one of `session`'s
 // presence's looks, says; null where it names no plain id, no title, time, state or kind a
 // look has, nothing its kind opens, or its session goes by no address. One about anything
@@ -111,7 +119,7 @@ function record(session, given) {
         || !STATES.includes(given.state) || !KINDS.includes(given.kind)) {
         return null;
     }
-    const web = ON_THE_WEB.includes(given.kind) && WEB.test(target);
+    const web = opensHere(given.kind, target);
     const named = given.kind === "file"
         ? LookCopies.whole(given.copy, Looks.questOf(session)) : null;
     const whole = named !== null && (named.picture || WORDS.test(named.path)) ? named : null;
@@ -288,4 +296,24 @@ function seenSettles(one) {
 // one a presence says only where being seen settles it, since nothing else reaches it.
 function clears(one) {
     return !stood(one) || seenSettles(one);
+}
+
+// Whether Return on look `one` is the reading of it and opens nothing: it waits, asks
+// nothing of him, and all it would open is its session's window, where nothing says why he
+// is there. Its side said what happened and why it matters, which is all such a look
+// carries (Joel, 2026-12-11: "it just goes to the pi session, and does nothing, and never
+// goes away"). One that names a page, a pull request or a copy of a file opens that still.
+function readsWhole(one) {
+    return one?.state === "waiting" && one.asks === false && one.kind === "terminal";
+}
+
+// The looks of `listed` that are look `one`, a session's want, said by that session's
+// presence too (besideWants): read, they leave his list with it, since its session lowers
+// the want once he saw it and may say the look in its presence long after.
+function twins(one, listed) {
+    if (one?.want === undefined) {
+        return [];
+    }
+    const named = `${one.want.address}\n${told(one.title, NAME_MOST)}`;
+    return listed.filter(other => stood(other) && `${other.address}\n${other.title}` === named);
 }
