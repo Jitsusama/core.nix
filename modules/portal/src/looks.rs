@@ -24,6 +24,10 @@ use terminal_kit::layout::one_line;
 
 use crate::cells;
 
+pub mod answer;
+
+pub use answer::Answer;
+
 /// How the harness words a want that is a look, where it says no
 /// look of its own.
 const TITLED: &str = "Look: ";
@@ -90,6 +94,10 @@ pub struct Look {
     /// Whether it asks him to pick something: it offers more than
     /// having been seen, which a look that asks nothing offers alone.
     pub asks: bool,
+    /// What tells its session he saw it, where seeing it is all it
+    /// asks and the node holds its cell: none for a look only a
+    /// presence says, which no want stands behind.
+    pub answer: Option<Answer>,
     /// Since when the session has wanted it, as `cells::instant` puts
     /// it; none where the node wrote what that can't read.
     at: Option<String>,
@@ -274,6 +282,9 @@ pub fn among(
         let said = stood.find(|stood| stood.target == target);
         Some(Look {
             key: said.map_or(key, |stood| named(&stood.id, &stood.target)),
+            answer: address
+                .as_deref()
+                .and_then(|cell| answer::seen(wants, cell)),
             address,
             by,
             title,
@@ -306,6 +317,7 @@ pub fn among(
                 text: None,
                 cut: false,
                 asks: stood.asks,
+                answer: None,
                 ago: ago(&stood.at),
                 at: stood.at,
             });

@@ -56,11 +56,12 @@ use crate::journal::{self, Journal, Weight};
 use crate::keys;
 use crate::last::Last;
 use crate::line::{self, Says};
+use crate::looks::answer::{self, Pointed, Tell};
 use crate::menu;
 use crate::modes::{Does, Mode, Modes, Span, Step};
 use crate::mouse;
 use crate::node::Heard;
-use crate::opener::{self, Open, Opened};
+use crate::opener::{self, Open};
 use crate::reach::{self, Answered, Asked, Reach, Sprouting};
 use crate::seen::Seen;
 use crate::shell::{self, Back};
@@ -116,8 +117,9 @@ pub enum Told {
     Deaf,
     /// One of the portal's own threads broke.
     Broke,
-    /// How opening a page a look points at went.
-    Opened(Opened),
+    /// How opening a page a look points at went, or how telling
+    /// its session he saw it did.
+    Opened(Pointed),
 }
 
 /// What a window opens on.
@@ -361,6 +363,13 @@ pub struct Window<Out: Write> {
     /// Where a page to open is sent, on a thread that waits on the
     /// opener in the window's place.
     browses: Sender<Open>,
+    /// Where what tells a session he saw its look is sent, on a
+    /// thread that waits on the node in the window's place.
+    lowers: Sender<Tell>,
+    /// Each page handed to the opener that hasn't ended, by its
+    /// address and in the order handed, with what waits on its
+    /// ending well to be sent there (`opened`).
+    lowering: Vec<(String, Option<Tell>)>,
 }
 
 /// What asked for a cell to be opened.
@@ -397,6 +406,18 @@ fn answers(tell: &Sender<Told>) -> impl Fn(Answered) + Send + Sync + 'static {
     let tell = tell.clone();
     move |answered| {
         let _ = tell.send(Told::Reach(answered));
+    }
+}
+
+/// Has the window told what came back of a look he opened, as `of`
+/// names it. A window that has closed hears nothing more.
+fn pointed<Went: 'static>(
+    tell: &Sender<Told>,
+    of: fn(Went) -> Pointed,
+) -> impl Fn(Went) + Send + 'static {
+    let tell = tell.clone();
+    move |went| {
+        let _ = tell.send(Told::Opened(of(went)));
     }
 }
 
@@ -444,12 +465,9 @@ impl<Out: Write> Window<Out> {
         let afar = reach::recalling_afar(opens.reach.clone(), answers(&tell));
         let closing = reach::closing(opens.reach.clone(), answers(&tell));
         let reopening = reach::reopening(answers(&tell));
+        let browses = opener::opening(pointed(&tell, Pointed::Page));
+        let lowers = answer::telling(opens.reach.node.clone(), pointed(&tell, Pointed::Seen));
         let sprouting = reach::sprouting(opens.reach, answers(&tell));
-        let opened = tell.clone();
-        let browses = opener::opening(move |went| {
-            // A window that has closed hears nothing more.
-            let _ = opened.send(Told::Opened(went));
-        });
         let order = Order::of(&opens.held, opens.waits.clone());
         let waiting = Waiting::opened(opens.waits.map(|_| cells::wants(&opens.held)));
         let mut window = Self {
@@ -507,6 +525,8 @@ impl<Out: Write> Window<Out> {
             recorded,
             opener: opener::here(|name| std::env::var(name).ok()),
             browses,
+            lowers,
+            lowering: Vec::new(),
         };
         if opens.came == Came::Named {
             window.shows.begun_on(&window.cell.address);
@@ -1558,6 +1578,8 @@ mod tests {
         sprouted: Receiver<Sprouting>,
         /// Each page it has had opened, which a test opens none of.
         browsed: Receiver<Open>,
+        /// Each session it has had told he saw its look, likewise.
+        lowered: Receiver<Tell>,
     }
 
     fn held(standing: &str) -> Held {
@@ -1647,6 +1669,8 @@ mod tests {
         let (hands, browsed) = mpsc::channel();
         window.browses = hands;
         window.opener = None;
+        let (lowers, lowered) = mpsc::channel();
+        window.lowers = lowers;
         window.clock = || NOW;
         Opened {
             window,
@@ -1662,6 +1686,7 @@ mod tests {
             reopened,
             sprouted,
             browsed,
+            lowered,
         }
     }
 
@@ -2703,7 +2728,7 @@ mod tests {
         // and one that went well leaves the line as it was.
         let ended = |went| {
             let target = pull.to_owned();
-            Told::Opened(opener::Opened { target, went })
+            Told::Opened(Pointed::Page(opener::Opened { target, went }))
         };
         opened.window.hear(ended(Ok(()))).expect("it hears");
         assert_eq!(under(&opened).trim(), format!("opening {pull}"));
@@ -2734,6 +2759,106 @@ mod tests {
         opened.type_in("-");
         let counted = opened.starting("Looks  ");
         assert!(counted.ends_with("  2"), "two looks: {counted}");
+    }
+
+    #[test]
+    fn a_look_that_asks_only_to_be_seen_is_answered_once_its_page_has_opened() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "Looks");
+        // The mirror's look asks only to be seen, and is the newer;
+        // the gate's offers him a choice.
+        let (page, pull) = (
+            "https://tern.example/plan",
+            "https://git.example/t/n/pull/12",
+        );
+        let wanting = |id: &str, hour: u8, target: &str, choices: Value| {
+            let look = json!({"title": "A look", "target": target});
+            json!({"key": format!("session:{id}"), "wants": {"kind": "look",
+                "since": format!("2026-12-08T{hour:02}:00:00Z"),
+                "ask": {"look": look, "choices": choices, "raised": 2}}})
+        };
+        let sessions = vec![
+            wanting("s2", 11, page, json!([{"value": "seen"}])),
+            wanting("s1", 9, pull, json!([{"value": "keep"}, {"value": "drop"}])),
+        ];
+        let heard = Told::Reach(Answered::Lines(Some(sessions)));
+        opened.window.hear(heard).expect("it hears");
+        opened.window.opener = Some("opens-it");
+        let ended = |target: &str, went| {
+            let target = target.to_owned();
+            Told::Opened(Pointed::Page(opener::Opened { target, went }))
+        };
+        let told = |opened: &Opened| opened.lowered.try_iter().collect::<Vec<Tell>>();
+        // Nothing is told while the opener runs, nor where it fails:
+        // he saw nothing, and the look stays his. Each Return is a
+        // press of its own, well after the one that ran the command.
+        let went = Instant::now() + Duration::from_secs(2);
+        opened.returns(went);
+        assert_eq!(
+            opened.browsed.try_iter().count(),
+            1,
+            "the page wasn't opened"
+        );
+        let failed = Err("opens-it ended with 3".to_owned());
+        opened.window.hear(ended(page, failed)).expect("it hears");
+        assert_eq!(told(&opened), [], "told of a page that didn't open");
+        // Once its page has opened its session is told he saw it,
+        // once, as the want the session named and by its cell.
+        opened.returns(went + Duration::from_secs(2));
+        assert_eq!(told(&opened), [], "told before the page opened");
+        opened.window.hear(ended(page, Ok(()))).expect("it hears");
+        let answer = answer::Answer {
+            address: "MIRROR".to_owned(),
+            want: "look@2026-12-08T11:00:00.000Z".to_owned(),
+            raised: Some(2),
+        };
+        let by = "The Mirror Builds".to_owned();
+        assert_eq!(told(&opened), [Tell { answer, by }]);
+        opened.window.hear(ended(page, Ok(()))).expect("it hears");
+        assert_eq!(told(&opened), [], "told twice of one opening");
+        // How telling it went is said by the cell's name.
+        let lowered = |went| {
+            let by = "The Mirror Builds".to_owned();
+            Told::Opened(Pointed::Seen(answer::Lowered { by, went }))
+        };
+        opened.window.hear(lowered(Ok(()))).expect("it hears");
+        notes(&opened, &["The Mirror Builds is told you saw it"]);
+        let refused = Err("MIRROR asks something else now".to_owned());
+        opened.window.hear(lowered(refused)).expect("it hears");
+        let unsaid = "couldn't tell The Mirror Builds you saw it: MIRROR asks something else now";
+        notes(&opened, &[unsaid]);
+        // A look that offers him a choice waits for it, opened or not.
+        opened.type_in("j");
+        opened.returns(went + Duration::from_secs(4));
+        opened.window.hear(ended(pull, Ok(()))).expect("it hears");
+        assert_eq!(
+            opened.browsed.try_iter().count(),
+            2,
+            "its page wasn't opened"
+        );
+        assert_eq!(told(&opened), [], "a look with choices was answered");
+        // Two presses of one row are two openings, each answered by
+        // its own end: the first's failing tells nothing, though the
+        // second's page has yet to open, and the second's is told.
+        opened.type_in("k");
+        opened.returns(went + Duration::from_secs(6));
+        opened.returns(went + Duration::from_secs(8));
+        let failed = Err("opens-it ended with 3".to_owned());
+        opened.window.hear(ended(page, failed)).expect("it hears");
+        assert_eq!(told(&opened), [], "one opening's end told of another's");
+        opened.window.hear(ended(page, Ok(()))).expect("it hears");
+        assert_eq!(
+            told(&opened).len(),
+            1,
+            "the page that opened wasn't told of"
+        );
+        // And where nothing here opens a page, nothing is told.
+        opened.window.opener = None;
+        opened.returns(went + Duration::from_secs(10));
+        opened.window.hear(ended(page, Ok(()))).expect("it hears");
+        assert_eq!(told(&opened), [], "told of a page only said");
     }
 
     /// Hears the node list its two cells' sessions with the lines
