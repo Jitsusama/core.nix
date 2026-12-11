@@ -3,7 +3,10 @@
 //! node has this machine's reader say, a piece at a time.
 //!
 //! Each asker here speaks the node's socket in JSON as written, so
-//! what a case holds is what a program of another kind would read.
+//! what a case holds is what a program of another kind would read;
+//! but one whose connection holds no more as it asks, which no
+//! socket served here can be left as: it hands the node's own
+//! answering a connection of its making.
 
 use super::recalled::{Node, began, socket_in};
 use super::*;
@@ -435,6 +438,26 @@ fn skiff_unserved(dir: &Path) -> Shared<Memory> {
     shared
 }
 
+/// A connection's two ends, the node's own holding no more: what
+/// its asker was answered before and left unread fills it to the
+/// last byte, so not even a short line is written to it.
+fn held_full() -> (UnixStream, std::os::unix::net::UnixStream) {
+    use std::io::Write;
+    let (mut answering, asking) =
+        std::os::unix::net::UnixStream::pair().expect("a connection's two ends");
+    (answering.set_nonblocking(true)).expect("it is written to without waiting");
+    let unread = vec![b' '; PIECE_MOST];
+    let mut filled = 0;
+    for piece in [&unread[..], &unread[..1]] {
+        while let Ok(wrote) = answering.write(piece) {
+            filled += wrote;
+        }
+    }
+    assert!(filled > 0, "the connection took what its asker left unread");
+    let answering = UnixStream::from_std(answering).expect("the node's end of it");
+    (answering, asking)
+}
+
 // A node answers every ask a connection makes, so an asker that
 // left what it was answered before unread, until its connection
 // held no more, and then asks for entries is written not even the
@@ -446,11 +469,7 @@ async fn an_asker_that_never_takes_its_first_line_is_hung_up_on_and_its_turn_is_
     let dir = tempfile::tempdir().expect("a temporary folder");
     reader_saying(dir.path(), &entry("e1", 4 * 1024 * 1024), "sleep 30");
     let shared = skiff_unserved(dir.path());
-    let (answering, asking) = UnixStream::pair().expect("a connection's two ends");
-    // What the asker was answered before and left unread, as much
-    // as the connection holds.
-    let unread = vec![b' '; PIECE_MOST];
-    while answering.try_write(&unread).is_ok() {}
+    let (answering, asking) = held_full();
     let (reading, writing) = answering.into_split();
     let lines = BufReader::new(reading).lines();
     let asked = crate::wire::Entries {
