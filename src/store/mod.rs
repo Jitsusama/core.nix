@@ -1404,6 +1404,15 @@ fn put_leaving(store: &impl Store, machine: &str, at: jiff::Timestamp) {
 /// the drop before it, so a burst of drops stamps ahead of the clock
 /// by its count, far under a minute; and a minute gains a mark laid
 /// by hand nothing against the day one is kept ([`UNRECORDED_KEPT`]).
+///
+/// A clock set back by more than that between a true mark and the
+/// next marking makes the mark read as ahead, and it is made anew
+/// from the since handed. Where that since is the clock itself, the
+/// mark counts from then: longer than its true day while the clock
+/// stays back, and once the clock is put right, shorter by as far as
+/// it was back, less the time since. Where it is a link's last word
+/// from before the step, it is as far ahead as the mark it replaces,
+/// and is laid again at each marking until the clock reaches it.
 pub const MARK_AHEAD: i64 = 60 * 1000;
 
 /// Marks `fields`, what a carried presence says, out of reach since
@@ -1416,13 +1425,16 @@ pub const MARK_AHEAD: i64 = 60 * 1000;
 /// counts as seen. A since that stands with no seen gains `seen`
 /// where one is given, and is left as it is where none is.
 ///
-/// What no store writes is no mark, and is made anew from `since`
-/// and `seen` as given, with no seen where none is given: a seen
-/// with no since, since the two are written together; and a since
-/// further ahead than that, which would never come to be a day old.
-/// A seen that far ahead beside a since that stands would never
-/// count, so it gives way to `seen` where one is given, and is left
-/// where none is.
+/// Two things are no mark, and are made anew from `since` and
+/// `seen` as given, with no seen where none is given: a seen with
+/// no since, which no store writes, since the two are written
+/// together; and a since further ahead than that, which a store
+/// writes only where it is handed one or its clock has since been
+/// set back, and which comes to be a day old only that much later.
+/// What is handed is written as given, read against no clock. A
+/// seen that far ahead beside a since that stands counts for
+/// nothing until the clock reaches it, so it gives way to `seen`
+/// where one is given, and is left where none is.
 pub(crate) fn marks_out_of_reach(
     fields: &mut serde_json::Map<String, Value>,
     since: i64,
