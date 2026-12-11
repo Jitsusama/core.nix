@@ -130,6 +130,16 @@ onLinux {
         FACE = "${pkgs.fraunces}/share/fonts/truetype/Fraunces[SOFT,WONK,opsz,wght].ttf";
         FONTCONFIG_FILE = noFonts;
       };
+  # The at-rest probe (rest-test.py), at a desk's window and a phone's: an
+  # interface, before anything is pressed, stands no legend on its working
+  # surface, says nothing twice within a window, shows its first row whole
+  # in the first window and draws no word over another, with what five of
+  # the eight live pages showed on 11 December 2026 as its cases.
+  rest-probe-holds-an-interface-at-rest =
+    probed "rest-probe-holds-an-interface-at-rest" ./rest-test.py
+      {
+        FONTCONFIG_FILE = noFonts;
+      };
   # The layout probe's squeeze (layout-test.py): cells side by side under
   # 256 px are named only when what they show takes more than one line or
   # is cut or spills from its box, with a guide's wrapping row of one-line

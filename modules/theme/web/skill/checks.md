@@ -65,7 +65,21 @@ through axe-core and its own console.
    row spans half the window or more, measured as drawn: a drawing or a
    table by its own box, the page's words by the lines they set, things
    side by side together, and a head's lines not at all. An interface's
-   runs aren't counted and its rows keep their measure. Run `floor.js`
+   runs aren't counted and its rows keep their measure. Run `rest.js`
+   on an interface, at the same two windows, the page at its top and
+   nothing pressed, hovered or opened yet (`interface.md`, What Every
+   Interface Holds): no paragraph or caption of eight words or more
+   stands free on the working surface with no figure, time or link in
+   it, since that is a legend or help, outside a row, a drawer, the
+   head, the close and an empty place's own line; no three words or more
+   are drawn twice within one window's height, but in two of a kind, as
+   two rows of a list; the first row to act on, one that is or holds
+   something to press or that its list's keys reach, ends inside the
+   first window, and a walked map or a row taller than half a window
+   starts above its middle; and no two words of a drawing overlap by
+   more than 2 px each way. Each of its lines opens with its rule's
+   words, `explains at rest`, `said twice`, `first thing cut` or `words
+   over words`. It answers nothing for a page to read. Run `floor.js`
    beside it: no text under 12 px on screen, a drawing's label under 12 px
    only where it's marked `data-enlarges` and a zoom, hover or focus shows
    it at 12 px or more, nothing under 9 px. Run `orphans.js` beside it, at
@@ -99,6 +113,11 @@ through axe-core and its own console.
    `words.js` and `names.js` through `holds_every_pixel`, once the page
    keeps to them and its first reading is drawn, and `help.js` and
    `first.js` beside the first probe; it doesn't run `orphans.js` yet.
+   It runs `rest.js` before any of them, and a page that still shows at
+   rest what the probe names is listed with the rules it breaks until
+   it's moved, so a new fault fails and a mended one comes off the list;
+   a fault that comes and goes with the length of its data is listed
+   apart, allowed and not owed, so no test is red by the clock.
    A page with a walked map or graph runs `map.js` too, the same way, once the map marks itself as
    the file's opening comment says: each arrow lands on the nearest mark
    of its level within 45 degrees of it, or stays and says so, and the
@@ -225,7 +244,9 @@ does.
 - **Nothing overlaps.** For every text node, take its line boxes with a
   `Range` and check none crosses another's or leaves its container; every
   `scrollWidth` is at most its `clientWidth` where it doesn't scroll on
-  purpose. "text overflowing into other text" (2026-11-07).
+  purpose. "text overflowing into other text" (2026-11-07). `rest.js`
+  measures an interface's drawn words against each other, the ones no
+  box holds apart.
 - **One set of edges.** The left and right edges of prose, figures, code and
   tables each sit on a named line: list the distinct edges per width and
   expect the few the grid declares. "why is the table so much wider than the
