@@ -5006,11 +5006,20 @@ Singleton {
     // `running` and `stopped` again under the pass. A window opened as a
     // portal's while the file still says none is said unread.
     readonly property string portalProgram: "portal"
+    // What the last ask read, for the line a bell that rings says under
+    // its own (SessionWindows' keysSaid): on 2026-12-11 a room's want rang
+    // with his portal on its cell, every part of this road reading right
+    // after, and nothing kept said which window had the keys or what its
+    // file read then. Its fields are written over, never the object, so
+    // an ask inside a pass makes nothing again.
+    readonly property var focusSaw: ({ window: null, name: "", said: false, cell: "" })
     function focusCell() {
         const window = focusedWindow();
         const kitty = sessionsKittyPid !== "" || window === undefined
             ? sessionsKittyPid : kittyPidNow();
         const name = portalFile(window, kitty);
+        Object.assign(focusSaw, { window: window === undefined ? null : Number(window.id),
+            name, said: false, cell: "" });
         if (name === "") {
             if (kitty === "" && aPortalsName(String(window?.opened ?? "")))
                 portalUnread(window);
@@ -5025,6 +5034,7 @@ Singleton {
             portalTold(name, SessionWindows.disbelieved(said, comm, portals));
         else if (portalToldFor[name] !== undefined)
             portalToldFor[name] = SessionWindows.believed(portalToldFor[name]);
+        Object.assign(focusSaw, { said: text !== "", cell });
         return cell;
     }
     // Says that a portal's file wasn't believed, and why: he hears only
@@ -6320,6 +6330,10 @@ Singleton {
                 Niri.spawn([Options.sounds.player, "--volume=0.5", sound]);
             if (bell !== "")
                 console.info(SessionLines.wantSounded(bell, session.address, wants, wordsShown));
+            // What had the keys as it sounded, so a ring for a cell on his
+            // screen can be told from one for a cell that wasn't.
+            if (bell === "rung")
+                console.info(SessionWindows.keysSaid(focusSaw));
         }
     }
     // Whether his desktop marks him away from it, as the node says of this machine's own

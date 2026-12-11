@@ -39,7 +39,9 @@
   want first heard while he looks at its session, in its own window or
   in a portal showing its cell, rings nothing, and rings where that portal shows another
   cell, where the line naming its cell is no running portal's, in a terminal that holds no
-  portal and with no window holding the keys; and an answer he didn't wait for, a want its
+  portal and with no window holding the keys, each sound that sounds saying under its own
+  line which window had the keys and what its portal's file gave, and none that is held;
+  and an answer he didn't wait for, a want its
   harness marks so, makes its own softer sound in the bell's place, held as the bell is while
   he's marked away or the shell says him away, silent while notices are held and said apart in the journal, a want
   marked anything else, an ask for his yes marked so, or a mark its presence says of another

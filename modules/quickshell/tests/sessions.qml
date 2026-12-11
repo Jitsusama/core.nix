@@ -975,6 +975,16 @@ ShellRoot {
             JSON.stringify(many.says) === JSON.stringify(["", "", "", "", "", "", "",
                 "; no more is said of this file until the shell starts again", null, null]),
             JSON.stringify(many.says));
+        // What a bell that rang says of the keys (keysSaid), for the one
+        // shape no bell above rang under: a window no file is read for.
+        const keys = [{ window: 91, name: "", said: false, cell: "" },
+            { window: 90, name: "kitty-900", said: true, cell: "OUTRCH" }]
+            .map(SessionWindows.keysSaid);
+        expect("a bell that rang says which window had the keys and what its file gave",
+            JSON.stringify(keys) === JSON.stringify([
+                "sessions: as it rang window 91 had the keys, one no portal's file is read for",
+                "sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
+                    + "showing OUTRCH"]), JSON.stringify(keys));
     }
 
     // A node out of reach refuses a wake at once, inside wake(), so that

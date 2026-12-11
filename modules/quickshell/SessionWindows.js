@@ -121,6 +121,26 @@ function believed(kept) {
     return { kinds: [], lines: kept.lines };
 }
 
+// What the journal says under a bell that rang, of the window that had
+// the keys as the shell asked (`saw`, Sessions.qml's focusSaw): niri's
+// number for it, the portal's file read for it by name, and what that
+// file gave, a cell said only where its line was believed. A window's
+// own name is its program's to choose, so none is said.
+function keysSaid(saw) {
+    if (saw.window === null) {
+        return "sessions: as it rang no window had the keys";
+    }
+    const held = `sessions: as it rang window ${saw.window} had the keys`;
+    if (saw.name === "") {
+        return `${held}, one no portal's file is read for`;
+    }
+    const file = `${held}, its portal's file ${saw.name}`;
+    if (!saw.said) {
+        return `${file} saying nothing`;
+    }
+    return saw.cell === "" ? `${file} not believed` : `${file} showing ${saw.cell}`;
+}
+
 // Whether `word` is a pid as niri and the kernel write one: digits alone,
 // so a file or a line of /proc named by it is the one meant.
 const PID = /^[1-9]\d*$/u;
