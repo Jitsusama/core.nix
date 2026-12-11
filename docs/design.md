@@ -1555,7 +1555,8 @@ works the same way everywhere.
   now, else its step alone ("edit Drawer.qml"), since how it stands is
   its row's, and none where it says neither; Waiting On, what it says
   it waits on; its Last Landing with when, in its own words where it
-  has said them no earlier than the change landed, else the change, and
+  has said them no earlier than the change landed, or where that change
+  was recorded with no words, else the change, and
   where it has landed nothing its Last Turn; Spent Today, its councils
   and fleets on that line; Context; then Its Sessions for an
   orchestration, or its Machine where it isn't on this one, never Host,
@@ -1573,6 +1574,10 @@ works the same way everywhere.
   it wrapped past the first screen (VKCF3Z, a2101591, e3bb38e5); what
   runs past the card is its more line's. The rest is folded
   under z a, in order: its Last Turn where its landing took its place,
+  its step where what it says it does or what it needs him for took
+  Doing's place, since the step is measured and its words may be hours
+  old, the change it landed, with when, where its own words took Last
+  Landing's place, so its ref is never lost,
   Model, Turns Today, Tokens, Cache, its Session, Context Rebuilt, what
   it Hears, its Budget, its Quest, how that stands said only where it
   isn't active,
@@ -2218,7 +2223,7 @@ works the same way everywhere.
   above the card's foot, which stays and, while the drawer has the keys,
   reads "Space ? keys · Ctrl+W ← back", the way out at the right end as
   Return is on the card, named by its arrow, since every layout reaches
-  that and his has h, j, k and l on no row (Joel, 2026-12-10: "hjkl
+  that and his has h, j, k and l on no one row (Joel, 2026-12-10: "hjkl
   really don't work for me"). Ctrl+W h, the left arrow or w, Space and
   the left arrow, :q, ZZ or Space w bring them back, and Escape and q do
   nothing there. Inside,
@@ -2380,11 +2385,12 @@ works the same way everywhere.
   sound from his word that he's leaving until his word that he's back,
   as the machine's node says its mark; what gathered is listed in For
   You, and none of it rings as he sits down. Those two silences are all
-  (his words, 2026-12-10: "otherwise, let the bell ring"). One he's
-  looking at as it stops has nothing to ring for, in its session's own
-  window or in a portal showing its cell, a room's session as one of
-  this machine's. Its notice
-  says that session and what it asks, its first act going to its window,
+  (his words, 2026-12-10: "otherwise, let the bell ring"). A session
+  he's looking at as it stops has nothing to ring for and raises no
+  notice: the window with the keys is its own, or a portal showing its
+  cell, a session on another machine as one of this machine's. A want's
+  notice
+  says its session and what it asks, its first act going to its window,
   so Super+N and Return take him there, and goes once he's there or the
   ask ends.
 - **Connecting waits to say how it went.** Return on a Wi-Fi network
@@ -2857,12 +2863,16 @@ and Up are j and k and Left and Right are h and l, counts and all, so on
 a list Left and Right move nothing, as h and l move nothing there.
 On a line or in a prompt Left and Right move the caret and Down and Up
 choose. An arrow is its letter after a key that begins a sequence too,
-as Vim's own Ctrl+W and an arrow go between windows, and after the
-leader, Space and an arrow into the drawer and back. No arrow does
-anything its letter doesn't. His keyboard has h, j, k and l on no row
+as Vim's own Ctrl+W and an arrow go between windows. After the leader
+alone an arrow is a key of its own: Space and an arrow goes to the
+window that way, into the drawer and back, where Space and its letter
+is no key (Joel, 2026-11-05: "leader stuff can overlay default
+stuff"). Anywhere else no arrow does anything its letter doesn't. His
+keyboard has h, j, k and l on no one row
 (Joel, 2026-12-10: "hjkl really don't work for me", on Colemak Mod-DH),
-so a key list names each arrow after its letter, j and k and then ↓
-and ↑, and a line with room for one way names the arrow's, "Ctrl+W →".
+so the launcher's key list names each arrow after its letter, j and k
+and then ↓ and ↑, and a line with room for one way names the arrow's,
+"Ctrl+W →".
 
 **The leader** is Space, in normal and visual, as his Neovim's
 (`keys.nix`, "What every layer shares"):
@@ -3049,8 +3059,9 @@ fits whole on the laptop's plate.
   its line alone or a search's match, so / and then yip copies the
   paragraph found. Escape at rest puts a character back to the line,
   and otherwise does nothing; q does nothing.
-- **The drawer** is the preview window: Ctrl+W l or → goes in and the
-  reader's keys work there, and Ctrl+W h, ← or :q comes back, Ctrl+W w
+- **The drawer** is the preview window: Ctrl+W l or Ctrl+W → goes in
+  and the reader's keys work there, and Ctrl+W h, Ctrl+W ← or :q comes
+  back, Ctrl+W w
   either way, as
   Vim goes between windows, with his Neovim's Space and an arrow over
   them (Joel, 2026-11-05: "leader stuff can overlay default stuff");
