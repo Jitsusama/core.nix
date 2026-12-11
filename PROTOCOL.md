@@ -2399,11 +2399,13 @@ The lines are:
    writes them into the presence as `heldBeforeAs` and `returningAs`,
    in place of anything the presence says under those names, which
    it drops first as it drops a `heldAs`. The holds are kept only
-   where the frame names a `held` id: each an id a hold could have,
-   never the `held` one, none twice and eight at most. The return is
-   kept only where its `was` is such an id, without a `hold` that is
-   none and without a `why` that is no one line of 240 bytes at
-   most. Either word in a shape the end can't read is read as none
+   where the frame's `held` is an id a hold could have: each such an
+   id, never the `held` one, none twice and eight at most. The return
+   is kept only where its `was` is such an id, without a `hold` that
+   is none, its `why` as one line: without its control and format
+   characters, and cut where a character ends to 160 bytes at most,
+   which is the most its node says and the most a row reads. Either
+   word in a shape the end can't read is read as none
    said: it costs neither the presence nor the word beside it. A
    return so kept is drawn and never weighed: no judge, look or
    placement at the end that hears it reads it. KNOWN WRONG: a join
@@ -2593,9 +2595,11 @@ The lines are:
    field at the top of its body that
    is new or changed since the body last sent, as it now reads, and
    `unset` names each field gone. `leases`, `held`, `started_by`,
-   `held_before` and `returning` go as in a `Presence`, whole each
-   time, so a patch that says none of one leaves none kept. A field
-   that moved goes whole, so a tick goes as
+   `held_before` and `returning` go as in a `Presence`. The last four
+   go whole each time, so a patch that says none of one leaves none
+   kept; one that names no `leases` leaves the holding kept standing,
+   as a `Presence` that names none does. A field that moved goes
+   whole, so a tick goes as
    its `at` alone. The end keeps, of each session, the body last heard
    over the link, until it ends, and makes each patch whole against it
    before weighing it as the presence it stands for. A patch of a
@@ -6421,7 +6425,8 @@ Three seams shape a link:
   addresses it goes by, eight at most, no groups, `relayedFrom`, a
   state and a title, an id or an address 128 bytes at most, and
   nothing beside. One that says a fence, a lease, a holder, a
-  starter or any field else is dropped whole, a list of no leases
+  starter, a hold stood in before, a return or any field else is
+  dropped whole, a list of no leases
   being none, and so is one of a session the node holds a presence
   of, or holds as gone. A session held is weighed by every name it
   goes by, its id and each address, in either case, against the
