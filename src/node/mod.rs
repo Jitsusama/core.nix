@@ -6296,10 +6296,11 @@ impl Default for StartsCame {
 }
 
 impl StartsCame {
-    /// What the starts that began nowhere say where no machine
-    /// refused any: unplaced where placement here answered nowhere
-    /// for each of them, and else arisen here.
-    fn arose_here(&self) -> crate::carry::Arose {
+    /// What the starts that began nowhere say short of a machine's
+    /// own word, which [`CarryStarts::arose`] reads before this and
+    /// takes over either answer: unplaced where placement here
+    /// answered nowhere for each of them, and else arisen here.
+    fn arose_short_of_there(&self) -> crate::carry::Arose {
         if self.unplaced > 0 && self.unplaced == self.nowhere {
             crate::carry::Arose::Unplaced
         } else {
@@ -6388,10 +6389,14 @@ impl CarryStarts {
     /// no machine because no start the carry asked before it began
     /// anywhere ([`TREES_ALONE`]): it began nowhere for what
     /// refused those and says nothing of its own, so it is counted
-    /// as they were ([`StartsCame::arose_here`]).
+    /// as placed nowhere where each of them was, and else as
+    /// arisen here ([`StartsCame::arose_short_of_there`]). After
+    /// a start a machine refused that is here, which adds to
+    /// neither count [`Self::arose`] reads, so the carry still
+    /// says there.
     fn left_alone(&self) {
         let mut came = self.came();
-        let as_before = came.arose_here();
+        let as_before = came.arose_short_of_there();
         came.nowhere_yet.get_or_insert(as_before);
     }
 
@@ -6428,7 +6433,7 @@ impl CarryStarts {
         Some(if came.there > 0 {
             crate::carry::Arose::There
         } else {
-            came.arose_here()
+            came.arose_short_of_there()
         })
     }
 
