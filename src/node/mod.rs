@@ -77566,9 +77566,9 @@ esac
         );
     }
 
-    // One whose time ran out while its node was down is let go as the
-    // node starts, by neither of the ways above, and nothing came back
-    // to it after (000079 F1, F13 and F16).
+    // One whose time is up as its node starts is let go by that start,
+    // by neither of the ways above, and nothing came back to it after
+    // (000079 F1, F13 and F16).
     #[test]
     fn a_made_machine_let_go_as_the_node_starts_is_no_name_its_way_keeps() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -77648,8 +77648,8 @@ esac
         before
             .keep_named_over(way, "tern")
             .expect("its way kept it");
-        // Its time ran out while the node was down, so it is let go
-        // as the node starts, and the node is then started once more.
+        // Its time is up as the node starts, so it is let go by that
+        // start, and the node is then started once more.
         let (to_dial, _dialled) = mpsc::unbounded_channel();
         redial_standing(&book, &["/usr/bin/lend".to_owned()], &before, &to_dial);
         drop(before);

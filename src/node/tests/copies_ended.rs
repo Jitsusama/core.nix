@@ -151,3 +151,23 @@ fn a_make_under_that_name_that_was_a_room_and_past_its_time_is_neither_as_the_no
         "and that the make was let go in the book: {said:?}"
     );
 }
+
+// Every release the book holds of such a make, which the cases
+// above read only by what stands in the book after.
+#[test]
+fn the_book_keeps_one_release_of_such_a_make_whose_why_is_what_the_start_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_of_wren_past_its_time(dir.path());
+
+    started_over(&book);
+
+    assert_eq!(
+        past_time::released_in(dir.path()),
+        [json!({
+            "machine": "wren",
+            "place": "wren-place",
+            "why": "its time was up as this node found it in its book",
+        })],
+        "every release the book holds, whole"
+    );
+}
