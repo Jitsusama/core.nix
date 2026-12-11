@@ -1679,11 +1679,12 @@ mod tests {
         line == "NOR" || line.starts_with("NOR ")
     }
 
-    /// What a line says at its right, after the squares that part its
-    /// two sides, or all it says where it has one side.
+    /// What a line says at its right, after the first squares of
+    /// nothing, which part its two sides: its right parts what it says
+    /// by two more. All it says where it has one side.
     fn at_right(line: &str) -> &str {
-        line.rsplit_once("  ")
-            .map_or(line.trim(), |(_, right)| right)
+        line.split_once("  ")
+            .map_or(line.trim(), |(_, right)| right.trim())
     }
 
     /// What the row under the line says, the window's last: a note
@@ -9317,9 +9318,7 @@ mod tests {
     /// where his editor's line says them.
     fn sides(line: &str) -> (&str, &str) {
         let right = at_right(line);
-        let first = right
-            .split_once(" \u{b7} ")
-            .map_or(right, |(first, _)| first);
+        let first = right.split_once("  ").map_or(right, |(first, _)| first);
         (at_left(line), first)
     }
 
