@@ -141,7 +141,13 @@ impl<S: Store> Shared<S> {
         let Some(again) = begun else {
             return;
         };
-        let own = |one: &&Session| one.machine == self.machine && easing::id(one) == line.session;
+        // A row the node made of the line itself is no presence's
+        // word of when its session was last here.
+        let own = |one: &&Session| {
+            one.machine == self.machine
+                && easing::id(one) == line.session
+                && crate::carry::session_id(one).is_some()
+        };
         let lives = |one: &Session| matches!(one.state, State::Busy | State::Idle);
         let paced = self.begun_again.unkept.lock();
         let paced = (paced.unwrap_or_else(PoisonError::into_inner)).contains_key(&line.id);

@@ -909,7 +909,8 @@ areas sharing one would hide one from a reader:
   waiting at the next look, with the hold, the program it was begun
   as and how it ended, and is asked again once its wait is over; one
   with no tree whose hold kept no end is marked ten minutes on and
-  left as begun at nine; one whose hold was ended as asked, or that
+  left as begun at nine, and at eleven where no presence of it is
+  here at all; one whose hold was ended as asked, or that
   ran since, is left as begun; and one marked is said once whatever
   looks follow, its hold's last line once and cut at its bound, its
   row saying it waits and why. The judgement's own parts are held
@@ -945,6 +946,12 @@ areas sharing one would hide one from a reader:
   at its first look; and a session says eight at most, the ninth, a
   stranger's and one that doesn't read going once ten minutes old,
   and all of them once the session has no hold and no line here.
+- `unseated.rs`: the row of a session a boot ended where no presence
+  of it is here. The node's first judgement makes it of the kept
+  line, ended and held by nothing, saying it waits, and a judgement
+  that finds it as it was tells nothing; it says it was asked while
+  still made of the line and gives way to the presence's row once
+  the session stands in its new hold; and it goes with its line.
 - `made_again.rs`: a folder a boot took, made again for the session
   that ran in it. Where its line says the folder it lay in is the
   place it was, on the same device and this node's own account's,

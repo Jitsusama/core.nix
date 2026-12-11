@@ -22,17 +22,27 @@
 //! boot has forgotten it, and the row then says nothing of a
 //! return.
 //!
+//! A row is made of a presence, and a session the boot ended may
+//! have left none: where the node keeps the presences itself, as
+//! on a room, it takes each away as its session's connection
+//! closes. On 11 December 2026 such a session had its line kept
+//! and no row to say its return on. So the book keeps beside each
+//! word the row its line makes ([`row_of`]), and the judgement
+//! sets that row where no presence makes one
+//! ([`Book::unseated`]): it gives way to the presence's row once
+//! the session is back, and goes with its line.
+//!
 //! It is the session's own machine's word alone: a link carries no
 //! word of it, so a row of another machine's session says none.
 
 use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use super::comes_back::{Again, Line};
 use super::{Shared, kept_told};
 use crate::carry::easing;
 use crate::hold;
-use crate::record::{Returning, Returns, Session};
+use crate::record::{Returning, Returns, Session, State};
 use crate::store::Store;
 
 /// The most bytes of the why a row says of a return: a sentence a
@@ -83,6 +93,9 @@ pub(super) fn one_line(text: &str, most: usize) -> String {
 pub(super) struct Book {
     /// What each session's row says.
     says: Mutex<HashMap<String, Returning>>,
+    /// The row each line an earlier boot left makes of its session,
+    /// for where no presence here makes one ([`row_of`]).
+    rows: Mutex<HashMap<String, Session>>,
     /// The folder whose lines were last read into it, where any
     /// were.
     read: Mutex<Option<String>>,
@@ -106,8 +119,14 @@ impl Book {
 
     /// Has the rows say `kept`, what the lines say now, and what
     /// they said of each session let go that `kept` holds no word
-    /// of; whether that moved any.
-    fn read(&self, mut kept: HashMap<String, Returning>) -> bool {
+    /// of, and keeps `rows`, the row each line makes; whether that
+    /// moved any.
+    fn read(&self, (mut kept, rows): Lines) -> bool {
+        let made = self.rows.lock();
+        let mut made = made.unwrap_or_else(PoisonError::into_inner);
+        let remade = *made != rows;
+        *made = rows;
+        drop(made);
         let says = self.says.lock();
         let mut says = says.unwrap_or_else(PoisonError::into_inner);
         for (session, let_go) in says.iter() {
@@ -117,7 +136,37 @@ impl Book {
         }
         let moved = *says != kept;
         *says = kept;
-        moved
+        moved || remade
+    }
+
+    /// The row of each session a line an earlier boot left is still
+    /// kept of and `seated` says no presence here made a session
+    /// of, saying of its return what `returns` says
+    /// ([`on_row`], with `held` the holds that lie on `machine`):
+    /// none of a session let go, whose line is gone.
+    ///
+    /// What it gives: a session the boot ended says it is coming
+    /// back where its presence did not outlast the boot, as on
+    /// every machine whose node keeps the presences itself.
+    pub(super) fn unseated(
+        &self,
+        returns: &HashMap<String, Returning>,
+        seated: impl Fn(&str) -> bool,
+        machine: &str,
+        held: &[hold::Held],
+    ) -> Vec<Session> {
+        let rows = self.rows.lock();
+        let rows = rows.unwrap_or_else(PoisonError::into_inner);
+        let unseated = rows.iter().filter(|(session, _)| !seated(session));
+        unseated
+            .filter_map(|(_, row)| {
+                let says = on_row(returns, row, machine, held)?;
+                (says.state != Returns::LetGo).then(|| Session {
+                    returning: Some(Box::new(says)),
+                    ..row.clone()
+                })
+            })
+            .collect()
     }
 
     /// Whether the lines kept in `folder` are yet to be read into
@@ -137,6 +186,53 @@ impl Book {
         let says = self.says.lock();
         let says = says.unwrap_or_else(PoisonError::into_inner);
         says.values().all(|one| one.state == Returns::LetGo)
+    }
+}
+
+/// What the lines an earlier boot left say of each session's return,
+/// and the row each makes of its session, both by session.
+type Lines = (HashMap<String, Returning>, HashMap<String, Session>);
+
+/// The row made of `line`, one an earlier boot left on `machine`,
+/// for its session where no presence here makes one: ended, held by
+/// nothing, with the address and the quest the line kept and no
+/// title, which a line doesn't keep. Its `at` is when the hold was
+/// found ended, or else when it began, since no presence says a
+/// later time; its presence is empty, as no file lies behind it.
+fn row_of(line: &Line, machine: &str) -> Session {
+    Session {
+        id: line.session.clone(),
+        address: line.address.clone(),
+        machine: machine.to_owned(),
+        title: None,
+        working_on: None,
+        groups: Vec::new(),
+        state: State::Ended,
+        step: None,
+        since: None,
+        orchestrated_by: None,
+        quest: line.quest.clone(),
+        wants: None,
+        landings: Vec::new(),
+        doing: None,
+        events: Vec::new(),
+        window: None,
+        held: None,
+        started_by: None,
+        owner: None,
+        starter_quest: None,
+        made_by: None,
+        asked_by: None,
+        returning: None,
+        held_before: Vec::new(),
+        joined: None,
+        unjoined_since: None,
+        attach: None,
+        host: None,
+        conversation: None,
+        twice: Vec::new(),
+        at: line.ended.clone().unwrap_or_else(|| line.since.clone()),
+        presence: Arc::new(serde_json::json!({})),
     }
 }
 
@@ -196,16 +292,15 @@ impl<S: Store> Shared<S> {
     }
 
     /// What the lines an earlier boot left say of each session's
-    /// return now, by session: none where this boot's id or the
-    /// lines can't be read.
-    fn returns_kept(&self) -> Option<HashMap<String, Returning>> {
+    /// return now, and the row each makes, by session: none where
+    /// this boot's id or the lines can't be read.
+    fn returns_kept(&self) -> Option<Lines> {
         let boot = crate::store::folders::boot_id()?;
         let lines = self.kept_holds().lines().ok()?;
-        let left = lines.iter().filter(|line| line.boot != boot);
-        Some(
-            left.map(|line| (line.session.clone(), self.returns_of(line, &boot)))
-                .collect(),
-        )
+        let left = || lines.iter().filter(|line| line.boot != boot);
+        let says = left().map(|line| (line.session.clone(), self.returns_of(line, &boot)));
+        let rows = left().map(|line| (line.session.clone(), row_of(line, &self.machine)));
+        Some((says.collect(), rows.collect()))
     }
 
     /// Reads the lines into the book where none were read yet: at

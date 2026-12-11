@@ -12206,6 +12206,33 @@ says in a shape this end can't read is read as none. Until 11
 December 2026 a row said nothing of a return, and a session its
 node was about to begin read as one that ended by itself.
 
+A session a boot ended has a row for as long as its node keeps a
+line of it, whether or not a presence of it is there. Where no
+presence makes a row of the session, the node makes one of the
+kept line itself: `state` `ended`, `machine` its own, the `address`
+and the `quest` the line kept, `held` by nothing, no `title`, since
+a line keeps none, an empty `presence`, `at` when the hold the boot
+ended it in was found ended or else when it began, and `returning`
+as above: `waits`, `asked` or `failed`, never `let-go`, whose line
+is gone. SO A ROW MAY STAND WITH NO PRESENCE BEHIND IT. Where the
+node keeps the presences itself, as on a room, a session writes no
+file: the node writes it from what the session says on its
+connection and takes it away as that closes, so no end, clean or
+killed, leaves one, and until 11 December 2026 such a session had
+no row at all and said its return in `holds kept` alone. Where the
+sessions write their own, as on the person's machine, an ended
+session's file outlasts it for as long as their harness leaves it,
+and the row is the presence's until then. The row is set and told
+as any row is, so one that watches hears it come, change and go: it
+goes at the judgement that finds a presence making a row of that
+session, which takes its place under the same id, or that finds
+its line taken away or let go. The two looks that read a session's
+`at` to tell whether it ran since it was begun again read no such
+row, which is no presence's word. KNOWN: it is counted among its
+machine's ended sessions wherever those are counted, as a presence
+left behind is; and until a line keeps its session's title, a
+window names such a session by its address.
+
 A session that stands in a hold says `held_before` where its own
 machine's node keeps that it stood in other holds before: a list of
 holds' ids and nothing else, newest first, at most eight, never the
