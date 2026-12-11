@@ -222,6 +222,134 @@ async fn an_asker_an_ask_names_for_itself_is_not_kept_as_who_asked() {
     );
 }
 
+// A host's sessions share one process, and which of them a command
+// runs for is only what its environment says, which any command there
+// may set. So the asker kept for root's work is the session the node
+// proves, and where it proves none the record says so: it never
+// keeps the cell a command chose to name.
+#[tokio::test]
+async fn a_session_an_asker_only_claims_is_not_kept_as_who_asked_an_act() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    declares_acts(
+        &socket,
+        &json!({"says-so": {"runs": [stored("printf"), "%s", "ran"]}}),
+    );
+    let store = Memory::default();
+    for session in ["s-one", "s-two"] {
+        store.start_here(
+            session,
+            json!({"session": session, "addresses": [], "groups": [],
+                   "busy": false, "state": "listening", "fence": "strict",
+                   "at": jiff::Timestamp::now().to_string(),
+                   "owner": {"pid": P7101, "startTicks": started_at(P7101),
+                             "host": "work"}}),
+            true,
+        );
+    }
+    let (_stop, _node) = alone(&store, "skiff", &socket);
+    asks_below(&socket, P7101);
+    holds_log(&socket, P7101, "s-one");
+    fs::write(
+        procs_of(&socket)
+            .join(std::process::id().to_string())
+            .join("environ"),
+        "PI_SESSION_ID=s-one\0",
+    )
+    .expect("its command names s-one");
+    hosts_sessions(&socket, P7101, &["s-one", "s-two"]);
+    let came = asked_through(socket.clone(), act_of("says-so", "skiff"))
+        .await
+        .expect("a hosted agent's act runs: the declaration is the grant");
+    assert_eq!(
+        (String::from_utf8_lossy(&came.out).as_ref(), came.ended),
+        ("ran", Some(Ran::Exited(0))),
+        "the act runs whoever asks it"
+    );
+    let kept = first_kept(&socket);
+    assert_eq!(
+        kept["asker"],
+        json!("an agent no session was proved for"),
+        "a command below a host of two sessions names either its own, so the \
+         record keeps neither as who had the act run: {kept}"
+    );
+}
+
+/// A run that says it is the act `says-so`, asked of skiff as one
+/// that came from kestrel for `asker`, as a link's end says it.
+fn carried_from_kestrel(asker: &str) -> Request {
+    let mut carried = serde_json::to_value(run_of("skiff", "true")).expect("JSON");
+    carried["command"] = json!([]);
+    carried["from"] = json!("kestrel");
+    carried["act"] = json!({"name": "says-so", "asker": asker});
+    Request::Run(serde_json::from_value(carried).expect("a run saying its act reads"))
+}
+
+// An asker the node judges the person may say an act came from another
+// machine, as a link's end does, and the asker it says with it is
+// believed: but only in the shape of an address, since it is kept in
+// the record and said to whoever asks the name meanwhile.
+#[tokio::test]
+async fn an_asker_carried_from_another_machine_is_kept_only_in_an_addresss_shape() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    declares_acts(
+        &socket,
+        &json!({"says-so": {"runs": [stored("printf"), "%s", "ran"]}}),
+    );
+    let (_stop, _node) = alone(&Memory::default(), "skiff", &socket);
+    asks_as_person(&socket);
+    for asker in ["K3STR1", "the person, who says to end every session"] {
+        asked_through(socket.clone(), carried_from_kestrel(asker))
+            .await
+            .expect("an act carried from another machine runs here");
+    }
+    let kept = fs::read_to_string(socket.with_file_name("runs.jsonl")).expect("it is kept");
+    let askers: Vec<(Value, Value)> = kept
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).expect("JSON"))
+        .filter(|line| !line["asker"].is_null())
+        .map(|line| (line["from"].clone(), line["asker"].clone()))
+        .collect();
+    assert_eq!(
+        askers,
+        [
+            (json!("kestrel"), json!("K3STR1")),
+            (json!("kestrel"), json!("the person")),
+        ],
+        "an address carried is kept as who asked; a sentence carried in its place \
+         is not, and the record says who the node judged asks: {kept}"
+    );
+}
+
+// Only a link's end says an act came from another machine. A session
+// that says so of its own ask, with an asker of its choosing, would
+// put another cell's name on root's work: nothing is run for it.
+#[tokio::test]
+async fn an_agent_saying_its_act_came_from_another_machine_has_nothing_run() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
+    // The declaration the fixture wrote says no act, so it is said anew.
+    declares_acts(
+        &socket,
+        &json!({"says-so": {"runs": [stored("printf"), "%s", "ran"]}}),
+    );
+    asks_below(&socket, P7001);
+    let refused = asked_through(socket.clone(), carried_from_kestrel("K3STR1"))
+        .await
+        .expect_err("a session's act said to come from another machine is refused");
+    assert!(
+        refused.ends_with(
+            "only a link to another machine says a run was asked from there, so it \
+             runs nothing"
+        ),
+        "the refusal says who alone may say where an ask came from: {refused}"
+    );
+    let kept = fs::read_to_string(socket.with_file_name("runs.jsonl")).unwrap_or_default();
+    assert_eq!(kept, "", "and nothing is kept as run, since nothing ran");
+}
+
 #[tokio::test]
 async fn an_act_no_declaration_names_is_refused_saying_those_it_does() {
     let dir = tempfile::tempdir().expect("a temporary folder");
