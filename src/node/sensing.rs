@@ -43,7 +43,10 @@
 //! says it runs here, or one the node's state still holds after its
 //! file went, is never judged by a look made of another. Only a session
 //! running on this machine is gathered: a cell elsewhere is its own
-//! node's, and one that ended or parked holds nothing. Where two
+//! node's, and one that ended holds nothing. One parked here that
+//! was sensing is gathered as running while its park stands, its
+//! holder or host running, at the fence it was last judged at
+//! ([`Shared::parked_held`]), so a record can wake it. Where two
 //! presences name one session the look tells the fence of no cell, so
 //! every cell but one a hold tells is judged as strictly fenced while
 //! both stand, and no hold tells either of the two; each of the two is
@@ -1046,6 +1049,16 @@ impl Sensing {
     /// it: the cover and what rooms ask of beside it
     /// ([`Self::rooms_asked`]), a record a unit, saying the unit and
     /// nothing of who wants it.
+    /// The fence each cell held as sensing anything was judged at, by
+    /// its session: what the last gathering kept of each cell any of
+    /// whose senses it took.
+    fn fences_held(&self) -> BTreeMap<String, Kind> {
+        (self.lock().cells.iter())
+            .filter(|(_, cell)| !cell.taken.is_empty())
+            .map(|(session, cell)| (session.clone(), cell.fence))
+            .collect()
+    }
+
     pub(super) fn records(&self) -> BTreeMap<String, Value> {
         self.lock()
             .read()
@@ -1615,9 +1628,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// the look tells nothing of, as the hold it is seated in tells
     /// it where this node's sessions run as an account of their own
     /// ([`Self::seats_fenced`]), but one whose session two of
-    /// `standing` name ([`named_twice`]).
+    /// `standing` name ([`named_twice`]). One parked is judged by the
+    /// fence it was seen in while it ran ([`Self::parked_held`]).
     fn cells_judged(&self, open: &Open, standing: &[store::Presence]) -> BTreeMap<String, Cell> {
-        let sessions = standing_here(standing, &self.machine);
+        let (sessions, parked) = self.parked_held(standing_here(standing, &self.machine));
         if sensing(&sessions, &self.machine).is_empty() {
             return BTreeMap::new();
         }
@@ -1634,6 +1648,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         if self.fences.raise(&shown) {
             self.said.sessions_said();
         }
+        // A parked cell has no process to look at, so the fence it
+        // was seen in stands, after the raise, which it can't move.
+        shown.extend(parked);
         // After the raise: a hold's word is no fence a session was
         // seen in, so it moves nothing a carry is held to. No hold
         // tells a session two presences name, as the look tells
@@ -1652,6 +1669,49 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             })
             .collect();
         gathered(&sessions, &self.machine, open, &shown, &seen)
+    }
+
+    /// `sessions`, each ended here with its park standing taken as
+    /// idle while the cell was sensing at the last gathering, with
+    /// the fence each so taken stands at. A park stands while its
+    /// marker, written since the machine started, names a wake file
+    /// whose holder runs, or whose host's key a host that runs goes
+    /// by ([`super::feeding::wakeable`]): the same rule by which the
+    /// node wakes one. A marker is the park's own word, written
+    /// before its process ends, so a cell is held from then on,
+    /// whatever its presence still says. Its process is gone, so no
+    /// look tells its fence: the one it was last judged at stands,
+    /// or the strictest it was seen in, never loosened. One that
+    /// sensed nothing at the last gathering, as one never seen
+    /// running here, holds nothing, nor does one whose park went.
+    fn parked_held(&self, mut sessions: Vec<Session>) -> (Vec<Session>, BTreeMap<String, Kind>) {
+        let mut held = BTreeMap::new();
+        let judged = self.sensing.fences_held();
+        let parked: BTreeSet<String> = (sessions.iter())
+            .filter(|session| session.machine == self.machine && session.state == State::Ended)
+            .filter(|session| judged.contains_key(&session.id))
+            .map(|session| session.id.clone())
+            .collect();
+        if parked.is_empty() {
+            return (sessions, held);
+        }
+        let (parks, _) = super::feeding::wakeable(
+            (&self.parked, self.boot.began),
+            &self.held,
+            (&self.hosts, &self.processes),
+            |park| parked.contains(&park.session),
+        );
+        for session in &mut sessions {
+            let stands =
+                parked.contains(&session.id) && parks.iter().any(|park| park.session == session.id);
+            let last = judged.get(&session.id).copied();
+            if let (true, Some(last), Ok(seen)) = (stands, last, self.fences.strictest(&session.id))
+            {
+                session.state = State::Idle;
+                held.insert(session.id.clone(), last.max(seen));
+            }
+        }
+        (sessions, held)
     }
 }
 

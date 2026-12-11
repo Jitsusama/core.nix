@@ -35,7 +35,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 
-use super::{Shared, asker};
+use super::{Processes, Shared, asker};
 use crate::feed::{self, Claimant, Desked, Item};
 use crate::mesh;
 use crate::receptor::{self, Source};
@@ -228,19 +228,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let (hosts, processes) = (self.hosts.clone(), self.processes.clone());
         let sat: BTreeSet<String> = at_a_desk.iter().map(|(_, id)| id.clone()).collect();
         let (marked, unread) = tokio::task::spawn_blocking(move || {
-            let mut marked = crate::wake::parked(&folder, booted);
-            marked.retain(|park| sat.contains(&park.session));
-            // The hosts are asked of once a pass, and only for a
-            // host's mark.
-            let a_hosts_mark = marked.iter().any(|park| hosts_key(park, &held).is_some());
-            let running =
-                (a_hosts_mark.then(|| asker::hosts_running(&hosts, &processes))).flatten();
-            let runs = |key: &str| running.as_ref().map(|running| running.keys.contains(key));
-            let passed = (marked.iter().filter_map(|park| hosts_key(park, &held)))
-                .any(|key| runs(key) == Some(false));
-            marked.retain(|park| may_be_woken(park, &held, runs));
-            let unread = running.and_then(|running| running.unread.filter(|_| passed));
-            (marked, unread)
+            let sat = |park: &Parked| sat.contains(&park.session);
+            wakeable((&folder, booted), &held, (&hosts, &processes), sat)
         })
         .await
         .unwrap_or_default();
@@ -607,6 +596,30 @@ async fn read_items(
     .await
     // A read that panicked feeds nothing this pass.
     .unwrap_or_default()
+}
+
+/// Each park marked in `folder` since `booted` that `keep` keeps and
+/// the node can wake ([`may_be_woken`]), its holder beside `held` or
+/// a host of its key running, as `hosts` and `processes` tell them:
+/// the hosts are asked of once, and only where a kept park is a
+/// host's. With what of the hosts' records couldn't be read, where a
+/// park was passed over while it couldn't.
+pub(super) fn wakeable(
+    (folder, booted): (&Path, Option<i64>),
+    held: &Path,
+    (hosts, processes): (&Path, &Processes),
+    keep: impl Fn(&Parked) -> bool,
+) -> (Vec<Parked>, Option<asker::Unread>) {
+    let mut marked = crate::wake::parked(folder, booted);
+    marked.retain(|park| keep(park));
+    let a_hosts_mark = marked.iter().any(|park| hosts_key(park, held).is_some());
+    let running = (a_hosts_mark.then(|| asker::hosts_running(hosts, processes))).flatten();
+    let runs = |key: &str| running.as_ref().map(|running| running.keys.contains(key));
+    let passed = (marked.iter().filter_map(|park| hosts_key(park, held)))
+        .any(|key| runs(key) == Some(false));
+    marked.retain(|park| may_be_woken(park, held, runs));
+    let unread = running.and_then(|running| running.unread.filter(|_| passed));
+    (marked, unread)
 }
 
 /// Whether `park`'s wake file is one the node writes for a desk, in
