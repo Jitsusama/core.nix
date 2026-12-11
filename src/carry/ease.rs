@@ -85,12 +85,15 @@ pub const REASK: SignedDuration = SignedDuration::from_mins(30);
 
 /// How long after this node itself refused the start of a carry it
 /// made, before it asked any machine, nothing is carried anywhere
-/// ([`Failed::holds_every`]). What refuses a start so is this
-/// machine's own (the limits pacing agents' starts, its placement
-/// finding no machine to start on), so the next session's start
-/// would be refused the same, and each try closes a session here
-/// only to begin it here again. A clock of its own, though as long
-/// as [`REASK`], so either may move without the other.
+/// ([`Failed::holds_every`]). What refuses a start so is the
+/// person's stop of agents' starts or the limits pacing them, which
+/// refuse the next session's start as they refused this one,
+/// wherever it would go, for as long as they stand; and each try
+/// closes a session here only to begin it here again. A start this
+/// node's placement answered nowhere is not such a start: placement
+/// answers for the one machine the carry named, which is held by
+/// name ([`Failed::holds`]). A clock of its own, though as long as
+/// [`REASK`], so either may move without the other.
 pub const REASK_HERE: SignedDuration = SignedDuration::from_mins(30);
 
 /// How long after a session came here from a machine nothing goes there.
@@ -332,11 +335,22 @@ impl Failed {
     ///   holds unless its line says it arose here: until that word
     ///   the person's own stop held the room, and was said as a
     ///   carry that failed there. One that arose here holds every
-    ///   carry instead ([`Self::holds_every`]).
+    ///   carry instead ([`Self::holds_every`]). One placement here
+    ///   answered nowhere ([`Arose::Unplaced`]) holds the machine
+    ///   its carry named: placement had no such machine to start
+    ///   on, gone, stale or full by this node's count, and says
+    ///   nothing of another.
     ///
-    /// A line that says nothing of where, or a word that is neither,
-    /// reads as before the word: a `share` holds nothing and such a
-    /// start holds.
+    /// A line that says nothing of where, or a word this build
+    /// doesn't know, reads as before the word: a `share` holds
+    /// nothing and such a start holds. So a build from before
+    /// [`Arose::Unplaced`] reads a line that says it as it is meant.
+    ///
+    /// Every carry kept by this node's own name counts, the one a
+    /// room's maker asked of it among them (`carry_seat_asked` in
+    /// `src/node/asked_carry.rs`): that carry asks nothing of these
+    /// holds, and its failure begins or lengthens one as a carry
+    /// the look chose does.
     fn holds(&self) -> bool {
         let step = self.step.as_str();
         if step == Step::Share.name() {
@@ -354,9 +368,11 @@ impl Failed {
     /// Whether the failure holds every carry of the look, wherever
     /// the next would go, for [`REASK_HERE`]: a start that began
     /// nowhere ([`START_UNSENT`]) whose line says it arose here,
-    /// which this node refused before it asked any machine. No
-    /// machine is at fault, so none is held by name
-    /// ([`Self::holds`]); what refused it would refuse the next.
+    /// which this node refused before it asked any machine, by the
+    /// person's stop of agents' starts or the limits pacing them.
+    /// No machine is at fault, so none is held by name
+    /// ([`Self::holds`]); the stop or the limit refuses the next
+    /// as it refused this one, while it stands.
     fn holds_every(&self) -> bool {
         self.step == START_UNSENT && self.arose == Some(Arose::Here)
     }
