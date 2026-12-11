@@ -8897,9 +8897,10 @@ onLinux {
             # `pinned` and `lend_beside` of src/link/mod.rs and
             # `dials`, `held` and `given` of src/main.rs are the
             # same line for line. So what was read at a305ba31
-            # stands there too by that reading. Whether another
-            # of the 45 files of src the lock changes fills
-            # `booked` or pins a way was not read.
+            # stands there too by that reading, held by no line
+            # more than it was. Whether another of the 45 files
+            # of src the lock changes fills `booked` or pins a
+            # way was not read.
             && reading (
               codeSays "src/link/mod.rs, above its tests" linkCode "unproved_beside" [
                 "            Lending::NotToIt => Err(self.unproved_beside(format!("
@@ -12447,16 +12448,19 @@ onLinux {
         # `Returning` in src/record.rs), said wherever who
         # begins it is (src/node/returning.rs, its changed
         # lines read). The node's answer to an ask of `Returns`
-        # sets it to none with the other two, and both hearing
-        # sides now drop all three: an end, of a return heard
-        # beside a presence (`kept` of src/link/before.rs), and
-        # a node, of a row it makes from a presence another
-        # machine wrote (`returning_as` of src/mesh.rs). So
-        # where the hearing end and node are of this lock, no
-        # row of a far session says who begins it, why or in
-        # what fence, and what the entry above says an end of
-        # 590427ac keeps ends there. A node of an older main
-        # beside an end of this lock was not read.
+        # sets it to none with the other two (`returns_told`
+        # there). Two functions that hear a return now set all
+        # three to none, by their changed lines, read: `kept`
+        # of src/link/before.rs, an end's, of a return heard
+        # beside a presence, and `returning_as` of src/mesh.rs,
+        # a node's, of the row it makes from a presence another
+        # machine wrote. So what the entry above says an end of
+        # 590427ac keeps, `kept` of this lock drops. Whether
+        # another line of this lock lays any of the three in a
+        # far session's row was not read, nor was a node of an
+        # older main beside an end of this lock. src/mesh.rs
+        # gains a case of its row saying none of the three,
+        # read; a case of `kept` was not looked for.
         "frame Presence"
         "frame Patch"
         "frame Ended"
@@ -14485,7 +14489,9 @@ onLinux {
         # gains 8 lines, read: `KeptHold` gains
         # `ran`, the fence a kept session ran in,
         # read as none where a build says a word
-        # this one doesn't know. src/main.rs gains
+        # this one doesn't know; what a build from
+        # before the lock makes of a line that has
+        # it was not read. src/main.rs gains
         # 19 lines, read: a zone's path that names
         # no place is asked of the node as the one
         # place the judging took it for, by that
@@ -14497,36 +14503,53 @@ onLinux {
         # the most of the path's last steps, where
         # those are two or more, and a refusal that
         # names the places where one step alone is
-        # shared or several end so. No command or
-        # flag changes shape. `cells` and `attach`
+        # shared or several end so. src/main.rs
+        # changes in no other line, so no command
+        # or flag it declares changes shape there.
+        # `cells` and `attach`
         # find a session by any address its
         # presence says it goes by, by the words of
         # e37e450e and no read here; a lane's move
         # wakes no parked cell, by those of
-        # fda48e4e. Core's launcher builds its own
-        # sprout still, so a zone named wrongly is
-        # cured for a command and for the portal
-        # and not for it. Not read: src/networks,
+        # fda48e4e. Core's portal runs this command
+        # for its sprouts and reads what it prints
+        # as JSON (modules/portal/src/sprout.rs), so
+        # a path the command takes for a place is
+        # so taken for the portal's sprout; the
+        # line that says which was taken goes by
+        # `tell` of src/lines.rs, and whether the
+        # portal shows it was not read. Core's
+        # launcher builds its own sprout still and
+        # runs no command, so no path it sends is
+        # so taken. Not read: src/networks,
         # 364 lines in and 6 out; src/node/sensed
         # and src/node/sensing.rs; src/served;
         # src/places.rs; the tests; and whatever
         # else of the 45 files of src that change,
         # 1,735 lines in and 420 out, this record
-        # and the two it names do not say was read.
-        # The records over `frame Presence` and
-        # `frame Secret` say what was read of
-        # theirs; no other record of this list was
-        # looked at. Run at 8d629f0f, the commit
+        # and the three it names do not say was
+        # read. The record at the lend's check says
+        # what was read of src/link/dial.rs, and
+        # those over `frame Presence` and
+        # `frame Secret` what was read of theirs;
+        # no other record of this list was looked
+        # at. Run at 8d629f0f, the commit
         # that moves the lock and its head: the gate
         # passed; vm-desktop-moves-keep-their-window,
         # 4 passed, whole, once, ahead of the merge;
-        # the rest were left to the net's round
-        # after it. The net's round over the lock
-        # before had not ended as this one merged,
-        # so the two revert newest first. A search
-        # of the shell's files, the agents daemon's
-        # and sessions-come-back's found no line
-        # that reads a return's `ran` as it merged.
+        # no other VM test ran ahead of it, and the
+        # rest were left to the net's round after
+        # the merge. Those two runs say the cases
+        # they hold pass at the lock; none was read
+        # for a case of what this record says the
+        # lock brings. Nothing of core reads a
+        # return's `ran`, by a search at core's
+        # e53180f6, three merges past the lock's,
+        # for that word in each of the 26 files
+        # under modules, but this one, that say
+        # `returning`, the portal's and the shell's
+        # among them: each of the 52 lines found is
+        # prose or a name of the file's own.
         # No check of core runs this command or a
         # link's end against a node of an older
         # main. The change moved no machine's node
@@ -15428,8 +15451,11 @@ onLinux {
         # `Response::Secret` finds fifteen lines at each,
         # the same counts in the same nine files; and of
         # the lines of src the two differ in, one says
-        # `secret`, a line of src/README.md, new, that
-        # lists src/hidden.rs. So the frame is made
+        # `secret` or `Secret`: a line of src/README.md,
+        # new, that lists src/hidden.rs. The 8 lines
+        # src/wire.rs gains are of `KeptHold`, and the
+        # six lines of it that say `Secret` are the same
+        # at each. So the frame is made
         # nowhere outside tests still, the node's refusal
         # of every secret is as it was, and the command
         # still runs nowhere.
