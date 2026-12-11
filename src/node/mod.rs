@@ -90,7 +90,9 @@ mod entries;
 /// them in numbers laid by hand, for a test outside the crate to
 /// hold the document to.
 pub mod entries_bounds {
-    pub use super::entries::{HERE_AT_ONCE, LAST_WITHIN, LINE_LONGEST, LONGEST, SAID_MOST};
+    pub use super::entries::{
+        AFAR_AT_ONCE, HERE_AT_ONCE, LAST_WITHIN, LINE_LONGEST, LONGEST, SAID_MOST,
+    };
 }
 mod feeding;
 mod fences;
@@ -7280,6 +7282,9 @@ struct Shared<S> {
     /// The turns of the asks for entries this node answers at once,
     /// one each ([`entries::HERE_AT_ONCE`]).
     entries_here: Arc<tokio::sync::Semaphore>,
+    /// The turns of the asks for entries made over links that this
+    /// node answers at once, one each ([`entries::AFAR_AT_ONCE`]).
+    entries_afar: Arc<tokio::sync::Semaphore>,
     /// The account its fences' launchers run what it starts as, where it
     /// is another than the node's own, as a worker machine's is
     /// (`worker`); none otherwise, and then no folder is judged for it.
@@ -10703,6 +10708,7 @@ impl<S: Store> Shared<S> {
             recalls_afar: Arc::new(tokio::sync::Semaphore::new(recall::AFAR_AT_ONCE)),
             entries: entries.into(),
             entries_here: Arc::new(tokio::sync::Semaphore::new(entries::HERE_AT_ONCE)),
+            entries_afar: Arc::new(tokio::sync::Semaphore::new(entries::AFAR_AT_ONCE)),
             launches_as,
             launches_home: launches_as.and_then(enters::home_of),
             spoken: Arc::default(),
@@ -15381,6 +15387,9 @@ impl<S: Store> Shared<S> {
             Request::Entries(_) => {
                 Err("a session's entries are answered by `entries::hand_on`".to_owned())
             }
+            Request::EntriesFor(_) => Err(
+                "a session's entries asked over a link are answered by `entries::Asked`".to_owned(),
+            ),
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
@@ -30522,8 +30531,8 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
         if let Ok(Request::Run(asked)) = request {
             return hand_on_run(&shared, asked, lines, writing).await;
         }
-        if let Ok(Request::Entries(asked)) = request {
-            return entries::hand_on(&shared, asked, lines, writing).await;
+        if let Some(asked) = (request.as_ref().ok()).and_then(entries::Asked::of) {
+            return asked.hand_on(&shared, lines, writing).await;
         }
         if let Ok(Request::Lend(lend)) = request {
             return hand_on_lend(&shared, lend, lines, writing).await;

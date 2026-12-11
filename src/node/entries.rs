@@ -13,10 +13,14 @@
 //! the time an ask is answered for, so the turn it held is
 //! another's whether or not it ever reads on.
 //!
-//! Only the person's own login is answered, as for a recall, and
-//! only of a session the record shows on no other machine: no
-//! link carries entries yet. A few are read at once and the next
-//! is refused, never held to wait ([`HERE_AT_ONCE`]).
+//! The person's own login is answered, as for a recall, and only
+//! of a session the record shows on no other machine. The end of
+//! a link is answered for the machine at the link's other end
+//! where the node reads that machine as its maker, and only of
+//! this machine's own sessions ([`Shared::entries_for`]); no
+//! frame of a link carries the ask yet. A few are read at once
+//! for each of the two and the next is refused, never held to
+//! wait ([`HERE_AT_ONCE`], [`AFAR_AT_ONCE`]).
 //!
 //! The node holds one of the reader's lines at a time, whole, and
 //! reads of it only the id of the entry it carries, so that where
@@ -44,7 +48,7 @@ use super::secret_asks::Group;
 use super::{Shared, recall, write};
 use crate::run::{BACKLOG, PIECE};
 use crate::store::Store;
-use crate::wire::{Entered, Entries, Reply, Response};
+use crate::wire::{Entered, Entries, EntriesFor, Reply, Request, Response};
 
 /// How many asks for entries this node answers at once.
 pub const HERE_AT_ONCE: usize = 4;
@@ -54,6 +58,22 @@ fn here_busy() -> String {
     format!(
         "{HERE_AT_ONCE} asks for a session's entries are being answered here already, the \
          most at once: ask again once one has ended"
+    )
+}
+
+/// How many asks for entries made over links this node answers at
+/// once, of their own and apart from [`HERE_AT_ONCE`]: the machine
+/// that made this one asks for the few sessions the person reads,
+/// so more than these are no maker's doing, and each runs a reader
+/// over a whole log.
+pub const AFAR_AT_ONCE: usize = 4;
+
+/// What an ask over a link past [`AFAR_AT_ONCE`] is refused with,
+/// at once.
+fn afar_busy() -> String {
+    format!(
+        "{AFAR_AT_ONCE} asks for a session's entries made over links are being answered \
+         here already, the most at once: ask again once one has ended"
     )
 }
 
@@ -264,21 +284,86 @@ impl<S: Store> Shared<S> {
     async fn entries(&self, asked: Entries) -> Result<mpsc::Receiver<Entered>, String> {
         self.persons_own_alone("read a session's entries").await?;
         unasked(&asked)?;
-        let elsewhere = (self.lock().state.each_session())
-            .find(|one| one.id == asked.session && one.machine != self.machine)
-            .map(|one| one.machine.clone());
-        if let Some(machine) = elsewhere {
+        if let Some(machine) = self.runs_elsewhere(&asked.session) {
             return Err(format!(
                 "that session runs on {machine}, and no link carries a session's entries yet"
             ));
         }
+        self.read_by(asked, &self.entries_here, here_busy)
+    }
+
+    /// Begins saying the entries `asked` holds, which the end of a
+    /// link says the machine it names asked, over a link its key
+    /// proved and as the machine kept as having made this one where
+    /// it says each: what this machine's reader says, as the
+    /// person's own ask here is answered ([`Self::entries`]). It
+    /// asks no machine on.
+    ///
+    /// What a session wrote is the person's, so it is answered only
+    /// the machine this node reads as its maker, judged as a recall
+    /// asked over a link is ([`Shared::makers_alone`]), and the log
+    /// says once while the node runs that that machine was
+    /// answered. These asks take turns of their own
+    /// ([`AFAR_AT_ONCE`]), so whatever says a link's words takes
+    /// none from the person's own login here.
+    ///
+    /// # Errors
+    ///
+    /// [`recall::ONLY_ITS_MAKER`] from any other asker; where the
+    /// ask names what is no id ([`unasked`]) or a session the
+    /// record shows on another machine; where this node was given
+    /// no reader; or in [`afar_busy`]'s words while
+    /// [`AFAR_AT_ONCE`] are being answered.
+    async fn entries_for(&self, asked: EntriesFor) -> Result<mpsc::Receiver<Entered>, String> {
+        let EntriesFor {
+            from,
+            asked,
+            proven,
+            made,
+        } = asked;
+        self.makers_alone("entries", (&from, proven && made))
+            .await?;
+        unasked(&asked)?;
+        if let Some(machine) = self.runs_elsewhere(&asked.session) {
+            return Err(format!(
+                "that session runs on {machine}: a node asked over a link says the entries \
+                 of its own machine's sessions alone"
+            ));
+        }
+        let heard = self.read_by(asked, &self.entries_afar, afar_busy)?;
+        self.makers_answered("entries", &from);
+        Ok(heard)
+    }
+
+    /// The machine the record shows the session `session` on, where
+    /// that is another than this one.
+    fn runs_elsewhere(&self, session: &str) -> Option<String> {
+        (self.lock().state.each_session())
+            .find(|one| one.id == session && one.machine != self.machine)
+            .map(|one| one.machine.clone())
+    }
+
+    /// Runs this machine's reader for `asked` on a turn of `turns`,
+    /// which it holds until the reader has ended, and answers what
+    /// the reader says, a piece each, and then how it ended.
+    ///
+    /// # Errors
+    ///
+    /// Where this node was given no reader, or what `busy` says
+    /// while no turn of `turns` is free.
+    fn read_by(
+        &self,
+        asked: Entries,
+        turns: &Arc<tokio::sync::Semaphore>,
+        busy: fn() -> String,
+    ) -> Result<mpsc::Receiver<Entered>, String> {
         if self.entries.is_empty() {
             return Err(
                 "this machine's node was given no reader of entries (--entries-with)".to_owned(),
             );
         }
-        let Ok(turn) = Arc::clone(&self.entries_here).try_acquire_owned() else {
-            return Err(here_busy());
+        let Ok(turn) = Arc::clone(turns).try_acquire_owned() else {
+            return Err(busy());
         };
         let (said, heard) = mpsc::channel(BACKLOG);
         let words = Arc::clone(&self.entries);
@@ -310,23 +395,94 @@ impl<S: Store> Shared<S> {
 /// line of the answer, the first among them: until the change
 /// after 11 December 2026 it held all but that one, so a client
 /// whose connection held no more as it asked was never hung up on.
+/// A refusal is one line of that answer, held to the same deadline:
+/// until the change after that one it was written with none, so a
+/// client refused whose connection held no more kept the node
+/// writing to it for as long as it stayed.
 pub(super) async fn hand_on<S: Store>(
     shared: &Shared<S>,
     asked: Entries,
-    mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    lines: Asking,
+    writing: tokio::net::unix::OwnedWriteHalf,
+) {
+    say_on(shared.entries(asked).await, &shared.machine, lines, writing).await;
+}
+
+/// An ask for a session's entries, as a connection puts it.
+pub(super) enum Asked {
+    /// A client's own ([`hand_on`]).
+    Own(Entries),
+    /// The end of a link's, for the machine at the link's other end
+    /// ([`hand_on_for`]).
+    Afar(EntriesFor),
+}
+
+impl Asked {
+    /// The ask for entries `request` is, where it is one.
+    pub(super) fn of(request: &Request) -> Option<Self> {
+        match request {
+            Request::Entries(asked) => Some(Self::Own(asked.clone())),
+            Request::EntriesFor(asked) => Some(Self::Afar(asked.clone())),
+            _ => None,
+        }
+    }
+
+    /// Answers it on the connection it came by, to its end.
+    pub(super) async fn hand_on<S: Store>(
+        self,
+        shared: &Shared<S>,
+        lines: Asking,
+        writing: tokio::net::unix::OwnedWriteHalf,
+    ) {
+        match self {
+            Self::Own(asked) => hand_on(shared, asked, lines, writing).await,
+            Self::Afar(asked) => hand_on_for(shared, asked, lines, writing).await,
+        }
+    }
+}
+
+/// Says the entries the end of a link asks for the machine at its
+/// other end ([`Shared::entries_for`]), as [`hand_on`] says those a
+/// client asks for: the same lines, the same deadline, and the
+/// reader ended as that end hangs up or says more.
+async fn hand_on_for<S: Store>(
+    shared: &Shared<S>,
+    asked: EntriesFor,
+    lines: Asking,
+    writing: tokio::net::unix::OwnedWriteHalf,
+) {
+    say_on(
+        shared.entries_for(asked).await,
+        &shared.machine,
+        lines,
+        writing,
+    )
+    .await;
+}
+
+/// What an asker says on its connection, a line at a time.
+type Asking = tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>;
+
+/// Writes the answer to an ask for entries that `begun` holds, as
+/// [`hand_on`] says it is written: its refusal, or that `machine`'s
+/// reader reads them and then what that reader says.
+async fn say_on(
+    begun: Result<mpsc::Receiver<Entered>, String>,
+    machine: &str,
+    mut lines: Asking,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
-    let mut said = match shared.entries(asked).await {
-        Ok(said) => said,
-        Err(why) => {
-            // A client that hung up hears nothing.
-            let _ = write(&mut writing, &Reply::Err(why)).await;
-            return;
-        }
-    };
     let by = Instant::now() + LONGEST + LAST_WITHIN;
-    let machine = shared.machine.clone();
+    let machine = machine.to_owned();
     let answering = async {
+        let mut said = match begun {
+            Ok(said) => said,
+            Err(why) => {
+                // A client that hung up hears nothing.
+                let _ = write(&mut writing, &Reply::Err(why)).await;
+                return;
+            }
+        };
         if write(&mut writing, &Reply::Ok(Response::Entering { machine }))
             .await
             .is_err()
