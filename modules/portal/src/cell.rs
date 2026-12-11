@@ -5830,6 +5830,35 @@ mod tests {
         assert_eq!(stood(&joined), ((5, 3), "said 6".into()));
     }
 
+    /// A cell that draws as a live pi does while a line of its talk
+    /// is being written: as `DRAWS_OVER` does, but for rows of more
+    /// letters, the last of them cut to as many as it's told.
+    const WRITES_ON: &str = "stty -echo; printf '\\033[?1049h'; n=1; on=99; \
+                             draw() { printf '\\033[H'; i=0; while [ $i -lt 9 ]; do \
+                             cut=99; [ $i -eq 8 ] && cut=$on; \
+                             printf \"\\033[2K%.${cut}s\\r\\n\" \"a line that says $((n+i))\"; \
+                             i=$((i+1)); done; printf '\\033[2K\\r\\n\\033[2Ktyped here'; }; \
+                             draw; while read -r by on; do n=$((n+by)); draw; done";
+
+    #[test]
+    fn a_line_the_cell_is_still_writing_takes_the_window_s_own_cursor_with_it() {
+        let (joined, _, _) = shown_in(WRITES_ON, "typed here", TALL);
+        joined.stand(true);
+        // The last line of the talk is half written as he goes onto
+        // it, and written on where it is.
+        drawn_on(&joined, "0 14", "a line that sa");
+        joined.go(Motion::Up, 2);
+        assert_eq!(stood(&joined), ((10, 8), "a line that sa".into()));
+        drawn_on(&joined, "0 99", "a line that says 9");
+        assert_eq!(stood(&joined), ((10, 8), "a line that says 9".into()));
+        // Whole, it's drawn a row up as the next is begun under it:
+        // no row reads as his did, and he's on it by what it read.
+        drawn_on(&joined, "1 6", "a line");
+        assert_eq!(stood(&joined), ((10, 7), "a line that says 9".into()));
+        drawn_on(&joined, "2 99", "a line that says 12");
+        assert_eq!(stood(&joined), ((10, 5), "a line that says 9".into()));
+    }
+
     #[test]
     fn rows_that_read_as_his_in_more_places_than_one_have_him_on_the_nearest() {
         let (joined, _, _) = shown_in(DRAWS_OVER, "typed here", TALL);
