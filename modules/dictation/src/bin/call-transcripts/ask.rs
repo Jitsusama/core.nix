@@ -136,7 +136,7 @@ fn load_into<M: Memory, T>(
     let needed = size + MARGIN;
     enough(needed, memory, "")?;
     if make_room(size, memory) {
-        enough(needed, memory, " after its room's asks")?;
+        enough_still(needed, memory)?;
     }
     let before = memory.reclaimed();
     let began = Instant::now();
@@ -166,6 +166,22 @@ fn enough(needed: u64, memory: &mut dyn Memory, when: &str) -> Result<(), Unload
         )));
     }
     Ok(())
+}
+
+/// Whether `needed` bytes are available in `memory` still, after the
+/// room's asks. A kernel that passed the gate and can't be read again
+/// keeps no summary from its load: the first read stands.
+fn enough_still(needed: u64, memory: &mut dyn Memory) -> Result<(), Unloaded> {
+    match enough(needed, memory, " after its room's asks") {
+        Err(Unloaded::Failed(why)) => {
+            eprintln!(
+                "call-transcripts: the summarizer loads on the memory available before its \
+                 room's asks, not read again after them: {why}"
+            );
+            Ok(())
+        }
+        read => read,
+    }
 }
 
 /// Makes what can be of the room a model of `size` bytes loads into,
@@ -426,6 +442,28 @@ mod tests {
              the time in which it went"
         );
         assert_eq!(did, ["available", "ask", "ask", "available"]);
+    }
+
+    #[test]
+    fn memory_available_that_cant_be_read_again_after_the_asks_keeps_no_model_from_loading() {
+        let mut memory = Stood::with(15 * GIB, 4 * GIB);
+        memory.unread_available = Some((1, "reading /proc/meminfo: gone".to_owned()));
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Ok("the model"),
+            "a summary the gate passed failed on a second read the gate never made before"
+        );
+        assert_eq!(did.last(), Some(&"reclaimed"));
+        let mut memory = Stood::with(15 * GIB, 4 * GIB);
+        memory.unread_available = Some((0, "reading /proc/meminfo: gone".to_owned()));
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Failed("reading /proc/meminfo: gone".to_owned())),
+            "a gate that can't be read let a model load"
+        );
+        assert_eq!(did, ["available"]);
     }
 
     #[test]

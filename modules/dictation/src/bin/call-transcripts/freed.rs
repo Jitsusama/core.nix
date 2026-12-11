@@ -28,26 +28,39 @@
 //! says so. Each step is no more than that figure as it reads then.
 //!
 //! And only cache above the floors (modules/slices), so that the
-//! asking takes nothing the load's own reclaim, which is the whole
-//! machine's and honours every floor, would have left. Floors sit at
+//! asking takes nothing a floor keeps from the load's own reclaim,
+//! which is the whole machine's and honours every floor. Floors sit at
 //! three heights. The user's group and the groups over it keep the
-//! account's: an ask inside the account doesn't see those, so all that
-//! is asked for is held to the least any of them holds above its
-//! floors. Each group under the user's keeps its own, which an ask of
-//! that group doesn't see either, so its figure is held to what it
-//! holds above them. And units inside a group keep theirs, which the
-//! kernel does honour for an ask of the group, but whose idle cache
-//! the group's own counts take in, so a group's figure is summed over
-//! the groups inside it, each held the same way, all the way down.
+//! account's: an ask inside the account doesn't see those, so no ask
+//! is for more than the least any of them holds above its floors. Each
+//! group under the user's keeps its own, which an ask of that group
+//! doesn't see either and the kernel counts no taking from, so its
+//! figure is held to what it holds above them as each ask is weighed.
+//! And units inside a group keep theirs, which the kernel does honour
+//! for an ask of the group, but whose idle cache the group's own
+//! counts take in, so what the floors inside a group keep is left out
+//! of its figure, all the way down. What's left in it is the idle
+//! cache of units above their floors and of units since ended, whose
+//! cache stays in the group's count under no floor.
 //!
-//! The group with the most to give is asked first, and the two the
-//! user touches, `app.slice` and `session.slice`, only once the others
-//! have none. The kernel's own count is the test of each figure: a
-//! group's `memory.events` counts the times a soft floor in it was
-//! taken from, by any reclaim, so it's read straight before and after
-//! each ask of that group, and a group whose count rose across one is
-//! asked no more, as is one that gave less than it was asked for or
-//! wouldn't be asked.
+//! Two kinds of group are asked for none. What the user touches,
+//! `app.slice` and `session.slice`: the load's reclaim spreads over
+//! every group on the machine, the system's among them, so it takes
+//! less of those two's cache than asks that reach only the account
+//! would, and their share is left to it as before. And the group this
+//! process runs in: its idle cache may be the model's own files from
+//! an earlier load, which this load is about to read, and to free them
+//! is to have them read back from the disk into the room. The other
+//! groups may give more of their idle cache than the load alone would
+//! have taken from them, which is the trade: the idle cache of work
+//! in the background, at a pace, for everything's wait in reclaim.
+//!
+//! The group with the most to give is asked first. The kernel's own
+//! count is the test of the floors inside a group: its `memory.events`
+//! counts the times a soft floor in it was taken from, by any reclaim,
+//! so it's read straight before and after each ask of that group, and
+//! a group whose count rose across one is asked no more, as is one
+//! that gave less than it was asked for or wouldn't be asked.
 //!
 //! The room is made as far as it can be, and the model loads whether
 //! or not it was reached, as it did before there was any: a summary
@@ -57,9 +70,9 @@
 //! What's left short the load takes as it always did, and the journal
 //! says how short it was and what the load then cost (ask.rs).
 //!
-//! Long because over half of it is its cases and the kernel they stand
-//! on, each pinning one way a room's making ends or one file the kernel
-//! is read by; the making itself is a hundred lines.
+//! Long because well over half of it is its cases and the kernel they
+//! stand on, each pinning one way a room's making ends or one file the
+//! kernel is read by; the making itself is about a hundred lines.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -83,13 +96,16 @@ const BETWEEN: Duration = Duration::from_secs(1);
 /// reads of it.
 const LEAST: u64 = 1 << 20;
 
-/// The groups asked only once every other has no idle cache left: what
-/// the user touches, the programs they opened and the desktop itself,
-/// which the load's own reclaim reaches last by their floors.
-const LAST: [&str; 2] = ["app.slice", "session.slice"];
+/// The groups asked for none of their cache: what the user touches, the
+/// programs they opened and the desktop itself. The load's reclaim
+/// takes its share of theirs, and that is left to it.
+const LEFT: [&str; 2] = ["app.slice", "session.slice"];
 
 /// Why the asking ends where no group has idle cache left to ask for.
 const GAVE: &str = "its groups having given the idle cache they could";
+
+/// Why it ends where the account holds nothing above its own floors.
+const HELD: &str = "its account holding no more above its own floors";
 
 /// The memory a model loads into, so a case can stand in for the kernel.
 pub trait Memory {
@@ -98,10 +114,14 @@ pub trait Memory {
     /// The memory a new program could have, in bytes, idle cache it
     /// would have to give up first among it.
     fn available(&mut self) -> Result<u64, String>;
-    /// Each group directly under the user's, by name and in the order
-    /// of their names, with the file cache it holds that's surely idle
-    /// and above every floor, in bytes.
+    /// Each group directly under the user's that may be asked, by name
+    /// and in the order of their names, with the file cache it holds
+    /// that's surely idle and above its floors and those inside it, in
+    /// bytes.
     fn idle(&mut self) -> Result<Vec<(String, u64)>, String>;
+    /// What the account holds above its own floors, which no ask
+    /// inside it sees, in bytes.
+    fn spare(&mut self) -> Result<u64, String>;
     /// How often a soft floor in `group` has been taken from so far;
     /// none where it doesn't say.
     fn taken(&mut self, group: &str) -> Option<u64>;
@@ -171,19 +191,22 @@ pub fn make(needed: u64, before: u64, memory: &mut dyn Memory) -> Made {
         }
         // No more than is surely idle now, which other programs and the
         // asks before this one have changed.
-        let idle = match memory.idle() {
-            Ok(idle) => idle,
+        let weighed = match weighed(memory, &out) {
+            Ok(weighed) => weighed,
             Err(why) => {
-                made.short = Some(format!("its groups' idle cache not to be read: {why}"));
+                made.short = Some(why);
                 break;
             }
         };
         if made.idle.is_none() {
-            made.idle = Some(idle.iter().map(|(_, bytes)| bytes).sum());
+            made.idle = Some(weighed.all);
         }
-        let Some((group, most)) = next(&idle, &out) else {
-            made.short = Some(GAVE.to_owned());
-            break;
+        let (group, most) = match weighed.next {
+            Ok(next) => next,
+            Err(why) => {
+                made.short = Some(why.to_owned());
+                break;
+            }
         };
         let bytes = STEP.min(needed - made.after).max(LEAST).min(most);
         let taken = memory.taken(&group);
@@ -236,25 +259,44 @@ pub fn make(needed: u64, before: u64, memory: &mut dyn Memory) -> Made {
     made
 }
 
-/// The group to ask next of `idle`, each group with its idle cache
-/// above the floors, and how much it has: the one with the most, but
-/// one of [`LAST`] only when no other has the least worth an ask, and
-/// none of those `out` of the asking.
-fn next(idle: &[(String, u64)], out: &BTreeSet<String>) -> Option<(String, u64)> {
-    next_with(idle, out, LEAST)
+/// What the groups' idle cache comes to at one weighing: all of it
+/// that could be asked for, and the group asked next with the most it
+/// is asked for, or why none is.
+struct Weighed {
+    all: u64,
+    next: Result<(String, u64), &'static str>,
 }
 
-/// `next`, where `least` bytes are the least worth an ask.
-fn next_with(idle: &[(String, u64)], out: &BTreeSet<String>, least: u64) -> Option<(String, u64)> {
-    let most = |last: bool| {
-        idle.iter()
-            .filter(|(group, bytes)| {
-                LAST.contains(&group.as_str()) == last && !out.contains(group) && *bytes >= least
-            })
-            .max_by_key(|(_, bytes)| *bytes)
-            .cloned()
+/// Weighs what `memory` says its groups hold idle and its account
+/// holds above its floors, for the next ask of a group not `out` of
+/// the asking; or why they weren't read.
+fn weighed(memory: &mut dyn Memory, out: &BTreeSet<String>) -> Result<Weighed, String> {
+    let idle = memory
+        .idle()
+        .map_err(|why| format!("its groups' idle cache not to be read: {why}"))?;
+    let spare = memory
+        .spare()
+        .map_err(|why| format!("its account's floors not to be read: {why}"))?;
+    let all: u64 = idle.iter().map(|(_, bytes)| bytes).sum();
+    let next = match next(&idle, out) {
+        None => Err(GAVE),
+        Some(_) if spare < LEAST => Err(HELD),
+        Some((group, most)) => Ok((group, most.min(spare))),
     };
-    most(false).or_else(|| most(true))
+    Ok(Weighed {
+        all: all.min(spare),
+        next,
+    })
+}
+
+/// The group to ask next of `idle`, each group with its idle cache
+/// above the floors, and how much it has: the one with the most that
+/// has the least worth an ask and isn't `out` of the asking.
+fn next(idle: &[(String, u64)], out: &BTreeSet<String>) -> Option<(String, u64)> {
+    idle.iter()
+        .filter(|(group, bytes)| !out.contains(group) && *bytes >= LEAST)
+        .max_by_key(|(_, bytes)| *bytes)
+        .cloned()
 }
 
 /// The kernel's own memory, and the user's group in it that this process
@@ -264,10 +306,12 @@ pub struct Kernel {
     group: Result<PathBuf, String>,
     /// The groups over it, which keep the account's floors with it.
     over: Vec<PathBuf>,
+    /// The group under it that this process runs in, where it's known.
+    own: Option<String>,
     /// Where the kernel says its memory, `/proc` but in a case.
     proc: PathBuf,
-    /// The groups under the user's whose cache is counted as none idle,
-    /// since they didn't say how much is, each said in the journal once.
+    /// The groups under the user's that are asked for none of their
+    /// cache, each said in the journal once with why.
     uncounted: BTreeSet<String>,
 }
 
@@ -285,22 +329,51 @@ impl Kernel {
     /// The kernel as this process finds it, with the user's group read
     /// from `/proc/self/cgroup`.
     pub fn here() -> Self {
-        let group = fs::read_to_string("/proc/self/cgroup")
-            .map_err(|why| format!("reading /proc/self/cgroup: {why}"))
-            .and_then(|cgroup| {
-                users_group(&cgroup).ok_or_else(|| {
-                    format!("this runs under no group of a user's ({})", cgroup.trim())
-                })
-            });
-        let over = group
-            .as_deref()
-            .map_or_else(|_| Vec::new(), |group| over(group, Path::new(GROUPS)));
+        Self::run_under(
+            fs::read_to_string("/proc/self/cgroup")
+                .map_err(|why| format!("reading /proc/self/cgroup: {why}")),
+        )
+    }
+
+    /// The kernel as a process finds it whose `/proc/PID/cgroup` says
+    /// `cgroup`, or why that wasn't read.
+    fn run_under(cgroup: Result<String, String>) -> Self {
+        let found = cgroup.and_then(|cgroup| {
+            users_group(&cgroup)
+                .ok_or_else(|| format!("this runs under no group of a user's ({})", cgroup.trim()))
+        });
+        let (group, over, own) = match found {
+            Ok((group, own)) => {
+                let over = over(&group, Path::new(GROUPS));
+                (Ok(group), over, own)
+            }
+            Err(why) => (Err(why), Vec::new(), None),
+        };
         Self {
             group,
             over,
+            own,
             proc: PathBuf::from("/proc"),
             uncounted: BTreeSet::new(),
         }
+    }
+
+    /// The idle cache `group`, in `folder`, is asked for, or why it's
+    /// asked for none.
+    fn asked_of(&self, group: &str, folder: &Path) -> Result<u64, String> {
+        if LEFT.contains(&group) {
+            return Err("what the user touches runs there".to_owned());
+        }
+        if self.own.as_deref() == Some(group) {
+            return Err(
+                "the summarizer runs there, and its cache may be the model's own files".to_owned(),
+            );
+        }
+        // A group that doesn't count how often a soft floor in it was
+        // taken from has none of its cache asked for, since the asking
+        // couldn't tell when it took from under one.
+        floor_taken_from(folder)?;
+        above_its_floors(folder)
     }
 
     fn group(&self) -> Result<&Path, String> {
@@ -347,31 +420,34 @@ impl Memory for Kernel {
     }
 
     fn idle(&mut self) -> Result<Vec<(String, u64)>, String> {
-        // What the account holds above its own floors, which no ask
-        // inside it sees: the least of the user's group's and of each
-        // group's over it.
-        let mut most = spare_in(self.group()?)?;
-        for over in &self.over {
-            most = most.min(spare_in(over)?);
-        }
         let mut idle = Vec::new();
         for (group, folder) in self.under()? {
-            // A group that doesn't count how often a soft floor in it
-            // was taken from has none of its cache asked for, since
-            // the asking couldn't tell when it took from under one.
-            match floor_taken_from(&folder).and_then(|_| above_its_floors(&folder)) {
+            // A group the journal said is asked for none stays so, though
+            // it says its cache at a later weighing.
+            if self.uncounted.contains(&group) {
+                continue;
+            }
+            match self.asked_of(&group, &folder) {
                 Ok(bytes) => idle.push((group, bytes)),
                 Err(why) => {
-                    if self.uncounted.insert(group.clone()) {
-                        eprintln!(
-                            "call-transcripts: the summarizer asks for none of {group}'s \
-                             cache: {why}"
-                        );
-                    }
+                    eprintln!(
+                        "call-transcripts: the summarizer asks for none of {group}'s cache: {why}"
+                    );
+                    self.uncounted.insert(group);
                 }
             }
         }
-        Ok(held_to(idle, most))
+        Ok(idle)
+    }
+
+    /// The least of what the user's group and each group over it holds
+    /// above its floors.
+    fn spare(&mut self) -> Result<u64, String> {
+        let mut spare = spare_in(self.group()?)?;
+        for over in &self.over {
+            spare = spare.min(spare_in(over)?);
+        }
+        Ok(spare)
     }
 
     fn taken(&mut self, group: &str) -> Option<u64> {
@@ -420,25 +496,6 @@ fn counted(file: &str, name: &str) -> Option<u64> {
         .and_then(|count| count.trim().parse().ok())
 }
 
-/// The figures of `idle`, each group's idle cache above its floors,
-/// held to `most` bytes in all, in the order the groups are asked: the
-/// first asked keeps what it has, and those after it what is left.
-fn held_to(mut idle: Vec<(String, u64)>, most: u64) -> Vec<(String, u64)> {
-    let mut left = most;
-    let mut held = BTreeSet::new();
-    while let Some((group, bytes)) = next_with(&idle, &held, 1) {
-        let kept = bytes.min(left);
-        left -= kept;
-        for (name, figure) in &mut idle {
-            if *name == group {
-                *figure = kept;
-            }
-        }
-        held.insert(group);
-    }
-    idle
-}
-
 /// The groups over `group` in the cgroup tree, up to its `root`.
 fn over(group: &Path, root: &Path) -> Vec<PathBuf> {
     group
@@ -450,24 +507,27 @@ fn over(group: &Path, root: &Path) -> Vec<PathBuf> {
 }
 
 /// The idle cache of the group in `folder` that an ask of it takes
-/// without touching a floor, in bytes: its idle cache, or with groups
-/// inside it the sum of theirs, each worked out the same way, and no
-/// more than it holds above its own floors. A group inside that can't
-/// be read has ended since it was listed, and holds none.
+/// without touching a floor, in bytes.
 fn above_its_floors(folder: &Path) -> Result<u64, String> {
+    weighed_in(folder).map(|(_, above)| above)
+}
+
+/// The idle cache of the group in `folder`, and how much of it is above
+/// the floors, in bytes: all but what the floors of the groups inside
+/// it keep, each worked out the same way, and no more than the group
+/// holds above its own. A group's counts take in those of the groups
+/// inside it and of groups since ended, which keep no floor.
+fn weighed_in(folder: &Path) -> Result<(u64, u64), String> {
     let spare = spare_in(folder)?;
-    let inside = inside(folder)?;
-    let idle = if inside.is_empty() {
-        let stat = folder.join("memory.stat");
-        idle_in(&said_by(&stat)?)
-            .ok_or_else(|| format!("{} doesn't say its idle cache", stat.display()))?
-    } else {
-        inside
-            .iter()
-            .map(|group| above_its_floors(group).unwrap_or(0))
-            .sum()
-    };
-    Ok(idle.min(spare))
+    let stat = folder.join("memory.stat");
+    let idle = idle_in(&said_by(&stat)?)
+        .ok_or_else(|| format!("{} doesn't say its idle cache", stat.display()))?;
+    let mut kept = 0_u64;
+    for group in inside(folder)? {
+        let (idle, above) = weighed_in(&group)?;
+        kept = kept.saturating_add(idle.saturating_sub(above));
+    }
+    Ok((idle, idle.saturating_sub(kept).min(spare)))
 }
 
 /// The groups inside the group in `folder` that count their own
@@ -553,14 +613,16 @@ const GROUPS: &str = "/sys/fs/cgroup";
 
 /// The folder of the group everything a user runs is under, from
 /// `cgroup`, a process's `/proc/PID/cgroup`: its path down to
-/// `user@UID.service`. A process outside one has none.
-fn users_group(cgroup: &str) -> Option<PathBuf> {
+/// `user@UID.service`, with the group under that which the process
+/// runs in, where it runs in one. A process outside one has none.
+fn users_group(cgroup: &str) -> Option<(PathBuf, Option<String>)> {
     let path = cgroup.lines().find_map(|line| line.strip_prefix("0::/"))?;
     let mut group = PathBuf::from(GROUPS);
-    for part in path.split('/') {
+    let mut parts = path.split('/');
+    for part in parts.by_ref() {
         group.push(part);
         if part.starts_with("user@") && part.ends_with(".service") {
-            return Some(group);
+            return Some((group, parts.next().map(str::to_owned)));
         }
     }
     None
@@ -603,9 +665,19 @@ pub mod stand_in {
         pub shut: Option<&'static str>,
         /// The group a soft floor is taken from in, and by which ask.
         pub breaks: Option<(usize, &'static str)>,
+        /// Whether other reclaim takes from every group's soft floor at
+        /// each pause.
+        pub stirs: bool,
+        /// What the account holds above its own floors.
+        pub spare: u64,
+        /// Why the account's floors can't be read.
+        pub unread_spare: Option<String>,
         /// The memory available at each read of it, the last of them at
         /// every read after.
         pub available: Vec<u64>,
+        /// Why the memory available can't be read, from the read after
+        /// this many.
+        pub unread_available: Option<(usize, String)>,
         /// Why the memory free can't be read, from the read after this
         /// many.
         pub unread_free: Option<(usize, String)>,
@@ -635,7 +707,11 @@ pub mod stand_in {
                 refuses: None,
                 shut: None,
                 breaks: None,
+                stirs: false,
+                spare: u64::MAX,
+                unread_spare: None,
                 available: vec![u64::MAX],
+                unread_available: None,
                 unread_free: None,
                 unread_idle: None,
                 read_free: 0,
@@ -659,7 +735,10 @@ pub mod stand_in {
         fn available(&mut self) -> Result<u64, String> {
             let read = self.did.iter().filter(|did| **did == "available").count();
             self.did.push("available");
-            Ok(self.available[read.min(self.available.len() - 1)])
+            match &self.unread_available {
+                Some((after, why)) if read >= *after => Err(why.clone()),
+                _ => Ok(self.available[read.min(self.available.len() - 1)]),
+            }
         }
 
         fn idle(&mut self) -> Result<Vec<(String, u64)>, String> {
@@ -676,11 +755,16 @@ pub mod stand_in {
             Ok(idle)
         }
 
+        fn spare(&mut self) -> Result<u64, String> {
+            self.unread_spare.clone().map_or(Ok(self.spare), Err)
+        }
+
         fn taken(&mut self, group: &str) -> Option<u64> {
             let rose = self
                 .breaks
                 .is_some_and(|(by, broken)| broken == group && self.asked.len() >= by);
-            Some(7 + u64::from(rose))
+            let stirred = if self.stirs { self.paused.len() } else { 0 };
+            Some(7 + u64::from(rose) + stirred as u64)
         }
 
         fn ask(&mut self, group: &str, bytes: u64) -> io::Result<()> {
@@ -709,6 +793,7 @@ pub mod stand_in {
                 given
             };
             self.free += given;
+            self.spare = self.spare.saturating_sub(given);
             if given < bytes {
                 return Err(io::ErrorKind::WouldBlock.into());
             }
@@ -930,13 +1015,12 @@ mod tests {
     }
 
     #[test]
-    fn the_group_with_the_most_is_asked_first_and_what_the_user_touches_last() {
+    fn the_group_with_the_most_is_asked_first_and_one_with_under_the_least_not_at_all() {
         let idle = |agents: u64| {
             vec![
                 ("agents.slice".to_owned(), agents),
-                ("app.slice".to_owned(), 8 * GIB),
                 ("background.slice".to_owned(), 5 * GIB),
-                ("session.slice".to_owned(), 9 * GIB),
+                ("jobs.slice".to_owned(), 4 * GIB),
             ]
         };
         let out = |groups: &[&str]| -> BTreeSet<String> {
@@ -946,26 +1030,22 @@ mod tests {
         assert_eq!(
             next(3 * GIB, &[]),
             Some((GROUP.to_owned(), 5 * GIB)),
-            "the desktop's own groups, or one with less, went before the one with the most"
+            "a group with less went before the one with the most"
         );
         assert_eq!(
             next(3 * GIB, &[GROUP]),
-            Some(("agents.slice".to_owned(), 3 * GIB))
+            Some(("jobs.slice".to_owned(), 4 * GIB)),
+            "a group out of the asking was asked"
         );
         assert_eq!(
-            next(LEAST - 1, &[GROUP]),
-            Some(("session.slice".to_owned(), 9 * GIB)),
-            "with under the least in every other group, what the user touches isn't asked"
-        );
-        assert_eq!(
-            next(LEAST, &[GROUP]),
+            next(LEAST, &[GROUP, "jobs.slice"]),
             Some(("agents.slice".to_owned(), LEAST))
         );
         assert_eq!(
-            next(0, &[GROUP, "session.slice"]),
-            Some(("app.slice".to_owned(), 8 * GIB))
+            next(LEAST - 1, &[GROUP, "jobs.slice"]),
+            None,
+            "under the least worth an ask was asked for"
         );
-        assert_eq!(next(0, &[GROUP, "session.slice", "app.slice"]), None);
     }
 
     #[test]
@@ -1030,17 +1110,72 @@ mod tests {
         let mut memory = Stood::with(14 * GIB, 9 * GIB);
         memory.others = vec![("jobs.slice", 20 * GIB)];
         memory.shut = Some("jobs.slice");
+        memory.spare = 3 * GIB;
         let made = made(16 * GIB, &mut memory);
         assert_eq!(
             memory.of,
             ["jobs.slice", GROUP, GROUP],
-            "one group's refusal ended the asking of them all"
+            "one group's refusal ended the asking of them all, or the group that refused \
+             kept what the account holds above its floors from the others"
         );
         assert_eq!(
             (made.asks, made.gave, made.short, made.out.len()),
             (2, 1, None, 1)
         );
         assert_eq!(memory.paused.len(), 2, "paused after a refusal");
+    }
+
+    #[test]
+    fn no_ask_is_for_more_than_the_account_holds_above_its_own_floors() {
+        let mut memory = Stood::with(10 * GIB, 9 * GIB);
+        memory.spare = 2 * GIB + GIB / 2;
+        let held = made(16 * GIB, &mut memory);
+        assert_eq!(
+            memory.asked,
+            [GIB, GIB, GIB / 2],
+            "cache the account's own floors keep from the load's reclaim was asked for"
+        );
+        assert_eq!(
+            (held.idle, held.after, held.short.as_deref()),
+            (Some(2 * GIB + GIB / 2), 12 * GIB + GIB / 2, Some(HELD)),
+            "the figure the first ask was weighed by is more than could be asked for, or \
+             the room's line doesn't say it was the account's floors that ended the asking"
+        );
+        let mut memory = Stood::with(14 * GIB, 9 * GIB);
+        memory.spare = LEAST;
+        made(16 * GIB, &mut memory);
+        assert_eq!(
+            memory.asked,
+            [LEAST],
+            "the least worth an ask, held by the account above its floors, wasn't asked for"
+        );
+        let mut memory = Stood::with(14 * GIB, 9 * GIB);
+        memory.unread_spare = Some("reading memory.low: gone".to_owned());
+        let unread = made(16 * GIB, &mut memory);
+        assert_eq!(
+            (unread.asks, unread.idle, unread.short.as_deref()),
+            (
+                0,
+                None,
+                Some("its account's floors not to be read: reading memory.low: gone")
+            )
+        );
+        assert!(
+            memory.asked.is_empty(),
+            "cache was asked for with the account's floors unknown"
+        );
+    }
+
+    #[test]
+    fn a_floor_other_reclaim_takes_from_between_asks_takes_no_group_out() {
+        let mut memory = Stood::with(12 * GIB, 9 * GIB);
+        memory.stirs = true;
+        let made = made(16 * GIB, &mut memory);
+        assert_eq!(
+            (made.asks, made.short, made.out),
+            (4, None, Vec::new()),
+            "a count that rose while the kernel was left be was laid on an ask"
+        );
     }
 
     #[test]
@@ -1098,9 +1233,17 @@ mod tests {
         Kernel {
             group: Ok(group),
             over: Vec::new(),
+            own: None,
             proc: dir.to_owned(),
             uncounted: BTreeSet::new(),
         }
+    }
+
+    /// Says in `folder` that `idle` bytes of its group's cache are
+    /// idle.
+    fn idle_at(folder: &Path, idle: u64) {
+        let stat = format!("inactive_file {idle}\nfile_mapped 0\nfile_dirty 0\nfile_writeback 0\n");
+        fs::write(folder.join("memory.stat"), stat).unwrap();
     }
 
     /// Says in `folder` that its group holds `held` bytes over floors
@@ -1195,9 +1338,9 @@ mod tests {
         // Far above its floors: all that's idle.
         group_in(dir.path(), "background.slice", "50000\n", "0\n", "0\n");
         // 4000 above its soft floor, the greater: no more than that.
-        group_in(dir.path(), "app.slice", "20000\n", "13000\n", "16000\n");
+        group_in(dir.path(), "shared.slice", "20000\n", "13000\n", "16000\n");
         // 2500 above its hard floor, the greater here.
-        group_in(dir.path(), "session.slice", "20000\n", "17500\n", "0\n");
+        group_in(dir.path(), "machine.slice", "20000\n", "17500\n", "0\n");
         // Under its floor: none, and not a count below nothing.
         group_in(dir.path(), "agents.slice", "20000\n", "0\n", "30000\n");
         // A floor of all it holds: none.
@@ -1211,12 +1354,12 @@ mod tests {
             kernel.idle(),
             Ok(figures(&[
                 ("agents.slice", 0),
-                ("app.slice", 4000),
                 ("background.slice", 9000),
                 ("held.service", 0),
                 ("init.scope", 9000),
                 ("kept.service", 0),
-                ("session.slice", 2500),
+                ("machine.slice", 2500),
+                ("shared.slice", 4000),
             ]))
         );
         assert!(
@@ -1234,21 +1377,25 @@ mod tests {
         let floorless = group_in(dir.path(), "jobs.slice", "50000\n", "0\n", "0\n");
         fs::remove_file(floorless.join("memory.low")).unwrap();
         group_in(dir.path(), "odd.slice", "many\n", "0\n", "0\n");
-        let statless = group_in(dir.path(), "app.slice", "50000\n", "0\n", "0\n");
+        let statless = group_in(dir.path(), "shared.slice", "50000\n", "0\n", "0\n");
         fs::write(statless.join("memory.stat"), "file 12\ninactive_file 4\n").unwrap();
         // One whose floor's taking can't be told is asked for none.
-        let untold = group_in(dir.path(), "session.slice", "50000\n", "0\n", "0\n");
+        let untold = group_in(dir.path(), "probe.slice", "50000\n", "0\n", "0\n");
         fs::write(untold.join("memory.events"), "high 0\nmax 0\n").unwrap();
-        for _ in 0..2 {
-            assert_eq!(
-                kernel.idle(),
-                Ok(figures(&[("background.slice", 9000)])),
-                "cache a group didn't say is above its floors was counted idle"
-            );
-        }
+        assert_eq!(
+            kernel.idle(),
+            Ok(figures(&[("background.slice", 9000)])),
+            "cache a group didn't say is above its floors was counted idle"
+        );
         assert_eq!(
             kernel.uncounted.iter().collect::<Vec<_>>(),
-            ["app.slice", "jobs.slice", "odd.slice", "session.slice"]
+            ["jobs.slice", "odd.slice", "probe.slice", "shared.slice"]
+        );
+        fs::write(floorless.join("memory.low"), "0\n").unwrap();
+        assert_eq!(
+            kernel.idle(),
+            Ok(figures(&[("background.slice", 9000)])),
+            "a group the journal said is asked for none was asked once it said its floor"
         );
         assert_eq!(
             above_its_floors(&dir.path().join("group").join("odd.slice")),
@@ -1260,69 +1407,104 @@ mod tests {
     }
 
     #[test]
-    fn idle_cache_under_a_floor_inside_a_group_isnt_counted_as_the_groups() {
+    fn what_the_user_touches_and_the_summarizers_own_group_are_asked_for_none() {
         let dir = tempfile::tempdir().unwrap();
         let mut kernel = kernel_in(dir.path());
-        // 14000 above its own floor, with four groups inside it.
-        let agents = group_in(dir.path(), "agents.slice", "20000\n", "0\n", "6000\n");
-        // Under its hard floor: its 9000 idle can't be had.
-        group_at(&agents.join("node.service"), "2400\n", "2500\n", "0\n");
-        // 3000 above its soft floor.
-        group_at(&agents.join("a.scope"), "3500\n", "0\n", "500\n");
-        // No floor: all 9000 idle, and a folder inside that counts no
-        // memory leaves it the last that does.
-        let last = group_at(&agents.join("b.scope"), "9500\n", "0\n", "0\n");
-        fs::create_dir(last.join("threads")).unwrap();
-        // Ended since it was listed: none.
-        let ended = group_at(&agents.join("c.scope"), "9500\n", "0\n", "0\n");
-        fs::remove_file(ended.join("memory.stat")).unwrap();
+        kernel.own = Some("background.slice".to_owned());
+        for group in [
+            "app.slice",
+            "background.slice",
+            "jobs.slice",
+            "session.slice",
+        ] {
+            group_in(dir.path(), group, "50000\n", "0\n", "0\n");
+        }
         assert_eq!(
             kernel.idle(),
-            Ok(figures(&[("agents.slice", 3000 + 9000)])),
-            "the group's own count, which takes in cache under floors inside it, was used"
+            Ok(figures(&[("jobs.slice", 9000)])),
+            "the desktop's cache, of which the load alone takes only a share, or the cache \
+             of the summarizer's own group, which may be the model it's about to read, is \
+             asked for"
         );
-        fs::write(agents.join("memory.low"), "11000\n").unwrap();
         assert_eq!(
-            kernel.idle(),
-            Ok(figures(&[("agents.slice", 9000)])),
-            "more was counted than the group holds above its own floor"
+            kernel.uncounted.iter().collect::<Vec<_>>(),
+            ["app.slice", "background.slice", "session.slice"]
         );
     }
 
     #[test]
-    fn all_thats_asked_for_is_held_to_what_the_account_holds_above_its_own_floors() {
+    fn a_groups_idle_cache_is_its_own_count_less_what_floors_inside_it_keep() {
         let dir = tempfile::tempdir().unwrap();
         let mut kernel = kernel_in(dir.path());
-        group_in(dir.path(), "app.slice", "50000\n", "0\n", "0\n");
-        group_in(dir.path(), "background.slice", "50000\n", "0\n", "0\n");
-        group_in(dir.path(), "jobs.slice", "50000\n", "0\n", "0\n");
-        floors_in(&dir.path().join("group"), "30000\n", "0\n", "18000\n");
+        // A group's count takes in those of the groups inside it, and
+        // here 5000 more that units since ended left, under no floor.
+        let agents = group_in(dir.path(), "agents.slice", "60000\n", "0\n", "6000\n");
+        idle_at(&agents, 2000 + 9000 + 9000 + 7000 + 5000);
+        // Under its hard floor: its 2000 idle can't be had.
+        let node = group_at(&agents.join("node.service"), "2400\n", "2500\n", "0\n");
+        idle_at(&node, 2000);
+        // 3000 above its soft floor, so 6000 of its 9000 are kept.
+        group_at(&agents.join("a.scope"), "9500\n", "0\n", "6500\n");
+        // No floor: all 9000 idle, and a folder inside that counts no
+        // memory leaves it the last that does.
+        let last = group_at(&agents.join("b.scope"), "9500\n", "0\n", "0\n");
+        fs::create_dir(last.join("threads")).unwrap();
+        // A floor two groups down keeps 3000 of this one's 7000.
+        let unit = group_at(&agents.join("c.service"), "12000\n", "0\n", "0\n");
+        idle_at(&unit, 7000);
+        let inner = group_at(&unit.join("inner.scope"), "4000\n", "4000\n", "0\n");
+        idle_at(&inner, 3000);
+        idle_at(
+            &group_at(&unit.join("other.scope"), "5000\n", "0\n", "0\n"),
+            4000,
+        );
         assert_eq!(
             kernel.idle(),
-            Ok(figures(&[
-                ("app.slice", 0),
-                ("background.slice", 3000),
-                ("jobs.slice", 9000),
-            ])),
-            "more is counted than the 12000 the user's group holds above its soft floor, or \
-             what the user touches keeps its figure ahead of the others"
+            Ok(figures(&[("agents.slice", 3000 + 9000 + 4000 + 5000)])),
+            "cache under a floor inside the group, at any depth, was counted as the \
+             group's to give, or cache that units since ended left was left out"
+        );
+        fs::write(agents.join("memory.low"), "50000\n").unwrap();
+        assert_eq!(
+            kernel.idle(),
+            Ok(figures(&[("agents.slice", 10000)])),
+            "more was counted than the group holds above its own floor"
+        );
+        // A floor inside it that can't be read may keep anything.
+        fs::remove_file(inner.join("memory.min")).unwrap();
+        assert_eq!(kernel.idle(), Ok(Vec::new()));
+        assert_eq!(
+            kernel.uncounted.iter().collect::<Vec<_>>(),
+            ["agents.slice"]
+        );
+    }
+
+    #[test]
+    fn the_account_holds_above_its_floors_the_least_any_of_its_groups_does() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut kernel = kernel_in(dir.path());
+        assert_eq!(kernel.spare(), Ok(100_000));
+        floors_in(&dir.path().join("group"), "30000\n", "0\n", "18000\n");
+        assert_eq!(
+            kernel.spare(),
+            Ok(12000),
+            "the soft floor of the user's own group, which no ask inside it sees, isn't \
+             weighed"
         );
         let over = dir.path().join("over");
         fs::create_dir(&over).unwrap();
         floors_in(&over, "30000\n", "25000\n", "0\n");
         kernel.over = vec![over.clone()];
         assert_eq!(
-            kernel.idle(),
-            Ok(figures(&[
-                ("app.slice", 0),
-                ("background.slice", 0),
-                ("jobs.slice", 5000),
-            ])),
+            kernel.spare(),
+            Ok(5000),
             "a group over the user's with less above its floors didn't hold the asking to that"
         );
+        floors_in(&over, "30000\n", "0\n", "max\n");
+        assert_eq!(kernel.spare(), Ok(0), "a floor of all it holds left some");
         fs::remove_file(over.join("memory.low")).unwrap();
         let why = kernel
-            .idle()
+            .spare()
             .expect_err("an account's floor that can't be read was no floor");
         assert!(
             why.starts_with(&format!(
@@ -1330,6 +1512,44 @@ mod tests {
                 dir.path().display()
             )),
             "said otherwise: {why}"
+        );
+    }
+
+    #[test]
+    fn a_kernel_is_found_by_the_groups_a_process_says_it_runs_in() {
+        let root = Path::new(GROUPS);
+        let kernel = Kernel::run_under(Ok(
+            "0::/user.slice/user-1000.slice/user@1000.service/background.slice/\
+             call-transcripts.service\n"
+                .to_owned(),
+        ));
+        assert_eq!(
+            kernel.group,
+            Ok(root.join("user.slice/user-1000.slice/user@1000.service"))
+        );
+        assert_eq!(
+            kernel.over,
+            [
+                root.join("user.slice/user-1000.slice"),
+                root.join("user.slice")
+            ],
+            "the groups over the user's, which keep the account's floors, aren't read"
+        );
+        assert_eq!(kernel.own.as_deref(), Some("background.slice"));
+        assert_eq!(kernel.proc, Path::new("/proc"));
+        let outside = Kernel::run_under(Ok("0::/system.slice/sshd.service\n".to_owned()));
+        assert_eq!(
+            outside.group,
+            Err("this runs under no group of a user's (0::/system.slice/sshd.service)".to_owned())
+        );
+        assert!(
+            outside.over.is_empty() && outside.own.is_none(),
+            "groups were found for a process under no user's"
+        );
+        let unread = Kernel::run_under(Err("reading /proc/self/cgroup: gone".to_owned()));
+        assert_eq!(
+            unread.group,
+            Err("reading /proc/self/cgroup: gone".to_owned())
         );
     }
 
@@ -1405,11 +1625,16 @@ mod tests {
         let mut kernel = Kernel {
             group: Err("this runs under no group of a user's".to_owned()),
             over: Vec::new(),
+            own: None,
             proc: PathBuf::from("/proc"),
             uncounted: BTreeSet::new(),
         };
         assert_eq!(
             kernel.idle(),
+            Err("this runs under no group of a user's".to_owned())
+        );
+        assert_eq!(
+            kernel.spare(),
             Err("this runs under no group of a user's".to_owned())
         );
         assert!(kernel.ask("jobs.slice", GIB).is_err(), "asked of no group");
@@ -1431,12 +1656,20 @@ mod tests {
             "said otherwise: {why}"
         );
         fs::remove_file(dir.path().join("group").join("memory.min")).unwrap();
-        let why = kernel.idle().expect_err("no floor of the group's was read");
+        let why = kernel
+            .spare()
+            .expect_err("no floor of the group's was read");
         assert!(
             why.starts_with(&format!(
                 "reading {}/group/memory.min: ",
                 dir.path().display()
             )),
+            "said otherwise: {why}"
+        );
+        fs::remove_dir_all(dir.path().join("group")).unwrap();
+        let why = kernel.idle().expect_err("no group was read");
+        assert!(
+            why.starts_with(&format!("reading {}/group: ", dir.path().display())),
             "said otherwise: {why}"
         );
         fs::write(dir.path().join("meminfo"), "MemTotal: 1 kB\n").unwrap();
@@ -1501,9 +1734,18 @@ mod tests {
                       call-transcripts.service\n";
         assert_eq!(
             users_group(cgroup),
-            Some(PathBuf::from(
-                "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service"
+            Some((
+                PathBuf::from("/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service"),
+                Some("background.slice".to_owned())
             ))
+        );
+        assert_eq!(
+            users_group("0::/user.slice/user-1000.slice/user@1000.service\n"),
+            Some((
+                PathBuf::from("/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service"),
+                None
+            )),
+            "the user's own manager, which runs in no group under its own, has no group"
         );
         assert_eq!(users_group("0::/system.slice/sshd.service\n"), None);
         assert_eq!(
