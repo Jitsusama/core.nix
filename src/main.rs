@@ -14397,6 +14397,40 @@ mod tests {
         assert_eq!(says(true), Some(true), "and one with does");
     }
 
+    // A person's machine whose shell brings his sessions back itself
+    // can't yet give a window to one its node began, so its node is
+    // started to begin none after a boot until that shell's press
+    // reaches such a session. The word is a flag a unit may say in
+    // its environment, and its help says what stays as it was.
+    #[test]
+    fn a_node_is_told_to_begin_no_session_again_after_a_boot() {
+        let told = |words: &[&str]| {
+            Command::try_parse_from([["mycelium", "node"].as_slice(), words].concat())
+                .map(|asked| matches!(asked.action, Some(Action::Node(_))))
+                .map_err(|refused| refused.to_string())
+        };
+        assert_eq!(
+            told(&["--boot-begins-none"]),
+            Ok(true),
+            "a node takes the word"
+        );
+        let node = Command::command();
+        let node = node.find_subcommand("node").expect("the node's command");
+        let flag = node
+            .get_arguments()
+            .find(|flag| flag.get_id() == "boot_begins_none");
+        let help = flag.and_then(|flag| flag.get_long_help().or_else(|| flag.get_help()));
+        let help = help.map(ToString::to_string).unwrap_or_default();
+        let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        for said in [
+            "MYCELIUM_BOOT_BEGINS_NONE",
+            "kept and told as ever",
+            "No room takes it",
+        ] {
+            assert!(help.contains(said), "the flag's help says {said}: {help:?}");
+        }
+    }
+
     #[test]
     fn a_node_is_told_of_the_queue_s_record_another_account_keeps() {
         let told = |words: &[&str]| match Command::try_parse_from(
