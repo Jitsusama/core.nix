@@ -2856,6 +2856,78 @@ mod tests {
         }
     }
 
+    // What a node says of its room every node must hear: each word of
+    // why its lacks go unsaid, as the record's reader words it, and a
+    // fault past the bound cut there.
+    #[test]
+    fn every_why_a_node_says_of_its_room_is_one_a_node_hears() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let queue = home.path().join("told.json");
+        let at = queue.display();
+        let missing = told(&queue, KEPT_AT).expect_err("no record is there");
+        assert!(
+            missing.contains("isn't there"),
+            "as its reader says it: {missing}"
+        );
+        for read in [
+            Ok(None),
+            Err(missing),
+            Err(format!("{at} can't be read: it is no plain file")),
+            Err(format!(
+                "{at} is no queue's record: it stops reading as one at line 1, column 1"
+            )),
+            Err(format!("{at} is of shape 9, and this node reads shape 1")),
+            Err(format!("{at} can't be read: {}", "x".repeat(400))),
+            Err("y".repeat(400)),
+        ] {
+            let word = lacks_unsaid(&queue, &read).expect("a record that says nothing has a why");
+            assert!(
+                word.chars().count() <= 160 && !word.contains("told.json"),
+                "{word:?} is cut at the bound and leaves the record's path out"
+            );
+            assert_eq!(
+                passed_on(&word),
+                serde_json::json!(word),
+                "what a node says of its room is heard as said"
+            );
+        }
+        assert_eq!(
+            lacks_unsaid(&queue, &Err("y".repeat(400))),
+            Some(format!("its queue's record {}", "y".repeat(141))),
+            "a fault past the bound is cut at a hundred and sixty characters"
+        );
+    }
+
+    // What a node holds a heard word to is its opening, its length
+    // and its letters, and no more. So a word that opens as a node's
+    // does and says what no node would is heard still, the opening
+    // alone is a why, and the lone marks that lean a line's order
+    // without turning a run of it (U+200E, U+200F, U+061C) pass, said
+    // and heard. Each is known and pinned, so a change to any is seen.
+    #[test]
+    fn a_heard_why_is_held_to_its_opening_its_length_and_its_letters_alone() {
+        for word in [
+            "its queue's record is whole and its room lacks nothing",
+            "its queue's record ",
+            "its queue's record isn't \u{200e}there",
+            "its queue's record isn't \u{200f}there",
+            "its queue's record isn't \u{61c}there",
+        ] {
+            assert_eq!(
+                passed_on(word),
+                serde_json::json!(word),
+                "{word:?} opens as a node's word does, so it is heard as said"
+            );
+        }
+        let queue = Path::new("/run/queue/told.json");
+        let fault = "/run/queue/told.json can't be read: \u{200e}dab\u{200f}\u{61c} at line 1";
+        assert_eq!(
+            lacks_unsaid(queue, &Err(fault.to_owned())).as_deref(),
+            Some("its queue's record can't be read: \u{200e}dab\u{200f}\u{61c} at line 1"),
+            "a fault's lone marks are said on with it"
+        );
+    }
+
     // A node older than the word hears it from one that says it, and
     // a later build may say it otherwise: what this build doesn't
     // read of it must cost the room nothing else.
