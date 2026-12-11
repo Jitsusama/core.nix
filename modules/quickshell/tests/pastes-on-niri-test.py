@@ -282,11 +282,24 @@ def newest_is(copied: str) -> Callable[[], bool]:
     return lambda: copied in json.dumps(copies_listed()[:1])
 
 
+def clipboard_heard() -> str:
+    """Give the text the history says the clipboard holds, "" until it has heard it."""
+    try:
+        records = history_answer({"ask": "list"})
+    except OSError:
+        return ""
+    held = [record["now"] for record in records if record.get("key") == "now:clipboard"]
+    return str(cast("dict[str, object]", held[0])["text"]) if held else ""
+
+
 def test_the_copies_kept_are_there_again_once_the_history_starts_anew(shell: Shell) -> None:
     """Copies kept outlive the history that kept them: lost and started anew, it lists the same.
 
     Each row is the same whole: its number, its words and when it came, the newest too, which
     the clipboard still holds as the new history first hears it and is no copy made again.
+    The rows are read only once the new history says it has heard the clipboard: read before,
+    they are the list as it was taken up, which a history that made its first hearing a new
+    copy would show the same (a council, 2026-12-11).
     """
     older = "a copy kept before its history went"
     newest = "the copy the clipboard held as it went"
@@ -296,7 +309,7 @@ def test_the_copies_kept_are_there_again_once_the_history_starts_anew(shell: She
     before = copies_listed()
     with launcher_on_niri.history_lost(shell):
         pass
-    until(lambda: len(copies_listed()) == len(before), "listed as many copies as it kept before")
+    until(lambda: clipboard_heard() == newest, f"heard the clipboard hold {newest!r}")
     after = copies_listed()
     assert after == before, f"its copies changed as it started anew: {after}, from {before}"
     texts = [cast("dict[str, object]", row["held"])["text"] for row in after[:2]]

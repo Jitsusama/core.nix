@@ -8,15 +8,23 @@
 //! back once its program lets go, and the session they were kept in:
 //! the compositor's socket, as its file's number and making say it. A
 //! run that finds its own session's list takes it up (main.rs); any
-//! other list, and every file no list names, is removed, so a copy
-//! never outlives the session it was made in, whatever keeps the
-//! directory. That should be the runtime directory, which is memory.
+//! other list, and every file no list names, is removed as a run
+//! starts, so no session is shown another's copies. Between a session's
+//! end and the next start its copies stand on file, which nothing reads:
+//! the directory should be the runtime directory, which is memory and
+//! this account's alone, and goes when the account's last session does.
+//!
+//! A copy and the list are each made under another name and renamed, so
+//! a write that fails part way leaves nothing a list could name: a
+//! text's file cut short was taken up as his copy (a council,
+//! 2026-12-11).
 //!
 //! The list was memory alone, and a change of the launcher's words
 //! restarts this program, since its unit names them, so Copies emptied
 //! at every such change (2026-12-11).
 
 use std::env;
+use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
@@ -56,6 +64,34 @@ pub fn written(path: &Path, bytes: &[u8]) -> io::Result<()> {
         .write_all(bytes)
 }
 
+/// Writes a file whole or not at all: under a name of its making, then
+/// renamed over whatever stood there. One that fails leaves nothing
+/// under the name, nor its making.
+pub fn replaced(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut making = OsString::from(path);
+    making.push(".making");
+    let making = PathBuf::from(making);
+    // One a run before this left half made would refuse the new one.
+    let _ = fs::remove_file(&making);
+    let made = written(&making, bytes).and_then(|()| fs::rename(&making, path));
+    if made.is_err() {
+        let _ = fs::remove_file(&making);
+    }
+    made
+}
+
+/// What a copy's file holds, where it is a file: a link, a pipe or a
+/// directory under a copy's name is not his copy, and reading a pipe
+/// would never end.
+pub fn read(path: &Path) -> Option<Vec<u8>> {
+    fs::symlink_metadata(path)
+        .ok()
+        .filter(fs::Metadata::is_file)?;
+    // A copy that can't be read is left out of what's taken up, and the
+    // start says how many it took up of those listed (main.rs).
+    fs::read(path).ok()
+}
+
 /// The name of the file a text copy is kept in.
 pub fn text_file(id: u64) -> String {
     format!("{id}.txt")
@@ -78,6 +114,12 @@ pub fn session() -> Option<String> {
         .map(PathBuf::from)
         .unwrap_or_default()
         .join(display);
+    session_of(&socket)
+}
+
+/// The session a compositor's socket names, or none where it has no
+/// file.
+pub fn session_of(socket: &Path) -> Option<String> {
     let made = fs::metadata(socket).ok()?;
     Some(format!(
         "{}:{}.{:09}",
@@ -108,11 +150,7 @@ pub fn save(dir: &Path, session: &str, list: &List) -> io::Result<()> {
         "holds": list.holds,
         "copies": copies,
     });
-    let making = dir.join(format!("{LIST}.making"));
-    // One a run before this left half made would refuse the new one.
-    let _ = fs::remove_file(&making);
-    written(&making, said.to_string().as_bytes())?;
-    fs::rename(making, dir.join(LIST))
+    replaced(&dir.join(LIST), said.to_string().as_bytes())
 }
 
 /// The list a run before this one left for the same session. None where
@@ -149,33 +187,56 @@ pub fn listed(dir: &Path, session: &str) -> Option<List> {
     })
 }
 
-/// Removes every file in the directory but those named.
+/// Removes everything in the directory but the files named, a directory
+/// with what it holds, since one left there would otherwise refuse
+/// every start after it. It goes on past one it can't remove, and says
+/// the first such.
 pub fn cleared(dir: &Path, kept: &[String]) -> io::Result<()> {
+    let mut refused = Ok(());
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !kept.contains(&name) {
-            fs::remove_file(entry.path())?;
+        if kept.contains(&name) {
+            continue;
         }
+        // Asked of the entry itself, so a link to a directory goes alone.
+        let removed = if entry.file_type()?.is_dir() {
+            fs::remove_dir_all(entry.path())
+        } else {
+            fs::remove_file(entry.path())
+        };
+        refused = refused.and(removed);
     }
-    Ok(())
+    refused
+}
+
+/// A directory of its own for one test's copies, empty, which no two
+/// tests may ask for by one name: they run beside each other, and each
+/// would empty the other's (a council, 2026-12-11).
+#[cfg(test)]
+pub fn directory(name: &str) -> PathBuf {
+    use std::collections::BTreeSet;
+    use std::sync::{Mutex, PoisonError};
+    static TAKEN: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+    let fresh = TAKEN
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(name.to_owned());
+    assert!(fresh, "two tests keep their copies in {name}");
+    let dir = env::temp_dir().join(format!("clipboard-history-{}-{name}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    prepared(&dir).unwrap();
+    dir
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{LIST, List, Listed, cleared, listed, prepared, save, written};
-    use std::env;
+    use super::{
+        LIST, List, Listed, cleared, directory, listed, read, replaced, save, session_of, written,
+    };
     use std::fs;
-    use std::os::unix::fs::PermissionsExt;
-    use std::path::PathBuf;
-
-    /// A directory of its own for one test.
-    fn directory(name: &str) -> PathBuf {
-        let dir = env::temp_dir().join(format!("clipboard-files-{}-{name}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        prepared(&dir).unwrap();
-        dir
-    }
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::net::UnixListener;
 
     fn list() -> List {
         List {
@@ -200,7 +261,7 @@ mod tests {
 
     #[test]
     fn a_list_is_read_back_as_it_was_written_by_its_own_session_alone() {
-        let dir = directory("round");
+        let dir = directory("files-round");
         save(&dir, "41:1.000000002", &list()).unwrap();
         assert_eq!(
             listed(&dir, "41:1.000000002"),
@@ -219,7 +280,7 @@ mod tests {
 
     #[test]
     fn a_list_written_again_replaces_the_one_before() {
-        let dir = directory("again");
+        let dir = directory("files-again");
         save(&dir, "s", &list()).unwrap();
         let fewer = List {
             copies: Vec::new(),
@@ -239,7 +300,7 @@ mod tests {
 
     #[test]
     fn a_list_that_reads_as_none_is_no_list() {
-        let dir = directory("torn");
+        let dir = directory("files-torn");
         assert_eq!(listed(&dir, "s"), None, "a list was read where none is");
         written(&dir.join(LIST), b"{\"session\": \"s\", \"next\": 4, \"cop").unwrap();
         assert_eq!(listed(&dir, "s"), None, "a torn list was read as one");
@@ -248,7 +309,7 @@ mod tests {
 
     #[test]
     fn a_copy_named_by_a_path_is_left_out() {
-        let dir = directory("paths");
+        let dir = directory("files-paths");
         let said = serde_json::json!({
             "session": "s", "next": 9, "holds": null,
             "copies": [
@@ -270,12 +331,79 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    /// A session is its compositor's socket: the same asked twice,
+    /// another once a compositor binds the name anew, and none with no
+    /// socket there. The first socket is kept by another name, as no
+    /// compositor would, so the second can't be given its file's number.
+    #[test]
+    fn a_session_is_its_compositors_socket_and_no_other() {
+        let dir = directory("files-session");
+        let socket = dir.join("wayland-1");
+        assert_eq!(session_of(&socket), None, "a session with no socket");
+        let first = UnixListener::bind(&socket).unwrap();
+        let named = session_of(&socket);
+        assert!(named.is_some(), "a bound socket names no session");
+        assert_eq!(session_of(&socket), named, "one socket named two sessions");
+        fs::rename(&socket, dir.join("before")).unwrap();
+        let second = UnixListener::bind(&socket).unwrap();
+        assert_ne!(
+            session_of(&socket),
+            named,
+            "a compositor started again is the session before"
+        );
+        drop((first, second));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A file is written whole or not at all: over one already there,
+    /// past a making a run before left, and with nothing left under
+    /// either name where its making can't be made.
+    #[test]
+    fn a_file_is_replaced_whole_or_not_at_all() {
+        let dir = directory("files-replaced");
+        let file = dir.join("1.txt");
+        written(&dir.join("1.txt.making"), b"half").unwrap();
+        replaced(&file, b"one").unwrap();
+        replaced(&file, b"two").unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"two", "the first stood");
+        let mode = fs::metadata(&file).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600, "it is another account's to read");
+        // A directory where its making goes refuses the making.
+        let refused = dir.join("2.txt");
+        fs::create_dir(dir.join("2.txt.making")).unwrap();
+        assert!(
+            replaced(&refused, b"three").is_err(),
+            "it was written with no making"
+        );
+        assert!(!refused.exists(), "a file that failed was left");
+        fs::remove_dir(dir.join("2.txt.making")).unwrap();
+        let left: Vec<_> = fs::read_dir(&dir).unwrap().collect();
+        assert_eq!(left.len(), 1, "a making was left beside it: {left:?}");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn only_a_file_is_read_as_a_copy() {
+        let dir = directory("files-read");
+        written(&dir.join("1.txt"), b"one").unwrap();
+        symlink(dir.join("1.txt"), dir.join("2.txt")).unwrap();
+        fs::create_dir(dir.join("3.txt")).unwrap();
+        assert_eq!(read(&dir.join("1.txt")), Some(b"one".to_vec()));
+        assert_eq!(read(&dir.join("2.txt")), None, "a link was read");
+        assert_eq!(read(&dir.join("3.txt")), None, "a directory was read");
+        assert_eq!(read(&dir.join("4.txt")), None, "no file was read");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn clearing_leaves_only_what_is_named() {
-        let dir = directory("cleared");
+        let dir = directory("files-cleared");
         for name in ["1.txt", "2.png", LIST, "stray"] {
             written(&dir.join(name), b"x").unwrap();
         }
+        // A directory left there goes with what it holds.
+        fs::create_dir(dir.join("folder")).unwrap();
+        written(&dir.join("folder/inside"), b"x").unwrap();
         cleared(&dir, &["1.txt".to_owned(), LIST.to_owned()]).unwrap();
         let mut left: Vec<String> = fs::read_dir(&dir)
             .unwrap()

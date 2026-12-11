@@ -32,10 +32,14 @@
 //! the copies the run before kept, their numbers and times as they were
 //! and the clipboard given back what it held. It should be the runtime
 //! directory, since that's memory too, and a list another session left
-//! is removed with its files, so a copy goes when its session does. A
+//! is removed with its files as a run starts, so no session is shown
+//! another's copies; until that start they stand there unread. A run
+//! that keeps none (`--keep 0`) removes what one that kept left. A
 //! picture is a PNG, JPEG, WebP or GIF, read only when the copy offers no
 //! text, as a spreadsheet's cells offer both. Without `--files`, text is
 //! kept in memory alone, until this run ends, and no picture is kept.
+//! Text on file takes no part of `--room`: it is bounded by what's kept
+//! times `--largest`, as it was in memory alone.
 //!
 //! A copy a password manager marks as secret is never kept, nor text larger
 //! than `--largest`, nor a picture larger than `--largest-picture`. The
@@ -616,7 +620,8 @@ fn hashed(bytes: &[u8]) -> u64 {
 /// for, how much room pictures have, what the clipboard holds as the
 /// shell is told it, and how many times what's served has changed. Then
 /// whether the copies are a run before's and nothing has been heard
-/// since, and whether the list couldn't be written and that was said.
+/// since, whether the list couldn't be written and that was said, and
+/// the same of a text copy's file.
 struct History {
     copies: VecDeque<Copy>,
     keep: usize,
@@ -629,6 +634,40 @@ struct History {
     changes: u64,
     taken_up: bool,
     unlisted: bool,
+    unkept: bool,
+}
+
+/// How a start found what a run before it kept: with no directory to
+/// keep copies in, with no session to name, with no list of this
+/// session's, or with one, of whose copies it kept so many.
+#[derive(Debug, PartialEq)]
+enum Found {
+    Nowhere,
+    Unnamed,
+    Unlisted,
+    Listed { kept: usize, of: usize },
+}
+
+impl Found {
+    /// What a start says of it in the journal, so Copies found empty
+    /// after a restart says why (a council, 2026-12-11). Nothing where
+    /// no copy is on file.
+    fn said(&self, dir: &Path) -> Option<String> {
+        let dir = dir.display();
+        match self {
+            Found::Nowhere => None,
+            Found::Unnamed => Some(format!(
+                "No copies are taken up or kept in {dir}: there is no compositor's socket \
+                 to name this session by."
+            )),
+            Found::Unlisted => Some(format!(
+                "No copies are taken up: {dir} lists none for this session."
+            )),
+            Found::Listed { kept, of } => Some(format!(
+                "Took up {kept} of the {of} copies {dir} lists for this session."
+            )),
+        }
+    }
 }
 
 /// What the clipboard holds once a program copies: nothing of a secret,
@@ -658,6 +697,7 @@ impl History {
             changes: 0,
             taken_up: false,
             unlisted: false,
+            unkept: false,
         }
     }
 
@@ -667,21 +707,29 @@ impl History {
     /// they bound any copy. One whose file is gone or can't be read is
     /// left out, and every file it then doesn't keep is removed, another
     /// session's list and copies among them. With no session to name it
-    /// starts empty and writes no list.
-    fn take_up(&mut self, session: Option<String>) -> io::Result<()> {
+    /// starts empty and writes no list. Answers how it found them.
+    fn take_up(&mut self, session: Option<String>) -> io::Result<Found> {
         let Some(dir) = self.files.clone() else {
-            return Ok(());
+            return Ok(Found::Nowhere);
         };
         files::prepared(&dir)?;
         let list = session
             .as_deref()
             .and_then(|session| files::listed(&dir, session));
+        let mut found = match (&session, &list) {
+            (None, _) => Found::Unnamed,
+            (Some(_), None) => Found::Unlisted,
+            (Some(_), Some(list)) => Found::Listed {
+                kept: 0,
+                of: list.copies.len(),
+            },
+        };
         self.session = session;
         if let Some(list) = list {
             self.next = self.next.max(list.next);
             for listed in list.copies.iter().rev() {
                 if let Some(content) = taken_up(&dir, listed) {
-                    self.next = self.next.max(listed.id + 1);
+                    self.next = self.next.max(listed.id.saturating_add(1));
                     self.add(Copy {
                         at: listed.at,
                         id: listed.id,
@@ -694,6 +742,9 @@ impl History {
                 .and_then(|id| self.copies.iter().find(|kept| kept.id == id))
                 .map(|kept| kept.content.clone());
             self.taken_up = !self.copies.is_empty();
+            if let Found::Listed { kept, .. } = &mut found {
+                *kept = self.copies.len();
+            }
         }
         // A list taken up is left where it is, and written over whole
         // just after, so no stop between the two leaves copies with no
@@ -704,15 +755,16 @@ impl History {
         }
         files::cleared(&dir, &kept)?;
         self.list();
-        Ok(())
+        Ok(found)
     }
 
     /// Writes the list of what it keeps beside the copies, where it has a
     /// directory and a session to keep it for, and takes the list away
     /// where it keeps none, so the directory of one that forgot
-    /// everything is empty. A list that can't be written is said once:
-    /// the copies stand in this run, and a restart takes up the last list
-    /// written, or none.
+    /// everything is empty. A list that can't be written is said once,
+    /// and once again should one fail after one that was: the copies
+    /// stand in this run, and a restart takes up the last list written,
+    /// or none.
     fn list(&mut self) {
         let (Some(dir), Some(session)) = (&self.files, &self.session) else {
             return;
@@ -745,8 +797,9 @@ impl History {
             holds,
             copies,
         };
-        if let Err(error) = files::save(dir, session, &list)
-            && !std::mem::replace(&mut self.unlisted, true)
+        let saved = files::save(dir, session, &list);
+        if let Err(error) = &saved
+            && !self.unlisted
         {
             eprintln!(
                 "The list of copies can't be written in {}: {error}. A restart won't find \
@@ -754,16 +807,33 @@ impl History {
                 dir.display()
             );
         }
+        self.unlisted = saved.is_err();
     }
 
     /// Keeps a text copy's file, where copies have files. One already
-    /// there is the same text under the same number, copied again.
-    fn keep_text(&self, copy: &Copy) {
-        if let (Some(dir), Some(_), Content::Text(text)) =
-            (&self.files, &self.session, &copy.content)
-        {
-            let _ = files::written(&dir.join(files::text_file(copy.id)), text.as_bytes());
+    /// there is the same text under the same number, copied again. One
+    /// that can't be written is said once, and once again should one
+    /// fail after one that was: its copy stands in this run, and a
+    /// restart leaves it out.
+    fn keep_text(&mut self, copy: &Copy) {
+        let (Some(dir), Some(_), Content::Text(text)) = (&self.files, &self.session, &copy.content)
+        else {
+            return;
+        };
+        let file = dir.join(files::text_file(copy.id));
+        if file.exists() {
+            return;
         }
+        let kept = files::replaced(&file, text.as_bytes());
+        if let Err(error) = &kept
+            && !self.unkept
+        {
+            eprintln!(
+                "A copy can't be written in {}: {error}. A restart won't find it.",
+                dir.display()
+            );
+        }
+        self.unkept = kept.is_err();
     }
 
     /// Removes the file of a copy no longer kept.
@@ -1029,14 +1099,15 @@ fn taken_up(dir: &Path, listed: &files::Listed) -> Option<Content> {
         }
         // A copy whose file is gone or torn is left out of what's taken
         // up, the rest standing: it was his copy, never the list's word.
-        return fs::read_to_string(path).ok().map(Content::Text);
+        let text = String::from_utf8(files::read(&path)?).ok()?;
+        return Some(Content::Text(text));
     };
     let kind = PICTURE.iter().copied().find(|known| known == kind)?;
     if listed.file != format!("{}.{}", listed.id, extension(kind)) {
         return None;
     }
     // As for text: a picture whose file is gone is left out, alone.
-    let bytes = fs::read(&path).ok().filter(|bytes| !bytes.is_empty())?;
+    let bytes = files::read(&path).filter(|bytes| !bytes.is_empty())?;
     Some(Content::Picture(Picture {
         id: listed.id,
         kind,
@@ -1570,10 +1641,13 @@ fn lost(error: impl std::fmt::Display) -> String {
 
 fn run(settings: &Settings, words: Words, emoji: Vec<Value>) -> Result<(), String> {
     let mut history = History::new(settings.keep, settings.files.clone(), settings.room);
-    history.take_up(files::session()).map_err(|e| {
-        let dir = settings.files.as_deref().unwrap_or(Path::new(""));
-        format!("can't keep copies in {}: {e}", dir.display())
-    })?;
+    let dir = settings.files.as_deref().unwrap_or(Path::new(""));
+    let found = history
+        .take_up(files::session())
+        .map_err(|e| format!("can't keep copies in {}: {e}", dir.display()))?;
+    if let Some(said) = found.said(dir) {
+        eprintln!("{said}");
+    }
     let connection = Connection::connect_to_env().map_err(|e| format!("no Wayland: {e}"))?;
     let (globals, mut queue) =
         registry_queue_init::<State>(&connection).map_err(|e| format!("no registry: {e}"))?;
@@ -1621,7 +1695,8 @@ fn run(settings: &Settings, words: Words, emoji: Vec<Value>) -> Result<(), Strin
         offers: HashMap::new(),
         largest: settings.largest,
         largest_picture: settings.largest_picture,
-        pictures: settings.files.is_some(),
+        // One that keeps none has a directory only to clear it.
+        pictures: settings.files.is_some() && settings.keep > 0,
         manager,
         device,
         held: None,
@@ -1791,13 +1866,7 @@ mod tests {
         assert_eq!(readable(&types(&["text/plain", OURS]), true), None);
     }
 
-    /// A directory of its own for one test's copies, empty.
-    fn directory(name: &str) -> PathBuf {
-        let dir = env::temp_dir().join(format!("clipboard-history-{}-{name}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        files::prepared(&dir).unwrap();
-        dir
-    }
+    use files::directory;
 
     /// A history as a run starts one: its copies in `dir`, kept for
     /// `session`, those a run before it left there taken up.
@@ -1990,7 +2059,7 @@ mod tests {
 
     #[test]
     fn a_run_started_again_takes_up_what_the_one_before_kept() {
-        let dir = directory("again");
+        let dir = directory("taken-up");
         let mut before = run_in(&dir, "s", 10);
         before.copied(text("one"));
         before.copied(picture(b"a picture"));
@@ -2165,6 +2234,204 @@ mod tests {
             0o700,
             "the directory is another account's to read"
         );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A start says how it found what a run before kept, so Copies
+    /// found empty after one says why: so many of those listed, none
+    /// listed for this session, or no session to name.
+    #[test]
+    fn a_start_says_how_many_copies_it_took_up_or_why_none() {
+        let dir = directory("found");
+        let mut before = run_in(&dir, "s", 10);
+        for said in ["one", "two", "three"] {
+            before.copied(text(said));
+        }
+        fs::remove_file(dir.join("2.txt")).unwrap();
+        let start = |session: Option<&str>| {
+            History::new(10, Some(dir.clone()), 100)
+                .take_up(session.map(str::to_owned))
+                .unwrap()
+        };
+        let found = start(Some("s"));
+        assert_eq!(found, Found::Listed { kept: 2, of: 3 });
+        assert_eq!(
+            found.said(Path::new("/run/copies")).as_deref(),
+            Some("Took up 2 of the 3 copies /run/copies lists for this session.")
+        );
+        assert_eq!(start(Some("another")), Found::Unlisted);
+        assert_eq!(start(None), Found::Unnamed);
+        let nowhere = history(10).take_up(Some("s".to_owned())).unwrap();
+        assert_eq!(nowhere, Found::Nowhere);
+        assert_eq!(
+            nowhere.said(&dir),
+            None,
+            "a run with no copies on file said it found some"
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A run that keeps none has the directory only to clear it: what
+    /// a run that kept left there is removed, and nothing is put there.
+    /// With the collection turned off its unit named no directory, so
+    /// every text copy stood on file where nothing could forget it (a
+    /// council, 2026-12-11).
+    #[test]
+    fn a_run_that_keeps_none_removes_what_one_that_kept_left() {
+        let dir = directory("keeps-none");
+        let mut before = run_in(&dir, "s", 10);
+        before.copied(text("one"));
+        before.copied(picture(b"a picture"));
+        let mut none = run_in(&dir, "s", 0);
+        assert_eq!(
+            names(&dir),
+            Vec::<String>::new(),
+            "a run that keeps none left copies on file"
+        );
+        assert_eq!(none.copied(text("two")), None, "it kept a copy");
+        assert_eq!(
+            names(&dir),
+            Vec::<String>::new(),
+            "a run that keeps none put a copy on file"
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A run with less room for pictures, or that keeps fewer, takes up
+    /// no more than it has room for and keeps, the newest, and the rest
+    /// leave their files.
+    #[test]
+    fn a_run_that_keeps_fewer_takes_up_the_newest_alone() {
+        let dir = directory("fewer");
+        let mut before = run_in(&dir, "s", 10);
+        before.copied(picture(b"aaaa"));
+        before.copied(text("two"));
+        before.copied(picture(b"bbbb"));
+        before.copied(text("four"));
+        let mut tight = History::new(10, Some(dir.clone()), 4);
+        tight.take_up(Some("s".to_owned())).unwrap();
+        assert_eq!(
+            names(&dir),
+            ["2.txt", "3.png", "4.txt", files::LIST],
+            "the newer picture went for room, or the older one stayed"
+        );
+        let after = run_in(&dir, "s", 2);
+        assert_eq!(
+            keys(&after),
+            ["row:copies:4", "row:copies:3"],
+            "it took up more than it keeps, or not the newest"
+        );
+        assert_eq!(names(&dir), ["3.png", "4.txt", files::LIST]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A text copy whose file can't be written is said and left with
+    /// nothing under its name, so no restart takes up a copy cut short;
+    /// the next that can be is kept, and a failure after it is said
+    /// anew. A directory where its making goes refuses the file.
+    #[test]
+    fn a_text_copy_that_cant_be_written_leaves_no_file_and_the_next_is_kept() {
+        let dir = directory("unwritten");
+        let mut kept = run_in(&dir, "s", 10);
+        fs::create_dir(dir.join("1.txt.making")).unwrap();
+        kept.copied(text("one"));
+        assert!(kept.unkept, "a copy that couldn't be written wasn't said");
+        assert!(!dir.join("1.txt").exists(), "a copy not written has a file");
+        fs::remove_dir(dir.join("1.txt.making")).unwrap();
+        kept.copied(text("two"));
+        assert!(!kept.unkept, "a failure after this one would go unsaid");
+        assert_eq!(names(&dir), ["2.txt", files::LIST]);
+        assert_eq!(keys(&kept), ["row:copies:2", "row:copies:1"]);
+        let mut after = History::new(10, Some(dir.clone()), 100);
+        let found = after.take_up(Some("s".to_owned())).unwrap();
+        assert_eq!(
+            found,
+            Found::Listed { kept: 1, of: 2 },
+            "a restart didn't leave out just the copy with no file"
+        );
+        assert_eq!(keys(&after), ["row:copies:2"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A list that can't be written is said, and one written after it
+    /// lets the next failure be said anew.
+    #[test]
+    fn a_list_that_cant_be_written_is_said_again_after_one_that_was() {
+        let dir = directory("unlisted");
+        let mut kept = run_in(&dir, "s", 10);
+        let making = dir.join(format!("{}.making", files::LIST));
+        fs::create_dir(&making).unwrap();
+        kept.copied(text("one"));
+        assert!(kept.unlisted, "a list that couldn't be written wasn't said");
+        assert!(!dir.join(files::LIST).exists(), "a list was written");
+        fs::remove_dir(&making).unwrap();
+        kept.copied(text("two"));
+        assert!(!kept.unlisted, "a failure after this one would go unsaid");
+        assert_eq!(
+            keys(&run_in(&dir, "s", 10)),
+            ["row:copies:2", "row:copies:1"]
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// What a run that took copies up hears first is a copy made again
+    /// unless it is the newest kept: an older one heard first comes to
+    /// the front as copied now.
+    #[test]
+    fn an_older_copy_heard_first_after_a_restart_is_made_again() {
+        let dir = directory("older-first");
+        let mut before = run_in(&dir, "s", 10);
+        before.copied(text("older"));
+        before.copied(text("newest"));
+        before.copies[1].at = 5;
+        before.list();
+        let mut after = run_in(&dir, "s", 10);
+        let again = after.copied(text("older")).unwrap();
+        assert!(again.at > 5, "an older copy heard first kept its time");
+        assert_eq!(keys(&after), ["row:copies:1", "row:copies:2"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A list is taken at its word only for what this program would
+    /// have written: text under its number's own name, a picture of a
+    /// type it reads under its number and that type's ending, each a
+    /// file. Anything else it names is left out and removed.
+    #[test]
+    fn a_copy_listed_as_no_run_would_have_written_it_is_left_out() {
+        let dir = directory("refused");
+        let named = |id: u64, file: &str, kind: Option<&str>| files::Listed {
+            id,
+            at: 1,
+            file: file.to_owned(),
+            kind: kind.map(str::to_owned),
+        };
+        let copies = vec![
+            named(1, "2.txt", None),
+            named(3, "3.tiff", Some("image/tiff")),
+            named(4, "4.jpg", Some("image/png")),
+            named(5, "5.txt", None),
+            named(6, "6.png", Some("image/png")),
+            named(7, "7.txt", None),
+        ];
+        for name in ["2.txt", "3.tiff", "4.jpg", "8.txt", "7.txt"] {
+            files::written(&dir.join(name), b"kept").unwrap();
+        }
+        std::os::unix::fs::symlink(dir.join("8.txt"), dir.join("5.txt")).unwrap();
+        files::written(&dir.join("6.png"), b"").unwrap();
+        let list = files::List {
+            next: 9,
+            holds: Some(1),
+            copies,
+        };
+        files::save(&dir, "s", &list).unwrap();
+        let after = run_in(&dir, "s", 10);
+        assert_eq!(
+            keys(&after),
+            ["row:copies:7"],
+            "a copy was taken up that no run would have written so"
+        );
+        assert_eq!(after.current, None, "it gives back a copy it left out");
+        assert_eq!(names(&dir), ["7.txt", files::LIST]);
         fs::remove_dir_all(dir).unwrap();
     }
 
