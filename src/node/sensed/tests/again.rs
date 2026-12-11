@@ -148,6 +148,7 @@ fn a_refusal_taken_up_again_is_no_word_to_its_cell() {
         refused: vec![refused],
         unshown: Vec::new(),
         fence: crate::declared::Kind::Strict,
+        untold: None,
     };
     let refusing = cells(&[("aaaaaa", cell)]);
     tray.stand(&refusing, 1_000);
@@ -587,6 +588,7 @@ pub(super) fn refusing(why: &str, named: Option<&str>) -> BTreeMap<String, Cell>
         refused: vec![refused],
         unshown: Vec::new(),
         fence: crate::declared::Kind::Strict,
+        untold: None,
     };
     cells(&[("aaaaaa", cell)])
 }

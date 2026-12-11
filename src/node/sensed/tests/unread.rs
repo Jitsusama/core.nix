@@ -180,6 +180,7 @@ fn a_refusal_that_rested_unread_is_told_at_the_nodes_next_count() {
         refused: vec![refused],
         unshown: Vec::new(),
         fence: crate::declared::Kind::Strict,
+        untold: None,
     };
     let refusing = cells(&[("aaaaaa", cell)]);
     tray.stand(&refusing, 1_000);
@@ -650,6 +651,7 @@ fn an_ask_only_named_on_past_a_refusal_is_a_word_that_its_reader_has_it() {
         refused: vec![refused],
         unshown: Vec::new(),
         fence: crate::declared::Kind::Strict,
+        untold: None,
     };
     tray.stand(&cells(&[("aaaaaa", cell)]), 1_000);
     let named = asked_by_name(&tray, 0);

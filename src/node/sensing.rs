@@ -284,6 +284,9 @@ pub(super) struct Cell {
     /// The fence it was held to as its senses were judged: the
     /// strictest where none could be told.
     pub fence: Kind,
+    /// Why its fence couldn't be told, where it couldn't, so a refusal
+    /// says that and not that it runs strict ([`Fence::told`]).
+    pub untold: Option<&'static str>,
 }
 
 impl Default for Cell {
@@ -295,6 +298,7 @@ impl Default for Cell {
             refused: Vec::new(),
             unshown: Vec::new(),
             fence: Kind::Strict,
+            untold: None,
         }
     }
 }
@@ -379,6 +383,7 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
         refused: asked.refused,
         unshown: Vec::new(),
         fence: fence.kind(),
+        untold: fence.told().err(),
     };
     for wanted in asked.taken {
         let unit = wanted.sense.unit();
@@ -506,6 +511,7 @@ pub(super) fn shut(sessions: &[Session], here: &str) -> BTreeMap<String, Cell> {
             refused: asked.refused,
             unshown: Vec::new(),
             fence: Kind::Strict,
+            untold: None,
         };
         for wanted in asked.taken {
             let unit = wanted.sense.unit();
@@ -994,12 +1000,16 @@ impl Sensing {
         }
         for cell in cells.values_mut() {
             let fence = cell.fence;
+            let judged = match cell.untold {
+                Some(untold) => format!("a cell whose fence can't be told ({untold})"),
+                None => format!("a cell that runs {fence}"),
+            };
             let shut = |wanted: &Wanted| {
                 let unit = wanted.sense.unit().to_string();
                 let (_, maker) = kept.get(&unit).filter(|(at, _)| fence >= *at)?;
                 Some(format!(
                     "{unit} isn't open on {maker}, the machine that made this room and \
-                     reads it for it, to a cell that runs {fence}"
+                     reads it for it, to {judged}"
                 ))
             };
             let mut taken = Vec::new();
