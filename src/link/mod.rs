@@ -7819,19 +7819,7 @@ impl<S: Store> End<S> {
             Frame::Lent { ask, lent } => self.runs.lent(ask, lent),
             // Dropping it lets the lender's answer go.
             Frame::Unlend { ask } => drop(self.runs.lending.remove(&ask)),
-            // A lend carries a key, so it is taken only from a machine its
-            // key proved, never one whose hello merely names the machine
-            // this one borrows from.
-            Frame::Hands(_) if !self.proven => said!(
-                "mycelium: {} handed this machine a lend over a link its key didn't prove, \
-                 which is dropped",
-                self.other
-            ),
-            Frame::Hands(_) if self.node.is_none() => said!(
-                "mycelium: {} handed this machine a lend, which no node here takes",
-                self.other
-            ),
-            Frame::Hands(handed) => drop(self.handed_on.send_replace(Some(handed))),
+            Frame::Hands(handed) => self.take_hands(handed),
             Frame::Carry {
                 ask,
                 quest,
@@ -9632,6 +9620,28 @@ impl<S: Store> End<S> {
         }
         let node = self.node.clone();
         node.ok_or_else(|| format!("this link reaches no node of {here}'s"))
+    }
+
+    /// Takes what the other end `handed` this machine to lend its own
+    /// sessions from, for this machine's node. A lend carries a key, so
+    /// it is taken only from a machine its key proved, never one whose
+    /// hello merely names the machine this one borrows from, and only
+    /// where a node here takes it; the log says which it was not.
+    fn take_hands(&self, handed: Hands) {
+        if !self.proven {
+            said!(
+                "mycelium: {} handed this machine a lend over a link its key didn't prove, \
+                 which is dropped",
+                self.other
+            );
+        } else if self.node.is_none() {
+            said!(
+                "mycelium: {} handed this machine a lend, which no node here takes",
+                self.other
+            );
+        } else {
+            drop(self.handed_on.send_replace(Some(handed)));
+        }
     }
 
     /// Hands a lend the other end asks of this machine to its lender, only
