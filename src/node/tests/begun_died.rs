@@ -252,6 +252,26 @@ async fn a_session_begun_again_in_no_tree_is_left_as_begun_nine_minutes_on() {
     );
 }
 
+// A line with no tree whose session has no presence here at all is
+// left as begun however long ago it was asked: nothing here says
+// its session never ran, and a row the node makes of the line
+// itself is no presence's word of it.
+#[tokio::test]
+async fn a_session_begun_again_with_no_presence_here_is_left_as_begun_eleven_minutes_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "p1", ("s-none", "NONE01"), &none);
+    begun_and_over(&skiff, dir.path(), "p1", None).await;
+    asked_ago(dir.path(), "p1", 11);
+    looks_twice(&skiff);
+    let kept = line(dir.path(), "p1").expect("its line");
+    assert!(
+        kept["again"]["why"].is_null() && kept["again"]["waits"] == 0 && kept["uncut"].is_null(),
+        "left as begun eleven minutes on: {kept}"
+    );
+}
+
 // A line marked for a hold that died is marked and said once, and
 // its hold's last line once and within a bound, however many looks
 // follow while its wait lasts. And the session's row says it waits,
