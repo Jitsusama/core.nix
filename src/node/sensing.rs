@@ -4438,6 +4438,56 @@ mod tests {
         );
     }
 
+    // A row of 11 December 2026: a room's cell was told its sense was
+    // taken, the machine that made the room shut its unit a second
+    // on, and the cell, waiting, heard nothing of it.
+    #[tokio::test(start_paused = true)]
+    async fn a_wait_is_answered_once_the_maker_shuts_a_unit_it_took() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        assert_eq!(why, None, "the node's table is taken");
+        let one = (58, 500);
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        let mine = format!("{TERN}/12");
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&mine]), true);
+        shared.gather_senses_once(&open).await;
+        (shared.client, shared.client_started) = (Some(one.0), Some(one.1));
+        let read = shared.sensed("AAAAAA".to_owned(), 0).await;
+        let Ok(Response::Sensed(records)) = read else {
+            panic!("the cell reads its senses: {read:?}");
+        };
+        assert_eq!(records[0]["state"], json!("taken"), "it is told taken");
+        let after = records[0]["seq"].as_u64().expect("a count");
+        let waiting = {
+            let shared = shared.clone();
+            tokio::spawn(async move { shared.sensed_within("AAAAAA".to_owned(), after, 30).await })
+        };
+        settled().await;
+        assert!(!waiting.is_finished(), "nothing moved past its count");
+
+        let loosest = BTreeMap::from([(mine.clone(), Kind::None)]);
+        let shut = std::slice::from_ref(&mine);
+        assert!(
+            shared.sensing.shut_by_maker("osprey", shut, &loosest),
+            "the maker's word is kept"
+        );
+        shared.gather_senses_once(&open).await;
+
+        let answered = tokio::time::timeout(Duration::from_secs(20), waiting).await;
+        let Ok(Ok(Ok(Response::Sensed(moved)))) = answered else {
+            panic!("the wait is answered as its sense is refused: {answered:?}");
+        };
+        let states: Vec<&Value> = moved.iter().map(|record| &record["state"]).collect();
+        assert_eq!(
+            states,
+            [&json!("refused")],
+            "a sense told taken and then refused is said refused to the cell that waits"
+        );
+    }
+
     // A row of 10 December 2026: a cell's senses were let go and
     // taken again in one second while it waited, and its wait heard
     // nothing of what moved in the hour after.
