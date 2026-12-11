@@ -5,8 +5,8 @@
 //! on the cell this names. Once the node says where he was, this file
 //! gives way to it.
 
-use std::fs::{self, File};
-use std::io::Read;
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use crate::node;
@@ -109,12 +109,28 @@ impl Last {
 /// made where there's none. They're written beside the file and moved
 /// over it, so a window that reads it meanwhile reads the old words
 /// or these, whole.
+///
+/// The file beside is one this makes, never one it finds: its name
+/// can be told from the window's process, so whatever else may write
+/// the folder could lay a link there to a file of Joel's, and words
+/// written through it would be written into that file as him. What
+/// lies at the name is taken away, the link and not what it names,
+/// and the file is made only where nothing is.
 pub(crate) fn write_whole(file: &Path, words: &str) {
     let beside = file.with_extension(std::process::id().to_string());
+    let made = || {
+        let mut new = OpenOptions::new();
+        new.write(true).create_new(true);
+        new.open(&beside).or_else(|_| {
+            fs::remove_file(&beside)?;
+            new.open(&beside)
+        })
+    };
     let written = file
         .parent()
         .map_or(Ok(()), fs::create_dir_all)
-        .and_then(|()| fs::write(&beside, words))
+        .and_then(|()| made())
+        .and_then(|mut made| made.write_all(words.as_bytes()))
         .and_then(|()| fs::rename(&beside, file));
     if written.is_err() {
         // What the portal keeps of him is a kindness to the next
@@ -235,6 +251,35 @@ mod tests {
         assert_eq!(last.read(), None, "a folder was read as a cell");
         let beside = folder.join(format!("work.{}", std::process::id()));
         assert!(!beside.exists(), "what was written beside it was left");
+    }
+
+    #[test]
+    fn a_link_laid_where_it_writes_beside_the_file_is_taken_away_and_not_written_through() {
+        let state = State::of("linked");
+        let folder = state.0.join("portal/last");
+        fs::create_dir_all(&folder).expect("the folder kept in");
+        // A file of his, and a link to it where the window's next
+        // write goes before it's moved over the realm's file.
+        let his = state.0.join("his-own");
+        fs::write(&his, "his words\n").expect("a file of his");
+        let beside = folder.join(format!("home.{}", std::process::id()));
+        std::os::unix::fs::symlink(&his, &beside).expect("a link");
+        let mut last = state.last("home");
+        last.keep("GATE01");
+        let held = fs::read_to_string(&his).expect("his file");
+        assert_eq!(held, "his words\n", "the link was written through");
+        assert_eq!(last.read().as_deref(), Some("GATE01"), "nothing kept");
+        let kept = fs::symlink_metadata(folder.join("home")).expect("the file");
+        assert!(kept.is_file(), "the realm's file is a link");
+        assert!(fs::symlink_metadata(&beside).is_err(), "the link was left");
+        // One that names nothing is no file there either.
+        std::os::unix::fs::symlink(state.0.join("nowhere"), &beside).expect("a link");
+        last.keep("MIRROR");
+        assert_eq!(last.read().as_deref(), Some("MIRROR"), "nothing kept");
+        assert!(
+            !state.0.join("nowhere").exists(),
+            "the link's file was made"
+        );
     }
 
     #[test]
