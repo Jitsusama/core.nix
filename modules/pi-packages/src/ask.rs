@@ -170,7 +170,7 @@ pub fn asked<'a>(words: &[&'a str]) -> Result<Asked<'a>, Failure> {
         ("update", []) => Ok(Asked::Update {
             file,
             pace: if given.now { Pace::Now } else { Pace::Spaced },
-            at: None,
+            at: given.at,
         }),
         ("sweep", []) => Ok(Asked::Sweep(file)),
         ("release", []) => Ok(Asked::Release(file)),
