@@ -12,8 +12,9 @@ use tokio::io::AsyncWrite;
 
 use crate::handover;
 use crate::hold;
+use crate::link::sending::share::Doing;
 use crate::link::tally::Counted;
-use crate::link::{Doing, End, Frame, send};
+use crate::link::{End, Frame, send};
 use crate::share::exchange::Exchange;
 use crate::store::Store;
 
