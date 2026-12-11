@@ -3856,6 +3856,15 @@ mod tests {
             &[key(KeyCode::Esc, NONE), letter('/'), letter('x')],
         );
         assert_eq!(modes.caret(), 1);
+        // And so has a pattern he sought before, written whole.
+        let recalls = [
+            key(KeyCode::Backspace, NONE),
+            letter('g'),
+            key(KeyCode::Left, NONE),
+            key(KeyCode::Up, NONE),
+        ];
+        assert_eq!(sought(&mut modes, &recalls).last(), Some(&tries("gat")));
+        assert_eq!(modes.caret(), 3);
     }
 
     #[test]

@@ -504,6 +504,20 @@ mod tests {
             pressed(&mut modes, &[enter()]),
             [Does::Sprout { words, place }]
         );
+        // An ask opens with the caret at its end, wherever it stood
+        // in the command that asked.
+        let mut modes = normal();
+        let mut keys = typed(&format!(":Sprout {WORK}"));
+        keys.extend([key(KeyCode::Home, NONE), enter()]);
+        pressed(&mut modes, &keys);
+        assert!(modes.asks_where(WORK), "Normal at rest is asked");
+        pressed(&mut modes, &typed("co"));
+        assert_eq!((line(&modes), modes.caret()), ("co", 2));
+        // Tab finishes the place's end, and the caret is after it.
+        let tab = [key(KeyCode::Left, NONE), key(KeyCode::Tab, NONE)];
+        assert_eq!(pressed(&mut modes, &tab).len(), 1, "Tab asked for places");
+        modes.places_found("co", false, found(&["~/src/core"]));
+        assert_eq!((line(&modes), modes.caret()), ("~/src/core", 10));
     }
 
     #[test]
