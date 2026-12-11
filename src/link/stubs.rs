@@ -824,8 +824,10 @@ pub fn linked(presences: &[Presence], there: &str) -> Vec<String> {
 /// `presences` living in reach by its own machine's word, which says
 /// of none told that it ended ([`super::says_ended`]), on a machine
 /// that is neither `maker` nor among `theirs`, those the maker said
-/// its own links reach too. No more than [`MOST_FROM`] of one machine,
-/// the first by their ids, with how many were left over that.
+/// its own links reach too. Each lists no more addresses than a
+/// maker's row says ([`super::shown`], its `row_says`). No more than
+/// [`MOST_FROM`] of one machine, the first by their ids, with how many
+/// were left over that.
 pub fn beside(
     presences: &[Presence],
     maker: &str,
@@ -853,6 +855,7 @@ pub fn beside(
         left += sessions.len().saturating_sub(MOST_FROM);
         for (session, presence) in sessions.into_iter().take(MOST_FROM) {
             let own = own_of(&addresses(&presence.session, &presence.body), &held);
+            let own = super::shown::row_says(&presence.session, &own);
             let mut stub = stub_of(presence, machine, &own);
             if let Some(said) = stub.as_object_mut() {
                 said.remove(FENCE);
