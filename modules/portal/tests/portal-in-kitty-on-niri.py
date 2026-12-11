@@ -203,12 +203,14 @@ SOUGHT = "waits on"
 # That line from its second word, with the end of line a yank by letters
 # takes where it ends on the square past the line's last letter.
 TO_ITS_END = "on  rooms link to rooms\n"
-# What the portal's line opens with in Normal, while a command is typed,
-# while whole lines are selected, and while letters are.
-NORMAL = "NOR"
-COMMANDING = "CMD"
-LINES = "V-L"
-LETTERS = "VIS"
+# What the portal's line opens with while whole lines are selected and while
+# letters are, in the words his editor's line names those modes by. In Normal
+# it names none, as his editor's names none, and while a command is typed it
+# is the row under the line that says so, by the colon it opens with.
+NORMAL = ""
+COMMANDING = ":"
+LINES = "visual line"
+LETTERS = "visual"
 # What the stand-in node says the cell that needs Joel does now: the first
 # when the finder comes to rest on it, and the second a few seconds on.
 DOES = ("Reading what the build said", "Cutting the next build")
@@ -298,11 +300,13 @@ FITS = "STEWRD  The Steward Keeps"
 CHOSEN_NAMED = "The Steward Keeps What Waits on Joel"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
-CELL = "INS"
+CELL = "insert"
 FINDER = "Cells"
-# Every word the portal's line may open with, which tells the line from the
-# row under it, where a note or what's typed stands only for a moment.
-MODES = (NORMAL, LINES, LETTERS, CELL, COMMANDING)
+# Every mode the portal's line names, and what the row under it opens with
+# while something is typed there: a command, a search either way, or a place
+# asked for.
+NAMES = (CELL, LETTERS, LINES)
+PROMPTS = (COMMANDING, "/", "?", "in: ")
 # The list a level out names the list of what needs Joel by this, and in
 # that list the stand-in node's one cell that needs him asks this.
 NEEDING = "Needs you"
@@ -522,8 +526,20 @@ class Desk:
         )
 
     def opens(self, word: str) -> bool:
-        """Say whether the portal's line opens with a word."""
-        return line(self.listening).split()[:1] == [word]
+        """Say whether the window reads as in a mode.
+
+        His editor's line names a mode only while the keys aren't going to Normal, and its
+        command line says its own, and so does the portal's. Normal is told by what isn't
+        there: the window drawn, no mode named, and nothing typed on the row under the line.
+        A command being typed is told by that row's colon, and the rest by the mode the line
+        names.
+        """
+        told = placed(self.listening)
+        if word == COMMANDING:
+            return told[-1].startswith(COMMANDING)
+        if word == NORMAL:
+            return any(told[:-1]) and not mode(told[-2]) and not told[-1].startswith(PROMPTS)
+        return mode(told[-2]) == word
 
     def shows(self, words: str) -> bool:
         """Say whether kitty's screen holds some words."""
@@ -577,21 +593,78 @@ def copied() -> list[str]:
     return [yanked.strip() for yanked in clipboard().splitlines()]
 
 
+def height(listening: str) -> int:
+    """Give how many rows kitty says its window has, or none where it says nothing."""
+    said = asked("kitty", "@", "--to", listening, "ls")
+    if said.returncode != 0:
+        return 0
+    desktop = json.loads(said.stdout)
+    windows = (window for outer in desktop for tab in outer["tabs"] for window in tab["windows"])
+    return next((window["lines"] for window in windows), 0)
+
+
+def placed(listening: str) -> list[str]:
+    """Give each row of kitty's screen by its place, without the blanks a row ends in.
+
+    The portal's line names no mode in Normal, so no word tells it from the row under it,
+    and the two are read by where they are: the last row but one and the last. `kitty @`
+    drops the newlines its answer ends in, so the blank rows a screen ends in aren't told,
+    and the row under the line is blank but for a moment. So what it tells is counted from
+    the top, and the rows it left out are blank ones, up to as many as kitty says the window
+    has. `counted` holds it to leaving out no others.
+    """
+    told = [row.strip() for row in screen(listening).splitlines()]
+    return told + [""] * (max(height(listening), 2) - len(told))
+
+
 def under(listening: str) -> str:
-    """Give the last row of kitty's screen that holds anything: what's typed, a note or the line."""
-    rows = [row.strip() for row in screen(listening).splitlines() if row.strip()]
-    return rows[-1] if rows else ""
+    """Give the last row of kitty's screen: what's typed, a note, or nothing."""
+    return placed(listening)[-1]
 
 
 def line(listening: str) -> str:
-    """Give the portal's line, which a note or what's typed may stand under for a moment.
+    """Give the portal's line, the row over the last, which a note or what's typed is under."""
+    return placed(listening)[-2]
 
-    The row under the line is blank but for that moment, so the line is the last row that
-    holds anything or the one before it: whichever opens with a mode's name, as only the
-    line does.
+
+def mode(line: str) -> str:
+    """Give the mode a line names, the longest of the names its words open with, or none."""
+    words = line.split()
+    opening = (name for name in NAMES if words[: len(name.split())] == name.split())
+    return max(opening, key=len, default="")
+
+
+def counted(desk: Desk) -> None:
+    """Hold kitty to telling every row of its screen once the last holds what's typed.
+
+    A row is read by its place, which names the right row only where each row told is one
+    row of the screen and none but blank ones at the end is left out. Kitty tells two rows
+    as one where the first ran on into the second, and then every place after is a row off.
     """
-    rows = [row.strip() for row in screen(listening).splitlines() if row.strip()]
-    return next((row for row in reversed(rows[-2:]) if row.split()[0] in MODES), "")
+
+    def counts() -> tuple[int, int]:
+        return len(screen(desk.listening).splitlines()), height(desk.listening)
+
+    def wrong() -> str:
+        told, has = counts()
+        return (
+            f"kitty told {told} rows of a window it says has {has}, with the last row typed "
+            f"on, so no row can be read by its place:\n{screen(desk.listening)}"
+        )
+
+    until(lambda: counts()[0] == counts()[1], wrong, node=desk.node, kitty=desk.kitty)
+
+
+def sought(desk: Desk) -> None:
+    """Type a search for words the cell printed, and hold the row under the line to it.
+
+    It is the first thing a run types on kitty's last row, which is when kitty can be held
+    to telling every row.
+    """
+    press(f"/{SOUGHT}")
+    counted(desk)
+    typed = f"/{SOUGHT}"
+    desk.held(lambda: typed in under(desk.listening), "the line didn't hold the search typed")
 
 
 def until(
@@ -692,8 +765,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press("-k", "Escape")
     held(lambda: opens(NORMAL), "Escape hadn't given Normal")
     shot(pictures, "2-escape")
-    press(f"/{SOUGHT}")
-    held(lambda: f"/{SOUGHT}" in under(desk.listening), "the line didn't hold the search typed")
+    sought(desk)
     press("-k", "Return")
     held(lambda: opens(NORMAL), "Return hadn't ended the search")
     shot(pictures, "3-slash-a-pattern-return")
@@ -782,11 +854,11 @@ def by_what_fits(desk: Desk, pictures: Path) -> None:
     held(lambda: desk.opens(NORMAL), "Escape on the command line hadn't given Normal")
     # While a command is typed the line says of the cells what it says
     # in Normal, and names no command.
-    of_cells = line(desk.listening).split()[1:]
+    of_cells = line(desk.listening).split()
     press(":")
     held(lambda: under(desk.listening) == ":", ": hadn't opened the command line")
     said = "the line said otherwise of the cells while a command was typed than in Normal"
-    held(lambda: line(desk.listening).split() == [COMMANDING, *of_cells], said)
+    held(lambda: desk.opens(COMMANDING) and line(desk.listening).split() == of_cells, said)
     shot(pictures, "29c5-nothing-typed")
     press("-k", "Escape")
     held(lambda: desk.opens(NORMAL), "Escape on an empty command line hadn't given Normal")
