@@ -62221,7 +62221,9 @@ mod tests {
     }
 
     /// What skiff says over `lines` until `many` of the lines `ids`
-    /// have gone, with no keep between.
+    /// have gone. It moves the link's clock on to no keep, and a
+    /// keep may come between all the same: one the link came to late
+    /// (the case of a sayer that ended, below).
     async fn until_went(
         lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
         ids: &[String],
@@ -62330,15 +62332,25 @@ mod tests {
     // Council 000143: a link that ended with lines remembered or
     // still owed forgot them and said nothing, so a link dropped
     // while a room came back was the old loss with no trace of it.
+    //
+    // Two keeps' worth and one are owed, so some are owed still as
+    // the link ends whatever a keep it came to late said first (the
+    // case of a sayer that ended, above; our council on that cure,
+    // 000126: F18, F22). With 201 owed such a keep said the last of
+    // them before this let the pipe go, and the link, right, said it
+    // forgets one line with none owed.
     #[tokio::test(start_paused = true)]
     async fn a_link_that_ends_says_how_many_lines_sent_ahead_it_forgets() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = skiff_among_rooms();
-        let ahead = lines_of_ebb(&skiff, 201);
-        let (gone, said) = line_to(201, "G0NE01", "@WREN09");
-        skiff.send_here(&gone, said);
         let (end, mut lines, writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
-        keeps_until_went(&mut lines, &ahead, 201).await;
+        // Said once the link stands and its far end reads, since so
+        // many fill the pipe between the two.
+        let (gone, said) = line_to(401, "G0NE01", "@WREN09");
+        skiff.send_here(&gone, said);
+        heard_until(&mut lines, |frame| message_of(frame, &gone)).await;
+        let ahead = lines_of_ebb(&skiff, 401);
+        keeps_until_went(&mut lines, &ahead, 401).await;
         skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
         until_went(&mut lines, &ahead, 200).await;
 
@@ -62346,11 +62358,26 @@ mod tests {
         let ended = tokio::time::timeout(PATIENCE, end).await;
         assert!(ended.is_ok(), "the link ended as its far end went");
         let said = said_holding("ahead of their sayer as this link ends").await;
-        assert_eq!(
-            said,
-            "skiff forgets 2 of its own sessions' lines it sent tern ahead of their sayer as \
-             this link ends, 1 of them owed again behind a presence said since: the link \
-             after this says again only those within its reach",
+        assert!(
+            said.starts_with("skiff forgets ")
+                && said.ends_with(
+                    " of them owed again behind a presence said since: the link after this \
+                     says again only those within its reach"
+                ),
+            "it says what it forgets as it ends: {said}"
+        );
+        let forgotten = said.split(' ').nth(2).and_then(|n| n.parse::<usize>().ok());
+        let owed = said
+            .split("as this link ends, ")
+            .nth(1)
+            .and_then(|rest| rest.split(' ').next())
+            .and_then(|n| n.parse::<usize>().ok());
+        // One worth went, and what a keep it came to late said of a
+        // second before the pipe went is owed no more.
+        assert!(
+            owed.is_some_and(|owed| (1..=201).contains(&owed) && forgotten == Some(owed + 1)),
+            "it forgets each line still owed and the one whose sayer never came, and says how \
+             many of them are owed: {said}"
         );
     }
 
@@ -62540,6 +62567,13 @@ mod tests {
     // Two hundred go between two keeps, however many presences are
     // said between them: thirteen seats back within a minute are
     // thirteen such passes.
+    //
+    // A keep the link came to late says the line past two hundred
+    // while this reads to the others' presences, and says its
+    // machine as it ends (the case of a sayer that ended, above; our
+    // council on that cure, 000126: F18, F22). So the line may go
+    // there where a machine was said there too, and only one that
+    // went with none said went behind another's presence alone.
     #[tokio::test(start_paused = true)]
     async fn no_more_lines_go_again_between_two_keeps_whatever_presence_is_said() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -62557,17 +62591,22 @@ mod tests {
             skiff.start_here(other, seat, true);
             between.extend(heard_until(&mut lines, |frame| presence_of(frame, other)).await);
         }
-        assert_eq!(
-            times_in_all(&between, &ahead),
-            0,
+        let early = times_in_all(&between, &ahead);
+        let kept = between
+            .iter()
+            .any(|frame| matches!(frame, Frame::Machine(_)));
+        assert!(
+            early == 0 || (early == 1 && kept),
             "the line past two hundred went ahead of a keep, behind another's presence: \
              {between:?}"
         );
-        let heard = through_keeps(&mut lines, 2).await;
+        // Through two machines said and on until it went, as one is
+        // said apart from a keep too.
+        let heard = keeps_until_went(&mut lines, &ahead, 1 - early).await;
         assert_eq!(
             times_in_all(&heard, &ahead),
-            1,
-            "it went behind the keep after: {heard:?}"
+            1 - early,
+            "it went once in all, behind a keep: {heard:?}"
         );
     }
 
