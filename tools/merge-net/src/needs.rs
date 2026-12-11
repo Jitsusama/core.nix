@@ -20,8 +20,9 @@ mod wider;
 
 /// Say whether the branch's change runs VM tests before merging, and which,
 /// then each of a Mac's comparisons its gate passed without (`macs.rs`).
-pub fn needs(base: &str) -> Result<ExitCode, String> {
-    let answered = answer(base);
+/// Asked what it `touched`, a head no gate passed at says `wider.rs`'s list alone.
+pub fn needs(base: &str, touched: bool) -> Result<ExitCode, String> {
+    let answered = answer(base, touched);
     // A tree with edits holds what no gate at its head saw, so its record
     // speaks only of the commit.
     let clean = git(&["status", "--porcelain"]).is_ok_and(|status| status.is_empty());
@@ -32,7 +33,7 @@ pub fn needs(base: &str) -> Result<ExitCode, String> {
 }
 
 /// Say whether the branch's change runs VM tests before merging, and which.
-fn answer(base: &str) -> Result<ExitCode, String> {
+fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
     let began = state::now();
     let head = git(&["rev-parse", "HEAD"])?;
     let merge_base = git(&["merge-base", "HEAD", base])?;
@@ -71,11 +72,12 @@ fn answer(base: &str) -> Result<ExitCode, String> {
     // hasn't, so changed-checks is asked which moved; it costs an
     // evaluation, which only a change touching an area or a VM test's
     // files pays, and none whose gate already passed at its head.
-    if kept.is_none() && !gated::asked_by_ready() {
-        print!(
-            "{}",
-            wider::said(&wide.tests, &owning, base, known.is_some())
-        );
+    if wider::owed(kept.is_some(), gated::asked_by_ready()) {
+        let early = (&wide, owning.as_slice(), known.is_some());
+        print!("{}", wider::said(early, base, lock_moved, touched));
+        if touched {
+            return Ok(ExitCode::SUCCESS);
+        }
     }
     let (said, asked) = gated::moved(kept, gated::asked_by_ready(), || moved_from(base))?;
     say_asked(asked, &head);

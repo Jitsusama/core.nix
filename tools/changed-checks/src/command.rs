@@ -35,11 +35,14 @@ const OPTIONS: [(&str, &str); 8] = [
 /// What a run that builds, VM tests aside, says as it starts. Until 11
 /// December a writer asked `merge-net needs` only once this run was
 /// green, and started the VM tests it named then, so a landing waited
-/// on tests it could have run while the gate went. It never says
-/// `beside`, the word a run keeps for a base evaluated with its tree.
+/// on tests it could have run while the gate went. The ask it names
+/// evaluates nothing, so it takes no turn from this run or another's.
+/// It never says `beside`, the word a run keeps for a base evaluated
+/// with its tree.
 const NEEDS_BESIDE: &str = "changed-checks: this run builds no VM test. Asked now in this \
-     tree, `merge-net needs` says at once which VM tests the change may owe a pass of before \
-     it merges, so any can run while this run goes rather than after it.";
+     tree, `merge-net needs --touched` names at once, with no evaluation, the VM tests the \
+     change may owe a pass of before it merges, so any can run while this run goes rather \
+     than after it.";
 
 /// Say that a comparison of `system`'s checks with the base `short`
 /// begins and, of a `gate`, a run that builds with the VM tests left
