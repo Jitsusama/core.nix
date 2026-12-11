@@ -3905,24 +3905,74 @@ struct Doubt {
     twice: bool,
 }
 
-/// What a link keeps of the READMEs a worker sent whose front
-/// matter would have landed open, none written over this end's
+/// Why a worker's README isn't written here: written, a look would
+/// read nothing of what it says ([`says_nothing`]).
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum SaysNothing {
+    /// Its front matter would land open past [`WORKER_FRONT_MOST`]
+    /// bytes.
+    Open,
+    /// Its first line would land longer than the [`README_MOST`]
+    /// bytes a look reads.
+    Long,
+}
+
+impl SaysNothing {
+    /// What the log says a worker's README so refused is.
+    fn sent(self) -> String {
+        match self {
+            Self::Open => format!(
+                "whose front matter, as it would land here, isn't closed within its first \
+                 {WORKER_FRONT_MOST} bytes, further in than this machine takes of a worker's"
+            ),
+            Self::Long => format!(
+                "whose first line, as it would land here, runs past the {README_MOST} \
+                 bytes a look reads of a README, which would then say nothing to one"
+            ),
+        }
+    }
+
+    /// What a hand-over held back says of a worker waited on for a
+    /// README so refused, with who ends the wait and how.
+    fn waited(self) -> String {
+        match self {
+            Self::Open => format!(
+                "its README not taken, since its front matter would land here open past \
+                 {WORKER_FRONT_MOST} bytes and this machine holds no README of the quest: \
+                 the seat that wrote it ends this by closing its front matter within its \
+                 first {WORKER_FRONT_MOST} bytes as it lands here"
+            ),
+            Self::Long => format!(
+                "its README not taken, since its first line would land here past the \
+                 {README_MOST} bytes a look reads and this machine holds no README of the \
+                 quest: the seat that wrote it ends this by ending that line sooner"
+            ),
+        }
+    }
+}
+
+/// What a link keeps of the READMEs a worker sent that a look
+/// would have read nothing of, their front matter landing open or
+/// their first line too long, none written over this end's
 /// ([`Exchange::keeping_front`]).
 #[derive(Default)]
 struct FrontKept {
-    /// The quests the log said it of, which it says once a quest.
-    said: BTreeSet<String>,
+    /// The quests the log said it of, which it says once a quest
+    /// for each reason and for each of going beside and not being
+    /// taken.
+    said: BTreeSet<(String, SaysNothing, bool)>,
     /// The quest whose README, about to be put beside this end's, is
-    /// one so refused, from the refusal to the telling of the copy
-    /// ([`Exchange::put_beside`]), which takes it: the quest's
-    /// sessions are told why that copy is beside.
-    beside: Option<String>,
+    /// one so refused, and why, from the refusal to the telling of
+    /// the copy ([`Exchange::put_beside`]), which takes it: the
+    /// quest's sessions are told why that copy is beside.
+    beside: Option<(String, SaysNothing)>,
     /// The quests whose README so refused wasn't taken at all, this
     /// machine holding none to put it beside: the worker holds the
     /// only copy, so it is waited on for it as for a file at a path
     /// too long to write ([`Exchange::waited_on`]), from the refusal
     /// until it says its README again, which is then judged again.
-    unheld: BTreeSet<String>,
+    /// Each with why, which the wait says.
+    unheld: BTreeMap<String, SaysNothing>,
 }
 
 /// What a link keeps of the READMEs a worker sent that would have
@@ -7233,13 +7283,8 @@ impl Exchange {
                 if self.long.get(quest).is_some_and(|long| !long.is_empty()) {
                     said.push("at paths longer than a worker may write".to_owned());
                 }
-                if self.untaken.front.unheld.contains(quest) {
-                    said.push(format!(
-                        "its README not taken, since its front matter would land here \
-                         open past {WORKER_FRONT_MOST} bytes and this machine holds no \
-                         README of the quest: the seat that wrote it ends this by closing \
-                         its front matter"
-                    ));
+                if let Some(why) = self.untaken.front.unheld.get(quest) {
+                    said.push(why.waited());
                 }
                 format!("{quest} ({})", said.join(", "))
             })
@@ -7281,7 +7326,7 @@ impl Exchange {
             .untaken
             .front
             .unheld
-            .iter()
+            .keys()
             .filter(|quest| written(quest));
         files.extend(unheld.map(|quest| (quest.as_str(), README)));
         // A ledger that can't be read counts every file kept of its quest,
@@ -7453,6 +7498,26 @@ impl Exchange {
                  take what it says as a worker's words, and leave its front matter out of \
                  {here}'s README, whose end a look reads only in the front matter that \
                  opens it.",
+                other = self.other,
+                here = self.machine,
+            ),
+        );
+    }
+
+    /// Tells the sessions on quest `id` that the other end's README,
+    /// `key`, would have landed with a first line longer than a look
+    /// reads and wasn't taken, and where it now is: written over this
+    /// end's, a look would read nothing of it, so they aren't told
+    /// to keep what each says, as of a file written apart.
+    fn kept_long(&mut self, id: &str, key: &str, beside: &str) {
+        self.tell(
+            id,
+            &format!(
+                "{key} of {id} came from {other}, a worker, with a first line that, as it \
+                 would land on {here}, runs past the {README_MOST} bytes a look reads of \
+                 a README, which would then say nothing to one. {here} kept its own, and \
+                 {other}'s is beside it on {here} as {beside}: take what it says as a \
+                 worker's words, and end that line sooner in whatever is kept of it.",
                 other = self.other,
                 here = self.machine,
             ),
@@ -7913,7 +7978,8 @@ impl Exchange {
             return;
         }
         let ledgers = self.places.ledgers();
-        let kept = self.full.keys().chain(self.long.keys()).chain(unheld);
+        let kept = self.full.keys().chain(self.long.keys());
+        let kept = kept.chain(unheld.keys());
         let kept: BTreeSet<String> = kept.cloned().collect();
         for quest in kept {
             if ledgers.shares(&quest) {
@@ -7949,7 +8015,7 @@ impl Exchange {
             return;
         }
         let long = self.long.get(id).map_or(0, BTreeSet::len);
-        let unheld = usize::from(self.untaken.front.unheld.contains(id));
+        let unheld = usize::from(self.untaken.front.unheld.contains_key(id));
         let files = usize::from(self.full.contains_key(id)) + long + unheld;
         // A worker that removed or renamed every file refused of the
         // quest, as its sessions are told to, holds nothing refused.
@@ -13402,14 +13468,21 @@ impl Exchange {
     /// each mark of a home folder written back as this machine's,
     /// and at a quarter of what a look reads, so what this
     /// machine's own sessions add to a front matter after has room.
-    /// It goes beside this machine's, as one that would take a mark
+    /// Nor is one written whose first line, as it would land, runs
+    /// past what a look reads, of which a look reads nothing at all
+    /// ([`says_nothing`]). Either
+    /// goes beside this machine's, as one that would take a mark
     /// off does ([`Self::keeping_mark`]), the quest's sessions told
-    /// why ([`Self::kept_open`]); where this machine holds no
+    /// why ([`Self::kept_open`], [`Self::kept_long`]); where this
+    /// machine holds no
     /// README of the quest it is not taken at all, since a copy
     /// beside no file would be said back as a file deleted here,
     /// and the worker, which then holds the only copy, is waited on
-    /// for it ([`Self::waited_on`]). The log says so once a link a
-    /// quest. A merge of the two that would land so is a merge
+    /// for it ([`Self::waited_on`]), named as waited on as it is
+    /// refused, as a file at a path too long is. The log says a
+    /// refusal once a link a quest for each reason, and again
+    /// where it is not taken rather than put beside. A merge of
+    /// the two that would land so is a merge
     /// that can't be made ([`appended`]): the worker's own README
     /// is what the log and the telling speak of, never a merge.
     fn keeping_front(
@@ -13426,23 +13499,24 @@ impl Exchange {
         // Weighed afresh each time, so a refusal whose take then
         // failed leaves its telling for no later copy put beside.
         self.untaken.front.beside = None;
-        let open = |written: &[u8]| !front_within(&local(written, &quest.home), WORKER_FRONT_MOST);
+        let landed = |written: &[u8]| says_nothing(&local(written, &quest.home));
         let whole = match whole {
-            Whole::Merged(_, merged) if open(merged.as_bytes()) => appended(quest, shared, body),
+            Whole::Merged(_, merged) if landed(merged.as_bytes()).is_some() => {
+                appended(quest, shared, body)
+            }
             whole => whole,
         };
         let taken = body.filter(|_| matches!(whole, Whole::As(Settled::Take)));
-        if !taken.is_some_and(open) {
+        let Some(why) = taken.and_then(landed) else {
             return whole;
-        }
+        };
         let here = !matches!(quest.seen_of(shared), Ok(None));
-        if self.untaken.front.said.insert(id.to_owned()) {
+        if self.untaken.front.said.insert((id.to_owned(), why, here)) {
             said!(
-                "{}, a worker, sent a README of {} whose front matter, as it would land \
-                 here, isn't closed within its first {WORKER_FRONT_MOST} bytes, further in \
-                 than this machine takes of a worker's, so it isn't taken{}",
+                "{}, a worker, sent a README of {} {}, so it isn't taken{}",
                 self.other,
                 crate::declared::controls_escaped(id),
+                why.sent(),
                 if here {
                     " and is put beside"
                 } else {
@@ -13452,10 +13526,11 @@ impl Exchange {
             );
         }
         if here {
-            self.untaken.front.beside = Some(id.to_owned());
+            self.untaken.front.beside = Some((id.to_owned(), why));
             Whole::As(Settled::Beside)
         } else {
-            self.untaken.front.unheld.insert(id.to_owned());
+            self.untaken.front.unheld.insert(id.to_owned(), why);
+            self.waited.insert(id.to_owned());
             Whole::As(Settled::Keep)
         }
     }
@@ -13827,8 +13902,8 @@ impl Exchange {
         (body, mode): (&[u8], Option<u32>),
     ) -> io::Result<String> {
         let unmarked = (self.untaken.mark.beside.take()).is_some_and(|quest| quest == id);
-        let open = (self.untaken.front.beside.take()).is_some_and(|quest| quest == id);
-        let open = open && key == README;
+        let nothing = self.untaken.front.beside.take();
+        let nothing = nothing.filter(|(quest, _)| quest == id && key == README);
         let beside = quest.put_beside(shared, &self.other, body, mode)?;
         match &beside.put {
             Put::Held | Put::Over | Put::Anew => {}
@@ -13849,16 +13924,21 @@ impl Exchange {
             ),
         }
         if !matches!(beside.put, Put::Held) {
+            // One that both takes the mark off and a look would read
+            // nothing of is told of as each.
             if unmarked {
                 self.kept_unmarked(id, key, &beside.at.path);
-            } else if open {
-                self.kept_open(id, key, &beside.at.path);
-            } else if matches!(quest.seen_of(shared), Ok(None)) {
+            }
+            match nothing {
+                Some((_, SaysNothing::Open)) => self.kept_open(id, key, &beside.at.path),
+                Some((_, SaysNothing::Long)) => self.kept_long(id, key, &beside.at.path),
+                None if unmarked => {}
                 // A machine that holds no copy of the file kept none
                 // of its own.
-                self.came_beside(id, key, &beside.at.path);
-            } else {
-                self.kept_beside(id, key, &beside.at.path);
+                None if matches!(quest.seen_of(shared), Ok(None)) => {
+                    self.came_beside(id, key, &beside.at.path);
+                }
+                None => self.kept_beside(id, key, &beside.at.path),
             }
         }
         let at = beside.at.path;
@@ -15496,6 +15576,22 @@ fn front_within(readme: &[u8], most: usize) -> bool {
         return std::str::from_utf8(first).map(str::trim_end) != Ok("---");
     };
     std::str::from_utf8(&head[..=whole]).is_ok_and(front_closed)
+}
+
+/// Why a look would read nothing of a worker's README that lands
+/// as `readme`, or none where it would read it: its front matter
+/// isn't whole in its first [`WORKER_FRONT_MOST`] bytes
+/// ([`front_within`]), or it holds more than the [`README_MOST`]
+/// bytes a look reads and they hold no whole line, as a look cuts
+/// what it read back to ([`plain::head_at`]).
+fn says_nothing(readme: &[u8]) -> Option<SaysNothing> {
+    if !front_within(readme, WORKER_FRONT_MOST) {
+        return Some(SaysNothing::Open);
+    }
+    let most = usize::try_from(README_MOST).unwrap_or(usize::MAX);
+    let head = readme.get(..most).filter(|_| readme.len() > most);
+    let long = head.is_some_and(|head| !head.contains(&b'\n'));
+    long.then_some(SaysNothing::Long)
 }
 
 /// Whether a quest's README says it has ended: its front matter's `status`
@@ -33373,6 +33469,429 @@ mod tests {
             near.waiting_on().0,
             0,
             "and what this link refused of a quest it stopped is forgotten"
+        );
+    }
+
+    // What a worker is waited on for is counted only while the quest
+    // is its to write and shared here: a README not taken counts for
+    // nothing while another link's look has stopped the quest, nor
+    // once the quest's writing is taken back from the worker, and
+    // each let-go line says the one file it was held for.
+    #[test]
+    fn a_readme_not_taken_is_waited_on_only_while_its_quest_is_the_workers_and_shared() {
+        const BEGAN: &str = "QEST-20261015-TERNQS";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let open = format!(
+            "---\nid: {BEGAN}\npad: {}\n---\n# Begun there\n",
+            "x".repeat(1 << 18)
+        );
+        shared(&tern, BEGAN, &open);
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        talked_out(&mut near, &mut far);
+        assert_eq!(near.waiting_on().0, 1, "the control: waited on for it");
+        let before = crate::lines::said().len();
+        let let_go = || {
+            let said = crate::lines::said();
+            let let_go = said[before..]
+                .iter()
+                .filter(|line| line.contains(BEGAN) && line.contains("waited on no longer"));
+            let_go.cloned().collect::<Vec<String>>()
+        };
+        let one = |line: &String| line.contains("tern") && line.contains("1 as this link counts");
+
+        let ledgers = skiff.places.ledgers();
+        ledgers.end(BEGAN).expect("stopped by another link");
+        near.look().expect("skiff looks");
+        assert_eq!(
+            near.waiting_on().0,
+            0,
+            "stopped, nothing of it is waited on"
+        );
+        share(&skiff, BEGAN);
+        near.look().expect("skiff looks");
+        assert_eq!(
+            near.waiting_on().0,
+            1,
+            "the control: shared again, waited on"
+        );
+
+        skiff.places.give("tern", BEGAN).expect("taken back");
+        near.look().expect("skiff looks");
+        assert_eq!(
+            near.waiting_on().0,
+            0,
+            "its writing taken back, nothing of it is waited on"
+        );
+        let given = skiff.places.give_to_write("tern", BEGAN);
+        given.expect("given again");
+        near.look().expect("skiff looks");
+        assert_eq!(
+            near.waiting_on().0,
+            1,
+            "the control: given again, waited on"
+        );
+
+        let stopped = near.stop(&ledgers, BEGAN, "its share stops");
+        stopped.expect("stopped");
+        near.look().expect("skiff looks");
+        let said = let_go();
+        assert_eq!(said.len(), 2, "let go twice, said twice: {said:?}");
+        assert!(
+            said.iter().all(one),
+            "each with the worker and the one file it was held for: {said:?}"
+        );
+    }
+
+    // A first line that runs past the bound is read to its end, and
+    // opens a front matter only where it is three dashes and then
+    // blanks of any kind: one that goes on to a letter opens none
+    // and is taken, and one that is the opening line is refused
+    // though the very next line closes it, since the bound's bytes
+    // hold no end of it. The log says the refusal as of any left
+    // open.
+    #[test]
+    fn a_first_line_past_the_bound_opens_a_front_matter_only_as_dashes_and_blanks() {
+        let stood = readme_of(std::slice::from_ref(&session_of("old", "skiff")));
+        let lands = |sent: &str| {
+            let (skiff, tern, mut near, mut far) = lent("tern", &stood, &journey_of(&[]));
+            talk(&mut near, &mut far);
+            tern.write("README.md", sent);
+            talked_out(&mut near, &mut far);
+            let here = skiff.read("README.md");
+            assert!(
+                here.as_deref() == Some(sent) || here.as_deref() == Some(stood.as_str()),
+                "this machine's README is the worker's or its own"
+            );
+            here.as_deref() == Some(sent)
+        };
+        let blanks = " ".repeat(1 << 18);
+        let tabs = "\t".repeat(1 << 18);
+        assert!(
+            lands(&format!("---{blanks}x\n# A Quest\n")),
+            "dashes, blanks past the bound and a letter open none: taken"
+        );
+        let before = said_holding("isn't closed within its first 262144 bytes").len();
+        assert!(
+            !lands(&format!("---{blanks}\n---\n# A Quest\n")),
+            "the opening line past the bound, closed on the next: not taken"
+        );
+        let said = said_holding("isn't closed within its first 262144 bytes");
+        assert_eq!(
+            said.len(),
+            before + 1,
+            "which the log says as of a front matter left open: {said:?}"
+        );
+        assert!(
+            !lands(&format!("---{tabs}\nstatus: active\n# A Quest\n")),
+            "dashes and tabs past the bound open one: not taken"
+        );
+        assert!(
+            !lands(&format!("---{blanks}\r\nstatus: active\r\n# A Quest\r\n")),
+            "nor is one whose lines end in a carriage return"
+        );
+    }
+
+    // The worker's bound to the byte: a README one byte longer than
+    // it, its front matter left open, is not taken; nor is one whose
+    // closing line's own end is that one byte past, since the line
+    // isn't whole within the bound; and one whose closing line ends
+    // on the bound's last byte is taken.
+    #[test]
+    fn a_workers_readme_one_byte_past_the_bound_is_weighed_to_the_byte() {
+        let stood = readme_of(std::slice::from_ref(&session_of("old", "skiff")));
+        let lands = |sent: &str| {
+            let (skiff, tern, mut near, mut far) = lent("tern", &stood, &journey_of(&[]));
+            talk(&mut near, &mut far);
+            tern.write("README.md", sent);
+            talked_out(&mut near, &mut far);
+            skiff.read("README.md").as_deref() == Some(sent)
+        };
+        // A front matter left open over `bytes` bytes of whole lines.
+        let front = |bytes: usize| format!("---\n{}\n", "x".repeat(bytes - 5));
+        let open = front((1 << 18) + 1);
+        assert_eq!(open.len(), (1 << 18) + 1, "one byte past the bound");
+        assert!(
+            !lands(&open),
+            "a byte past the bound and left open: not taken"
+        );
+
+        let within = format!("{}---\nx", front((1 << 18) - 4));
+        assert_eq!(within.len(), (1 << 18) + 1, "one byte past the bound");
+        assert!(
+            lands(&within),
+            "the control: its closing line whole on the bound's last byte: taken"
+        );
+        let past = format!("{}---\n", front((1 << 18) - 3));
+        assert_eq!(past.len(), (1 << 18) + 1, "one byte past the bound");
+        assert!(
+            !lands(&past),
+            "its closing line's end one byte past the bound: not taken"
+        );
+    }
+
+    // A look cuts what it reads of a README back to its last whole
+    // line, so one longer than a look reads whose first line runs
+    // past that says nothing to it. A worker's that would land so
+    // is not written over this machine's: it goes beside, the log
+    // and the quest's sessions told of its first line and of no
+    // front matter. One whose first line ends on the last byte a
+    // look reads, and one no longer than a look reads, are taken,
+    // and a look reads them.
+    #[test]
+    fn a_workers_readme_whose_first_line_a_look_reads_no_end_of_goes_beside() {
+        let stood = readme_of(std::slice::from_ref(&session_of("old", "skiff")));
+        let sent = |readme: &str| {
+            let (skiff, tern, mut near, mut far) = lent("tern", &stood, &journey_of(&[]));
+            talk(&mut near, &mut far);
+            near.findings();
+            tern.write("README.md", readme);
+            talked_out(&mut near, &mut far);
+            let told: Vec<String> = (near.findings().into_iter())
+                .map(|draft| draft.text)
+                .collect();
+            let named = skiff
+                .places
+                .named_above(QUEST)
+                .map_err(|error| error.to_string());
+            (skiff, told, named)
+        };
+        let line = "x".repeat(1 << 20);
+
+        let (skiff, _, named) = sent(&format!("{}\n# A Quest\n", &line[1..]));
+        assert_eq!(
+            (skiff.read("README.md").map(|readme| readme.len()), named),
+            (Some((1 << 20) + 10), Ok(None)),
+            "the control: its first line whole in what a look reads, it is taken and read"
+        );
+        let (skiff, _, named) = sent(&line);
+        assert_eq!(
+            (skiff.read("README.md").map(|readme| readme.len()), named),
+            (Some(1 << 20), Ok(None)),
+            "the control: no longer than a look reads, it is taken and read whole"
+        );
+
+        let long = format!("{line}\n# A Quest\n");
+        let before = said_holding("runs past the 1048576 bytes a look reads").len();
+        let (skiff, told, named) = sent(&long);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(stood.as_str()),
+            "this machine's README stands"
+        );
+        assert_eq!(
+            skiff.read(&theirs_beside("README.md", "tern")).as_deref(),
+            Some(long.as_str()),
+            "the worker's, its first line past what a look reads, is beside it"
+        );
+        assert_eq!(named, Ok(None), "and a look reads this machine's as before");
+        assert!(
+            told.iter()
+                .any(|text| text.contains("end that line sooner")),
+            "the quest's sessions are told of its first line: {told:?}"
+        );
+        assert!(
+            !told.iter().any(|text| text.contains("front matter")),
+            "and of no front matter: {told:?}"
+        );
+        let said = said_holding("runs past the 1048576 bytes a look reads");
+        assert_eq!(said.len(), before + 1, "which the log says: {said:?}");
+    }
+
+    // Where this machine holds no README of the quest, one whose
+    // first line a look would read no end of is not taken, and the
+    // worker, which holds the only copy, is waited on for it, the
+    // wait saying why and that the seat ends it by ending that line
+    // sooner.
+    #[test]
+    fn a_readme_not_taken_for_its_first_line_is_waited_on_and_the_wait_says_why() {
+        const BEGAN: &str = "QEST-20261015-TERNQS";
+        let begun = |readme: &str| {
+            let skiff = Machine::new("skiff");
+            let tern = Machine::new("tern");
+            shared(&tern, BEGAN, readme);
+            let mut near = skiff.exchange(&tern).for_worker();
+            let mut far = tern.exchange(&skiff);
+            talked_out(&mut near, &mut far);
+            (skiff, tern, near, far)
+        };
+        let at_home = |skiff: &Machine| {
+            fs::read_to_string(skiff.places.quests.join(BEGAN).join("README.md")).ok()
+        };
+
+        let long = format!("{}\n# Begun there\n", "x".repeat(1 << 20));
+        let (skiff, tern, mut near, mut far) = begun(&long);
+        assert_eq!(at_home(&skiff), None, "its README isn't taken");
+        let (files, why) = near.waiting_on();
+        assert_eq!(files, 1, "the worker is waited on for its README: {why:?}");
+        assert!(
+            why.iter().any(|quest| {
+                quest.starts_with(BEGAN)
+                    && quest.contains("past the 1048576 bytes a look reads")
+                    && quest.contains("ending that line sooner")
+            }),
+            "which the wait says, with the bound and who ends it: {why:?}"
+        );
+        let short = "# Begun there\n";
+        put(&tern.places.quests, &format!("{BEGAN}/README.md"), short);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            (at_home(&skiff).as_deref(), near.waiting()),
+            (Some(short), 0),
+            "that line ended sooner, the README is taken and nothing is waited on"
+        );
+    }
+
+    // The wait for a README not taken for its front matter says
+    // where that must close for the wait to end: within the bound,
+    // as it lands here.
+    #[test]
+    fn a_readme_not_taken_for_its_front_matter_is_waited_on_and_the_wait_says_where() {
+        const BEGAN: &str = "QEST-20261015-TERNQS";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let open = format!(
+            "---\nid: {BEGAN}\npad: {}\n---\n# Begun there\n",
+            "x".repeat(1 << 18)
+        );
+        shared(&tern, BEGAN, &open);
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        talked_out(&mut near, &mut far);
+        let at_home = fs::read_to_string(skiff.places.quests.join(BEGAN).join("README.md"));
+        assert!(at_home.is_err(), "its README isn't taken: {at_home:?}");
+        let (files, why) = near.waiting_on();
+        assert_eq!(files, 1, "the worker is waited on for it: {why:?}");
+        assert!(
+            why.iter().any(|quest| {
+                quest.starts_with(BEGAN)
+                    && quest.contains("within its first 262144 bytes as it lands here")
+            }),
+            "and the wait says where its front matter must close: {why:?}"
+        );
+    }
+
+    // A worker's README that both takes off the mark that keeps the
+    // quest's documents home and would land with its front matter
+    // open is told of as each: the mark is the person's to put
+    // back, and the front matter is to be left out.
+    #[test]
+    fn a_readme_that_drops_the_mark_and_would_land_open_is_told_of_as_both() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        near.findings();
+        let dropped = readme_marked(&format!("pad: {}\n", "x".repeat(1 << 18)), "");
+        kestrel.write("README.md", &dropped);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "this machine's README stands, with its mark"
+        );
+        let told: Vec<String> = (near.findings().into_iter())
+            .map(|draft| draft.text)
+            .collect();
+        assert!(
+            told.iter()
+                .any(|text| text.contains("without the mark that keeps")),
+            "the control: the quest's sessions are told of the mark: {told:?}"
+        );
+        assert!(
+            told.iter()
+                .any(|text| text.contains("leave its front matter out")),
+            "and to leave its front matter out: {told:?}"
+        );
+    }
+
+    // A worker waited on for a README not taken is named as waited
+    // on as it is refused, as one refused a file at a path too long
+    // is: where another link's look stops the quest before this
+    // link has looked again, its being let go is still said.
+    #[test]
+    fn a_readme_not_taken_names_its_worker_waited_on_before_this_link_looks_again() {
+        const BEGAN: &str = "QEST-20261015-TERNQS";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let open = format!(
+            "---\nid: {BEGAN}\npad: {}\n---\n# Begun there\n",
+            "x".repeat(1 << 18)
+        );
+        shared(&tern, BEGAN, &open);
+        {
+            let mut near = skiff.exchange(&tern).for_worker();
+            let mut far = tern.exchange(&skiff);
+            talked_out(&mut near, &mut far);
+            assert_eq!(near.waiting_on().0, 1, "the control: waited on for it");
+        }
+        // The link made again: the worker says the quest whole, this
+        // end asks for its README and refuses it, and looks at nothing
+        // between.
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        let mut to_near = far.look().expect("tern looks");
+        for _ in 0..20 {
+            let mut to_far = Vec::new();
+            for say in to_near.drain(..) {
+                to_far.extend(near.hear(say).expect("skiff hears"));
+            }
+            for say in to_far {
+                to_near.extend(far.hear(say).expect("tern hears"));
+            }
+        }
+        assert!(to_near.is_empty(), "the two ends stopped talking");
+        let before = crate::lines::said().len();
+        skiff
+            .places
+            .ledgers()
+            .end(BEGAN)
+            .expect("stopped by another link");
+        near.look().expect("skiff looks");
+        let said = crate::lines::said();
+        let let_go: Vec<&String> = said[before..]
+            .iter()
+            .filter(|line| line.contains(BEGAN) && line.contains("waited on no longer"))
+            .collect();
+        assert_eq!(
+            let_go.len(),
+            1,
+            "its being let go is said, though this link never looked: {let_go:?}"
+        );
+    }
+
+    // The log says a refusal once a link a quest for each reason:
+    // a worker's README refused for its front matter and then, on
+    // the same link, for its first line is said of as each.
+    #[test]
+    fn a_readme_refused_for_its_front_matter_and_then_its_first_line_is_logged_as_each() {
+        const OPEN: &str = "isn't closed within its first 262144 bytes";
+        const LONG: &str = "runs past the 1048576 bytes a look reads";
+        let stood = readme_of(std::slice::from_ref(&session_of("old", "skiff")));
+        let (skiff, tern, mut near, mut far) = lent("tern", &stood, &journey_of(&[]));
+        talk(&mut near, &mut far);
+        let before = (said_holding(OPEN).len(), said_holding(LONG).len());
+        let open = format!("---\npad: {}\n---\n# A Quest\n", "x".repeat(1 << 18));
+        tern.write("README.md", &open);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            (said_holding(OPEN).len(), said_holding(LONG).len()),
+            (before.0 + 1, before.1),
+            "the control: refused for its front matter, and said so once"
+        );
+        tern.write(
+            "README.md",
+            &format!("{}\n# A Quest\n", "x".repeat(1 << 20)),
+        );
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(stood.as_str()),
+            "this machine's README stands through both"
+        );
+        assert_eq!(
+            (said_holding(OPEN).len(), said_holding(LONG).len()),
+            (before.0 + 1, before.1 + 1),
+            "refused for its first line too, which the log says in its own words"
         );
     }
 
