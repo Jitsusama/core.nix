@@ -620,7 +620,7 @@ impl Guard {
             journal: &mut self.journal,
             roots: here
                 .iter()
-                .map(|offer| (offer.candidate.path.clone(), offer.action.root().to_owned()))
+                .map(|offer| (offer.candidate.offered(), offer.action.root().to_owned()))
                 .collect(),
             at: tick.wall,
             since,

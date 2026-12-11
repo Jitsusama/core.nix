@@ -548,7 +548,7 @@ fn a_directory_is_begun_before_it_is_reclaimed_and_ended_after() {
         journal: &mut journal,
         roots: [&run, &file]
             .into_iter()
-            .map(|p| (p.clone(), dir.path().to_owned()))
+            .map(|p| (candidate(p).offered(), dir.path().to_owned()))
             .collect(),
         at: 1.0,
         since: std::time::Instant::now(),

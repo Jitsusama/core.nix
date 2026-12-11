@@ -515,7 +515,7 @@ impl Guard {
             let taken = report
                 .actions
                 .iter()
-                .filter_map(|(path, _)| by_path.get(path.as_path()).map(|&c| c.clone()))
+                .filter_map(|acted| by_path.get(acted.path.as_path()).map(|&c| c.clone()))
                 .collect();
             previews.push(Preview {
                 path: watched.path.clone(),

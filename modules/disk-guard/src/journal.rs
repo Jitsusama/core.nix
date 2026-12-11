@@ -19,6 +19,16 @@ use std::path::{Path, PathBuf};
 /// Where a journal starts again, and keeps one earlier file.
 pub const LIMIT: u64 = 16 << 20;
 
+/// The kinds of action a journal keeps that no candidate's class
+/// names, each written and read by the one name: a writer frozen and
+/// one let go on, which take nothing; what a guard that died mid
+/// clear left moved aside, emptied as the next starts; and the
+/// store's identical files linked.
+pub const FREEZE: &str = "freeze";
+pub const THAW: &str = "thaw";
+pub const RESUMED: &str = "resumed";
+pub const DEDUPE: &str = "dedupe";
+
 /// How many of the things it cleared a journal keeps to hand, for the
 /// status file's list.
 const CLEARED: usize = 20;
@@ -448,10 +458,17 @@ fn cleared(line: &Value) -> Option<Cleared> {
 
 /// What a journal line says a clear may have taken, and when: an
 /// action whose outcome `Outcome::took` says so of, as its kind names
-/// what it took. A writer frozen or let go on is journalled as an
-/// action too and took nothing, so its line is none.
+/// what it took. Only a kind named here takes: a candidate's class,
+/// what a guard that died left moved aside, or the store's files
+/// linked. A writer frozen or let go on is journalled as an action
+/// too and took nothing, so its line is none, as is the line of any
+/// kind added without a word here: read as a clear until refused by
+/// name, each such line ended rests at a restart that the guard
+/// running had never ended.
 fn took(line: &Value) -> Option<(Taken, f64)> {
-    if line["event"] != "action" || matches!(line["kind"].as_str(), Some("freeze" | "thaw")) {
+    let kind = line["kind"].as_str().unwrap_or_default();
+    let known = crate::plan::Class::names(kind) || matches!(kind, RESUMED | DEDUPE);
+    if line["event"] != "action" || !known {
         return None;
     }
     let taken = match line["outcome"].as_str()? {
@@ -460,7 +477,6 @@ fn took(line: &Value) -> Option<(Taken, f64)> {
         _ => false,
     };
     let at = line["at"].as_f64().filter(|_| taken)?;
-    let kind = line["kind"].as_str().unwrap_or_default();
     Some((Taken::of(kind, &path_at(line, "path")?), at))
 }
 
@@ -474,7 +490,7 @@ pub struct Journaled<'a, R> {
     pub inner: R,
     pub journal: &'a mut Journal,
     /// The root each candidate's delete is anchored to.
-    pub roots: HashMap<PathBuf, PathBuf>,
+    pub roots: HashMap<crate::plan::Offered, PathBuf>,
     /// A wall time, as the step's tick read it, and the same moment on the
     /// monotonic clock. Each line is stamped that far on from it: a pass on
     /// 16 November ran from 20:44 to 23:34, and its lines all saying 20:44
@@ -493,7 +509,7 @@ impl<R> Journaled<'_, R> {
 impl<R: Reclaimer> Reclaimer for Journaled<'_, R> {
     fn reclaim(&mut self, candidate: &Candidate) -> Outcome {
         let directory = fs::symlink_metadata(&candidate.path).is_ok_and(|meta| meta.is_dir());
-        if directory && let Some(root) = self.roots.get(&candidate.path) {
+        if directory && let Some(root) = self.roots.get(&candidate.offered()) {
             let begun = self.journal.write(&Line::Begin {
                 at: self.now(),
                 path: candidate.path.clone(),

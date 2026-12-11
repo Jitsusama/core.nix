@@ -257,7 +257,7 @@ fn ended(waited: Result<Result<(), String>, Stopped>) -> Outcome {
 /// Reclaims what a survey offered, each as its action says, anchored to
 /// the root it was found beneath. Anything no offer names is refused.
 pub struct Reclaim<'a> {
-    actions: HashMap<PathBuf, Action>,
+    actions: HashMap<crate::plan::Offered, Action>,
     scan: &'a mut Scan,
     notes: Vec<String>,
     gentle: bool,
@@ -342,7 +342,7 @@ impl<'a> Reclaim<'a> {
     pub fn new(offers: &[Offer], scan: &'a mut Scan) -> Self {
         let actions = offers
             .iter()
-            .map(|offer| (offer.candidate.path.clone(), offer.action.clone()))
+            .map(|offer| (offer.candidate.offered(), offer.action.clone()))
             .collect();
         Reclaim {
             actions,
@@ -648,7 +648,7 @@ impl Reclaimer for Reclaim<'_> {
     }
 
     fn reclaim(&mut self, candidate: &Candidate) -> Outcome {
-        let Some(action) = self.actions.get(&candidate.path) else {
+        let Some(action) = self.actions.get(&candidate.offered()) else {
             return Outcome::Failed("no source offered it".to_owned());
         };
         // Taken, it would be taken from every machine sharing it too.

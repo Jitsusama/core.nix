@@ -2054,6 +2054,113 @@ fn a_healthy_store_is_linked_in_a_spare_moment_and_then_left_a_week() {
     );
 }
 
+/// How many places each of the first two measures of what holds the
+/// disks rests for a guard of `config` over `store`, the second half a
+/// day after the first and after `done` came true, a costly walk of
+/// `place` kept from an hour before the first.
+fn rested_around(
+    store: &Store,
+    mut config: Config,
+    place: &Path,
+    done: &dyn Fn(&Store) -> bool,
+) -> [serde_json::Value; 2] {
+    let began = later(0.0);
+    crate::holders_rest::on_a_machine::laid_in(&store.root, place, began - 3600.0);
+    // Each folder of the store's own root is a place.
+    config.holders.roots.push(store.root.clone());
+    let mut guard = store.guard(config);
+    // Owed a measure by word, since a healthy store's own disk owes
+    // none, and one short of room is linked and expired by no upkeep.
+    guard.measure_pressed_by(Arc::new(|| true));
+    let measures = || {
+        let journal =
+            fs::read_to_string(store.root.join("state/journal.jsonl")).unwrap_or_default();
+        let lines = journal
+            .lines()
+            .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap());
+        lines
+            .filter(|line| line["event"] == "walk" && line["step"] == "holders")
+            .collect::<Vec<_>>()
+    };
+    step_later_until(store, &mut guard, 0.0, &CALM, |store, _| {
+        done(store) && !measures().is_empty()
+    });
+    // Half a day on, when a measure is due whatever the disks did.
+    step_later_until(store, &mut guard, 13.0 * 3600.0, &CALM, |_, _| {
+        measures().len() > 1
+    });
+    let measures = measures();
+    [measures[0]["rested"].clone(), measures[1]["rested"].clone()]
+}
+
+// Linking took from the store's place, as a guard started again read
+// of its line, and the guard that ran it noted nothing: the place
+// rested on its size from before until a restart.
+#[test]
+fn a_guard_that_links_the_stores_files_sizes_the_stores_place_again() {
+    let store = Store::new();
+    let rested = rested_around(
+        &store,
+        store.config("0%", "0%"),
+        &store.root.join("store"),
+        &|store| !store.deduped().is_empty(),
+    );
+    assert_eq!(
+        rested,
+        [serde_json::json!(1), serde_json::json!(0)],
+        "the store's place rested at the measure after its files were linked: {:?}",
+        store.log()
+    );
+}
+
+// An expire is noted where the profile's own link lay, by the name its
+// offer carries, and never where that link leads: followed as a
+// command's folder is, it was noted in the store, and the folder of
+// profiles it unlinked from rested on.
+#[test]
+fn a_guard_that_expires_generations_sizes_the_folder_their_profile_lies_in_again() {
+    let store = Store::new();
+    let profile = store.profile("other", &[(1, 30.0), (2, 29.0), (3, 1.0)], 3);
+    // Its current generation leads to a folder that is there, as a
+    // store path is, and lies in another place.
+    let led = store.root.join("led-to");
+    fs::create_dir_all(&led).unwrap();
+    let current = store.root.join("profiles/other-3-link");
+    fs::remove_file(&current).unwrap();
+    std::os::unix::fs::symlink(&led, &current).unwrap();
+    let rested = rested_around(
+        &store,
+        store.config("0%", "0%"),
+        &store.root.join("profiles"),
+        &|store| !store.expired().is_empty(),
+    );
+    assert_eq!(
+        rested,
+        [serde_json::json!(1), serde_json::json!(0)],
+        "the folder of profiles rested at the measure after an expire took from it: {:?}",
+        store.log()
+    );
+    // Its line, and so what a guard started again notes, goes by the
+    // name its offer carries: the profile's own link, then its mark.
+    let journal = fs::read_to_string(store.root.join("state/journal.jsonl")).unwrap();
+    let mut lines = journal
+        .lines()
+        .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap());
+    let expire = lines.find(|line| line["kind"] == "generations");
+    let named = expire.map(|line| PathBuf::from(line["path"].as_str().unwrap()));
+    let offered = PathBuf::from(format!("{}#generations", profile.display()));
+    assert_eq!(
+        named.as_ref(),
+        Some(&offered),
+        "an expire's line: {journal}"
+    );
+    assert_eq!(
+        disk_guard::holders::Taken::of("generations", &offered),
+        disk_guard::holders::Taken::Entry(profile),
+        "an expire's name read back to another than its profile's link"
+    );
+}
+
 #[test]
 fn linking_is_due_again_a_week_after_the_last_run() {
     let lately = Store::new();

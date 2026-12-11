@@ -192,7 +192,28 @@ pub struct Report {
     pub band: Band,
     /// Free space gained, measured.
     pub freed: u64,
-    pub actions: Vec<(PathBuf, Outcome)>,
+    pub actions: Vec<Acted>,
+}
+
+/// One candidate a pass judged, and what became of it. Its class's
+/// kind goes with its path, as its journal line keeps both: found
+/// again by the path among the offers, two offered under one name
+/// were both noted as the first's class.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Acted {
+    pub path: PathBuf,
+    /// As `Class::kind` names its class.
+    pub kind: &'static str,
+    pub outcome: Outcome,
+}
+
+impl Acted {
+    /// Whether it is `candidate` that was judged: one at its path, of
+    /// its class's kind.
+    #[must_use]
+    pub fn is_of(&self, candidate: &Candidate) -> bool {
+        self.path == candidate.path && self.kind == candidate.class.kind()
+    }
 }
 
 /// The line a pass leaves in the guard's log once it has tried to take
@@ -201,12 +222,12 @@ pub fn told(report: &Report, seconds: f64, when: &str) -> Option<String> {
     let tried = report
         .actions
         .iter()
-        .filter(|(_, outcome)| !matches!(outcome, Outcome::Kept(_)))
+        .filter(|acted| !matches!(acted.outcome, Outcome::Kept(_)))
         .count();
     let took = report
         .actions
         .iter()
-        .filter(|(_, outcome)| *outcome == Outcome::Reclaimed)
+        .filter(|acted| acted.outcome == Outcome::Reclaimed)
         .count();
     let band = while_band(report.band);
     (tried > 0).then(|| {
@@ -275,7 +296,7 @@ pub fn failing(report: &Report) -> Option<Failing> {
     let failures: Vec<&str> = report
         .actions
         .iter()
-        .filter_map(|(_, outcome)| match outcome {
+        .filter_map(|acted| match &acted.outcome {
             Outcome::Failed(why) if !crate::garbage::stale(why) => Some(why.as_str()),
             _ => None,
         })
@@ -285,7 +306,7 @@ pub fn failing(report: &Report) -> Option<Failing> {
     let tried = report
         .actions
         .iter()
-        .filter(|(_, outcome)| !matches!(outcome, Outcome::Kept(_)))
+        .filter(|acted| !matches!(acted.outcome, Outcome::Kept(_)))
         .count();
     (report.band >= Band::Filling && (report.freed == 0 || timed_out)).then(|| Failing {
         tried,
@@ -501,7 +522,7 @@ struct Taking<'a> {
     /// The candidates reclaimed, whose measurement teaches.
     freeing: Vec<&'a Candidate>,
     groups: Vec<Group>,
-    actions: Vec<(PathBuf, Outcome)>,
+    actions: Vec<Acted>,
     /// Whether the guard was stopping before the batch was done.
     stopped: bool,
     /// Whether, reaching for room, the reclaimer kept garbage to wait for.
@@ -552,7 +573,11 @@ fn take<'a>(
                 taking.groups.push(step.group);
             }
         }
-        taking.actions.push((candidate.path.clone(), outcome));
+        taking.actions.push(Acted {
+            path: candidate.path.clone(),
+            kind: candidate.class.kind(),
+            outcome,
+        });
         if goal == Goal::Reach && reclaimer.waiting() {
             taking.waiting = true;
             break;

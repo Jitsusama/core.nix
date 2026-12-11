@@ -152,7 +152,7 @@ pub(super) fn thaw(
                 at: tick.wall,
                 band: band_of(&frozen.path).unwrap_or(Band::Healthy),
                 path: named(&frozen.path, &format!("{}:{}", frozen.name, frozen.pid)),
-                kind: "thaw".to_owned(),
+                kind: crate::journal::THAW.to_owned(),
                 size: 0,
                 outcome,
             };
@@ -513,7 +513,7 @@ impl Guard {
             at: tick.wall,
             band,
             path: named(&path, &format!("{}:{}", writer.name, writer.pid)),
-            kind: "freeze".to_owned(),
+            kind: crate::journal::FREEZE.to_owned(),
             size: writer.written,
             outcome,
         };
