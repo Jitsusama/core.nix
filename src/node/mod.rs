@@ -28327,6 +28327,9 @@ mod tests {
     mod held_already;
     // And a start whose asker hung up before anything began it.
     mod asker_gone;
+    // And one whose asker nothing tells the node of, as a Mac's
+    // kernel tells it nothing of an asker wholly gone.
+    mod asker_untold;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:
