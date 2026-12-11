@@ -36,7 +36,14 @@
 //! asked of again too as a new link reaches that end: where every
 //! unit of a source is shut no ask of it stands to fail, so an end
 //! that started again, and may judge this room's fences anew, is
-//! known by its link alone.
+//! known by its link alone. And each one a cell here is refused is
+//! asked of again ten minutes after that end last said it is shut,
+//! since its table, or its judgement of this room's fences, may move
+//! without its starting again: said shut once more, it is asked of
+//! again ten minutes on; answered without that word, at the fence
+//! it was shut at or stricter, it is let go, and each cell refused
+//! it senses it once more
+//! ([`super::sensing::Sensing::opened_by_maker`]).
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -89,12 +96,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let mut linked = self.makers_link();
         let mut asking: BTreeMap<String, Asking> = BTreeMap::new();
         let failing = Failing::default();
+        let mut again = false;
         loop {
             let wanted = self.asked_of_maker();
             asking.retain(|source, held| {
                 let stands = wanted.as_ref().is_some_and(|(maker, asked)| {
                     *maker == held.maker && asked.get(source) == Some(&held.to)
-                });
+                }) && !(again && held.task.is_finished());
                 if !stands {
                     held.task.abort();
                 }
@@ -116,7 +124,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                     asking.insert(source, Asking { maker, to, task });
                 }
             }
+            again = false;
             tokio::select! {
+                () = until(self.sensing.shut_asked_again_at()) => again = true,
                 gone = told.changed() => if gone.is_err() { break },
                 gone = receptors.changed() => if gone.is_err() { break },
                 gone = taken(&mut links) => {
@@ -210,6 +220,15 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                             self.said.sessions_said();
                         }
                     }
+                    let opened = self.sensing.opened_by_maker(&maker, &units, &fences);
+                    if opened > 0 {
+                        said!(
+                            "mycelium: {maker} answers {opened} of the units of {source} it \
+                             said were shut to cells here, so each cell here senses them \
+                             once more"
+                        );
+                        self.said.sessions_said();
+                    }
                     match self.take_from_maker(&source, lines).await {
                         Ok(()) => {
                             if failed > 0 {
@@ -286,6 +305,14 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
 async fn taken(links: &mut Option<tokio::sync::watch::Receiver<u64>>) -> bool {
     match links {
         Some(links) => links.changed().await.is_err(),
+        None => std::future::pending().await,
+    }
+}
+
+/// Waits till `at`, or for ever where it is none.
+async fn until(at: Option<Instant>) {
+    match at {
+        Some(at) => tokio::time::sleep_until(at).await,
         None => std::future::pending().await,
     }
 }
