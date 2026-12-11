@@ -27159,12 +27159,17 @@ two cases, each to a hold shaped as a hold's id: where the row
 names it among the holds its session stood in before, to the hold
 the row says as `held`; and otherwise where the row says its
 session returns from it begun again (`asked`) with the hold that
-resumes it, to that hold. Only a row of the node's own machine
-leads on: the node is asked its machine then, once and as it was
-asked its sessions, its answer whole within the same four
-seconds; a row of another machine, or a node that doesn't say its
-own, leads nowhere, and the line is then as it is where no row
-leads, with no word of a lead. The join says first
+resumes it, to that hold. Only the rows of the node's own machine
+are read so, as a hold's id names a hold of its machine alone:
+where a row of that answer names the hold typed, the node is asked
+its machine, once and as it was asked its sessions, its answer
+whole within the same four seconds, and a row of another machine
+is then as one not said. It leads nowhere, is counted among no
+rows that name the hold, and what it says of a return is not said.
+A node that doesn't say its machine leads nowhere: one row that
+alone names the hold is then as where no row leads, with no word
+of a lead, and the rest is said by every row it said, of whichever
+machine. The join says first
 `mycelium: joining NEW in place of OLD: its session ADDRESS (TITLE)
 stood in OLD before and its node says it is held as NEW now`, or
 `... was begun again after the boot that ended it in OLD and its
