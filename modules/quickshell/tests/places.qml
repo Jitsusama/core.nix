@@ -2410,15 +2410,21 @@ QtObject {
         const unsaidHere = [returns("shell"), { id: "s-unsaid", way: "boot" }];
         const unsaidFar = [returns("shell"),
             { id: "s-far", way: "boot", machine: "lighthouse" }];
-        expect("a boot's walk waits on a look not over while one here says no return, and "
-            + "on nothing once it is over, where its node says neither, or where only one "
-            + "held elsewhere says none; and on a node that hasn't said its machines, "
-            + "whatever the boot ended",
+        const unheld = [returns("shell"), returns("node")];
+        const heldNow = [{ id: "s-held", way: "boot",
+            returning: { state: "asked", by: "node", hold: "h-new" } }];
+        expect("a boot's walk waits on a look not over while one here says no return, or is "
+            + "its node's to begin and names no hold yet, and on nothing once it is over, "
+            + "where its node says neither, where only one held elsewhere says none, or "
+            + "where each its node begins names its hold; and on a node that hasn't said "
+            + "its machines, whatever the boot ended",
             [SessionReturns.awaited(false, unsaidHere), SessionReturns.awaited(true, unsaidHere),
                 SessionReturns.awaited(undefined, unsaidHere),
                 SessionReturns.awaited(false, unsaidFar), SessionReturns.awaited(false, []),
-                SessionReturns.awaited(null, unsaidFar), SessionReturns.awaited(null, [])],
-            [true, false, false, false, false, true, true]);
+                SessionReturns.awaited(null, unsaidFar), SessionReturns.awaited(null, []),
+                SessionReturns.awaited(false, unheld), SessionReturns.awaited(true, unheld),
+                SessionReturns.awaited(false, heldNow)],
+            [true, false, false, false, false, true, true, true, false, false]);
 
         // What the node is asked where a session is begun again through
         // it, and how its answers and its holds are read (Sessions.qml's

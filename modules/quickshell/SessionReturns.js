@@ -67,8 +67,13 @@ function lookOver(machines, machine) {
 // Whether a boot's own walk waits on that look: its node hasn't yet said
 // its machines, so whether it has the word isn't known; or it says the
 // look isn't over, and one the boot ended here says no return yet, which
-// its node may not have read. Nothing waits on a node that says neither.
+// its node may not have read, or is one its node begins that names no
+// hold yet: a walk that went on past it placed the next window where its
+// own belonged, both then opening in one place (the boot's machine test
+// with the word off, 2026-12-11). Nothing waits on a node that says
+// neither.
 function awaited(over, lost) {
-    return over === null || (over === false
-        && lost.some(one => one.machine === undefined && one.returning === undefined));
+    return over === null || (over === false && lost.some(one => one.machine === undefined
+        && (one.returning === undefined
+            || (nodes(one) && typeof one.returning.hold !== "string"))));
 }
