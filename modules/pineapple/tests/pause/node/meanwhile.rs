@@ -224,8 +224,8 @@ fn a_pause_folder_held_once_a_machine_has_answered_leaves_it_asked_again() {
         (
             1,
             Some(
-                "couldn't note how it took the stop, so it is resumed until it can be, \
-                 and asked again: the pause's folder is held by another"
+                "couldn't note how it took the stop, so it stays named as asked, which \
+                 a resume undoes, and is asked again: the pause's folder is held by another"
             ),
             1,
             Some(true),

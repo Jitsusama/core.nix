@@ -585,16 +585,34 @@ fn a_machine_left_out_of_a_stop_whose_press_kept_no_record_here_is_told_nothing_
 
 #[test]
 fn a_machine_known_to_take_a_run_is_told_as_left_out_of_a_stop_no_road_asks_it() {
-    let state = scratch("node-left-out-taker");
-    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    a_taker_no_road_asks(&scratch("node-left-out-taker"), None);
+}
+
+#[test]
+fn a_machine_known_to_take_a_run_is_told_as_left_out_of_a_stop_whose_pause_is_undone() {
+    let undone = json!({"id": ALL, "undone": 5});
+    a_taker_no_road_asks(&scratch("node-left-out-taker-undone"), Some(&undone));
+}
+
+/// Looks under `state` at a stop on everything whose press's record
+/// is `paused`, none where it kept none, with the Mac known to take a
+/// run by a heard stop that ran there: the road asks nothing of such
+/// a stop, so the Mac's node is asked and the Mac told as left out.
+fn a_taker_no_road_asks(state: &Path, paused: Option<&Value>) {
+    keep(state, NAME, &heard("slack:C1:1.000000"));
     let mut here = machine();
     let named = naming(&[]);
     let mut looking = Looking::default();
-    journalled(&mut looking, &named, &state, 1_000, &mut here);
+    journalled(&mut looking, &named, state, 1_000, &mut here);
     let before = runs_on(&here, "mac");
-    keep(&state, ALL, &pause::record(ALL, "here", 1));
+    keep(state, ALL, &pause::record(ALL, "here", 1));
+    if let Some(paused) = paused {
+        fs::create_dir_all(state.join("paused")).expect("the pause's folder");
+        fs::write(state.join(format!("paused/{ALL}.json")), paused.to_string())
+            .expect("a pause kept as undone");
+    }
 
-    let lines = journalled(&mut looking, &named, &state, 2_000, &mut here);
+    let lines = journalled(&mut looking, &named, state, 2_000, &mut here);
 
     assert_eq!(
         (before, lines, runs_on(&here, "mac") - before),
@@ -611,7 +629,7 @@ fn a_machine_known_to_take_a_run_is_told_as_left_out_of_a_stop_no_road_asks_it()
         "a machine known to take a run, by a heard stop's run there, is the press's \
          road's to ask a stop on everything; where no press's record stands here \
          that road asks nothing, so its node is asked as any other's and it is told \
-         as left out, not passed over in silence"
+         as left out, not passed over in silence: {paused:?}"
     );
-    let _ = fs::remove_dir_all(&state);
+    let _ = fs::remove_dir_all(state);
 }

@@ -454,7 +454,7 @@ fn a_machine_whose_taking_cant_be_noted_is_told_and_asked_again() {
         (
             gives.len(),
             gives[0].failed.as_deref().map(|why| {
-                why.starts_with("couldn't note how it took the stop, so it is resumed until")
+                why.starts_with("couldn't note how it took the stop, so it stays named as asked")
             }),
             runs_on(&here, "macbook"),
             pressed(&state, "macbook"),

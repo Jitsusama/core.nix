@@ -126,8 +126,8 @@ pub(super) fn asked(
         Ok(true) => {}
         Ok(false) => return Err(Unasked::Nothing),
         Err(why) => one.failed.push(format!(
-            "couldn't note how it took the stop, so it is resumed until it can be, and \
-             asked again: {why}"
+            "couldn't note how it took the stop, so it stays named as asked, which a \
+             resume undoes, and is asked again: {why}"
         )),
     }
     Ok((one, fell))
