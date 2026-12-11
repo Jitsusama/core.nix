@@ -182,7 +182,7 @@ fn figure(path: &Path) -> Result<u64, String> {
 }
 
 /// What a `memory.stat` says of `key`, or why it doesn't.
-fn stat_of(stat: &str, key: &str) -> Result<u64, String> {
+pub fn stat_of(stat: &str, key: &str) -> Result<u64, String> {
     stat.lines()
         .find_map(|line| line.strip_prefix(key)?.strip_prefix(' '))
         .and_then(|bytes| bytes.trim().parse().ok())

@@ -62,8 +62,8 @@ enum Runs {
 }
 
 /// A command the line knows.
-struct Known {
-    whole: &'static str,
+pub(super) struct Known {
+    pub(super) whole: &'static str,
     /// The fewest letters that name it: Vim's own short form, written
     /// here and never worked out, so a command added changes what no
     /// other's letters mean.
@@ -89,6 +89,20 @@ impl Known {
         } else {
             self.whole
         }
+    }
+}
+
+impl Known {
+    /// What a menu says it does. Over the finder's list the one
+    /// that closes says it closes the finder, since the same words
+    /// in normal close the window.
+    pub(super) fn does(&self, over: bool) -> String {
+        let the_finder = if over && self.runs == Runs::Closes {
+            " the finder"
+        } else {
+            ""
+        };
+        format!("{}{the_finder}", self.says)
     }
 }
 
@@ -156,15 +170,27 @@ pub(super) struct Completing {
     /// What was typed before the first was written, which Ctrl+E
     /// puts back.
     typed: String,
-    /// What each writes on the line in its turn, and what the line's
-    /// right says while it's the one written.
-    offered: Vec<(String, Vec<String>)>,
-    at: usize,
+    /// How far into each line written the word being finished
+    /// begins: what the menu over the line lists each by.
+    pub(super) from: usize,
+    pub(super) offered: Vec<Offer>,
+    pub(super) at: usize,
+}
+
+/// One of what could finish the line.
+#[derive(Debug)]
+pub(super) struct Offer {
+    /// What it writes on the line in its turn.
+    pub(super) writes: String,
+    /// What the line's right says while it's the one written.
+    pub(super) says: Vec<String>,
+    /// What the menu over the line says of it, after its word.
+    pub(super) about: String,
 }
 
 /// The commands a name so far could come to be, each thing the line
 /// can do once, by the first of Vim's names for it.
-fn could(name: &str) -> Vec<&'static Known> {
+pub(super) fn could(name: &str) -> Vec<&'static Known> {
     let mut listed: Vec<&'static Known> = Vec::new();
     for known in &COMMANDS {
         let new = listed.iter().all(|other| other.runs != known.runs);
@@ -177,7 +203,7 @@ fn could(name: &str) -> Vec<&'static Known> {
 
 /// A line in its two parts: the command's name, which is its letters,
 /// and whatever follows them.
-fn split(line: &str) -> (&str, &str) {
+pub(super) fn split(line: &str) -> (&str, &str) {
     let named = line
         .find(|letter: char| !letter.is_ascii_alphabetic())
         .unwrap_or(line.len());
@@ -276,30 +302,56 @@ impl Modes {
         if rest.is_empty() {
             // The menu stays as it stood over what he typed, so it
             // holds still while the line goes through it.
-            let says = menu(typed, self.over.is_some());
+            let over = self.over.is_some();
+            let says = menu(typed, over);
             let offered = could(name)
                 .iter()
-                .map(|known| (known.whole.to_owned(), says.clone()))
+                .map(|known| Offer {
+                    writes: known.whole.to_owned(),
+                    says: says.clone(),
+                    about: known.does(over),
+                })
                 .collect();
-            self.offer(offered, back);
+            self.offer(0, offered, back);
             return vec![];
         }
+        let Some((said, every)) = self.names_a_cell() else {
+            return vec![];
+        };
+        vec![Does::Complete { said, back, every }]
+    }
+
+    /// The name being typed after a command that takes a cell, and
+    /// whether it takes every cell (`:e`) or a buffer alone (`:b`
+    /// and `:bd`): what the window is asked with for those that
+    /// could finish it.
+    fn names_a_cell(&self) -> Option<(String, bool)> {
+        let Mode::Command(typed) = &self.mode else {
+            return None;
+        };
+        let (name, rest) = split(typed.trim_start());
         let named = COMMANDS.iter().find(|known| known.named_by(name));
         let every = match named.map(|known| known.runs) {
             Some(Runs::Edits) => true,
             Some(Runs::Opens | Runs::Unlists) => false,
-            _ => return vec![],
+            _ => return None,
         };
-        if rest.starts_with(' ') {
-            let said = rest.trim().to_owned();
-            return vec![Does::Complete { said, back, every }];
-        }
-        vec![]
+        rest.starts_with(' ')
+            .then(|| (rest.trim().to_owned(), every))
+    }
+
+    /// Asks the window to list what could finish the name the line
+    /// now ends on, where it's a cell's: his editor's line lists
+    /// what fits an argument as it's typed, as it lists commands.
+    fn fits(&self) -> Vec<Does> {
+        let asks = |(said, every)| Does::Lists { said, every };
+        self.names_a_cell().map(asks).into_iter().collect()
     }
 
     /// Takes what could finish the line and writes the first of it,
-    /// or the last where he went back from the line as typed.
-    pub(super) fn offer(&mut self, offered: Vec<(String, Vec<String>)>, back: bool) {
+    /// or the last where he went back from the line as typed. The
+    /// word each finishes begins `from` letters into what it writes.
+    pub(super) fn offer(&mut self, from: usize, offered: Vec<Offer>, back: bool) {
         let Mode::Command(typed) = &self.mode else {
             return;
         };
@@ -309,6 +361,7 @@ impl Modes {
         let at = if back { offered.len() - 1 } else { 0 };
         self.completing = Some(Completing {
             typed: typed.clone(),
+            from,
             offered,
             at,
         });
@@ -317,7 +370,7 @@ impl Modes {
 
     fn written(&mut self) {
         if let Some(Completing { offered, at, .. }) = &self.completing {
-            let (writes, says) = &offered[*at];
+            let Offer { writes, says, .. } = &offered[*at];
             self.mode = Mode::Command(writes.clone());
             self.note = Some(says.clone());
         }
@@ -339,10 +392,14 @@ impl Modes {
             .enumerate()
             .map(|(nth, (address, called))| {
                 let which = format!("{} of {many}", nth + 1);
-                (format!("{name} {address}"), vec![called, which])
+                Offer {
+                    writes: format!("{name} {address}"),
+                    says: vec![called.clone(), which],
+                    about: called,
+                }
             })
             .collect();
-        self.offer(offered, back);
+        self.offer(name.len() + 1, offered, back);
     }
 
     /// Takes a paste as typed: the menu is over the line as it now
@@ -355,6 +412,7 @@ impl Modes {
             self.note = self.asking();
         } else if let Mode::Command(typed) = &self.mode {
             self.note = Some(menu(typed, self.over.is_some()));
+            return self.fits();
         }
         vec![]
     }
@@ -381,8 +439,11 @@ impl Modes {
         // types one: held with more it's a key the line doesn't list.
         let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         match key.code {
-            KeyCode::Esc => self.mode = self.ended(),
-            KeyCode::Char('c') if control => self.mode = self.ended(),
+            // A line left is kept as one run is, as his editor keeps it.
+            code if code == KeyCode::Esc || (control && code == KeyCode::Char('c')) => {
+                self.history.ran(typed);
+                self.mode = self.ended();
+            }
             // Ctrl+E puts the menu away: the line is as he typed it.
             KeyCode::Char('e') if control => {
                 if let Some(chosen) = chosen {
@@ -399,7 +460,7 @@ impl Modes {
             }
             KeyCode::Enter => {
                 let line = std::mem::take(typed);
-                self.history.keep(line.trim());
+                self.history.ran(&line);
                 return self.commanded(line.trim(), now);
             }
             KeyCode::Char(letter) if typing => typed.push(letter),
@@ -409,7 +470,7 @@ impl Modes {
             Mode::Command(typed) => Some(menu(typed, self.over.is_some())),
             _ => None,
         };
-        vec![]
+        self.fits()
     }
 
     /// Runs the line at Return. Over the finder's list the command
@@ -515,14 +576,7 @@ fn menu(typed: &str, over: bool) -> Vec<String> {
     };
     let offered: Vec<String> = meant
         .iter()
-        .map(|known| {
-            let the_finder = if over && known.runs == Runs::Closes {
-                " the finder"
-            } else {
-                ""
-            };
-            format!("{} {}{the_finder}", known.listed_as(name), known.says)
-        })
+        .map(|known| format!("{} {}", known.listed_as(name), known.does(over)))
         .collect();
     if offered.is_empty() {
         return parts(&["no command starts so"]);
@@ -563,14 +617,17 @@ mod tests {
         vec![cell("GATE01", "Gate on a Room"), cell("GATE02", "Gate Two")]
     }
 
-    /// Types a line on the command line and runs it.
+    /// Types a line on the command line and runs it: what that did,
+    /// apart from the lists a cell's name asks for as it's typed.
     fn ran(modes: &mut Modes, line: &str) -> Vec<Does> {
         let keys: Vec<_> = format!(":{line}")
             .chars()
             .map(letter)
             .chain([key(KeyCode::Enter, NONE)])
             .collect();
-        pressed(modes, &keys)
+        let mut did = pressed(modes, &keys);
+        did.retain(|does| !matches!(does, Does::Lists { .. }));
+        did
     }
 
     /// What the line's menu lists once `b` is typed.
@@ -1215,7 +1272,12 @@ mod tests {
     fn a_paste_onto_the_command_line_is_typed_there_as_far_as_its_first_line() {
         let mut modes = typed_on("b ");
         let pasted = Event::Paste("GATE01\nrm -rf".to_owned());
-        assert_eq!(pressed(&mut modes, &[pasted]), []);
+        // A cell's name pasted asks which fit it, as one typed does.
+        let (said, every) = ("GATE01".to_owned(), false);
+        assert_eq!(
+            pressed(&mut modes, &[pasted]),
+            [Does::Lists { said, every }]
+        );
         assert_eq!(line(&modes), "b GATE01");
         // The menu is over the line as it now reads.
         let mut modes = typed_on("");

@@ -1860,7 +1860,8 @@ or launchd, and [`home.nix`][2] the account's.
     kept for what was written as it was emptied, and a delete a guard
     before left half done. Each is kept with its time for a day, by
     where its path lies with links resolved and, for a command's
-    clear, the folder it ran in; a guard starting reads them from its
+    clear, the folder it ran in, or the store for a collect asked of
+    the system's guard; a guard starting reads them from its
     journal's end, so one started between a clear and the next measure
     sizes the place all the same, taking none a day old or more. Past
     4,096 paths each folder holding more than one of them stands for
@@ -2281,6 +2282,18 @@ else.
 - A test that waits on a thread to show nothing happened gives it time to,
   and fakes are scripts that refuse an argument they don't expect before
   doing anything.
+- A test that waits for what a thread or a process does waits through
+  `tests/guard/waiting.rs`, by what it waits for, and never gives up by a
+  time sized to the machine: a thread at idle priority has waited past
+  thirty seconds for a turn on a busy builder. A wait is taken as hung by
+  turns: once a thread of the suite's own, at idle priority too, has had
+  24,000 of them since the wait began, two minutes on a quiet machine and
+  as long as they take on a busy one, and it says what never came. A wait
+  that tells a kill from a child ending by itself keeps its time, since
+  there the time is what is told. Still giving up by a time, each to
+  become a wait on its event: the waits of `tests/guard/collecting.rs`,
+  each `recv_timeout` of the suite, `seen` of `tests/guard/opens.rs` and
+  `status_until` of `tests/guard/serve.rs`.
 - The package builds in Nix's sandbox, at the idle scheduling policy and on
   a disk other builds are filling, so a scenario expects the policy it runs
   under and never the real disk's trend.

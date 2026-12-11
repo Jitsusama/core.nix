@@ -1,0 +1,251 @@
+//! What could finish the command line, as a menu over it lists them
+//! (Joel, 2026-12-11: "i also want Ex mode completions and junk to
+//! mimic neovim more"). His editor's command line lists its
+//! suggestions in a float right over what's typed, as soon as
+//! something is, each a row, the chosen one in the selection's
+//! colour (nvim-cmp's `cmdline` source, as modules/neovim sets it
+//! up). So here: a command's name being typed lists the commands it
+//! could come to be, each with what it does, none chosen until a key
+//! of the menu's chooses one; and whatever Tab went on to offer, a
+//! buffer, a cell or a place, is listed with the one written chosen.
+//! A buffer's or a cell's name being typed after its command lists
+//! those it could be as it's typed too, none chosen, as there.
+//! Nothing is listed over an empty line, as there, where Tab lists
+//! them all.
+
+use super::command::{Completing, Offer, could, split};
+use super::{Mode, Modes};
+
+/// One row of the menu: the word it would write and what's said of
+/// it beside the word, which may be nothing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Row {
+    pub word: String,
+    pub about: String,
+}
+
+/// The menu over the command line: its rows in the order the keys go
+/// through them, which of them is written on the line, and how many
+/// letters into what's typed the word they finish begins, which is
+/// the square the rows' words stand over.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Suggested {
+    pub rows: Vec<Row>,
+    pub chosen: Option<usize>,
+    pub from: usize,
+}
+
+/// What the window listed as able to finish the name typed after a
+/// command, and the line it listed them for: they're shown while the
+/// line still reads so, and no longer.
+#[derive(Debug)]
+pub(super) struct Listed {
+    typed: String,
+    rows: Vec<Row>,
+}
+
+impl Modes {
+    /// Takes the cells that could finish the name being typed after
+    /// a command, each by its address and its name, to list over the
+    /// line as it now reads. None is written: Tab asks for them
+    /// again and writes its first.
+    pub fn fitted(&mut self, cells: Vec<(String, String)>) {
+        let Mode::Command(typed) = &self.mode else {
+            return;
+        };
+        let row = |(word, about)| Row { word, about };
+        self.listed = Some(Listed {
+            typed: typed.clone(),
+            rows: cells.into_iter().map(row).collect(),
+        });
+    }
+
+    /// The cells listed for the line as it reads, under where the
+    /// name they would finish begins.
+    fn fitting(&self, typed: &str) -> Option<Suggested> {
+        let listed = self.listed.as_ref()?;
+        let (_, rest) = split(typed.trim_start());
+        (listed.typed == typed && !listed.rows.is_empty()).then(|| Suggested {
+            rows: listed.rows.clone(),
+            chosen: None,
+            from: typed.len() - rest.trim_start().len(),
+        })
+    }
+
+    /// What the menu over the command line lists now, where anything
+    /// could finish what's typed there.
+    pub fn suggested(&self) -> Option<Suggested> {
+        let Mode::Command(typed) = &self.mode else {
+            return None;
+        };
+        if let Some(Completing {
+            from, offered, at, ..
+        }) = &self.completing
+        {
+            let row = |Offer { writes, about, .. }: &Offer| Row {
+                word: writes.get(*from..).unwrap_or_default().to_owned(),
+                about: about.clone(),
+            };
+            return Some(Suggested {
+                rows: offered.iter().map(row).collect(),
+                chosen: Some(*at),
+                from: *from,
+            });
+        }
+        if self.places() {
+            // A place has nothing listed until Tab asks the window
+            // for those that could finish it.
+            return None;
+        }
+        let line = typed.trim_start();
+        let (name, rest) = split(line);
+        if !rest.is_empty() {
+            return self.fitting(typed);
+        }
+        if name.is_empty() {
+            return None;
+        }
+        let over = self.over.is_some();
+        let rows: Vec<Row> = could(name)
+            .iter()
+            .map(|known| Row {
+                word: known.whole.to_owned(),
+                about: known.does(over),
+            })
+            .collect();
+        (!rows.is_empty()).then(|| Suggested {
+            rows,
+            chosen: None,
+            from: typed.len() - line.len(),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crossterm::event::KeyCode;
+
+    use super::super::tests::{letter, normal};
+    use super::*;
+    use crate::modes::Does;
+    use crate::pressed::{CONTROL, NONE, SHIFT, key, pressed};
+
+    /// What stands once `keys` are pressed in Normal, a letter each.
+    fn after(keys: &str) -> Modes {
+        let mut modes = normal();
+        let keys: Vec<_> = keys.chars().map(letter).collect();
+        pressed(&mut modes, &keys);
+        modes
+    }
+
+    /// The menu's rows as `WORD ABOUT`, and which is chosen.
+    fn listed(modes: &Modes) -> (Vec<String>, Option<usize>) {
+        let menu = modes.suggested().expect("a menu over the line");
+        let rows = menu.rows.iter();
+        let rows = rows.map(|row| format!("{} {}", row.word, row.about).trim().to_owned());
+        (rows.collect(), menu.chosen)
+    }
+
+    #[test]
+    fn a_name_being_typed_lists_the_commands_it_could_be_and_chooses_none() {
+        // Nothing typed lists nothing, as his editor's line doesn't.
+        assert_eq!(after(":").suggested(), None);
+        assert_eq!(normal().suggested(), None, "no command line is open");
+        let modes = after(":bu");
+        let both = ["buffer opens", "buffers lists"].map(str::to_owned);
+        assert_eq!(listed(&modes), (both.to_vec(), None));
+        assert_eq!(modes.suggested().map(|menu| menu.from), Some(0));
+        // Each by its whole name, which is what a key of the menu's
+        // writes, and where the name begins on the line.
+        let modes = after(":  q");
+        assert_eq!(listed(&modes), (vec!["quit closes".to_owned()], None));
+        assert_eq!(modes.suggested().map(|menu| menu.from), Some(2));
+        // A name no command starts with lists none, and neither does
+        // a line that has gone on past its name.
+        assert_eq!(after(":zz").suggested(), None);
+        assert_eq!(after(":b ").suggested(), None);
+        assert_eq!(after(":b ga").suggested(), None);
+    }
+
+    #[test]
+    fn the_menu_s_keys_choose_the_row_they_write_and_ctrl_e_chooses_none_again() {
+        let mut modes = after(":bu");
+        let both = ["buffer opens", "buffers lists"].map(str::to_owned);
+        pressed(&mut modes, &[key(KeyCode::Tab, NONE)]);
+        // The rows hold still while the line goes through them.
+        assert_eq!(listed(&modes), (both.to_vec(), Some(0)));
+        pressed(&mut modes, &[key(KeyCode::Tab, NONE)]);
+        assert_eq!(listed(&modes), (both.to_vec(), Some(1)));
+        pressed(&mut modes, &[key(KeyCode::BackTab, SHIFT)]);
+        assert_eq!(listed(&modes), (both.to_vec(), Some(0)));
+        pressed(&mut modes, &[key(KeyCode::Char('e'), CONTROL)]);
+        assert_eq!(listed(&modes), (both.to_vec(), None));
+        // Tab on an empty line lists them all, the first written.
+        let mut modes = after(":");
+        pressed(&mut modes, &[key(KeyCode::Tab, NONE)]);
+        let (rows, chosen) = listed(&modes);
+        assert_eq!(rows.first().map(String::as_str), Some("quit closes"));
+        assert_eq!((rows.len(), chosen), (14, Some(0)));
+    }
+
+    #[test]
+    fn cells_offered_are_listed_by_address_with_their_names_under_what_names_them() {
+        let mut modes = after(":buffer ga");
+        let cells = [("GATE01", "Gate on a Room"), ("GATE02", "Gate Two")];
+        let cells = cells.map(|(address, called)| (address.to_owned(), called.to_owned()));
+        modes.offered(cells.to_vec(), true);
+        let rows = ["GATE01 Gate on a Room", "GATE02 Gate Two"].map(str::to_owned);
+        assert_eq!(listed(&modes), (rows.to_vec(), Some(1)));
+        // The addresses stand over where one is written on the line.
+        assert_eq!(modes.suggested().map(|menu| menu.from), Some(7));
+    }
+
+    #[test]
+    fn a_cell_s_name_being_typed_asks_which_fit_and_lists_them_while_the_line_reads_so() {
+        let lists = |said: &str, every: bool| {
+            let said = said.to_owned();
+            vec![Does::Lists { said, every }]
+        };
+        let mut modes = after(":b g");
+        assert_eq!(pressed(&mut modes, &[letter('a')]), lists("ga", false));
+        assert_eq!(modes.suggested(), None, "listed before the window said");
+        let cells = [("GATE01", "Gate on a Room"), ("GATE02", "Gate Two")];
+        let cells = cells.map(|(address, called)| (address.to_owned(), called.to_owned()));
+        modes.fitted(cells.to_vec());
+        let rows = ["GATE01 Gate on a Room", "GATE02 Gate Two"].map(str::to_owned);
+        assert_eq!(listed(&modes), (rows.to_vec(), None), "none is written yet");
+        assert_eq!(modes.suggested().map(|menu| menu.from), Some(2));
+        // The list was for the line as it read: a letter more asks
+        // again, and nothing is listed until the window answers.
+        assert_eq!(pressed(&mut modes, &[letter('t')]), lists("gat", false));
+        assert_eq!(modes.suggested(), None, "a list outlived its line");
+        modes.fitted(Vec::new());
+        assert_eq!(modes.suggested(), None, "none fitting listed something");
+        // `:e` takes any cell, asked for as soon as its name can
+        // begin; a command that takes no cell asks nothing.
+        let mut modes = after(":e");
+        assert_eq!(pressed(&mut modes, &[letter(' ')]), lists("", true));
+        modes.fitted(cells.to_vec());
+        assert_eq!(listed(&modes), (rows.to_vec(), None));
+        let mut modes = after(":q");
+        assert_eq!(pressed(&mut modes, &[letter(' ')]), []);
+    }
+
+    #[test]
+    fn places_found_are_listed_whole_once_tab_has_asked_for_them() {
+        let mut modes = normal();
+        assert!(modes.asks_where("mend the gate"), "the ask wasn't opened");
+        pressed(&mut modes, &[letter('c')]);
+        assert_eq!(modes.suggested(), None, "a place typed listed something");
+        let places = ["core.nix", "core.nix/modules"].map(str::to_owned);
+        modes.places_found("c", false, Ok(places.to_vec()));
+        assert_eq!(listed(&modes), (places.to_vec(), Some(0)));
+        assert_eq!(modes.suggested().map(|menu| menu.from), Some(0));
+        // A place that starts as a command's name does is no
+        // command, and lists none.
+        let mut named = normal();
+        assert!(named.asks_where("mend the gate"), "the ask wasn't opened");
+        pressed(&mut named, &[letter('b'), letter('u')]);
+        assert_eq!(named.suggested(), None, "a place listed commands");
+    }
+}

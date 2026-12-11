@@ -143,6 +143,7 @@ mod unread;
 mod unregistered;
 mod variants;
 mod vouch;
+mod waiting;
 #[cfg(target_os = "linux")]
 mod wont_run;
 mod words;

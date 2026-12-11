@@ -24,7 +24,7 @@ use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::command::IN;
+use super::command::{IN, Offer};
 use super::{Does, Mode, Modes, Pressed, parts, word_back};
 
 impl Modes {
@@ -94,8 +94,12 @@ impl Modes {
         let many = places.len();
         let said = |nth: usize| parts(&[&format!("{} of {many}", nth + 1), &work]);
         let offered = places.into_iter().enumerate();
-        let offered = offered.map(|(nth, place)| (place, said(nth))).collect();
-        self.offer(offered, back);
+        let offered = offered.map(|(nth, place)| Offer {
+            writes: place,
+            says: said(nth),
+            about: String::new(),
+        });
+        self.offer(0, offered.collect(), back);
     }
 
     /// Whether a key goes through the places that could finish the

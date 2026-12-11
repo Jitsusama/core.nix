@@ -254,11 +254,16 @@ UNLISTS = "jdd"
 UNLISTED = "buffer 2 deleted"
 KEPT = "1 #h"
 COME_TO = "2 %a"
+# A row of the list over the command line once `:bu` is typed, which is a
+# command that name could be and what it does, and a row of it once `:b `
+# is, which is the second buffer by its address and its name.
+COULD_BE = "buffers  lists"
+FITS = "STEWRD  The Steward Keeps"
 # The chosen cell's name as a row of a list says it.
 CHOSEN_NAMED = "The Steward Keeps What Waits on Joel"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
-CELL = "Esc"
+CELL = "INS"
 FINDER = "Cells"
 # The list a level out names the list of what needs Joel by this, and in
 # that list the stand-in node's one cell that needs him asks this.
@@ -535,7 +540,7 @@ def copied() -> list[str]:
 
 
 def line(listening: str) -> str:
-    """Give the last row of kitty's screen that holds anything, which is the portal's line."""
+    """Give the last row of kitty's screen that holds anything: the line, or what's typed."""
     rows = [row.strip() for row in screen(listening).splitlines() if row.strip()]
     return rows[-1] if rows else ""
 
@@ -709,6 +714,22 @@ def listed_as_buffers(desk: Desk) -> None:
     )
 
 
+def by_what_fits(desk: Desk, pictures: Path) -> None:
+    """List what a command's name could be as it's typed, and the buffers after `:b`."""
+    held, shows = desk.held, desk.shows
+    press(":bu")
+    held(lambda: shows(COULD_BE), "a name typed after : hadn't listed the commands it could be")
+    shot(pictures, "29c3-commands-listed")
+    press("-k", "Escape")
+    held(lambda: not shows(COULD_BE), "the list of commands outlived the line it was over")
+    press(":b ")
+    held(lambda: shows(FITS), ":b and a space hadn't listed the buffers a name could be")
+    shot(pictures, "29c4-buffers-listed")
+    press("-k", "Escape")
+    held(lambda: not shows(FITS), "the list of buffers outlived the line it was over")
+    held(lambda: desk.opens(NORMAL), "Escape on the command line hadn't given Normal")
+
+
 def among_buffers(desk: Desk, pictures: Path, title: str, left: str) -> None:
     """Go back a buffer, list the two, leave the list and come back, unlist one and browse.
 
@@ -732,6 +753,7 @@ def among_buffers(desk: Desk, pictures: Path, title: str, left: str) -> None:
     shot(pictures, "29c2-bracket-capital-b")
     press(TO_THE_FIRST)
     held(lambda: titles() == [title], "[ and B hadn't opened the first buffer")
+    by_what_fits(desk, pictures)
     listed_as_buffers(desk)
     press(UNLISTS)
     held(lambda: shows(UNLISTED), "j, d and d hadn't said the second buffer taken off the list")
