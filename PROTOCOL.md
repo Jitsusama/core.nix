@@ -3987,13 +3987,19 @@ The lines are:
     them unreached until a link next takes them: another that a
     process carries, or one the node keeps that opens then, which
     nothing here brings about while the kept link stands. The node
-    tells a room only of a unit
-    its table opens at the fence `fences` says that unit's cell runs
-    in, and at the strictest where it says none, so where `fences` is
-    left out only of a unit the table opens to every cell, however
-    fenced; and it names each other unit asked in `shut`, each once.
-    An older node reads past `fences` and judges every unit at the
-    strictest. A line is `{"unit",
+    tells a room of a unit whose cell `fences` says runs in
+    `"fence"` or `"none"` where its table names that unit in any
+    list, since a fence reaches on a room what the room lends it,
+    which the room's own table has judged before it asks, and the
+    room's word of the fence is taken as it comes. It tells a room
+    of a unit whose cell `fences` says runs in `"strict"`, or says
+    nothing of, only where its table opens it to every cell, however
+    fenced, so a cell that reads strangers' text is told no more on
+    a room than at home; and it names each other unit asked in
+    `shut`, each once. A node built before `fences` reads past it
+    and judges every unit at the strictest, and one built after it
+    but before this rule judges a unit whose cell runs in `"fence"`
+    or `"none"` at that fence, against its own table. A line is `{"unit",
     "fields", "ends"}` of `changes` and `{"unit", "fields"}` of a
     source the table says, each as its source's reader says a
     line: a unit the node holds beneath one asked that
@@ -11744,7 +11750,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
-| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, open at the fence `fences` says its cell runs in, the strictest where it says none; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
+| `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, named in any list of the table where `fences` says its cell runs in `"fence"` or `"none"`, open to every cell where it says `"strict"` or nothing; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
 | `{"Entries": {"session", "after"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what this machine's reader says of the log a session here writes (A session's entries are said as data); only the person's own login is answered |
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
