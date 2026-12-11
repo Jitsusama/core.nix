@@ -25,7 +25,9 @@ impl Guard {
     /// is: named for the filesystem's mount, a collect was noted as a
     /// clear of the mount, and ended the rest of every place on it. The
     /// system daemon collects on the store's filesystem alone, so the
-    /// name is of one offer.
+    /// name is of one offer, and never beside the guard's own collect
+    /// of the same name, which is offered only while no system daemon
+    /// is heard (`gc_offer`), as this is only once one answered.
     pub(super) fn asked_offers(&self) -> Vec<Offer> {
         let Some(socket) = &self.system else {
             return Vec::new();

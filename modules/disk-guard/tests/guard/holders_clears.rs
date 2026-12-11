@@ -443,7 +443,7 @@ fn a_guard_starting_reads_from_its_journal_where_earlier_clears_took_from_and_wh
 mod on_a_machine {
     use super::super::holders_rest::on_a_machine::{holder, laid};
     use super::{HOUR, Outcome, action};
-    use crate::counting_by_night::until;
+    use crate::counting_by_night::{until, until_or};
     use crate::daemon::{Home, fake_system, socket_dir, walks, wall};
     use disk_guard::daemon::{Guard, Places};
     use disk_guard::journal::{Journal, Line};
@@ -526,13 +526,24 @@ mod on_a_machine {
             ..home.places()
         };
         let began = wall();
+        // Named for the store, as the guard's own collect is: any
+        // other name that isn't over the scratch would pass too.
+        let store = format!("{}/no-nix/store#garbage", home.root.display());
         let collected = || {
-            home.journal()
+            let journal = home.journal();
+            let mut reclaimed = journal
                 .iter()
-                .any(|line| line["kind"] == "garbage" && line["outcome"] == "reclaimed")
+                .filter(|line| line["kind"] == "garbage" && line["outcome"] == "reclaimed");
+            reclaimed.any(|line| line["path"] == store.as_str())
         };
         let mut asking = Guard::new(crate::unpaced(home.config("100%", "100%")), &places).unwrap();
-        until(&mut asking, began, &collected);
+        // Its own first measure too, whose thread would otherwise keep
+        // its sizes over the walk laid below, after this guard is gone.
+        let asked = || collected() && !walks(&home, "holders").is_empty();
+        until_or(&mut asking, began, &asked, &|| {
+            let journal = home.journal();
+            format!("no collection named {store} was journalled, or no measure: {journal:?}")
+        });
         drop(asking);
         // Walked before the collection, by a guard before this one.
         laid(&home, &scratch, began - HOUR);
