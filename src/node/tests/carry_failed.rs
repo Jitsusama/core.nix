@@ -23,12 +23,38 @@ pub(super) fn carried_on(dir: &Path, by: &str) -> (Shared<Memory>, Session, jiff
     carried_on_saying(dir, by, &json!({}))
 }
 
+/// As [`carried_on`], its ended session's presence one the node
+/// reads, so it still lists the session, as ended: as where sessions
+/// write their own presence, and an ended one's file outlasts it.
+pub(super) fn carried_on_listed(
+    dir: &Path,
+    by: &str,
+) -> (Shared<Memory>, Session, jiff::Timestamp) {
+    let at = json!({"at": jiff::Timestamp::now().to_string()});
+    carried_on_leaving(dir, by, &json!({}), &at)
+}
+
 /// As [`carried_on`], the carry's line saying `also` beside what a
 /// line kept before 10 December 2026 says.
 fn carried_on_saying(
     dir: &Path,
     by: &str,
     also: &Value,
+) -> (Shared<Memory>, Session, jiff::Timestamp) {
+    carried_on_leaving(dir, by, also, &json!({}))
+}
+
+/// As [`carried_on_saying`], the presence its session ended with
+/// saying `stands` beside its session, its address and its fence.
+/// With no `at`, as every maker but [`carried_on_listed`] leaves
+/// it, the node reads the presence as no session and lists none by
+/// that id: as where the node keeps the presences itself, and takes
+/// one away as its session's connection closes.
+fn carried_on_leaving(
+    dir: &Path,
+    by: &str,
+    also: &Value,
+    stands: &Value,
 ) -> (Shared<Memory>, Session, jiff::Timestamp) {
     let mut skiff = forking_skiff(dir, &[("s-harbour", "HARBOR", "skiff")], By::Person);
     skiff.carries = dir.join("carries.jsonl");
@@ -55,7 +81,10 @@ fn carried_on_saying(
     fs::create_dir_all(&handover).expect("its handover");
     let done = json!({"session": "s-harbour", "at": jiff::Timestamp::now().to_string()});
     fs::write(handover.join("s-harbour.done.json"), done.to_string()).expect("it left");
-    let ended = json!({"session": "s-harbour", "addresses": ["HARBOR"], "fence": "none"});
+    let mut ended = json!({"session": "s-harbour", "addresses": ["HARBOR"], "fence": "none"});
+    if let (Some(ended), Some(stands)) = (ended.as_object_mut(), stands.as_object()) {
+        ended.extend(stands.clone());
+    }
     skiff.store.start_here("s-harbour", ended, false);
     skiff.read_sessions();
     (skiff, session, began)

@@ -2,13 +2,15 @@
 //! stop of agents' starts refused on the node's own machine: the
 //! start began nowhere, so the session is owed a start where it was,
 //! which the stop holds back while it stands and a look asks once it
-//! is let go. Beside them, the one of a start the limits pacing
-//! agents refused there, which began nowhere the same.
+//! is let go. Beside them, the two of a start the limits pacing
+//! agents refused there, which began nowhere the same: what the node
+//! then does to bring the session back, by whether it still lists
+//! the session.
 
 use super::begins_again::booked_last;
 use super::carry_failed::{
-    QUEST, arose_kept, arrival_answered, carried_on, carry_fails, given_and_held,
-    harness_knows_unsent, said_to, stands_as, tern_stands_ready, told_kept,
+    QUEST, arose_kept, arrival_answered, carried_on, carried_on_listed, carry_fails,
+    given_and_held, harness_knows_unsent, said_to, stands_as, tern_stands_ready, told_kept,
 };
 use super::*;
 
@@ -17,7 +19,15 @@ use super::*;
 /// fence, its starts counted toward the session, with tern ready and
 /// the session's harness one that knows a start that never left.
 pub(super) fn eased(dir: &Path) -> (Shared<Memory>, Session, jiff::Timestamp) {
-    let (mut skiff, session, began) = carried_on(dir, "node@skiff");
+    eases(dir, carried_on(dir, "node@skiff"))
+}
+
+/// What [`eased`] makes of skiff as `carried`, a carry it carries on
+/// for its own node.
+fn eases(
+    dir: &Path,
+    (mut skiff, session, began): (Shared<Memory>, Session, jiff::Timestamp),
+) -> (Shared<Memory>, Session, jiff::Timestamp) {
     runs_commands(&mut skiff, dir);
     declares_agent_fence(&skiff.declared, |_| {});
     skiff.vouched = Some(Arc::new(Vouched {
@@ -143,6 +153,29 @@ fn agents_started_their_most(skiff: &Shared<Memory>) {
     }
 }
 
+/// How skiff lists HARBOR's session, if it lists it.
+fn listed(skiff: &Shared<Memory>) -> Option<record::State> {
+    (skiff.lock().state.sessions().into_iter())
+        .find(|one| one.id == "s-harbour")
+        .map(|one| one.state)
+}
+
+/// Has agents start their most through skiff, then asks the start
+/// of its carry of HARBOR's session, which the limits pace, and
+/// answers what the carry is then told it failed for.
+async fn paced_at_its_start(skiff: &Shared<Memory>) -> String {
+    agents_started_their_most(skiff);
+    let refused = tokio::time::timeout(PATIENCE, arrival_answered(skiff))
+        .await
+        .expect("the limits answer at once")
+        .expect_err("the limits pace an agent's start");
+    assert!(
+        refused.ends_with(starts::PACED_FOR_AN_AGENT),
+        "in the limits' words: {refused}"
+    );
+    format!("HARBOR didn't start on tern: {refused}")
+}
+
 // Our council on the word of a start placed nowhere (000299, 11
 // December 2026): the pages rest the hold of every carry on two
 // refusals this node makes as it admits a start, the person's stop
@@ -152,26 +185,25 @@ fn agents_started_their_most(skiff: &Shared<Memory>) {
 // and the failure arose here: the next start, wherever it went,
 // would be paced the same. Our council on this case (000300, 11
 // December 2026): it passed whatever the node then did to bring
-// the session back. The node here asks that start knowing no
-// ended session by that id, the carry having taken it, so the
-// book's line says it reopens none: it is new work to the limits,
-// paced as the carry's start was, and no holder is given it. A
-// start the node knows as an ended session's own resume is
-// counted by no limit, and is not this case's.
+// the session back. Our council on that (000301, 11 December
+// 2026): skiff lists no session by that id here, its presence
+// reading as none, as on a machine whose node keeps the presences
+// itself and takes one away as its session's connection closes.
+// So the start that would bring it back finds no ended session to
+// resume: the book's line says it reopens none, it is new work to
+// the limits, paced as the carry's start was, and no holder is
+// given it. The session is left closed with nothing asking again,
+// which is the node's wrong on such a machine, pinned as it stands.
 #[tokio::test]
 async fn a_start_the_limits_paced_is_kept_as_a_failure_arisen_here() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, session, began) = eased(dir.path());
-    agents_started_their_most(&skiff);
-    let refused = tokio::time::timeout(PATIENCE, arrival_answered(&skiff))
-        .await
-        .expect("the limits answer at once")
-        .expect_err("the limits refuse one more start of an agent's");
-    assert!(
-        refused.ends_with(starts::PACED_FOR_AN_AGENT),
-        "in the limits' words: {refused}"
+    assert_eq!(
+        listed(&skiff),
+        None,
+        "skiff lists no session of HARBOR's, its presence gone with it"
     );
-    let why = format!("HARBOR didn't start on tern: {refused}");
+    let why = paced_at_its_start(&skiff).await;
     let failing = carry_fails(&skiff, (&session, began), "node@skiff", ("start", &why));
     tokio::time::timeout(PATIENCE, Box::pin(failing))
         .await
@@ -183,9 +215,9 @@ async fn a_start_the_limits_paced_is_kept_as_a_failure_arisen_here() {
     );
     let back = booked_last(dir.path());
     assert_eq!(
-        (&back["program"], &back["arrives"], &back["reopens"]),
-        (&json!("pi"), &Value::Null, &Value::Null),
-        "the book's newest line is the start that would bring it back, reopening none: {back}"
+        (&back["left_with_no_starter"], &back["reopens"]),
+        (&json!("s-harbour"), &Value::Null),
+        "the book's newest line is the node's own bringing it back, reopening none: {back}"
     );
     assert!(
         (back["refused"].as_str()).is_some_and(|why| why.ends_with(starts::PACED_FOR_AN_AGENT)),
@@ -194,6 +226,45 @@ async fn a_start_the_limits_paced_is_kept_as_a_failure_arisen_here() {
     assert!(
         !dir.path().join("given").exists(),
         "so no holder was given the session"
+    );
+}
+
+// Our council on the case before this one (000301, 11 December
+// 2026): which way a paced carry's session comes back turns on
+// whether the node still lists it, and no case held the other way.
+// Where sessions write their own presence, an ended one's file
+// outlasts it, so skiff lists HARBOR's session as ended: the start
+// that brings it back is that session's own resume, its first this
+// hour, which the limits pacing new work leave uncounted, and its
+// holder is given it though agents started their most this hour.
+#[tokio::test]
+async fn a_paced_starts_session_still_listed_as_ended_is_resumed_past_the_limits() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = eases(dir.path(), carried_on_listed(dir.path(), "node@skiff"));
+    assert_eq!(
+        listed(&skiff),
+        Some(record::State::Ended),
+        "skiff lists HARBOR's session as ended, its presence outlasting it"
+    );
+    let why = paced_at_its_start(&skiff).await;
+    let failing = carry_fails(&skiff, (&session, began), "node@skiff", ("start", &why));
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's resume of the session: {given:?}"
+    );
+    let back = booked_last(dir.path());
+    let of = &back["left_with_no_starter"];
+    assert_eq!(
+        (of, &back["resumes"], &back["refused"]),
+        (&json!("s-harbour"), &json!("s-harbour"), &Value::Null),
+        "the book's newest line is that resume, which no limit refused: {back}"
+    );
+    assert_eq!(
+        arose_kept(&skiff),
+        json!("here"),
+        "and the carry's own start is still kept as paced here"
     );
 }
 
