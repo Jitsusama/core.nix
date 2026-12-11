@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Hands the mycelium named first each copy in the file named second, a
-# copy a line, by the words pineapple's carrier asks a room in a realm
-# with (src/pause/carry/node.rs; src/pause/carry/node/tests/copies.rs
-# holds the carrier's words to the line here that hands a copy), where
-# no node listens and nothing of the caller's environment but its PATH
-# reaches the client, and fails on one it doesn't take. The client
+# Hands the mycelium named first each copy in the file named third, a
+# copy a line, after the words in the file named second, which are
+# those pineapple's carrier asks a room in a realm with
+# (src/pause/carry/node.rs; src/pause/carry/node/tests/copies.rs holds
+# that file to them), where no node listens and nothing of the
+# caller's environment but its PATH reaches the client, and fails on
+# one it doesn't take. The words for a machine in no realm, the same
+# less `--realm` and its name, are shown to no client here. The client
 # finds its node at the realm's socket in the runtime folder a
 # variable names (`place::reach`: AGENTS_RUNTIME_DIR ahead of
 # XDG_RUNTIME_DIR), or at a worker socket another variable tells it,
@@ -18,22 +20,32 @@
 # nothing printed, its errors saying the node couldn't be asked. Only
 # that ending is a copy taken. Any other is said under the file's
 # line, with which of the three it missed, what that most likely means
-# and what the client said. A file that holds no line fails, nothing
-# having been shown. This script's work goes in a temporary folder,
-# removed as it ends. A last line that ends in no newline is handed as
-# any other. Each copy's run is given 30 seconds.
+# and what the client said. A client that couldn't be started ends the
+# script at once, no copy having been shown; a file that holds no line
+# fails, nothing having been shown. This script's work goes in a
+# temporary folder, removed as it ends. A last line that ends in no
+# newline is handed as any other. Each copy's run is given the seconds
+# named fourth, 30 where none are, and is killed 5 seconds past them.
 #
-#   takes-each-kept-copy.sh MYCELIUM COPIES
+#   takes-each-kept-copy.sh MYCELIUM WORDS COPIES [SECONDS]
 set -euo pipefail
 
 mycelium=$1
-copies=$2
+asks=$2
+copies=$3
 work=$(mktemp -d)
 readonly work
 trap 'rm -rf "${work}"' EXIT
 # What the client says of a node it couldn't ask, as the locked one does.
 readonly unasked="node couldn't be asked"
-readonly limit=30
+readonly limit=${4:-30}
+words=()
+read -r -a words <"$asks" || :
+if [ "${#words[@]}" = 0 ]; then
+  echo "takes-each-kept-copy: $asks holds no words to ask a client with, so the"
+  echo "  mycelium core locks was shown nothing"
+  exit 1
+fi
 shown=0
 failed=0
 
@@ -44,10 +56,16 @@ while IFS= read -r copy || [ -n "$copy" ]; do
   ended=0
   env -i PATH="$PATH" HOME="$work/home" XDG_STATE_HOME="$work/state" \
     XDG_RUNTIME_DIR="$work/runtime" \
-    timeout -k 5 "$limit" "$mycelium" stops keep --realm nowhere -- room "$copy" \
+    timeout -k 5 "$limit" "$mycelium" "${words[@]}" "$copy" \
     </dev/null >"$work/out" 2>"$work/err" || ended=$?
   why=
-  if [ "$ended" = 124 ]; then
+  if [ "$ended" = 125 ] || [ "$ended" = 126 ] || [ "$ended" = 127 ]; then
+    echo "takes-each-kept-copy: no copy was shown: $mycelium couldn't be"
+    echo "  started, or ended $ended as a program that couldn't be does. What"
+    echo "  starts it said:"
+    sed 's/^/    /' "$work/err"
+    exit 1
+  elif [ "$ended" = 124 ]; then
     why="it wasn't done in the $limit seconds this script gives it (ended 124)"
   elif [ "$ended" = 137 ]; then
     why="it was killed (ended 137): by this script, not done 5 seconds past its
@@ -68,6 +86,10 @@ while IFS= read -r copy || [ -n "$copy" ]; do
     why="it ended 0, where a copy taken ends 1 with its node unasked: a node answered
   where none should listen, and may hold this copy for a machine named room in a
   realm named nowhere, to be dropped there"
+  elif [ "$ended" != 1 ] && [ -s "$work/out" ]; then
+    why="it ended $ended having printed something, where a copy taken ends 1 with
+  its node unasked: the client prints a word of how an ask ended only once its
+  node here was given it, so a node was found where none should listen"
   elif [ "$ended" != 1 ]; then
     why="it ended $ended, where a copy taken ends 1 with its node unasked"
   elif [ -s "$work/out" ]; then

@@ -194,7 +194,7 @@ fn said_whole(kept: &tell::Kept, id: &str, row: &Value) -> Value {
 
 /// A stop of Joel's making from an alert's row: its saying, said as
 /// `words`, reaching what a stop said there would have.
-pub(crate) fn stopped(row: &Value, words: &Value, now: u64) -> Value {
+fn stopped(row: &Value, words: &Value, now: u64) -> Value {
     json!({
         "id": row["saying"],
         "shadow": false,

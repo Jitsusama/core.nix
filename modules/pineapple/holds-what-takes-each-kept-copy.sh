@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Shows the mycelium named second each copy pineapple hands a node,
-# those in the file named third, by the script named first, and holds
-# that script before it is believed. First on stand-ins for the
-# client, which end each way the script reads: one that ends as a copy
-# taken does must pass, each copy handed whole as one word after the
-# carrier's words, a last line with no newline among them, and with
-# nothing of the caller's environment; and one that ends any other
-# way must fail saying which way. Then on the locked client itself,
+# those in the file named fourth, after the carrier's words in the
+# file named third, by the script named first, and holds that script
+# before it is believed. First on stand-ins for the client, asked by
+# words of this script's own so the script is seen to hand what its
+# file of words holds: one that ends as a copy taken does must pass,
+# each copy handed whole as one word after those words, a last line
+# with no newline among them, with nothing of the caller's environment
+# or input, and in folders made new for each copy; one that ends any
+# other way must fail saying which way, one that outlasts its seconds
+# and one that heeds no asking to stop among them; and one that isn't
+# there must end the script at once. Then on the locked client itself,
 # with files made here of a copy it takes and then one it refuses
 # before it asks its node: a field no room keeps, a field of another
 # shape, a field under `resumed` no room keeps and a record past the
@@ -15,12 +19,13 @@
 # alone. A file of no line must fail. Only then are the copies shown.
 # This script's work goes in a temporary folder, removed as it ends.
 #
-#   holds-what-takes-each-kept-copy.sh TAKES MYCELIUM COPIES
+#   holds-what-takes-each-kept-copy.sh TAKES MYCELIUM WORDS COPIES
 set -euo pipefail
 
 takes=$1
 mycelium=$2
-copies=$3
+asks=$3
+copies=$4
 work=$(mktemp -d)
 readonly work
 trap 'rm -rf "${work}"' EXIT
@@ -31,21 +36,37 @@ readonly taken='{"id":"n","resumed":null,"sent":1}'
 readonly spaced='{"id":"n","resumed":null,"sent":1,"words":"a  \"b\" \\n *"}'
 readonly unasked="mycelium: this machine's node couldn't be asked: no node is here"
 
-# Stands a stand-in for mycelium at $work/NAME, which notes the words
-# it is asked with, a word a line, and what its environment holds, and
-# ends STATUS having printed OUT and said ERR.
+# Words no carrier asks with, which the stand-ins are asked by.
+printf '%s\n' 'first second -- third' >"$work/asks"
+
+# Stands a stand-in for mycelium at $work/NAME, which reads its input
+# to the end, notes the words it is asked with, a word a line, what
+# its environment holds, and each of its home, state and runtime
+# folders that isn't a folder holding nothing, leaves a file in each,
+# does FIRST where that is given, and ends STATUS having printed OUT
+# and said ERR.
 stand_in() {
   local at="$work/$1" shell
   shell=$(command -v bash)
   printf '%s' "$2" >"$at.status"
   printf '%s' "$3" >"$at.out"
   printf '%s' "$4" >"$at.err"
+  printf '%s\n' "${5:-}" >"$at.first"
   : >"$at.asked"
+  : >"$at.stale"
   {
     echo "#!${shell}"
     cat <<'STANDS'
+cat >/dev/null
 printf '%s\n' "$@" >>"$0.asked"
 env >"$0.env"
+for its in "${HOME:-}" "${XDG_STATE_HOME:-}" "${XDG_RUNTIME_DIR:-}"; do
+  if [ ! -d "$its" ] || [ -n "$(ls -A "$its")" ]; then
+    echo "${its:-one unnamed}" >>"$0.stale"
+  fi
+  : >"$its/left" || :
+done
+. "$0.first"
 cat "$0.out"
 cat "$0.err" >&2
 exit "$(cat "$0.status")"
@@ -56,10 +77,15 @@ STANDS
 
 # Fails unless the script fails on the file FILE shown to CLIENT and
 # says SAID of it. WHAT names the trial, and NEXT what its passing
-# means.
+# means. The locked client is asked by the carrier's words and given
+# the script's own seconds; any other by this script's words and
+# given SECONDS where they are named.
 fails() {
-  local what=$1 client=$2 file=$3 said=$4 next=$5
-  if bash "$takes" "$client" "$file" >"$work/said" 2>&1; then
+  local what=$1 client=$2 file=$3 said=$4 next=$5 by="$work/asks"
+  if [ "$client" = "$mycelium" ]; then
+    by=$asks
+  fi
+  if bash "$takes" "$client" "$by" "$file" ${6:+"$6"} >"$work/said" 2>&1; then
     echo "$me: $what was passed as a copy taken. $next The script said:"
     sed 's/^/    /' "$work/said"
     exit 1
@@ -79,9 +105,10 @@ refuses() {
   other=$((3 - named))
   printf '%s\n%s\n' "$first" "$second" >"$work/planted"
   fails "$what" "$mycelium" "$work/planted" "a record it refuses" \
-    "The locked mycelium takes what this check holds it to refuse, so a copy
-  that gained the like would pass here: plant something it still refuses, or
-  this check holds nothing."
+    "Either the locked mycelium takes what this check holds it to refuse, so a
+  copy that gained the like would pass here: plant something it still refuses,
+  or this check holds nothing. Or it now looks for its node before it reads a
+  copy, so no ending says a copy was read: see the header of the script."
   if ! grep -q "^takes-each-kept-copy: line $named of " "$work/said" \
     || grep -q "^takes-each-kept-copy: line $other of " "$work/said"; then
     echo "$me: of a copy taken and $what, line $named alone should be named."
@@ -100,19 +127,28 @@ stand_in takes 1 "" "$unasked"
 # What the caller's environment holds that a client must not be given.
 if ! AGENTS_RUNTIME_DIR="$work/theirs" XDG_RUNTIME_DIR="$work/theirs" \
   XDG_STATE_HOME="$work/theirs" HOME="$work/theirs" THEIRS="$work/theirs" \
-  bash "$takes" "$work/takes" "$work/two" >"$work/said" 2>&1; then
+  bash "$takes" "$work/takes" "$work/asks" "$work/two" >"$work/said" 2>&1; then
   echo "$me: a client that ends as a copy taken does was failed:"
   sed 's/^/    /' "$work/said"
   exit 1
 fi
-printf '%s\n' stops keep --realm nowhere -- room "$taken" \
-  stops keep --realm nowhere -- room "$spaced" >"$work/words"
+printf '%s\n' first second -- third "$taken" \
+  first second -- third "$spaced" >"$work/words"
 if ! cmp -s "$work/words" "$work/takes.asked"; then
   echo "$me: of two copies, the last ending in no newline and holding blanks,"
-  echo "  quotes, a backslash and a star, the client should be asked twice by the"
-  echo "  carrier's words with the copy whole as its last, and was asked, a word a"
-  echo "  line:"
+  echo "  quotes, a backslash and a star, a client that reads its input to the"
+  echo "  end should be asked twice by the words in the file named, here first"
+  echo "  second -- third, with the copy whole as its last, and was asked, a word"
+  echo "  a line:"
   sed 's/^/    /' "$work/takes.asked"
+  exit 1
+fi
+if [ -s "$work/takes.stale" ]; then
+  echo "$me: the client should find its home, state and runtime folders each a"
+  echo "  folder holding nothing, made new for each copy, which is what leaves it"
+  echo "  no node's socket from the copy before. Of two copies, a client that"
+  echo "  left a file in each found these otherwise:"
+  sed 's/^/    /' "$work/takes.stale"
   exit 1
 fi
 if grep -q theirs "$work/takes.env" \
@@ -147,12 +183,32 @@ fails "a client that refuses the copy" "$work/refused" "$work/one" \
 stand_in unread 64 "" "error: unrecognized subcommand 'keep'"
 fails "a client that reads no act in the words" "$work/unread" "$work/one" \
   "it read no act" "The script tells words unread as a record refused."
-stand_in slow 124 "" ""
-fails "a client that isn't done in time" "$work/slow" "$work/one" \
-  "it wasn't done in" "The script doesn't read how a client ends."
-stand_in killed 137 "" ""
-fails "a client that is killed" "$work/killed" "$work/one" \
-  "it was killed" "The script doesn't read how a client ends."
+stand_in found 69 "unreached
+" "mycelium: unreached: no link to room is up"
+fails "a client whose node was asked and reached no room" "$work/found" \
+  "$work/one" "so a node was found" "The script takes a node that answers as none."
+stand_in slow 1 "" "$unasked" "sleep 30"
+fails "a client that isn't done in its second" "$work/slow" "$work/one" \
+  "it wasn't done in the 1 seconds" "The script gives a client no end of time." 1
+stand_in deaf 1 "" "$unasked" "trap '' TERM; sleep 30"
+fails "a client that heeds no asking to stop" "$work/deaf" "$work/one" \
+  "it was killed" "The script waits on a client that won't stop." 1
+fails "a client that isn't there" "$work/absent" "$work/two" \
+  "no copy was shown" "The script takes a client it couldn't start as one."
+said_so=$(grep -c "no copy was shown" "$work/said") || :
+if [ "$said_so" != 1 ]; then
+  echo "$me: a client that isn't there should end the script at its first copy,"
+  echo "  said once, and it went on to the second:"
+  sed 's/^/    /' "$work/said"
+  exit 1
+fi
+: >"$work/wordless"
+if bash "$takes" "$work/takes" "$work/wordless" "$work/one" >"$work/said" 2>&1 \
+  || ! grep -qF "holds no words" "$work/said"; then
+  echo "$me: a file of no words should fail as one, and the script said:"
+  sed 's/^/    /' "$work/said"
+  exit 1
+fi
 
 # The script on the locked client, with copies it refuses.
 readonly gained='{"heard_at":1,"id":"n","resumed":null,"sent":1}'
@@ -171,4 +227,4 @@ refuses "one past the most bytes a room keeps" "$taken" \
 fails "a file of no copies" "$mycelium" "$work/none" "holds no copy" \
   "Nothing was shown."
 
-bash "$takes" "$mycelium" "$copies"
+bash "$takes" "$mycelium" "$asks" "$copies"

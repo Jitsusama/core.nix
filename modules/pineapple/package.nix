@@ -26,7 +26,7 @@ rustPlatform.buildRustPackage rec {
       ./Cargo.toml
       ./Cargo.lock
       ./kept-copies.jsonl
-      ./takes-each-kept-copy.sh
+      ./kept-copies-words.txt
       ./sayings.json
       ./replies.json
       ./src

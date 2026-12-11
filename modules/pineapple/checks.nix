@@ -268,11 +268,15 @@ onLinux {
   # (src/pause/carry/node/tests/copies.rs) makes each from the records
   # its own makers give and fails where they aren't the file's lines;
   # here the locked client is handed each line for real, where no
-  # node listens (takes-each-kept-copy.sh), and must read it and go on
-  # to ask. What hands them is held first
-  # (holds-what-takes-each-kept-copy.sh): on stand-ins for the client
-  # that end each way it reads, and on the locked client itself with
-  # copies it refuses before its node, each of which must be named.
+  # node listens (takes-each-kept-copy.sh), after the carrier's words
+  # for a room in a realm, which kept-copies-words.txt holds and the same
+  # case holds to the carrier, and must read it and go on to ask. The
+  # words for a machine in no realm are shown to no client. What
+  # hands them is held first (holds-what-takes-each-kept-copy.sh): on
+  # stand-ins for the client that end each way it reads, one that
+  # outlasts its time and one that isn't there among them, and on the
+  # locked client itself with copies it refuses before its node, each
+  # of which must be named.
   # It holds core's own lock: a room running a mycelium ahead of or
   # behind it is asked by a pineapple with this green. It holds what
   # the client reads: the node here, asked next, may refuse an ask its
@@ -288,7 +292,7 @@ onLinux {
     in
     pkgs.runCommandLocal "pineapple-hands-a-node-copies-its-client-takes" { } ''
       bash ${./holds-what-takes-each-kept-copy.sh} ${./takes-each-kept-copy.sh} \
-        ${lib.getExe locked} ${./kept-copies.jsonl}
+        ${lib.getExe locked} ${./kept-copies-words.txt} ${./kept-copies.jsonl}
       touch $out
     '';
   # pineapple-slack starts at login, reads pi's Slack sign-in from the

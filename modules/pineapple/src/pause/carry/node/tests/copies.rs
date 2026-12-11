@@ -10,14 +10,15 @@
 //! takes a line of it as no record. A copy carries only the fields
 //! `COPIED` names, so the makers differ in what each holds and how:
 //! the press's record, a stop heard, each resumed, a stop of Joel's
-//! making from an alert's row at the least such a row holds, a stop
-//! reaching in every way a reach is written, words cut at their most
+//! making by his press on the alert of a saying whose line holds the
+//! least one can, a stop reaching in every way a reach is written,
+//! words cut at their most
 //! bytes, the bare copy of a stop kept here no longer, and a stop of
 //! Joel's heard after he resumed it, which is marked resumed by
 //! another hand than the command's (`as_left` in src/resume.rs).
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
@@ -26,13 +27,15 @@ use crate::decide::{Decision, Reply, Tell};
 use crate::judge::Verdict;
 use crate::record::{self, Source};
 use crate::scope::Target;
-use crate::{pause, resume};
+use crate::vocabulary::Words;
+use crate::{acts, pause, resume};
 
 /// What the locked client is shown, a copy a line.
 const COPIES: &str = include_str!("../../../../../kept-copies.jsonl");
 
-/// What shows it them.
-const TAKES: &str = include_str!("../../../../../takes-each-kept-copy.sh");
+/// The words it is asked with ahead of each copy, which the check's
+/// script (takes-each-kept-copy.sh) reads and hands as they stand.
+const WORDS: &str = include_str!("../../../../../kept-copies-words.txt");
 
 /// When each stop here was said and heard, in milliseconds.
 const AT: u64 = 1_765_400_000_000;
@@ -127,13 +130,63 @@ fn heard_late(stops: &Path) -> Value {
     late
 }
 
+/// A stop of Joel's making, by his press on the alert of a saying
+/// waved through whose line under `state` holds the least a line can:
+/// its key, its verdict and when it was heard, and no text, link or
+/// author. The record is read back as the press kept it.
+fn pressed_on_the_least(state: &Path) -> Value {
+    let key = "slack:C1:4.0";
+    let line = json!({"key": key, "verdict": "waved:joke", "heard_at": AT, "shadow": false});
+    record::append(&state.join("decisions.jsonl"), &line).expect("a decision is written");
+    let ask = json!({"ask": "stop", "key": format!("pineapple:joke:{key}")});
+    acts::press(state, &ask, AT, &Words::default()).expect("the press makes a stop");
+    let file = state
+        .join("stops")
+        .join(format!("{}.json", record::file_name(key)));
+    let read = fs::read_to_string(file).expect("the stop the press made is read back");
+    serde_json::from_str(&read).expect("it holds a record")
+}
+
+/// A scratch state folder made new, holding a folder of stops. It is
+/// never taken as found: stops are resumed through it, so one found
+/// there that couldn't be removed, which is another's, fails the
+/// case before anything is.
+fn scratch() -> PathBuf {
+    let state = std::env::temp_dir().join(format!("pineapple-kept-copies-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&state);
+    fs::create_dir(&state).expect(
+        "a scratch folder of this case's own is made new: one found there that \
+         couldn't be removed is another's, and nothing is resumed through it",
+    );
+    fs::create_dir(state.join("stops")).expect("a scratch folder is made");
+    state
+}
+
+/// Fails unless `words`, an act's as the carrier asks it, are those
+/// the check's script hands the locked client ahead of a copy.
+fn asked_by_the_files_words(words: &[String]) {
+    // The carrier's words, less the copy it hands last.
+    let asks = &words[..words.len() - 1];
+    assert_eq!(
+        WORDS,
+        format!("{}\n", asks.join(" ")),
+        "kept-copies-words.txt holds the carrier's own words for a room in a realm, \
+         on one line with a blank between each, which the check's script hands the \
+         locked client ahead of each copy: where they change here that file changes \
+         with them"
+    );
+    assert_eq!(
+        WORDS.split_whitespace().collect::<Vec<_>>(),
+        asks,
+        "and no word of them holds a blank, so the script, which parts the line at \
+         its blanks, hands each as the carrier does"
+    );
+}
+
 #[test]
 fn each_copy_a_node_is_handed_is_a_line_of_what_the_locked_client_is_shown() {
-    let stops = std::env::temp_dir()
-        .join(format!("pineapple-kept-copies-{}", std::process::id()))
-        .join("stops");
-    let _ = fs::remove_dir_all(&stops);
-    fs::create_dir_all(&stops).expect("a scratch folder is made");
+    let state = scratch();
+    let stops = state.join("stops");
     let room = Reached {
         machine: "room".to_owned(),
         realm: Some("nowhere".to_owned()),
@@ -156,39 +209,33 @@ fn each_copy_a_node_is_handed_is_a_line_of_what_the_locked_client_is_shown() {
     // A character JSON writes in six bytes, the most a cut can come to.
     let mut long = pressed.clone();
     long["words"] = json!("\u{1}".repeat(WORDS_MOST + 1));
-    // An alert's row at its least: `alert_row` (src/tell.rs) gives each
-    // text, empty where its line holds none, and a list of reaches.
-    let least = json!({"saying": "slack:C1:4.0", "link": "", "said_by": "",
-        "said_at": "", "reaches": [], "fell_back": false});
-    let bare = crate::acts::stopped(&least, &json!(""), AT);
     let unpressed = resumed(&pressed, "all");
-    // Heard only after the resume above.
+    let unsaid = resumed(&said, "slack:C1:2.0");
+    // Made past both resumes, so neither is of it.
+    let bare = pressed_on_the_least(&state);
+    // Heard only after the resume of all above.
     let late = heard_late(&stops);
     let made = [
         ("a stop pressed here", kept(&pressed)),
         ("that stop resumed", kept(&unpressed)),
         ("a stop heard", kept(&said)),
-        ("that stop resumed", kept(&resumed(&said, "slack:C1:2.0"))),
+        ("that stop resumed", kept(&unsaid)),
         ("a stop reaching in each way but everything", kept(&narrow)),
         ("a stop whose words are cut", kept(&long)),
-        ("a stop made from an alert's row at its least", kept(&bare)),
+        (
+            "a stop Joel's press makes of a saying whose line holds the least",
+            kept(&bare),
+        ),
         (
             "the bare copy of a stop kept here no longer",
             handed(Act::End("here", RESUMED), &name(&pressed)),
         ),
         ("a stop heard after its resume", kept(&late)),
     ];
-    let _ = fs::remove_dir_all(stops.parent().expect("the scratch folder"));
+    let _ = fs::remove_dir_all(&state);
 
     for (_, words) in &made {
-        // The script's own line, less the copy it hands last.
-        let asks = format!(" {} \"$copy\"", words[..words.len() - 1].join(" "));
-        assert!(
-            TAKES.contains(&asks),
-            "takes-each-kept-copy.sh hands the locked client each copy after the \
-             carrier's own words for a room in a realm, which are now `{asks}`: \
-             where they change here that script's line changes with them"
-        );
+        asked_by_the_files_words(words);
     }
     let copies: Vec<&str> = made
         .iter()
