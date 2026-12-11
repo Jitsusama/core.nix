@@ -49,11 +49,18 @@ impl<Out: Write> Window<Out> {
     /// Says an opener that failed, with the address it was handed,
     /// so he still has it; one that went well says nothing more,
     /// and has each session whose look it opened told he saw it.
-    /// How telling one went is said by the cell's name.
+    /// How telling one went is said by the cell's name, and once one
+    /// is told the list is asked for again.
     pub(in crate::window) fn opened(&mut self, pointed: Pointed) {
         let opened = match pointed {
             Pointed::Page(opened) => opened,
             Pointed::Seen(Lowered { by, went }) => {
+                // A look its session was told of is no longer the
+                // node's to list: the list is asked for again, so
+                // the row leaves with no key of his.
+                if went.is_ok() {
+                    self.read_lines();
+                }
                 let said = match went {
                     Ok(()) => format!("{by} is told you saw it"),
                     Err(why) => format!("couldn't tell {by} you saw it: {why}"),
