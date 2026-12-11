@@ -100,29 +100,37 @@ impl Shows {
     /// looking at it, written once as it comes to and not again at
     /// each thing the window hears. An address that isn't a plain
     /// one is said by no line, since the line is two words exactly.
-    pub fn keep(&mut self, address: &str) {
+    /// Gives whether what is said changed by it.
+    pub fn keep(&mut self, address: &str) -> bool {
         self.runs_on(address);
         if !node::plain(address) {
-            self.gone();
-            return;
+            return self.gone();
         }
         let line = format!("{address} {}\n", std::process::id());
         if self.said.as_deref() == Some(line.as_str()) {
-            return;
+            return false;
         }
         for file in self.files() {
             write_whole(&file, &line);
         }
         self.said = Some(line);
+        true
+    }
+
+    /// Whether a line stands that says he looks at a cell.
+    #[must_use]
+    pub fn looked(&self) -> bool {
+        self.said.is_some()
     }
 
     /// Says nothing more: the focus left the terminal, or the window
     /// ended. A file another portal has written since, as one in the
     /// next tab of the same terminal does when the focus comes to it,
-    /// is that one's and is left.
-    pub fn gone(&mut self) {
+    /// is that one's and is left. Gives whether a line stood until
+    /// now.
+    pub fn gone(&mut self) -> bool {
         let Some(said) = self.said.take() else {
-            return;
+            return false;
         };
         for file in self.files() {
             // A file gone, or one that can't be read, isn't known to
@@ -133,6 +141,7 @@ impl Shows {
                 let _ = fs::remove_file(file);
             }
         }
+        true
     }
 
     /// Each file the line is written in.
@@ -222,6 +231,25 @@ mod tests {
         shows.keep("GATE01");
         assert!(held(&state, "kitty-4242").is_some(), "said again");
         assert!(held(&state, "GATE01").is_some(), "under both");
+    }
+
+    #[test]
+    fn what_is_said_changing_is_told_once_and_a_line_standing_is_known() {
+        let state = State::of("shows-changed");
+        let mut shows = shows(&state, "GATE01");
+        assert!(!shows.looked(), "a line stood before any was said");
+        assert!(!shows.gone(), "nothing said was taken away");
+        assert!(shows.keep("GATE01"), "the first line changed nothing");
+        assert!(shows.looked(), "no line stood once one was said");
+        assert!(!shows.keep("GATE01"), "the same line said twice was news");
+        assert!(shows.keep("MIRROR"), "another cell changed nothing");
+        // An address that is no plain one takes the line away.
+        assert!(shows.keep("GATE 01"), "a line taken away changed nothing");
+        assert!(!shows.looked(), "a line stood for an address that is none");
+        assert!(!shows.keep("GATE 01"), "no line twice over was news");
+        assert!(shows.keep("GATE01"), "said again, nothing changed");
+        assert!(shows.gone(), "the line going changed nothing");
+        assert!(!shows.gone(), "gone twice was news");
     }
 
     #[test]

@@ -305,6 +305,10 @@ struct Device<'a> {
     restarts: bool,
     /// fwupd's words for why the last install didn't go in.
     failed: Option<&'a str>,
+    /// What was said in an answer's place, where the last ask of what
+    /// fwupd offers it went unanswered: what its record says is offered
+    /// is then an earlier ask's answer, or nothing.
+    unanswered: Option<&'a str>,
 }
 
 /// A record's text field, or "".
@@ -443,6 +447,7 @@ fn device_of(record: &Value) -> Device<'_> {
         failed: FAILED
             .contains(&text(last, "state"))
             .then_some(text(last, "error")),
+        unanswered: (record["unanswered"] == true).then(|| text(record, "unanswered_why")),
     }
 }
 
@@ -849,6 +854,13 @@ impl Say<'_> {
     /// won't put in now says why in fwupd's words, and one that didn't
     /// install says so and can be tried again (VKCF3Z, 2026-10-30 and
     /// 2026-11-08).
+    ///
+    /// One whose last ask of what fwupd offers went unanswered asks
+    /// nothing and says fwupd isn't answering: the version it names is
+    /// an earlier ask's, of any age, and the act puts in whatever fwupd
+    /// offers when it runs, so the step asked his yes to a version
+    /// fwupd was never held to (two councils, 2026-12-11). It asks
+    /// again once fwupd answers, a round later.
     fn install(&self, device: &Device, key: &str) -> Made {
         const VERB: &str = "verb:firmware:install";
         let version = device.offered.unwrap_or(device.version);
@@ -876,6 +888,8 @@ impl Say<'_> {
             return done(said("installed"));
         } else if !held.is_empty() {
             held
+        } else if device.unanswered.is_some() {
+            said("unanswered")
         } else {
             let mut row = self.act(id.clone(), VERB, name, self.failed(VERB, ended));
             let last = if device.restarts {
@@ -943,12 +957,13 @@ impl Say<'_> {
             let names = record[field].as_array().into_iter().flatten();
             names.filter_map(Value::as_str).collect::<Vec<_>>()
         };
-        // A day reads the clock, so it travels as a time the shell words
-        // (ready-rows.md's Times).
-        let day = |id: &str, at: &Value| {
+        // A time reads the clock, so it travels as one the shell words
+        // in the form named (ready-rows.md's Times).
+        let time = |id: &str, at: &Value, form: &str| {
             let at = at.as_u64()?;
-            Some(json!({ "name": self.name(id, &[]), "at": at * 1000, "as": "day" }))
+            Some(json!({ "name": self.name(id, &[]), "at": at * 1000, "as": form }))
         };
+        let day = |id: &str, at: &Value| time(id, at, "day");
         let count = |field: &Value| field.as_u64().map_or_else(String::new, |n| n.to_string());
         let urgency = text(update, "urgency");
         let size = update["size_b"].as_u64().filter(|b| *b > 0);
@@ -983,6 +998,13 @@ impl Say<'_> {
             said("firmware:takes", &takes),
             said("firmware:held", &held.join(DOT)),
             said("firmware:none", none),
+            // An ask that went unanswered, in its own words, under when
+            // the answer the record carries in its place was given: a
+            // carried answer read as one just given, and the failure's
+            // words stood under Nothing Offered as if fwupd's own (two
+            // councils, 2026-12-11).
+            time("firmware:answered", &record["answered_at_s"], "moment"),
+            said("firmware:unanswered", device.unanswered.unwrap_or("")),
             said("firmware:failed", device.failed.unwrap_or("")),
             said("firmware:flashes", &count(&record["flashes_left"])),
             said(
@@ -1580,6 +1602,79 @@ mod tests {
     }
 
     #[test]
+    fn an_update_carried_past_an_unanswered_ask_says_so_and_install_asks_nothing() {
+        let mut carried = bios();
+        carried["unanswered"] = json!(true);
+        carried["unanswered_why"] = json!("no reply in time");
+        carried["answered_at_s"] = json!(1_765_000_000_u64);
+        // Install's name, note and acts, whether the step that asks is
+        // there, and what the drawer says of the ask.
+        let stands = |record: Value, acting: &Acting| {
+            let ready = read(&[record], acting, &words());
+            let install = (ready.rows.iter()).find(|row| row["key"] == "row:firmware:b10:install");
+            let said = |field: &str| install.map(|install| install[field].clone());
+            let asks = (ready.rows.iter()).any(|row| row["sure"] == true);
+            let facts = row(&ready, "row:firmware:b10")["drawer"]["facts"].clone();
+            let told = ["Last Answered", "Ask Failed", "Nothing Offered"];
+            let facts: Vec<Value> = (facts.as_array().into_iter().flatten())
+                .filter(|fact| told.iter().any(|name| fact["name"] == *name))
+                .cloned()
+                .collect();
+            (said("note"), said("acts"), asks, facts)
+        };
+        let resting = Acting::default();
+        let when = json!({ "name": "Last Answered", "at": 1_765_000_000_000_u64, "as": "moment" });
+        let why = json!({ "name": "Ask Failed", "said": "no reply in time" });
+        let ready = read_of(&[carried.clone()]);
+        assert_eq!(
+            (
+                row(&ready, "row:firmware:b10")["side"].clone(),
+                row(&ready, "row:firmware:b10:install")["name"].clone(),
+                stands(carried.clone(), &resting)
+            ),
+            (
+                json!([{ "said": "1.13.0 ready \u{b7} from 1.12.0" }]),
+                json!("Install 1.13.0"),
+                (
+                    Some(json!("fwupd isn't answering")),
+                    Some(json!([])),
+                    false,
+                    vec![when.clone(), why.clone()]
+                )
+            ),
+            "an update carried from an earlier ask stays listed as offered, its Install \
+             saying fwupd isn't answering and asking nothing, its drawer when fwupd last \
+             answered and the failed ask's own words"
+        );
+        let answered = stands(bios(), &resting);
+        assert_eq!(
+            (answered.0, answered.2, answered.3),
+            (Some(Value::Null), true, Vec::new()),
+            "the same update answered asks, and its drawer says nothing of an ask"
+        );
+        let mut held = carried.clone();
+        held["problems"] = problems(&["require-ac-power"]);
+        let going = Acting {
+            going: Some("install:b10".to_owned()),
+            ..Acting::default()
+        };
+        assert_eq!(
+            [stands(held, &resting).0, stands(carried.clone(), &going).0],
+            [Some(json!("no charger")), Some(json!("installing"))],
+            "what holds a carried update back is said first, and an install going on \
+             one says it goes"
+        );
+        let mut bare = nothing_offered(carried);
+        bare["answered_at_s"] = Value::Null;
+        assert_eq!(
+            stands(bare, &resting),
+            (None, None, false, vec![why]),
+            "an unanswered ask with no answer to carry offers nothing to install, and its \
+             drawer says the failure's words as an ask that failed, not as fwupd offering none"
+        );
+    }
+
+    #[test]
     fn a_devices_drawer_says_what_fwupd_does() {
         let ready = read_of(&[bios()]);
         let drawer = &row(&ready, "row:firmware:b10")["drawer"];
@@ -1736,7 +1831,7 @@ mod tests {
         assert_eq!(
             drive["drawer"]["facts"],
             json!([
-                { "name": "firmware:none", "said": "current version is 61001171: 61001171=same" },
+                { "name": "Nothing Offered", "said": "current version is 61001171: 61001171=same" },
                 { "name": "firmware:failed", "said": "device was not in supported mode" }]),
             "why nothing's offered and why its last install failed, and no day it never had"
         );
@@ -2057,7 +2152,7 @@ mod tests {
         let is_row = |record: Value| bios_said(record).0.is_some();
         let unanswered = |record: Value| {
             let mut record = nothing_offered(record);
-            record["no_update"] = json!("no reply in time");
+            record["unanswered_why"] = json!("no reply in time");
             record["unanswered"] = json!(true);
             record
         };
@@ -2120,7 +2215,7 @@ mod tests {
             let device = json!({ "DeviceId": "b10", "Name": "System Firmware",
                 "Version": version, "Flags": 1u64 | 1 << 37,
                 "UpdateError": "Device is busy." });
-            let (mut said, _) = answers.round(&Fwupd::listing(&[device]).offering("b10", heard));
+            let (mut said, _) = answers.round(&Fwupd::listing(&[device]).offering("b10", heard), 0);
             bios_said(said.records.remove(1))
         };
         let asked = |answers: &mut Answers, heard: Heard| at(answers, "1.12.0", heard);

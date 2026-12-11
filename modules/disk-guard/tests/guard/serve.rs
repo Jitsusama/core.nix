@@ -256,6 +256,7 @@ fn guard_from(root: &Path, share: &str, more: &str) -> Guard {
     Guard::new(
         crate::unpaced(config),
         &Places {
+            boot: None,
             state: root.to_owned(),
             status: Some(root.join("status.json")),
             processes: root.join("proc"),
@@ -805,6 +806,7 @@ fn a_clear_leaves_what_the_other_holders_could_clear_as_it_was() {
     let mut guard = Guard::new(
         crate::unpaced(config),
         &Places {
+            boot: None,
             state: root.clone(),
             status: Some(root.join("status.json")),
             processes: root.join("proc"),

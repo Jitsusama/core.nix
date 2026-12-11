@@ -12,8 +12,9 @@ an option. Anything else is answered as the command answers what
 it can't start: a line of JSON saying `Err` and why.
 
 No work here has a repository to begin in, so a sprout that names no place
-is refused as the node refuses one (`needs_folder`), which is what has the
-portal ask him where. `places` lists where work can begin, as the node
+is refused as the node refuses one (`needs_folder`), which has the portal
+ask again with no repository; the walk asks to be asked where instead
+(`:Sprout!`). `places` lists where work can begin, as the node
 does, with the place a name fits whole listed after one that only begins
 with it, so the portal's own order is what puts it first. A sprout is then
 started only in the one zone of that list, named by `--in=` as one word,

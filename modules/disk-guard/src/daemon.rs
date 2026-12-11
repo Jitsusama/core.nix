@@ -39,7 +39,6 @@ use crate::pass::{End, Goal};
 use crate::plan::Candidate;
 use crate::replaced::Uses;
 use crate::socket::Responder;
-use crate::state;
 use crate::state::Memory;
 use crate::writers::Writers;
 pub use hearing::LISTEN_TRIES;
@@ -151,6 +150,10 @@ pub struct Places {
     pub state: PathBuf,
     /// Its status file, when the config asks for one.
     pub status: Option<PathBuf>,
+    /// A folder that lasts until the next boot and is held in memory,
+    /// where the machine has one: what is kept only to spare a walk, and
+    /// can be made again, is kept there and never written to a disk.
+    pub boot: Option<PathBuf>,
     /// Where processes are read from: `/proc`.
     pub processes: PathBuf,
     /// The system daemon's socket, for a user daemon to ask about the
@@ -158,12 +161,6 @@ pub struct Places {
     pub system: Option<PathBuf>,
     /// Links to the systems running and booted, whose generations stay.
     pub running: Vec<PathBuf>,
-}
-
-/// What `path` holds, or a fresh one when it can't be read, since what it
-/// remembers is only ever a head start.
-fn loaded<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
-    state::load(path).ok().flatten().unwrap_or_default()
 }
 
 /// How `config`'s finished sources ask whether a checkout is done, leaving
@@ -199,6 +196,8 @@ pub struct Guard {
     memory: Memory,
     journal: Journal,
     status_path: Option<PathBuf>,
+    /// Where the last whole survey is kept, when not beside the memory.
+    boot: Option<PathBuf>,
     predicates: Vec<Predicate>,
     answers: Answers,
     /// Where the answers are kept for the next guard.

@@ -124,12 +124,16 @@
   same way, its session told he saw it only once it has opened and only by his own Open,
   a walk's telling it nothing and its failed copy holding back no Open of his, his own
   that finds no file opening nothing and his next asking no copy and leading to its
-  session, its drawer saying its file opens; a look that asks nothing blocks no session
-  and its side says none, read from a presence or the looks folder, where one that asks
-  blocks the session that left it while that session wants Joel; a session's ask listed
+  session, its drawer saying its file opens; a look that asks nothing, or that takes no
+  choice and no words of his, blocks no session and its side says none, read from a
+  presence or the looks folder, where one that takes a choice or his words blocks the
+  session that left it while that session wants Joel; a session's ask listed
   as what it asks is named, where Deal With It fills its prompt, by the line the agents
   daemon serves, or by its session's name where the daemon serves none, and not by its
-  presence's own line; and a send refused over
+  presence's own line; a send refused over
   an answer an hour out is warned of in the journal with how long it's been out, where one
-  refused inside the node's answering is said there with no warning
+  refused inside the node's answering is said there with no warning; and the hour its looks
+  are split by turns as the clock says a minute while the launcher is shut, to the hour of
+  the minute said, so the opening after splits none again, where a minute's turn leaves it
+  while the launcher is open or drawing a kept opening, and its shut turns it
 ''

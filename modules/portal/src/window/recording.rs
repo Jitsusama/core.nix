@@ -53,7 +53,7 @@ use terminal_kit::Exit;
 use terminal_kit::layout::cut;
 
 use super::messages::Messages;
-use super::{Ended, Said, Told, Window};
+use super::{Ended, Said, Window, hears};
 use crate::cell::Joined;
 use crate::cells::{self, Standing};
 use crate::modes::{Does, Mode};
@@ -336,11 +336,8 @@ impl<Out: Write> Window<Out> {
     ) -> io::Result<()> {
         self.uncovers();
         let join = u64::MAX - self.recorded.count;
-        let tell = self.tell.clone();
-        let joined = Joined::start_keeping(words, self.joined.size(), KEPT, move |said| {
-            // A window that has closed hears nothing more.
-            let _ = tell.send(Told::Cell(join, said));
-        })?;
+        let heard = hears(&self.tell, join);
+        let joined = Joined::start_keeping(words, self.joined.size(), KEPT, heard)?;
         self.recorded.count += 1;
         // What was last sought is his, not the cell's.
         joined.seeks_as(&self.joined);

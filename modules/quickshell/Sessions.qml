@@ -3249,10 +3249,21 @@ Singleton {
     // leaves them waiting to be poked one by one (P9R1KI, 2026-11-02
     // [2c47b9fa], after the 14:50 boot left every session idle until Joel
     // poked each by hand). It's said to pi, not shown in the launcher, so
-    // it reads as the harness's own automated turns do.
-    readonly property string carryOn: "[Automated message, no human input: the machine "
-        + "restarted, and Reopen Them All reopened this session.] Carry on from where you "
-        + "left off: your plan's next open item."
+    // it reads as the harness's own automated turns do. It says only what
+    // is so of every one the press reaches: one that had run a day in no
+    // window, which the press only gave one, was told the machine
+    // restarted and it was reopened, and took the restart as that
+    // minute's (XY9H5C, 2026-12-11, from R2QYXJ's own next turn). So it
+    // names no restart at all: the press reaches one carried here or
+    // given back by a host too, which no restart listed (a council, the
+    // same day).
+    readonly property string carryOnSaid: "Reopen Them All in the launcher reached this "
+        + "session, one it listed to bring back, which says nothing of when or why it "
+        + "was listed"
+    readonly property string carryOnAsked: "Carry on from where you left off: your "
+        + "plan's next open item."
+    readonly property string carryOn: "[Automated message, no human input: "
+        + `${carryOnSaid}.] ${carryOnAsked}`
     // The same through a session's steer inbox, said as the machine's and
     // not as his: a press holds no word of his, and laid as his the line
     // was kept among his own, eighteen of them after the restart of
@@ -3266,9 +3277,7 @@ Singleton {
     // line is no talk of his. So nothing says back that a session took it,
     // which the launcher never read (XL4N3E, 2026-12-11: with no id the
     // harness writes no record of it).
-    readonly property string carryOnSteered: "The machine restarted, and Reopen Them All "
-        + "reopened this session. Carry on from where you left off: your plan's next open "
-        + "item."
+    readonly property string carryOnSteered: `${carryOnSaid}. ${carryOnAsked}`
     function carryOnSteer() {
         return { text: carryOnSteered, from: "machine" };
     }
@@ -5006,11 +5015,25 @@ Singleton {
     // `running` and `stopped` again under the pass. A window opened as a
     // portal's while the file still says none is said unread.
     readonly property string portalProgram: "portal"
+    // What the last ask read, for the line a bell that rings says under
+    // its own (SessionWindows' keysSaid): on 2026-12-11 a room's want rang
+    // with his portal on its cell, every part of this road reading right
+    // after, and nothing kept said which window had the keys or what its
+    // file read then. Its fields are written over, never the object, so
+    // an ask inside a pass makes nothing again.
+    readonly property var focusSaw: ({ focused: "", window: null, name: "", unread: "",
+        said: false, cell: "", doubt: "" })
     function focusCell() {
         const window = focusedWindow();
         const kitty = sessionsKittyPid !== "" || window === undefined
             ? sessionsKittyPid : kittyPidNow();
         const name = portalFile(window, kitty);
+        const named = String(window?.opened ?? "");
+        Object.assign(focusSaw, { focused: Number.isInteger(Niri.current)
+            ? String(Niri.current) : "", window: window === undefined ? null : Number(window.id),
+            name, unread: name !== "" ? "" : SessionWindows.unread(aPortalsName(named),
+                named.startsWith("pi-"), String(window?.pid ?? ""), kitty),
+            said: false, cell: "", doubt: "" });
         if (name === "") {
             if (kitty === "" && aPortalsName(String(window?.opened ?? "")))
                 portalUnread(window);
@@ -5021,10 +5044,13 @@ Singleton {
         const comm = said === null ? "" : readNow(`/proc/${said.pid}/comm`);
         const portals = comm === `${portalProgram}\n`;
         const cell = portals ? PiSource.capitals(said.cell) : "";
-        if (cell === "" && text !== "")
-            portalTold(name, SessionWindows.disbelieved(said, comm, portals));
+        const doubt = cell === "" && text !== ""
+            ? SessionWindows.disbelieved(said, comm, portals) : null;
+        if (doubt !== null)
+            portalTold(name, doubt);
         else if (portalToldFor[name] !== undefined)
             portalToldFor[name] = SessionWindows.believed(portalToldFor[name]);
+        Object.assign(focusSaw, { said: text !== "", cell, doubt: doubt?.kind ?? "" });
         return cell;
     }
     // Says that a portal's file wasn't believed, and why: he hears only
@@ -6320,6 +6346,10 @@ Singleton {
                 Niri.spawn([Options.sounds.player, "--volume=0.5", sound]);
             if (bell !== "")
                 console.info(SessionLines.wantSounded(bell, session.address, wants, wordsShown));
+            // What had the keys as it sounded, so a ring for a cell on his
+            // screen can be told from one for a cell that wasn't.
+            if (bell === "rung")
+                console.info(SessionWindows.keysSaid(focusSaw));
         }
     }
     // Whether his desktop marks him away from it, as the node says of this machine's own
@@ -6346,6 +6376,15 @@ Singleton {
 
         function reopen(sessions: string): string {
             return root.handedOver(sessions);
+        }
+
+        // runsHere, for a check that has sessions given back and presses
+        // Reopen Them All only once the shell reads none of them as running
+        // here, since a walk is spent on one it still does: those among
+        // `sessions`, pi's session ids parted by spaces, it reads so now.
+        function runsHere(sessions: string): string {
+            return JSON.stringify(sessions.split(" ").filter(id => id !== ""
+                && root.running.some(one => one.here && one.presence?.session === id)));
         }
 
         // keepPlace, as the cutover asks it before moving a session onto

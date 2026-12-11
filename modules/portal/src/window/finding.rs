@@ -9,12 +9,14 @@ use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 use serde_json::Value;
 use terminal_kit::layout::{cut, width};
 
-use super::{By, Told, UNDER, Window};
+use super::{By, UNDER, Window, hears};
 use crate::cell::Joined;
 use crate::cells::{self, Cell, Order, Standing};
 use crate::finder::{self, Choice, Found, Lists, Shows};
 use crate::frame::{Caret, Frame};
 use crate::keys;
+use crate::looks::offers::Offer;
+use crate::looks::{Look, answer};
 use crate::modes::{Mode, Step};
 use crate::reach::Asked;
 
@@ -40,6 +42,10 @@ pub(super) struct Finding {
     /// The quest whose cells it lists, by id and name, where it lists
     /// one's.
     quest: Option<(String, String)>,
+    /// The look whose answers it lists, as it was when he went in
+    /// to it, where it lists one's: what he read, which a look the
+    /// node lists since may not be.
+    look: Option<Look>,
     /// What was typed at each level out as he went in from it, the
     /// nearest last, which `-` goes out to.
     outer: Vec<String>,
@@ -161,7 +167,8 @@ impl<Out: Write> Window<Out> {
                 }
             }
             Step::Pages(halves) => {
-                let page = finder::page(self.columns, self.rows.saturating_sub(UNDER));
+                let under = self.rows.saturating_sub(UNDER);
+                let page = finder::page(self.columns, under, self.finding.lists);
                 let rows = (i32::from(page) * halves / 2).abs().max(1) * halves.signum();
                 choice.by(rows, found);
             }
@@ -407,7 +414,22 @@ impl<Out: Write> Window<Out> {
                 self.modes.note = Some(vec![row.only_read()]);
                 return;
             }
-            Some(Found::Look(look)) => {
+            // A look whose choices are answered from here lists
+            // them a level in, under what Return did with it before.
+            Some(Found::Look(look)) if answer::offered(&look) => {
+                self.goes_in(Lists::Look, None);
+                self.finding.look = Some(look);
+                self.find();
+                return;
+            }
+            Some(Found::Offer(Offer {
+                look,
+                pick: Some(nth),
+            })) => {
+                self.answers_with(&look, nth);
+                return;
+            }
+            Some(Found::Look(look) | Found::Offer(Offer { look, pick: None })) => {
                 // One nothing here opens leads to its session.
                 let Some(cell) = self.led_by(&look) else {
                     self.points(&look);
@@ -590,11 +612,7 @@ impl<Out: Write> Window<Out> {
             ..cell
         });
         let join = self.join + 1;
-        let tell = self.tell.clone();
-        let joined = Joined::start(words, self.joined.size(), move |said| {
-            // A window that has closed hears nothing more.
-            let _ = tell.send(Told::Cell(join, said));
-        });
+        let joined = Joined::start(words, self.joined.size(), hears(&self.tell, join));
         match joined {
             Ok(joined) => {
                 self.join = join;
@@ -679,7 +697,7 @@ impl<Out: Write> Window<Out> {
         let numbered = self.numbered_rows();
         let shows = Shows {
             lists: self.finding.lists,
-            quest: self.finding.quest.as_ref().map(|(_, name)| name.as_str()),
+            quest: self.titled(),
             typed,
             found: &self.finding.found,
             all: self.finding.all,

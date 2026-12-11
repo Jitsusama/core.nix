@@ -5,7 +5,7 @@ use super::hearing::spoken_for;
 use super::passes::healthy_ends_rest;
 use super::relist::Relist;
 use super::spacing::survey_spacing;
-use super::{Explained, Guard, Places, Rest, Senses, held_off, loaded, predicates};
+use super::{Explained, Guard, Places, Rest, Senses, held_off, predicates};
 use crate::anchor::Dir;
 use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
@@ -48,15 +48,14 @@ impl Guard {
         let kept = kept(&memory_path, state, &config)?;
         let listing_path = state.join("garbage.json");
         let listing = listing_kept(&listing_path);
-        // What can't be read starts afresh: an unwatched deps dates nothing.
         let answers_path = state.join("finished.json");
-        let mut answers: Answers = loaded(&answers_path);
-        answers.forget_gone();
+        let answers = answers_read(&answers_path);
         let (uses, uses_kept) = uses_read(state);
         Ok(Guard {
             // Read before the config moves in.
             home: user_home(&config),
             status_path: places.status.clone().filter(|_| config.status_file),
+            boot: places.boot.clone(),
             predicates: predicates(&config),
             config,
             processes: places.processes.clone(),
@@ -137,7 +136,7 @@ impl Guard {
             survey_said: None,
             lingering: crate::parks::Lingering::default(),
             offered: None,
-            sizes: crate::sizes::Sizes::load(state),
+            sizes: kept.sizes,
             remeasure: super::measuring::Again::default(),
             left: kept.left,
             measured: Arc::new(Mutex::new(kept.measured)),
@@ -554,6 +553,9 @@ struct Kept {
     left: super::measuring::Left,
     /// The last whole measure the ledger holds.
     measured: Option<crate::ledger::Measure>,
+    /// The sizes its surveys kept, counting until the first whole survey
+    /// what it sized after them.
+    sizes: crate::sizes::Sizes,
 }
 
 /// What the last guard remembered at `path`, whether it was damaged,
@@ -600,11 +602,32 @@ fn kept(path: &Path, state: &Path, config: &Config) -> io::Result<Kept> {
         made,
     };
     Ok(Kept {
+        sizes: sizes_read(state, memory.surveyed),
         memory,
         damaged,
         left,
         measured,
     })
+}
+
+/// The answers the last guard kept at `path`, less those of folders
+/// that are gone. What can't be read starts afresh: an unwatched deps
+/// dates nothing.
+fn answers_read(path: &Path) -> Answers {
+    let mut answers: Answers = state::load(path).ok().flatten().unwrap_or_default();
+    answers.forget_gone();
+    answers
+}
+
+/// The sizes the last guard kept in `state`, counting until the first
+/// whole survey what it sized after them: `surveyed` is when its last
+/// survey ended and how long it took.
+fn sizes_read(state: &Path, surveyed: Option<(f64, f64)>) -> crate::sizes::Sizes {
+    let mut sizes = crate::sizes::Sizes::load(state);
+    if let Some((ended, seconds)) = surveyed {
+        sizes.after_a_guard_surveyed(ended - seconds);
+    }
+    sizes
 }
 
 /// Which builds were used and when, as the last guard kept them in
