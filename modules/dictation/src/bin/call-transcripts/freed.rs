@@ -1,4 +1,5 @@
-//! Frees the memory the summarizer's model takes, before the model loads.
+//! Frees what it can of the memory the summarizer's model takes, before
+//! the model loads.
 //!
 //! A model on the GPU takes about its size in memory that no cgroup is
 //! charged for, as fast as the driver allocates it. Memory that's only
@@ -12,29 +13,30 @@
 //! time. While `MemFree` is short of what the model takes, the group of
 //! everything the user runs (`user@UID.service`) is asked through its
 //! `memory.reclaim` for a step of file cache alone (`swappiness=0`, as
-//! jobs-sorter's leftovers.rs asks), and then left be for a moment. The
-//! asker does that reclaim itself, so nothing else waits in it, and
-//! systemd hands that file to the user, so no root is asked. The daemon
-//! ends this process the second a call starts (summarizer.rs), and the
-//! asking with it.
+//! jobs-sorter's leftovers.rs asks the groups it ends), and then left be
+//! for a moment. The asker does that reclaim itself, so nothing else
+//! waits in it, and systemd hands that file to the user, so no root is
+//! asked. The daemon ends this process the second a call starts
+//! (summarizer.rs), and the asking with it.
 //!
 //! Only cache that's surely idle is asked for: what the group's
 //! `memory.stat` counts as inactive, less all that is mapped, dirty or
-//! being written back, as jobs-sorter's revive.rs counts it and for its
-//! reason, that an ask for cache which outruns the idle goes on to the
-//! pages programs map, their own code among them, before it says so.
-//! Each step is no more than that figure as it reads then. The jobs
-//! sorter asks the same group for the same cache when memory runs low,
-//! so this isn't alone there, and what the other took is simply not
-//! there to ask for.
+//! being written back, as jobs-sorter's revive.rs counts its own slice's
+//! and for its reason, that an ask for cache which outruns the idle goes
+//! on to the pages programs map, their own code among them, before it
+//! says so. Each step is no more than that figure as it reads then. The
+//! figure counts cache the slices under the group keep with floors of
+//! their own (modules/slices), which an ask of the group can't take, so
+//! the kernel may answer that it gave less sooner than the figure says;
+//! that ends the asking.
 //!
-//! Nothing is asked for unless the memory free and the group's idle
-//! cache together cover the model: cache given up for a load that then
-//! can't happen is read again from the disk for nothing, and given up
-//! again at every try. Cache charged elsewhere, to the system's services
-//! or to no group, takes root to ask for; on that day it was about half
-//! of what went. Where the room can't be made the model doesn't load,
-//! and the daemon tries again later.
+//! The room is made as far as it can be, and the model loads whether
+//! or not it was reached, as it did before there was any: a summary
+//! that waited for a room would wait for good where the cache is
+//! charged elsewhere, to the system's services or to no group, which
+//! takes root to ask for and on that day was about half of what went.
+//! What's left short the load takes as it always did, and the journal
+//! says how short it was and what the load then cost (ask.rs).
 
 use std::fs;
 use std::io;
@@ -51,8 +53,10 @@ pub const STEP: u64 = 1 << 30;
 /// the ask freed is counted in `MemFree` when it's read again.
 const BETWEEN: Duration = Duration::from_secs(1);
 
-/// The least idle cache worth an ask: under it the group has no more to
-/// give that's surely idle.
+/// The least cache worth an ask: with less than it idle the group has
+/// no more to give that's surely idle, and a room short by less is
+/// asked for this much, since the memory free moves by more between two
+/// reads of it.
 const LEAST: u64 = 1 << 20;
 
 /// The memory an ask is made of, so a case can stand in for the kernel.
@@ -69,88 +73,74 @@ pub trait Memory {
     fn pause(&mut self, time: Duration);
 }
 
-/// Why the room wasn't made.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Unmade {
-    /// It can't be made now, and may be later: the memory free and the
-    /// group's idle cache don't cover it, the group gave all it could,
-    /// or other programs took what the asks freed.
-    Short(String),
-    /// The kernel wouldn't be read or asked, which waiting doesn't mend.
-    Failed(String),
-}
-
-/// The room, made: how many asks it took, none when it was free
-/// already, and the memory free before the first and after the last,
-/// in bytes.
+/// What making a room came to: how many asks were made, none when it
+/// was free already, the memory free before the first and after the
+/// last, in bytes, and why the asking ended short of the room, where it
+/// did.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Made {
     pub asks: u32,
     pub before: u64,
     pub after: u64,
+    pub short: Option<String>,
 }
 
-/// Makes `needed` bytes of memory free, asking the user's group for its
-/// idle cache a step at a time.
+/// Makes what it can of `needed` bytes of memory free, asking the
+/// user's group for its idle cache a step at a time, and says what that
+/// came to. A room left short is no failure: what loads into it takes
+/// the rest as it would have taken it all.
 ///
 /// # Errors
 ///
-/// Why the room isn't made, as [`Unmade`] says.
-pub fn make(needed: u64, memory: &mut dyn Memory) -> Result<Made, Unmade> {
-    let mib = |bytes: u64| bytes >> 20;
-    let before = memory.free().map_err(Unmade::Failed)?;
-    if before >= needed {
-        return Ok(Made {
-            asks: 0,
-            before,
-            after: before,
-        });
-    }
-    let idle = memory.idle().map_err(Unmade::Failed)?;
-    if before.saturating_add(idle) < needed {
-        return Err(Unmade::Short(format!(
-            "the summarizer waits for {} MiB free, and {} MiB is, with {} MiB of idle cache its \
-             group could give",
-            mib(needed),
-            mib(before),
-            mib(idle)
-        )));
-    }
+/// When the memory free can't be read, so nothing is known of the room.
+pub fn make(needed: u64, memory: &mut dyn Memory) -> Result<Made, String> {
+    let before = memory.free()?;
     // Twice what the room needs when nothing else takes memory, since
     // what else runs takes some of what each ask frees; past that the
     // asks would only race it, at the cost of its cache.
-    let mut allowed =
-        u32::try_from((needed - before).div_ceil(STEP).saturating_mul(2)).unwrap_or(u32::MAX);
+    let mut allowed = u32::try_from(
+        needed
+            .saturating_sub(before)
+            .div_ceil(STEP)
+            .saturating_mul(2),
+    )
+    .unwrap_or(u32::MAX);
     let mut gave_out = false;
     let mut asks = 0;
     loop {
-        let free = memory.free().map_err(Unmade::Failed)?;
+        let free = memory.free()?;
+        let made = |short: Option<String>| Made {
+            asks,
+            before,
+            after: free,
+            short,
+        };
         if free >= needed {
-            return Ok(Made {
-                asks,
-                before,
-                after: free,
-            });
+            return Ok(made(None));
+        }
+        let gave = || "its group having given the idle cache it could".to_owned();
+        if asks == allowed {
+            return Ok(made(Some(if gave_out {
+                gave()
+            } else {
+                "other programs taking what its group's cache freed".to_owned()
+            })));
         }
         // No more than is surely idle now, which other programs and the
         // asks before this one have changed.
-        let step = STEP
-            .min(needed - free)
-            .min(memory.idle().map_err(Unmade::Failed)?);
-        if asks == allowed || step < LEAST {
-            let why = if gave_out || step < LEAST {
-                "its group having given the idle cache it could"
-            } else {
-                "other programs taking what its group's cache freed"
-            };
-            return Err(Unmade::Short(format!(
-                "the summarizer waits for {} MiB free, and {} MiB is after {asks} asks, {why}",
-                mib(needed),
-                mib(free)
-            )));
+        let idle = match memory.idle() {
+            Ok(idle) => idle,
+            Err(why) => {
+                return Ok(made(Some(format!(
+                    "its group's idle cache not to be read: {why}"
+                ))));
+            }
+        };
+        if idle < LEAST {
+            return Ok(made(Some(gave())));
         }
         asks += 1;
-        match memory.ask(step) {
+        match memory.ask(STEP.min(needed - free).max(LEAST).min(idle)) {
             Ok(()) => {}
             // What the group could give is given, so this ask is the
             // last, and the memory free is read once more after it.
@@ -159,12 +149,12 @@ pub fn make(needed: u64, memory: &mut dyn Memory) -> Result<Made, Unmade> {
                 allowed = asks;
             }
             Err(error) => {
-                return Err(Unmade::Failed(format!(
-                    "the summarizer needs {} MiB free, and {} MiB is, with its group's cache \
-                     not to be asked for: {error}",
-                    mib(needed),
-                    mib(free)
-                )));
+                return Ok(Made {
+                    asks,
+                    before,
+                    after: free,
+                    short: Some(format!("its group's cache not to be asked for: {error}")),
+                });
             }
         }
         memory.pause(BETWEEN);
@@ -176,6 +166,17 @@ pub fn make(needed: u64, memory: &mut dyn Memory) -> Result<Made, Unmade> {
 pub struct Kernel {
     /// The group's folder in the cgroup tree, or why there's none.
     group: Result<PathBuf, String>,
+    /// Where the kernel says its memory, `/proc` but in a case.
+    proc: PathBuf,
+}
+
+/// What the kernel's counters say reclaim has cost every program since
+/// the machine started: the allocations that waited in it, and the
+/// pages it looked at for them while they waited.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Reclaimed {
+    pub stalls: u64,
+    pub scanned: u64,
 }
 
 impl Kernel {
@@ -189,19 +190,37 @@ impl Kernel {
                     format!("this runs under no group of a user's ({})", cgroup.trim())
                 })
             });
-        Self { group }
+        Self {
+            group,
+            proc: PathBuf::from("/proc"),
+        }
     }
 
     fn group(&self) -> Result<&Path, String> {
         self.group.as_deref().map_err(Clone::clone)
     }
+
+    fn said_in(&self, file: &str) -> Result<String, String> {
+        let path = self.proc.join(file);
+        fs::read_to_string(&path).map_err(|why| format!("reading {}: {why}", path.display()))
+    }
+
+    /// What reclaim has cost so far, from `/proc/vmstat`, to be read
+    /// before and after a load.
+    ///
+    /// # Errors
+    ///
+    /// When the file can't be read or doesn't count them.
+    pub fn reclaimed(&self) -> Result<Reclaimed, String> {
+        reclaimed_in(&self.said_in("vmstat")?)
+            .ok_or_else(|| "/proc/vmstat counts no stalls or pages scanned".to_owned())
+    }
 }
 
 impl Memory for Kernel {
     fn free(&mut self) -> Result<u64, String> {
-        let meminfo = fs::read_to_string("/proc/meminfo")
-            .map_err(|why| format!("reading /proc/meminfo: {why}"))?;
-        said(&meminfo, "MemFree:").ok_or_else(|| "/proc/meminfo says no MemFree".to_owned())
+        said(&self.said_in("meminfo")?, "MemFree:")
+            .ok_or_else(|| "/proc/meminfo says no MemFree".to_owned())
     }
 
     fn idle(&mut self) -> Result<u64, String> {
@@ -250,6 +269,25 @@ fn idle_in(stat: &str) -> Option<u64> {
     )
 }
 
+/// What `/proc/vmstat` counts of reclaim's cost: its `allocstall_` lines,
+/// one a zone, summed, and `pgscan_direct`.
+fn reclaimed_in(vmstat: &str) -> Option<Reclaimed> {
+    let count = |line: &str| line.split_whitespace().nth(1)?.parse::<u64>().ok();
+    let stalls: Vec<u64> = vmstat
+        .lines()
+        .filter(|line| line.starts_with("allocstall_"))
+        .filter_map(count)
+        .collect();
+    let scanned = vmstat
+        .lines()
+        .find(|line| line.starts_with("pgscan_direct "))
+        .and_then(count)?;
+    (!stalls.is_empty()).then(|| Reclaimed {
+        stalls: stalls.iter().sum(),
+        scanned,
+    })
+}
+
 /// The folder of the group everything a user runs is under, from
 /// `cgroup`, a process's `/proc/PID/cgroup`: its path down to
 /// `user@UID.service`. A process outside one has none.
@@ -289,6 +327,12 @@ pub mod stand_in {
         pub wakes: u64,
         /// What the kernel answers an ask with, in place of giving.
         pub refuses: Option<io::ErrorKind>,
+        /// Why the memory free can't be read, from the read after this
+        /// many.
+        pub unread_free: Option<(usize, String)>,
+        /// Why the group's idle cache can't be read.
+        pub unread_idle: Option<String>,
+        pub read_free: usize,
         pub asked: Vec<u64>,
         pub paused: Vec<Duration>,
     }
@@ -303,6 +347,9 @@ pub mod stand_in {
                 comes: 0,
                 wakes: 0,
                 refuses: None,
+                unread_free: None,
+                unread_idle: None,
+                read_free: 0,
                 asked: Vec::new(),
                 paused: Vec::new(),
             }
@@ -311,11 +358,15 @@ pub mod stand_in {
 
     impl Memory for Stood {
         fn free(&mut self) -> Result<u64, String> {
-            Ok(self.free)
+            self.read_free += 1;
+            match &self.unread_free {
+                Some((after, why)) if self.read_free > *after => Err(why.clone()),
+                _ => Ok(self.free),
+            }
         }
 
         fn idle(&mut self) -> Result<u64, String> {
-            Ok(self.idle)
+            self.unread_idle.clone().map_or(Ok(self.idle), Err)
         }
 
         fn ask(&mut self, bytes: u64) -> io::Result<()> {
@@ -347,8 +398,15 @@ mod tests {
     use super::stand_in::{GIB, Stood};
     use super::*;
 
-    fn short(why: &str) -> Result<Made, Unmade> {
-        Err(Unmade::Short(why.to_owned()))
+    const MIB: u64 = 1 << 20;
+
+    fn short(asks: u32, before: u64, after: u64, why: &str) -> Made {
+        Made {
+            asks,
+            before,
+            after,
+            short: Some(why.to_owned()),
+        }
     }
 
     #[test]
@@ -359,7 +417,8 @@ mod tests {
             Ok(Made {
                 asks: 0,
                 before: 17 * GIB,
-                after: 17 * GIB
+                after: 17 * GIB,
+                short: None
             })
         );
         assert!(
@@ -377,7 +436,8 @@ mod tests {
             Ok(Made {
                 asks: 5,
                 before: 11 * GIB + GIB / 2,
-                after: 16 * GIB
+                after: 16 * GIB,
+                short: None
             }),
             "what it took, and the memory free before and after, aren't said as they were"
         );
@@ -393,20 +453,19 @@ mod tests {
     }
 
     #[test]
-    fn idle_cache_that_cant_cover_the_room_is_left_alone() {
+    fn idle_cache_that_cant_cover_the_room_is_given_all_the_same() {
         let mut memory = Stood::with(3 * GIB, 6 * GIB);
         assert_eq!(
             make(16 * GIB, &mut memory),
-            short(
-                "the summarizer waits for 16384 MiB free, and 3072 MiB is, with 6144 MiB of \
-                 idle cache its group could give"
-            )
+            Ok(short(
+                6,
+                3 * GIB,
+                9 * GIB,
+                "its group having given the idle cache it could"
+            )),
+            "the load takes what's short either way, so what's idle is better given gently"
         );
-        assert!(
-            memory.asked.is_empty(),
-            "cache was given up for a load that can't happen: {:?}",
-            memory.asked
-        );
+        assert_eq!(memory.asked, [GIB; 6]);
     }
 
     #[test]
@@ -415,10 +474,12 @@ mod tests {
         memory.wakes = GIB;
         assert_eq!(
             make(16 * GIB, &mut memory),
-            short(
-                "the summarizer waits for 16384 MiB free, and 15872 MiB is after 2 asks, its \
-                 group having given the idle cache it could"
-            )
+            Ok(short(
+                2,
+                14 * GIB,
+                15 * GIB + GIB / 2,
+                "its group having given the idle cache it could"
+            ))
         );
         assert_eq!(
             memory.asked,
@@ -428,15 +489,44 @@ mod tests {
     }
 
     #[test]
+    fn a_room_short_by_a_little_is_asked_for_the_least_and_not_given_up() {
+        let mut memory = Stood::with(16 * GIB - MIB / 2, 9 * GIB);
+        assert_eq!(
+            make(16 * GIB, &mut memory).map(|made| (made.asks, made.short)),
+            Ok((1, None)),
+            "half a mebibyte short with gibibytes idle ended the asking"
+        );
+        assert_eq!(memory.asked, [LEAST]);
+        let mut memory = Stood::with(15 * GIB, MIB - 1);
+        assert_eq!(
+            make(16 * GIB, &mut memory),
+            Ok(short(
+                0,
+                15 * GIB,
+                15 * GIB,
+                "its group having given the idle cache it could"
+            )),
+            "under the least idle is none worth an ask"
+        );
+        assert!(
+            memory.asked.is_empty(),
+            "less than the least was asked for: {:?}",
+            memory.asked
+        );
+    }
+
+    #[test]
     fn a_group_that_gives_out_short_of_the_room_ends_the_asking() {
         let mut memory = Stood::with(13 * GIB, 5 * GIB);
         memory.gives = GIB + GIB / 2;
         assert_eq!(
             make(16 * GIB, &mut memory),
-            short(
-                "the summarizer waits for 16384 MiB free, and 14848 MiB is after 2 asks, its \
-                 group having given the idle cache it could"
-            )
+            Ok(short(
+                2,
+                13 * GIB,
+                14 * GIB + GIB / 2,
+                "its group having given the idle cache it could"
+            ))
         );
         assert_eq!(
             memory.asked,
@@ -451,8 +541,8 @@ mod tests {
         memory.gives = GIB / 2;
         memory.comes = GIB / 2;
         assert_eq!(
-            make(16 * GIB, &mut memory).map(|made| made.asks),
-            Ok(1),
+            make(16 * GIB, &mut memory).map(|made| (made.asks, made.short)),
+            Ok((1, None)),
             "the memory free wasn't read again after the last ask"
         );
     }
@@ -463,10 +553,12 @@ mod tests {
         memory.taken = GIB;
         assert_eq!(
             make(16 * GIB, &mut memory),
-            short(
-                "the summarizer waits for 16384 MiB free, and 14336 MiB is after 4 asks, other \
-                 programs taking what its group's cache freed"
-            )
+            Ok(short(
+                4,
+                14 * GIB,
+                14 * GIB,
+                "other programs taking what its group's cache freed"
+            ))
         );
         assert_eq!(
             memory.asked.len(),
@@ -477,17 +569,17 @@ mod tests {
     }
 
     #[test]
-    fn a_kernel_that_wont_be_asked_is_a_failure_and_asked_once() {
+    fn a_kernel_that_wont_be_asked_is_asked_once_and_the_room_left_short() {
         let mut memory = Stood::with(14 * GIB, 9 * GIB);
         memory.refuses = Some(io::ErrorKind::PermissionDenied);
-        let Err(Unmade::Failed(why)) = make(16 * GIB, &mut memory) else {
-            panic!("an ask the kernel refused was taken as room made, or as a wait");
-        };
+        let made = make(16 * GIB, &mut memory).expect("a refused ask left nothing to load by");
+        assert_eq!(
+            (made.asks, made.before, made.after),
+            (1, 14 * GIB, 14 * GIB)
+        );
+        let why = made.short.expect("a refused ask was taken as room made");
         assert!(
-            why.starts_with(
-                "the summarizer needs 16384 MiB free, and 14336 MiB is, with its group's cache \
-                 not to be asked for: "
-            ),
+            why.starts_with("its group's cache not to be asked for: "),
             "said otherwise: {why}"
         );
         assert_eq!(memory.asked.len(), 1, "asked again after a refusal");
@@ -495,7 +587,159 @@ mod tests {
     }
 
     #[test]
-    fn memory_free_is_read_in_bytes_and_not_what_is_only_available() {
+    fn idle_cache_that_cant_be_read_leaves_the_room_as_it_is_and_says_why() {
+        let mut memory = Stood::with(14 * GIB, 9 * GIB);
+        memory.unread_idle = Some("this runs under no group of a user's".to_owned());
+        assert_eq!(
+            make(16 * GIB, &mut memory),
+            Ok(short(
+                0,
+                14 * GIB,
+                14 * GIB,
+                "its group's idle cache not to be read: this runs under no group of a user's"
+            ))
+        );
+        assert!(
+            memory.asked.is_empty(),
+            "cache not known to be idle was asked for"
+        );
+    }
+
+    #[test]
+    fn memory_free_that_cant_be_read_says_so_at_the_first_read_and_at_a_later_one() {
+        let mut memory = Stood::with(14 * GIB, 9 * GIB);
+        memory.unread_free = Some((0, "reading /proc/meminfo: gone".to_owned()));
+        assert_eq!(
+            make(16 * GIB, &mut memory),
+            Err("reading /proc/meminfo: gone".to_owned())
+        );
+        assert!(
+            memory.asked.is_empty(),
+            "asked with the memory free unknown"
+        );
+        let mut memory = Stood::with(14 * GIB, 9 * GIB);
+        // Read before the asking, and again as each ask is weighed.
+        memory.unread_free = Some((2, "reading /proc/meminfo: gone".to_owned()));
+        assert_eq!(
+            make(16 * GIB, &mut memory),
+            Err("reading /proc/meminfo: gone".to_owned())
+        );
+        assert_eq!(
+            memory.asked,
+            [GIB],
+            "the asking went on with the memory free unknown"
+        );
+    }
+
+    /// A kernel whose files are a folder's: `proc` and the user's group.
+    fn kernel_in(dir: &Path) -> Kernel {
+        let group = dir.join("group");
+        fs::create_dir_all(&group).unwrap();
+        Kernel {
+            group: Ok(group),
+            proc: dir.to_owned(),
+        }
+    }
+
+    #[test]
+    fn the_kernel_is_read_for_memory_free_and_its_groups_idle_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut kernel = kernel_in(dir.path());
+        fs::write(
+            dir.path().join("meminfo"),
+            "MemTotal:       65536000 kB\nMemFree:         1048576 kB\n\
+             MemAvailable:   27262976 kB\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("group").join("memory.stat"),
+            "inactive_file 9000\nfile_mapped 500\nfile_dirty 30\nfile_writeback 4\n",
+        )
+        .unwrap();
+        assert_eq!(
+            kernel.free(),
+            Ok(GIB),
+            "what's only available, or another field, was read as the memory free"
+        );
+        assert_eq!(kernel.idle(), Ok(9000 - 500 - 30 - 4));
+    }
+
+    #[test]
+    fn the_kernel_is_asked_for_file_cache_alone_in_the_users_group() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut kernel = kernel_in(dir.path());
+        kernel.ask(GIB).unwrap();
+        assert_eq!(
+            fs::read_to_string(dir.path().join("group").join("memory.reclaim")).unwrap(),
+            "1073741824 swappiness=0",
+            "an ask without those words takes programs' own memory to swap as well"
+        );
+    }
+
+    #[test]
+    fn a_kernel_with_no_group_of_a_users_says_so_and_asks_nothing() {
+        let mut kernel = Kernel {
+            group: Err("this runs under no group of a user's".to_owned()),
+            proc: PathBuf::from("/proc"),
+        };
+        assert_eq!(
+            kernel.idle(),
+            Err("this runs under no group of a user's".to_owned())
+        );
+        assert!(kernel.ask(GIB).is_err(), "asked of no group");
+    }
+
+    #[test]
+    fn a_kernel_that_cant_be_read_says_which_file_and_why() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut kernel = kernel_in(dir.path());
+        let why = kernel.free().expect_err("no meminfo was read");
+        assert!(
+            why.starts_with(&format!("reading {}/meminfo: ", dir.path().display())),
+            "said otherwise: {why}"
+        );
+        let why = kernel.idle().expect_err("no memory.stat was read");
+        assert!(
+            why.starts_with(&format!(
+                "reading {}/group/memory.stat: ",
+                dir.path().display()
+            )),
+            "said otherwise: {why}"
+        );
+        fs::write(dir.path().join("meminfo"), "MemTotal: 1 kB\n").unwrap();
+        assert_eq!(
+            kernel.free(),
+            Err("/proc/meminfo says no MemFree".to_owned())
+        );
+    }
+
+    #[test]
+    fn what_reclaim_cost_is_every_zones_stalls_and_the_pages_scanned_for_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let kernel = kernel_in(dir.path());
+        fs::write(
+            dir.path().join("vmstat"),
+            "nr_free_pages 2900000\nallocstall_dma 0\nallocstall_dma32 3\n\
+             allocstall_normal 10761\nallocstall_movable 40\npgscan_kswapd 99\n\
+             pgscan_direct 1700000\npgscan_direct_throttle 7\n",
+        )
+        .unwrap();
+        assert_eq!(
+            kernel.reclaimed(),
+            Ok(Reclaimed {
+                stalls: 10_804,
+                scanned: 1_700_000
+            })
+        );
+        fs::write(dir.path().join("vmstat"), "nr_free_pages 2900000\n").unwrap();
+        assert_eq!(
+            kernel.reclaimed(),
+            Err("/proc/vmstat counts no stalls or pages scanned".to_owned())
+        );
+    }
+
+    #[test]
+    fn memory_is_read_in_bytes_by_its_fields_name() {
         let meminfo = "MemTotal:       65536000 kB\nMemFree:         1048576 kB\n\
                        MemAvailable:   27262976 kB\n";
         assert_eq!(said(meminfo, "MemFree:"), Some(GIB));
