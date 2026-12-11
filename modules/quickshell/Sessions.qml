@@ -828,8 +828,10 @@ Singleton {
     // again first may, isn't given up on by their count: the node says a
     // session is being begun for as long as it is, so it is asked again,
     // and the looks go on until it says otherwise or its hold is listed
-    // (KP0L6A, 2026-12-11 [a8d41ce7]: a clock is the wrong cure). What it
-    // was told went with its first answer, so it is asked with none.
+    // (KP0L6A, 2026-12-11 [a8d41ce7]: a clock is the wrong cure). A walk
+    // waiting on its window goes on meanwhile (noWindowComes), and the
+    // window opens at its place whenever its hold is listed. What it was
+    // told went with its first answer, so it is asked with none.
     readonly property int relistTries: 5
     property var relisting: []
     function listedAgain(one, opens, again) {
@@ -842,8 +844,9 @@ Singleton {
             if (!root.holdResumes(holding) && opens.racing === true && opens.window) {
                 console.info(`sessions: ${one.id} has no hold listed after ${relistTries} `
                     + "looks more, its node having said it is being begun, so its node "
-                    + "is asked again");
+                    + "is asked again, a walk waiting on its window going on meanwhile");
                 opens.told = "";
+                root.noWindowComes(one.id);
                 root.listsAgain(one, () => root.begunAgain(one, opens));
                 return;
             }

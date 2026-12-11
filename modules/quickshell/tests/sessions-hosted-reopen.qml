@@ -2100,8 +2100,10 @@ ShellRoot {
             root.walkedThrough = true;
             root.nodeAsks = [];
             // None for s-late, before its start and six times after; then
-            // the stale hold that still names s-moved.
-            root.listings = Array(7).fill("").concat([holdOf("hold-b", "s-moved")]);
+            // the stale hold that still names s-moved, at every look from
+            // there, since s-late's node is asked again once the walk has
+            // gone on, before s-moved's look or after it.
+            root.listings = Array(7).fill("").concat(Array(6).fill(holdOf("hold-b", "s-moved")));
             root.saidOf = { "s-late": nodeRefuses("s-late is being reopened on skiff already"),
                 "s-moved": beganIn("h-moved") };
             root.spawnedBefore = Niri.spawns.length;
@@ -2136,8 +2138,12 @@ ShellRoot {
                 Sessions.reopening?.waiting?.id !== "s-late"
                 && Sessions.reopening?.begun.includes("s-late") === false,
                 JSON.stringify([Sessions.reopening?.waiting, Sessions.reopening?.begun]));
+            // Its node, asked again from here for as long as it says s-late is being
+            // begun, now says it stands, in no hold listed: the asking ends there.
+            root.saidOf = Object.assign({}, root.saidOf, { "s-late":
+                nodeRefuses("s-late is still live on skiff, so it isn't reopened") });
         }
-        if (Sessions.reopening !== null)
+        if (Sessions.reopening !== null || Sessions.relisting.length > 0)
             return;
         // The sessions' own windows: s-held's kept viewer, of a stage
         // before, opens once none asked for is opening, and isn't judged.
@@ -2152,11 +2158,17 @@ ShellRoot {
             && spawned[0].endsWith('exec mycelium --realm "$0" attach "$1" harbour hold-b'),
             spawned.join("\n"));
         const listing = "mycelium --realm harbour holds";
+        // s-late's second ask and s-moved's own, in whichever order the walk's pace and
+        // the look's left them.
+        const late = [listing, `${root.startAsked}pi --session s-late`, listing];
+        const moved = [listing, `${root.startAsked}pi --session s-moved`];
+        const first = [listing, `${root.startAsked}pi --session s-late`]
+            .concat(Array(6).fill(listing));
         Expect.expect("and the node is asked for those that don't run: one being reopened is "
-            + "listed again a few times, and one a stale hold names is begun, its window joining",
-            root.nodeAsks.join("; ") === [listing, `${root.startAsked}pi --session s-late`]
-                .concat(Array(6).fill(listing), [listing, `${root.startAsked}pi --session s-moved`])
-                .join("; ")
+            + "listed again a few times and then asked again until its node says it stands, "
+            + "and one a stale hold names is begun, its window joining",
+            [first.concat(late, moved).join("; "), first.concat(moved, late).join("; ")]
+                .includes(root.nodeAsks.join("; "))
             && spawned[1].endsWith('exec mycelium --realm "$0" attach "$1" harbour h-moved'),
             `${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
         stage = "ordered";
