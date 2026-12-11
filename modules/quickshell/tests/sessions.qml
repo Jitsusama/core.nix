@@ -58,6 +58,14 @@ ShellRoot {
 
     readonly property string state: Quickshell.env("XDG_STATE_HOME")
     property string stage: "unanswered"
+    // Whether his keys have been still an hour, as the shell binds it from Still.qml
+    // (shell.qml): so from this run's start, and a case sets it as it needs.
+    property bool keysStill: true
+    Binding {
+        target: Sessions
+        property: "stillAnHour"
+        value: root.keysStill
+    }
 
     function expect(what, holds, said) {
         if (!holds)
@@ -268,11 +276,12 @@ ShellRoot {
         expect("known as the daemon knows it, and rung for, being new",
             Sessions.key(live) === "LIVE01 question-1" && Sessions.ringing === live,
             `${Sessions.key(live)} ${Sessions.ringing?.address}`);
-        // Its bell was held as it was first heard, the node marking Joel nowhere: the shell
-        // itself says him away from this run's start (the check's Away), and the bell asks
-        // that too, since the mark says only that he told a session he was leaving (it rang
-        // at 06:25Z on 2026-12-11 with the shell saying him away). With the shell saying him
-        // here the same ask heard as new rings. Once the node
+        // Its bell was held as it was first heard, the node marking Joel nowhere: his keys
+        // read an hour still from this run's start (keysStill), and the bell asks that
+        // too, since the mark says only that he told a session he was leaving (it rang at
+        // 06:25Z on 2026-12-11 with his keys long still). With his keys in use the same
+        // ask heard as new rings, though the shell still says him away by its own ten
+        // minutes (the check's Away), which the bell no longer asks. Once the node
         // says his desktop marks him away, the same ask heard as new sounds nothing, its
         // session still the one rung for, and sounds again once the mark says he's here;
         // the node is asked for a machine only as its mark moves. The first mark comes as
@@ -296,33 +305,35 @@ ShellRoot {
             return [Sessions.markedAway, rings, Sessions.ringing === live];
         };
         const firstHeard = bells();
+        root.keysStill = false;
+        const awayRung = heardAnew();
         Away.now = false;
-        const bellsHeard = [firstHeard, heardAnew(), marked("away", "whole"),
+        const bellsHeard = [firstHeard, awayRung, marked("away", "whole"),
             marked("here", "changed"), marked("away", "changed"), marked("here", "changed"),
             root.markWhen];
-        expect("the want bell sounds but while the shell or the node's mark says him away",
+        expect("the want bell sounds but while his keys are an hour still or his mark says away",
             JSON.stringify(bellsHeard) === "[0,1,[true,1,true],[false,2,true],[true,2,true],"
                 + '[false,3,true],["here_mark"]]',
             JSON.stringify(bellsHeard));
-        // Marked here and the shell saying him away again, its keys still: held as the mark
-        // holds it, and said apart in the journal, so each silence is counted by itself.
-        // Then both saying him away, which the journal says as the mark's, the word he
-        // gave himself; and both saying him here again, it rings. The journal's counts of
-        // the two holds differ by that one hearing, so a line said under the other's words
-        // is seen (sessions-heard.sh).
-        Away.now = true;
+        // Marked here and his keys an hour still again, the shell's own ten minutes saying
+        // him here: held as the mark holds it, and said apart in the journal, so each
+        // silence is counted by itself. Then both saying him away, which the journal says
+        // as the mark's, the word he gave himself; and both saying him here again, it
+        // rings. The journal's counts of the two holds differ by that one hearing, so a
+        // line said under the other's words is seen (sessions-heard.sh).
+        root.keysStill = true;
         const stilled = [heardAnew(), Sessions.markedAway];
         const both = marked("away", "changed");
-        Away.now = false;
+        root.keysStill = false;
         const awayHeard = [stilled, both, marked("here", "changed")];
-        expect("the want bell is held while the shell says Joel away, whatever his mark says",
+        expect("the want bell is held while his keys are an hour still, whatever his mark says",
             JSON.stringify(awayHeard) === "[[3,false],[true,3,true],[false,4,true]]",
             JSON.stringify(awayHeard));
-        // Marked here and the shell saying him here, a call a session holds until he's back
-        // rings as any want does, by its flag or by the harness's words for a hold: he named
-        // two silences, away and do not disturb, "otherwise, let the bell ring"
-        // (2026-12-10), and away is asked of his mark and of the shell, never of what a
-        // want says of itself. So the same call heard while the shell says him away is
+        // Marked here and his keys in use, a call a session holds until he's back rings as
+        // any want does, by its flag or by the harness's words for a hold: he named his
+        // silences, away, do not disturb and the lock, "otherwise, let the bell ring"
+        // (2026-12-10), and away is asked of his mark and of his keys, never of what a
+        // want says of itself. So the same call heard while his keys are an hour still is
         // held as any want is. Each want is put on the session's presence as it stands
         // here, where the ring reads it, and taken off after.
         const wanting = wants => {
@@ -333,9 +344,9 @@ ShellRoot {
         const callHeld = { kind: "approval", since: asked, said: "Allow bash?", held: true };
         const callsHeard = [wanting(callHeld),
             wanting({ kind: "approval", since: asked, said: "Holds a call for you: bash" })];
-        Away.now = true;
+        root.keysStill = true;
         callsHeard.push(wanting(callHeld));
-        Away.now = false;
+        root.keysStill = false;
         live.presence.wants = undefined;
         expect("a call held until he's back rings the want bell but while he's away",
             JSON.stringify(callsHeard) === "[5,6,6]", JSON.stringify(callsHeard));
@@ -350,8 +361,10 @@ ShellRoot {
             `${lockedHeard} rung`);
         bellAsksTheFocus(live, bells, heardAnew);
         answerSoundsSofter(live, bells, marked);
-        // Away again, as the check's Away began, for what waits for him to go.
+        // Away again, as the check's Away began, for what waits for him to go, and his
+        // keys still as they began, so nothing after rings.
         Away.now = true;
+        root.keysStill = true;
         // One he puts off stays put off while its session stands on that
         // ask, though the daemon, whose hour for it is over or never began,
         // says nothing of it (this stand-in never does): among those put off,
@@ -738,7 +751,7 @@ ShellRoot {
     // marks, makes its own softer sound in the bell's place (Joel,
     // 2026-12-11: "softer sound makes sense, and a slightly different
     // one"): the bell stays silent for it, the sound is held as the bell is
-    // while his desktop marks him away or the shell itself says him away
+    // while his desktop marks him away or his keys have been an hour still
     // ("still", for that row), and a want whose mark is anything
     // but true, or that says none, rings as an ask does, as does one whose
     // presence speaks of another moment than the want the daemon rang for;
@@ -753,7 +766,7 @@ ShellRoot {
         const rows = [
             ["for an answer he didn't wait for", reply, "here", [0, 1]],
             ["for an answer while he's marked away", reply, "away", [0, 0]],
-            ["for an answer while the shell says him away", reply, "still", [0, 0]],
+            ["for an answer while his keys are an hour still", reply, "still", [0, 0]],
             ["for an ask that says no mark", { kind: "question", since: reply.since }, "here",
                 [1, 0]],
             ["for a want whose mark isn't true", Object.assign({}, reply, { answer: "true" }),
@@ -770,10 +783,10 @@ ShellRoot {
             live.presence.wants = wants;
             const before = [bells(), softer()];
             Quiet.on = mark === "quiet";
-            Away.now = mark === "still";
+            root.keysStill = mark === "still";
             marked(mark === "away" ? "away" : "here", "changed");
             Quiet.on = false;
-            Away.now = false;
+            root.keysStill = false;
             return [bells() - before[0], softer() - before[1]];
         });
         live.presence.wants = undefined;

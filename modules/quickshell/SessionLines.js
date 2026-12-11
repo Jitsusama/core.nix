@@ -221,11 +221,11 @@ function markedAway(records, machine) {
 
 // What becomes of a want's bell: "rung"; "held" while he's marked away,
 // since it rang twice in his sleep on 2026-12-10 with nobody to hear it;
-// "locked" while his screen is, and "stilled" while the shell itself
-// says him away (`shell`, shellSays' word: the lock as the shell holds
-// it, then Away.qml's `now`, nothing typed or moved for ten minutes with
-// nothing keeping the screen awake, or the shell before this one having
-// said so and no key since); "hushed" while notices are held (`quiet`,
+// "locked" while his screen is, and "stilled" once his keys have been
+// still an hour (`shell`, shellSays' word: the lock as the shell holds
+// it, then Still.qml's `gone`, nothing typed or moved for an hour
+// whatever keeps the screen awake, carried over a restart of the shell,
+// until his next key); "hushed" while notices are held (`quiet`,
 // Quiet.qml's `on`), as they are for as long as a call shares the
 // screen; or "" where no sound is set, which says nothing. Hushed, it
 // said nothing either, so two wants that came in a call with him at his
@@ -233,8 +233,12 @@ function markedAway(records, machine) {
 // 18:06Z). The mark alone was asked, and it says only
 // that he told a session of this machine he was leaving: on 2026-12-11 it
 // read "here", unwritten for fifteen hours, and the bell rang at 06:25Z
-// with the shell saying him away, against his "when i am away it should
-// be silenced" (2026-12-10). One held is never rung later: For You lists
+// with his keys long still, against his "when i am away it should be
+// silenced" (2026-12-10). Ten still minutes held it from then, which
+// silenced a bell he'd have heard from across the room, until he named
+// the hour (2026-12-11: "i am fine if our logic for away gets extended,
+// any time i do not interface with the computer for an hour"). One held
+// is never rung later: For You lists
 // what gathered, and a bell for each as he sits down is the ringing he
 // asked to be rid of.
 //
@@ -243,11 +247,10 @@ function markedAway(records, machine) {
 // silent"). Until then a screen he locked under ten minutes ago left the
 // shell saying him here, and the bell rang at a lock.
 //
-// What the shell's away leaves open, both ways: he may sit in the room
-// with his keys still past ten minutes, and the bell that would have
-// called him over stays silent; and a call or a video left keeping the
-// screen awake and unlocked leaves the shell saying him here, so it may
-// still ring with nobody there.
+// What that leaves open, both ways: he may sit in the room an hour with
+// his keys still, and the bell that would have called him over stays
+// silent; and where something keeps the screen unlocked, it rings to an
+// empty room for the hour after his last key.
 function wantBell(sound, quiet, away, shell) {
     if (sound === "") {
         return "";
@@ -265,8 +268,9 @@ function wantBell(sound, quiet, away, shell) {
 }
 
 // What the shell itself says of him, for the bell: "locked" while the
-// lock is asked for or up, which is certain, ahead of "still" while its
-// keys have been, which is a reading; or "" where it says him here.
+// lock is asked for or up, which is certain, ahead of "still" once his
+// keys have been an hour, which is a reading; or "" where it says him
+// here.
 function shellSays(locked, still) {
     if (locked) {
         return "locked";

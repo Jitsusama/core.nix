@@ -1726,7 +1726,7 @@ QtObject {
             [true, true, true, false, false, false, false, false, false, false, false, false,
                 false, false, false]);
         // The bell rings unless he's marked away, his screen is locked or
-        // the shell itself says him away, its keys still: the mark's word
+        // the shell itself says his keys an hour still: the mark's word
         // first where several do, then the lock's, which is certain where
         // still keys are a reading.
         // Held notices outrank both and say so in their own word, since a
