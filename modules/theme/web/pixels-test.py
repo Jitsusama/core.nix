@@ -816,11 +816,14 @@ def test_numbers_that_are_the_drawings_own_data_pass(tab: Page) -> None:
     assert named(tab, keyed(badge(1))) == []
 
 
-def test_an_interfaces_charts_count_what_they_show(tab: Page) -> None:
-    """A page to work in draws counts, which no legend stands behind."""
+def test_an_interfaces_numbers_are_held_as_any_pages(tab: Page) -> None:
+    """A page to work in says so where its counts run 1, 2, and is named where it doesn't."""
     kind = '<script>document.documentElement.dataset.kind = "interface"</script>'
     found = probed(tab, keyed(badge(1) + badge(2)), probes=(NAMES,), head=kind)
-    assert found == []
+    assert len(found) == 1, found
+    assert found[0].startswith('numbers on "The gates" that lead nowhere (1, 2): '), found
+    counted = keyed(badge(1) + badge(2), ' data-numbers="cells in each bed"')
+    assert probed(tab, counted, probes=(NAMES,), head=kind) == []
 
 
 def test_a_picture_named_by_its_label_passes(tab: Page) -> None:

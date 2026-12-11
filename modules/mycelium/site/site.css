@@ -46,8 +46,8 @@ body {
 }
 
 /* ---- The head: the kit's (head.css), its lede the one sentence of how
-   things stand, and its standing line and quiet row sharing one line under
-   it, so the map keeps the screen. The page's own ground, never a bar. */
+   things stand, its standing line under it and its "?" in the page's corner, so
+   the map keeps the screen. The page's own ground, never a bar. */
 .head {
   display: flex;
   align-items: start;
@@ -58,14 +58,9 @@ body {
 :root .head .page-head {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 var(--groups);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   margin: 0;
-}
-
-:root .head .page-head > :not(.standing, .quiet) {
-  grid-column: 1 / -1;
 }
 
 :root .head .page-head h1 {
@@ -77,13 +72,6 @@ body {
 :root .head .page-head .lede {
   max-inline-size: none;
   text-wrap: balance;
-}
-
-:root .head .page-head .quiet {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--groups);
 }
 
 /* The mark stands beside the head in the tint: a network round its hub,
@@ -139,18 +127,7 @@ body {
   text-decoration-thickness: 2px;
 }
 
-:root .head .keys {
-  font-style: italic;
-}
-
-/* A key is the glyph to press, in full ink among the italic, and upright as
-   the kit sets every key, so even a lone full stop reads as one. */
-.head .keys kbd {
-  color: var(--strong);
-  cursor: pointer;
-}
-
-/* The switch, small beside the keys: three marks, the chosen one in full
+/* The switch, small in the list of keys: three marks, the chosen one in full
    ink with a rule under it, so a choice changes colour and never width. */
 .switch {
   display: flex;

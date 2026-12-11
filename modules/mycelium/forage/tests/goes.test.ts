@@ -25,7 +25,7 @@ function talks(panel: string): readonly string[] {
 it("the panel talks to its cell by the link that says the machine it stands on", () => {
   const panel = panelOf(readAs(forage("KESTRL")), new Set(), []);
   assert.deepEqual(talks(panel), ["mycelium:cell/KESTRL@kestrel"], panel);
-  assert.ok(panel.includes("on the map, or <a href="), panel);
+  assert.ok(panel.includes("on the map</a>, or <a href="), panel);
   assert.ok(panel.includes(">talk to it in the Launcher</a>.</p>"), panel);
   const placeless = panelOf(readAs(forage("KESTRL", { machine: "" })), new Set(), []);
   assert.deepEqual(talks(placeless), ["mycelium:cell/KESTRL"], placeless);
@@ -34,5 +34,5 @@ it("the panel talks to its cell by the link that says the machine it stands on",
 it("a cell the Launcher can't reach is opened on the map and offered no talk", () => {
   const panel = panelOf(readAs(forage("not-an-address")), new Set(), []);
   assert.deepEqual(talks(panel), [], panel);
-  assert.ok(panel.includes("<code>not-an-address</code> on the map.</p>"), panel);
+  assert.ok(panel.includes("<code>not-an-address</code> on the map</a>.</p>"), panel);
 });

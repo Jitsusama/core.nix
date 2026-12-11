@@ -10,10 +10,10 @@
 // `mycelium web` says, ties and settles.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
-import { type Actions, listen, toggle } from "../../local-sites/kit/keys.ts";
+import { type Actions, listen } from "../../local-sites/kit/keys.ts";
 import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { show, tell } from "../../local-sites/kit/status.ts";
-import { pressable } from "../../local-sites/kit/steps.ts";
+import { closing, pressable } from "../../local-sites/kit/steps.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { escaped, headlineOf, murmurRow, skyOf } from "./draw.ts";
 import { headline, lede, type Murmur, murmursOf, UNHEARD } from "./model.ts";
@@ -312,7 +312,13 @@ setInterval(() => {
 
 themeSwitch();
 
-// A tap on a key the head shows does what typing it does, for a reader with
-// no keyboard, and leaves the list holding the keys as a typed one does.
-const taps = { j: () => move(1), k: () => move(-1), "?": () => toggle(keys) };
-pressable(".page-head .keys kbd", taps, () => list.focus());
+// A tap on a key the list of keys names does what typing it does, for a
+// reader with no keyboard: that list closes first, and the murmurs' list
+// holds the keys afterwards as it does after a typed one.
+const taps = {
+  j: () => move(1),
+  k: () => move(-1),
+  g: () => move(Number.NEGATIVE_INFINITY),
+  G: () => move(Number.POSITIVE_INFINITY),
+};
+pressable("#keys dt kbd", closing(keys, taps), () => list.focus());

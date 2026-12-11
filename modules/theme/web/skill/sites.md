@@ -199,30 +199,32 @@ is the theme's web kit: `theme.css`, `base.css`, `parts.css` and the fonts.
 
 **The head every live page opens with** is the kit's, so the pages read
 as one family; before it each drew its own, five eyebrows in five faces.
-Its quiet row, a key line with the switch under it, is from before his
+It drew a quiet row, a key line with the switch under it, until his
 verdict of 11 December 2026 that such a row takes too much room
-(`rulings.md`, The First Screen). The kit still draws it, and the
-`heads-are-the-kits` check still holds every live page to it, until a
-change to the kit moves the keys and the switch into the Keys list behind
-one "?" for all seven pages at once; until then a live page keeps this
-head and fails `first.js` for it, and no page off the kit's head copies
-the row. Its parts come in this order, each said once:
+(`rulings.md`, The First Screen); now it shows of its keys the one "?"
+every page shows (`craft.md`, The Keys, the "?" and the Keys List), and
+the `heads-are-the-kits` check holds every live page to that. Its parts
+come in this order, each said once:
 
 ```html
 <header class="page-head">
+  <button type="button" class="help" aria-label="? Keys and look"
+    aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
   <p class="eyebrow">your sites<span class="sep">·</span>on this machine</p>
   <h1>Every Site, <em>Here</em></h1>
   <p class="lede">Seven sites, each live, and two asking something of you.</p>
   <p class="standing"><span class="glyph" aria-hidden="true"></span>
     <span id="status" role="status">Reaching its daemon.</span></p>
-  <div class="quiet">
-    <p class="keys"><kbd data-tap>j</kbd> and <kbd data-tap>k</kbd> step from
-      site to site, and <kbd>?</kbd> lists every key</p>
-    <!-- the three-way switch, centred under the key line -->
-  </div>
 </header>
 ```
 
+- **The "?"** is the first thing in the head and drawn in the page's top
+  corner by `head.css`, on the strip's line, a target's size and muted,
+  in the same place on every page. It opens the page's list of keys,
+  `<dialog class="keypanel" id="keys">`, by the browser's own command, and
+  that list holds the switch under its keys, in a `<div class="look">`
+  after an `<h3>Look</h3>`, and a Close. No keycap and no switch stands in
+  the head.
 - **The eyebrow** is two short phrases, what this is · whose or where,
   never a sentence or three clauses.
 - **The title** is Title Case, Joel's word (`rulings.md`), with one italic
@@ -234,13 +236,12 @@ the row. Its parts come in this order, each said once:
   the page builds itself. Each writes only when the words change, so a
   screen reader hears a change and never a repeat. Only it is a live
   region; a lede rewritten as the feed moves is not one.
-- **The quiet row** holds the key line and the switch under it, as Joel's
-  Crossing has them. On a phone the line's words wait for the first key
-  pressed outside a field, which `listen` marks; a page answering its keys
-  its own way calls `watchForKeys`. Keycaps that act when tapped keep the
-  line showing: mark them `data-tap` in the markup, so the line is there at
-  first paint, and make them act with `pressable`. A `?` or a help button
-  alone doesn't keep it.
+- **A key a finger may want** is tapped in the list: `pressable` makes
+  each key the list names that acts a button, a whole target on touch, and
+  `closing` has it close the list first, since an open list is modal and
+  the page under it takes no focus. An act a phone needs in one tap that
+  is no link already gets a real button where it acts in the page's body,
+  never a keycap in the head.
 
 `head.css` reads each part only inside `.page-head`, so linking it changes
 nothing until a page moves its head into one; check that move with
@@ -395,4 +396,5 @@ has:
 - **The three-way switch, in that list**, Match System chosen until the
   reader picks, and remembered across visits.
 
-The live sites' head is the one exception left, as The Kit says above.
+The live sites' head shows the same "?", as The Kit says above, and
+`help.js` holds an interface to all four as it does a page to read.

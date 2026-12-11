@@ -87,14 +87,10 @@
   }
 }
 
-/* The keys act when pressed, as typing them does (steps.ts), and wait for
-   the script that makes them act before they show. */
-.page-head .keys kbd {
-  cursor: pointer;
-}
-
-:root:not(.js) .page-head .keys {
-  visibility: hidden;
+/* The switch acts only through the page's script, so the list of keys of
+   a page without one doesn't offer it. */
+:root:not(.js) .keypanel .look {
+  display: none;
 }
 
 /* ---- The floor cut through: the one drawing, under the head, across the
@@ -417,8 +413,8 @@ rect.hollow {
 
 /* A cell with no purpose written says so in its own words, set in the
    voice's italic so it reads as a gap, not a purpose. Only a purpose or a
-   lead, since the head's quiet row is the kit's, and no stronger than a
-   bare class, so the list's purpose keeps its strong colour. */
+   lead, and no stronger than a bare class, so the list's purpose keeps
+   its strong colour. */
 :where(.purpose, .lead).quiet {
   color: var(--text);
   font-style: italic;

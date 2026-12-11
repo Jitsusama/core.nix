@@ -42,12 +42,12 @@ figure svg { display: block; width: 100%; height: 100%; }
 main p { height: 60px; }
 .row { height: 44px; }
 .row a, .pages a, .wraps a { display: inline-block; width: 150px; height: 20px; }
-.ask { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; }
+.help { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden;
       clip-path: inset(50%); white-space: nowrap; }
 """
 MARK = '<svg class="mark" viewBox="0 0 220 60" role="img" aria-label="A mark"></svg>'
-ASK = '<button type="button" class="ask" aria-label="? Keys and look">?</button>'
+CONTROL = '<button type="button" class="help" aria-label="? Keys and look">?</button>'
 HEAD = (
     f'{MARK}<p class="eyebrow">a page · for its readers</p><h1>One <em>idea.</em></h1>'
     '<p class="lede">What it is.</p><p class="standing">Where it stands.</p>'
@@ -106,7 +106,8 @@ def composed(head: str = "", under: str = "", foot: str = "") -> str:
 
     `under` follows the drawing inside the head, and `foot` the page's words.
     """
-    return f'<header>{ASK}{HEAD}{head}{DRAWING}{under}</header><main id="main">{WORDS}{foot}</main>'
+    header = f"<header>{CONTROL}{HEAD}{head}{DRAWING}{under}</header>"
+    return f'{header}<main id="main">{WORDS}{foot}</main>'
 
 
 def test_a_head_that_reaches_its_drawing_passes_at_a_desk_and_on_a_phone(desk: Page) -> None:
@@ -223,7 +224,7 @@ def test_key_help_and_the_switch_under_the_drawing_still_stand_on_the_first_scre
 
 
 def test_key_help_under_the_first_screen_is_left_to_the_gate(desk: Page) -> None:
-    """The first screen is all it measures; ask.js names a line of key help anywhere."""
+    """The first screen is all it measures; help.js names a line of key help anywhere."""
     assert probed(desk, composed(under=KEYS), style="figure { height: 700px; }") == []
 
 
@@ -339,14 +340,14 @@ def test_a_strip_of_one_link_among_words_is_no_run(desk: Page) -> None:
 
 def test_a_question_mark_drawn_as_a_keycap_is_no_key_help(desk: Page) -> None:
     """The mark may be set as the key it stands for, and is still the one quiet control."""
-    ask = '<button type="button" class="ask" aria-label="? Keys and look"><kbd>?</kbd></button>'
-    body = composed().replace(ASK, ask)
-    assert ask in body
+    capped = '<button type="button" class="help" aria-label="? Keys and look"><kbd>?</kbd></button>'
+    body = composed().replace(CONTROL, capped)
+    assert capped in body
     assert probed(desk, body) == []
 
 
 def test_a_question_mark_larger_than_a_quiet_mark_is_named(desk: Page) -> None:
-    found = probed(desk, composed(), style=".ask { width: 120px; height: 60px; }")
+    found = probed(desk, composed(), style=".help { width: 120px; height: 60px; }")
     assert found == [
         'the "?" control is 120 by 60 px: a quiet mark, 48 px each way at most, with no words'
     ]

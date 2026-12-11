@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { onTwice, pressable, stepped, twice } from "../steps.ts";
+import { closing, onTwice, pressable, stepped, twice } from "../steps.ts";
 import { Hands } from "./hands.ts";
 
 it("a step goes to the next or the last place and stops at the ends", () => {
@@ -27,7 +27,7 @@ it("g counts as twice only when its second press comes soon after the first", ()
   assert.equal(twice(Number.NEGATIVE_INFINITY, 1000), false, "the first press ever is a first");
 });
 
-/** A head's `kbd` naming `key`, keeping what listens to it. */
+/** A list of keys' `kbd` naming `key`, keeping what listens to it. */
 function kbdNaming(key: string) {
   const heard = new Map<string, (event: unknown) => void>();
   return {
@@ -93,6 +93,27 @@ it("a key the markup marks a tap that does nothing when tapped loses the mark", 
     [true, false, false],
     "j keeps its mark, and k, handed nothing, and ?, which only lists the keys, lose it",
   );
+});
+
+it("a key tapped in the open list of keys closes it first, and one tapped outside leaves it", () => {
+  const did: string[] = [];
+  const help = {
+    open: true,
+    close(): void {
+      did.push("closed");
+      this.open = false;
+    },
+  };
+  const taps = closing(help as unknown as HTMLDialogElement, { j: () => did.push("stepped") });
+  const tap = (): void => {
+    for (const each of Object.values(taps)) {
+      each();
+    }
+  };
+  tap();
+  assert.deepEqual(did, ["closed", "stepped"], "the step came before the list was closed");
+  tap();
+  assert.deepEqual(did, ["closed", "stepped", "stepped"], "a list already closed was closed again");
 });
 
 it("a key pressed twice in a row acts once, and a third press starts over", () => {

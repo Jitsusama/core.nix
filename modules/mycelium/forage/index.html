@@ -40,24 +40,11 @@
 <a class="skip" href="#cells">Skip to the cells</a>
 
 <header class="page-head">
+  <button type="button" class="help" aria-label="? Keys and look" aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
   <p class="eyebrow">what each <a href="../code/#repo=Jitsusama%2Fmycelium">mycelium</a> cell is for<span class="sep">·</span>standing on <span id="substrate">this machine</span></p>
   <h1 id="headline" class="headline" tabindex="-1">Asking the node for cells on quests.</h1>
   <p id="lede" class="lede">Each cell here works on a quest, and its purpose is what that quest says it's for.</p>
   <p class="standing"><svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><path class="cap" d="M2 10C2 5 5 2 8 2S14 5 14 10Z"/><path class="stalk" d="M8 10v4"/></svg><span id="asof" class="asof" role="status" data-state="connecting">Reaching the mycelium node.</span></p>
-  <div class="quiet">
-    <p class="keys">Press <kbd data-key="j" data-tap>j</kbd> and <kbd data-key="k" data-tap>k</kbd> to step through the cells, <kbd data-key="/" data-tap>/</kbd> to find one, <kbd data-key="Enter" data-tap>Return</kbd> to open it on the map, and <kbd data-key="?">?</kbd> for every key.</p>
-    <div class="switch" role="radiogroup" aria-label="Theme">
-      <label title="Light"><input type="radio" name="theme" value="light"><span class="sr">Light</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-      </label>
-      <label title="Match System"><input type="radio" name="theme" value="system" checked><span class="sr">Match System</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>
-      </label>
-      <label title="Dark"><input type="radio" name="theme" value="dark"><span class="sr">Dark</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
-      </label>
-    </div>
-  </div>
 </header>
 
 <figure class="floor" aria-label="The cells on the floor, as the list below says them" aria-describedby="floor-says">
@@ -104,6 +91,20 @@
     <div><dt><kbd>y</kbd></dt><dd>Copy the command that says the cell's forage in a terminal</dd></div>
     <div><dt><kbd>?</kbd> <kbd>F1</kbd></dt><dd>This list, and again to close it; <kbd>Esc</kbd> closes it too</dd></div>
   </dl>
+  <div class="look">
+  <h3>Look</h3>
+    <div class="switch" role="radiogroup" aria-label="Theme">
+      <label title="Light"><input type="radio" name="theme" value="light"><span class="sr">Light</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </label>
+      <label title="Match System"><input type="radio" name="theme" value="system" checked><span class="sr">Match System</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>
+      </label>
+      <label title="Dark"><input type="radio" name="theme" value="dark"><span class="sr">Dark</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+      </label>
+    </div>
+  </div>
   <form method="dialog"><button type="submit" class="close">Close</button></form>
 </dialog>
 

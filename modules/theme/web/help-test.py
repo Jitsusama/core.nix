@@ -1,6 +1,6 @@
-"""The web-design skill's keys probe (skill/ask.js), held to a page's keys taking no room.
+"""The web-design skill's keys probe (skill/help.js), held to a page's keys taking no room.
 
-A page to read shows one quiet "?" and nothing more of its keys: the ? key
+A page of either kind shows one quiet "?" and nothing more of its keys: the ? key
 and that control each open a Keys list, the list holds the switch between
 the looks, and no line of key help or switch is drawn on the page. The skill
 once asked every page for a key line and the switch in its head, and a page
@@ -22,13 +22,13 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from playwright.sync_api import Page
 
-PROBE = (Path(os.environ["WEB_SKILL"]) / "ask.js").read_text()
+PROBE = (Path(os.environ["WEB_SKILL"]) / "help.js").read_text()
 GATE = (Path(os.environ["WEB_SKILL"]) / "gate.js").read_text()
-ORIGIN = "http://ask.test/"
+ORIGIN = "http://help.test/"
 # What the keys probe says, each line's opening.
 SWITCH_OUT = "the switch inside the Keys list, not drawn on the page: "
 KEY_HELP = "no line of key help on the page: "
-ASKS = 'one quiet control showing "?", which opens the Keys list: it has '
+CONTROLS = 'one quiet control showing "?", which opens the Keys list: it has '
 ASK_DEAD = 'the "?" control opening the Keys list when pressed'
 AT_REST = "a Keys list that waits for ?: "
 # What the first probe says of a page's Keys list and its switch.
@@ -43,12 +43,12 @@ SWITCH = (
     '<label><input type="radio" name="theme" value="dark">Dark</label></div>'
 )
 # The control as craft.md writes it: the browser opens the list it names.
-ASK = (
-    '<button type="button" class="ask" aria-label="? Keys and look" commandfor="keys" '
+CONTROL = (
+    '<button type="button" class="help" aria-label="? Keys and look" commandfor="keys" '
     'command="show-modal">?</button>'
 )
 # The same control left to the page's script.
-PLAIN_ASK = '<button type="button" class="ask" aria-label="? Keys and look">?</button>'
+PLAIN_CONTROL = '<button type="button" class="help" aria-label="? Keys and look">?</button>'
 HELP = (
     '<p class="keys"><kbd>j</kbd> and <kbd>k</kbd> step from part to part, and '
     "<kbd>?</kbd> lists every key</p>"
@@ -78,7 +78,7 @@ BUILT_WHEN_ASKED = f"""
       list?.remove();
     }}
   }});
-  document.querySelector(".ask").addEventListener("click", open);
+  document.querySelector(".help").addEventListener("click", open);
 """
 INTERFACE = ' data-kind="interface"'
 
@@ -119,7 +119,7 @@ def gated(tab: Page, body: str, script: str = BY_KEY, kind: str = "") -> list[st
     return [line for line in tab.evaluate(GATE) if line.startswith((NO_SWITCH, NO_LIST, KEY_LINE))]
 
 
-def read(head: str = ASK, words: str = "", keys: str | None = None, foot: str = "") -> str:
+def read(head: str = CONTROL, words: str = "", keys: str | None = None, foot: str = "") -> str:
     """Give a page to read: `head` in its header, `words` in its main part, then its Keys list."""
     return (
         f'{SKIP}<header>{head}<h1>A page</h1></header><main id="main">{words}</main>{foot}'
@@ -142,34 +142,34 @@ def test_the_list_is_left_closed_and_focus_where_it_was(tab: Page) -> None:
 def test_a_mark_the_pages_script_answers_passes(tab: Page) -> None:
     """A browser from before the invoker commands has the page's script open the list."""
     script = BY_KEY + (
-        'document.querySelector(".ask").addEventListener("click", () => '
+        'document.querySelector(".help").addEventListener("click", () => '
         'document.getElementById("keys").showModal());'
     )
-    assert probed(tab, read(head=PLAIN_ASK), script) == []
+    assert probed(tab, read(head=PLAIN_CONTROL), script) == []
 
 
 def test_a_mark_that_opens_nothing_is_named(tab: Page) -> None:
     """A "?" a finger presses to no effect leaves a phone with no way to the switch."""
-    found = probed(tab, read(head=PLAIN_ASK))
+    found = probed(tab, read(head=PLAIN_CONTROL))
     assert len(found) == 1, found
     assert found[0].startswith(ASK_DEAD), found
 
 
 def test_a_page_with_no_mark_or_two_is_named(tab: Page) -> None:
-    assert probed(tab, read(head="")) == [f"{ASKS}0"]
-    assert probed(tab, read(head=ASK, foot=ASK)) == [f"{ASKS}2"]
+    assert probed(tab, read(head="")) == [f"{CONTROLS}0"]
+    assert probed(tab, read(head=CONTROL, foot=CONTROL)) == [f"{CONTROLS}2"]
 
 
 def test_a_button_inside_the_keys_list_is_not_the_mark(tab: Page) -> None:
     """Only a control on the page opens the list; one in it can't."""
     inside = f'{SWITCH}<button type="button">?</button>'
-    assert probed(tab, read(head="", keys=listed(inside))) == [f"{ASKS}0"]
+    assert probed(tab, read(head="", keys=listed(inside))) == [f"{CONTROLS}0"]
 
 
 def test_the_switch_drawn_in_the_head_is_named(tab: Page) -> None:
     """The head the skill once asked for, whether or not the list holds a switch too."""
     for keys in (listed(""), listed()):
-        found = probed(tab, read(head=ASK + SWITCH, keys=keys))
+        found = probed(tab, read(head=CONTROL + SWITCH, keys=keys))
         assert len(found) == 1, found
         assert found[0].startswith(SWITCH_OUT), found
 
@@ -177,7 +177,7 @@ def test_the_switch_drawn_in_the_head_is_named(tab: Page) -> None:
 def test_the_switch_drawn_on_a_page_with_no_mark_is_named_beside_it(tab: Page) -> None:
     held, asks = probed(tab, read(head=SWITCH))
     assert held.startswith(SWITCH_OUT), held
-    assert asks == f"{ASKS}0"
+    assert asks == f"{CONTROLS}0"
 
 
 def test_a_list_holding_no_switch_is_named(tab: Page) -> None:
@@ -188,39 +188,39 @@ def test_a_list_holding_no_switch_is_named(tab: Page) -> None:
 
 def test_a_switch_the_list_holds_only_once_asked_for_passes(tab: Page) -> None:
     """A page that builds its list when asked has no switch at rest, and still holds one."""
-    assert probed(tab, read(head=PLAIN_ASK, keys=""), BUILT_WHEN_ASKED) == []
+    assert probed(tab, read(head=PLAIN_CONTROL, keys=""), BUILT_WHEN_ASKED) == []
     assert tab.evaluate("document.getElementById('keys')") is None
 
 
 def test_a_line_of_key_help_is_named_wherever_it_sits(tab: Page) -> None:
     """In the head, or under the page's words where Joel scanned it, it only takes room."""
-    for body in (read(head=ASK + HELP), read(foot=f"<footer>{HELP}</footer>")):
+    for body in (read(head=CONTROL + HELP), read(foot=f"<footer>{HELP}</footer>")):
         found = probed(tab, body)
         assert len(found) == 1, found
         assert found[0].startswith(KEY_HELP), found
 
 
 def test_a_keycap_naming_the_keys_list_is_key_help_without_the_kits_class(tab: Page) -> None:
-    found = probed(tab, read(head=f"{ASK}<p>Press <kbd>?</kbd> for the keys.</p>"))
+    found = probed(tab, read(head=f"{CONTROL}<p>Press <kbd>?</kbd> for the keys.</p>"))
     assert len(found) == 1, found
     assert found[0].startswith(KEY_HELP), found
 
 
 def test_the_kits_line_of_keys_is_key_help_without_naming_the_keys_list(tab: Page) -> None:
     line = '<p class="keys"><kbd>j</kbd> and <kbd>k</kbd> step from part to part</p>'
-    found = probed(tab, read(head=ASK + line))
+    found = probed(tab, read(head=CONTROL + line))
     assert len(found) == 1, found
     assert found[0].startswith(KEY_HELP), found
 
 
 def test_a_keycap_in_the_pages_words_or_on_the_mark_is_no_key_help(tab: Page) -> None:
     """A page says a tool's keys where it explains them, and the mark may be drawn as a keycap."""
-    ask = (
-        '<button type="button" class="ask" aria-label="? Keys and look" commandfor="keys" '
+    control = (
+        '<button type="button" class="help" aria-label="? Keys and look" commandfor="keys" '
         'command="show-modal"><kbd>?</kbd></button>'
     )
     words = "<p>Press <kbd>q</kbd> to leave the pager.</p>"
-    assert probed(tab, read(head=ask, words=words)) == []
+    assert probed(tab, read(head=control, words=words)) == []
 
 
 def test_a_keys_list_drawn_on_the_page_is_named_once(tab: Page) -> None:
@@ -234,18 +234,20 @@ def test_a_keys_list_drawn_on_the_page_is_named_once(tab: Page) -> None:
     assert found[0].startswith(AT_REST), found
 
 
-def test_an_interface_on_the_kits_head_is_asked_for_none_of_it(tab: Page) -> None:
-    """The live sites' quiet row, a key line over the switch, until the kit moves it."""
+def test_an_interface_is_asked_for_the_same(tab: Page) -> None:
+    """The live sites' old quiet row, a key line over the switch, fails as a page to read's does."""
     quiet = f'<div class="quiet">{HELP}{SWITCH}</div>'
     body = f'{SKIP}<header><h1>A page</h1>{quiet}</header><main id="main"></main>{listed("")}'
-    assert probed(tab, body, kind=INTERFACE) == []
-    assert gated(tab, body, kind=INTERFACE) == []
+    found = probed(tab, body, kind=INTERFACE)
+    assert [line.split(":")[0] + ": " for line in found[:2]] == [KEY_HELP, SWITCH_OUT], found
+    assert found[2:] == [f"{CONTROLS}0"], found
+    assert probed(tab, read(), kind=INTERFACE) == []
 
 
 def test_the_first_probe_asks_no_page_for_a_key_line_or_a_switch_in_its_head(tab: Page) -> None:
     """What it once failed a page without, it no longer names."""
     assert gated(tab, read()) == []
-    assert gated(tab, read(head=PLAIN_ASK, keys=""), BUILT_WHEN_ASKED) == []
+    assert gated(tab, read(head=PLAIN_CONTROL, keys=""), BUILT_WHEN_ASKED) == []
 
 
 def test_the_first_probe_still_asks_every_page_for_a_keys_list_and_a_switch(tab: Page) -> None:

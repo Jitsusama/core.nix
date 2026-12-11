@@ -87,12 +87,11 @@ and `gate.js` finds each one missing before it's published (`checks.md`).
 - **The twin for agents**: `index.md` linked as the page's Markdown
   alternate, and `llms.txt` at the root.
 - **The Keys list, with the switch in it, and one quiet "?" that opens
-  it** (`ask.js`), as `craft.md` draws them, with
+  it** (`help.js`), as `craft.md` draws them, with
   a skip link the first thing focus reaches and one `<h1>`,
   the title. The skip link is the kit's, `<a class="skip" href="#main">`
   from `base.css`, a whole target tall; a site never draws its own. An
-  interface on the live sites' head keeps the kit's quiet row until the
-  kit moves it (`sites.md`).
+  interface is held to the same, the live sites among them (`sites.md`).
 - **A first screen that reaches the point.** The drawing or the first of
   the page's own words starts inside it at a desk's window and a phone's,
   and what only helps a reader move is one run of links there at most,

@@ -1,6 +1,7 @@
 //! The journal lines `pineapple serve` makes of what each tend did, and
 //! how a failure that lasts is rationed in them: a resume that couldn't
-//! finish is tried again each minute, and agents' starts that couldn't be
+//! finish is tried again each minute, or hourly at the least where only
+//! machines out of reach are left, and agents' starts that couldn't be
 //! refused are asked again each minute, so either told at each try would
 //! cost the journal sixty lines an hour for one cause. A tend that fails
 //! whole, and looks passed over for minutes on end, are told the same

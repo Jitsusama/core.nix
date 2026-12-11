@@ -52,6 +52,7 @@
     <circle class="star" cx="88" cy="56" r="1"/>
   </svg>
   <header class="page-head" data-axis="centre">
+  <button type="button" class="help" aria-label="? Keys and look" aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
   <p class="eyebrow">your sites<span class="sep">·</span>on this machine</p>
   <h1>Made for You, <em>Kept Here</em></h1>
   <p class="lede">Everything made just for you grows here, on this machine, each saying what it is and what it asks of you.</p>
@@ -59,20 +60,6 @@
        but an open tab keeps what it was given, so it draws no glyph, whose every shape
        says how a feed stands. -->
   <p class="standing"><span id="status" role="status">@standing@</span></p>
-  <div class="quiet">
-  <p class="keys"><kbd data-tap>j</kbd> and <kbd data-tap>k</kbd> step from site to site, <kbd>Return</kbd> opens one, and <kbd>?</kbd> lists every key</p>
-  <div class="switch" role="radiogroup" aria-label="Theme">
-    <label title="Light"><input type="radio" name="theme" value="light"><span class="sr">Light</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-    </label>
-    <label title="Match System"><input type="radio" name="theme" value="system" checked><span class="sr">Match System</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>
-    </label>
-    <label title="Dark"><input type="radio" name="theme" value="dark"><span class="sr">Dark</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
-    </label>
-  </div>
-  </div>
   </header>
   <nav aria-label="Parts">
     <ol class="contents">
@@ -105,6 +92,21 @@
     <div><dt><kbd>?</kbd> <kbd>F1</kbd></dt><dd>Show or hide this list</dd></div>
     <div><dt><kbd>Escape</kbd></dt><dd>Close this list</dd></div>
   </dl>
+  <div class="look">
+  <h3>Look</h3>
+  <div class="switch" role="radiogroup" aria-label="Theme">
+    <label title="Light"><input type="radio" name="theme" value="light"><span class="sr">Light</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+    </label>
+    <label title="Match System"><input type="radio" name="theme" value="system" checked><span class="sr">Match System</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>
+    </label>
+    <label title="Dark"><input type="radio" name="theme" value="dark"><span class="sr">Dark</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+    </label>
+  </div>
+  </div>
+  <form method="dialog"><button type="submit" class="close">Close</button></form>
 </dialog>
 
 <script type="module" src="/local-sites/kit/home.js"></script>

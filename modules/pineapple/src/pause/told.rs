@@ -117,6 +117,31 @@ pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held:
     }
 }
 
+/// Whether a step of `stop`'s among `took` says a typed resume's
+/// record couldn't be written beside a try it notes more than a
+/// minute off. That holds for each step of that stop and for no
+/// other stop's on the line, each stop's record noting its own try.
+fn notes_a_try(took: &[Took], stop: &str) -> bool {
+    let noted =
+        |one: &Took| one.stop == stop && one.failed.iter().any(|step| undoing::waits_noted(step));
+    took.iter().any(noted)
+}
+
+/// What is said after a machine's steps that wait on nothing of
+/// their own, for `act`: of a resume, that they are tried again each
+/// minute, or, where `noted` says their stop's record notes a try
+/// ([`notes_a_try`]), that no look tries before that
+/// ([`undoing::UNTIL_NOTED`]).
+fn said_after(act: &str, noted: bool) -> &'static str {
+    if act != "resuming" {
+        ""
+    } else if noted {
+        undoing::UNTIL_NOTED
+    } else {
+        ", tried again each minute"
+    }
+}
+
 /// As [`said_held`], and whether the line holds its steps whole,
 /// which a cut among them says it doesn't. With `once`, the plan a
 /// try must read is said whole of the first machine that waits on it
@@ -139,11 +164,6 @@ fn said_as(
     } else {
         format!("{act} {count} on {}", and(&reached))
     };
-    let after = if act == "resuming" {
-        ", tried again each minute"
-    } else {
-        ""
-    };
     // A look undoes nothing while one stop's record is unread or
     // reads as standing, so no step of another stop is tried either.
     let held = held
@@ -151,8 +171,9 @@ fn said_as(
             .iter()
             .any(|one| one.failed.iter().any(|step| undoing::may_stand(step)));
     let mut unasked: Vec<Owed> = Vec::new();
-    // Whether the plan a try must read is said whole yet.
-    let mut plan_said = false;
+    // Whether the plan a try must read is said whole yet, and how a
+    // machine out of reach is tried again.
+    let (mut plan_said, mut far_said) = (false, false);
     for one in took.iter().filter(|one| !one.failed.is_empty()) {
         if one.failed == [undoing::NO_RECORD] {
             let (machine, realm) = (one.machine.as_str(), one.realm.as_deref());
@@ -177,10 +198,28 @@ fn said_as(
             Some(realm) => format!("{machine} in {}", one_line(realm, " ")),
             None => machine,
         };
+        let noted = notes_a_try(took, &one.stop);
+        let after = said_after(act, noted);
         let so = if act == "resuming" {
-            let wait = undoing::waits(&one.failed, held).unwrap_or(after);
+            // A try the stop's record notes holds every step of that
+            // stop: no look takes one up before that try, so none is
+            // said tried each minute.
+            let wait = undoing::waits(&one.failed, held)
+                .and_then(|wait| {
+                    if noted {
+                        undoing::beside_noted(wait)
+                    } else {
+                        Some(wait)
+                    }
+                })
+                .unwrap_or(after);
             let again = undoing::said_again(wait);
-            if once && again != wait && std::mem::replace(&mut plan_said, true) {
+            let said = if wait == undoing::UNTIL_REACHED {
+                &mut far_said
+            } else {
+                &mut plan_said
+            };
+            if once && again != wait && std::mem::replace(said, true) {
                 again
             } else {
                 wait
@@ -404,6 +443,53 @@ mod tests {
              each once and in the order met, so no stop a record is owed back for goes \
              unsaid where its machines go unnamed; one a machine named is owed too is \
              said by that machine alone, and an id that says nothing is said as such"
+        );
+    }
+
+    #[test]
+    fn a_line_says_how_machines_out_of_reach_wait_once_and_points_back_after() {
+        let far = |machine: &str| Took {
+            machine: machine.to_owned(),
+            failed: vec!["couldn't reach it to resume there: no link".to_owned()],
+            recorded: false,
+            reached: false,
+            realm: None,
+            stop: "s1".to_owned(),
+        };
+        let answered = Took {
+            failed: vec!["couldn't resume there: refused".to_owned()],
+            ..far("mac")
+        };
+        let unnamed = |machine: &str| Took {
+            failed: vec![undoing::NO_MYCELIUM_THERE.to_owned()],
+            ..far(machine)
+        };
+        let plan = undoing::waits(&unnamed("lab").failed, false).expect("a plan to wait on");
+        let took = [
+            unnamed("lab"),
+            far("room"),
+            answered,
+            far("den"),
+            unnamed("shed"),
+        ];
+        let line = said("resuming", &took, None);
+        assert_eq!(
+            line,
+            format!(
+                "resuming nothing fully; lab {there}{plan}; room couldn't reach it to \
+                 resume there: no link, tried again each minute, or, once only machines \
+                 out of reach are left, after twice as long each time, an hour at most; \
+                 mac couldn't resume there: refused, tried again each minute; den \
+                 couldn't reach it to resume there: no link, tried again as a machine out \
+                 of reach is; \
+                 shed {there}{}",
+                undoing::said_again(plan),
+                there = undoing::NO_MYCELIUM_THERE
+            ),
+            "the first machine out of reach says how such a machine waits, whatever \
+             was said whole before it, each after it says it waits as such a machine \
+             does, as a second machine left by the plan points back to that, and a \
+             machine that answered waits its minute"
         );
     }
 

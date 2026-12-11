@@ -116,7 +116,9 @@ answers: every later choice is judged against them.
 ## What His Loved Sites Share
 
 Whatever the world, these held on every one of them, and none of
-the five he turned down had them:
+the five he turned down had them. The one part said here as a ruling
+rather than as what they did is how a page shows its contents and its
+keys, which his verdict of 11 December 2026 changed:
 
 - **Type is the design.** A huge, soft, wonky serif title with an italic
   turn in the tint; an italic lede; small tracked mono only for eyebrows,
@@ -136,11 +138,13 @@ the five he turned down had them:
 - **Navigation as typography, and little of it.** Two named groups of
   italic links, a quiet row of place words, or a thread of numbered pages,
   where a site has several pages to name; a page read in one scroll has
-  none, its headings being its contents. The Forest Floor shipped with no
-  line of key help and no switch, and the Ledger with no switch, and he
-  loved both; the page that carried both, with a row of stops, he turned
-  down on 11 December 2026 (`rulings.md`, The First Screen). The keys are there,
-  unannounced, behind one quiet "?".
+  none, its headings being its contents. Some of the five ran their
+  parts as a contents line and said their keys in a quiet line, and none
+  had a "?"; the Forest Floor shipped with no line of key help and no
+  switch, and he loved it. A page built to this skill that carried a row
+  of stops, a key line and the switch he turned down on 11 December 2026
+  (`rulings.md`, The First Screen), so none of the three is copied now:
+  the keys work unannounced, behind one quiet "?".
 - **A voice.** Titles with a turn, ledes that are the whole argument, leads
   that hand over to the next part, folds that ask the reader's question,
   and a little whimsy at the thresholds.
@@ -180,7 +184,7 @@ Load each when its step needs it, not before.
 | `craft.md` | the CSS for a technique: faces' axes, the switch, folds, side sheets, replays, diagrams |
 | `sites.md` | making, placing or publishing a site: the local home, links home, the kit |
 | `gates.md` | verifying, after the design is judged |
-| `checks.md` | running the verification, with `gate.js`, `ask.js`, `layout.js`, `map.js`, `homes.js`, `svgtext.js`, `looks.js`, `pixels.js`, `first.js`, `floor.js`, `orphans.js`, `words.js` and `names.js` |
+| `checks.md` | running the verification, with `gate.js`, `help.js`, `layout.js`, `map.js`, `homes.js`, `svgtext.js`, `looks.js`, `pixels.js`, `first.js`, `floor.js`, `orphans.js`, `words.js` and `names.js` |
 
 The kit (`~/.local/share/jitsusama/web/`, `sites.md`) gives a site its
 colours, faces, space ladder and a sensible base. It's a palette to

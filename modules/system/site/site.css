@@ -129,26 +129,10 @@ html:not([data-theme="light"]) body {
   border-radius: var(--radius);
 }
 
-/* The key line promises keys only once the script that answers them runs. */
-html:not(.js) .page-head .keys {
+/* The switch acts only through the page's script, so the list of keys of
+   a page without one doesn't offer it. */
+html:not(.js) .keypanel .look {
   display: none;
-}
-
-.help {
-  min-block-size: 44px;
-  min-inline-size: 44px;
-  padding: 0 var(--items);
-  background: none;
-  border: 1px solid var(--edge);
-  border-radius: var(--radius);
-  color: var(--text);
-  font: var(--words-weight) var(--step-small) / 1 var(--serif);
-  cursor: pointer;
-}
-
-.help:hover {
-  border-color: var(--rule);
-  color: var(--strong);
 }
 
 /* ---- The stage. ---- */

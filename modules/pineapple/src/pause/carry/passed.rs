@@ -3,8 +3,9 @@
 //! journal line that tells of it once that has lasted a minute. What
 //! holds the lock is asked nothing here, so how long it holds isn't
 //! known: a moment for the daemon's own look, the length of a press,
-//! each minute's try of a resume for as long as it asks machines out
-//! of reach one after another, and without end where a holder hangs or
+//! each try of a resume, a minute apart or longer once only machines
+//! out of reach are left, for as long as it asks them one after
+//! another, and without end where a holder hangs or
 //! something else on the machine keeps the lock. For as long, each
 //! machine listed here goes without the stop, or each given it from
 //! here without its resume, and nothing else says so: what tending
@@ -26,8 +27,8 @@
 //! and ends none, but is one the time is measured between: looks that
 //! fail to list for longer than five minutes are no sleep. When it was
 //! last told is kept through a look that finds
-//! the lock free, so a holder that holds by turns, as a resume's try
-//! each minute does, is told of hourly and not at each turn.
+//! the lock free, so a holder that holds by turns, as a resume's
+//! tries do, is told of hourly and not at each turn.
 
 use std::collections::BTreeMap;
 

@@ -177,7 +177,7 @@ impl Lists {
             Self::Buffers => "the cells you opened, by number: what :b and :bn go between",
             // Only a cell on another machine says a look to the
             // node today: one laid on this machine isn't listed.
-            Self::Looks => "what cloud cells point you at, newest first; home's aren't here yet",
+            Self::Looks => "what cells point you at, newest first",
         }
     }
 
