@@ -2589,11 +2589,14 @@ in
     # Hears the clipboard for the shell, which can't itself, and says what
     # it holds to every act on a copy (Copied.qml). While the clipboard
     # collection is on it keeps the copies for the launcher too, each a
-    # file in the runtime directory, which is memory and goes with the
-    # session, so a restart of it, as any change of the launcher's words
-    # brings, takes up the copies it kept (clipboard/src/files.rs). Off,
-    # it keeps none. While Emoji is on it serves Emoji's rows, which it
-    # pastes.
+    # file in the runtime directory, which is memory and his account's
+    # alone, so a restart of it, as any change of the launcher's words
+    # brings, takes up the copies it kept, and a session after this one
+    # clears them as it starts (clipboard/src/files.rs). Off, it keeps
+    # none, and is named the directory all the same, so the copies it
+    # kept while the collection was on are removed rather than left
+    # where nothing can forget them. While Emoji is on it serves Emoji's
+    # rows, which it pastes.
     systemd.user.services.clipboard-history = {
       Unit = {
         Description = "The clipboard, heard for the shell and kept for the launcher until the session ends";
@@ -2608,16 +2611,9 @@ in
             "--socket %t/clipboard-history.sock"
             # The launcher's words, which Copies' rows are said in.
             "--vocabulary ${launcherWords}"
+            "--keep ${toString (if keepsCopies then launcher.providers.clipboard.keep else 0)}"
+            "--files %t/clipboard-history"
           ]
-          ++ (
-            if keepsCopies then
-              [
-                "--keep ${toString launcher.providers.clipboard.keep}"
-                "--files %t/clipboard-history"
-              ]
-            else
-              [ "--keep 0" ]
-          )
           ++ lib.optional listsEmoji "--emoji ${emojiListed}"
         );
         Restart = "on-failure";
