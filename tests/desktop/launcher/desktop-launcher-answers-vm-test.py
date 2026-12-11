@@ -1132,9 +1132,8 @@ def calendars_from_now(desktop: Desktop) -> None:
         desktop.launcher_until(lambda shown: "Date" in shown["rows"])
         desktop.down_to("Date")
         desktop.step_in()
-        # Return goes as soon as Calendars is listed, as Joel's would. Date asks the reader
-        # again as it's shown, and one just started can take seconds to answer, so Calendars
-        # may still read "...": its Return steps in all the same, and the four fill the place.
+        # Return goes as soon as Calendars is listed, as Joel's would. Date asks the reader as
+        # it's shown and one just started takes seconds, so Calendars may still read "...".
         desktop.launcher_until(lambda shown: "Calendars" in shown["rows"])
         desktop.down_to("Calendars")
         desktop.step_in()
