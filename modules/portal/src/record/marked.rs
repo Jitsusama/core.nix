@@ -93,6 +93,16 @@ impl Marked {
         marked
     }
 
+    /// A note's line: when it was said and over which cell muted,
+    /// its `lead`, and what was `said` after it in the line's own
+    /// ink, so the eye runs down what was said.
+    pub fn noted(lead: &str, said: &str) -> Self {
+        let mut marked = Self::default();
+        marked.push(lead, Face::of(Ink::Muted));
+        marked.push(said, Face::default());
+        marked
+    }
+
     /// A line of markdown as pi shows it, in a row `room` squares
     /// wide. `fenced` is whether the line before it stood inside a
     /// fence, and is left as whether the next one does.
