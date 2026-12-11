@@ -17783,6 +17783,38 @@ mod tests {
             }
         }
 
+        // A title is its session's own text, and this line goes on
+        // to name a command for the person to run: what moves a
+        // terminal's words about, or closes the line's own quoting,
+        // is left out of it (the machine's security seat, 11
+        // December 2026).
+        #[test]
+        fn a_join_of_a_hold_a_boot_ended_says_its_sessions_title_without_controls_or_backticks() {
+            let waits = json!({"state": "waits", "was": WAS});
+            assert_eq!(
+                refused(
+                    "Har\u{1b}[2Jbour\r\n `rm -r .` work\u{7}\u{9b}",
+                    Some(waits)
+                ),
+                format!(
+                    "{UNHELD}; its session 5E55AB (Har[2Jbour rm -r . work) is to be begun again \
+                     after the boot that ended it and isn't yet"
+                ),
+                "a title is said without its control characters and backticks"
+            );
+            let long = format!("{}{}", "\u{1b}`".repeat(60), "a".repeat(200));
+            let waits = json!({"state": "waits", "was": WAS});
+            assert_eq!(
+                refused(&long, Some(waits)),
+                format!(
+                    "{UNHELD}; its session 5E55AB ({}) is to be begun again after the boot that \
+                     ended it and isn't yet",
+                    "a".repeat(80)
+                ),
+                "and its eighty letters are counted of what is said"
+            );
+        }
+
         #[test]
         fn a_join_of_a_hold_no_session_returns_from_says_only_that_nothing_is_held() {
             assert_eq!(
