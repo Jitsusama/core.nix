@@ -1276,6 +1276,46 @@ def test_a_kept_place_opens_afresh_while_niri_hasnt_said_its_casts(shell: Shell)
         assert DRAWING_SPLIT.search(line), f"a whole opening didn't say its drawing apart: {line}"
 
 
+def kept_again(shell: Shell, *asked: str) -> Json:
+    """Close the launcher, wait for home to be kept, and give the opening `asked` then opens."""
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_closed()
+    shell.launcher_until(lambda shown: shown.get("kept"))
+    return opened_by(shell, *asked)
+
+
+def test_a_chord_under_a_share_draws_what_a_chord_under_it_kept(shell: Shell) -> None:
+    """Once a chord under a share has opened home or a place afresh, the next draws it as kept.
+
+    Every chord under a share opened whole, the first and each after, though the first had made
+    each row with its source hiding and kept it so: Joel's three in a call took 64 to 74 ms to
+    their frames, where the seven before it drew in 3 to 17 (2026-12-11). The first of each
+    still opens afresh, and so does one after the share has ended and another begun, since what
+    was kept between the two may show what the second hides. The shell is started again under
+    the share, so its first chords come to what warming kept there, which no opening drew.
+    """
+    with casts_stood_in(shell, said=False) as stood:
+        shell.restart()
+        launcher_on_niri.warmed(shell)
+        shell.launcher_until(lambda shown: shown.get("kept"))
+        on_first = opened_by(shell, "collection", "on")
+        home_first = kept_again(shell, "toggle")
+        on_again = kept_again(shell, "collection", "on")
+        home_again = kept_again(shell, "toggle")
+        unshared_and_closed(shell, stood)
+        stood.say(said=False)
+        read_shared(shell, shared=True)
+        shell.launcher_until(lambda shown: shown.get("kept"))
+        home_after = opened_by(shell, "toggle")
+        on_after = kept_again(shell, "collection", "on")
+    firsts = [on_first.get("kept"), home_first.get("kept")]
+    assert not any(firsts), f"a first chord under a share was drawn as kept: {firsts}"
+    assert on_again.get("kept"), f"On's second chord under the share opened whole: {on_again}"
+    assert home_again.get("kept"), f"home's second under the share opened whole: {home_again}"
+    afters = [home_after.get("kept"), on_after.get("kept")]
+    assert not any(afters), f"a chord under a second share drew what the first kept: {afters}"
+
+
 def test_a_share_begun_before_a_kept_opening_is_filled_in_fills_it_at_once(
     shell: Shell, capsys: pytest.CaptureFixture[str]
 ) -> None:
