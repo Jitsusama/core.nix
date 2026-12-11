@@ -207,9 +207,10 @@ async fn a_return_is_kept_without_its_nodes_own_sentence() {
 // return kept 240 bytes where its node says 160 and a row cuts at
 // 160, and left out a reason of two lines where a row takes the
 // control letters out (our councils 000148 F17, 000150 F36, F37,
-// F41; the keepers of the page and of the tests): one rule now,
-// the row's, and a letter that steers how a line shows, which a
-// row left in, is taken out with the controls.
+// F41; the keepers of the page and of the tests): one length now,
+// the row's, and the link's own cleaning, which takes out with the
+// controls a letter that steers how a line shows. A row's reading
+// leaves such a letter in still, of a body the link never laid.
 #[tokio::test]
 async fn a_return_is_kept_only_of_a_hold_that_could_be_and_with_a_reason_of_one_line() {
     let with = |word: &str, value: Value| {
@@ -283,10 +284,45 @@ async fn a_return_is_kept_only_of_a_hold_that_could_be_and_with_a_reason_of_one_
     }
 }
 
+// A reason of nothing a line keeps, or of nothing at all, is no
+// reason. The change that kept a far reason as one line kept such
+// a one as an empty line, and a join that says a return draws its
+// reason after a colon: a colon and nothing (KP0L6A 52b53475).
+// The return stands, with no reason.
+#[tokio::test]
+async fn a_reason_of_nothing_a_line_keeps_is_kept_as_none() {
+    let with = |why: &str| {
+        let mut returning = a_return();
+        returning["why"] = json!(why);
+        json!({"held": "hold03", "returning": returning})
+    };
+    let kept = kept_once_said(&[
+        presence_of("lane01", json!({}), &with("")),
+        presence_of("lane02", json!({}), &with("\n\u{202e}\u{2028}")),
+        presence_of("lane03", json!({}), &with("\nbooted")),
+    ])
+    .await;
+    for lane in ["lane01", "lane02"] {
+        let returning = &kept[lane][RETURNING_AS];
+        assert_eq!(returning["was"], "hold01", "{lane}: the return stands");
+        assert!(
+            returning.get("why").is_none(),
+            "{lane}: with no reason where no letter of one is kept: {returning}"
+        );
+    }
+    assert_eq!(
+        kept["lane03"][RETURNING_AS]["why"], "booted",
+        "a reason with a letter left is kept as that: {}",
+        kept["lane03"]
+    );
+}
+
 // Our council 000148 (F13, F18, F24): the holds before were kept
 // beside any `held` the frame said, an id a hold could have or not,
-// where the page says «only where the frame names a `held` id» and
-// a node says them only of a session that stands in a hold.
+// where the page said «only where the frame names a `held` id»
+// then, says «only where the frame's `held` is an id a hold could
+// have» now, and a node says them only of a session that stands in
+// a hold.
 #[tokio::test]
 async fn the_holds_before_are_kept_only_beside_a_held_id_a_hold_could_have() {
     let said = |held: &str| json!({"held": held, "held_before": ["hold02", "hold01"]});
