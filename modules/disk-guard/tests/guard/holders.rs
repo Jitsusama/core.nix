@@ -457,6 +457,7 @@ fn a_kept_holder_says_his_reason_and_says_the_guard_s_own_once_let_go() {
 fn offered(path: &str, size: u64, now: bool) -> Offered {
     Offered {
         path: PathBuf::from(path),
+        kind: "target",
         size,
         now,
     }

@@ -20,6 +20,7 @@ let
   # holds to the kit's head. Home's is the one home.nix builds the home from.
   pages = {
     Code = ../repos/site/index.html;
+    Disk = ../disk-guard/site/index.html;
     Forage = ../mycelium/forage/index.html;
     Home = import ./home-source.nix + "/index.html";
     Machines = ../system/site/index.html;

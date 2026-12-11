@@ -5,7 +5,7 @@
 Starts NODE, the stand-in node, on the socket of a realm under the runtime
 folder, as his own node's is, with COMMAND, the words that join a cell, and
 a kitty running `portal --hold` in that realm on the niri in
-NIRI_SOCKET, twice over. The first is run with `--wait` as well, as the
+NIRI_SOCKET, three times over. The first is run with `--wait` as well, as the
 launcher's row runs it, after the stand-in node is told its machine has
 just booted, so it holds no session's cell. First it types with wtype,
 Shift+Escape with Shift held as a
@@ -168,6 +168,15 @@ pressed, says no look has come, which takes the portal asking the node for
 each session's want, running the opener, answering the want as Joel once it
 ends well, and asking the node for the list again;
 and unless Escape, `:q` and Return close that window as well.
+
+Then a third portal is run in a kitty of its own, with no name, and the walk
+fails unless it floats the finder over the cell of the work the second
+started, the cell he was in last having closed, and unless Escape and `:b`
+with the number of the buffer whose session the node brings back, typed
+before the buffers are listed, say it isn't up yet and why, which takes the
+portal asking the node what became of the buffers it kept as it opens, and
+not only once he lists them; and unless `:q` and Return put the finder away,
+and again close the window.
 
 What is on the screen is read as kitty tells it over its own socket, which
 is text and what a step waits on before the next key goes. After each step
@@ -1821,6 +1830,31 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     desk.closed()
 
 
+def asked_for_at_once(desk: Desk, pictures: Path, left: str) -> None:
+    """Hold a portal just opened to saying a kept buffer of no cell isn't up yet, asked first.
+
+    The cell he was in last is the one the window before closed, so this one
+    floats the finder over the newest cell, the work that window started. The
+    buffers aren't listed before one is asked for, so what the line says of
+    it is what the window asked the node as it opened and not what `:ls` asks.
+    """
+    held, shows = desk.held, desk.shows
+    held(lambda: titles() == [left], f"no window was titled by the newest cell, {left!r}")
+    held(lambda: shows(FINDER), "no finder floated, though the cell he was in last has none now")
+    press("-k", "Escape")
+    press(ASKS_FOR_THAT)
+    press("-k", "Return")
+    held(
+        lambda: shows(NOT_UP) and shows(WHY),
+        "a window just opened hadn't said, at his first key, that a buffer it kept isn't up yet",
+    )
+    shot(pictures, "31-not-up-yet-at-his-first-key")
+    press(":q")
+    press("-k", "Return")
+    held(lambda: not shows(FINDER), ":q and Return hadn't put the finder away")
+    desk.closed()
+
+
 def ended(program: subprocess.Popen[bytes]) -> None:
     """End a program, killing it where it hasn't gone by itself in time."""
     program.terminate()
@@ -1924,7 +1958,7 @@ def logged(home: Path) -> None:
 
 
 def main() -> None:
-    """Start the stand-in node, type into the portal's kitty twice over, and end all."""
+    """Start the stand-in node, type into the portal's kitty three times over, and end all."""
     node, pictures, mark, command = sys.argv[1], Path(sys.argv[2]), sys.argv[3], sys.argv[4:]
     socket = Path(os.environ["XDG_RUNTIME_DIR"]) / "mycelium" / f"{REALM}.sock"
     socket.parent.mkdir()
@@ -1957,6 +1991,10 @@ def main() -> None:
         # so the next portal has no cell to open but the one he was in.
         socket.with_suffix(".answered").touch()
         windowed(serving, socket, lambda desk: back_in(desk, pictures, left, named))
+        # The third floats the finder over the work the second started, with
+        # the buffers that one kept: two have no cell, and one of those returns.
+        sprouted = f"{mark} {SPROUTED}"
+        windowed(serving, socket, lambda desk: asked_for_at_once(desk, pictures, sprouted))
     finally:
         ended(serving)
 

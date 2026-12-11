@@ -13,6 +13,10 @@
 }:
 let
   disk-account = pkgs.callPackage ./package.nix { };
+  # Where it answers, in the account's runtime folder, which systemd
+  # writes as %t: the one value the disk's page's feed asks at too
+  # (socket.nix).
+  socket = "%t/${import ./socket.nix}";
 in
 lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
   home.packages = [ disk-account ];
@@ -38,7 +42,7 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
       # path (docs/daemons.md, Shown). The socket is always named: the
       # program takes none as meant, so one started by hand never puts
       # its own in the place of this one.
-      ExecStart = "@${lib.getExe disk-account} disk-account serve --socket %t/daemons/disk-account.sock";
+      ExecStart = "@${lib.getExe disk-account} disk-account serve --socket ${socket}";
       Restart = "on-failure";
       RestartSec = 5;
       Slice = "background.slice";
@@ -51,7 +55,7 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
   systemd.user.sockets.disk-account = {
     Unit.Description = "Where a page asks the disk-account daemon";
     Socket = {
-      ListenStream = "%t/daemons/disk-account.sock";
+      ListenStream = socket;
       SocketMode = "0600";
       DirectoryMode = "0700";
     };

@@ -101,8 +101,8 @@ pub struct Look {
     /// having been seen, which a look that asks nothing offers alone.
     pub asks: bool,
     /// What tells its session he saw it, where seeing it is all it
-    /// asks and the node holds its cell: none for a look only a
-    /// presence says, which no want stands behind.
+    /// asks and the node holds its cell: its want named, or the
+    /// look itself where only a presence says it.
     pub answer: Option<Answer>,
     /// Since when the session has wanted it, as `cells::instant` puts
     /// it; none where the node wrote what that can't read.
@@ -171,6 +171,8 @@ struct Stood {
     target: String,
     asks: bool,
     at: Option<String>,
+    /// What tells its session he saw it, less the session's cell.
+    seen: Option<Answer>,
 }
 
 /// The looks a session's presence says it or its quest has standing
@@ -198,6 +200,7 @@ fn standing(session: &Value) -> Vec<Stood> {
             target,
             asks: given["asks"] == Value::Bool(true),
             at: cells::instant(given["at"].as_str().unwrap_or("")),
+            seen: answer::stood(given),
         })
     };
     let listed = session["presence"]["looks"].as_array();
@@ -330,7 +333,8 @@ pub fn among(
                 text: None,
                 cut: false,
                 asks: stood.asks,
-                answer: None,
+                answer: (address.clone().zip(stood.seen))
+                    .map(|(address, seen)| Answer { address, ..seen }),
                 ago: ago(&stood.at),
                 at: stood.at,
             });
@@ -365,7 +369,7 @@ pub fn opens(look: &Look) -> Option<&str> {
     let target = look.target.as_str();
     let opens = match look.kind {
         Kind::Pull | Kind::Page => plain(target),
-        Kind::Here => here::reads(target) && here::stands(target) && here::holds(target),
+        Kind::Here => here::holds(target),
         Kind::File | Kind::There => false,
     };
     let fits = target.chars().count() <= crate::opener::MOST;
