@@ -5863,6 +5863,11 @@ mod tests {
         };
         let strict = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
         let shut = [twelve.clone()];
+        assert_eq!(
+            units(&refused_by(&sensing, two())["bbbbbb"]),
+            std::slice::from_ref(&twelve),
+            "the gathering asked"
+        );
         assert!(
             sensing.shut_by_maker("osprey", &shut, &strict),
             "a unit asked of and shut is kept"
