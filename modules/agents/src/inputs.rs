@@ -34,6 +34,7 @@ use crate::kept_places::KeptPlaces;
 use crate::landed::{self, Reading};
 use crate::network_drawer;
 use crate::networks;
+use crate::portals;
 use crate::receipts;
 use crate::recent;
 use crate::reopen::{self, Kept};
@@ -220,6 +221,12 @@ pub struct Inputs {
     pub screens: Held,
     /// Where each session's window sat, as kept.
     pub arrangement: Arrangement,
+    /// The folder each portal that runs says so in (portals.rs), read as the
+    /// places are kept; empty where the daemon was started with none.
+    pub portals_open: std::path::PathBuf,
+    /// Where the kernel names each process that runs (`/proc`), by which a
+    /// portal's file is believed; empty, no file is.
+    pub processes: std::path::PathBuf,
     /// The last write of `arrangement` that failed, while it holds more
     /// than its file does, so the next keep writes it though nothing
     /// moved, the file isn't read back over it, and the journal hears
@@ -458,6 +465,8 @@ impl Inputs {
             &unwindowed,
             at,
         );
+        let portals = portals::placed(&desk, &portals::open(&self.portals_open, &self.processes));
+        let kept = kept.with_portals(&self.arrangement, &self.boot, self.restoring(), portals, at);
         if kept != self.arrangement || self.unwritten.is_some() {
             self.write_places(kept, path, at);
         }
@@ -1941,6 +1950,95 @@ mod tests {
         assert_eq!(
             inputs.arrangement.others["this-one"], slack,
             "the other windows' places aren't wiped by a desktop said empty"
+        );
+        // Only this case's own folder, which the next run makes afresh.
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_portal_open_is_kept_with_the_places_by_the_cell_its_file_says() {
+        let mut inputs = inputs();
+        inputs.boot = "this-one".into();
+        let folder =
+            std::env::temp_dir().join(format!("agents-inputs-portal-{}", std::process::id()));
+        // Only this case's own folder, left by a run that failed.
+        let _ = std::fs::remove_dir_all(&folder);
+        let open = folder.join("open");
+        std::fs::create_dir_all(&open).expect("a folder");
+        // Named by a process the kernel says is a portal, as a portal names its file by
+        // its own.
+        std::fs::write(open.join("700"), "50 OUTRCH\n").expect("a portal's file");
+        let named = folder.join("proc");
+        std::fs::create_dir_all(named.join("700")).expect("a process's folder");
+        std::fs::write(named.join("700").join("comm"), "portal\n").expect("its name");
+        inputs.portals_open = open;
+        inputs.processes = named;
+        inputs.workspaces.took(&json!({"records": [
+            {"key": "workspace:1", "id": 1, "idx": 2, "output": "eDP-1"}
+        ]}));
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:5", "id": 5, "pid": 50, "app_id": "kitty", "opened": "kitty",
+             "workspace": 1, "column": 3, "down": 1, "floating": false}
+        ]}));
+        let path = folder.join("arrangement.json");
+        inputs.keep_places(&path);
+        let written: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect("the file written"))
+                .expect("the file reads");
+        let kept = &written["portals"]["this-one"];
+        assert_eq!(
+            (
+                &kept[0]["cell"],
+                &kept[0]["workspace"],
+                &kept[0]["column"],
+                kept[1].is_null()
+            ),
+            (&json!("OUTRCH"), &json!(2), &json!(3), true),
+            "the terminal its file names is kept as the portal on its cell, where it sits: \
+             {written}"
+        );
+        // Its file and window go while another window still shows, as a boot's end takes
+        // them moments before the last keep: it stays, marked closed, and that mark's end
+        // is when the places are kept again.
+        std::fs::remove_file(inputs.portals_open.join("700")).expect("its file goes");
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:6", "id": 6, "pid": 60, "app_id": "slack", "opened": "slack",
+             "workspace": 1, "column": 1, "down": 1, "floating": false}
+        ]}));
+        let again = inputs.keep_places(&path);
+        let grace = u64::try_from(arrangement::CLOSED_FOR.as_millis()).unwrap_or(u64::MAX);
+        let gone = inputs.arrangement.portals["this-one"].clone();
+        let closed = gone[0]["closed"].as_u64();
+        assert_eq!(
+            (&gone[0]["cell"], gone[1].is_null(), again),
+            (&json!("OUTRCH"), true, closed.map(|at| at + grace)),
+            "one closed is kept, marked, until its grace ends: {gone}"
+        );
+        // Open again where it sat, it is kept unmarked, once.
+        std::fs::write(inputs.portals_open.join("700"), "50 OTHER1\n").expect("its file");
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:5", "id": 5, "pid": 50, "app_id": "kitty", "opened": "kitty",
+             "workspace": 1, "column": 3, "down": 1, "floating": false}
+        ]}));
+        inputs.keep_places(&path);
+        let back = inputs.arrangement.portals["this-one"].clone();
+        assert_eq!(
+            (&back[0]["cell"], back[0].get("closed"), back[1].is_null()),
+            (&json!("OTHER1"), None, true),
+            "one open at a kept one's place takes it over, unmarked: {back}"
+        );
+        // Closed for longer than the grace, it is let go, with no window listed too.
+        let long_ago = u64::try_from(clock::now_ms()).unwrap_or(u64::MAX) - grace - 1_000;
+        inputs.arrangement.portals.insert(
+            "this-one".into(),
+            json!([{"cell": "OUTRCH", "workspace": 2, "column": 3, "closed": long_ago}]),
+        );
+        inputs.windows.took(&json!({"records": []}));
+        assert_eq!(inputs.keep_places(&path), None, "nothing more is due");
+        assert_eq!(
+            inputs.arrangement.portals["this-one"],
+            json!([]),
+            "one closed past its grace is kept no longer"
         );
         // Only this case's own folder, which the next run makes afresh.
         let _ = std::fs::remove_dir_all(&folder);

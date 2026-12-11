@@ -79,6 +79,7 @@ pub mod network_drawer;
 pub mod networks;
 pub mod offers;
 pub mod places;
+pub mod portals;
 pub mod receipts;
 pub mod recent;
 pub mod reopen;

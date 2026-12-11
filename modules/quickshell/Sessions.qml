@@ -1286,6 +1286,8 @@ Singleton {
         if (own === null)
             return;
         bootSpent(own.go.map(one => one.id));
+        const portals = arrangedPortals[arrangedBefore()];
+        portalsDue = Array.isArray(portals) ? portals : [];
         if (own.waits !== "" || own.go.length === 0) {
             const none = lastBoot.length === 0 ? "the boot before this one ended none still to "
                 + "reopen" : "none the boot before this one ended can be reopened here";
@@ -1687,6 +1689,10 @@ Singleton {
     readonly property var arrangement: arrangementRead.boots ?? {}
     readonly property var arrangedOthers: arrangementRead.others
         && typeof arrangementRead.others === "object" ? arrangementRead.others : {}
+    // Each boot's portals, where each sat and the cell it showed (the
+    // daemon's portals.rs), which his press on the Portal after a boot opens again.
+    readonly property var arrangedPortals: arrangementRead.portals
+        && typeof arrangementRead.portals === "object" ? arrangementRead.portals : {}
     // What a reopen puts the sessions by, each boot's places by session id
     // and the boot being restored, said for the test as it changes, since a
     // reopen asked before both are heard puts every session nowhere (at
@@ -4747,6 +4753,69 @@ Singleton {
     property var portalWords: null
     function portalRuns() {
         return (portalWords ?? DesktopEntries.byId("portal")?.command ?? []).map(String);
+    }
+    // The portals the boot before this one ended, kept from the shell's
+    // first start in a boot until his first press on the Portal: that
+    // press opens them again, each where it sat on the cell it showed, in
+    // place of a bare one (portalPressed). The shell opens none by its own
+    // hand: his words of 2026-12-10 after a restart ("i had to do the
+    // reopen all shit") were of sessions, and of windows the shell opened
+    // by itself he said on 2026-11-07 "no, i never wanted them automatic".
+    // Each opens by the Portal entry's own words, which wait for a node
+    // not answering yet and for its cell's session to be back (`portal
+    // --hold --wait`), beside the windows a walk still going has placed.
+    // Its window is the sessions' kitty's, under the class a press on its
+    // cell's Portal finds again (portalNamed), though he typed it in a
+    // terminal of his own before. The first takes the keys, as his press
+    // opens one. One that showed no cell yet opens on none; one whose kept
+    // place isn't a place, or whose cell has a portal open already, is
+    // left; and with no Portal installed none is opened, each said to the
+    // journal. One the daemon marked closed in the boot's last minutes is
+    // opened too, since a boot's end closes a portal before the last keep
+    // (arrangement.rs's with_portals). A shell started again before his
+    // press forgets them.
+    property var portalsDue: []
+    // His press on the program `id`'s row among Programs: true where it is
+    // the Portal's and the boot before kept portals that are opened now,
+    // so the row starts no bare one beside them (the launcher's hook,
+    // Applications.qml's startsInstead).
+    function portalPressed(id) {
+        if (id !== "portal" || portalsDue.length === 0)
+            return false;
+        return portalsBack(root.reopening?.placed ?? []) > 0;
+    }
+    // Opens them, giving how many it opened.
+    function portalsBack(placed) {
+        const due = portalsDue;
+        portalsDue = [];
+        const runs = portalRuns();
+        const beside = root.besideOf(placed);
+        let opened = 0;
+        for (const kept of due.slice(0, 8)) {
+            const cell = typeof kept?.cell === "string" && /^[0-9A-Z]{0,12}$/.test(kept.cell)
+                ? kept.cell : null;
+            const sat = cell !== null && typeof kept.output === "string"
+                && Number.isInteger(kept.workspace) && Number.isInteger(kept.column);
+            const named = sat && cell !== "" ? portalNamed(cell) : undefined;
+            const into = sat ? root.keptOrKin(null, Reopening.atOf(kept), beside, []) : null;
+            const why = runs.length === 0 ? "no Portal is installed"
+                : !sat || into === null ? "what was kept of it is no place here"
+                : named !== undefined && listedNamed(named) ? "one is open on its cell already"
+                : "";
+            const on = cell ? `on ${cell}` : "on no cell yet";
+            if (why !== "") {
+                console.info(`sessions: the portal ${on} isn't opened again, since ${why}`);
+                continue;
+            }
+            root.inSessions("pi-session", runs.concat(cell === "" ? [] : ["--", cell]),
+                { workspace: into.workspace, column: into.column, focused: opened === 0 },
+                named);
+            opened += 1;
+            console.info(`sessions: the portal ${on} is opened again at his press, kept at `
+                + `${root.keptSaid(kept)}, asked on ${root.spaceSaid(into.workspace)} column `
+                + `${into.column ?? "last"}`);
+        }
+        return opened;
     }
     // The app id a portal opened on `address` goes by, which the portal
     // never sets itself, so its window is found again by the cell it was

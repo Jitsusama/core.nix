@@ -266,6 +266,11 @@ Scope {
                 weight: listed.weight,
                 launcher: root
             });
+            // A program's row asks Sessions before it starts its program:
+            // his first press on the Portal after a boot opens the portals
+            // the boot ended in place of a bare one (Sessions.portalPressed).
+            if (source.startsInstead === null)
+                source.startsInstead = entry => Sessions.portalPressed(String(entry?.id ?? ""));
             source.answered.connect(() => root.reanswer(source));
             source.changed.connect(() => root.refreshed(source));
             source.foundMore.connect(fresh => root.foundMore(fresh, source));
