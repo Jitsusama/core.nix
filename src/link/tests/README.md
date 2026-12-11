@@ -21,6 +21,12 @@ grow no further:
   copies says, held by the store. A link by any way but that machine's
   own dial whose far end says the name is refused, with nothing kept
   or moved under it.
+- `entries.rs`: a session's entries asked over a link. An end says in
+  its hello that it answers them, hands an ask its key proved to its
+  own node for the machine at the other end, and says back what that
+  node's reader says, no more than a window past what its asker took
+  and two asks at once. An end no key proved, a worker, and a node
+  that answers amiss are each refused or failed in this end's words.
 - `here_mark.rs`: whether the person is at a machine, as it says with
   its machine. It is kept only of the machine that made this one, over
   a link a key proved, with when this end heard it. A word its node

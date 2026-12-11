@@ -17,8 +17,9 @@
 //! of a session the record shows on no other machine. The end of
 //! a link is answered for the machine at the link's other end
 //! where the node reads that machine as its maker, and only of
-//! this machine's own sessions ([`Shared::entries_for`]); no
-//! frame of a link carries the ask yet. A few are read at once
+//! this machine's own sessions ([`Shared::entries_for`]): a link's
+//! end asks so for each ask its frame brings it, and no end
+//! sends that frame yet. A few are read at once
 //! for each of the two and the next is refused, never held to
 //! wait ([`HERE_AT_ONCE`], [`AFAR_AT_ONCE`]).
 //!

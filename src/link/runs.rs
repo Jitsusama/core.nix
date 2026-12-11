@@ -28,6 +28,8 @@ pub(super) enum RunSaid {
     Taken(u64),
     /// A run asked of the other machine has been let go.
     Unrun(u64),
+    /// What the entries asked of this machine say.
+    Entered(u64, crate::wire::Entered),
     /// What this machine's lender answers a lend the other end asked,
     /// and for the piece that ends it, what is told once the loop has
     /// written it to the other end.

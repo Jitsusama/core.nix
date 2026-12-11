@@ -1399,7 +1399,7 @@ The lines are:
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "secrets", "stops",
-   "weighs", "stands", "starts_of"}}`,
+   "weighs", "stands", "starts_of", "entries"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -1521,6 +1521,10 @@ The lines are:
    maker of its own; an end older than it would skip the frame, and
    its asker would wait on an answer that never comes, so it is
    asked none.
+   `entries` says it hands its node an ask for a session's entries
+   (`Entries`, below), or refuses it saying why; an end older than
+   it would skip the frame, and its asker would wait on an answer
+   that never comes, so it is asked none.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -4355,6 +4359,52 @@ The lines are:
     where it said `starts_of` as it connected. The answer is waited
     on as a steer's is, thirty seconds, and never asked again by the
     link: whatever asked sees how it ended, and asks again.
+33. `{"Entries": {"ask", "asked"}}`: say the entries of a session's
+    log on the other end's machine, as an `"Entries"` request says
+    them: `asked` is its `session` and `after`. The other end
+    answers `{"Entered": {"ask", "entered"}}` a line for each
+    `Entered` its node's reader says, how they ended last. It hands
+    the ask to its own node's socket as `EntriesFor` (The Socket,
+    below) only where its membership proved which machine asked,
+    saying that machine as `from`, `proven`, and `made` only where
+    its record of the machine that made it names that machine and a
+    hand pinned the key, as a run is said `made` (frame 15); its
+    node judges whom it answers. Four kinds of ask are answered a
+    `Failed` in the answering end's own words with its node asked
+    nothing, by the first of these that holds: an end weighed as a
+    worker, `HERE says no session's entries for a worker`; one
+    yet to say what it declares, where the answering end's machine
+    declares itself a worker that end didn't make, `HERE says no
+    session's entries for OTHER until it says what it declares`;
+    an end no key proved, `HERE says a session's entries only when
+    asked over a link its key proved, which this one isn't`; and
+    any where the answering end was given no socket of its node,
+    `HERE says no session's entries over this link`. Its log says
+    `OTHER asked HERE for a session's entries, refused: WHY`, where
+    the reason isn't the one it last said. What its node refuses
+    is a `Failed` that names its machine first, as `osprey refused
+    the entries:` and the node's why, and so is a node that
+    couldn't be asked, stopped answering before the entries ended,
+    or said what is no answer, no entry's or a piece past 87384
+    letters, the base64 of the 65536 bytes a node says in one. It
+    sends at most eight pieces ahead of `{"Taken": {"ask"}}`, which
+    the asking end sends as its asker takes each, and a `Taken` for
+    more than were sent widens nothing. An end answers two such
+    asks over one link at once and refuses the next at once, as
+    `HERE answers 2 asks for a session's entries over one link at
+    once, the most: ask again once one has ended`, holding none to
+    wait. It tells its asks apart by `ask` alone and refuses none
+    for its number: one said again while that number is answered
+    is weighed as a new ask, and what the first had yet to send
+    may come under the same number, so an asking end says no
+    number again until its answer ended.
+    `{"Unentries": {"ask"}}` says the asker let go, and the
+    end hangs up on its node, which ends the reader; a link that
+    drops ends every reader it carried for. The end keeps no clock
+    over an answer: its node ends a reader at its own bounds, and
+    an ask whose asker takes nothing and lets go of nothing keeps
+    its place of the two while the link stands. No end sends this
+    frame yet: an end says `entries` in its hello so that one may.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -24251,8 +24301,9 @@ answer ends short. It ends 0 where the node says the answer
 ended; 75 where the node cut it after an entry, saying that entry
 and why on its error stream; and 1, saying why there, where the
 node refuses, says the answer failed, hung up before its answer
-ended, or is from before this word, which it says to restart. No
-frame of a link bears entries yet.
+ended, or is from before this word, which it says to restart. A
+link's end answers the frame that asks its machine's entries (frame
+33), and no end sends that frame yet.
 
 The end of a link asks its machine's node a session's entries for
 the machine at the link's other end as `{"EntriesFor": {"from",
@@ -24283,8 +24334,9 @@ opening `entries:` where a person works, and where none does in the
 line a recall asked over a link has there too, said once between
 them. None names a session. A
 node from before this word answers the error it has for a line it
-can't read. No end of a link asks it of its node yet, so a session
-on another machine is refused its asker still.
+can't read. The end of a link asks it of its node for each `Entries`
+frame it hands on (frame 33); no end sends that frame yet, so a
+session on another machine is refused its asker still.
 
 Before the node asks another machine to carry the quest to its own,
 it marks the quest's handover as taken from that machine, and names

@@ -477,6 +477,9 @@ pub(super) const fn crosses(frame: &Frame, side: Side, way: Way) -> bool {
         | Frame::Ran { .. }
         | Frame::Taken { .. }
         | Frame::Unrun { .. }
+        | Frame::Entries { .. }
+        | Frame::Entered { .. }
+        | Frame::Unentries { .. }
         | Frame::Lend { .. }
         | Frame::Lent { .. }
         | Frame::Unlend { .. }
