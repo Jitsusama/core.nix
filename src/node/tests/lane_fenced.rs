@@ -77,10 +77,15 @@ fn lane(fence: &str) -> Value {
 /// socket, by a process the kernel names in `5e551011`, and the
 /// connection that holds its presence for as long as it is kept.
 async fn presented(skiff: &Shared<Memory>, fence: &'static str) -> Client {
+    presented_as(skiff, lane(fence)).await
+}
+
+/// As [`presented`], the lane saying `says` of itself.
+async fn presented_as(skiff: &Shared<Memory>, says: Value) -> Client {
     let (room, lanes) = (skiff.clone(), lanes_of(skiff));
     tokio::task::spawn_blocking(move || {
         let mut seat = client_with(&room, &lanes);
-        let said = seat.ask(&json!({"Presence": {"presence": lane(fence)}}));
+        let said = seat.ask(&json!({"Presence": {"presence": says}}));
         assert_eq!(
             said,
             json!({"Ok": "Present"}),
@@ -149,6 +154,89 @@ async fn a_hold_tells_no_fence_while_two_presences_name_one_session() {
         sensed(&skiff, &open).await,
         [format!("wanted:{TERN}")],
         "neither senses what is open to the unfenced alone"
+    );
+}
+
+// Council 000044 (F1, F10, F14), 11 December 2026: the two were
+// counted among the presences that say a want, so one that named a
+// lane which said none was told that lane's hold's fence, and sensed
+// what the hold's own seat may.
+#[tokio::test]
+async fn a_presence_naming_a_lane_that_says_no_want_is_told_no_fence_by_that_lanes_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, open) = skiff(dir.path(), Kind::None, true);
+    let mut quiet = lane("none");
+    quiet["wanting"] = json!([]);
+    let _seat = presented_as(&skiff, quiet).await;
+    let mut second = lane("none");
+    second["addresses"] = json!(["8SCND1"]);
+    skiff.store.start_here("02c3", second, true);
+    assert_eq!(
+        sensed(&skiff, &open).await,
+        [format!("wanted:{TERN}")],
+        "the second senses what is open to every cell alone"
+    );
+}
+
+// A session two presences name is told by no hold, and that holds no
+// other back: a lane one presence names is told by its own hold all
+// the same, where until the change after 11 December 2026 one
+// session named twice left every lane of the machine untold.
+#[tokio::test]
+async fn a_lane_one_presence_names_is_told_by_its_hold_while_another_is_named_twice() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, open) = skiff(dir.path(), Kind::None, true);
+    let _seat = presented(&skiff, "none").await;
+    for (file, address) in [("03d4", "9THRD1"), ("04e5", "9FRTH1")] {
+        let mut says = lane("none");
+        says["session"] = json!("03d4");
+        says["addresses"] = json!([address]);
+        skiff.store.start_here(file, says, true);
+    }
+    assert_eq!(
+        sensed(&skiff, &open).await,
+        [format!("wanted:{OSPREY}"), format!("wanted:{TERN}")],
+        "the lane senses what its hold's fence opens"
+    );
+}
+
+// A node that starts again finds each lane's presence as the node
+// before it kept it, of a process that ended, so it reads as a
+// session that runs nothing: none of its senses is gathered until
+// a process in its hold presents it anew, and from the gathering
+// after that its hold tells its fence.
+#[tokio::test]
+async fn a_lane_kept_by_a_node_that_ended_senses_nothing_until_its_process_presents_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, open) = skiff(dir.path(), Kind::None, true);
+    skiff.store.start_here("01b2", lane("none"), false);
+    assert_eq!(
+        sensed(&skiff, &open).await,
+        Vec::<String>::new(),
+        "no sense of a presence whose process ended is taken or refused"
+    );
+    let _seat = presented(&skiff, "none").await;
+    assert_eq!(
+        sensed(&skiff, &open).await,
+        [format!("wanted:{OSPREY}"), format!("wanted:{TERN}")],
+        "and what its hold's fence opens once its presence is held again"
+    );
+}
+
+// A parked lane's presence stands, and a node takes one up again by
+// its own mark, but a parked session runs nothing, so none of its
+// senses is gathered whatever holds its presence.
+#[tokio::test]
+async fn a_parked_lane_senses_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, open) = skiff(dir.path(), Kind::None, true);
+    let mut parked = lane("none");
+    parked["state"] = json!("parked");
+    skiff.store.start_here("01b2", parked, true);
+    assert_eq!(
+        sensed(&skiff, &open).await,
+        Vec::<String>::new(),
+        "no sense of a session that runs nothing is taken or refused"
     );
 }
 

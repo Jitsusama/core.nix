@@ -45,9 +45,10 @@
 //! running on this machine is gathered: a cell elsewhere is its own
 //! node's, and one that ended or parked holds nothing. Where two
 //! presences name one session the look tells the fence of no cell, so
-//! every cell is judged as strictly fenced while both stand; each of
-//! the two is kept apart, so neither takes the other's place in what
-//! is open to every cell.
+//! every cell but one a hold tells is judged as strictly fenced while
+//! both stand, and no hold tells either of the two; each of the two is
+//! kept apart, so neither takes the other's place in what is open to
+//! every cell.
 //!
 //! What the cells are taken to want is held as its cover alone, under
 //! the kind [`KIND`]: the units a receptor must read, naming no cell.
@@ -1475,6 +1476,20 @@ fn moved(before: Option<&Cell>, after: Option<&Cell>) -> Moved {
     lines
 }
 
+/// The sessions two or more of `standing` name, each by the session
+/// its own words say, as a cell is kept by ([`standing_here`]),
+/// whatever name the store keeps it under and whether or not it says
+/// a want: one that says none still names a session another may
+/// name, and neither is then the one its hold's word is of.
+fn named_twice(standing: &[store::Presence]) -> BTreeSet<&str> {
+    let mut once = BTreeSet::new();
+    standing
+        .iter()
+        .filter_map(|presence| presence.body.get("session")?.as_str())
+        .filter(|session| !once.insert(*session))
+        .collect()
+}
+
 /// Whether `presence` is of a session of this machine that runs, or
 /// waits parked to run again: one a claim is made from, as the node's
 /// own look makes them.
@@ -1587,7 +1602,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// otherwise as the look made here shows its fence, or, for one
     /// the look tells nothing of, as the hold it is seated in tells
     /// it where this node's sessions run as an account of their own
-    /// ([`Self::seats_fenced`]).
+    /// ([`Self::seats_fenced`]), but one whose session two of
+    /// `standing` name ([`named_twice`]).
     fn cells_judged(&self, open: &Open, standing: &[store::Presence]) -> BTreeMap<String, Cell> {
         let sessions = standing_here(standing, &self.machine);
         if sensing(&sessions, &self.machine).is_empty() {
@@ -1607,17 +1623,15 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             self.said.sessions_said();
         }
         // After the raise: a hold's word is no fence a session was
-        // seen in, so it moves nothing a carry is held to. While two
-        // presences name one session no hold tells any cell, as the
-        // look tells none: the second is none of the first's hold.
-        let mut named = BTreeSet::new();
-        if sessions.iter().all(|session| named.insert(&session.id)) {
-            let untold: Vec<&str> = (sensing(&sessions, &self.machine).iter())
-                .map(|(session, _)| session.id.as_str())
-                .filter(|session| !shown.contains_key(*session))
-                .collect();
-            shown.extend(self.seats_fenced(untold));
-        }
+        // seen in, so it moves nothing a carry is held to. No hold
+        // tells a session two presences name, as the look tells
+        // neither: the second is none of the first's hold.
+        let twice = named_twice(standing);
+        let untold: Vec<&str> = (sensing(&sessions, &self.machine).iter())
+            .map(|(session, _)| session.id.as_str())
+            .filter(|session| !shown.contains_key(*session) && !twice.contains(session))
+            .collect();
+        shown.extend(self.seats_fenced(untold));
         let seen: BTreeMap<String, Kind> = sessions
             .iter()
             .filter_map(|session| {

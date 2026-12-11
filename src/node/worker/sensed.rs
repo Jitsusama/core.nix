@@ -208,8 +208,8 @@ impl<S: Store> Shared<S> {
     /// in tells it, for what its cell may sense: the fence this node
     /// itself said it started that hold in, or strict where the node
     /// has said so of the hold since ([`reads::latch`]). Asked for the
-    /// sessions no look at this machine's processes told, while no
-    /// two presences that say a want name one session, and only
+    /// sessions no look at this machine's processes told and one
+    /// standing presence alone names, and only
     /// where this node's sessions run as an account of their own: a
     /// session that runs as the node's account could write what says
     /// its hold's fence, so there a hold tells nothing.
@@ -227,10 +227,12 @@ impl<S: Store> Shared<S> {
     /// the look left out is, and the log says why, though not a line
     /// it said within the minute and still remembers
     /// ([`reads::told`]): no connection holds its presence from a
-    /// process in
-    /// a hold, as after this node starts again until a process in
-    /// the hold presents it once more; the node says no fence of the
-    /// hold; or what says it isn't the node's word alone.
+    /// process in a hold; the node says no fence of the hold; or
+    /// what says it isn't the node's word alone. A presence a node
+    /// before this one kept is the first of these while that node
+    /// still reads as running, and none of them after: it reads as
+    /// of a process that ended until a process in the hold presents
+    /// it once more, and no sense of it is gathered till then.
     pub(in crate::node) fn seats_fenced<'a>(
         &self,
         sessions: impl IntoIterator<Item = &'a str>,
