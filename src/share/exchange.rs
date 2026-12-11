@@ -8929,7 +8929,7 @@ impl Exchange {
         let mut shares = BTreeMap::new();
         let mut holds = Vec::new();
         let mut whole = BTreeSet::new();
-        let quests = self.served(&ledgers)?;
+        let quests = self.served_watching(&ledgers)?;
         self.says_what_failed();
         let looked: BTreeSet<&String> = self.told.keys().chain(&self.passed_over).collect();
         let decide = std::mem::take(&mut self.above_again)
@@ -9047,6 +9047,44 @@ impl Exchange {
             self.above = Above::Carried;
         }
         Ok(says)
+    }
+
+    /// The quests this look serves ([`Self::served`]), those new to
+    /// it put to the watch first, together ([`Watch::begin`]), so the
+    /// watcher is asked once a look and not once a quest: a first
+    /// look would otherwise start macOS's stream once for each quest
+    /// shared and wait on each start. A quest is new where this
+    /// link has neither said it nor, while those above are withheld,
+    /// passed it over. Each one's ledger is looked at for the
+    /// folders it names, once more than the look reads it; one that
+    /// can't be is left to the look, which fails at it as before,
+    /// and one withheld is left out, as the look passes it over.
+    /// Every other quest is the look's as it was: it asks for what
+    /// it has yet to have watched as it is looked at. A quest stays
+    /// new until a look that stands has said it, so through looks
+    /// that fail one whose record can't be watched is put to each
+    /// look's batch. A quest new to the look that the look then
+    /// stops gives its watch back as it is forgotten, one change
+    /// more of what the watcher holds than where it was never
+    /// watched, which starts macOS's stream once more.
+    fn served_watching(&mut self, ledgers: &Ledgers) -> io::Result<Vec<String>> {
+        let quests = self.served(ledgers)?;
+        let withheld = self.above_withheld();
+        let mut new = Vec::new();
+        for id in &quests {
+            let passed = withheld && self.passed_over.contains(id);
+            if passed || self.told.contains_key(id) || !self.watch.to_begin(id) {
+                continue;
+            }
+            let Ok(ledger) = ledgers.look(id) else {
+                continue;
+            };
+            if !self.withholds(id, &ledger) {
+                new.push((id.clone(), ledger.scratch.clone()));
+            }
+        }
+        self.watch.begin(&new);
+        Ok(quests)
     }
 
     /// Has this look say what the last found changed and never said, as
@@ -16462,6 +16500,7 @@ mod tests {
     use rustix::io::Errno;
 
     mod readme_refused;
+    mod watcher_asked;
 
     // #664's look (F1, F3, F4, F8): each line a worker's words reach is
     // said with them escaped, so a newline in a quest id, a gate's key or
