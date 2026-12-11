@@ -102,8 +102,9 @@
   # launcher's tests run as it builds: what the desktop shows is laid out to
   # the terminal's width, a count and then a side giving way by whole
   # items and a name cut only at a word, a side the launcher says stays
-  # cut at a whole word and never printed as nothing, inked only where the
-  # terminal takes colour, and a miss said in the launcher's words.
+  # cut at a whole word, what stays said while it fits, nothing giving way
+  # into a pipe, inked only where the terminal takes colour, and a miss
+  # said in the launcher's words.
   launcher-fits-what-it-shows-to-the-terminal = pkgs.callPackage ../in-a-terminal/package.nix { };
 
   # clippy finds nothing in launcher, the launcher in a terminal, its tests

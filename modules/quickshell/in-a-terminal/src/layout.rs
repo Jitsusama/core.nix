@@ -8,9 +8,11 @@
 //! drawer and the rows. It fits the terminal's width: a row's count and then
 //! its side give way by whole items from their ends, and a name is cut
 //! only at a whole word. A side the launcher says stays (its `sideItems`)
-//! is cut at a whole word as the card cuts it, what follows it kept.
+//! is cut at a whole word as the card cuts it, what follows it kept. Into
+//! a pipe nothing gives way, since a pipe has no width to fit.
 
 use std::env;
+use std::io::{self, IsTerminal};
 
 use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
@@ -41,22 +43,34 @@ const MEASURE: usize = 80;
 pub struct Room(pub usize);
 
 impl Room {
-    /// The terminal's width: `COLUMNS` where the shell exports it, else
-    /// what the terminal says, else eighty.
-    pub fn of_stdout() -> Self {
-        Self::of(1)
-    }
+    /// The room a pipe has: all there is, so no record gives way.
+    pub const WHOLE: Self = Self(usize::MAX);
 
-    fn of(fd: i32) -> Self {
-        let columns = env::var("COLUMNS")
+    /// Stdout's width: `COLUMNS` where someone asked for one, as neither
+    /// zsh nor bash exports it; else, into a pipe, all there is, so each
+    /// record stays whole on its line (docs/commands.md: "Into a pipe
+    /// nothing gives way"), where it was fitted to eighty and a cell
+    /// reading the desktop through a pipe read Now's side as nothing
+    /// (2026-12-11); else what the terminal says, else eighty.
+    pub fn of_stdout() -> Self {
+        let asked = env::var("COLUMNS")
             .ok()
             .and_then(|columns| columns.parse().ok());
-        Self(
-            columns
-                .or_else(|| terminal_width(fd))
-                .filter(|width| *width > 0)
-                .unwrap_or(80),
-        )
+        let terminal = io::stdout().is_terminal();
+        Self::from(asked, terminal, || terminal_width(1))
+    }
+
+    /// The room from the width `asked` for, whether the stream is a
+    /// `terminal`, and what the terminal `says` its width is.
+    fn from(asked: Option<usize>, terminal: bool, says: impl Fn() -> Option<usize>) -> Self {
+        let width = |width: &usize| *width > 0;
+        if let Some(asked) = asked.filter(width) {
+            return Self(asked);
+        }
+        if !terminal {
+            return Self::WHOLE;
+        }
+        Self(says().filter(width).unwrap_or(80))
     }
 }
 
@@ -296,12 +310,15 @@ struct Laid<'a> {
 }
 
 /// One item of a side the launcher says item by item (Showing.js's
-/// shaped): what it says, whether it never gives way whole, and whether
-/// it gives way by whole words.
+/// shaped): what it says, whether it never gives way whole, whether it
+/// gives way by whole words, and how much it's kept, the least going
+/// first, where the launcher ranks it.
+#[derive(Clone)]
 struct Item {
     said: String,
     stays: bool,
     words: bool,
+    keep: Option<f64>,
 }
 
 /// A row's side item by item, or none where the row says none or they
@@ -316,6 +333,7 @@ fn items_of(row: &Value, side: &str) -> Vec<Item> {
             said: terminal_kit::layout::one_line(said(item, "said")).into_owned(),
             stays: item["stays"] == true,
             words: item["words"] == true,
+            keep: item["keep"].as_f64(),
         })
         .collect();
     if side_of(&items) == side {
@@ -421,7 +439,15 @@ fn line(row: Laid, lead: usize, across: usize, look: &Look) -> String {
             side = fewer(&side);
         }
     } else if needs(&name, &count, &side) > across {
-        side = fitted(items, across.saturating_sub(needs(&name, &count, "") + GAP));
+        let fits = fitted(items, across.saturating_sub(needs(&name, &count, "") + GAP));
+        // Where no item fits, what the side's own string keeps is said,
+        // as one item's "paused" of its "paused · 1:00".
+        while fits.is_empty() && needs(&name, &count, &side) > across && !side.is_empty() {
+            side = fewer(&side);
+        }
+        if !fits.is_empty() {
+            side = fits;
+        }
     }
     if needs(&name, &count, &side) > across {
         let room = across.saturating_sub(needs("", &count, &side));
@@ -446,34 +472,71 @@ fn line(row: Laid, lead: usize, across: usize, look: &Look) -> String {
     out
 }
 
-/// A side said item by item, in `room` cells, as the card fits it
-/// (Reading.js's keptItems): an item that doesn't stay goes whole, the
-/// last first; then the one that gives way by words is cut at a whole
-/// word, what follows it kept, as Now's "1 more" is; and only where that
-/// doesn't fit does one that stays go, the last first, down to nothing
-/// where not even the first's first word fits.
+/// A side said item by item, in `room` cells. An item that doesn't stay
+/// goes whole, the least kept first, as the card drops it (Reading.js's
+/// keptItems). Then the one that gives way by words is cut at a whole
+/// word, what follows it kept, as Now's "1 more" is. The card stops
+/// there and runs over; a terminal can't, so where that doesn't fit the
+/// first of these that does is said: the words cut beside fewer of the
+/// rest, the least kept gone first, so Now's minutes go before how many
+/// more wait; then the rest with no words, as where a title's first word
+/// is too long for the line, so a row with something waiting never reads
+/// as calm while its count fits; then the words cut alone; then nothing.
 fn fitted(mut items: Vec<Item>, room: usize) -> String {
-    loop {
-        let whole = side_of(&items);
-        if width(&whole) <= room {
-            return whole;
-        }
-        if let Some(at) = items.iter().rposition(|item| !item.stays) {
-            items.remove(at);
-            continue;
-        }
-        if let Some(at) = items.iter().position(|item| item.words) {
-            let rest = width(&whole) - width(&items[at].said);
-            let short = cut(&items[at].said, room.saturating_sub(rest));
-            if rest + width(&short) <= room {
-                items[at].said = short;
-                return side_of(&items);
-            }
-        }
-        if items.pop().is_none() {
-            return String::new();
-        }
+    let fits = |items: &[Item]| width(&side_of(items)) <= room;
+    while !fits(&items) {
+        let Some(at) = least(&items, |item| !item.stays) else {
+            break;
+        };
+        items.remove(at);
     }
+    if fits(&items) {
+        return side_of(&items);
+    }
+    let worded = items.iter().position(|item| item.words);
+    let mut alone = String::new();
+    let mut beside = items.clone();
+    while let Some(at) = beside.iter().position(|item| item.words) {
+        let rest = width(&side_of(&beside)) - width(&beside[at].said);
+        let short = cut(&beside[at].said, room.saturating_sub(rest));
+        if rest + width(&short) <= room && beside.len() > 1 {
+            beside[at].said = short;
+            return side_of(&beside);
+        }
+        if rest + width(&short) <= room {
+            alone = short;
+        }
+        let Some(gone) = least(&beside, |item| !item.words) else {
+            break;
+        };
+        beside.remove(gone);
+    }
+    if let Some(at) = worded {
+        items.remove(at);
+    }
+    while !items.is_empty() && !fits(&items) {
+        let gone = least(&items, |_| true).unwrap_or(0);
+        items.remove(gone);
+    }
+    if items.is_empty() {
+        alone
+    } else {
+        side_of(&items)
+    }
+}
+
+/// Which of the items that `may` go is kept least: the one with the least
+/// `keep`, and the first where none says less, as where none says any.
+fn least(items: &[Item], may: impl Fn(&Item) -> bool) -> Option<usize> {
+    items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| may(item))
+        .reduce(|low, next| match (next.1.keep, low.1.keep) {
+            (Some(keep), Some(least)) if keep < least => next,
+            _ => low,
+        })
+        .map(|(at, _)| at)
 }
 
 /// Items less their last: "a · b · c" as "a · b", and one item as none.

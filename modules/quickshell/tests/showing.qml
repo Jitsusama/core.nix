@@ -105,16 +105,39 @@ QtObject {
                 key: "category:computer", count: "Disk \u00b7 Power", verb: "open" });
         // Now's row with three sessions wanting Joel read as nothing at its
         // right in a terminal on 2026-12-11, its side given way whole.
-        const sided = items => Showing.shaped({ key: "collection:on", name: "Now",
-            side: items.map(item => item.said).join(" \u00b7 "), sideItems: items },
-            { id: "on", kind: "place", verb: "", holds: true, drawer: null }).sideItems;
-        expect("a side that stays is said item by item, an empty one left out",
-            sided([{ said: "Chart the Reef needs you", keep: 1, words: true, stays: true },
-                { said: "", keep: 2, stays: true }, { said: "1 more", keep: 3, stays: true }]),
-            [{ said: "Chart the Reef needs you", stays: true, words: true },
-                { said: "1 more", stays: true }]);
+        // Each row is made as Launcher.qml's sidesOf makes Now's: its side
+        // its items joined. What's read is the side beside its items, as
+        // the terminal takes them (in-a-terminal's layout.rs, whose cases
+        // lay the first of these rows), which fits a side by its items
+        // only where they join to it.
+        const rowOf = (side, items) => Showing.shaped({ key: "collection:on", name: "Now",
+            side, sideItems: items },
+            { id: "on", kind: "place", verb: "", holds: true, drawer: null });
+        const sided = items => {
+            const row = rowOf(items.map(item => item.said).join(" \u00b7 "), items);
+            return [row.side, row.sideItems];
+        };
+        const reef = "Chart the Whole Reef needs you";
+        expect("a side that stays is said item by item, each as much kept as the launcher "
+            + "ranks it, and they join to the side",
+            sided([{ said: reef, keep: 1, words: true, stays: true },
+                { said: "2 min", keep: 2, stays: true }, { said: "1 more", keep: 3, stays: true }]),
+            [`${reef} \u00b7 2 min \u00b7 1 more`,
+                [{ said: reef, stays: true, words: true, keep: 1 },
+                    { said: "2 min", stays: true, keep: 2 },
+                    { said: "1 more", stays: true, keep: 3 }]]);
+        expect("one that may go is said among those that stay, with no word that it stays",
+            sided([{ said: "3 running" }, { said: "10:00", stays: true }]),
+            ["3 running \u00b7 10:00", [{ said: "3 running" }, { said: "10:00", stays: true }]]);
         expect("a side whose every item may go is said by its string alone",
-            sided([{ said: "Foot", keep: 2 }, { said: "workspace 2", keep: 1 }]), undefined);
+            sided([{ said: "Foot", keep: 2 }, { said: "workspace 2", keep: 1 }]),
+            ["Foot \u00b7 workspace 2", undefined]);
+        expect("items that aren't the side as it's said, as with an empty one among them or a "
+            + "side of other words, are left out, so the terminal never fits by them",
+            [sided([{ said: reef, words: true, stays: true }, { said: "", stays: true },
+                { said: "1 more", stays: true }])[1],
+                rowOf("Another thing", [{ said: reef, words: true, stays: true }]).sideItems],
+            [undefined, undefined]);
         // Its drawer as the drawer draws it.
         expect("a drawer's facts, one not read yet null, a missing one gone",
             Showing.drawer({ title: "nvme0n1", eyebrow: "Disk", facts: [{ label: "Model",

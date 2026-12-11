@@ -88,13 +88,25 @@ fn a_count_gives_way_first_then_a_side_by_whole_items() {
 }
 
 // Now's row read as nothing at its right on 2026-12-11 while three
-// sessions needed Joel: its one long item gave way whole.
+// sessions needed Joel: its one long item gave way whole. The row is as
+// tests/showing.qml reads Showing.shaped saying it.
 const WAITING: &str = r#"{"in":[],"path":[],"row":null,"rows":[
     {"id":"on","name":"Now","glyph":"\u25c8","hue":"voice",
      "side":"Chart the Whole Reef needs you \u00b7 2 min \u00b7 1 more",
-     "sideItems":[{"said":"Chart the Whole Reef needs you","stays":true,"words":true},
-        {"said":"2 min","stays":true},{"said":"1 more","stays":true}]},
+     "sideItems":[{"said":"Chart the Whole Reef needs you","stays":true,"words":true,"keep":1},
+        {"said":"2 min","stays":true,"keep":2},{"said":"1 more","stays":true,"keep":3}]},
     {"id":"disk","name":"Disk","glyph":"\u25c6","side":"412 GB free \u00b7 nvme0n1"}]}"#;
+
+/// One row called Now with this side and these items, laid in `across`
+/// cells, its line alone.
+fn sided(side: &str, items: &str, across: usize) -> String {
+    let row = format!(
+        r#"{{"in":[],"path":[],"row":null,"rows":[
+            {{"id":"on","name":"Now","side":"{side}","sideItems":{items}}}]}}"#
+    );
+    let laid = laid(&row, across);
+    laid.trim_start_matches("Home\n\n").trim_end().to_string()
+}
 
 #[test]
 fn a_side_that_stays_is_cut_at_a_whole_word_and_keeps_what_follows() {
@@ -108,14 +120,98 @@ fn a_side_that_stays_is_cut_at_a_whole_word_and_keeps_what_follows() {
     assert_eq!(
         laid(WAITING, 24),
         "Home\n\n\
-         \u{25c8} Now     Chart\u{2026} \u{b7} 2 min\n\
+         \u{25c8} Now    Chart\u{2026} \u{b7} 1 more\n\
          \u{25c6} Disk       412 GB free\n",
-        "short of room for all that stays, the last goes and the first is still said"
+        "short of room for all that stays, the least kept goes: how long before how many more"
     );
     assert_eq!(
-        laid(WAITING, 10),
+        laid(WAITING, 13),
+        "Home\n\n\u{25c8} Now  1 more\n\u{25c6} Disk\n",
+        "how many more wait is said while it fits, even alone"
+    );
+    assert_eq!(
+        laid(WAITING, 12),
         "Home\n\n\u{25c8} Now\n\u{25c6} Disk\n",
-        "and nothing where not even its first word fits"
+        "and nothing only where not even that fits"
+    );
+}
+
+#[test]
+fn a_side_of_one_long_item_is_cut_at_a_whole_word() {
+    let one = r#"[{"said":"Chart the Whole Reef needs you","stays":true,"words":true,"keep":1}]"#;
+    let side = "Chart the Whole Reef needs you";
+    assert_eq!(sided(side, one, 21), "Now  Chart the Whole\u{2026}");
+    assert_eq!(sided(side, one, 11), "Now  Chart\u{2026}");
+    assert_eq!(sided(side, one, 10), "Now", "its first word is never cut");
+}
+
+#[test]
+fn a_side_whose_first_word_is_too_long_still_says_what_stays() {
+    let items = r#"[{"said":"tern/a-very-long-branch-name-indeed needs you","stays":true,
+        "words":true,"keep":1},{"said":"2 min","stays":true,"keep":2},
+        {"said":"1 more","stays":true,"keep":3}]"#;
+    let side = "tern/a-very-long-branch-name-indeed needs you \u{b7} 2 min \u{b7} 1 more";
+    assert_eq!(
+        sided(side, items, 40),
+        "Now                       2 min \u{b7} 1 more",
+        "a row with something waiting never reads as calm while what stays fits"
+    );
+    assert_eq!(sided(side, items, 12), "Now   1 more");
+}
+
+#[test]
+fn an_item_that_doesnt_stay_goes_before_one_that_does_wherever_it_stands() {
+    // Timers' row in Now, as Timing.nowItems says it either way round.
+    let running = r#"[{"said":"3 running"},{"said":"10:00","stays":true}]"#;
+    assert_eq!(
+        sided("3 running \u{b7} 10:00", running, 14),
+        "Now      10:00"
+    );
+    let rang = r#"[{"said":"rang 03:27","stays":true},{"said":"1 running"}]"#;
+    assert_eq!(
+        sided("rang 03:27 \u{b7} 1 running", rang, 16),
+        "Now   rang 03:27"
+    );
+    // The least kept of those that may go is the first to.
+    let ranked = r#"[{"said":"aa","keep":2},{"said":"bb","keep":1},{"said":"cc","keep":3},
+        {"said":"10:00","stays":true}]"#;
+    let side = "aa \u{b7} bb \u{b7} cc \u{b7} 10:00";
+    assert_eq!(sided(side, ranked, 23), "Now     aa \u{b7} cc \u{b7} 10:00");
+    assert_eq!(sided(side, ranked, 17), "Now    cc \u{b7} 10:00");
+}
+
+#[test]
+fn one_item_that_stays_with_no_words_to_cut_gives_way_as_its_string_does() {
+    let paused = r#"[{"said":"paused \u00b7 1:00","stays":true}]"#;
+    assert_eq!(sided("paused \u{b7} 1:00", paused, 12), "Now   paused");
+}
+
+#[test]
+fn a_pipe_has_room_for_every_record_whole_unless_a_width_is_asked_for() {
+    let says = || Some(132);
+    assert_eq!(Room::from(None, false, says), Room::WHOLE, "a pipe");
+    assert_eq!(
+        Room::from(Some(60), false, says),
+        Room(60),
+        "a pipe, a width asked"
+    );
+    assert_eq!(
+        Room::from(Some(60), true, says),
+        Room(60),
+        "a terminal, a width asked"
+    );
+    assert_eq!(Room::from(Some(0), true, says), Room(132), "a terminal");
+    assert_eq!(
+        Room::from(None, true, || None),
+        Room(80),
+        "a terminal that says none"
+    );
+    assert_eq!(
+        laid(WAITING, Room::WHOLE.0),
+        "Home\n\n\
+         \u{25c8} Now  Chart the Whole Reef needs you \u{b7} 2 min \u{b7} 1 more\n\
+         \u{25c6} Disk                           412 GB free \u{b7} nvme0n1\n",
+        "so through a pipe Now's side is said whole"
     );
 }
 
