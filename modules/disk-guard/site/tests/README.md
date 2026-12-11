@@ -176,8 +176,9 @@ Each of those needs no browser and no daemon.
   where its socket isn't there, with no reading promised, and as not
   answering, with why and no path, where its socket refuses, each at
   both widths and held to the skill's shift probe as it arrives, then
-  live with the account drawn once a daemon answers there and as it
-  opens once that disk goes, the page of a machine that runs none
+  live and as it opens once a daemon answers there with no disk to tell
+  yet, with the account drawn once it tells one and as it opens again
+  once that disk goes, the page of a machine that runs none
   keeping what it said while the sites' server is away and back, never
   as how it stood, the server back while the daemon is gone said over
   the account with why and no socket's path, a record it can't read

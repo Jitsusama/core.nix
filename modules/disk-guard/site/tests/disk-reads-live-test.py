@@ -15,7 +15,8 @@ shifting, leave no disk drawn once its record goes, say broken when the daemon
 stops while keeping what it drew and live once it's back, say stale when the
 server goes, say a daemon it never reached as unheard, a machine that runs
 none as that and a socket that refuses as a daemon not answering, with why and
-no path, and draw the account once a daemon answers there, keep what it said
+no path, stand live and as it opens once a daemon answers there with no disk
+yet, and draw the account once it tells one, keep what it said
 of a machine that runs none while the server is away, say why with no path
 where the server comes back to a daemon gone, say a record it can't
 read and name the disk it shows beside one, name a disk that stands where the
@@ -606,16 +607,35 @@ def unheard_at(
             opened.close()
 
 
+def as_it_opens(page: Page, why: str) -> None:
+    """Read the page as it opens: its sentence, its stamps and what its middle says will come."""
+    the_page_says(page, "Sounding the hold.", why)
+    expect(page.locator("#lede"), f"{why}: the lede said more").to_have_text("Sounding the hold.")
+    expect(page.locator("#stamps"), f"{why}: the stamps weren't as they open").to_have_text(
+        "Disk not yet read · classes not yet counted"
+    )
+    expect(page.locator("#waiting"), f"{why}: no account was said to be coming").to_have_text(
+        ONE_WILL
+    )
+
+
 def heard_once_told(page: Page, asked: Path, day: Record) -> None:
     """Start a daemon at `asked`, where none answered, and read the page live with its account.
 
     The server asks there again every two seconds, so the page is live inside BACK_MS.
-    Then the disk goes while the daemon answers on, and the page is read as it opens,
-    with nothing left of what it said while none answered.
+    The daemon answers first with no disk to tell, as one that has read none yet: the page
+    is live and as it opens, with nothing left of what it said while none answered. Then
+    the day's disk is told and drawn, and then it goes while the daemon answers on, and
+    the page is as it opens again.
     """
-    stand_in = StandIn(asked, "disk-account", {"disk-account": [day]}).start()
+    stand_in = StandIn(asked, "disk-account", {"disk-account": []}).start()
     try:
         the_page_stands(page, "live", BACK_MS)
+        as_it_opens(page, "a daemon that answers with no disk yet was still said unheard")
+        expect(
+            page.locator("#standing"), "the standing line kept words of a daemon unheard"
+        ).to_have_text(re.compile(r"^Live since \d\d:\d\d\.$"))
+        stand_in.tell("disk-account", changed=[day])
         drawn(page)
         expect(
             page.locator("#standing"), "the standing line kept words of a daemon unheard"
@@ -625,10 +645,7 @@ def heard_once_told(page: Page, asked: Path, day: Record) -> None:
         )
         expect(page.locator("#waiting"), "the page still waited for an account").to_be_hidden()
         stand_in.tell("disk-account", gone=[str(day["key"])])
-        the_page_says(page, "Sounding the hold.", "a daemon that answers was still said unheard")
-        expect(
-            page.locator("#waiting"), "the page didn't say again that an account will show"
-        ).to_have_text(ONE_WILL)
+        as_it_opens(page, "the page whose disk went wasn't as it opens")
     finally:
         stand_in.leave()
 

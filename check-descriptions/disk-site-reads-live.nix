@@ -13,8 +13,9 @@
   disk-account daemon running on this machine where its socket isn't there, with no reading
   promised, and as not answering, with why and no socket's path, where its socket refuses,
   each at a phone's width and a desk's and held to the skill's shift probe as it arrives,
-  then live with the account drawn once a daemon answers there and as it opens once that
-  disk goes, the page of a machine that runs none keeping what it said while the sites'
+  then live and as it opens, never as a machine that runs none, once a daemon answers there
+  with no disk to tell yet, with the account drawn once it tells one and as it opens again
+  once that disk goes, the page of a machine that runs none keeping what it said while the sites'
   server is away and back, saying only that it isn't reaching the server and never how
   anything stood, held to the shift probe through both, the server back while the daemon is
   gone said broken over the account kept, with why and no socket's path, held to the probe
