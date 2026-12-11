@@ -1143,14 +1143,25 @@ Singleton {
     // starts in a boot, once, it runs Reopen Them All's own walk over the
     // sessions the boot before ended: one that had a window gets it back
     // on its workspace and one that had none comes back with none
-    // (Reopening.broughtBack), each opened unfocused, so none takes the
-    // keys from what he types in (SessionStarts.bootsOwn). Those apart,
-    // carried here or given back by a host, still wait for him, as does
-    // one whose folder is gone.
+    // (Reopening.broughtBack), each told to carry on as his press tells
+    // it. A session's window opens unfocused, so none takes the keys from
+    // what he types in (SessionStarts.bootsOwn): held to its workspace
+    // alone, since only a focused column can be moved, so two that sat
+    // stacked come back side by side. The boot's other windows are put
+    // back as his press puts them, the keys going with one he opens
+    // later (putBack). Those apart, carried here or given back by a host,
+    // still wait for him, as do one whose folder is gone and one another
+    // machine holds, whose join would open where he is.
+    // It decides once the node has answered, so those running or parked
+    // here are known, and the daemon has named the boot it restores: with
+    // none of that boot's left to bring, the once is spent all the same,
+    // so one he stops hours on is never brought back by this.
     // The boot it last started in is kept in a file, and it runs only where
     // that names another boot than this: a shell started again in the same
     // boot, as each switch starts it, opens nothing, and neither does the
-    // first shell to hold this, which finds no boot noted.
+    // first shell to hold this, which finds no boot noted and notes this
+    // one. Where another is noted, this one is noted as the once is spent,
+    // so a shell that ends before it decides leaves the next to.
     FileView {
         id: bootNoted
         path: Quickshell.statePath("started-in-boot")
@@ -1158,9 +1169,13 @@ Singleton {
         blockLoading: true
         blockWrites: true
         printErrors: false
+        onSaveFailed: error => console.warn("sessions: the boot the shell started in couldn't "
+            + `be noted (${FileViewError.toString(error)}), so a shell started again in this `
+            + "boot may reopen its sessions again")
         Component.onCompleted: root.noteBoot()
     }
-    // The boot the shell noted as it last started, "" while none was.
+    // The boot the shell noted as it last started, "" while none was: only
+    // what is shaped as the kernel's id for a boot is one.
     property string bootBefore: ""
     // Held in an object never assigned again, so marking it is no
     // binding's write: `brought`, the sessions this boot's start reopened,
@@ -1168,8 +1183,13 @@ Singleton {
     readonly property var bootOnce: ({ brought: null })
     property int bootOnceRevision: 0
     function noteBoot() {
-        bootBefore = bootNoted.text().trim();
-        if (bootId !== "" && bootBefore !== bootId)
+        const noted = bootNoted.text().trim();
+        bootBefore = /^[0-9a-f-]{36}$/.test(noted) ? noted : "";
+        if (bootBefore === "")
+            bootNotes();
+    }
+    function bootNotes() {
+        if (bootId !== "")
             bootNoted.setText(`${bootId}\n`);
     }
     readonly property var bootsOwn: {
@@ -1177,22 +1197,28 @@ Singleton {
         return SessionStarts.bootsOwn({ before: bootBefore, boot: bootId,
             done: bootOnce.brought !== null, lost: lastBoot, counted: reopenPlace.lastBoot,
             rows: reopenRows, restoring: restoring.boot,
-            kept: arrangement[restoring.boot] });
+            kept: arrangement[restoring.boot],
+            heard: !holds || node !== null && node.state !== "starting"
+                && node.state !== "not answering" });
     }
     onBootsOwnChanged: Qt.callLater(bootBrings)
     function bootBrings() {
         const own = bootsOwn;
-        if (own.go.length === 0 && own.waits === "")
+        if (own === null)
             return;
         bootOnce.brought = own.go.map(one => one.id);
         bootOnceRevision += 1;
+        bootNotes();
         if (own.waits !== "") {
             console.info(`sessions: ${own.waits}, so the ${lastBoot.length} sessions it ended `
                 + "wait for Reopen Them All");
             return;
         }
-        console.info(`sessions: the shell's first start this boot reopens the ${own.go.length} `
-            + "sessions the boot before ended, as Reopen Them All does, each unfocused");
+        if (own.go.length === 0)
+            return;
+        console.info(`sessions: the shell's first start this boot reopens ${own.go.length} of `
+            + `the ${lastBoot.length} sessions the boot before ended, as Reopen Them All does, `
+            + "each window unfocused");
         reopenThemAll(own.go);
     }
 
@@ -3701,8 +3727,9 @@ Singleton {
     // leaves that workspace, within ASKED_FOR, one without once the host
     // serves it and Joel is away. The walk itself opens with Joel there,
     // and wakes one parked in its host, since it runs only when asked: his
-    // Reopen Them All, or `sessions reopen`, and reopening a session
-    // carries it on. Kept back, a parked one would stay offered, and each
+    // Reopen Them All, or `sessions reopen`, or once as the shell first
+    // starts in a boot, which he asked for too (bootBrings), and reopening
+    // a session carries it on. Kept back, a parked one would stay offered, and each
     // further Reopen Them All would do nothing he could see (KP0L6A on
     // #3363); only viewKept, which opens by itself, leaves it asleep.
     function reopenViewer(next) {

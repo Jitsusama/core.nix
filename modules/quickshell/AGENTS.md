@@ -39,18 +39,22 @@ machine, one path through each connection.
   (`quickshell-opens-programs-through-niri`).
 - **Keys first.** Every surface can be driven from the keyboard alone, on the
   laptop and the ErgoDox, in the language docs/design.md sets out.
-- **A boot brings its windows back, once.** As the shell first starts in a
+- **A boot brings its sessions back, once.** As the shell first starts in a
   boot it runs Reopen Them All's own walk over the sessions the boot before
-  ended, each opened unfocused: one that had a window gets it back on its
-  workspace, one that had none comes back with none
-  (`a-boot-brings-his-windows-back`). He asked for it after the restart of
+  ended that are held here, each told to carry on as his press tells it: one
+  that had a window gets it back unfocused, on its workspace though not at
+  its column, and one that had none comes back with none
+  (`a-boot-brings-his-windows-back`). The boot's other windows are put back
+  as his press puts them. He asked for it after the restart of
   2026-12-10 ("I thought the reboot was supposed to auto-restart sessions?
   i had to do the reopen all shit."), over the hand-reopening he chose on
   2026-11-01 and kept on 2026-11-07 ("no, i never wanted them automatic").
   A shell started again in the same boot reopens none, and those the boot
   didn't end (carried here, given back by a host, a window he shut) wait in
-  Agents' Sessions to Reopen for Reopen Them All or `:reopen`, as does
-  every one where the boot before kept no places. A session that dies
+  Agents' Sessions to Reopen for Reopen Them All or `:reopen`, as do one
+  another machine holds and every one where the boot before kept no places.
+  A session that ends after that, the machine still up, is never brought
+  back by this. A session that dies
   while the machine is up is cadence's to start again, not the shell's.
 - **Agents come from sources.** Each kind of agent the machine runs is a
   source behind one shape (`AgentSources`), so Agents is one place whatever
