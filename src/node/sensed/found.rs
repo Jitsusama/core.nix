@@ -18,6 +18,18 @@ const STATE: &str = "state";
 /// The most refusals one saying is answered, each with why.
 const MOST_REFUSED: usize = 8;
 
+/// Whose word a saying is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Sayer {
+    /// The node's own reader's, or the person's own login's: a move
+    /// it makes may wake a parked cell it moves a record of.
+    Own,
+    /// The lanes' account's, on a room ([`super::lanes`]): any lane's
+    /// word, so a move it makes wakes no parked cell, since a wake is
+    /// a turn the cell pays for.
+    Lanes,
+}
+
 /// What became of the lines of one saying.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(in crate::node) struct Found {
@@ -73,23 +85,41 @@ fn no_room(
 }
 
 impl Tray {
+    /// Takes `lines` as [`Self::found_by`] does, the node's own word
+    /// or the person's.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::found_by`]'s.
+    pub(in crate::node) fn found(
+        &self,
+        source: &str,
+        lines: &[Value],
+        now: i64,
+    ) -> Result<Found, String> {
+        self.found_by(source, lines, now, Sayer::Own)
+    }
+
     /// Takes `lines`, what a receptor of `source` said its units hold
     /// at `now` (milliseconds since the epoch): each of a unit some
     /// sense here is of, or some room asks of, is kept, and where it
     /// moved, every sense that takes it is told; one kept for a room
     /// alone counts as moved and feeds no cell. A line that is none
     /// of the source's is refused whole and the rest are still taken.
+    /// Each record it moves is marked as moved by a saying that may
+    /// wake its cell where `by` is the node's own or the person's.
     ///
     /// # Errors
     ///
     /// When `source` is one this node keeps nothing of, neither
     /// `changes` nor one the table it read says, or more lines are
     /// said at once than [`changes::MOST_AT_ONCE`].
-    pub(in crate::node) fn found(
+    pub(super) fn found_by(
         &self,
         source: &str,
         lines: &[Value],
         now: i64,
+        by: Sayer,
     ) -> Result<Found, String> {
         let reads = Reads::of(source, self.open.get())?;
         if lines.len() > changes::MOST_AT_ONCE {
@@ -160,7 +190,7 @@ impl Tray {
             };
             let untold = *seq;
             for record in records.values_mut() {
-                if record.take(&event, ends, &at, *seq + 1) {
+                if record.take(&event, ends, &at, *seq + 1, by == Sayer::Own) {
                     *seq += 1;
                     found.fed.insert(record.cell.clone());
                 }

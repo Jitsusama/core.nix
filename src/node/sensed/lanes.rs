@@ -28,6 +28,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
+use super::found::Sayer;
 use super::{Reader, Tray};
 use crate::node::Shared;
 use crate::node::asker::Proof;
@@ -71,15 +72,16 @@ impl<S: Store> Shared<S> {
     /// Takes the `lines` a room's reader found of `source`, as
     /// [`Tray::found`] does, said through the worker socket by the
     /// lanes' account. The tray is marked as the lanes' before a line
-    /// is read, so nothing so said is ever told unmarked. The lines
-    /// are read, cut and put to rest on a thread of their own.
+    /// is read, so nothing so said is ever told unmarked, and no move
+    /// it makes wakes a parked cell ([`Sayer::Lanes`]). The lines are
+    /// read, cut and put to rest on a thread of their own.
     pub(in crate::node) async fn lanes_found(&self, source: String, lines: Vec<Value>) -> Reply {
         let sensing = Arc::clone(&self.sensing);
         let now = jiff::Timestamp::now().as_millisecond();
         let receptor = source.clone();
         let taken = tokio::task::spawn_blocking(move || {
             sensing.tray.said_by_lanes();
-            let found = sensing.tray.found(&source, &lines, now)?;
+            let found = sensing.tray.found_by(&source, &lines, now, Sayer::Lanes)?;
             Ok::<_, String>((found, sensing.tray.rested()))
         });
         let (found, unrested) = taken

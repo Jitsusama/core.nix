@@ -5,7 +5,10 @@
 //! ([`Tray::moves`]); what moved of one session's senses since a count
 //! is then read whole ([`Tray::moved_after`]), each record with its
 //! cell's address and the units it was told of since. A sense refused
-//! moves nothing here: it tells of no unit.
+//! moves nothing here: it tells of no unit. Nor does a record a lane
+//! alone moved since ([`super::found::Sayer::Lanes`]), though the units
+//! read with a record moved by the node's own word may be ones a lane
+//! told it of.
 
 use tokio::sync::watch;
 
@@ -30,14 +33,15 @@ impl Tray {
     }
 
     /// What moved of `session`'s senses taken after the count `after`:
-    /// each record that moved since, by the id its want goes by, with
-    /// its cell's address and the units it was told of since.
+    /// each record that moved since by a saying that may wake its cell,
+    /// by the id its want goes by, with its cell's address and the
+    /// units it was told of since.
     pub(in crate::node) fn moved_after(&self, session: &str, after: u64) -> Vec<Moved> {
         let first = (session.to_owned(), String::new());
         let held = self.lock();
         (held.records.range(first..))
             .take_while(|((kept_by, _), _)| kept_by == session)
-            .filter(|(_, record)| record.seq > after)
+            .filter(|(_, record)| record.roused_after(after))
             .filter_map(|((_, want), record)| {
                 Some(Moved {
                     want: want.clone(),
