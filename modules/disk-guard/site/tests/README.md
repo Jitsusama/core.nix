@@ -243,7 +243,9 @@ Each of those needs no browser and no daemon.
   account off the page until the link to a disk that is told is
   followed, which is the decision left and held as one, such a name
   forgotten, with the first disk shown, once Back or an empty fragment
-  leaves the address none, and kept through the skip link's, a disk
+  leaves the address none, and kept through the skip link's, a second
+  disk shown by its digit still the one shown and marked after Back to
+  the plain address, a disk
   asked for whose record can't be read said as unread and never as
   untold, a disk asked for and no longer told, said as how it
   stood while the daemon and then the sites' server are away, its

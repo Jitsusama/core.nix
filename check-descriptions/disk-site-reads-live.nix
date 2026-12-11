@@ -62,7 +62,9 @@
   stops, with the account off the page until the link to a disk that is told is followed,
   which is a bound on the address and no refusal, such a name forgotten and the first disk
   shown once the address holds no fragment with no load, by Back to the page's plain address
-  and by an empty fragment, and kept through the skip link's address, a disk asked for whose
+  and by an empty fragment, and kept through the skip link's address, a second disk shown by
+  its digit still the one shown, its place the one marked, after Back to that plain address
+  with no load, a disk asked for whose
   record came and
   couldn't be read said as unread, pointing at no other line, and never as one the daemon
   tells nothing of, a disk asked for and no longer told said so with no other in its place,

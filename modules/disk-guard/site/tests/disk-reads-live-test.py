@@ -43,6 +43,7 @@ the address that open on no slash as no disk, and a name holding a control or a 
 of format or longer than a path, say a name from the root that no disk has back, cut
 and isolated, with the account off the page until a link back is followed, forget
 such a name once its address holds no fragment and keep it through the skip link's,
+keep a told disk the one shown through Back to the plain address,
 say a disk asked for whose record it can't read as unread and never as untold,
 say a disk asked for and no longer told, keep to its budget, and pass
 the web-design skill's page checks at a phone's width and a desk's in both
@@ -1877,6 +1878,31 @@ def test_a_name_no_disk_has_goes_once_its_address_holds_no_fragment_and_stays_th
     the_page_says(page, gone, "the name asked for again wasn't said back")
     assert page.evaluate(MOVED_IN_THE_ADDRESS, "") == f"{root}disk/#"
     the_page_says(page, SAID, "a name no disk has outlived an address with an empty fragment")
+    assert page.evaluate("() => window.openedOnce"), "the page was loaded anew, which forgets all"
+
+
+def test_a_told_disk_stays_the_one_shown_through_back_to_the_plain_address(
+    disk_opened: Opened, disk_served: Served, accounting_daemon: StandIn, day: Record
+) -> None:
+    # A told disk is the reader's own choice and no link's words, so it outlives an address
+    # that comes to hold no fragment, as it does the skip link's: Back from a second disk,
+    # shown by its digit, to the entry the page opened on swaps no disk under the reader.
+    root, _ = disk_served
+    page = disk_opened.page
+    the_page_says(page, SAID, "the page missaid the day's disk")
+    page.evaluate("() => { window.openedOnce = true; }")
+    accounting_daemon.tell("disk-account", changed=[mounted(day, "/home")])
+    places = page.locator("#disks a")
+    expect(places, "the second disk wasn't shown as a place").to_have_count(2, timeout=PACE_MS)
+    page.keyboard.press("2")
+    second = "48.2% full, four over."
+    the_page_says(page, second, "2 didn't show the second disk")
+    assert page.evaluate(MOVED_IN_THE_ADDRESS, "back") == f"{root}disk/"
+    the_page_says(page, second, "Back to the page's plain address swapped the disk shown")
+    marked = page.locator("#disks [aria-current]")
+    expect(marked, "the one place marked after Back wasn't the second disk's").to_have_text(
+        ["2 /home 48.2%"]
+    )
     assert page.evaluate("() => window.openedOnce"), "the page was loaded anew, which forgets all"
 
 
