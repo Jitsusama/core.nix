@@ -1,0 +1,22 @@
+# The files that still name one of the four names stands-alone-waits holds
+# (tests/repository/checks.nix), each with how many of its lines do, as
+# `rg --count` says them, in path order. Each is an example in a test or
+# a comment; a made-up name in its place takes the file off this list.
+# Lower a figure when a file says fewer, and never raise one.
+modules/cadence/src/hour/measures/misses/symbiosis/tests.rs:1
+modules/mycelium/site/tests/machines.txt:1
+modules/mycelium/site/tests/sprout.test.ts:2
+modules/necromass/tests/necromass-test.py:5
+modules/pineapple/sayings.json:8
+modules/pineapple/src/gateway.rs:4
+modules/pineapple/src/reply.rs:2
+modules/pineapple/src/slack.rs:2
+modules/portal/src/shell.rs:3
+modules/portal/src/window/finding/ending.rs:1
+modules/portal/src/window.rs:15
+modules/quickshell/tests/for-you.qml:3
+modules/quickshell/tests/look-cells.qml:1
+modules/repos/src/views/waiting/tests.rs:2
+modules/slack/src/messages.rs:2
+modules/slack/src/search.rs:2
+modules/to-do/src/history.rs:1
