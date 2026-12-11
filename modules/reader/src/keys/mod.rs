@@ -472,7 +472,7 @@ pub struct Table {
     lines: Vec<LineSlot>,
 }
 
-/// Each arrow and the letter it still stands for here.
+/// Each arrow and the letter it stands for here.
 const ARROWS: [(&str, &str); 4] = [
     ("<Down>", "j"),
     ("<Up>", "k"),
@@ -492,12 +492,11 @@ pub fn table() -> &'static Table {
 /// tests find before it ships.
 fn read(language: &str) -> Table {
     let language: toml::Table = language.parse().expect("the key language is TOML");
-    // The reader still takes an arrow as its letter in normal and visual
-    // mode, so an act with the letter takes the arrow too, listed before
-    // it. The key language no longer says so, since no arrow does anything
-    // in normal (Joel, 2026-11-05); the reader keeps them until its own
-    // piece takes them out, and is on the language check's STILL_ARROWED
-    // until then.
+    // An arrow is its letter in normal and visual mode, as the key
+    // language's check holds of every modal layer, so an act with the
+    // letter takes the arrow too, listed after it: the letters sit on no
+    // row of his keyboard (Joel, 2026-12-10: "hjkl really don't work for
+    // me").
     let arrows: Vec<(Vec<Key>, Vec<Key>)> = ARROWS
         .iter()
         .map(|(arrow, letter)| {
@@ -517,12 +516,13 @@ fn read(language: &str) -> Table {
                 let notation = notation.as_str().expect("a key is a string");
                 let keys = parse(notation)
                     .unwrap_or_else(|| panic!("the reader can't be given {notation}, for {name}"));
-                let mut taken: Vec<Vec<Key>> = arrows
+                let arrowed = arrows
                     .iter()
                     .filter(|(letter, _)| *letter == keys)
                     .map(|(_, arrow)| arrow.clone())
-                    .collect();
-                taken.push(keys);
+                    .collect::<Vec<_>>();
+                let mut taken = vec![keys];
+                taken.extend(arrowed);
                 taken
             })
             .collect();
