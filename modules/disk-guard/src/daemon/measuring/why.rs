@@ -96,8 +96,8 @@ impl Why {
 /// bytes `used` on each disk now.
 pub(super) struct Asks<'a> {
     pub asked: bool,
-    /// Since when a measure is owed for a clear alone, in wall
-    /// seconds, where one is.
+    /// Since when a clear asked for is unread, in wall seconds,
+    /// where one is (`Owed::clear_unread`).
     pub cleared: Option<f64>,
     pub cut_short: bool,
     pub unsized_source: bool,

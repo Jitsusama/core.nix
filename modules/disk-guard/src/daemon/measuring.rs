@@ -282,10 +282,12 @@ impl Guard {
         let asked = self.memory.holders_owed.asked;
         let noted = self.memory.holders_owed.notes(pressed, now);
         let hour = Hour::at(hours, now);
+        // A clear's ask that ended at this step, for the hours or
+        // the spacing to read what it changed.
+        let ended = asked && !self.memory.holders_owed.asked;
         if let Some(hours) = hours
             && hour == Hour::Outside
-            && asked
-            && !self.memory.holders_owed.asked
+            && ended
         {
             self.remeasure.says("", &says::cleared_waits(hours));
         }
@@ -314,7 +316,7 @@ impl Guard {
         let owed = &self.memory.holders_owed;
         let asks = Asks {
             asked: owed.asked,
-            cleared: owed.since.filter(|_| owed.for_clear),
+            cleared: owed.clear_unread(hours.is_some()),
             // One the last guard left unfinished is cut short too.
             cut_short: self.remeasure.cut_short || self.left.unfinished.is_some(),
             // A source the last measure didn't size shows unsized until
@@ -329,9 +331,14 @@ impl Guard {
             last,
             used: &used,
         };
+        let spaced = last.map(|last| last.at + crate::holders::spacing(last));
         let Some(why) = asks.why(hour, now) else {
-            if let Some(hours) = hours {
-                self.says_waiting(hours, now);
+            match (hours, spaced) {
+                (Some(hours), _) => self.says_waiting(hours, now),
+                (None, Some(spaced)) if ended => {
+                    self.remeasure.says("", &says::cleared_spaced(spaced));
+                }
+                (None, _) => {}
             }
             return;
         };
