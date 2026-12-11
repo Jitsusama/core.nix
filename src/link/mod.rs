@@ -11361,7 +11361,8 @@ impl<S: Store> End<S> {
     /// they change: a word refused for less may be a carry still on
     /// its way. One whose own word here says it ended is none of them
     /// ([`twice::Ended`]): the store holds its id against the other
-    /// end's word for as long as its writer runs, and no session.
+    /// end's word for as long as it keeps the word standing
+    /// ([`kept_standing`]), and no session.
     /// That is read from the store's presences only while there is
     /// one to say and only once for each move of presence, away from
     /// the thread the links share ([`Self::reading`]): a word may
@@ -16448,6 +16449,9 @@ fn kept_standing(presence: &store::Presence) -> bool {
 /// machine's while its writer runs or, where it says it parked, for
 /// the rest of this boot, however long the word's file is kept
 /// after, and never as one a pi host woke, which reads the end.
+/// Where this machine names no boot, or the word none, any park is
+/// taken as this boot's ([`parked_in`]), so there a word that says
+/// it parked holds its id for as long as its file is kept.
 fn says_ended(body: &Value) -> bool {
     body.get("ended").is_some_and(|ended| !ended.is_null())
 }

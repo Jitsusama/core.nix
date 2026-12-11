@@ -106,8 +106,9 @@ That holds of two files judged here alone: a session parked here this
 boot stands over a far machine's living word of it too, and the word
 is only refused. Where a link has held such a word 45 seconds, and it
 says the session lives there (neither parked nor ended), the session
-is held twice, unless every word this machine has of it says it
-ended, which holds its id here and no session. A link reads that from
+is held twice, unless every word of it that is this machine's own
+says it ended, which holds its id here and no session. A link reads
+that from
 the presences once for each time they move, and takes an id as ended
 only from a reading that was whole and left no file out: until it has
 one, such an id is said held twice still, and one that stands here
@@ -879,9 +880,10 @@ machine's, kept as it was said: it is said to no end as living,
 no stub is told of it, it holds no address against a worker's
 word, no file of its quest goes at its machine's word on its
 account, and on its own machine a line for an address it alone
-answers to is found to have reached nobody (A Link, below). On the
-node that keeps its word, its own id it holds against a worker's
-word for as long as that node's store keeps it standing.
+answers to is found to have reached nobody (A Link, below). On each
+node whose store keeps the word standing, its own machine's or
+another's, its own id it holds against a worker's word for as long
+as that store does.
 The end of a session is told by an
 `Ended` frame of its own, whole or stub, at the pass that finds it
 no longer living; where the link drops before that pass, the
@@ -1133,8 +1135,12 @@ own. A way whose machine no link has yet said is dialled to learn
 it, and may take a link over once before it gives way. A way that
 never keeps its machine's name, as the node's own `--ssh`, gives way
 to no other way of its node's, so such a way and any other to one
-machine still take each other's link over; it rests only as a room's
-dial to a room beside it does, below. A link the machine itself dialled in by
+machine still take each other's link over, but where that machine is
+a room beside this one whose name sorts first: there, once a newer
+link has taken its own over, it rests as a room's dial to a room
+beside it does, below, on whichever link holds that room's claim
+here, another way's of its own node's among them. A link the machine
+itself dialled in by
 a key a hand pinned reads no ask such a way's dial writes here. Where
 the way reaches that machine, though, the machine's own end of that
 link lets go for the way's as it arrives there, which frees the claim
@@ -1147,8 +1153,10 @@ of the other, are a third case: each dials the other, and each dial
 would take the other's link over, about once a minute for as long as
 both stood. So of two such rooms the one whose name sorts first
 dials, and the other, before each dial, looks whether that room's
-claim here is held: by that room's own dial, served here, or by a way
-of this node's that never keeps its machine's name. While it is held
+claim here is held: by that room's own dial, served here, by a way
+of this node's that never keeps its machine's name or, where the way
+that looks is such a way itself, by any other way of this node's to
+that room. While it is held
 it doesn't dial; it looks again each second and dials once the claim
 is free, said in its log as it starts to rest and as it dials again.
 Such a pair holds one link, dialled by its lesser name. What a room
@@ -5119,11 +5127,31 @@ Three seams shape a link:
   however many takes name the machine its ways are dialled so no more
   than once a minute. The take waits for the link until the way in
   says the machine is stopped again, 25 seconds at most, and is then
-  answered as of any machine no link reaches. No other ask dials one
-  and no clock does, so a machine stopped on purpose is dialled only
-  as someone asks a take of it. The log says `MACHINE, which its way
-  in said is stopped, is dialled once more: a take names it`, and the
-  line that says such a way isn't dialled again names the take too.
+  answered as of any machine no link reaches. A take the node passes
+  on by itself is no such take, and dials none. While its way in goes
+  on saying stopped, such a machine is dialled by no ask but a take of
+  it, and by no clock but the one wait after a node's start, below. A
+  way whose dial for a take ends any other way stands aside no
+  longer, and is from then what any way given is whose dial ended
+  so, its machine reading stopped no more. One whose way in said
+  nothing the node heeds, as where its provider erred or the machine
+  is starting, is dialled as any way whose link dropped, 2 seconds
+  doubling to 60, or to 600 where no link over it has come up, which
+  is what links a machine just started; so is one given by `--via`
+  whose way in then says gone, since nothing names it afresh. One a
+  `--vias-file` line names, said gone, waits to be named afresh; one
+  that turned this machine away waits for that to be withdrawn, or
+  to lapse where the node was given `--refused-again-after`; and one
+  whose account ran out is dialled each hour, or sooner once named
+  afresh. No take dials these three. A take within the minute of a
+  take's dial has nothing dialled, and waits for the link only where
+  no way in has said stopped since: until one does or that minute
+  ends, 25 seconds at most, whether or not a way dials still.
+  The log says `MACHINE, which its way in said is stopped, is
+  dialled once more: a take names it`, and the line that says such a
+  way isn't dialled again names the take too; of a way whose machine
+  no link has named, and of the machine that keeps copies, the line
+  after it ends `and no take has it dialled`.
   A node reads a machine stopped, in health, the
   machines and placement alike, only on what its own way in said: since
   it began, or before, where the node keeps that word. It keeps, beside

@@ -97,3 +97,56 @@ async fn a_machine_standing_aside_is_dialled_once_more_as_a_take_names_it() {
     );
     keeping.abort();
 }
+
+// A passing is the node's own ask: it passes a build its health
+// proved on to the rooms in reach, with nobody asking, so it has no
+// machine standing aside dialled, and spends nothing of the minute a
+// take's dial is kept to.
+#[tokio::test(start_paused = true)]
+async fn a_passing_dials_no_machine_standing_aside() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (dialled, mut dials) = mpsc::unbounded_channel();
+    let way = Saying {
+        named: true,
+        ..stopped(dialled)
+    };
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let refusals = Refusals::default();
+    let asks = Asks::default().resting(refusals.at_rest.clone());
+    let (_naming, named) = link::discovery::naming(1);
+    let keeping = tokio::spawn(keep_linked(
+        Arc::new(way),
+        Memory::default(),
+        membership,
+        (None, starting_in(dir.path()), refusals),
+        Whose::Given(named),
+        || false,
+    ));
+    dials.recv().await.expect("the link is dialled");
+    assert!(
+        tokio::time::timeout(REDIAL_MOST * 4, dials.recv())
+            .await
+            .is_err(),
+        "a machine said stopped isn't dialled again by itself"
+    );
+
+    assert_eq!(asks.pass("wren", take()).await, unreached());
+    assert!(
+        tokio::time::timeout(link::at_rest::DIALLED_FOR / 2, dials.recv())
+            .await
+            .is_err(),
+        "a passing has it dialled no more"
+    );
+
+    // Half the minute on, so a passing that spent the minute would
+    // leave this take nothing to dial.
+    assert_eq!(asks.take("wren", take()).await, unreached());
+    tokio::time::timeout(PATIENCE, dials.recv())
+        .await
+        .expect("a take after the passing has it dialled once more")
+        .expect("the link is kept");
+    keeping.abort();
+}

@@ -4562,8 +4562,11 @@ async fn rested(
 /// before ([`carrying_alone`]), and a link of this way's that ended
 /// let its claim go, so one held is the far machine's own dial, which
 /// an end in a process of its own serves here, or a way of this
-/// node's that never keeps its machine's name; whichever, a link here
-/// carries the room, and a dial would only take it over. The claim is
+/// node's that never keeps its machine's name; and where the way
+/// that looks keeps no name itself, any other way of this node's to
+/// the room, since such a way gave way to none. Whichever, a link
+/// here carries the room, and a dial would only take it over. The
+/// claim is
 /// looked at by taking it, and let go at once where it was free.
 ///
 /// Whether the room is one beside ([`beside`]) is read the once,
@@ -5209,7 +5212,7 @@ async fn stood_aside(
     let Some(machine) = dial.machine().or_else(kept) else {
         said!(
             "{} is said stopped, but no link over it has named its machine, so it reads as \
-             it did",
+             it did, and no take has it dialled",
             dial.describe()
         );
         named.afresh(write).await;
@@ -5220,7 +5223,7 @@ async fn stood_aside(
             "{} is said stopped, and its machine is named {machine}, the name this node is \
              told the machine that keeps copies of the quests this machine shares says, \
              which is reached by the dial held to a file of keys alone: nothing is kept or \
-             moved under that name",
+             moved under that name, and no take has it dialled",
             dial.describe()
         );
         named.afresh(write).await;
@@ -5228,12 +5231,12 @@ async fn stood_aside(
     }
     match store::stopped_unheld(store, &machine, at, by) {
         store::StopSaid::Reads(Readiness::Stopped) => {
-            said!("{machine} reads stopped till it is named afresh");
+            said!("{machine} reads stopped till it is named afresh or a take names it");
         }
         store::StopSaid::Reads(_) => {
             said!(
                 "{machine} is said stopped, but declared nothing, so it reads out of reach till \
-                 it is named afresh"
+                 it is named afresh or a take names it"
             );
         }
         store::StopSaid::Unkept => {
