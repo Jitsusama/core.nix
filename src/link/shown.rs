@@ -343,7 +343,8 @@ pub struct Told {
 /// Takes `body`, what the worker at `door` says of `session` as living
 /// on another machine, where it says who that session is and nothing
 /// else (`bare`: the frame held no lease, holder or starter beside
-/// it), names a machine the worker said it links, neither end of this
+/// it, no holds stood in before and no return), names a machine the
+/// worker said it links, neither end of this
 /// link, that is in this node's `book`. Answers why not otherwise, in
 /// words that end a log line that began with who told of which
 /// session. Nothing here reads what the node holds, so a word in the

@@ -108,12 +108,15 @@ pub const NAMED_HELLO_WITHIN: Duration = Duration::from_secs(300);
 /// has to say hello once its program runs. Such a machine may be met
 /// for the first time, its program reading the key it is proved by as
 /// it boots, which takes minutes; but on a node just started every
-/// way is unnamed too that is to no machine the node made, and until
-/// 9 December 2026 no unnamed way was bounded, so a program that
+/// way is unnamed too but the one its node dials a machine it made
+/// by, and until 9 December 2026 no unnamed way was bounded, so a
+/// program that
 /// wedged silently then was waited on for good and its machine never
-/// dialled again. A way to a machine the node made is named from its
-/// book before any link, and [`NAMED_HELLO_WITHIN`] bounds it from
-/// its first dial. Fifteen minutes is past every
+/// dialled again. The way a node dials a machine it made by is named
+/// from its book before any link, and [`NAMED_HELLO_WITHIN`] bounds
+/// it from its first dial; a `--via` or a vias line to that machine
+/// is a way of its own, unnamed until a link over it says a name.
+/// Fifteen minutes is past every
 /// honest run its keeper could derive (9R6RA6 34ab0aa0: about half a
 /// minute, and five to eight more the once a place's key is first
 /// read), a number reasoned and not measured. A program ended at it
@@ -2277,8 +2280,8 @@ mod tests {
 
     // Council 000002 of 9 December 2026 (F16, F23): a program that
     // had named no machine this run had no bound on its hello, and
-    // on a node just started every way is one that is to no machine
-    // the node made, so a tunnel that
+    // on a node just started every way is such a one but the way
+    // its node dials a machine it made by, so a tunnel that
     // wedged silently then was waited on for good: nothing ended its
     // program and nothing dialled its machine again.
     #[tokio::test]

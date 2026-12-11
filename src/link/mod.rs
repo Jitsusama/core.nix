@@ -460,8 +460,9 @@ pub enum Frame {
     },
     /// A living session of this end's machine, as what moved of its
     /// presence since this link last said it ([`patch`]), with its leases,
-    /// holder and starter as a presence says them. Sent only to an end
-    /// that said it takes `patches`, and only of a session it was said.
+    /// holder, starter, holds before and return as a presence says them.
+    /// Sent only to an end that said it takes `patches`, and only of a
+    /// session it was said.
     Patch {
         /// Its id.
         session: String,
@@ -17498,11 +17499,20 @@ fn unleased(leases: Option<&[Value]>) -> bool {
 /// Whether `frame`, a presence, says its body alone: no lease, no
 /// hold, no starter, no hold stood in before and no return beside
 /// it. A word that is no presence says none of them, and is none.
+/// Every word of a presence is named, so one added later is weighed
+/// here rather than read as said alone.
 fn says_its_body_alone(frame: &Frame) -> bool {
     matches!(
         frame,
-        Frame::Presence { leases, held: None, started_by: None, held_before, returning: None, .. }
-            if unleased(leases.as_deref()) && held_before.is_empty()
+        Frame::Presence {
+            session: _,
+            body: _,
+            leases,
+            held: None,
+            started_by: None,
+            held_before,
+            returning: None,
+        } if unleased(leases.as_deref()) && held_before.is_empty()
     )
 }
 
@@ -47697,14 +47707,7 @@ mod tests {
 
         let heard = heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
 
-        let Some(Frame::Presence {
-            body,
-            leases,
-            held,
-            started_by,
-            ..
-        }) = heard.last()
-        else {
+        let Some(Frame::Presence { body, .. }) = heard.last() else {
             panic!("skiff tells tern of wren's session");
         };
         let who = json!({
@@ -47715,10 +47718,10 @@ mod tests {
             *body, who,
             "who it is and where it lives, with no fence, group or time"
         );
-        let leases = leases.as_ref().map(Vec::len);
         assert!(
-            leases.unwrap_or(0) == 0 && held.is_none() && started_by.is_none(),
-            "and with no lease, holder or starter beside it: {heard:?}"
+            heard.last().is_some_and(says_its_body_alone),
+            "and with no lease, holder or starter beside it, no hold stood in before and \
+             no return, as the end that hears it weighs it: {heard:?}"
         );
     }
 

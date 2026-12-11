@@ -53,8 +53,11 @@ async fn one_told_as_a_rooms_end_says_it_with_a_list_of_no_leases_is_listed() {
 
 // The same of each word that says more, which the first head's case
 // held with a list of no leases among them: a fence, a time, a group,
-// a lease, a holder or a starter is no word of who a session is, and
-// a list of no leases is no lease.
+// a lease, a holder, a starter, a hold stood in before or a return is
+// no word of who a session is, and a list of no leases is no lease.
+// The last two came with the words themselves, and our council
+// 000150 (F31, F35, F40, F44) found no case said either beside a
+// worker's word.
 #[tokio::test]
 async fn one_that_says_a_lease_or_more_is_listed_nowhere_and_one_of_no_leases_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -82,6 +85,28 @@ async fn one_that_says_a_lease_or_more_is_listed_nowhere_and_one_of_no_leases_is
         }
     };
     let lease = json!({"kind": "changing", "what": "src/link/shown.rs"});
+    let unheld = |session: &str, before: &[&str], back: bool| {
+        let body = json!({"session": session, "addresses": [session], "groups": [],
+                          "relayedFrom": "wren"});
+        let returning = back.then(|| {
+            Box::new(record::Returning {
+                state: record::Returns::Waits,
+                was: "e0d3".to_owned(),
+                hold: None,
+                why: None,
+                said: None,
+            })
+        });
+        link::Frame::Presence {
+            session: session.to_owned(),
+            body,
+            leases: None,
+            held: None,
+            started_by: None,
+            held_before: before.iter().map(|id| (*id).to_owned()).collect(),
+            returning,
+        }
+    };
 
     let said = [
         more("s-fenced", "fence", json!("strict")),
@@ -90,6 +115,8 @@ async fn one_that_says_a_lease_or_more_is_listed_nowhere_and_one_of_no_leases_is
         beside("s-leased", Some(vec![lease]), false, false),
         beside("s-held", None, true, false),
         beside("s-started", None, false, true),
+        unheld("s-before", &["e0d3"], false),
+        unheld("s-returning", &[], true),
         beside("s-unleased", Some(Vec::new()), false, false),
         tells("s-wren", "WRENAA", "wren"),
     ];
@@ -105,8 +132,9 @@ async fn one_that_says_a_lease_or_more_is_listed_nowhere_and_one_of_no_leases_is
     assert_eq!(
         listed,
         ["s-unleased", "s-wren"],
-        "one that says a fence, a time, a group, a lease, a holder or a starter is no \
-         word of who a session is, and one that says a list of no leases says no more"
+        "one that says a fence, a time, a group, a lease, a holder, a starter, a hold \
+         stood in before or a return is no word of who a session is, and one that says a \
+         list of no leases says no more"
     );
 }
 

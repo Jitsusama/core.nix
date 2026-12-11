@@ -2399,11 +2399,14 @@ The lines are:
    writes them into the presence as `heldBeforeAs` and `returningAs`,
    in place of anything the presence says under those names, which
    it drops first as it drops a `heldAs`. The holds are kept only
-   where the frame names a `held` id: each an id a hold could have,
-   never the `held` one, none twice and eight at most. The return is
-   kept only where its `was` is such an id, without a `hold` that is
-   none and without a `why` that is no one line of 240 bytes at
-   most. Either word in a shape the end can't read is read as none
+   where the frame's `held` is an id a hold could have: each such an
+   id, never the `held` one, none twice and eight at most. The return
+   is kept only where its `was` is such an id, without a `hold` that
+   is none, its `why` as one line: without its control and format
+   characters and its line and paragraph separators, and cut where a
+   character ends to 160 bytes at most, which is the most its node
+   says and the most a row reads. Either
+   word in a shape the end can't read is read as none
    said: it costs neither the presence nor the word beside it. A
    return so kept is drawn and never weighed: no judge, look or
    placement at the end that hears it reads it. KNOWN WRONG: a join
@@ -2593,9 +2596,11 @@ The lines are:
    field at the top of its body that
    is new or changed since the body last sent, as it now reads, and
    `unset` names each field gone. `leases`, `held`, `started_by`,
-   `held_before` and `returning` go as in a `Presence`, whole each
-   time, so a patch that says none of one leaves none kept. A field
-   that moved goes whole, so a tick goes as
+   `held_before` and `returning` go as in a `Presence`. The last four
+   go whole each time, so a patch that says none of one leaves none
+   kept; one that names no `leases` leaves the holding kept standing,
+   as a `Presence` that names none does. A field that moved goes
+   whole, so a tick goes as
    its `at` alone. The end keeps, of each session, the body last heard
    over the link, until it ends, and makes each patch whole against it
    before weighing it as the presence it stands for. A patch of a
@@ -5177,12 +5182,14 @@ Three seams shape a link:
   hello, but a program's has 15 minutes while its machine is not yet
   named in this run of the node, since it may first read the key a
   machine just made is proved by, and is dialled afresh if it says
-  none: on a node just started every way is unnamed that is to no
-  machine the node made, and an unnamed way waited on without end was
-  never dialled again where its program wedged. A way to a machine
-  the node made is named from its book before any link. Once the
+  none: on a node just started every way is unnamed but the one its
+  node dials a machine it made by, and an unnamed way waited on
+  without end was never dialled again where its program wedged. The
+  way a node dials a machine it made by is named from its book
+  before any link; a `--via` or a vias line to that same machine is
+  a way of its own, and starts unnamed as any other. Once the
   machine is named, as one linked before is and one
-  the node made is from its first dial, its end has 5
+  the node dials for its own make is from its first dial, its end has 5
   minutes to say hello, and is dialled afresh if it doesn't. A node
   keeps one budget of dials (RETRIES.md): no more than four are in
   flight at a time, no two start within half a second of each other,
@@ -6432,8 +6439,10 @@ Three seams shape a link:
   addresses it goes by, eight at most, no groups, `relayedFrom`, a
   state and a title, an id or an address 128 bytes at most, and
   nothing beside. One that says a fence, a lease, a holder, a
-  starter or any field else is dropped whole, a list of no leases
-  being none, and so is one of a session the node holds a presence
+  starter, a hold stood in before, a return or any field else is
+  dropped whole, a list of no leases
+  being none, as a hold before or a return said in a shape the node
+  can't read is, and so is one of a session the node holds a presence
   of, or holds as gone. A session held is weighed by every name it
   goes by, its id and each address, in either case, against the
   word's id and each address it says, since a session that says no
@@ -12060,8 +12069,10 @@ in having said the machine is stopped, no dial is on its way, so the
 wait ends: what was asked is answered as of any machine no link
 reaches, and the run or the carry is judged as of one. A way gives
 its machine's name itself once a link over it has said one in this
-run of the node, and a way to a machine the node made gives it from
-the node's book before any link. One that gives none yet is counted
+run of the node, and the way the node dials a machine it made by
+gives it from the node's book before any link, where a `--via` or a
+vias line to that machine gives none until then. One that gives none
+yet is counted
 to the machine whose name the node keeps over it: among the ways kept
 to a machine by the name read as the way is first kept, among those
 aside by the name read as it stands aside. The node keeps such a name
