@@ -114,16 +114,45 @@ async fn rest(said: &mut Said) -> (String, Value) {
     }
 }
 
-/// What skiff's node in `dir` says of `ask` once it reads it there:
-/// the bytes of each piece and the line that ends them.
-async fn entered(dir: &Path, ask: &Value) -> (String, Value) {
+/// What skiff's node in `dir` says of `ask` once it has said that
+/// skiff's reader reads them.
+async fn entering(dir: &Path, ask: &Value) -> Said {
     let mut said = asks(dir, ask).await;
     assert_eq!(
         next(&mut said).await,
         json!({"Ok": {"Entering": {"machine": "skiff"}}}),
         "the node says first that skiff's reader reads them"
     );
-    rest(&mut said).await
+    said
+}
+
+/// What skiff's node in `dir` says of `ask` once it reads it there:
+/// the bytes of each piece and the line that ends them.
+async fn entered(dir: &Path, ask: &Value) -> (String, Value) {
+    rest(&mut entering(dir, ask).await).await
+}
+
+/// The bytes `said` holds next, a piece at a time, until they come
+/// to `whole`'s length.
+async fn as_far_as(said: &mut Said, whole: &str) -> String {
+    let mut bytes = Vec::new();
+    while bytes.len() < whole.len() {
+        let line = next(said).await;
+        let piece = line.get("Out").and_then(Value::as_str);
+        let piece = piece.unwrap_or_else(|| panic!("the answer ended as {line}"));
+        bytes.extend(run::bytes(piece).expect("a piece is base64"));
+    }
+    String::from_utf8(bytes).expect("what the reader said is text")
+}
+
+/// Has `time` pass at once for each ask this thread's node is
+/// answering, with nothing waited out: the clock is held, set on by
+/// `time` and let go again, so what was waiting for a moment within
+/// it has been woken, and nothing begun after this has.
+async fn passes(time: Duration) {
+    tokio::time::pause();
+    tokio::time::advance(time).await;
+    tokio::time::resume();
 }
 
 /// The line a reader says of the entry `id`, `more` bytes of text
@@ -333,6 +362,54 @@ async fn an_asker_that_hangs_up_ends_the_reader_and_all_it_started() {
         .expect("what the reader started is ended with it");
 }
 
+// An asker that takes nothing more of its answer slows the reader
+// and, a while past the time an ask is answered for, is hung up on
+// with no last line: its turn is another's whether or not it ever
+// reads on. Held for as long as its asker stayed, four such turns
+// had every ask after them refused.
+#[tokio::test]
+async fn an_asker_that_reads_nothing_more_is_hung_up_on_and_its_turn_is_anothers() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    // A line of more than a connection and the pieces that wait
+    // hold between them.
+    reader_saying(dir.path(), &entry("e1", 4 * 1024 * 1024), "sleep 30");
+    let _node = skiff(dir.path());
+    let mut held = Vec::new();
+    for _ in 0..4 {
+        let mut said = entering(dir.path(), &entries_of("s-a")).await;
+        // The line is on its way, a piece of it read.
+        let piece = next(&mut said).await;
+        assert!(piece.get("Out").is_some(), "{piece}");
+        held.push(said);
+    }
+
+    passes(entries::LONGEST * 2).await;
+
+    let taken = async {
+        loop {
+            let mut said = asks(dir.path(), &entries_of("s-a")).await;
+            if next(&mut said).await["Ok"].get("Entering").is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, taken)
+        .await
+        .expect("a turn whose asker reads nothing is taken by the next");
+    let mut said = held.pop().expect("an asker that read nothing more");
+    let left = async {
+        while let Ok(Some(line)) = said.next_line().await {
+            // The line it was hung up on within reads as none.
+            let line = serde_json::from_str::<Value>(&line).unwrap_or_default();
+            assert!(line.is_null() || line.get("Out").is_some(), "{line}");
+        }
+    };
+    tokio::time::timeout(PATIENCE, left)
+        .await
+        .expect("the asker is hung up on, with no last line");
+}
+
 // A reader the node ends at its time is cut after the last entry it
 // said whole, in a line that says to ask again after it; one that
 // had said no entry by then failed, and the log says so and names
@@ -344,11 +421,15 @@ async fn a_reader_past_its_time_is_cut_after_the_last_entry_it_said_whole() {
     reader_saying(dir.path(), &lines, "printf '{\"type\":\"ent'; sleep 30");
     let _node = skiff(dir.path());
 
-    let (said, ended) = entered(dir.path(), &entries_of("s-a")).await;
+    let mut said = entering(dir.path(), &entries_of("s-a")).await;
     assert_eq!(
-        said, lines,
-        "each whole line, and nothing of the one unended"
+        as_far_as(&mut said, &lines).await,
+        lines,
+        "each whole line is said as it comes"
     );
+    passes(entries::LONGEST).await;
+    let (more, ended) = rest(&mut said).await;
+    assert_eq!(more, "", "nothing of the line unended is said");
     assert_eq!(ended["Cut"]["after"], json!("e2"), "{ended}");
     let why = ended["Cut"]["why"].as_str().unwrap_or_default();
     assert!(
@@ -365,8 +446,15 @@ async fn a_reader_past_its_time_that_said_no_entry_failed() {
     reader_saying(dir.path(), header, "sleep 30");
     let _node = skiff(dir.path());
 
-    let (said, ended) = entered(dir.path(), &entries_of("s-a")).await;
-    assert_eq!(said, header, "the line that is no entry is said");
+    let mut said = entering(dir.path(), &entries_of("s-a")).await;
+    assert_eq!(
+        as_far_as(&mut said, header).await,
+        header,
+        "the line that is no entry is said"
+    );
+    passes(entries::LONGEST).await;
+    let (more, ended) = rest(&mut said).await;
+    assert_eq!(more, "", "and nothing more");
     let why = ended["Failed"].as_str().unwrap_or_default();
     assert!(
         why.starts_with("an ask for entries is answered for ")
