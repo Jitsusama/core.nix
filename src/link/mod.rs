@@ -9508,8 +9508,9 @@ impl<S: Store> End<S> {
             .await
     }
 
-    /// Hands what the run or lend asked of the other machine as `ask`
-    /// says on to `asker`, telling the other end each time a piece is
+    /// Hands what the run, the lend or the session's entries asked of
+    /// the other machine as `ask` say on to `asker`, telling the
+    /// other end each time a piece is
     /// taken, so it sends one more, and once `asker` lets go, with
     /// `let_go`, so it stops. Answers where the link puts what it says.
     fn follow<T: Piece>(

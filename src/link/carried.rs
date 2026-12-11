@@ -42,7 +42,7 @@ use tokio::task::{AbortHandle, JoinSet};
 use super::starts::{Ask, Asked, Asks, Homing, Reaching};
 use crate::lend::{BACKLOG, Hands, Lend, Lent};
 use crate::steer::Steer;
-use crate::wire::{Ran, Reply, Request, Response, Run, Start};
+use crate::wire::{Entered, Entries, Ran, Reply, Request, Response, Run, Start};
 
 /// How long a link waits before asking its node again once it can't reach
 /// it, as while the node restarts: short, since until it asks again the
@@ -143,16 +143,46 @@ const STALLED_AFTER: usize = 1024;
 /// asker that has stopped reading.
 const RUN_AHEAD: usize = 8;
 
-/// Where what a lend or a run answers goes, a piece at a time.
+/// Where what a lend, a run or an ask for a session's entries
+/// answers goes, a piece at a time.
 enum Askers {
     Lent(mpsc::Sender<Lent>),
     Ran(mpsc::Sender<Ran>),
+    Entered(mpsc::Sender<Entered>),
 }
 
-/// Where what a lend or a run answers comes from, a piece at a time.
+/// Where what a lend, a run or an ask for a session's entries
+/// answers comes from, a piece at a time.
 enum Pieces {
     Lent(mpsc::Receiver<Lent>),
     Ran(mpsc::Receiver<Ran>),
+    Entered(mpsc::Receiver<Entered>),
+}
+
+/// A piece of what a run or a session's entries say, as the node
+/// hands it on from a link the other machine dialled.
+trait Crossed: super::Piece {
+    /// What its asker hears where the ask made of `machine` is let
+    /// go before it ended.
+    fn let_go(machine: &str) -> Self;
+}
+
+impl Crossed for Ran {
+    fn let_go(machine: &str) -> Self {
+        Self::Failed(format!(
+            "the run asked of {machine} was let go before it ended: its link here dropped, or \
+             said more of it than was taken"
+        ))
+    }
+}
+
+impl Crossed for Entered {
+    fn let_go(machine: &str) -> Self {
+        Self::Failed(format!(
+            "the entries asked of {machine} were let go before they ended: its link here \
+             dropped, or said more of them than was taken"
+        ))
+    }
 }
 
 /// Something the node asks of the other machine, as it crosses the socket.
@@ -221,6 +251,9 @@ enum Carried {
         fences: std::collections::BTreeMap<String, crate::declared::Kind>,
     },
     Run(Run),
+    /// A session's entries, said a piece at a time as a run's
+    /// output is.
+    Entries(Entries),
     Take {
         #[serde(flatten)]
         take: crate::take::Take,
@@ -277,7 +310,9 @@ impl Carried {
                 return (Self::Lend(lend), Some(Askers::Lent(answers)));
             }
             Asked::Run(run, said) => return (Self::Run(run), Some(Askers::Ran(said))),
-            Asked::Entries(..) => unreachable!("entries are refused before they cross"),
+            Asked::Entries(entries, said) => {
+                return (Self::Entries(entries), Some(Askers::Entered(said)));
+            }
             Asked::Senses {
                 source,
                 units,
@@ -368,6 +403,13 @@ impl Carried {
                 let (sending, said) = mpsc::channel(crate::run::BACKLOG);
                 return (Asked::Run(run, sending), Some(Pieces::Ran(said)));
             }
+            Self::Entries(entries) => {
+                let (sending, said) = mpsc::channel(crate::run::BACKLOG);
+                return (
+                    Asked::Entries(entries, sending),
+                    Some(Pieces::Entered(said)),
+                );
+            }
         };
         (asked, None)
     }
@@ -439,6 +481,8 @@ pub enum Newer {
     Stops,
     /// An ask that a room's starts be stopped, resumed or listed.
     StartsOf,
+    /// An ask for a session's entries.
+    Entries,
 }
 
 /// What a link said it carries as it connected. A link runs apart from
@@ -482,6 +526,7 @@ impl Carries {
             stands,
             stops,
             starts_of,
+            entries,
         } = request
         else {
             return None;
@@ -503,6 +548,7 @@ impl Carries {
             (Newer::Stands, *stands),
             (Newer::Stops, *stops),
             (Newer::StartsOf, *starts_of),
+            (Newer::Entries, *entries),
         ]);
         Some((machine, said))
     }
@@ -529,6 +575,7 @@ impl Carries {
             Carried::Hypha { .. } => (Newer::Hypha, "a quest's ask"),
             Carried::Senses { .. } => (Newer::Senses, "what a room senses"),
             Carried::Run(_) => (Newer::Run, "a run"),
+            Carried::Entries(_) => (Newer::Entries, "a session's entries"),
             Carried::Take { .. } => (Newer::Take, "a take"),
             Carried::Stood => (Newer::Stood, "how a take went"),
             Carried::Stays { .. } => (Newer::Stays, "a brake's word"),
@@ -584,9 +631,11 @@ enum ToLink {
     Handed(Box<Handed>),
     /// Let the lend of this ask go, as its reader hung up or stalled.
     Unlend { unlend: u64 },
-    /// Let the run of this ask go.
+    /// Let the run of this ask go, or the saying of the entries it
+    /// asked: an ask is one or the other, under the one number.
     Unrun { unrun: u64 },
-    /// The asker of the run of this ask took a piece of what it said.
+    /// The asker of the run of this ask, or of the entries it
+    /// asked, took a piece of what was said.
     Took { took: u64 },
 }
 
@@ -604,6 +653,11 @@ enum FromLink {
     Ran {
         ask: u64,
         ran: Ran,
+    },
+    /// A piece of what is said of the entries this ask asked.
+    Entered {
+        ask: u64,
+        entered: Entered,
     },
     /// What the machine at the other end of the link handed this one to
     /// lend its own sessions from, in place of all it handed before.
@@ -664,6 +718,7 @@ pub async fn to_link<R, W>(
         run_on: HashSet::new(),
         lending: HashMap::new(),
         running: HashMap::new(),
+        entering: HashMap::new(),
         gone,
         of_runs,
         next: 0,
@@ -709,9 +764,13 @@ struct Handing<'a> {
     run_on: HashSet<u64>,
     lending: HashMap<u64, mpsc::Sender<Lent>>,
     running: HashMap<u64, mpsc::Sender<Ran>>,
+    /// Each ask for a session's entries the link is saying, by the
+    /// number it shares with the runs.
+    entering: HashMap<u64, mpsc::Sender<Entered>>,
     /// Where a lend's handing says its reader hung up.
     gone: mpsc::UnboundedSender<u64>,
-    /// Where a run's handing says what its asker did.
+    /// Where the handing of a run, or of a session's entries, says
+    /// what its asker did.
     of_runs: mpsc::UnboundedSender<OfRun>,
     next: u64,
     /// Why what the link last handed wasn't taken, said once.
@@ -729,16 +788,6 @@ impl Handing<'_> {
             ..
         } = ask;
         let machine = self.machine;
-        // No line of this socket hands a link a session's entries
-        // yet, so one that would is answered here.
-        if matches!(asked, Asked::Entries(..)) {
-            // The asker may have given up waiting.
-            let _ = answer.send(Err(format!(
-                "{machine} dialled the link that reaches it, and a link the other machine \
-                 dialled carries no session's entries yet"
-            )));
-            return Ok(());
-        }
         let (asked, askers) = match self.said.reads(Carried::of(asked), machine) {
             Ok(read) => read,
             Err(why) => {
@@ -767,6 +816,10 @@ impl Handing<'_> {
                 let handing = running_on((ask, machine), ran, self.of_runs.clone());
                 self.running.insert(ask, handing);
             }
+            Some(Askers::Entered(entered)) => {
+                let handing = running_on((ask, machine), entered, self.of_runs.clone());
+                self.entering.insert(ask, handing);
+            }
             None => {}
         }
         self.next += 1;
@@ -786,9 +839,10 @@ impl Handing<'_> {
         Ok(())
     }
 
-    /// Tells the link what the asker of a run did: took a piece, so
-    /// the link says one more, or hung up, so the run is let go
-    /// there. A run that ended or was let go meanwhile is told none.
+    /// Tells the link what the asker of a run, or of a session's
+    /// entries, did: took a piece, so the link says one more, or
+    /// hung up, so the ask is let go there. One that ended or was
+    /// let go meanwhile is told none.
     async fn of_run(
         &mut self,
         said: OfRun,
@@ -796,12 +850,12 @@ impl Handing<'_> {
     ) -> io::Result<()> {
         match said {
             OfRun::Took(took) => {
-                if self.running.contains_key(&took) {
+                if self.running.contains_key(&took) || self.entering.contains_key(&took) {
                     write(writing, &ToLink::Took { took }).await?;
                 }
             }
             OfRun::Gone(unrun) => {
-                if self.running.remove(&unrun).is_some() {
+                if self.running.remove(&unrun).is_some() || self.entering.remove(&unrun).is_some() {
                     write(writing, &ToLink::Unrun { unrun }).await?;
                 }
             }
@@ -820,10 +874,12 @@ impl Handing<'_> {
     ) -> io::Result<()> {
         match serde_json::from_str(line) {
             Ok(FromLink::Answered(Answered { ask, reply })) => {
-                // A lend or a run refused there has nothing to hand on.
+                // A lend, a run or a session's entries refused there
+                // has nothing to hand on.
                 if reply.is_err() {
                     self.lending.remove(&ask);
                     self.running.remove(&ask);
+                    self.entering.remove(&ask);
                 }
                 // A machine that takes a build restarts on it, and its
                 // link may drop before its answer crosses; one asked
@@ -845,7 +901,12 @@ impl Handing<'_> {
                 }
             }
             Ok(FromLink::Lent { ask, lent }) => return self.lent(ask, lent, writing).await,
-            Ok(FromLink::Ran { ask, ran }) => return self.ran(ask, ran, writing).await,
+            Ok(FromLink::Ran { ask, ran }) => {
+                return Self::said_of(&mut self.running, ask, ran, writing).await;
+            }
+            Ok(FromLink::Entered { ask, entered }) => {
+                return Self::said_of(&mut self.entering, ask, entered, writing).await;
+            }
             Ok(FromLink::Twice { twice }) => self.reaching.held_twice(twice),
             // Each reason is said once, as it changes, since the
             // same lend is handed again every ten minutes.
@@ -888,28 +949,30 @@ impl Handing<'_> {
         write(writing, &ToLink::Unlend { unlend: ask }).await
     }
 
-    /// Hands a piece of what the run `ask` says on to its asker. A
-    /// link says no more of a run than [`RUN_AHEAD`] pieces ahead of
-    /// those taken, so no more than that many wait here to go on; one
-    /// that writes a piece while that many wait has the run let go
-    /// there, and its asker hears that it was.
-    async fn ran(
-        &mut self,
+    /// Hands a piece of what the run `ask` says, or of what is said
+    /// of the entries it asked, on to its asker, `saying` being the
+    /// asks of its kind the link is saying. A link says no more of
+    /// one than [`RUN_AHEAD`] pieces ahead of those taken, so no
+    /// more than that many wait here to go on; one that writes a
+    /// piece while that many wait has the ask let go there, and its
+    /// asker hears that it was.
+    async fn said_of<T: Crossed>(
+        saying: &mut HashMap<u64, mpsc::Sender<T>>,
         ask: u64,
-        ran: Ran,
+        piece: T,
         writing: &mut (impl AsyncWrite + Unpin),
     ) -> io::Result<()> {
-        let Some(handing) = self.running.get(&ask) else {
+        let Some(handing) = saying.get(&ask) else {
             return Ok(());
         };
-        let ends = ran.ends();
-        if handing.try_send(ran).is_ok() {
+        let ends = piece.last();
+        if handing.try_send(piece).is_ok() {
             if ends {
-                self.running.remove(&ask);
+                saying.remove(&ask);
             }
             return Ok(());
         }
-        self.running.remove(&ask);
+        saying.remove(&ask);
         write(writing, &ToLink::Unrun { unrun: ask }).await
     }
 }
@@ -952,23 +1015,21 @@ enum OfRun {
     Gone(u64),
 }
 
-/// Hands the pieces the link says of the run `ask` asked of `machine`
-/// on to `ran` as its asker takes them, telling `told` each time one
-/// is taken, so the link says one more, and once that asker hangs
-/// up. Answers where the node puts each piece, which holds
-/// [`RUN_AHEAD`], all a link says ahead of what was taken, so a
-/// reader that stops reading never holds up the node's other asks.
-/// An asker whose run is let go before it ended hears so.
-fn running_on(
+/// Hands the pieces the link says of the run `ask` asked of `machine`,
+/// or of the entries it asked, on to `ran` as its asker takes them,
+/// telling `told` each time one is taken, so the link says one more,
+/// and once that asker hangs up. Answers where the node puts each
+/// piece, which holds [`RUN_AHEAD`], all a link says ahead of what
+/// was taken, so a reader that stops reading never holds up the
+/// node's other asks. An asker whose ask is let go before it ended
+/// hears so.
+fn running_on<T: Crossed>(
     (ask, machine): (u64, &str),
-    ran: mpsc::Sender<Ran>,
+    ran: mpsc::Sender<T>,
     told: mpsc::UnboundedSender<OfRun>,
-) -> mpsc::Sender<Ran> {
-    let (handing, mut held) = mpsc::channel::<Ran>(RUN_AHEAD);
-    let let_go = format!(
-        "the run asked of {machine} was let go before it ended: its link here dropped, or said \
-         more of it than was taken"
-    );
+) -> mpsc::Sender<T> {
+    let (handing, mut held) = mpsc::channel::<T>(RUN_AHEAD);
+    let let_go = T::let_go(machine);
     tokio::spawn(async move {
         loop {
             tokio::select! {
@@ -977,10 +1038,10 @@ fn running_on(
                     // None once the run is let go: one that ended has
                     // said so by its last piece, and never comes here.
                     let Some(piece) = piece else {
-                        let _ = ran.send(Ran::Failed(let_go)).await;
+                        let _ = ran.send(let_go).await;
                         return;
                     };
-                    let ends = piece.ends();
+                    let ends = piece.last();
                     if ran.send(piece).await.is_err() {
                         break;
                     }
@@ -1120,6 +1181,7 @@ fn carries(machine: &str, copies: bool) -> Request {
         stands: true,
         stops: true,
         starts_of: true,
+        entries: true,
     }
 }
 
@@ -1257,12 +1319,14 @@ async fn carry(
     let mut answering = JoinSet::new();
     let (lending, mut lent) = mpsc::channel(BACKLOG);
     let (running, mut ran) = mpsc::channel(crate::run::BACKLOG);
+    let (entering, mut entered) = mpsc::channel(crate::run::BACKLOG);
     let mut readers = Readers {
         reading: JoinSet::new(),
         lends: HashMap::new(),
         runs: HashMap::new(),
         lending,
         running,
+        entering,
     };
     loop {
         tokio::select! {
@@ -1302,6 +1366,12 @@ async fn carry(
                     readers.runs.remove(&ask);
                 }
             },
+            Some((ask, piece)) = entered.recv() => match piece {
+                Some(entered) => write(&mut writing, &FromLink::Entered { ask, entered }).await?,
+                None => {
+                    readers.runs.remove(&ask);
+                }
+            },
             // A reading that ended, or was let go, has nothing more.
             Some(_) = readers.reading.join_next() => {}
             // Ended once the link drops what it was handed, as it ends.
@@ -1320,23 +1390,27 @@ async fn carry(
     }
 }
 
-/// A link's reading, for its node, of what each lend and each run its
-/// node handed it answers: each ends as the node hangs up.
+/// A link's reading, for its node, of what each lend, each run and
+/// each ask for a session's entries its node handed it answers: each
+/// ends as the node hangs up.
 struct Readers {
     reading: JoinSet<()>,
     lends: HashMap<u64, AbortHandle>,
-    /// Each run's reading, with where the node's word that the run's
-    /// asker took a piece goes.
+    /// The reading of each run, and of each ask for a session's
+    /// entries, with where the node's word that its asker took a
+    /// piece goes.
     runs: HashMap<u64, (AbortHandle, mpsc::Sender<()>)>,
     lending: mpsc::Sender<(u64, Option<Lent>)>,
     running: mpsc::Sender<(u64, Option<Ran>)>,
+    entering: mpsc::Sender<(u64, Option<Entered>)>,
 }
 
 impl Readers {
     /// The ask the node handed as `said`, or none where it said of a
-    /// lend or a run handed before that it is let go, which dropping
-    /// its reader does there, or that a run's asker took a piece, so
-    /// one more is said.
+    /// lend, a run or a session's entries handed before that it is
+    /// let go, which dropping its reader does there, or that the
+    /// asker of a run or of entries took a piece, so one more is
+    /// said.
     fn told(&mut self, said: ToLink) -> Option<Handed> {
         match said {
             ToLink::Handed(handed) => return Some(*handed),
@@ -1360,8 +1434,9 @@ impl Readers {
         None
     }
 
-    /// Reads what the lend or the run handed as `ask` answers, for the
-    /// node. A run's reading may say [`RUN_AHEAD`] pieces before the
+    /// Reads what the lend, the run or the ask for a session's
+    /// entries handed as `ask` answers, for the node. The reading of
+    /// a run or of entries may say [`RUN_AHEAD`] pieces before the
     /// node says any was taken.
     fn read(&mut self, ask: u64, pieces: Option<Pieces>) {
         match pieces {
@@ -1369,17 +1444,30 @@ impl Readers {
                 let reading = read_lend(ask, answers, self.lending.clone());
                 self.lends.insert(ask, self.reading.spawn(reading));
             }
-            Some(Pieces::Ran(said)) => {
-                let (taken, took) = mpsc::channel(RUN_AHEAD);
-                for _ in 0..RUN_AHEAD {
-                    // It holds that many, so each goes in.
-                    let _ = taken.try_send(());
-                }
-                let reading = read_run(ask, said, self.running.clone(), took);
-                self.runs.insert(ask, (self.reading.spawn(reading), taken));
-            }
+            Some(Pieces::Ran(said)) => self.read_paced(ask, said, self.running.clone()),
+            Some(Pieces::Entered(said)) => self.read_paced(ask, said, self.entering.clone()),
             None => {}
         }
+    }
+
+    /// Reads what the run handed as `ask` says, or what is said of
+    /// the entries it asked, for the node through `saying`, no more
+    /// than [`RUN_AHEAD`] pieces ahead of those the node says were
+    /// taken. The two are kept as one, since an ask is one or the
+    /// other and the node's words of it are the same.
+    fn read_paced<T: super::Piece>(
+        &mut self,
+        ask: u64,
+        said: mpsc::Receiver<T>,
+        saying: mpsc::Sender<(u64, Option<T>)>,
+    ) {
+        let (taken, took) = mpsc::channel(RUN_AHEAD);
+        for _ in 0..RUN_AHEAD {
+            // It holds that many, so each goes in.
+            let _ = taken.try_send(());
+        }
+        let reading = read_run(ask, said, saying, took);
+        self.runs.insert(ask, (self.reading.spawn(reading), taken));
     }
 }
 
@@ -1400,14 +1488,15 @@ async fn read_lend(
     let _ = lending.send((ask, None)).await;
 }
 
-/// Hands each piece the link's end says of the run `ask` to `running`,
-/// a line each for the node, waiting while the node's connection is
-/// behind, and no more than [`RUN_AHEAD`] ahead of those the node said
-/// its asker `took`; then that the run ended.
-async fn read_run(
+/// Hands each piece the link's end says of the run `ask`, or of the
+/// entries it asked, to `running`, a line each for the node, waiting
+/// while the node's connection is behind, and no more than
+/// [`RUN_AHEAD`] ahead of those the node said its asker `took`; then
+/// that it ended.
+async fn read_run<T: super::Piece>(
     ask: u64,
-    mut said: mpsc::Receiver<Ran>,
-    running: mpsc::Sender<(u64, Option<Ran>)>,
+    mut said: mpsc::Receiver<T>,
+    running: mpsc::Sender<(u64, Option<T>)>,
     mut took: mpsc::Receiver<()>,
 ) {
     // None once the run is let go, and this reading with it.
@@ -1415,7 +1504,7 @@ async fn read_run(
         let Some(piece) = said.recv().await else {
             break;
         };
-        let ends = piece.ends();
+        let ends = piece.last();
         if running.send((ask, Some(piece))).await.is_err() {
             return;
         }
@@ -2176,6 +2265,7 @@ mod tests {
             stands: true,
             stops: true,
             starts_of: true,
+            entries: true,
         })
         .expect("a carry is said")
         .replace(",\"reopens\":true", "");
@@ -3118,6 +3208,7 @@ mod tests {
             stands: true,
             stops: true,
             starts_of: true,
+            entries: true,
         })
         .expect("a carry is said");
         assert!(
@@ -3613,6 +3704,7 @@ mod tests {
             stands: true,
             stops: true,
             starts_of: true,
+            entries: true,
         })
         .expect("a carry is said");
         assert!(
