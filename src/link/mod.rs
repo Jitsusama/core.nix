@@ -61933,6 +61933,72 @@ mod tests {
         );
     }
 
+    /// A skiff among rooms that holds one session of heron's, which
+    /// answered to EBB3D1 and whose own word says it ended, and four
+    /// lines said within the minute, each kept with no word of a
+    /// link it was heard over: said as its own session, under the
+    /// address that session answered to, under that session's id,
+    /// and under a name in lower case no presence answers to.
+    fn skiff_holding_one_that_ended() -> (Memory, [String; 4]) {
+        let skiff = skiff_among_rooms();
+        let ended = json!({"session": "lane-e1", "addresses": ["EBB3D1"],
+                           "ended": "2026-12-11T04:00:00Z"});
+        skiff
+            .put_presence("lane-e1", "heron", &ended)
+            .expect("a memory store puts");
+        let from = ["TIDE01", "EBB3D1", "lane-e1", "g0ne02"];
+        let said = std::array::from_fn(|n| {
+            let (id, body) = SkiffsLines::line(n, from[n]);
+            skiff.send_here(&id, body);
+            id
+        });
+        (skiff, said)
+    }
+
+    /// Which of the lines of [`skiff_holding_one_that_ended`] skiff,
+    /// kept in `kept`, says `far` through its link's first two
+    /// minutes, lowest first, each as often as it went; with that
+    /// skiff and those lines.
+    async fn caught_up_past_an_end(
+        kept: &std::path::Path,
+        far: Far,
+    ) -> (Memory, [String; 4], Vec<usize>) {
+        let (skiff, said) = skiff_holding_one_that_ended();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (kept, true), far).await;
+        let mut went = own_among(&through_keeps(&mut lines, 2).await, &said);
+        went.sort_unstable();
+        (skiff, said, went)
+    }
+
+    // What a catch-up leaves stands on who HOLDS a name, as the end
+    // that takes this machine's words as a worker's judges it
+    // (`speaks_as`): a session of another machine holds its own id
+    // for as long as the store keeps it standing, though its own
+    // word says it ended, so a line under that id is left; and a
+    // name no presence answers to is held by none, in whatever case
+    // it was written, so a line under it goes (U30BT9's row,
+    // edbd8810).
+    #[tokio::test(start_paused = true)]
+    async fn a_catch_up_leaves_a_line_under_the_id_of_a_session_kept_standing_elsewhere() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for far in [SIBLING, HOME] {
+            let kept = dir.path().join(far.machine);
+            let (skiff, said, went) = caught_up_past_an_end(&kept, far).await;
+            assert!(
+                went.contains(&0) && went.contains(&3) && !went.contains(&2),
+                "{}: its own and one under a name none answers to go, and not the one \
+                 under the id heron's session still holds: {went:?}",
+                far.machine
+            );
+            let noted = skiff.far_has(&said[2]).unwrap_or_default();
+            assert!(
+                noted.contains(&(far.machine.to_owned(), false)),
+                "{}: the line left isn't noted as the far end's another way: {noted:?}",
+                far.machine
+            );
+        }
+    }
+
     /// How many times `heard` carries the message `id`.
     fn times(heard: &[Frame], id: &str) -> usize {
         heard.iter().filter(|frame| message_of(frame, id)).count()
