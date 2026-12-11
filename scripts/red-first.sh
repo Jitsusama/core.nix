@@ -881,7 +881,11 @@ named() {
 # never from past a mark: until the change after the next,
 # `#[ignore] // why */` was read from past its mark and so was
 # none, and so was an attribute's own line whose string held one.
-# Its brackets are counted on its lines less
+# The first reading of them, raw lines and raw brackets, is run
+# beside this one, and the longer of the two runs of lines is the
+# test's: each is the lines since its reading last met one that
+# is no attribute's, so this reading adds to a test's words and
+# takes none away. Its brackets are counted on its lines less
 # their comments and the strings a line holds whole, never below
 # none, and anew in each file: until the change after that one, a
 # comment before `#[ignore]` on its line hid it, a `]` in a string
@@ -973,6 +977,24 @@ stood_by() {
     while (sub(/^[[:space:]]*(pub\([^()]*\)|pub|async|const|unsafe|extern[[:space:]]+"[^"]*"|extern)([[:space:]]+|$)/, "", bare)) continue
     return bare == ""
   }
+  # A line over a test as the first reading of attributes took it,
+  # the raw line asked whether it opens `#[` and its brackets
+  # counted raw, under state of its own, `was`: the letter of the
+  # side and `0`. What it kept over a test stays in that test.
+  function kept(was, line,    probe) {
+    if (high[was] > 0 || (!veil[was] && line ~ /^[[:space:]]*#\[/)) {
+      over[was] = over[was] line "\n"
+      high[was] += spans(line)
+      probe = line
+      gsub(/"([^"\\]|\\.)*"/, "", probe)
+      if (high[was] <= 0) bared(was, probe)
+    } else if (over[was] != "" && bared(was, line) ~ /^[[:space:]]*$/) {
+      over[was] = over[was] line "\n"
+    } else {
+      over[was] = ""
+      veil[was] = 0
+    }
+  }
   # One line of a side, `b` as BASE held it and `h` as the head does.
   function reads(s, line,    probe, at, bare, plain) {
     if (index(line, "\034") || index(line, "\035") || index(line, "\036")) astray = 1
@@ -1002,12 +1024,13 @@ stood_by() {
       veil[s] = 0
       deep[s] = spans(line)
       first[s] = ""
-      text[s] = over[s] line "\n"
-      over[s] = ""
-      high[s] = 0
+      text[s] = (length(over[s "0"]) > length(over[s]) ? over[s "0"] : over[s]) line "\n"
+      over[s] = over[s "0"] = ""
+      high[s] = high[s "0"] = veil[s "0"] = 0
       return
     }
     if (!armed[s]) {
+      kept(s "0", line)
       probe = line
       gsub(/"([^"\\]|\\.)*"/, "", probe)
       at = index(probe, "*/")
