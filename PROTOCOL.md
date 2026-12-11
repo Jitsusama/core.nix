@@ -5114,11 +5114,21 @@ Three seams shape a link:
   however many takes name the machine its ways are dialled so no more
   than once a minute. The take waits for the link until the way in
   says the machine is stopped again, 25 seconds at most, and is then
-  answered as of any machine no link reaches. No other ask dials one
-  and no clock does, so a machine stopped on purpose is dialled only
-  as someone asks a take of it. The log says `MACHINE, which its way
-  in said is stopped, is dialled once more: a take names it`, and the
-  line that says such a way isn't dialled again names the take too.
+  answered as of any machine no link reaches. A take the node passes
+  on by itself is no such take, and dials none. While its way in goes
+  on saying stopped, such a machine is dialled by no ask but a take of
+  it, and by no clock but the one wait after a node's start, below. A
+  way whose dial for a take ends any other way, as where its provider
+  erred or the machine is starting, stands aside no longer: it is
+  dialled as any way whose link dropped, 2 seconds doubling to 60,
+  which is what links a machine just started, and its machine reads
+  out of reach meanwhile. A take within the minute of such a dial
+  waits its 25 seconds for that link, whether or not a way dials
+  still. The log says `MACHINE, which its way in said is stopped, is
+  dialled once more: a take names it`, and the line that says such a
+  way isn't dialled again names the take too; of a way whose machine
+  no link has named, and of the machine that keeps copies, the line
+  after it ends `and no take has it dialled`.
   A node reads a machine stopped, in health, the
   machines and placement alike, only on what its own way in said: since
   it began, or before, where the node keeps that word. It keeps, beside
