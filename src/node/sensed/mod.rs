@@ -74,12 +74,11 @@ use serde_json::Value;
 use tokio::sync::watch;
 
 use self::record::{Record, Stands};
-use self::source::Reads;
 use super::asker::{self, Proof};
 use super::sensing::{Cell, standing_here};
 use super::{Shared, store};
-use crate::sense::changes::{self, Fields};
-use crate::sense::{Event, Open, Sense, Unit};
+use crate::sense::changes::Fields;
+use crate::sense::{Open, Sense, Unit};
 use crate::store::Store;
 use crate::wire::{By, Reply, Response};
 
@@ -100,12 +99,6 @@ const MOST_UNITS: usize = 4096;
 /// How long what a change holds is kept with no receptor saying it
 /// again, in milliseconds: a day.
 const SAID_WITHIN: i64 = 24 * 60 * 60 * 1000;
-
-/// The field a change ends by, where a line says it.
-const STATE: &str = "state";
-
-/// The most refusals one saying is answered, each with why.
-const MOST_REFUSED: usize = 8;
 
 /// What one change was last said to hold.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -144,32 +137,6 @@ enum Reader {
     Person(String),
 }
 
-/// What became of the lines of one saying.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct Found {
-    /// Changes that moved, or were first read.
-    pub moved: usize,
-    /// Changes that hold what they held.
-    pub same: usize,
-    /// Lines of a unit neither a sense here nor a room is of.
-    pub unwanted: usize,
-    /// Lines refused.
-    pub refused: usize,
-    /// Why, for the first few of them, each said once.
-    pub why: Vec<String>,
-    /// The address of each cell a record of whose moved.
-    pub fed: BTreeSet<String>,
-}
-
-impl Found {
-    fn refuse(&mut self, why: String) {
-        self.refused += 1;
-        if self.why.len() < MOST_REFUSED && !self.why.contains(&why) {
-            self.why.push(why);
-        }
-    }
-}
-
 #[derive(Default)]
 struct Held {
     /// The count records are numbered by, and each unit held as it
@@ -195,34 +162,6 @@ struct Held {
     unrested: bool,
     /// Whether lanes say into the tray ([`lanes`]), never unset.
     lanes: bool,
-}
-
-/// Whether some sense of `records` is of `unit` or of one above it,
-/// or some room of `rooms` asks of it.
-fn sensed(records: &BTreeMap<(String, String), Record>, rooms: &rooms::Rooms, unit: &Unit) -> bool {
-    records.values().any(|record| record.senses(unit)) || rooms.sense(unit)
-}
-
-/// Why a unit of the source `reads` reads isn't kept where the tray
-/// has no room for it ([`Reads::full`]), and how many of the units
-/// it is counted beside are held for rooms alone, no sense of
-/// `records` being of them, where any are: a room's ask holds a unit
-/// as a cell's sense does, so a tray may be full of what no cell of
-/// this machine senses.
-fn no_room(
-    reads: &Reads,
-    units: &BTreeMap<Unit, Kept>,
-    records: &BTreeMap<(String, String), Record>,
-) -> String {
-    let own = matches!(reads, Reads::Changes);
-    let beside = units
-        .keys()
-        .filter(|unit| (unit.source() == changes::SOURCE) == own);
-    let unsensed = |unit: &&Unit| !records.values().any(|record| record.senses(unit));
-    match beside.filter(unsensed).count() {
-        0 => reads.full(),
-        roomed => format!("{}, {roomed} of them for rooms alone", reads.full()),
-    }
 }
 
 /// What the cells of this machine are told.
@@ -432,115 +371,6 @@ impl Tray {
     /// as its gatherings stopped, and so has none to lower.
     pub(super) fn aside_let_go(&self) {
         self.lock().aside = aside::Aside::default();
-    }
-
-    /// Takes `lines`, what a receptor of `source` said its units hold
-    /// at `now` (milliseconds since the epoch): each of a unit some
-    /// sense here is of, or some room asks of, is kept, and where it
-    /// moved, every sense that takes it is told; one kept for a room
-    /// alone counts as moved and feeds no cell. A line that is none
-    /// of the source's is refused whole and the rest are still taken.
-    ///
-    /// # Errors
-    ///
-    /// When `source` is one this node keeps nothing of, neither
-    /// `changes` nor one the table it read says, or more lines are
-    /// said at once than [`changes::MOST_AT_ONCE`].
-    pub(super) fn found(&self, source: &str, lines: &[Value], now: i64) -> Result<Found, String> {
-        let reads = Reads::of(source, self.open.get())?;
-        if lines.len() > changes::MOST_AT_ONCE {
-            return Err(format!(
-                "at most {} lines are taken at once",
-                changes::MOST_AT_ONCE
-            ));
-        }
-        let at = at(now);
-        let mut found = Found::default();
-        let mut held = self.lock();
-        let Held {
-            seq,
-            units,
-            records,
-            rooms,
-            unrested,
-            ..
-        } = &mut *held;
-        rooms.let_go();
-        let (mut room, mut full, mut why) = (reads.room(units.keys()), false, None);
-        for line in lines {
-            let said = match reads.line(line) {
-                Ok(said) => said,
-                Err(why) => {
-                    found.refuse(why);
-                    continue;
-                }
-            };
-            if !sensed(records, rooms, &said.unit) {
-                found.unwanted += 1;
-                continue;
-            }
-            let was = units.get(&said.unit);
-            let (fields, changed) = changes::read(was.map(|kept| &kept.fields), &said.fields);
-            let was = was.map(|kept| kept.ended);
-            // A line that says no state leaves a change that ended as it
-            // ended: only a state that goes on opens it again.
-            let stateless = !said.fields.contains_key(STATE);
-            let ends = said.ends || (stateless && was == Some(true));
-            if changed.is_empty() && was == Some(ends) {
-                found.same += 1;
-                if let Some(kept) = units.get_mut(&said.unit) {
-                    kept.said = now;
-                    *unrested = true;
-                }
-                continue;
-            }
-            if was.is_none() && room == 0 && !full {
-                // Those neither a sense nor a room is of any longer go
-                // first, once a saying.
-                units.retain(|unit, _| sensed(records, rooms, unit));
-                (room, full) = (reads.room(units.keys()), true);
-            }
-            if was.is_none() && room == 0 {
-                // Nothing is kept anew from here, so why stands for
-                // every line after.
-                let why = why.get_or_insert_with(|| no_room(&reads, units, records));
-                found.refuse(why.clone());
-                continue;
-            }
-            room -= usize::from(was.is_none());
-            found.moved += 1;
-            let event = Event {
-                unit: Some(said.unit.clone()),
-                changed,
-                fields,
-            };
-            let untold = *seq;
-            for record in records.values_mut() {
-                if record.take(&event, ends, &at, *seq + 1) {
-                    *seq += 1;
-                    found.fed.insert(record.cell.clone());
-                }
-            }
-            // The unit moved at the count its last record did, and at
-            // the next where none took the move.
-            *seq += u64::from(*seq == untold);
-            let kept = Kept {
-                fields: event.fields,
-                ended: ends,
-                said: now,
-                moved: *seq,
-            };
-            units.insert(said.unit, kept);
-            *unrested = true;
-        }
-        rooms.moved(found.moved);
-        *unrested |= let_go(units, now);
-        drop(held);
-        // Only a record that moved is a word to a cell that waits.
-        if !found.fed.is_empty() {
-            self.told.send_modify(|told| *told += 1);
-        }
-        Ok(found)
     }
 
     /// What the cell at `cell`, kept by `session`, reads of its senses:
@@ -786,6 +616,7 @@ fn holds(standing: &[store::Presence], machine: &str, session: Option<&str>, cel
 mod again;
 mod answer;
 mod aside;
+mod found;
 mod lanes;
 mod moved;
 mod record;
