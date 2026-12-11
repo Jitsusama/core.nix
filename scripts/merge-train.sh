@@ -349,7 +349,7 @@ make_train() {
   # one of them holds.
   if [[ -n ${laying_again} ]]; then
     ends_set_back "${laying_again}" "${main}" \
-      "It was set back since this landing first read it, and a head of ${laying_again:0:12} that holds what was taken out would put it back."
+      "It was set back since this landing last read it, and a head of ${laying_again:0:12} that holds what was taken out would put it back."
   fi
   tip=${main}
   # Dated now, or as main's tip where its clock is ahead, so main's date
