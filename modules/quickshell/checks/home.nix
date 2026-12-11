@@ -121,8 +121,11 @@
     let
       home = account graphical;
       program = lib.getExe (pkgs.callPackage ../../looks/package.nix { });
-      shells = lib.hasInfix "\"${program}\"" home.xdg.configFile."quickshell/Options.qml".text;
-      his = lib.any (package: "${lib.getExe package}" == program) (
+      # Compared as plain words: a pattern may hold no store path's context.
+      plain = builtins.unsafeDiscardStringContext;
+      options = plain home.xdg.configFile."quickshell/Options.qml".text;
+      shells = lib.hasInfix "\"${plain program}\"" options;
+      his = lib.any (package: plain (lib.getExe package) == plain program) (
         lib.filter (package: (package.meta.mainProgram or "") == "look-whole") home.home.packages
       );
     in

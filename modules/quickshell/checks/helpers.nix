@@ -86,7 +86,11 @@ let
   # Options.qml, which the account's configuration writes, is a stand-in
   # holding only whether reports are on, and they're off, as on a machine
   # that hasn't chosen, for a check whose files say a line by it
-  # (Presented.rowShown). The table is given, so a check can give it another
+  # (Presented.rowShown), and a name for the program that copies a look's
+  # whole file out, which no check here runs (Now.qml's wholeCopier; the
+  # real one is run through its doors by a check of its own, which also
+  # holds the account's Options to it). The table is given, so a check can
+  # give it another
   # (core.nix's a-check-copies-what-each-file-imports).
   copiedWith =
     table: files:
@@ -95,7 +99,10 @@ let
       wrong = wrongIn table every;
       folders = lib.unique (lib.filter (folder: folder != ".") (map dirOf every));
       words = (import ../launcher/words.nix).file;
-      options = singleton "Options.qml" "readonly property bool reports: false";
+      options = singleton "Options.qml" ''
+        readonly property bool reports: false
+        readonly property string lookWhole: "/stood/bin/look-whole"
+      '';
       source =
         file:
         if file == "launcher/words.json" then
