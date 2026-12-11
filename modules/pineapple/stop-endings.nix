@@ -292,7 +292,7 @@ let
   # declares as no number, as names alone that it declares as numbers
   # (`unseen` tells each shape); each line of the reader where a
   # `const` or a `static` stands as a declaration's opening would
-  # and no `=` follows it, a line comment apart (`broken`); each line
+  # and no `=` follows it outside a line comment (`broken`); each line
   # of the reader holding `/*`;
   # a keep with no status or two, or that doesn't end 0; a keep with
   # no word or two, the reader's word for one having no value or two,
@@ -437,7 +437,11 @@ let
       opens = "[[:space:]]*(([^/[:space:]]|/[^/]).*)?";
       upper = "[A-Z][A-Z0-9_]*";
       called = "[^:[:space:]]+";
-      int = "[^=]*i32[^=]*";
+      # What stands between a declaration's colon and its `=`, a
+      # type spelling `i32`. No slash: an `=` a line comment holds
+      # is none of the declaration's, so `const E2BIG: i32 // = OLD;`
+      # over `= 66;` is no line a value is read from (`broken`).
+      int = "[^=/]*i32[^=/]*";
       # The five marks outside ASCII that Rust's lexer takes as
       # blanks, by their numbers, so each is seen here.
       marks = [
@@ -489,8 +493,8 @@ let
             ) lines
           );
       # Each line of the reader where a `const` or a `static` stands
-      # as a declaration's opening would and no `=` follows it, a
-      # line comment after it apart: the line ends at the keyword, a
+      # as a declaration's opening would and no `=` follows it
+      # outside a line comment: the line ends at the keyword, a
       # name or the colon, or in or after the type. A declaration is
       # read from one line, so one broken there, as rustfmt leaves
       # one where a line comment stands between its words or inside
@@ -501,12 +505,15 @@ let
       # `static` a line that isn't `typed` is said too, as is a
       # trait's constant or a generic's on a line of its own. A
       # keyword behind a `'`, a `*`, a `<` or a letter is none: a
-      # lifetime, a pointer, a generic's or a longer name. Nor is
-      # one before a word holding what no name does, an equals
-      # sign, a brace, a semicolon, a comma or a quote, as a
-      # constant block opens and a raw borrow, a string's last words
-      # or a setting spelt in a comment end, or before more words
-      # than a name.
+      # lifetime, a pointer, the first of a generic's or a longer
+      # name. Nor is one before a word holding what no name does,
+      # an equals sign, a brace, a semicolon, a comma or a quote, as
+      # a constant block opens and a raw borrow, a string's last
+      # words or a setting spelt in a comment end, or before more
+      # words than a name. A colon after the word takes the rest of
+      # the line whatever it is, so a generic's constant behind
+      # another parameter, a raw borrow of a path and a comment's
+      # word before a colon are said.
       before = "[[:space:]]*((([^/[:space:]]|/[^/]).*)?[^'*<[:alnum:]_])?";
       label = "[^:=[:space:]{;,\"]+";
       trail = "(${gap})?(//.*)?";
@@ -515,9 +522,9 @@ let
         map
           (
             line:
-            "${reader} holds a `const` or `static` standing as a declaration's opening would"
-            + " with no `=` after it on its line, a line comment apart, where a declaration is"
-            + " read from one line: ${shown line}"
+            "${reader} holds a `const` or `static`, in code, a comment or a string, standing"
+            + " as a declaration's opening would with no `=` after it on its line outside a"
+            + " line comment, where a declaration is read from one line: ${shown line}"
           )
           (
             lib.filter (

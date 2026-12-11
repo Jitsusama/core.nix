@@ -212,8 +212,8 @@ onLinux {
             + " declaration out in a shape it doesn't read, as it folds a list that grew by a"
             + " declared name or a long type over lines, and the declaration holds nothing"
             + " else the reading wouldn't take, or where a line said to hold such a keyword"
-            + " declares no constant or static of the file's own, as a trait's constant or a"
-            + " generic's on a line of its own, and can be written no other way."
+            + " declares no constant or static of the file's own, as a trait's constant, a"
+            + " generic's or a raw borrow of a path, and can be written no other way."
           )
           (
             "Where the node is said to open no one `impl Ended` block, to hold a line no"
