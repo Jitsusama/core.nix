@@ -13,10 +13,20 @@
 //! the clock and no seen, as a link running apart from its node
 //! asks: the folders leave the file byte for byte, and the fake
 //! leaves both marks as they were.
+//!
+//! What is handed is held to no day, as it was: the judge writes a
+//! since handed an hour past the day, with nothing laid, as handed,
+//! with a seen handed and with none, and a seen handed an hour past
+//! the day as handed beside a since that stands with no seen.
+//!
+//! And at a start's sweep, a since three days ahead beside a seen
+//! an hour later, with the machine's last link kept at that since:
+//! the since keeps its date and the seen is written as the link,
+//! as it was.
 
-use super::ahead::{DAY, HOUR, MOST, judged, laid_with, marks_of};
+use super::ahead::{AT, DAY, HOUR, MOST, SEEN, SINCE, judged, judged_at, laid_with, marks_of};
 use super::*;
-use crate::store::{memory, out_of_reach};
+use crate::store::{memory, out_of_reach, out_of_reach_of_unclaimed};
 
 // A link running apart from its node hands no seen, and the seen it
 // meets beside a since that stands is the node's to judge at its
@@ -58,4 +68,50 @@ fn each_store_leaves_a_seen_two_days_ahead_as_laid_with_no_seen_handed() {
     let left = now();
     out_of_reach(&fake, "skiff", left - HOUR, None, left);
     assert_eq!(marks_of(&fake), (Some(since), Some(ahead)), "the fake");
+}
+
+// What a marker hands is its own word and is held to no day: only
+// what is laid is read against the clock.
+#[test]
+fn what_is_handed_past_the_day_is_written_as_handed() {
+    let later = MOST + HOUR;
+    assert_eq!(
+        judged_at(&json!({}), later, Some(SEEN), AT),
+        (
+            true,
+            json!({"unreachableSince": later, "unreachableSeen": later})
+        ),
+        "a since handed, nothing laid, a seen handed"
+    );
+    assert_eq!(
+        judged_at(&json!({}), later, None, AT),
+        (true, json!({"unreachableSince": later})),
+        "a since handed, nothing laid, no seen handed"
+    );
+    assert_eq!(
+        judged_at(&json!({"unreachableSince": 5}), SINCE, Some(later), AT),
+        (
+            true,
+            json!({"unreachableSince": 5, "unreachableSeen": later})
+        ),
+        "a seen handed beside a since that stands with no seen"
+    );
+}
+
+// A start's sweep lays a mark's seen later than its since, the
+// machine's last link. Swept again under a clock three days back,
+// with that link kept, the since keeps its date and the seen is
+// written as the link, as it was.
+#[test]
+fn a_true_marks_seen_is_written_as_its_machines_last_link_where_both_read_past_the_day() {
+    let linked = now() + 3 * DAY;
+    let (_dir, store, _file) = laid_with(&json!({
+        "unreachableSince": linked,
+        "unreachableSeen": linked + HOUR,
+    }));
+    (store.mark_linked("skiff", linked)).expect("its last link kept");
+
+    out_of_reach_of_unclaimed(&store, now()).expect("swept as a node's start sweeps");
+
+    assert_eq!(marks_of(&store), (Some(linked), Some(linked)));
 }
