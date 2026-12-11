@@ -2,8 +2,8 @@
   as the shell first starts in a boot, finding the boot the daemon restores noted and not this
   one, the sessions that boot ended that are held here come back with no press, once the node
   has listed its sessions and said its machines and not before, nor while the node says its
-  first look of the boot isn't over and one of them says no return yet, and then only those the shell may bring by
-  itself, one that ran in a fence waiting for his press and one whose node and record don't
+  first look of the boot isn't over and one of them says no return yet, and then only those
+  the shell may bring by itself, one that ran in a fence waiting for his press and one whose node and record don't
   say one fence begun by nothing, his press included: Reopen Them All's own walk opens the
   one that had a
   window classed as spawned, with no activation token, on its kept screen, niri asked for no
