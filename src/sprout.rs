@@ -2345,6 +2345,80 @@ pub(crate) mod tests {
         );
     }
 
+    /// A rule sending new work in `~/basin` to the cloud, begun in
+    /// `~/basin/trees`, and [`places::tests::home`] holding that folder.
+    fn basin_shared() -> (Vec<PrefersIn>, Held) {
+        let rule = PrefersIn {
+            folders: vec![PathBuf::from("basin")],
+            words: Vec::new(),
+            prefers: vec![Need::Cloud],
+            begins_in: Some(PathBuf::from("basin/trees")),
+            told: None,
+        };
+        let mut disk = places::tests::home();
+        disk.folders
+            .insert(PathBuf::from("/home/kestrel/basin/trees"));
+        (vec![rule], disk)
+    }
+
+    /// A sprout asked in the zone `wren`, which isn't checked out, on
+    /// the machine `on` or wherever placement chooses, as osprey's node
+    /// judges it by `rules` on `disk`.
+    fn wren_ruled(on: Option<&str>, rules: &[PrefersIn], disk: &Held) -> Sprouted {
+        let home = Path::new("/home/kestrel");
+        let asked = sprouting("tidy the rows", Some("wren"), on);
+        let mut sprouted = starting(&asked, home, home, "osprey", disk).expect("it starts");
+        let _ = as_declared(&mut sprouted, &asked, home, (&[], rules), disk);
+        sprouted
+    }
+
+    // The person's sprout of 11 December 2026 named a zone of his
+    // checkout that isn't checked out at home, to a room. It began at
+    // the checkout's top, so the rule that moves such work to where
+    // rooms cut trees moved it with no zone: the room cut no tree and
+    // its session stood in its account's home, told to work in a tree
+    // of its own. A zone named by its place rides the start a rule
+    // moves, checked out where it was asked or not; one no rule moves
+    // begins at its checkout's top and is told why, as before.
+    #[test]
+    fn a_zone_not_checked_out_rides_the_start_a_rule_moves_as_one_checked_out_does() {
+        let (rules, disk) = basin_shared();
+        for on in [Some("tern"), None] {
+            let moved = wren_ruled(on, &rules, &disk);
+            let zone = Some(PathBuf::from("areas/tools/wren"));
+            assert_eq!(moved.start.zone, zone, "{on:?}: the start carries its zone");
+            assert_eq!(moved.cut, zone, "{on:?}: and its asker is told of it");
+            assert_eq!(moved.start.folder, Some(PathBuf::from("basin/trees")));
+            let told = moved.start.command.join(" ");
+            assert!(
+                told.contains(
+                    "It was asked to begin in ~/basin/trees/root/src/areas/tools/wren, and \
+                     begins in ~/basin/trees instead"
+                ),
+                "{on:?}: told where it was asked to begin: {told}"
+            );
+            assert!(
+                told.contains("Within the tree you work in, work in areas/tools/wren, where"),
+                "{on:?}: and where to work in its tree: {told}"
+            );
+            assert!(
+                !told.contains("isn't checked out"),
+                "{on:?}: and nothing of a checkout it never begins in: {told}"
+            );
+        }
+        let stays = wren_ruled(Some("tern"), &shared(), &disk);
+        assert_eq!(stays.start.zone, None, "no rule moves it: no zone");
+        assert_eq!(
+            stays.start.folder,
+            Some(PathBuf::from("basin/trees/root/src"))
+        );
+        let told = stays.start.command.join(" ");
+        assert!(
+            told.contains("//areas/tools/wren, which isn't checked out in"),
+            "and it is told why it begins at the top: {told}"
+        );
+    }
+
     #[test]
     fn a_place_named_that_is_none_or_several_is_refused_saying_which() {
         let several = named("reef").err().expect("refused");

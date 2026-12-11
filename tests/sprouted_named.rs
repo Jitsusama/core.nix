@@ -1,7 +1,12 @@
 //! `mycelium sprout` as a worker's session asks it, naming more than
 //! its words and where its lane begins: each thing named goes to the
 //! worker socket for the node to judge, and none stops the command
-//! before it asks.
+//! before it asks. And as the person asks it, naming a zone that isn't
+//! checked out here and what its machine must be: what it asks its
+//! node to begin it in.
+
+use std::path::Path;
+use std::process::Command;
 
 mod sprout;
 
@@ -137,5 +142,89 @@ fn a_sprout_below_asked_for_no_repository_says_the_word_to_the_worker_socket() {
             .as_str()
             .is_some_and(|folder| folder.starts_with('/') && folder.ends_with("src/rows/none")),
         "a folder so named where it stands goes whole, as any: {whole}, {said}"
+    );
+}
+
+/// `mycelium sprout` with `args`, as the person asks it from `home`,
+/// whose machine declares the `rules` of what work would rather, and
+/// has the folder `~/trees` for one to begin work in: whether it went
+/// well.
+fn sprout_ruled(home: &Path, socket: &Path, rules: &serde_json::Value, args: &[&str]) -> bool {
+    let config = home.join("config");
+    std::fs::create_dir_all(config.join("mycelium")).expect("its configuration");
+    std::fs::create_dir_all(home.join("trees")).expect("where a rule begins work");
+    let declared = serde_json::json!({
+        "reach": [], "outlives": [], "costs_money": false, "taints": [], "prefers_in": rules
+    });
+    std::fs::write(config.join("mycelium/declared.json"), declared.to_string())
+        .expect("what the machine declares");
+    Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "work", "--socket"])
+        .arg(socket)
+        .arg("sprout")
+        .args(args)
+        .current_dir(home)
+        .env("HOME", home)
+        .env("XDG_CONFIG_HOME", &config)
+        .env("XDG_RUNTIME_DIR", home.join("r"))
+        .env("XDG_STATE_HOME", home.join("s"))
+        .env_remove("MYCELIUM_WORKER_SOCKET")
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .output()
+        .expect("mycelium runs")
+        .status
+        .success()
+}
+
+// A node from before a zone not checked out rode its start hears a
+// place's name, begins it at the checkout's top and moves it with no
+// zone. Where the sprout is another machine's to judge and this
+// machine's own rules move it, the command asks for the zone's own
+// folder, as `places` lists it, which such a node moves with its zone
+// as it does any folder below a checkout. Where no rule here moves
+// it, the place goes by its name, as before.
+#[test]
+fn a_zone_not_checked_out_that_a_rule_moves_is_asked_as_its_own_folder() {
+    let (home, rows) = checkout_on_tern();
+    std::fs::create_dir(rows.join(".meta")).expect("the checkout's records");
+    std::fs::write(
+        rows.join(".meta/manifest.json"),
+        r#"{"//areas/tools/wren": {}}"#,
+    )
+    .expect("its zones");
+    let socket = home.path().join("now.sock");
+    let started = || {
+        let held = serde_json::json!({
+            "machine": "tern", "held": "5e55", "folder": rows, "attach": ["mycelium"]
+        });
+        always(serde_json::json!({"Ok": {"Started": held}}))
+    };
+    let asked = node_answering(&socket, vec![started(), started()]);
+    let named = ["--need=cloud", "--in=//areas/tools/wren", "make", "tea"];
+
+    let moving = serde_json::json!([
+        {"folders": ["src"], "prefers": ["cloud"], "begins_in": "trees"}
+    ]);
+    for rules in [moving, serde_json::json!([])] {
+        let ran = sprout_ruled(home.path(), &socket, &rules, &named);
+        assert!(ran, "declaring {rules}, it started");
+    }
+
+    let folders: Vec<serde_json::Value> = asked
+        .lock()
+        .expect("the asks kept")
+        .iter()
+        .map(|line| {
+            let ask: serde_json::Value = serde_json::from_str(line).expect("an ask is JSON");
+            ask["Sprout"]["folder"].clone()
+        })
+        .collect();
+    assert_eq!(
+        folders,
+        [
+            serde_json::json!(rows.join("areas/tools/wren")),
+            serde_json::json!("//areas/tools/wren")
+        ],
+        "moved by a rule here, it is asked as its folder; unmoved, by its name"
     );
 }
