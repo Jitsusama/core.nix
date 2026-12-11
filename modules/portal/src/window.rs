@@ -7076,6 +7076,67 @@ mod tests {
     }
 
     #[test]
+    fn the_buffers_a_window_takes_up_say_at_his_first_look_which_come_back_and_which_ended() {
+        let script = "echo ready; sleep 30";
+        let (opens, state) = keeping("buffers-after-a-boot", script, Came::Named);
+        let kept = state.last("home").beside("buffers").expect("a file");
+        let mut opened = window_on(opens, (80, 15));
+        opened.until("ready");
+        opened.window.clock = || NOW;
+        assert_eq!(opened.states(), 0, "asked with every buffer's cell held");
+        // What the window before kept, read just after a boot: the
+        // node holds the gate's cell alone. A test's window is handed
+        // what it asks the node by only once it is open, so the
+        // buffers are taken up again here, as its opening takes them.
+        let was = |address: &str, name: &str, session: &str| {
+            format!(
+                "{address}\tname={name}\tquest=\tsession={session}\tseen={}\n",
+                NOW - 3600
+            )
+        };
+        let before = [
+            was("NEARBY", "lanes Are Woven", "s1"),
+            was("ROOMS1", "Rooms Link", "s2"),
+            was("SPENT1", "spent Rooms Close", "s3"),
+        ];
+        std::fs::write(&kept, before.concat()).expect("it's written");
+        opened.window.takes_up_buffers();
+        assert_eq!(
+            opened.states(),
+            1,
+            "the node wasn't asked how their sessions stand as they were taken up"
+        );
+        // Its answer comes before any key of his can: two it brings
+        // back, one not begun yet and one asked for, and one that
+        // ended by itself.
+        let stand = json!([
+            {"key": "session:s1", "kind": "session", "state": "ended", "machine": "kestrel",
+                "at": "2026-12-08T11:40:00.000Z",
+                "returning": {"state": "waits", "was": "h1", "why": "it waits its turn"}},
+            {"key": "session:s2", "kind": "session", "state": "ended", "machine": "kestrel",
+                "at": "2026-12-08T11:40:00.000Z", "returning": {"state": "asked", "was": "h2"}},
+            {"key": "session:s3", "kind": "session", "state": "ended", "machine": "kestrel",
+                "at": "2026-12-08T11:48:00.000Z"},
+        ]);
+        let heard = Told::Reach(Answered::States(stand.as_array().cloned()));
+        opened.window.hear(heard).expect("it hears");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "ls");
+        assert!(lists(&opened, "Buffers", "4 of 4"), "{:?}", opened.rows());
+        for (address, says) in [
+            ("NEARBY", "waits to start"),
+            ("ROOMS1", "starting again"),
+            ("SPENT1", "ended 12 min"),
+        ] {
+            let row = row_of(&opened, address);
+            assert!(row.contains(&format!("{says}  {address}")), "{row:?}");
+        }
+        // And his look asks nothing more, the answer under a minute
+        // old: no row waits on one to say what it is.
+        assert_eq!(opened.states(), 0, "asked again at his first look");
+    }
+
+    #[test]
     fn a_buffer_the_node_holds_no_cell_for_is_listed_gone_opens_nothing_and_goes_by_dd() {
         let script = "echo ready; sleep 30";
         let (opens, state) = keeping("buffers-gone", script, Came::Named);
