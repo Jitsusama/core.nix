@@ -8860,7 +8860,7 @@ impl<S: Store> End<S> {
         let mut taken: Vec<String> = Vec::new();
         let now = now();
         for presence in standing.iter().filter(|presence| {
-            stands(presence) && presence.elsewhere.as_deref() != Some(self.other.as_str())
+            kept_standing(presence) && presence.elsewhere.as_deref() != Some(self.other.as_str())
         }) {
             if presence.session == session
                 && (presence.lives || woken_here(presence))
@@ -8891,7 +8891,7 @@ impl<S: Store> End<S> {
     fn moving_from(&self, standing: &[store::Presence], session: &str) -> Option<String> {
         standing.iter().find_map(|presence| {
             let machine = presence.elsewhere.as_deref()?;
-            (stands(presence)
+            (kept_standing(presence)
                 && presence.session == session
                 && machine != self.other
                 && self.store.is_worker(machine))
@@ -16287,14 +16287,22 @@ fn carried_in(told: &io::Result<Vec<Value>>, other: &str, session: &str) -> io::
     }
 }
 
-/// Whether `presence` stands for a session: one living, or one parked this
-/// boot, here or, as its machine says, on another, or one its pi host
-/// here woke ([`woken_here`]), and none whose own word says it ended
-/// ([`says_ended`]).
+/// Whether `presence` stands for a session: one the store keeps
+/// standing ([`kept_standing`]), and none whose own word says it
+/// ended ([`says_ended`]).
 pub(crate) fn stands(presence: &store::Presence) -> bool {
+    !says_ended(&presence.body) && kept_standing(presence)
+}
+
+/// Whether the store keeps `presence` for a session, whatever its
+/// word says of an end: one living, or one parked this boot, here
+/// or, as its machine says, on another, or one its pi host here
+/// woke ([`woken_here`]). For as long the store refuses a worker's
+/// word under the session's id, so a link holds the id that long
+/// too ([`holds_name`]), where the addresses go with the word.
+fn kept_standing(presence: &store::Presence) -> bool {
     let boot = store::folders::boot_id();
-    !says_ended(&presence.body)
-        && (presence.lives || parked_in(&presence.body, boot.as_deref()) || woken_here(presence))
+    presence.lives || parked_in(&presence.body, boot.as_deref()) || woken_here(presence)
 }
 
 /// Whether the word `body` says its session ended: it names an `ended`
@@ -16304,8 +16312,9 @@ pub(crate) fn stands(presence: &store::Presence) -> bool {
 /// of this machine's as living while the process that wrote it runs,
 /// and another machine's as living whatever it says. So a link reads
 /// the word itself: a session that says it ended is said to no end as
-/// living, has no stub told of it and holds no name, whatever the
-/// store makes of its writer.
+/// living, has no stub told of it and holds no address, whatever the
+/// store makes of its writer. Its id alone it holds for as long as
+/// the store keeps its word ([`kept_standing`]).
 fn says_ended(body: &Value) -> bool {
     body.get("ended").is_some_and(|ended| !ended.is_null())
 }
@@ -16341,10 +16350,14 @@ fn long_gone(presence: &store::Presence, now: i64) -> bool {
 }
 
 /// Whether `presence` holds `name`, one it answers to, against a
-/// worker's word at `now`: it stands ([`stands`]), and `name` is its
-/// own id, or its machine isn't long gone ([`long_gone`]). Its id it
-/// holds for as long as it stands, as the store keeps a session's
-/// presence for the machine that has it, whatever a worker says.
+/// worker's word at `now`: `name` is its own id and the store keeps
+/// it standing ([`kept_standing`]), or it stands ([`stands`]) and
+/// its machine isn't long gone ([`long_gone`]). Its id it holds for
+/// as long as the store keeps a session's presence for the machine
+/// that has it, whatever a worker says and though its own word says
+/// it ended: let go sooner, the worker's word would reach a store
+/// that refuses it, wait unkept and be said to the node as a
+/// session held twice.
 /// Should its machine link again it holds each name again where its
 /// presence is taken as said, and a worker's session kept with one
 /// meanwhile is told so at the next word it signs with it
@@ -16352,7 +16365,10 @@ fn long_gone(presence: &store::Presence, now: i64) -> bool {
 /// any worker's is, so a name another worker's session was kept with
 /// meanwhile stays that one's.
 fn holds_name(presence: &store::Presence, name: &str, now: i64) -> bool {
-    stands(presence) && (name.eq_ignore_ascii_case(&presence.session) || !long_gone(presence, now))
+    if name.eq_ignore_ascii_case(&presence.session) {
+        return kept_standing(presence);
+    }
+    stands(presence) && !long_gone(presence, now)
 }
 
 /// When the first session among `presences` that holds its names

@@ -856,12 +856,13 @@ it says, so it keeps its `at`, and it carries no `ended` field.
 One told whole that says `relayedFrom` is kept as a stub is, with
 no `at`, by a node that hears its machine as no worker (The
 Socket, below). A session whose own word says an `ended` that
-isn't null lives no longer to a link, though the process that
-wrote the word runs on, as a pi that goes on to another session
-does, and though the word is another machine's, kept as it was
-said: it is said to no end as living, no stub is told of it, and
-it holds no name against a worker's word. The end of a session is
-told by an
+isn't null is taken by a link as ended in three things, though the
+process that wrote the word runs on, as a pi that goes on to
+another session does, and though the word is another machine's,
+kept as it was said: it is said to no end as living, no stub is
+told of it, and it holds no address against a worker's word. Its
+own id it holds against one for as long as the store keeps its
+word. The end of a session is told by an
 `Ended` frame of its own, whole or stub, at the pass that finds it
 no longer living; where the link drops before that pass, the
 hearer reads a session whose body says no `ended`, or says it
