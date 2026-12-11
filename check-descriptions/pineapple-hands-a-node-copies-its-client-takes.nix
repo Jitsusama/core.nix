@@ -8,5 +8,6 @@
   keeps, or a lock moving to a mycelium that keeps fewer, fails here rather than every room
   refusing every stop; what hands them is held first, on stand-ins that end each way a client
   can, one that outlasts its time and one that isn't there among them, and on the locked
-  client with copies it refuses, each failing by name, and a file of no copies fails
+  client with copies it refuses, each failing by name, and a file of no copies fails, as
+  does a file of no words
 ''

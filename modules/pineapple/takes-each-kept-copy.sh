@@ -21,11 +21,12 @@
 # that ending is a copy taken. Any other is said under the file's
 # line, with which of the three it missed, what that most likely means
 # and what the client said. A client that couldn't be started ends the
-# script at once, no copy having been shown; a file that holds no line
-# fails, nothing having been shown. This script's work goes in a
-# temporary folder, removed as it ends. A last line that ends in no
-# newline is handed as any other. Each copy's run is given the seconds
-# named fourth, 30 where none are, and is killed 5 seconds past them.
+# script at that line, no copy from it on having been shown; a file
+# that holds no line fails, nothing having been shown. This script's
+# work goes in a temporary folder, removed as it ends. A last line
+# that ends in no newline is handed as any other. Each copy's run is
+# given the seconds named fourth, 30 where none are, and is killed 5
+# seconds past them.
 #
 #   takes-each-kept-copy.sh MYCELIUM WORDS COPIES [SECONDS]
 set -euo pipefail
@@ -60,9 +61,9 @@ while IFS= read -r copy || [ -n "$copy" ]; do
     </dev/null >"$work/out" 2>"$work/err" || ended=$?
   why=
   if [ "$ended" = 125 ] || [ "$ended" = 126 ] || [ "$ended" = 127 ]; then
-    echo "takes-each-kept-copy: no copy was shown: $mycelium couldn't be"
-    echo "  started, or ended $ended as a program that couldn't be does. What"
-    echo "  starts it said:"
+    echo "takes-each-kept-copy: line $shown of $copies: $mycelium couldn't be"
+    echo "  started, or ended $ended as a program that couldn't be does, so no copy"
+    echo "  from that line on was shown. What starts it said:"
     sed 's/^/    /' "$work/err"
     exit 1
   elif [ "$ended" = 124 ]; then
@@ -88,8 +89,10 @@ while IFS= read -r copy || [ -n "$copy" ]; do
   realm named nowhere, to be dropped there"
   elif [ "$ended" != 1 ] && [ -s "$work/out" ]; then
     why="it ended $ended having printed something, where a copy taken ends 1 with
-  its node unasked: the client prints a word of how an ask ended only once its
-  node here was given it, so a node was found where none should listen"
+  its node unasked: the client prints a word of how an ask ended once its node
+  here was given it, and unasked alone before that, so a node was most likely
+  found where none should listen, or the locked client has gained an ending it
+  decides before it asks one"
   elif [ "$ended" != 1 ]; then
     why="it ended $ended, where a copy taken ends 1 with its node unasked"
   elif [ -s "$work/out" ]; then

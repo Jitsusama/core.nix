@@ -10,13 +10,16 @@
 # or input, and in folders made new for each copy; one that ends any
 # other way must fail saying which way, one that outlasts its seconds
 # and one that heeds no asking to stop among them; and one that isn't
-# there must end the script at once. Then on the locked client itself,
+# there, or ends as one that couldn't be started does, at its first
+# copy or a later one, must end the script at that line. Then on the
+# locked client itself,
 # with files made here of a copy it takes and then one it refuses
 # before it asks its node: a field no room keeps, a field of another
 # shape, a field under `resumed` no room keeps and a record past the
 # most bytes a room keeps. Each must fail naming the second line
 # alone, as refused, and one refused ahead of one taken the first
-# alone. A file of no line must fail. Only then are the copies shown.
+# alone. A file of no words and a file of no line must each fail.
+# Only then are the copies shown.
 # This script's work goes in a temporary folder, removed as it ends.
 #
 #   holds-what-takes-each-kept-copy.sh TAKES MYCELIUM WORDS COPIES
@@ -39,12 +42,13 @@ readonly unasked="mycelium: this machine's node couldn't be asked: no node is he
 # Words no carrier asks with, which the stand-ins are asked by.
 printf '%s\n' 'first second -- third' >"$work/asks"
 
-# Stands a stand-in for mycelium at $work/NAME, which reads its input
-# to the end, notes the words it is asked with, a word a line, what
-# its environment holds, and each of its home, state and runtime
-# folders that isn't a folder holding nothing, leaves a file in each,
-# does FIRST where that is given, and ends STATUS having printed OUT
-# and said ERR.
+# Stands a stand-in for mycelium at $work/NAME, which does FIRST
+# before all else where that is given, so one that is to heed no
+# asking to stop does so from its first line, reads its input to the
+# end, notes the words it is asked with, a word a line, what its
+# environment holds, and each of its home, state and runtime folders
+# that isn't a folder holding nothing, leaves a file in each, and
+# ends STATUS having printed OUT and said ERR.
 stand_in() {
   local at="$work/$1" shell
   shell=$(command -v bash)
@@ -57,6 +61,7 @@ stand_in() {
   {
     echo "#!${shell}"
     cat <<'STANDS'
+. "$0.first"
 cat >/dev/null
 printf '%s\n' "$@" >>"$0.asked"
 env >"$0.env"
@@ -66,7 +71,6 @@ for its in "${HOME:-}" "${XDG_STATE_HOME:-}" "${XDG_RUNTIME_DIR:-}"; do
   fi
   : >"$its/left" || :
 done
-. "$0.first"
 cat "$0.out"
 cat "$0.err" >&2
 exit "$(cat "$0.status")"
@@ -186,19 +190,39 @@ fails "a client that reads no act in the words" "$work/unread" "$work/one" \
 stand_in found 69 "unreached
 " "mycelium: unreached: no link to room is up"
 fails "a client whose node was asked and reached no room" "$work/found" \
-  "$work/one" "so a node was found" "The script takes a node that answers as none."
+  "$work/one" "so a node was most likely" \
+  "The script takes a node that answers as none."
 stand_in slow 1 "" "$unasked" "sleep 30"
 fails "a client that isn't done in its second" "$work/slow" "$work/one" \
   "it wasn't done in the 1 seconds" "The script gives a client no end of time." 1
 stand_in deaf 1 "" "$unasked" "trap '' TERM; sleep 30"
 fails "a client that heeds no asking to stop" "$work/deaf" "$work/one" \
   "it was killed" "The script waits on a client that won't stop." 1
+readonly unshown="from that line on was shown"
 fails "a client that isn't there" "$work/absent" "$work/two" \
-  "no copy was shown" "The script takes a client it couldn't start as one."
-said_so=$(grep -c "no copy was shown" "$work/said") || :
-if [ "$said_so" != 1 ]; then
+  "$unshown" "The script takes a client it couldn't start as one."
+said_so=$(grep -c "$unshown" "$work/said") || :
+if [ "$said_so" != 1 ] || ! grep -q "^takes-each-kept-copy: line 1 of " "$work/said"; then
   echo "$me: a client that isn't there should end the script at its first copy,"
-  echo "  said once, and it went on to the second:"
+  echo "  said once of line 1, and the script said:"
+  sed 's/^/    /' "$work/said"
+  exit 1
+fi
+stand_in unrun 126 "" "timeout: failed to run command"
+fails "a client ending 126, as one that can't be run" "$work/unrun" \
+  "$work/one" "$unshown" "The script takes a client it couldn't run as one."
+stand_in unmade 125 "" "timeout: fork system call failed"
+fails "a client ending 125, as one timeout couldn't start" "$work/unmade" \
+  "$work/one" "$unshown" "The script takes a client it couldn't start as one."
+# One that takes its first copy and can't be started at its second.
+stand_in later 1 "" "$unasked" \
+  "[ ! -e '$work/later.once' ] || exit 127; : >'$work/later.once'"
+fails "a client that can't be started at its second copy" "$work/later" \
+  "$work/two" "$unshown" "The script takes a client it couldn't start as one."
+if ! grep -q "^takes-each-kept-copy: line 2 of " "$work/said" \
+  || grep -q "^takes-each-kept-copy: line 1 of " "$work/said"; then
+  echo "$me: a client that takes its first copy and can't be started at its"
+  echo "  second should end the script naming line 2 alone, and the script said:"
   sed 's/^/    /' "$work/said"
   exit 1
 fi

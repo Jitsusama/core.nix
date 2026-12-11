@@ -154,10 +154,14 @@ fn pressed_on_the_least(state: &Path) -> Value {
 fn scratch() -> PathBuf {
     let state = std::env::temp_dir().join(format!("pineapple-kept-copies-{}", std::process::id()));
     let _ = fs::remove_dir_all(&state);
-    fs::create_dir(&state).expect(
-        "a scratch folder of this case's own is made new: one found there that \
-         couldn't be removed is another's, and nothing is resumed through it",
-    );
+    fs::create_dir(&state).unwrap_or_else(|why| {
+        panic!(
+            "a scratch folder of this case's own is made new at {}: one found there \
+             that couldn't be removed is another's, and nothing is resumed through \
+             it: {why}",
+            state.display()
+        )
+    });
     fs::create_dir(state.join("stops")).expect("a scratch folder is made");
     state
 }
