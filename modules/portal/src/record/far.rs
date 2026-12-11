@@ -1,0 +1,389 @@
+//! A session's page read from the realm's node: where the session's
+//! log is on no disk of this machine, the node is asked for its
+//! entries on its socket, and says them as the reader on the machine
+//! that holds the log says them, each entry as the line of JSON pi's
+//! log keeps it as (mycelium's PROTOCOL.md, Entries). The page is
+//! given the same entries a log here would give it, so it reads the
+//! same from either.
+//!
+//! The ask is one line on a connection of its own, since a
+//! connection that opens with the daemon interface's hello is
+//! answered that interface alone. The node answers that it is
+//! reading, or refuses in a sentence of its own, and then says the
+//! reader's bytes a piece a line until it says how that ended. An
+//! answer the node cut at a bound of its own, or one that stops with
+//! no ending said, is asked on after the last entry read whole: what
+//! came after the last line break is no line then, and is dropped.
+//!
+//! A node's refusal is the error, in the node's words and nothing
+//! added, so who shows it says what the node said. A node that
+//! carries no session's entries from another machine yet says so
+//! itself, and the day it carries them nothing here changes.
+//!
+//! The reader says one log: the logs a session rolled over from are
+//! not said, so a log that names one starts the page later than the
+//! talk did, and the page says so first.
+
+use std::io::{self, BufRead, BufReader, Write};
+use std::os::unix::net::UnixStream;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use serde_json::{Value, json};
+use terminal_kit::layout::cut;
+
+use super::Page;
+use crate::wrote;
+
+/// How long the node may say nothing in the middle of an answer
+/// before it's taken to have stopped: it says a reader's bytes as
+/// they come and ends an answer itself at five minutes, so half a
+/// minute of nothing is a node or a link that hangs, on a loaded
+/// machine too.
+const QUIET: Duration = Duration::from_secs(30);
+
+/// The most squares of an answer that is none which the error says.
+const SAID: usize = 120;
+
+/// One session's record as the node says its entries: asked whole
+/// once, and after the last entry read from then on.
+pub struct Far {
+    socket: PathBuf,
+    session: String,
+    /// The last entry read whole, which the next ask names.
+    last: Option<String>,
+    page: Page,
+    /// Whether the log said rolled over from one that isn't said.
+    later: bool,
+}
+
+/// How one ask ended.
+#[derive(Default)]
+struct Asked {
+    /// Whether the node said the reader ended, having said all.
+    whole: bool,
+    /// Whether the page's lines changed.
+    changed: bool,
+}
+
+impl Far {
+    /// Asks the node at `socket` for the record of `session` whole,
+    /// and again after each answer it cut short until one ends.
+    ///
+    /// # Errors
+    ///
+    /// The node refused, in its words; it couldn't be asked; or it
+    /// stopped answering before it said any more of the record.
+    pub fn of(socket: &Path, session: &str) -> io::Result<Self> {
+        let mut far = Self {
+            socket: socket.to_owned(),
+            session: session.to_owned(),
+            last: None,
+            page: Page::default(),
+            later: false,
+        };
+        loop {
+            let from = far.last.clone();
+            if far.asks()?.whole {
+                return Ok(far);
+            }
+            // An answer cut short that read on is asked on from
+            // there; one that read nothing more would be again.
+            if far.last == from {
+                let hung = "the node stopped before the end of the session's entries";
+                return Err(io::Error::other(hung));
+            }
+        }
+    }
+
+    /// Asks the node for what the record gained since the last entry
+    /// read, and says whether that changed the page's lines.
+    ///
+    /// # Errors
+    ///
+    /// As `of`. The page keeps what it read, and asking again asks
+    /// after the last entry it read whole.
+    pub fn more(&mut self) -> io::Result<bool> {
+        Ok(self.asks()?.changed)
+    }
+
+    pub fn page(&self) -> &Page {
+        &self.page
+    }
+
+    /// Asks once, after the last entry read whole, and takes what
+    /// the node says until the answer ends or stops.
+    fn asks(&mut self) -> io::Result<Asked> {
+        let at = self.socket.display().to_string();
+        let unasked = |why: io::Error| {
+            let unasked = format!("the node at {at} couldn't be asked: {why}");
+            io::Error::new(why.kind(), unasked)
+        };
+        let stopped = |why: io::Error| {
+            let timed = matches!(
+                why.kind(),
+                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+            );
+            let stopped = if timed {
+                format!("the node at {at} said nothing for {} s", QUIET.as_secs())
+            } else {
+                format!("the node at {at} stopped answering: {why}")
+            };
+            io::Error::new(why.kind(), stopped)
+        };
+        let mut node = UnixStream::connect(&self.socket).map_err(unasked)?;
+        node.set_read_timeout(Some(QUIET)).map_err(unasked)?;
+        let mut ask = json!({"session": self.session});
+        if let Some(after) = &self.last {
+            ask["after"] = json!(after);
+        }
+        writeln!(node, "{}", json!({ "Entries": ask })).map_err(unasked)?;
+        let mut said = BufReader::new(node).lines();
+        let first = said.next().transpose().map_err(stopped)?;
+        let first = first.unwrap_or_default();
+        let answer: Value = serde_json::from_str(&first).unwrap_or_default();
+        if let Some(refused) = answer["Err"].as_str() {
+            return Err(io::Error::other(refused.to_owned()));
+        }
+        if !answer["Ok"]["Entering"].is_object() {
+            let unanswered = format!(
+                "the node answered an ask for a session's entries with {:?}",
+                cut(&first, SAID)
+            );
+            return Err(io::Error::other(unanswered));
+        }
+        let (mut held, mut asked) = (Vec::new(), Asked::default());
+        for line in said {
+            let entered: Value = serde_json::from_str(&line.map_err(stopped)?).unwrap_or_default();
+            if let Some(piece) = entered["Out"].as_str() {
+                let piece = STANDARD.decode(piece).map_err(|why| {
+                    io::Error::other(format!("the node said bytes that are no base64: {why}"))
+                })?;
+                held.extend(piece);
+                asked.changed |= self.takes(&mut held);
+            } else if entered == "Ended" {
+                asked.whole = true;
+                break;
+            } else if let Some(after) = entered["Cut"]["after"].as_str() {
+                self.last = Some(after.to_owned());
+                break;
+            } else if let Some(failed) = entered["Failed"].as_str() {
+                return Err(io::Error::other(failed.to_owned()));
+            }
+            // What a later node says that isn't known here is passed
+            // over, as a line of the reader's that is no entry is.
+        }
+        Ok(asked)
+    }
+
+    /// Takes each whole line of the reader's that `held` holds, and
+    /// leaves what follows the last line break to be added to. Says
+    /// whether the page's lines changed.
+    fn takes(&mut self, held: &mut Vec<u8>) -> bool {
+        let Some(end) = held.iter().rposition(|byte| *byte == b'\n') else {
+            return false;
+        };
+        let whole: Vec<u8> = held.drain(..=end).collect();
+        let mut changed = false;
+        for line in whole.split(|byte| *byte == b'\n') {
+            let Ok(said) = serde_json::from_slice::<Value>(line) else {
+                continue;
+            };
+            // The reader says the log's first line and where it is
+            // caught up to as well, neither of which is an entry.
+            let entry = &said["entry"];
+            let Some(id) = entry["id"].as_str() else {
+                continue;
+            };
+            let entry = entry.to_string();
+            if !self.later && wrote::rolled_from(&entry).is_some() {
+                self.later = true;
+                self.page.starts_later();
+                changed = true;
+            }
+            changed |= self.page.take(&entry);
+            self.last = Some(id.to_owned());
+        }
+        changed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::net::UnixListener;
+    use std::sync::mpsc::{self, Receiver};
+    use std::thread;
+
+    use super::*;
+    use crate::record::MISSING;
+    use crate::record::tests::said;
+    use crate::wrote::{Folder, replied, rolled, typed};
+
+    /// A node standing in on a socket of one test's own: it answers
+    /// each ask in turn with the lines given for it and hangs up,
+    /// and keeps what it was asked.
+    struct Node {
+        folder: Folder,
+        asked: Receiver<Value>,
+    }
+
+    impl Node {
+        fn of(test: &str, answers: Vec<Vec<String>>) -> Self {
+            let folder = Folder::of(test);
+            let listener = UnixListener::bind(folder.0.join("node")).expect("a socket is bound");
+            let (tell, asked) = mpsc::channel();
+            thread::spawn(move || {
+                for answer in answers {
+                    let Ok((mut client, _)) = listener.accept() else {
+                        return;
+                    };
+                    let mut ask = String::new();
+                    let heard = client.try_clone().expect("the connection, to read");
+                    let _ = BufReader::new(heard).read_line(&mut ask);
+                    // A test that has ended hears nothing more.
+                    let _ = tell.send(serde_json::from_str(&ask).unwrap_or_default());
+                    for line in answer {
+                        let _ = writeln!(client, "{line}");
+                    }
+                }
+            });
+            Self { folder, asked }
+        }
+
+        fn socket(&self) -> PathBuf {
+            self.folder.0.join("node")
+        }
+
+        /// The entry each ask so far named to be answered after.
+        fn after(&self) -> Vec<Option<String>> {
+            let after = |ask: Value| ask["Entries"]["after"].as_str().map(str::to_owned);
+            self.asked.try_iter().map(after).collect()
+        }
+    }
+
+    /// The node's first line of an answer it gives.
+    fn entering() -> String {
+        json!({"Ok": {"Entering": {"machine": "kestrel"}}}).to_string()
+    }
+
+    /// A piece of the reader's output, as the node says one.
+    fn out(piece: &str) -> String {
+        json!({"Out": STANDARD.encode(piece)}).to_string()
+    }
+
+    /// An entry as the harness's reader says it, a line.
+    fn entry(entry: &Value) -> String {
+        format!("{}\n", json!({"type": "entry", "entry": entry}))
+    }
+
+    const ENDED: &str = "\"Ended\"";
+
+    #[test]
+    fn a_record_the_node_says_is_read_whole_and_then_what_it_gained() {
+        let header = json!({"type": "header", "header": {"type": "session", "id": "s1"}});
+        let (one, two) = (entry(&typed("e1", "One")), entry(&replied("e2", "Two")));
+        let caught = json!({"type": "caught-up", "last": "e2"});
+        // A line of the reader's goes over as many pieces as hold it.
+        let (start, end) = one.split_at(30);
+        let first = [
+            entering(),
+            out(&format!("{header}\n{start}")),
+            out(&format!("{end}{two}{caught}\n")),
+            ENDED.to_owned(),
+        ];
+        // A reader that doesn't hold the entry named says the log
+        // from its start, and each entry is taken once.
+        let three = entry(&typed("e3", "Three"));
+        let second = [entering(), out(&format!("{one}{two}{three}")), ENDED.into()];
+        let node = Node::of("record-far-whole", vec![first.to_vec(), second.to_vec()]);
+        let mut far = Far::of(&node.socket(), "s1").expect("the node says the record");
+        assert_eq!(said(far.page()), ["Person e1: One", "Model e2: Two"]);
+        let asked = node.asked.try_recv().expect("it was asked");
+        assert_eq!(asked, json!({"Entries": {"session": "s1"}}), "the whole");
+        assert_eq!(far.more().ok(), Some(true), "an entry gained");
+        assert_eq!(
+            node.after(),
+            [Some("e2".to_owned())],
+            "asked after the last"
+        );
+        let held = ["Person e1: One", "Model e2: Two", "Person e3: Three"];
+        assert_eq!(said(far.page()), held, "what it gained, after the rest");
+    }
+
+    #[test]
+    fn an_answer_cut_short_is_asked_on_after_the_last_entry_read_whole() {
+        let lines = [
+            entry(&typed("e1", "One")),
+            entry(&replied("e2", "Two")),
+            entry(&typed("e3", "Three")),
+        ];
+        let half = |line: &str| line[..20].to_owned();
+        let cut = json!({"Cut": {"after": "e1", "why": "32 MiB an answer: ask again"}});
+        let answers = vec![
+            // The node cut the reader at a bound of its own.
+            vec![
+                entering(),
+                out(&(lines[0].clone() + &half(&lines[1]))),
+                cut.to_string(),
+            ],
+            // The node went with no ending said.
+            vec![entering(), out(&(lines[1].clone() + &half(&lines[2])))],
+            vec![entering(), out(&lines[2]), ENDED.to_owned()],
+        ];
+        let node = Node::of("record-far-cut", answers);
+        let far = Far::of(&node.socket(), "s1").expect("the node says the record");
+        let held = ["Person e1: One", "Model e2: Two", "Person e3: Three"];
+        assert_eq!(said(far.page()), held, "half a line is no line");
+        let (one, two) = (Some("e1".to_owned()), Some("e2".to_owned()));
+        assert_eq!(node.after(), [None, one, two], "each asked on from there");
+    }
+
+    #[test]
+    fn a_node_that_gives_none_of_a_record_says_why_in_its_own_words() {
+        let refusal = "that session runs on kestrel, and no link carries a session's entries yet";
+        let failed = "this machine's reader of entries ended badly (1)";
+        let answers = vec![
+            vec![json!({ "Err": refusal }).to_string()],
+            vec![entering(), json!({ "Failed": failed }).to_string()],
+            vec![entering()],
+            vec!["{\"id\":1,\"ok\":true}".to_owned()],
+        ];
+        let node = Node::of("record-far-refused", answers);
+        let why = |socket: &Path| {
+            let read = Far::of(socket, "s1").map(|far| said(far.page()));
+            read.expect_err("no record is read").to_string()
+        };
+        assert_eq!(
+            why(&node.socket()),
+            refusal,
+            "a refusal, as the node said it"
+        );
+        assert_eq!(why(&node.socket()), failed, "a reader that failed");
+        let stopped = "the node stopped before the end of the session's entries";
+        assert_eq!(why(&node.socket()), stopped, "a node that went at once");
+        let unanswered = why(&node.socket());
+        let other = "\\\"ok\\\":true";
+        assert!(unanswered.contains(other), "no answer to it: {unanswered}");
+        let nowhere = node.folder.0.join("nowhere");
+        let unasked = why(&nowhere);
+        let at = format!("the node at {} couldn't be asked", nowhere.display());
+        assert!(unasked.starts_with(&at), "no node there: {unasked}");
+    }
+
+    #[test]
+    fn a_log_that_rolled_over_starts_its_page_later_since_one_log_is_said() {
+        let lines = [
+            entry(&typed("e3", "Three")),
+            entry(&rolled("r1", "/logs/2026-12-09T10-00-00-000Z_s0.jsonl")),
+            entry(&replied("e4", "Four")),
+        ];
+        let answer = vec![entering(), out(&lines.concat()), ENDED.to_owned()];
+        let node = Node::of("record-far-rolled", vec![answer]);
+        let far = Far::of(&node.socket(), "s1").expect("the node says the record");
+        let missing = format!("Missing : {MISSING}");
+        let held = [&missing, "Person e3: Three", "Model e4: Four"];
+        assert_eq!(said(far.page()), held);
+    }
+}

@@ -3,17 +3,23 @@
 //! the test's own, and written on as the log grows; and how it ends
 //! for a session with no log there, which the window tells by its
 //! code from any other end. Run as the binary since the window runs
-//! it so, and goes by what it writes and how it ends alone. It asks
-//! no node anything, so no node stands in here.
+//! it so, and goes by what it writes and how it ends alone. A
+//! session with no log there is asked of the node at the socket it's
+//! named, which a socket of the test's own stands in for, answering
+//! as mycelium's PROTOCOL.md has a node answer an ask for entries:
+//! no node is run.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::Duration;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::json;
 use test_pace::Timed;
 
@@ -49,6 +55,28 @@ fn asked(folder: &Folder, session: &str) -> Command {
     program.arg(session).env_clear();
     program.env("PI_CODING_AGENT_SESSION_DIR", &folder.0);
     program
+}
+
+/// A node standing in at a socket under `folder`: it answers each
+/// ask in turn with the lines given for it and hangs up. Gives the
+/// socket.
+fn node(folder: &Folder, answers: Vec<Vec<String>>) -> PathBuf {
+    let socket = folder.0.join("node");
+    let listener = UnixListener::bind(&socket).expect("a socket is bound");
+    thread::spawn(move || {
+        for answer in answers {
+            let Ok((mut asker, _)) = listener.accept() else {
+                return;
+            };
+            let heard = asker.try_clone().expect("the connection, to read");
+            let _ = BufReader::new(heard).read_line(&mut String::new());
+            for line in answer {
+                // A program that has ended hears nothing more.
+                let _ = writeln!(asker, "{line}");
+            }
+        }
+    });
+    socket
 }
 
 /// The program running, and each row it writes as it writes it.
@@ -143,4 +171,55 @@ fn a_session_with_no_log_on_this_machine_ends_it_as_not_found() {
     // With no session named it's told how it's asked.
     let unasked = asked(&folder, "s1").arg("s2").output().expect("it runs");
     assert_eq!(unasked.status.code(), Some(64), "two sessions named");
+    let unasked = asked(&folder, "s1").arg("--node").output();
+    let unasked = unasked.expect("it runs");
+    assert_eq!(unasked.status.code(), Some(64), "an option it doesn't take");
+}
+
+#[test]
+fn a_session_with_no_log_here_is_asked_of_the_node_and_written_on_as_it_says_more() {
+    let folder = Folder::of("afar");
+    let entering = json!({"Ok": {"Entering": {"machine": "kestrel"}}}).to_string();
+    // An entry as the harness's reader says one, a line, and that
+    // line as the node says a piece of the reader's output.
+    let typed = json!({"type": "entry", "entry": {"type": "message", "id": "e1",
+        "message": {"role": "user", "content": "Run the gate"}}});
+    let replied = json!({"type": "entry", "entry": {"type": "message", "id": "e2",
+        "parentId": "e1", "message": {"role": "assistant",
+        "content": [{"type": "text", "text": "It passed."}]}}});
+    let out = |said: &serde_json::Value| json!({"Out": STANDARD.encode(format!("{said}\n"))});
+    let ended = "\"Ended\"".to_owned();
+    let answers = vec![
+        vec![entering.clone(), out(&typed).to_string(), ended.clone()],
+        vec![entering, out(&replied).to_string(), ended],
+    ];
+    let socket = node(&folder, answers);
+    let mut asked = asked(&folder, "s1");
+    asked.arg("--socket").arg(&socket);
+    let mut running = Running::start(asked);
+    running.until("Run the gate");
+    running.until("It passed.");
+}
+
+#[test]
+fn a_record_the_node_refuses_ends_it_as_not_found_in_the_node_s_words_alone() {
+    let folder = Folder::of("refused");
+    let refusal = "that session runs on kestrel, and no link carries a session's entries yet";
+    let socket = node(&folder, vec![vec![json!({"Err": refusal}).to_string()]]);
+    let ran = asked(&folder, "s1").arg("--socket").arg(&socket).output();
+    let ran = ran.expect("the program runs");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(66), "how it ended: {said}");
+    // The window says the last line the program wrote as its why.
+    assert_eq!(said, format!("{refusal}\n"), "what it said");
+    assert_eq!(ran.stdout, b"", "it wrote a page of no record");
+    // A socket no node listens at is said the same way.
+    let nowhere = folder.0.join("nowhere");
+    let ran = asked(&folder, "s1").arg("--socket").arg(&nowhere).output();
+    let ran = ran.expect("the program runs");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(66), "how it ended: {said}");
+    let unasked = format!("the node at {} couldn't be asked", nowhere.display());
+    assert!(said.starts_with(&unasked), "what it said: {said:?}");
+    assert_eq!(said.lines().count(), 1, "one line: {said:?}");
 }

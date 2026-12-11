@@ -15,6 +15,9 @@ publish = false
 # portal owns every character it shows, with the pseudo-terminal its join
 # runs on.
 alacritty_terminal = "0.26"
+# The bytes of a session's entries as the node says them, a piece a
+# line (src/record/far.rs): the version the screen's own crates take.
+base64 = "0.22"
 # The window's own terminal: raw keys, its size, and each character drawn
 # in place, as the guide's screen is; and what a cell copies handed to
 # the terminal's clipboard.
