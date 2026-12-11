@@ -39,7 +39,10 @@ through axe-core and its own console.
    a foot or outside the main part, and among the page's own words a line
    of two keycaps or more that each name a key the Keys list names; a
    keycap on a control is that control's own, and a page says a tool's
-   keys where it explains them. It opens the list and closes it.
+   keys where it explains them. It reads the page at rest, so a hint an
+   interface shows on approach, in a drawer once opened or beside what
+   holds focus, is none it counts (`interface.md`). It opens the list and
+   closes it.
    Then run `layout.js`, beside it, the same way: things side by side
    ending level with their parts in line and none squeezed under 256 px,
    and every fold opening without moving anything beside or above it. It

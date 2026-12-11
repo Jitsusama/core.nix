@@ -262,6 +262,19 @@ def test_a_line_of_the_pages_own_keys_opening_its_words_is_key_help(tab: Page) -
     assert probed(tab, read(words=other)) == [], "q is no key of this page's"
 
 
+def test_a_hint_an_interface_shows_only_on_approach_is_no_key_help(tab: Page) -> None:
+    """Read at rest, a drawer's keys that wait for focus aren't drawn, so aren't counted."""
+    drawer = (
+        '<aside><p style="visibility: hidden"><kbd>j</kbd> <kbd>k</kbd> step</p></aside>'
+        "<section hidden><p><kbd>j</kbd> and <kbd>k</kbd> step</p></section>"
+    )
+    assert probed(tab, read(words=drawer), kind=INTERFACE) == []
+    at_rest = drawer.replace(' style="visibility: hidden"', "")
+    found = probed(tab, read(words=at_rest), kind=INTERFACE)
+    assert len(found) == 1, found
+    assert found[0].startswith(KEY_HELP), found
+
+
 def test_a_question_mark_keycap_in_the_pages_words_is_no_key_help(tab: Page) -> None:
     """A page about a tool says that tool's keys, ? among them, by its place and not its letter."""
     words = (
