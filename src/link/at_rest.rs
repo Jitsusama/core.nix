@@ -22,6 +22,8 @@ use std::{
 
 use tokio::sync::Notify;
 
+use super::aside::StoodAside;
+
 /// The words that end what a machine at rest is said stopped by, in
 /// what a node answers of its machines
 /// ([`crate::facts::Stopped::rests`]).
@@ -75,6 +77,10 @@ struct Kept {
     of: Mutex<Of>,
     /// Told at each change.
     moved: Notify,
+    /// The ways that stand aside, which are no rest: kept here so
+    /// what asks of a machine by name, which holds this record,
+    /// reaches them ([`AtRest::aside`]).
+    aside: StoodAside,
 }
 
 #[derive(Debug, Default)]
@@ -471,6 +477,14 @@ impl AtRest {
             }
             moved.await;
         }
+    }
+
+    /// The ways that stand aside, their way in having said their
+    /// machine is stopped, which a take that names the machine has
+    /// dialled once more ([`StoodAside::names`]).
+    #[must_use]
+    pub fn aside(&self) -> &StoodAside {
+        &self.0.aside
     }
 
     fn of(&self) -> MutexGuard<'_, Of> {

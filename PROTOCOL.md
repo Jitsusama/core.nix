@@ -5095,18 +5095,36 @@ Three seams shape a link:
   read the same way, says the machine exists but is stopped, as a
   cloud machine someone stopped keeps its disks: it is never
   released, since what lanes left there is kept, and isn't dialled
-  again until it is named afresh, since a dial before only fails
-  again. One the node made reads stopped among the realm's machines,
+  again until it is named afresh, or a take names one the node was
+  given (below), since a dial before only fails again. One the node
+  made reads stopped among the realm's machines,
   since when and on what words, and takes no start, but stays in the
   book, so a node started again before its time dials it again, and a
   start it alone would take has it started again, as a start says. One a
   `--vias-file` line names is dialled again at the first read that
   finds the file changed in any way, and one given by `--via` once the
   node starts again, so a provider that starts such a machine again
-  rewrites its line, or it reads stopped until the node starts again.
+  rewrites its line, or it reads stopped until the node starts again
+  or a take names it.
   Until then it too reads stopped, the sessions it carried let go, so a
   machine stopped on purpose that declared what it is never reads as
-  one out of reach. A node reads a machine stopped, in health, the
+  one out of reach. Either is dialled once more as a take asked of
+  this node names its machine while no link reaches it, where a link
+  over the way has named that machine and it isn't the one that
+  keeps copies: a machine started again with its line left as it was
+  is named afresh by nothing, and on 11 December 2026 a room stopped
+  and started between two writes of the file, its line the same, read
+  stopped at home though it ran. One take has each such way dialled
+  once, and
+  however many takes name the machine its ways are dialled so no more
+  than once a minute. The take waits for the link until the way in
+  says the machine is stopped again, 25 seconds at most, and is then
+  answered as of any machine no link reaches. No other ask dials one
+  and no clock does, so a machine stopped on purpose is dialled only
+  as someone asks a take of it. The log says `MACHINE, which its way
+  in said is stopped, is dialled once more: a take names it`, and the
+  line that says such a way isn't dialled again names the take too.
+  A node reads a machine stopped, in health, the
   machines and placement alike, only on what its own way in said: since
   it began, or before, where the node keeps that word. It keeps, beside
   the refusals it remembers, what the way in of a machine a file names
@@ -5120,10 +5138,12 @@ Three seams shape a link:
   7 gone rooms so, four programs at a time, ahead of rooms that were
   up. Its log says `WAY said before this node started that its machine
   is stopped (WORDS), so it isn't dialled until the text of the file
-  that names it changes or N seconds on, whichever is first`, `gone`
-  for one gone; one said stopped reads stopped from then on the words
-  kept. It is dialled once it is named afresh, or N seconds on, 300 to
-  600 by its way so that such ways are dialled one after another:
+  that names it changes, a take names its machine or N seconds on,
+  whichever is first`, `gone` for one gone, with no word of a take;
+  one said stopped reads stopped from then on the words kept. It is
+  dialled once it is named afresh, as a take names it where it was
+  said stopped, or N seconds on, 300 to 600 by its way so that such
+  ways are dialled one after another:
   it may have been started again by a hand that left what names it
   as it was, and until that dial such a machine reads stopped though
   it runs. A stop nothing kept reads out of reach. A stop is ended by

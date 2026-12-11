@@ -11,6 +11,7 @@ named. Where the code holds a number or a name, it is named beside it.
 |---|---|---|---|---|---|---|
 | Node's link, home to a room | 20JEF4 | a provider's program, one task a way | 2 s doubling to 60 s (600 s if never up); back to 2 s after standing 60 s | none | 4 programs at once, one per node (`Bringing`) | a login, a `mycelium link`, hello, then both ends say all they hold |
 | Node's link over SSH (the Mac) | 20JEF4 | ssh | the same | none | NONE | the same |
+| A take naming a machine its way in said is stopped (`src/link/aside.rs`) | 20JEF4 | each way the node was given to that machine, once, as its link's own loop above does | no retry: one take dials once, and takes of one machine dial it no more than once in 60 s; the take waits until the way in says stopped again, 25 s at most | none | the 4 above; no clock and no other ask dials one | a provider's program, which says stopped before it logs in where the machine is; a login and a link where it runs |
 | A room's link to a room beside | 20JEF4 (EBA482F1 read it) | plain ssh, the first-sorting name dials | 2 s doubling to 60 s | none | NONE | an sshd child through a public-key login, then a `mycelium link` standing up to 20 s where no node serves yet |
 | «My address moved» hurry | 20JEF4 | wakes EVERY waiting way together | at once or 2 s | none | the 4 above | all of the above, together |
 | A room's link home | 20JEF4 | nothing: it ends with its connection | none | n/a | n/a | nothing |

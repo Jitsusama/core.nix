@@ -598,13 +598,25 @@ impl Asks {
     /// the node asks none of every machine by itself, so no link is
     /// dialled by a rest's own doing. One whose link didn't come by
     /// then is asked as any machine no link reaches.
-    async fn dialled_first(&self, machine: &str) {
+    ///
+    /// A take (`takes`) that names a machine no link reaches, whose
+    /// way in said it is stopped, has that way dialled once more
+    /// and waits so too ([`crate::link::aside::StoodAside::names`]),
+    /// but only until the way in says the machine stopped again: a
+    /// machine started again with what names it left as it was is
+    /// named afresh by nothing else. No other ask dials such a
+    /// machine, so nothing the node asks by itself dials one
+    /// stopped on purpose.
+    async fn dialled_first(&self, machine: &str, takes: bool) {
         let at_rest = self.at_rest();
-        if !at_rest.waits_on(machine, "something is asked of it") {
+        let linked = || self.lock().by_machine.contains_key(machine);
+        let aside = takes && !linked() && at_rest.aside().names(machine, "a take names it");
+        if !at_rest.waits_on(machine, "something is asked of it") && !aside {
             return;
         }
+        let awaited = || !aside || at_rest.aside().awaited(machine);
         let until = tokio::time::Instant::now() + DIALLED_WITHIN;
-        while !self.lock().by_machine.contains_key(machine) && tokio::time::Instant::now() < until {
+        while !linked() && awaited() && tokio::time::Instant::now() < until {
             tokio::time::sleep(DIAL_LOOKED_EVERY).await;
         }
     }
@@ -1347,7 +1359,8 @@ impl Asks {
         // by no way until this is answered: one taken already is
         // dialled, and none is taken between the two.
         let _asked = self.at_rest().asked_of(machine);
-        self.dialled_first(machine).await;
+        let takes = matches!(asked, Asked::Take(_) | Asked::Passed(_));
+        self.dialled_first(machine, takes).await;
         // Kept apart, as its wait is below, so an ask made once holds
         // no more for the one made again.
         let again = asked.again().map(Box::new);
