@@ -292,9 +292,11 @@ reader.
   refuses, the reader failed, the node hung up before its answer
   ended or the node was started before it took the word; and with
   `--follow`, asking again by itself where the node cut its answer
-  after a new entry or after saying it quiet, and never where it
-  cut a line short or said no quiet, refused, hung up, or once
-  what the command prints to has closed
+  after a new entry, or after saying it quiet no sooner than a
+  node does and cutting no line short, and never where a cut is
+  neither, nor where the node refused or hung up, nor once what
+  the command prints to has closed, learnt as it prints or as the
+  node says the answer quiet
 - `rests.rs`: `mycelium rests` asking the node, by a word of its
   own, which links it would let rest, and printing its answer as one
   line; and failing, printing no machine, at a node started before
