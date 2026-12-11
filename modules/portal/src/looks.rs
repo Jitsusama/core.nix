@@ -360,11 +360,19 @@ pub fn opens(look: &Look) -> Option<&str> {
 
 /// What a look being opened is called on the line: a page by its
 /// address, and a file here by its name alone, since its path is
-/// whole beside the list and a line has no room for most.
-pub fn called(look: &Look) -> &str {
-    let name = || std::path::Path::new(&look.target).file_name()?.to_str();
-    let file = look.kind == Kind::Here || look.whole.is_some();
-    let named = file.then(name).flatten();
+/// whole beside the list and a line has no room for most. Where
+/// it is `copy` that opens, a file's copy out of its quest's
+/// folder, the name is the copy's own: the look's target is its
+/// session's word as the copy is, and the two need not agree.
+pub fn called<'look>(look: &'look Look, copy: Option<&'look Whole>) -> &'look str {
+    fn name(path: &str) -> Option<&str> {
+        std::path::Path::new(path).file_name()?.to_str()
+    }
+    let named = match copy {
+        Some(whole) => name(&whole.path),
+        None if look.kind == Kind::Here => name(&look.target),
+        None => None,
+    };
     named.unwrap_or(&look.target)
 }
 

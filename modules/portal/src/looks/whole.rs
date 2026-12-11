@@ -22,7 +22,7 @@
 //! file's own ending, and is held to that ending as a file on this
 //! machine is (here.rs) before the opener is handed it.
 
-use std::fs::DirBuilder;
+use std::fs::{self, DirBuilder};
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -159,6 +159,14 @@ fn copied(
     let mut made = DirBuilder::new();
     let made = made.recursive(true).mode(0o700).create(&folders.copies);
     made.map_err(|why| format!("no folder to copy it into: {why}"))?;
+    // A folder that stood there already is taken as made, and a
+    // link laid in its place would have the copy written wherever
+    // it leads (HBZALA, 2026-12-11): each of the two the portal
+    // makes is looked at without being followed.
+    let own = |folder: &Path| fs::symlink_metadata(folder).is_ok_and(|is| is.is_dir());
+    if !(own(&folders.copies) && folders.copies.parent().is_some_and(own)) {
+        return Err("the folder to copy it into is a link, and none of the portal's".to_owned());
+    }
     let ending = Path::new(&whole.path).extension();
     let ending = ending.and_then(|ending| ending.to_str()).unwrap_or("");
     let named = format!("{}.{}", whole.sum, ending.to_ascii_lowercase());
@@ -340,6 +348,34 @@ mod tests {
             minute,
         );
         assert_eq!(nothing, Err(no_words.to_owned()));
+    }
+
+    #[test]
+    fn a_link_where_the_copies_go_is_never_copied_through() {
+        let folder = Folder::of("looks-whole-linked");
+        let at = folders(&folder);
+        let minute = Duration::from_secs(60);
+        let elsewhere = folder.0.join("elsewhere");
+        fs::create_dir_all(&elsewhere).expect("a folder is made");
+        let linked = "the folder to copy it into is a link, and none of the portal's";
+        let writes = "printf 'The plan, whole.\\n' > \"$5\"";
+        // The folder of copies itself, laid as a link beforehand.
+        let portal = folder.0.join("portal");
+        fs::create_dir_all(&portal).expect("a folder is made");
+        std::os::unix::fs::symlink(&elsewhere, &at.copies).expect("a link is laid");
+        let through = copied(copier(&folder, writes), &at, &whole("plan.md"), minute);
+        assert_eq!(through, Err(linked.to_owned()), "the copies' folder");
+        // And the one that holds it, the copies' folder real behind.
+        fs::remove_file(&at.copies).expect("the link is taken away");
+        fs::remove_dir(&portal).expect("the folder is taken away");
+        fs::create_dir_all(elsewhere.join("looks")).expect("a folder is made");
+        std::os::unix::fs::symlink(&elsewhere, &portal).expect("a link is laid");
+        let through = copied(copier(&folder, writes), &at, &whole("plan.md"), minute);
+        assert_eq!(through, Err(linked.to_owned()), "the folder over it");
+        // Nothing was run either time, and nothing written.
+        assert!(!folder.0.join("asked").exists(), "the copier was run");
+        let left = fs::read_dir(elsewhere.join("looks")).map(Iterator::count);
+        assert_eq!(left.ok(), Some(0), "a copy was written through a link");
     }
 
     #[test]

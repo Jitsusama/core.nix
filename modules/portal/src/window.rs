@@ -2858,7 +2858,7 @@ mod tests {
         // quest's folder, which the node's share brings to every
         // machine the quest is on, and the sum of its bytes.
         let sum = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
-        let far = "/work/quests/U30BT9/attachments/plan.md";
+        let far = "/work/quests/U30BT9/attachments/as-said.md";
         let copy = json!({"quest": "U30BT9", "path": "attachments/plan.md", "sha256": sum});
         let look = json!({"id": "L30", "title": "The plan", "kind": "file", "target": far,
             "state": "waiting", "raised": 3, "at": "2026-12-08T11:30:00Z", "copy": copy});
@@ -2889,6 +2889,7 @@ mod tests {
             whole,
         };
         assert_eq!(sent, [asked]);
+        // What opens is the copy, so the line calls it by its name.
         assert_eq!(under(&opened).trim(), "opening plan.md");
         // A copy that couldn't be made is said with why, and its
         // session is told nothing: he hasn't seen it.

@@ -44,7 +44,7 @@ impl<Out: Write> Window<Out> {
             self.modes.note = Some(vec![looks::said(look)]);
             return;
         };
-        let said = format!("opening {}", looks::called(look));
+        let said = format!("opening {}", looks::called(look, open.whole.as_ref()));
         // A thread that has gone opens nothing: the address is said.
         let target = open.target.clone();
         let sent = self.browses.send(open).is_ok();

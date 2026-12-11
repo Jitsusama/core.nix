@@ -186,7 +186,7 @@ mod tests {
         assert_eq!((here.kind, &here.answer), (Kind::Here, &None));
         assert_eq!(opens(&here), Some(plan.as_str()));
         assert_eq!(here.kind.word(), "file on this machine");
-        assert_eq!(called(&here), "plan.md");
+        assert_eq!(called(&here, None), "plan.md");
         // One that runs elsewhere, or that the node says nothing
         // of, names a file of another machine: nothing opens.
         for elsewhere in [json!(false), Value::Null] {
