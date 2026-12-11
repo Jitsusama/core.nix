@@ -2062,6 +2062,79 @@ mod tests {
     }
 
     #[test]
+    fn a_stub_names_what_another_session_lists_and_is_no_longer_judged_by() {
+        // Proves an address counts against another session's stub only
+        // where the session that lists it is still judged by it. One
+        // listing seventy-one is judged by the first and the newest
+        // sixty-three, so each of its seven oldest is free for another
+        // session to go by, and that one's stub names it; an address
+        // both are judged by is still told of neither.
+        let many: Vec<String> = ["KEST00".to_owned()]
+            .into_iter()
+            .chain((1..=70).map(|n| format!("PAST{n:02}")))
+            .collect();
+        let many: Vec<&str> = many.iter().map(String::as_str).collect();
+        let presences = [
+            lane("k1", "kestrel", &many),
+            lane("k2", "kestrel", &["ZULU01", "PAST01", "PAST70"]),
+        ];
+
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
+
+        assert_eq!(
+            to_tern.stubs["k2"]["addresses"],
+            json!(["ZULU01", "PAST01"]),
+            "a name its lister let go was held against another, or a shared one was told"
+        );
+        let of_many = to_tern.stubs["k1"]["addresses"].as_array().expect("a list");
+        assert!(
+            !of_many.contains(&json!("PAST01")),
+            "one let go is listed: {of_many:?}"
+        );
+        assert!(
+            !of_many.contains(&json!("PAST70")),
+            "a shared one is told: {of_many:?}"
+        );
+        assert_eq!(
+            of_many.len(),
+            63,
+            "the first and the newest 63, less the shared one"
+        );
+    }
+
+    #[test]
+    fn a_stub_keeps_its_sessions_own_address_and_says_a_name_once_in_any_case() {
+        // Proves a stub of a session listing more than are judged keeps
+        // the address the session always has, though it stands among
+        // the oldest, in both makings; and that a name is judged as
+        // said and only then laid in capitals and said once, so one
+        // said again in small letters among the newest costs the stub
+        // that place, as it costs the session's own node.
+        let lane_of = "20261205-0a1b2c3dkest0002";
+        let mut said = vec!["SIGN01".to_owned(), "KEST0002".to_owned()];
+        said.extend((1..=67).map(|n| format!("PAST{n:02}")));
+        said.push("past67".to_owned());
+        let said: Vec<&str> = said.iter().map(String::as_str).collect();
+        let presences = [lane(lane_of, "kestrel", &said)];
+        let mut judged = vec!["SIGN01".to_owned(), "KEST0002".to_owned()];
+        judged.extend((7..=67).map(|n| format!("PAST{n:02}")));
+
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
+        let (to_a_maker, _) = beside(&presences, "osprey", &BTreeSet::new());
+
+        assert_eq!(
+            to_tern.stubs[lane_of]["addresses"],
+            json!(judged),
+            "a home node's stub: not the first, its own and the newest, each once"
+        );
+        assert_eq!(
+            to_a_maker[lane_of]["addresses"],
+            json!(judged),
+            "a room's stub: not the first, its own and the newest, each once"
+        );
+    }
+
+    #[test]
     fn a_link_is_told_no_more_than_its_caps() {
         // Proves no more than MOST_FROM of one machine's sessions are told
         // a link, the first by their ids, and the rest are said unsaid.
