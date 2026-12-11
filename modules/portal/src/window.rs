@@ -382,6 +382,9 @@ enum By {
     /// The finder's Return, on a cell he chose from a list: where he
     /// is from when it's shown, as a cell he named is.
     Return,
+    /// `:Sprout`, on the cell of the work he started: where he is
+    /// from when it's shown, as one he chose from a list is.
+    Made,
     /// The leader's b and the command line's, which show a cell he
     /// has yet to be in.
     Back,
@@ -647,8 +650,9 @@ impl<Out: Write> Window<Out> {
     /// window's, isn't one he was in: the finder floats over a cell
     /// the portal guessed at, and next and back show a cell for him to
     /// read before he says anything to it. The one a window opens on
-    /// with no finder over it, or that he chose by Return in a list,
-    /// is kept as it's shown.
+    /// with no finder over it, that he chose by Return in a list, or
+    /// that `:Sprout` opened for work he started, is kept as it's
+    /// shown.
     fn keeps_where_he_is(&mut self) {
         if self.modes.mode == Mode::Cell {
             self.where_he_was.keep(&self.cell.address);
@@ -8551,6 +8555,30 @@ mod tests {
     }
 
     #[test]
+    fn the_cell_of_work_he_started_is_where_he_was_from_when_it_is_shown() {
+        let (opens, state) = keeping("sprouted", "echo ready; sleep 30", Came::Named);
+        let mut opened = window_on(opens, (60, 15));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "Sprout mend it");
+        hears_sprouted(&mut opened, Ok(started(Some("nearby"))));
+        assert_eq!(kept_under(&state).as_deref(), Some("GATE01"));
+        // The cell of his new work opens with the keys the window's,
+        // and he asked for it by starting it: a bare portal after
+        // he quits from it opens on it, and floats no finder over a
+        // guess.
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+        asked_for_and_shown(&mut opened, "NEARBY");
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
+        assert_eq!(kept_under(&state).as_deref(), Some("NEARBY"));
+        // A cell `:b` shows is one he reads, as it was.
+        runs(&mut opened, "b 1");
+        asked_for_and_shown(&mut opened, "GATE01");
+        let kept = kept_under(&state);
+        assert_eq!(kept.as_deref(), Some("NEARBY"), "a cell he only looked at");
+    }
+
+    #[test]
     fn a_cell_he_named_is_where_he_was_from_the_window_s_opening() {
         let (opens, state) = keeping("named", "echo ready; sleep 30", Came::Named);
         let mut opened = window_on(opens, (60, 9));
@@ -12112,11 +12140,15 @@ mod tests {
             &rows[13..]
         );
         // What closes the window closes the record, as it closes a
-        // finder, and the cell is there as it was left.
+        // finder, and the cell is there as it was left. Its name
+        // isn't said over it: the line named it all the while, and
+        // the moment it stood as the window opened is over.
+        opened.window.named = None;
         opened.type_in(":q");
         let closed = opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(closed, None, ":q over a record closed the window");
         back_at_the_gate(&mut opened, ":q");
+        assert_eq!(opened.window.named, None, "its own record named it");
         shows_in_normal(&opened, "GATE01");
         // So does what goes to the cell before this one, which asks
         // the node for no other cell.
@@ -12387,10 +12419,14 @@ mod tests {
         opened.until("all said in s2");
         assert_eq!(record_said(&opened), "record \u{b7} :q goes back");
         assert_eq!(bar_names(&opened), "The Mirror Builds");
+        // Another session is what he read and what the line named,
+        // so the cell he is back in is named over its screen.
+        opened.window.named = None;
         runs(&mut opened, "q");
         opened.until("at GATE01");
         assert_eq!(opened.window.record_says(), None, ":q kept the record");
         assert_eq!(bar_names(&opened), "Gate on a Room", "the cell again");
+        assert!(opened.window.named.is_some(), "the cell wasn't named");
         // A record nobody gave is said by the name of the session
         // asked for, never the cell's under it.
         let refused = "that session runs on kestrel, and no link carries a session's entries yet";
