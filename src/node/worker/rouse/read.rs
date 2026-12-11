@@ -50,9 +50,10 @@ impl<S: Store> Shared<S> {
                 for line in &mut landed {
                     line.reached = line.sent.min(before);
                 }
-                // No seat that ran across this node's start can
-                // have presented before now: no client is taken
-                // until these lines are read.
+                // A seat that ran across this node's start may
+                // have presented while these lines were read, and
+                // none of them was judged against it before now:
+                // each is, from here, as against one yet to.
                 kept.early_until = Some(Instant::now() + READ_FOR);
                 let from = kept.record(&self.held).floor;
                 kept.started_from = Some(from);

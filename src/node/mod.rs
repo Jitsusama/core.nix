@@ -70,6 +70,7 @@ mod asker;
 mod asking_hold;
 mod asks_carry;
 pub use asker::Processes;
+mod before_read;
 mod begins_again;
 mod begun_died;
 mod begun_memory;
@@ -594,10 +595,14 @@ fn accept_passes(error: &io::Error) -> bool {
 }
 
 /// Says how the read of the messages the store held at start `ended`
-/// where it failed.
+/// where it failed, and that each ask from then on reads the part of
+/// them the node held by then, as the asks that waited for it do.
 fn read_ended(ended: &Result<(), tokio::task::JoinError>) {
     if let Err(error) = ended {
-        said!("the messages the store holds couldn't all be read: {error}");
+        said!(
+            "the messages the store holds couldn't all be read, so what asks of them from \
+             here on reads the part that was: {error}"
+        );
     }
 }
 
@@ -606,23 +611,43 @@ fn read_ended(ended: &Result<(), tokio::task::JoinError>) {
 /// from the node's loop, so a step of the loop that waits keeps none in
 /// the backlog. The node runs on one thread, so a step that blocks it
 /// still would: the judgements, which wait on the disk longest, run off
-/// it for that. None is taken until the messages the store held at start
-/// are read (`unread`), so none lists a part of them. After one that
-/// couldn't be taken for a want that passes, it rests [`ACCEPT_REST`]
-/// before taking more; one that won't pass ends it, and the node, with
-/// its error.
+/// it for that. They are taken while the messages the store held at
+/// start are still read (`unread`), and each ask but the few that read
+/// none of them waits for that read's end ([`before_read`]), so none
+/// lists a part of them. After one that couldn't be taken for a want
+/// that passes, it rests [`ACCEPT_REST`] before taking more; one that
+/// won't pass ends it, and the node, with its error.
 async fn take_clients<S: Store>(
     (socket, workers): (Arc<Socket>, Option<Arc<worker::Listening>>),
     unread: Option<tokio::task::JoinHandle<()>>,
     shared: Shared<S>,
     holdings: worker::Holdings,
 ) -> io::Result<()> {
-    if let Some(reading) = unread {
+    // A build on trial is timed from the read's end, which may take
+    // minutes on a busy node ([`crate::take::started::prove`]): its
+    // health is asked by a word that waits for it.
+    let Some(reading) = unread else {
+        shared.builds.taking.notify_one();
+        return take_each((socket, workers), shared, holdings).await;
+    };
+    let read = shared.at_start.begin();
+    let node = shared.clone();
+    tokio::spawn(async move {
         read_ended(&reading.await);
-    }
-    // A build on trial is timed from here, as the read before may take
-    // minutes on a busy node ([`crate::take::started::prove`]).
-    shared.builds.taking.notify_one();
+        // Let go here, however the read ended, so no ask waits on.
+        drop(read);
+        node.builds.taking.notify_one();
+    });
+    take_each((socket, workers), shared, holdings).await
+}
+
+/// Takes each client for [`take_clients`], for as long as the node
+/// runs.
+async fn take_each<S: Store>(
+    (socket, workers): (Arc<Socket>, Option<Arc<worker::Listening>>),
+    shared: Shared<S>,
+    holdings: worker::Holdings,
+) -> io::Result<()> {
     // A build this node is told it proved is passed on from here,
     // for no longer than clients are taken: a node asked to stop
     // lets go of both, so it asks no room after. A proof tells it
@@ -3329,9 +3354,11 @@ where
     // the store holds are read off the node's one thread, which took no
     // dial until it had opened every one: some 97,000 on the busiest
     // machine, read for minutes while its links stood down. Clients are
-    // taken once they are read, so none lists a part of them, or misses
-    // one the read held without telling. The first judgement is waited
-    // for, though off the node's thread, as no client is taken before it.
+    // taken while they are read, and each ask that reads them waits
+    // for that, so none lists a part of them, or misses one the read
+    // held without telling ([`before_read`]). The first judgement is
+    // waited for, though off the node's thread, as no client is taken
+    // before it.
     let first = shared.clone();
     tokio::task::spawn_blocking(move || first.read_sessions())
         .await
@@ -7286,6 +7313,9 @@ struct Shared<S> {
     kept_failed: Arc<Mutex<HashSet<String>>>,
     /// Whether the messages the store holds are being read apart.
     reads: Arc<Reads>,
+    /// The read of them this node began as it started, which most
+    /// asks wait for ([`before_read`]).
+    at_start: Arc<before_read::AtStart>,
     /// Where it says what each sprout's seed left out: its stderr, where
     /// the rest of its log goes, or what a test reads back.
     log: Arc<Mutex<dyn io::Write + Send>>,
@@ -10884,6 +10914,7 @@ impl<S: Store> Shared<S> {
             beside_left: Arc::default(),
             seats_asked: Arc::default(),
             reads: Arc::default(),
+            at_start: Arc::default(),
             log: Arc::new(Mutex::new(crate::lines::Log::default())),
             letting_go: Arc::default(),
             kept_failed: Arc::default(),
@@ -26314,6 +26345,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
     let (reading, mut writing) = stream.into_split();
     let mut lines = BufReader::new(reading).lines();
     while let Ok(Some(line)) = lines.next_line().await {
+        shared.at_start.unless(&line, &before_read::NODE).await;
         // A client opening with the daemon interface's hello speaks it
         // from then on; any other speaks the node's own protocol.
         if let Ok(
@@ -26371,15 +26403,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             return hold_room_senses(&shared, asked, lines, writing).await;
         }
         if let Ok(Request::DialTurn { machine, within }) = request {
-            // An asker that waits says nothing more; anything it does
-            // send, or its hanging up, ends its wait.
-            tokio::select! {
-                turn = shared.dial_turn(&machine, within) => {
-                    let _ = write(&mut writing, &Answer::Ok(Response::DialTurn(turn))).await;
-                }
-                _ = lines.next_line() => {}
-            }
-            return;
+            return tell_dial_turn(&shared, (&machine, within), lines, writing).await;
         }
         let carry = (request.as_ref().ok()).and_then(link::carried::Carries::asked);
         if let Some((machine, said)) = carry {
@@ -27798,6 +27822,24 @@ async fn keep_watching<S: Store>(
         }
     }
     shared.unwatch(id);
+}
+
+/// Tells an asker whether a dial of `machine` has its turn
+/// ([`Shared::dial_turn`]), held for `within` seconds at most where
+/// the node's link to it is down. An asker that waits says nothing
+/// more; anything it does send, or its hanging up, ends its wait.
+async fn tell_dial_turn<S: Store>(
+    shared: &Shared<S>,
+    (machine, within): (&str, u32),
+    mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    mut writing: tokio::net::unix::OwnedWriteHalf,
+) {
+    tokio::select! {
+        turn = shared.dial_turn(machine, within) => {
+            let _ = write(&mut writing, &Answer::Ok(Response::DialTurn(turn))).await;
+        }
+        _ = lines.next_line() => {}
+    }
 }
 
 /// Holds `asked`, a room's ask of what it senses, until
