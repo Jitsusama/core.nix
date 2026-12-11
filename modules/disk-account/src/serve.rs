@@ -401,20 +401,38 @@ fn serving(
     (shared, holder, wakes)
 }
 
-/// Holds each disk's account ready for as long as it runs.
-pub fn run(args: &[String]) -> Result<(), Failure> {
-    let env = Env::from_environment();
-    // A kernel that lists no mounts names none but the root, which is
-    // one wherever it is: another named is then refused as no mount.
-    let mounts = std::fs::read_to_string(env.processes.join("self/mountinfo")).unwrap_or_default();
-    let (socket, disks) = asked(args, &mounts)?;
-    let (shared, holder, wakes) = serving(env, disks, Reads::own());
-    let listener = serve::listen(&socket).map_err(|why| {
+/// Serves what `read` names (the places, the disks and how they're
+/// read) on `socket`, and says on `log` that it's ready once the socket
+/// answers, `started` being when the daemon began. Health times a
+/// restart by that line, and by its start alone where a daemon says
+/// none, which is before anything can ask it.
+fn served(
+    (env, disks, reads): (Env, Vec<PathBuf>, Reads),
+    socket: &Path,
+    (started, log): (Instant, &mut dyn io::Write),
+) -> Result<(Arc<Holder>, Receiver<()>), Failure> {
+    let (shared, holder, wakes) = serving(env, disks, reads);
+    let listener = serve::listen(socket).map_err(|why| {
         let socket = socket.display();
         Failure::new(Exit::Failed, format!("it couldn't listen on {socket}"))
             .because(why.to_string())
     })?;
     serve::accept(shared, listener);
+    let took = started.elapsed().as_millis();
+    disk_guard::tell(log, format_args!("disk-account: ready in {took} ms"));
+    Ok((holder, wakes))
+}
+
+/// Holds each disk's account ready for as long as it runs.
+pub fn run(args: &[String]) -> Result<(), Failure> {
+    let started = Instant::now();
+    let env = Env::from_environment();
+    // A kernel that lists no mounts names none but the root, which is
+    // one wherever it is: another named is then refused as no mount.
+    let mounts = std::fs::read_to_string(env.processes.join("self/mountinfo")).unwrap_or_default();
+    let (socket, disks) = asked(args, &mounts)?;
+    let read = (env, disks, Reads::own());
+    let (holder, wakes) = served(read, &socket, (started, &mut io::stderr()))?;
     looking(&holder, &wakes, PACE);
     Ok(())
 }
