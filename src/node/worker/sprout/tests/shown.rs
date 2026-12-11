@@ -1,7 +1,8 @@
 //! Which sessions a lane sprouted beside shows as its own, by what
 //! each presence says of itself: one busy by its flag is counted as
-//! any that lives is, and one parked is passed over wherever it is
-//! listed and whatever its flag says.
+//! any that lives is, one parked is passed over wherever it is
+//! listed and whatever its flag says, and one out of reach proves no
+//! lane and is counted beside none.
 
 use super::beside::skiff_beside_rooms;
 use super::ended::{asks_socket, sprout_on_tern, sprouted_as};
@@ -13,6 +14,13 @@ use super::*;
 /// lists its sessions by their ids, each `lane-` and its address, so
 /// they are read in their addresses' order, however they are laid.
 pub(super) async fn answered_saying(sessions: &[(&str, Value)]) -> Value {
+    answered_past(sessions, &[]).await
+}
+
+/// As [`answered_saying`], where tern's link has since marked each
+/// of `gone` out of reach, as a link that drops leaves the sessions
+/// it carried.
+async fn answered_past(sessions: &[(&str, Value)], gone: &[&str]) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, _book) = skiff_beside_rooms(dir.path());
     let _ends = room.asks.ending_as("tern", "7a7a7a7a", None);
@@ -24,6 +32,11 @@ pub(super) async fn answered_saying(sessions: &[(&str, Value)]) -> Value {
             said[word] = value.clone();
         }
         room.store.start_elsewhere(&session, "tern", said);
+    }
+    for address in gone {
+        room.store
+            .mark_unreachable(&format!("lane-{address}"), "tern", 1, None, i64::MAX)
+            .expect("a memory store keeps");
     }
     room.read_sessions();
     asks_socket(&room, &sprout_on_tern()).await
@@ -103,5 +116,67 @@ async fn a_sprout_beside_is_answered_its_address_though_a_parked_session_says_bu
         .await,
         sprouted_as(Some("I7A7A7")),
         "the idle session's address, the parked one's flag believed by nothing"
+    );
+}
+
+// A stand-in keeper's row on the cases above: each lays its parked
+// session on one side of the idle one. With one on each side, the
+// idle one is neither the first listed nor the last, and it is
+// answered still.
+#[tokio::test]
+async fn a_sprout_beside_is_answered_its_address_with_a_parked_session_on_each_side_of_it() {
+    assert_eq!(
+        answered_saying(&[
+            ("A7A7A7", json!({"state": "parked"})),
+            ("I7A7A7", json!({"state": "idle"})),
+            ("Z7A7A7", json!({"state": "parked"})),
+        ])
+        .await,
+        sprouted_as(Some("I7A7A7")),
+        "the idle session's address, a parked one before it and one after"
+    );
+}
+
+// A row of this head's writer on the same cases: none held a session
+// out of reach. One a link marked so when it dropped says idle still
+// in its own words, and lives; it is counted beside no lane's own,
+// so the idle one within reach is answered. Were it counted, two
+// would be and none answered.
+#[tokio::test]
+async fn a_sprout_beside_is_answered_its_address_though_a_session_out_of_reach_says_its_hold() {
+    for gone in ["A7A7A7", "Z7A7A7"] {
+        assert_eq!(
+            answered_past(
+                &[
+                    (gone, json!({"state": "idle"})),
+                    ("I7A7A7", json!({"state": "idle"})),
+                ],
+                &[gone],
+            )
+            .await,
+            sprouted_as(Some("I7A7A7")),
+            "the address of the one within reach, {gone} being out of it"
+        );
+    }
+}
+
+// The same row: one out of reach, alone in the lane's hold, proves
+// no lane that lives, so its asker waits its five minutes and is
+// refused as where no session is present at all.
+#[tokio::test(start_paused = true)]
+async fn a_sprout_beside_is_refused_where_its_holds_one_session_is_out_of_reach() {
+    let began = tokio::time::Instant::now();
+    let answered = answered_past(&[("T7A7A7", json!({"state": "idle"}))], &["T7A7A7"]).await;
+    assert_eq!(
+        answered,
+        json!({"Err": "it started on tern as 7a7a7a7a, but no session of it was present \
+                        within 300 seconds: it may yet be, so asking again under its name \
+                        waits again, and `mycelium holds 7a7a7a7a end` ends it"}),
+        "refused as where none is present, and no sooner"
+    );
+    assert_eq!(
+        began.elapsed(),
+        Duration::from_secs(300),
+        "having waited its whole time for one that lives"
     );
 }
