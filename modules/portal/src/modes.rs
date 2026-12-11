@@ -2785,6 +2785,12 @@ mod tests {
             [on.clone(), on.clone(), on, back.clone(), back.clone(), back]
         );
         assert_eq!(modes.mode, Mode::Find("gaT".to_owned()), "a move typed");
+        // Shift held with an arrow pages the chosen row's side, the
+        // choice and what's typed staying as they are.
+        let (on, back) = (key(KeyCode::Down, SHIFT), key(KeyCode::Up, SHIFT));
+        let paged = pressed(&mut modes, &[on, back]);
+        assert_eq!(paged, [Does::Side(1), Does::Side(-1)]);
+        assert_eq!(modes.mode, Mode::Find("gaT".to_owned()), "a page typed");
         pressed(&mut modes, &[key(KeyCode::Backspace, NONE)]);
         assert_eq!(modes.mode, Mode::Find("ga".to_owned()));
         pressed(&mut modes, &[letter(' '), letter('x'), letter('y')]);

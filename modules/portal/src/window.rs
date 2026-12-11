@@ -3145,6 +3145,7 @@ mod tests {
         };
         let wordy = json!({"happened": happened, "asks": true,
             "choices": [{"label": "Keep It"}]});
+        let other = [look("L25", 25, wordy.clone()), look("L20", 20, json!({}))];
         let looks = [look("L30", 30, wordy), look("L20", 20, json!({}))];
         let session = json!({"key": "session:s2", "presence": {"looks": looks}});
         let listing = || Told::Reach(Answered::Lines(Some(vec![session.clone()])));
@@ -3197,15 +3198,18 @@ mod tests {
         let paged = above(&opened);
         opened.window.hear(listing()).expect("it hears");
         assert_eq!(above(&opened), paged, "a listing moved what he reads");
+        // The look he leaves and comes back to is at its top, no
+        // other key pressed between.
+        opened.type_in("jk");
+        assert!(opened.rested_on().contains("The plan L30"), "left its row");
+        assert_eq!(above(&opened), None, "it kept a page he left");
         // On a look that says no more than its side holds the keys
-        // do nothing and say nothing, and the one he comes back to
-        // is at its top.
+        // do nothing and say nothing.
         opened.type_in("j");
         opened.press(on, KeyModifiers::SHIFT);
         assert_eq!((above(&opened), more(&opened)), (None, None));
         assert_eq!(under(&opened), "", "it said something");
         opened.type_in("k");
-        assert_eq!(above(&opened), None, "it kept a page he left");
         // A level in is at its top, paged there too, and so is the
         // list he comes out to.
         opened.press(on, KeyModifiers::SHIFT);
@@ -3225,6 +3229,16 @@ mod tests {
         let sized = Told::Terminal(Event::Resize(80, 29), Instant::now());
         opened.window.hear(sized).expect("it hears");
         assert_eq!(above(&opened), None, "a new size kept the page");
+        assert!(more(&opened).is_some(), "its lines went");
+        // A look the list comes to by itself, the one he paged gone
+        // from it, is at its top as well: the page was that look's.
+        opened.press(on, KeyModifiers::SHIFT);
+        assert!(above(&opened).is_some(), "it has no pages");
+        let session = json!({"key": "session:s2", "presence": {"looks": other}});
+        let relisted = Told::Reach(Answered::Lines(Some(vec![session])));
+        opened.window.hear(relisted).expect("it hears");
+        assert!(opened.rested_on().contains("The plan L25"), "chose no look");
+        assert_eq!(above(&opened), None, "another look took the page");
         assert!(more(&opened).is_some(), "its lines went");
     }
 
