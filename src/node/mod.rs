@@ -19426,6 +19426,7 @@ impl<S: Store> Shared<S> {
             let easing::Records {
                 orchestrators,
                 kept_eases,
+                failed,
             } = easing::records(
                 &orchestrations,
                 quests.as_deref().map_err(Clone::clone),
@@ -19446,10 +19447,11 @@ impl<S: Store> Shared<S> {
             let on_way = node.easing_on_way(now);
             let kept_from = node.eased_to_no_more(&bound, &full, seated.is_some());
             let looked = (holdings, queued, sizes, (orchestrators, seated), unparked);
-            (looked, holds, (kept_eases, kept_from), on_way, sampler)
+            let kept = (kept_eases, kept_from, failed);
+            (looked, holds, kept, on_way, sampler)
         })
         .await;
-        let Ok((looked, holds, (kept_eases, kept_from), on_way, sampler)) = read else {
+        let Ok((looked, holds, (kept_eases, kept_from, failed), on_way, sampler)) = read else {
             return (None, easing::Sampler::default());
         };
         let (holdings, queued, sizes, (orchestrators, seated), unparked) = looked;
@@ -19478,6 +19480,7 @@ impl<S: Store> Shared<S> {
         easing.doubt(orchestrators.err());
         easing.on_way(on_way, now);
         easing.kept_from(kept_from);
+        easing.failed(failed);
         // Its own carry is refused whole while the person's stop of
         // agents' starts stands, so its look is told and chooses none.
         // One that shares no quest refuses each too, and its look
