@@ -62,28 +62,7 @@ fn what_cells_sense_of_slack_is_read_through_a_gateway_as_with_a_sign_in_of_its_
     let stand_in = StandIn::gateway(planted);
     let sensing = Sensing::through_gateway("gateway", &stand_in, WANTS, true);
     let handed = handed_through_a_gateway();
-    until("what was read was never handed to the node", || {
-        sensing.found() == handed
-    });
-    until("the round was never said in the journal", || {
-        sensing.journalled(ROUND_THROUGH_A_GATEWAY) > 0
-    });
-    let rounds = sensing.asked("wants");
-    until("the daemon made no more rounds", || {
-        sensing.asked("wants") >= rounds + 8
-    });
-    let heard = stand_in.heard();
-    for direct in ["D1", "G1", "C7"] {
-        assert!(
-            !read_for_a_cell(&heard, direct),
-            "{direct} is a direct message by what Slack says, read for no cell: {heard:?}"
-        );
-    }
-    assert!(
-        times(&heard, "conversations.info?channel=C6 ") > 0 && !read_for_a_cell(&heard, "C6"),
-        "a conversation Slack won't say the sort of is asked what it is and read for no \
-         cell: {heard:?}"
-    );
+    let heard = read_as_slack_says(&sensing, &stand_in, &handed, ROUND_THROUGH_A_GATEWAY);
     assert_eq!(
         times(&heard, "/api/unknown?"),
         0,

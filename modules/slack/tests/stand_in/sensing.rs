@@ -566,6 +566,41 @@ fn read_for_a_cell(heard: &[Heard], id: &str) -> bool {
         || times(heard, &format!("conversations.replies?channel={id}&")) > 0
 }
 
+/// What the stand-in heard once `sensing` has handed the node `handed`,
+/// said `round` in its journal and made eight rounds more, so each unit
+/// has had its turn many times; what Slack says is a direct message, and
+/// a conversation it won't say the sort of, having been read for no cell.
+fn read_as_slack_says(
+    sensing: &Sensing,
+    stand_in: &StandIn,
+    handed: &BTreeSet<String>,
+    round: &str,
+) -> Vec<Heard> {
+    until("what was read was never handed to the node", || {
+        sensing.found() == *handed
+    });
+    until("the round was never said in the journal", || {
+        sensing.journalled(round) > 0
+    });
+    let rounds = sensing.asked("wants");
+    until("the daemon made no more rounds", || {
+        sensing.asked("wants") >= rounds + 8
+    });
+    let heard = stand_in.heard();
+    for direct in ["D1", "G1", "C7"] {
+        assert!(
+            !read_for_a_cell(&heard, direct),
+            "{direct} is a direct message by what Slack says, read for no cell: {heard:?}"
+        );
+    }
+    assert!(
+        times(&heard, "conversations.info?channel=C6 ") > 0 && !read_for_a_cell(&heard, "C6"),
+        "a conversation Slack won't say the sort of is asked what it is and read for no \
+         cell: {heard:?}"
+    );
+    heard
+}
+
 /// How the receptor was said to stand, each state once.
 fn states(sensing: &Sensing) -> BTreeSet<String> {
     let asked = sensing.kept("asked");
@@ -584,35 +619,13 @@ fn what_cells_sense_of_slack_is_read_and_handed_on_as_stamps_counts_and_ids() {
     let stand_in = StandIn::new(planted);
     let sensing = Sensing::started("read", &stand_in, WANTS);
     let handed = handed();
-    until("what was read was never handed to the node", || {
-        sensing.found() == handed
-    });
-    until("the round was never said in the journal", || {
-        sensing.journalled(ROUND) > 0
-    });
-    // Rounds enough for each unit to have had its turn many times.
-    let rounds = sensing.asked("wants");
-    until("the daemon made no more rounds", || {
-        sensing.asked("wants") >= rounds + 8
-    });
     // A channel Slack won't read with the sign-in is asked of it; a
     // direct message and a unit of another workspace are asked of
     // nobody, though Slack would answer for either.
-    let heard = stand_in.heard();
+    let heard = read_as_slack_says(&sensing, &stand_in, &handed, ROUND);
     assert!(
         times(&heard, "conversations.history?channel=C9&limit=1 ") > 0,
         "a channel of this workspace is asked of Slack, which refuses it: {heard:?}"
-    );
-    for direct in ["D1", "G1", "C7"] {
-        assert!(
-            !read_for_a_cell(&heard, direct),
-            "{direct} is a direct message by what Slack says, read for no cell: {heard:?}"
-        );
-    }
-    assert!(
-        times(&heard, "conversations.info?channel=C6 ") > 0 && !read_for_a_cell(&heard, "C6"),
-        "a conversation Slack won't say the sort of is asked what it is and read for no \
-         cell: {heard:?}"
     );
     assert_eq!(
         (

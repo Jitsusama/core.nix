@@ -22,11 +22,10 @@
 //! those: what it carries back may be a message's.
 
 use std::path::Path;
-use std::time::Instant;
 
 use serde_json::{Map, Value, json};
 
-use crate::{Refused, Slack, retry_after, search};
+use crate::{Refused, Slack};
 
 /// The id each call is asked with, and its answer is read by: one call
 /// a connection, so one id is enough.
@@ -158,16 +157,8 @@ impl Slack {
             .map_err(|error| {
                 Refused::Unreachable(format!("couldn't reach the tool gateway: {error}"))
             })?;
+        self.rest_if_busy(&answer)?;
         let status = answer.status().as_u16();
-        if status == 429 {
-            let asked = answer
-                .headers()
-                .get("retry-after")
-                .and_then(|value| value.to_str().ok());
-            self.quiet_until
-                .set(Some(Instant::now() + retry_after(asked)));
-            return Err(Refused::Unreachable(search::BUSY.to_owned()));
-        }
         if status == 401 || status == 403 {
             return Err(Refused::SignedOut);
         }

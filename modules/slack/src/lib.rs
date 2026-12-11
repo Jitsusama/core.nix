@@ -741,16 +741,8 @@ impl Slack {
         let mut answer = asked
             .call()
             .map_err(|error| Refused::Unreachable(format!("couldn't reach Slack: {error}")))?;
+        self.rest_if_busy(&answer)?;
         let status = answer.status().as_u16();
-        if status == 429 {
-            let asked = answer
-                .headers()
-                .get("retry-after")
-                .and_then(|value| value.to_str().ok());
-            self.quiet_until
-                .set(Some(Instant::now() + retry_after(asked)));
-            return Err(Refused::Unreachable(search::BUSY.to_owned()));
-        }
         if status != 200 {
             return Err(Refused::Unreachable(format!("Slack answered {status}")));
         }
@@ -758,6 +750,22 @@ impl Slack {
             .body_mut()
             .read_json()
             .map_err(|error| Refused::Unreachable(format!("Slack's answer: {error}")))
+    }
+
+    /// Where an answer, Slack's or a gateway's, is 429, rests every read
+    /// for as long as it asks and says Slack busy; any other answer
+    /// passes on.
+    fn rest_if_busy(&self, answer: &ureq::http::Response<ureq::Body>) -> Result<(), Refused> {
+        if answer.status().as_u16() != 429 {
+            return Ok(());
+        }
+        let asked = answer
+            .headers()
+            .get("retry-after")
+            .and_then(|value| value.to_str().ok());
+        self.quiet_until
+            .set(Some(Instant::now() + retry_after(asked)));
+        Err(Refused::Unreachable(search::BUSY.to_owned()))
     }
 }
 
