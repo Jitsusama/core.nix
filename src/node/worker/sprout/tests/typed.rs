@@ -87,10 +87,15 @@ async fn a_sprouts_line_keeps_how_its_hold_stood_and_what_its_asker_says_was_typ
     let present = present_in_its_hold(&worker, &socket).await;
 
     // A holder from before the count says none, and nothing is kept
-    // of a hold whose terminals nobody counted.
+    // of a hold whose terminals nobody counted, which the log says.
+    let before = crate::lines::said().len();
     let uncounted = asks(&worker, json!({"Sprout": {"words": ["Count nothing"]}})).await;
+    let logged = crate::lines::said().split_off(before);
     let line = line_of(&socket, &uncounted);
     assert_eq!(line["asked"], Value::Null, "no count, no word: {line}");
+    let said = format!("7WRKR1 in 5e551011 {UNCOUNTED}");
+    let told = logged.iter().filter(|line| **line == said).count();
+    assert_eq!(told, 1, "said once of a hold nothing counts: {logged:?}");
 
     // The node's own reading, whatever the ask says.
     stands(dir.path(), 0, Some("2026-12-11T15:38:00Z"));
@@ -181,9 +186,7 @@ async fn a_sprout_keeps_what_was_said_typed_only_from_a_process_its_pi_started_u
     let present = present_in_its_hold(&worker, &socket).await;
     let typed = json!({"line": "7e".repeat(32), "at": 1, "changes": ["harbour#12"]});
     let said = json!({"Sprout": {"words": ["Review the change"], "typed": typed}});
-    let dropped = "7WRKR1 in 5e551011 said what was typed, but the node can't tell the asking \
-                   process is one its pi started itself that may still gain privileges, as no \
-                   fenced command is, so none of it is kept: its sprout starts all the same";
+    let dropped = format!("7WRKR1 in 5e551011 {DROPPED}");
     for (how, status) in [
         (
             "barred from gaining privileges, as each fenced command is",
@@ -204,7 +207,7 @@ async fn a_sprout_keeps_what_was_said_typed_only_from_a_process_its_pi_started_u
         let logged = crate::lines::said().split_off(before);
         assert_eq!(kept["asked"]["typed"], Value::Null, "one {how}: {kept}");
         assert_eq!(kept["asked"]["joined"], 1, "its hold's count stands");
-        let told: Vec<&String> = logged.iter().filter(|line| *line == dropped).collect();
+        let told: Vec<&String> = logged.iter().filter(|line| **line == dropped).collect();
         assert_eq!(told.len(), 1, "said once of one {how}: {logged:?}");
     }
     asks_as(dir.path(), &its_harness());
@@ -212,8 +215,186 @@ async fn a_sprout_keeps_what_was_said_typed_only_from_a_process_its_pi_started_u
     let kept = line_of(&socket, &asks(&worker, said).await);
     let logged = crate::lines::said().split_off(before);
     assert_eq!(kept["asked"]["typed"], typed, "its pi's own: {kept}");
-    assert!(!logged.iter().any(|line| line == dropped), "{logged:?}");
+    assert!(!logged.contains(&dropped), "{logged:?}");
     drop(present);
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+/// What the node's log says, after naming the asker, of what was
+/// said typed by a process it can't tell is its session's harness.
+const DROPPED: &str = "said what was typed, and none of it is kept: the node can't tell the \
+                       asking process is one its pi started itself that may still gain \
+                       privileges, which it can tell of no fenced command, and of no process \
+                       where the kernel doesn't say; its sprout goes on as one that said \
+                       nothing typed";
+
+/// What the node's log says, after naming the asker, of a sprout
+/// asked from a hold whose terminals nothing counted.
+const UNCOUNTED: &str = "asked a sprout from a hold that counts no terminals joined to it, as \
+                         one whose holder is from before the count, so nothing is kept of how \
+                         that hold stood";
+
+/// Says in the stand-in for `/proc` under `dir` what this process
+/// sees as its root and that it stands in `cwd`, so the node judges
+/// a sprout it asks at the node's own socket on the disk as it sees
+/// it.
+fn sees_as(dir: &Path, cwd: &Path) {
+    let client = dir.join("proc").join(std::process::id().to_string());
+    for (name, to) in [("root", Path::new("/")), ("cwd", cwd)] {
+        std::os::unix::fs::symlink(to, client.join(name)).expect("it is said");
+    }
+}
+
+/// The session `01b2`, answering to `7WRKR1`, present in `store` as
+/// its own pi writes it where sessions run as the node's account,
+/// naming the hold's program its owner, once the node at `socket`
+/// lists it held: so a process below that program asks as that cell.
+async fn present_as_its_pi_says(store: &Memory, socket: &Path) {
+    let mut said = presence("01b2", "7WRKR1");
+    said["owner"] = json!({"pid": P4242});
+    store.start_here("01b2", said, true);
+    let held = |one: &Session| one.held.is_some();
+    let listed = crate::node::tests::listed_as(socket.to_owned(), "01b2", held).await;
+    assert_eq!(listed.held.as_deref(), Some("5e551011"), "{listed:?}");
+}
+
+/// The line the book beside `socket` keeps of the start the sprout
+/// `asked` at that socket, the node's own, makes: the first line it
+/// gains. The node answers a sprout only once a session of it is
+/// present, which none here is, so no answer is waited on; one that
+/// comes before the line is a refusal, and fails.
+async fn kept_of(socket: &Path, asked: Value) -> Value {
+    use std::io::{Read as _, Write as _};
+    let book = socket.with_file_name("starts.jsonl");
+    let socket = socket.to_owned();
+    let kept = move || {
+        let lines = || -> Vec<Value> {
+            let book = fs::read_to_string(&book).unwrap_or_default();
+            let whole = book.lines().map(serde_json::from_str);
+            whole.map_while(Result::ok).collect()
+        };
+        let before = lines().len();
+        let mut asking =
+            std::os::unix::net::UnixStream::connect(&socket).expect("the node's socket");
+        let line = format!("{asked}\n");
+        asking.write_all(line.as_bytes()).expect("it is asked");
+        let short = Some(Duration::from_millis(20));
+        asking.set_read_timeout(short).expect("a short read");
+        let began = Instant::now();
+        loop {
+            if let Some(line) = lines().into_iter().nth(before) {
+                return line;
+            }
+            let mut answer = [0_u8; 2048];
+            if let Ok(read @ 1..) = asking.read(&mut answer) {
+                let answer = String::from_utf8_lossy(&answer[..read]);
+                panic!("answered before a start was kept: {answer}");
+            }
+            assert!(
+                began.elapsed() < Duration::from_secs(20),
+                "no start was kept"
+            );
+        }
+    };
+    tokio::task::spawn_blocking(kept)
+        .await
+        .expect("the ask's run")
+}
+
+/// A sprout of a review of `change`, asked at the node's own socket
+/// from `dir`'s harbour of skiff itself, saying `typed` was typed.
+fn sprout_here(dir: &Path, change: &str, typed: &Value) -> Value {
+    let harbour = dir.join("harbour");
+    json!({"Sprout": {"words": ["review", change], "folder": harbour, "on": "skiff",
+                      "typed": typed}})
+}
+
+/// A node in `dir` as [`sprouting`] makes it, run at `socket` over
+/// `store`, with this process standing in `dir`'s harbour below the
+/// hold's pi, which its session's presence names its owner, as on a
+/// machine whose sessions run as the node's account.
+async fn at_its_own_socket(
+    dir: &Path,
+    socket: &Path,
+    store: &Memory,
+) -> (
+    tokio::sync::oneshot::Sender<()>,
+    tokio::task::JoinHandle<io::Result<()>>,
+) {
+    let (node_given, _given) = sprouting(dir, socket, None);
+    asks_as(dir, &its_harness());
+    let harbour = dir.join("harbour");
+    fs::create_dir(&harbour).expect("a folder to work in");
+    sees_as(dir, &harbour);
+    let (stop, node) = alone_with(store, socket, node_given);
+    present_as_its_pi_says(store, socket).await;
+    (stop, node)
+}
+
+// Every session on the person's own machine asks its node's own
+// socket, where a sprout said nothing of its asking: a lane a cell
+// started there for a review he typed for was told nothing of it
+// (11 December 2026). The node reads the asking hold there as it
+// does at a worker socket, and keeps what the session said typed on
+// the same terms.
+#[tokio::test]
+async fn a_sprout_at_the_nodes_own_socket_keeps_how_its_hold_stood_and_what_was_said_typed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (stop, node) = at_its_own_socket(dir.path(), &socket, &store).await;
+    stands(dir.path(), 1, None);
+    let typed = json!({"line": "7e".repeat(32), "at": 1_795_000_000_000_i64,
+                       "changes": ["harbour#12"]});
+
+    let line = kept_of(&socket, sprout_here(dir.path(), "harbour#12", &typed)).await;
+
+    let asked = &line["asked"];
+    assert_eq!(asked["by"], json!({"cell": "7WRKR1"}), "{line}");
+    assert_eq!(line["at"], asked["at"], "counted when its line was: {line}");
+    assert_eq!(asked["typed"], typed, "what it said was typed: {line}");
+    assert_eq!(asked["joined"], 1, "beside the node's own count: {line}");
+    assert_eq!(asked["unjoined_since"], Value::Null, "{line}");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// What a node drops of a sprout at its own socket it says in its
+// log, naming the asking hold, and the sprout starts all the same:
+// of a hold nothing counts, and of what a process it can't tell is
+// its session's harness said was typed.
+#[tokio::test]
+async fn a_sprout_at_the_nodes_own_socket_says_in_the_log_what_it_keeps_none_of() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (stop, node) = at_its_own_socket(dir.path(), &socket, &store).await;
+    let typed = json!({"line": "7e".repeat(32), "at": 1_795_000_000_000_i64,
+                       "changes": ["harbour#12"]});
+    let who = "the asker in 5e551011, at the node's own socket,";
+
+    let before = crate::lines::said().len();
+    let line = kept_of(&socket, sprout_here(dir.path(), "harbour#12", &typed)).await;
+    let logged = crate::lines::said().split_off(before);
+    assert_eq!(line["asked"], Value::Null, "no count, no word: {line}");
+    let uncounted = format!("{who} {UNCOUNTED}, nor of what it said was typed");
+    let told = logged.iter().filter(|line| **line == uncounted).count();
+    assert_eq!(told, 1, "said once of a hold nothing counts: {logged:?}");
+
+    stands(dir.path(), 1, None);
+    asks_as(
+        dir.path(),
+        &format!("Name:\tmycelium\nPPid:\t{P4242}\nNoNewPrivs:\t1\n"),
+    );
+    let before = crate::lines::said().len();
+    let line = kept_of(&socket, sprout_here(dir.path(), "harbour#13", &typed)).await;
+    let logged = crate::lines::said().split_off(before);
+    assert_eq!(line["asked"]["typed"], Value::Null, "a fenced one: {line}");
+    assert_eq!(line["asked"]["joined"], 1, "its hold's count stands");
+    let dropped = format!("{who} {DROPPED}");
+    let told = logged.iter().filter(|line| **line == dropped).count();
+    assert_eq!(told, 1, "said once of a fenced one: {logged:?}");
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }

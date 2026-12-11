@@ -1789,6 +1789,18 @@ pub struct Sprout {
     /// it starts on chooses where it names none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<Model>,
+    /// What its asker says the person typed to it, which the work
+    /// comes of ([`Typed`]): a session's word alone, which the node
+    /// keeps with the start only of a cell's sprout, beside its own
+    /// reading of the hold that session runs in, and only from a
+    /// process that session's pi started itself. One that couldn't be
+    /// so is read as none and the sprout starts all the same.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "Typed::or_none"
+    )]
+    pub typed: Option<Typed>,
 }
 
 /// The model a sprout's session runs on, as pi names one: a provider's

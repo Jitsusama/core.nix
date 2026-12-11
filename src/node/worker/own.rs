@@ -436,7 +436,7 @@ pub(super) fn asker_hold(
 /// [`asker_hold`]'s hold by the record its holder keeps of it
 /// ([`record_of`]), read once for what finds it and what is judged
 /// of it after.
-fn asker_record(
+pub(in crate::node) fn asker_record(
     held: &Path,
     client: (i32, Option<u64>),
     processes: &Processes,

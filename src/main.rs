@@ -2936,7 +2936,7 @@ struct Sprouting {
     /// none, it is asked under a fresh name, said where the ask fails.
     #[arg(long)]
     once: Option<String>,
-    /// From a worker's session: what the person typed that this
+    /// From a cell's session: what the person typed that this
     /// start is asked for, as that session says it, in JSON:
     /// `{"line": the SHA-256 of the typed line, "at": when it was
     /// typed, in milliseconds, "changes": [what it asks a look at,
@@ -9073,14 +9073,6 @@ fn sprout(
     if let Some(worker) = below {
         return sprout_below(worker, asked);
     }
-    if asked.typed.is_some() {
-        // The node's own socket takes no such word yet: left out
-        // and said, never refused, since the start is what was asked.
-        tell!(
-            "mycelium sprout: --typed is left out, since only a sprout from a worker's \
-             session says it yet: the lane is asked all the same and is told nothing of what was typed"
-        );
-    }
     if asked.once.is_some() {
         let why = "--once names a sprout a worker's session asks, which the node's own socket \
                    takes no name for";
@@ -9103,6 +9095,7 @@ fn sprout(
         needs: asked.needs,
         cwd: Some(cwd.clone()),
         model: asked.model,
+        typed: typed_as_fits(asked.typed.as_deref()),
     };
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
@@ -9134,7 +9127,7 @@ fn sprout(
     // of the start is present, or says why none is: minutes, where a
     // room cuts a tree first.
     tell!("mycelium sprout: asking the node, which answers once a session of it is present");
-    let mut answer = Client::connect(socket)?.answer(&Request::Sprout(sprouting))?;
+    let mut answer = sprout_asked(socket, sprouting)?;
     // A node from before sprouts were its own to judge is asked for the
     // Start judged here, as it was then. It knows nothing of what the
     // seed left out, so that is said here, once the session started, as
@@ -11966,6 +11959,53 @@ fn answered_below(
         return Err(again(&"the node hung up with no answer"));
     }
     serde_json::from_str(&answer).map_err(|error| again(&error))
+}
+
+/// What `--typed` says, as a sprout at the node's own socket carries
+/// it: read as the node reads it ([`mycelium::wire::Typed::or_none`]),
+/// so what is no JSON, or none a harness says, is left out here and
+/// said, where its asker reads it, and the lane asked all the same.
+fn typed_as_fits(said: Option<&str>) -> Option<mycelium::wire::Typed> {
+    let read = serde_json::from_str::<serde_json::Value>(said?)
+        .map_err(|error| format!("it is no JSON ({error})"))
+        .and_then(|said| {
+            let fit = mycelium::wire::Typed::or_none(said).ok().flatten();
+            fit.ok_or_else(|| {
+                "it is none a harness says: a line's hash, when it was typed and one to \
+                 eight changes"
+                    .to_owned()
+            })
+        });
+    match read {
+        Ok(typed) => Some(typed),
+        Err(why) => {
+            tell!(
+                "mycelium sprout: --typed is left out, since {why}: the lane is asked all the \
+                 same and is told nothing of what was typed"
+            );
+            None
+        }
+    }
+}
+
+/// What the node at `socket` answers the sprout `asked`. Where it
+/// says what was typed and that node is from before a sprout at its
+/// own socket said so, it refuses the ask as one it can't read,
+/// naming that key, so nothing of it began: it is asked once more
+/// without the key, and that is said. No other refusal is asked
+/// again, nor this one of an ask that said nothing typed.
+fn sprout_asked(socket: &Path, mut asked: Sprout) -> io::Result<Answer> {
+    let answer = Client::connect(socket)?.answer(&Request::Sprout(asked.clone()))?;
+    let before = |why: &str| why.starts_with("not a request: unknown field `typed`");
+    let refused = matches!(&answer, Answer::Err(why) if before(why));
+    if asked.typed.take().is_none() || !refused {
+        return Ok(answer);
+    }
+    tell!(
+        "mycelium sprout: the node here is from before a sprout said what was typed, so it is \
+         asked once more without it: the lane is told nothing of what was typed"
+    );
+    Client::connect(socket)?.answer(&Request::Sprout(asked))
 }
 
 /// Whether `answer` is how a node from before a sprout said what was
