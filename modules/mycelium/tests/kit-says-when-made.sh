@@ -2,8 +2,23 @@
 # Holds each kit to what its file `made` says, given as pairs KIT WANT:
 # WANT is a count of seconds, which the kit must say as its node reads
 # it, a plain file at its root whose one line is those digits alone,
-# or `none`, for a kit that must lay no such file.
+# or `none`, for a kit that must lay no such file. Before any kit it
+# says what its caller judged as it was evaluated, each `true` or
+# `false` in the environment: millisecondsRefused, whether a machine
+# saying a count in milliseconds was refused, and lockedReaderStands,
+# whether the locked mycelium's src/facts.rs holds each line of the
+# reader the caller names.
 set -euo pipefail
+
+[[ ${millisecondsRefused:-} == true ]] || {
+  echo "a machine that says its sources were made at a count of milliseconds was taken"
+  exit 1
+}
+[[ ${lockedReaderStands:-} == true ]] || {
+  echo "the locked mycelium's src/facts.rs lacks a line this check holds its reader of a"
+  echo "kit's file made to: read made_at again, then the five lines the check names"
+  exit 1
+}
 
 while [[ $# -ge 2 ]]; do
   kit=$1

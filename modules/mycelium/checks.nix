@@ -3820,26 +3820,24 @@ onLinux {
         "        made: Kit::made_at(&path),"
       ];
     in
-    pkgs.runCommandLocal "mycelium-kit-says-when-its-sources-were-made" { } ''
-      ${lib.optionalString (!refused) ''
-        echo "a machine that says its sources were made at a count of milliseconds was taken"
-        exit 1
-      ''}
-      ${lib.optionalString (!reads) ''
-        echo "the locked mycelium's src/facts.rs lacks a line this check holds its reader of a"
-        echo "kit's file made to: read made_at again, then the five lines here"
-        exit 1
-      ''}
-      bash ${./tests/kit-says-when-made.sh} \
-        ${kitOf 1700000000 null} 1700000000 \
-        ${kitOf 1700000000 1800000000} 1800000000 \
-        ${kitOf 1800000000 1700000000} 1800000000 \
-        ${kitOf 1 null} none \
-        ${kitOf null 1577836799} none \
-        ${kitOf null 1577836800} 1577836800 \
-        ${kitFrom self.inputs.mycelium null} ${toString self.inputs.mycelium.lastModified}
-      touch "$out"
-    '';
+    pkgs.runCommandLocal "mycelium-kit-says-when-its-sources-were-made"
+      {
+        # What was judged as this was evaluated, for the script to say
+        # in its own words where one is not so.
+        millisecondsRefused = lib.boolToString refused;
+        lockedReaderStands = lib.boolToString reads;
+      }
+      ''
+        bash ${./tests/kit-says-when-made.sh} \
+          ${kitOf 1700000000 null} 1700000000 \
+          ${kitOf 1700000000 1800000000} 1800000000 \
+          ${kitOf 1800000000 1700000000} 1800000000 \
+          ${kitOf 1 null} none \
+          ${kitOf null 1577836799} none \
+          ${kitOf null 1577836800} 1577836800 \
+          ${kitFrom self.inputs.mycelium null} ${toString self.inputs.mycelium.lastModified}
+        touch "$out"
+      '';
 
   # A machine that declares what its node can't measure has it written where
   # mycelium reads it, in mycelium's words; Linux's held sessions outlive
