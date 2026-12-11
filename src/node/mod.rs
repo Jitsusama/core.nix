@@ -32399,6 +32399,8 @@ mod tests {
     mod unread_why;
     // And a session's entries, said as data by a machine's reader.
     mod entries_said;
+    // And those a link's end asks for the machine that made this one.
+    mod entries_afar;
     // And what the node takes under its own name.
     mod vouched;
     // And a take whose word names its rooms, every room, or none.
