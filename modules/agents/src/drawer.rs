@@ -23,6 +23,7 @@ use crate::clock;
 use crate::figures;
 use crate::row::Words;
 use crate::session::Session;
+use crate::wants;
 
 /// The longest thing a step is on that's said beside its tool: anything
 /// longer is a command or a path the harness has already cut short.
@@ -350,6 +351,17 @@ fn landed_last(presence: Option<&Value>) -> [Fact; 2] {
 /// said again. Then its facts, each as a name and a value, its glance's
 /// (`GLANCE`) and the rest folded (`FOLD`). Nothing it hasn't said is
 /// guessed, and no amount is said while the screen is shared.
+///
+/// Under them its prose. Where it needs him and says more than its one
+/// line, that is the whole of what it asks (`asked`), since any surface
+/// he is in answers a question in full (Joel, 2026-11-24), where its
+/// drawer said only the line, 120 letters at most of a reply that may
+/// run to paragraphs; he has opened a session that asked for him and
+/// had to ask it what for ("You needed me for somtehing?",
+/// 2026-12-11). Five lines at rest and
+/// the rest under z a, as any prose not one line by contract; what its
+/// quest is about is folded then, and what one at the top stands for
+/// waits unsaid until it has been answered.
 pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known) -> Value {
     let presence = session.presence();
     let (title, folder) = session.named();
@@ -372,15 +384,18 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
     // Its prose: what it stands for at the top, else what its quest is
     // about, drawn whole, since z a opens the fold rather than reading on
     // (VKCF3Z, e3bb38e5); what runs past the card is its more line's.
+    let asks = asked(presence);
     let stands_for = session.stands_for();
-    let prose = if stands_for.is_empty() {
+    let prose = if asks.is_empty() && stands_for.is_empty() {
         taken(&mut told, "works")
     } else {
         None
     };
-    let body = prose
-        .as_ref()
-        .map_or(stands_for, |about| text(Some(about), "/value"));
+    let body = match &prose {
+        _ if !asks.is_empty() => asks.as_str(),
+        Some(about) => text(Some(about), "/value"),
+        None => stands_for,
+    };
     let nerd: Vec<Value> = FOLD
         .iter()
         .filter_map(|id| taken(&mut told, id))
@@ -400,11 +415,31 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
     if prose.is_some() {
         drawn["drawer"]["prose"] = json!(true);
         drawn["drawer"]["whole"] = json!(true);
+    } else if !asks.is_empty() {
+        drawn["drawer"]["prose"] = json!(true);
     }
     if !nerd.is_empty() {
         drawn["drawer"]["nerd"] = Value::Array(nerd);
     }
     drawn
+}
+
+/// The whole of what it asks Joel, where its want says more than its one
+/// line (`wants::whole`), its paragraphs kept: each line as the kit
+/// draws words from outside, nothing in it that redraws a screen or
+/// turns text round, and no blank at a line's end or at either end of
+/// it all. "" where it asks nothing more than its line.
+fn asked(presence: Option<&Value>) -> String {
+    let Some(wants) = presence.and_then(|presence| presence.get("wants")) else {
+        return String::new();
+    };
+    terminal_kit::layout::drawn(wants::whole(wants))
+        .lines()
+        .map(str::trim_end)
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_owned()
 }
 
 /// The fact `id` names, taken from those told, or none where none said it.
@@ -852,6 +887,65 @@ mod tests {
         assert!(
             facts.starts_with("Needs You For=a secret for gh; "),
             "the drawer no longer says the secret it waits for: {facts}"
+        );
+    }
+
+    /// Where it needs him and its want says more than its one line, the
+    /// whole of what it asks is its prose, its paragraphs kept and
+    /// nothing in it that turns text round, for the shell to cut to its
+    /// lines; what its quest is about is folded then. One that says no
+    /// more than its line, or nothing seen, keeps its quest's, whole.
+    #[test]
+    fn what_it_asks_in_full_is_its_prose_where_it_needs_him() {
+        let about = "what it's for, at length";
+        let asks = |asked: Value| {
+            let mut presence = busy();
+            presence["wants"] = json!({"kind": "question", "said": "Which way?", "asked": asked});
+            alone(&presence)
+        };
+        let drawn = asks(json!(
+            "It's on main. \t\n\nTwo ways\u{202e} on:\r\n  - left\n  - right\n\nWhich way?\n"
+        ));
+        let drawer = &drawn["drawer"];
+        let whole = "It's on main.\n\nTwo ways on:\n  - left\n  - right\n\nWhich way?";
+        assert_eq!(
+            drawer["body"], whole,
+            "the whole ask, each line as the kit draws it"
+        );
+        assert_eq!(
+            (&drawer["prose"], &drawer["whole"]),
+            (&json!(true), &Value::Null),
+            "prose the shell cuts to its lines, the rest under the fold"
+        );
+        let fold = folded(&drawn);
+        assert!(
+            fold.ends_with(&format!("={about}")),
+            "what its quest is about is folded under its ask: {fold}"
+        );
+        for (asked, why) in [
+            (
+                json!(" Which way? "),
+                "an ask that says no more than its line",
+            ),
+            (Value::Null, "a want with no whole ask"),
+            (json!("\u{200b}\n"), "an ask of nothing seen"),
+        ] {
+            let drawn = asks(asked);
+            let drawer = &drawn["drawer"];
+            assert_eq!(
+                (&drawer["body"], &drawer["whole"]),
+                (&json!(about), &json!(true)),
+                "{why} leaves what its quest is about as its prose, whole"
+            );
+        }
+        let top = json!({"addresses": ["V"],
+            "standsAtTop": {"name": "The Void", "what": "Tell it a thing once."},
+            "wants": {"kind": "question", "said": "Which way?",
+                "asked": "Left or right?\nWhich way?"}});
+        assert_eq!(
+            alone(&top)["drawer"]["body"],
+            "Left or right?\nWhich way?",
+            "one at the top that asks says its ask, its own sentence waiting"
         );
     }
 
