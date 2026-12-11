@@ -872,6 +872,14 @@ areas sharing one would hide one from a reader:
   at a later one, the look allowing each session it began that isn't
   here yet half a gibibyte; and five that each say they are here
   before the next is asked are all begun at one look.
+- `returning.rs`: what a session's row says of its return after a
+  boot. One a line is kept of says it waits, the hold the boot ended
+  and why, from the node's first judgement and before any look; one
+  that waits says what the last look found, with the node's own
+  sentence beside it; one refused for good says it failed; one begun
+  says it was asked, then the hold that resumes it, and nothing once
+  its line is taken away; one let go says so with why; and one that
+  watches is told a change of it as that row's.
 - `made_again.rs`: a folder a boot took, made again for the session
   that ran in it. Where its line says the folder it lay in is the
   place it was, on the same device and this node's own account's,

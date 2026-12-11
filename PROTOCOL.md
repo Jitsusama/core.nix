@@ -11975,7 +11975,44 @@ machine's records name its starter by a book. A held session says
 `owner`, `starter_quest` and `made_by` where the same book names them,
 as a start's `owner` and `made_by` below say, and `asked_by` where
 that book's line says who the node that counted the start found
-asking it (below). A
+asking it (below).
+
+A session a boot ended says `returning` while its own machine's
+node keeps a line of the hold the boot ended it in (A Held Session),
+`{"state", "was", "hold", "why", "said"}`, and says none where that
+node brings nothing back for it. `state` is `waits`, not begun yet;
+`asked`, the node asked a start of it in this boot and the start
+was held; `failed`, refused for good until its machine next boots;
+or `let-go`, the node keeps no line of it any more and begins it
+nowhere, since it runs already, was carried away, or another session
+stands by its address. `was` is the hold the boot ended it in, and
+`hold` the hold that resumes it now: each a hold's id and nothing
+else. `hold` is there only for one asked or let go, and only while
+exactly one hold on its machine names the session by the very word.
+`why` is one line a person reads cold, with no id and no path in
+it, at most 160 bytes, always there but for `asked`. `said` is the
+node's own sentence as its log has it, one line of at most 480
+bytes. Each has its controls escaped, so it is shown as it comes.
+It is read from the kept lines at the node's first judgement of its
+sessions, so a session a boot ended never reads as only `ended` in
+between; and each change of it is a change of that session's row to
+one that watches, so a reader that waits on a return counts no
+seconds. THE ORDER A READER SEES: `waits`; `asked`; `asked` with
+`hold`; then, at the first look after the session's presence stands
+in that hold, the line is taken away, and the row says no
+`returning` and `held` the new hold. A session let go says `let-go`
+for as long as its node runs, kept in that node's memory alone: a
+node started again in the same boot says nothing of it, the row
+then reads `ended` with no `returning`, and a reader that waited on
+its return ends by what the row says then. It is the session's own
+machine's word alone: a link carries none of it, so a row of
+another machine's session says no `returning`, and a reader asks
+that machine. An end older than it says none, and one a later build
+says in a shape this end can't read is read as none. Until 11
+December 2026 a row said nothing of a return, and a session its
+node was about to begin read as one that ended by itself.
+
+A
 held session of this machine's has as its `window` the latest window
 joined to its holder that is still joined, or none. A held session says
 `joined` where its holder counts them: how many terminals are joined
