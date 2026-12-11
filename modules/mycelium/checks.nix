@@ -1371,6 +1371,67 @@ onLinux {
           }) == [ ]
       );
 
+  # A machine may name the mycelium its nodes start as, apart from the
+  # one everything that asks them is built from. The node's start, on
+  # Linux and a Mac, then names that build and not core's; what the
+  # switch reads of a node's source is read there, so a source lacking
+  # the guards is not told to carry, and one that names no mark of the
+  # person's being here is handed none, though core's own has both; and
+  # the command the account is given stays core's. A machine that names
+  # none starts its nodes as core's build. The named build is a
+  # stand-in never built, since a start is only read as text. The two
+  # readers and the taints' file are read there too: a machine that
+  # says all three is told each by core's source and none by a named
+  # one that has no flag of theirs.
+  mycelium-a-node-may-be-named =
+    let
+      named = pkgs.writeShellScriptBin "mycelium" "";
+      from =
+        source:
+        source
+        // {
+          packages = lib.mapAttrs (_: _: { default = named; }) self.inputs.mycelium.packages;
+        };
+      # A build as a start names it: its store path as a word of its own.
+      word = build: " ${builtins.unsafeDiscardStringContext (toString build)} ";
+      # What a source must name the flag of for its node to be told it.
+      read = {
+        recallsWith = [ "${builtins.storeDir}/a-reader" ];
+        entriesWith = [ "${builtins.storeDir}/a-reader" ];
+        viasTaints = "/a/taints";
+      };
+      flags = [
+        "--recalls-with"
+        "--entries-with"
+        "--vias-taints"
+      ];
+      toldBy = start: flag: lib.hasInfix " ${flag} " start;
+      coresStart = toString (linux (easing // read)).systemd.user.services.mycelium.Service.ExecStart;
+      apart = linux (easing // read // { nodeFrom = from (standIn "without"); });
+      apartStart = toString apart.systemd.user.services.mycelium.Service.ExecStart;
+      macApart =
+        (mac (links // { nodeFrom = from self.inputs.mycelium; }))
+        .launchd.agents.mycelium.config.ProgramArguments;
+    in
+    holds "mycelium-a-node-may-be-named"
+      "A machine that names the mycelium its nodes start as has a node start as another build, has the switch read another source to choose a node's words, or is given that build as its command; or a machine that names none no longer starts its nodes as core's build."
+      (
+        lib.hasInfix (word keyedFor) linuxNode
+        && lib.hasInfix (word named) apartStart
+        && !(lib.hasInfix (word keyedFor) apartStart)
+        && lib.head macApart == lib.getExe named
+        && lib.elem keyedFor apart.home.packages
+        && !(lib.elem named apart.home.packages)
+        && carriesIn easingLinux
+        && !(carriesIn apart)
+        && lib.hasInfix " --here-mark " carryingNode
+        && !(lib.hasInfix " --here-mark " apartStart)
+        && lib.all (toldBy coresStart) flags
+        && !(lib.any (toldBy apartStart) flags)
+        && lib.length (warnedOf apart) == 1
+        && lib.hasInfix "(stand-in-without)" (lib.concatStrings (warnedOf apart))
+      );
+
   # A machine in a realm reads each minute how evenly the home realm's
   # machines carry its work, on Linux in the agents' slice, on a Mac as an
   # agent; only the home realm is read, and a machine in none reads nothing.
