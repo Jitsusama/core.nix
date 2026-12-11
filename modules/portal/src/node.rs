@@ -510,14 +510,23 @@ pub fn holds(node: &Node) -> Option<Vec<Value>> {
 /// Every session the node holds, each with how it stands (`state`:
 /// busy, idle, ended or unreachable), the machine that runs it
 /// (`machine`), when its record last changed (`at`), since when its
-/// machine hasn't been reached (`presence.unreachableSince`) and
-/// nothing else of it but its key: what tells a buffer whose
-/// session ended from one whose machine isn't reached, the node
-/// holding a session's record after it holds no cell for it. None
+/// machine hasn't been reached (`presence.unreachableSince`),
+/// whether its machine's node brings it back after a boot
+/// (`returning`, which a node from before 11 December 2026 leaves
+/// out) and nothing else of it but its key: what tells a buffer
+/// whose session ended from one whose machine isn't reached and
+/// from one that is to come, the node holding a session's record
+/// after it holds no cell for it. None
 /// where the node isn't answering or won't list them so, which
 /// isn't that no session ended.
 pub fn states(node: &Node) -> Option<Vec<Value>> {
-    let fields = ["state", "machine", "at", "presence.unreachableSince"];
+    let fields = [
+        "state",
+        "machine",
+        "at",
+        "presence.unreachableSince",
+        "returning",
+    ];
     let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
     let answer = asked(node, &list).ok()?.ok()?;
     answer.get("records")?.as_array().cloned()
