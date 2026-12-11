@@ -156,6 +156,17 @@ impl Places {
     /// heavy to cross, saying which, and one holding a folder this
     /// machine may not list, since what that holds can't be counted.
     pub fn name_scratch(&self, id: &str, folder: &str) -> io::Result<()> {
+        self.scratch_fits(id, folder)?;
+        let mut held = self.ledgers().hold(id)?;
+        held.ledger.scratch.insert(folder.to_owned());
+        held.keep()
+    }
+
+    /// Whether `folder` of quest `id`'s scratch may be named for
+    /// sharing, as [`Self::name_scratch`] judges one before it names
+    /// it, with nothing kept: for whoever must refuse before
+    /// anything is.
+    fn scratch_fits(&self, id: &str, folder: &str) -> io::Result<()> {
         let refused = |why: String| {
             io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -181,9 +192,7 @@ impl Places {
                     "it is a git clone with no origin another machine can clone from".to_owned(),
                 ));
             }
-            let mut held = self.ledgers().hold(id)?;
-            held.ledger.scratch.insert(folder.to_owned());
-            return held.keep();
+            return Ok(());
         }
         let only = Quest::new(self.record(id), self.home.clone())
             .sharing(self.scratch.join(id), BTreeSet::from([folder.to_owned()]));
@@ -205,10 +214,7 @@ impl Places {
                 )));
             }
             Ok(())
-        })?;
-        let mut held = self.ledgers().hold(id)?;
-        held.ledger.scratch.insert(folder.to_owned());
-        held.keep()
+        })
     }
 
     /// Gives quest `id` to worker `worker`, so it is served the quest over
@@ -2676,6 +2682,35 @@ impl Places {
     ///
     /// When the quest isn't here, or a folder can't be shared.
     pub fn offer(&self, quest: &str, scratch: &[String]) -> io::Result<String> {
+        let (with, some) = self.offered(quest, scratch, None)?;
+        // A worker given the quest only to read is sent none of its
+        // scratch, so a share that lists some doesn't say that every
+        // link carries all of it.
+        let reader = if some {
+            ", a worker given it only to read being sent none of its scratch unasked"
+        } else {
+            ""
+        };
+        Ok(format!(
+            "{quest} is shared, with {with}; each link carries it from its next look{reader}"
+        ))
+    }
+
+    /// Shares `quest` as [`Self::offer`] says, answering what it is
+    /// shared with, for whoever says that in words of its own, and
+    /// whether any of its scratch is. The quests above it are
+    /// `above` where whoever asks judged them first, and otherwise
+    /// read as it shares ([`Self::above`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::offer`].
+    fn offered(
+        &self,
+        quest: &str,
+        scratch: &[String],
+        above: Option<Vec<String>>,
+    ) -> io::Result<(String, bool)> {
         let record = self.record(quest);
         let ledgers = self.ledgers();
         if !record.is_dir() {
@@ -2736,7 +2771,7 @@ impl Places {
         for folder in scratch.iter().chain(&handover) {
             self.name_scratch(quest, folder)?;
         }
-        let above = self.above(quest);
+        let above = above.unwrap_or_else(|| self.above(quest));
         // A parent shared only for the quests under it stops once none is.
         for parent in &above {
             let new = !ledgers.shares(parent);
@@ -2748,14 +2783,7 @@ impl Places {
             held.keep()?;
         }
         let folders = ledgers.hold(quest)?.ledger.scratch;
-        // A worker given the quest only to read is sent none of its
-        // scratch, so a share that lists some doesn't say that every
-        // link carries all of it.
-        let reader = if folders.is_empty() {
-            ""
-        } else {
-            ", a worker given it only to read being sent none of its scratch unasked"
-        };
+        let some = !folders.is_empty();
         let with = if folders.is_empty() {
             "none of its scratch".to_owned()
         } else {
@@ -2767,9 +2795,150 @@ impl Places {
         } else {
             format!("{with}, and the READMEs of {}", above.join(", "))
         };
-        Ok(format!(
-            "{quest} is shared, with {with}; each link carries it from its next look{reader}"
-        ))
+        Ok((with, some))
+    }
+
+    /// Shares quest `id` for a seat of this room that asked its own
+    /// node to (the worker socket's `ShareOwn`): a quest a session
+    /// made here is a folder nobody shared, of which the machine
+    /// `maker` that made this room never hears. It is shared as
+    /// [`Self::offer`] shares one that names none of its scratch,
+    /// its handover alone going with it, and given to no machine.
+    /// The room is trusted as one: any seat of it may ask this of
+    /// any quest whose record is a folder of this machine's own
+    /// quests, read here by its id and never by a path a seat
+    /// words. One shared already, whole or as a quest above
+    /// another, is left as it is. It shares that one quest: where
+    /// a quest above it here isn't shared the ask is refused, since
+    /// the README that names one is the seat's to write, and a
+    /// link there, or a person's stop of that one, is judged by no
+    /// ask of the quest under it. Its handover is judged before
+    /// anything is kept ([`Self::seat_handover`]), and seats' asks
+    /// are answered one at a time, so no other seat's ask changes
+    /// what one judged before it has shared. What it answers is
+    /// how the quest stands, or why it isn't shared, in words a
+    /// seat may hear.
+    ///
+    /// The record is judged a folder as the ask is, not followed;
+    /// what a share reads of a record from then on is as of any
+    /// quest shared here.
+    ///
+    /// # Errors
+    ///
+    /// When a ledger can't be read or kept, or the quests shared
+    /// can't be listed: a fault of this machine's own files, which
+    /// may name them. The quest's ledger may stand kept by then.
+    pub fn offer_for_a_seat(
+        &self,
+        id: &str,
+        maker: &str,
+    ) -> io::Result<Result<SeatShared, String>> {
+        static IN_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _turn = IN_TURN
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !is_quest(id) {
+            return Ok(Err(format!(
+                "{id:?} is no quest's id, so nothing is shared"
+            )));
+        }
+        // Not followed: a link laid among the quests is no quest of
+        // this room's for a seat's ask to share.
+        let folder = fs::symlink_metadata(self.record(id)).is_ok_and(|held| held.is_dir());
+        if !folder {
+            return Ok(Err(format!(
+                "{id} is no folder of this room's quests, so its node shares nothing of it"
+            )));
+        }
+        let ledgers = self.ledgers();
+        if ledgers.unshared(id) {
+            return Ok(Err(format!(
+                "a person stopped the sharing of {id} here, and a seat's ask lifts no stop"
+            )));
+        }
+        if ledgers.shares_surely(id)? {
+            let ledger = ledgers.read(id)?;
+            if let Err(waiting) = waits(id, &ledger) {
+                return Ok(Err(waiting.to_string()));
+            }
+            let held = ledger.theirs.get(maker).map(|files| {
+                let kept = |file: &&State| file.hash.is_some();
+                files.values().filter(kept).count()
+            });
+            let above = ledger.above;
+            return Ok(Ok(SeatShared::Already { above, held }));
+        }
+        // What a seat's asks grow in this node's state ends where the
+        // machine that made it would hear no more of them.
+        if ledgers.quests()?.len() >= MOST_NAMED {
+            return Ok(Err(format!(
+                "this room shares {MOST_NAMED} quests already, the most a link names of \
+                 them to the machine that made it, so {id} isn't shared"
+            )));
+        }
+        // Each README the walk reads is a seat's to write, and one
+        // that is no plain file, a pipe say, would hold this turn
+        // for as long as its read never ends: none such is read.
+        let (above, unread) = self.above_named(id, |at| {
+            let readme = self.record(at).join("README.md");
+            if fs::symlink_metadata(&readme).is_ok_and(|held| !held.is_file()) {
+                return Err(io::Error::other("it is no plain file"));
+            }
+            self.named_above(at)
+        });
+        if let Some((at, error)) = unread {
+            return Ok(Err(format!(
+                "{id} isn't shared, since the README of {at} can't be read: {error}"
+            )));
+        }
+        // The topmost first, as they are to be asked for.
+        if let Some(first) = above.iter().rev().find(|one| !ledgers.shares(one)) {
+            return Ok(Err(format!(
+                "{first}, a quest above {id} here, isn't shared here, and a seat's ask \
+                 shares one quest: ask for {first} first"
+            )));
+        }
+        if let Err(why) = self.seat_handover(id) {
+            return Ok(Err(format!(
+                "{id} isn't shared, since its handover can't be: {why}"
+            )));
+        }
+        let (with, _) = self.offered(id, &[], Some(above))?;
+        Ok(Ok(SeatShared::Now(with)))
+    }
+
+    /// Whether quest `id`'s handover may go with it at a seat's ask
+    /// ([`Self::offer_for_a_seat`]), and else why not: none is
+    /// there, or it is a folder of the quest's scratch and no link
+    /// to one, which may be named ([`Self::scratch_fits`]). A seat
+    /// lays what it likes there: a link would lead this node to a
+    /// folder only it may list, so none is followed, and what is
+    /// read whole of a clone there, its `.git`'s `config` and
+    /// `HEAD`, is read only where `.git` is a folder and each is a
+    /// plain file or not there, since a pipe's read never ends.
+    fn seat_handover(&self, id: &str) -> Result<(), String> {
+        let handover = self.scratch.join(id).join(HANDOVER);
+        let Ok(held) = fs::symlink_metadata(&handover) else {
+            return Ok(());
+        };
+        if held.file_type().is_symlink() {
+            return Err("it is a link, which a seat's ask doesn't follow".to_owned());
+        }
+        if !held.is_dir() {
+            return Ok(());
+        }
+        let git = handover.join(".git");
+        let fits = |path: &Path, folder: bool| match fs::symlink_metadata(path) {
+            Ok(held) if folder => held.is_dir(),
+            Ok(held) => held.is_file(),
+            Err(_) => true,
+        };
+        if !(fits(&git, true) && fits(&git.join("config"), false) && fits(&git.join("HEAD"), false))
+        {
+            return Err("its `.git` is no folder of plain files".to_owned());
+        }
+        self.scratch_fits(id, HANDOVER)
+            .map_err(|error| error.to_string())
     }
 
     /// Whether `quest` may be shared from here, as [`Self::offer`] would
@@ -15535,6 +15704,58 @@ fn waits(quest: &str, ledger: &Ledger) -> io::Result<()> {
         "{quest} is shared from {from}, so the copy here moves aside as {from}'s comes; \
          share or carry it from here once it has"
     )))
+}
+
+/// How a quest stands once a seat of this room asked its node to
+/// share it ([`Places::offer_for_a_seat`]).
+#[derive(Debug)]
+pub enum SeatShared {
+    /// Shared by this ask, with what its share says it goes with.
+    Now(String),
+    /// Shared here before the ask, and so left as it was: whether
+    /// only as a quest above another, and how many of its files the
+    /// machine that made this room has said it holds or was seen to
+    /// take, none where it has said nothing of it.
+    Already {
+        /// Whether it is shared only as a quest above another.
+        above: bool,
+        /// How many of its files that machine said it holds or was
+        /// seen to take, not counting one both hold deleted.
+        held: Option<usize>,
+    },
+}
+
+impl SeatShared {
+    /// What the seat that asked is told of `quest`, where `maker`
+    /// made this room: never that that machine holds it, which this
+    /// one can't know, nor that every link carries it.
+    #[must_use]
+    pub fn said(&self, quest: &str, maker: &str) -> String {
+        let made = format!("{maker}, the machine that made this room,");
+        let holds = |held: Option<usize>| match held {
+            Some(files) => {
+                format!("{made} has said it holds, or was seen to take, {files} of its files")
+            }
+            None => format!("{made} has said nothing of it yet"),
+        };
+        match self {
+            Self::Now(with) => format!(
+                "{quest} is shared here, with {with}; {made} takes it up at its next look \
+                 where it holds no quest of that id and fewer than {MOST_BEGUN} quests this \
+                 room began stand there"
+            ),
+            Self::Already { above: false, held } => format!(
+                "{quest} is shared here already, so nothing changes; {}",
+                holds(*held)
+            ),
+            Self::Already { above: true, held } => format!(
+                "{quest} is shared here already as a quest above another, its README alone; \
+                 a seat's ask makes it no more, and `mycelium share {quest}` asked by the \
+                 node's account makes it whole; {}",
+                holds(*held)
+            ),
+        }
+    }
 }
 
 /// What the log said on one link of the quests the other end, a
