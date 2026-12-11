@@ -18,6 +18,9 @@ pub mod paths;
 /// The version this guard writes.
 pub const VERSION: u32 = 1;
 
+/// The file in a guard's state folder its memory is kept in.
+pub const MEMORY: &str = "memory.json";
+
 /// What the guard has learned and when it last did its upkeep.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Memory {
@@ -164,6 +167,17 @@ pub struct Memory {
     /// 30 minutes with the person at the desk.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub holders_measured: Option<crate::holders::LastMeasure>,
+    /// What the guard owes of measuring what holds the disks: since
+    /// when a disk was pressed with no whole measure since, whether a
+    /// clear asked for one, and when it last said one waits. Kept, so
+    /// a disk that filled by day is measured in the measure's hours
+    /// though healthy by then, and a guard started again owes, asks
+    /// and says as the last would have.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::holders::owed::Owed::is_nothing"
+    )]
+    pub holders_owed: crate::holders::owed::Owed,
     /// What a newer guard wrote that this one doesn't know.
     #[serde(flatten)]
     pub rest: serde_json::Map<String, serde_json::Value>,
@@ -197,6 +211,7 @@ impl Default for Memory {
             spent_due: false,
             ended: BTreeSet::new(),
             holders_measured: None,
+            holders_owed: crate::holders::owed::Owed::default(),
             rest: serde_json::Map::new(),
         }
     }

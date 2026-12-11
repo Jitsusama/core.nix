@@ -118,6 +118,12 @@ fn what_stood_between_two_words_of_a_path_never_joins_them_and_the_kit_changes_n
             "/s/stop-all-1\u{180c}.json or stop-all-1\u{180f}.json: torn",
             "/s/stop-all-1 .json or stop-all-1 .json: torn",
         ),
+        // The filler of a Hangul vowel, which the kit lets by to shape
+        // that script and nothing draws after a letter of another.
+        (
+            "/s/stop-all-1\u{1160}.json: torn",
+            "/s/stop-all-1 .json: torn",
+        ),
         // A word that draws nothing between two blanks: a mark with no
         // letter to be drawn onto.
         ("/s/a \u{301} b.json: torn", "/s/a b.json: torn"),

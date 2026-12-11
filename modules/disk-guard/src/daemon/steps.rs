@@ -44,7 +44,7 @@ pub(super) const HEARTBEAT_TIMEOUT: std::time::Duration = std::time::Duration::f
 impl Guard {
     pub fn new(config: Config, places: &Places) -> io::Result<Guard> {
         let state = &places.state;
-        let memory_path = state.join("memory.json");
+        let memory_path = state.join(crate::state::MEMORY);
         let (memory, damaged, unfinished) = memory_kept(&memory_path)?;
         let listing_path = state.join("garbage.json");
         let listing = listing_kept(&listing_path);
@@ -140,7 +140,7 @@ impl Guard {
             lingering: crate::parks::Lingering::default(),
             offered: None,
             sizes: crate::sizes::Sizes::load(state),
-            remeasure: super::measuring::Again::after(unfinished.as_ref()),
+            remeasure: super::measuring::Again::default(),
             measured: Arc::new(Mutex::new(measured)),
             measuring: None,
             #[cfg(target_os = "linux")]
@@ -543,10 +543,11 @@ fn memory_kept(path: &Path) -> io::Result<(Memory, bool, Option<LastMeasure>)> {
     };
     // A measure the last guard didn't finish took no time yet, and is
     // made again as one cut short is: at once where a clear asked for
-    // it, and in its hours otherwise.
+    // it, which is owed again, and in its hours otherwise.
     let unfinished = memory
         .holders_measured
         .take_if(|measure| measure.took <= 0.0);
+    memory.holders_owed.asked |= unfinished.as_ref().is_some_and(|left| left.asked);
     Ok((memory, damaged, unfinished))
 }
 

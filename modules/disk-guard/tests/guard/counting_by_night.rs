@@ -3,6 +3,7 @@
 //! Linux only, where a disk keeps trees to count.
 
 use crate::daemon::{CALM, Home, tick_at, walks};
+use crate::waiting::Waited;
 use disk_guard::accounting::{Counted, kept};
 use disk_guard::clock::Tick;
 use disk_guard::config::{Class, Config, Scope};
@@ -13,11 +14,6 @@ use disk_guard::units::Size;
 use std::fs;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
-
-/// How long a case waits for the count's thread before it fails: far
-/// longer than the thread takes on a loaded machine.
-pub(crate) const PATIENCE: Duration = Duration::from_secs(10);
 
 /// A machine's config that declares its home's folder a class, to
 /// be counted at any hour.
@@ -104,13 +100,19 @@ fn tick(wall: f64, step: u32) -> Tick {
     }
 }
 
-/// Steps `guard` at `wall` until `done`, failing when it never is.
+/// Steps `guard` at `wall` until `done`, however long the count's
+/// thread waits for its turn, failing only where the wait is hung.
+#[track_caller]
 pub(crate) fn until(guard: &mut Guard, wall: f64, done: &dyn Fn() -> bool) {
-    until_sensing(guard, wall, &CALM, done, &String::new);
+    // The line a hung wait fails at is the case's own, which says what
+    // it waited for.
+    let unmet = || "what the case waits for at this line".to_owned();
+    until_sensing(guard, wall, &CALM, done, &unmet);
 }
 
-/// As `until`, failing with what `unmet` says was still missing: a
-/// wait run out reads otherwise as a slow host's does, a time alone.
+/// As `until`, a wait taken as hung saying what `unmet` says was
+/// still missing.
+#[track_caller]
 pub(crate) fn until_or(
     guard: &mut Guard,
     wall: f64,
@@ -121,6 +123,7 @@ pub(crate) fn until_or(
 }
 
 /// As `until_or`, with the machine as `senses` say it is.
+#[track_caller]
 fn until_sensing(
     guard: &mut Guard,
     wall: f64,
@@ -128,17 +131,12 @@ fn until_sensing(
     done: &dyn Fn() -> bool,
     unmet: &dyn Fn() -> String,
 ) {
-    let began = test_pace::Timed::start();
+    let mut waited = Waited::begun();
     let mut step = 0;
     while !done() {
-        let late = || format!("{} {}", began.said(PATIENCE), unmet());
-        assert!(began.within(PATIENCE), "{}", late());
         step += 1;
         guard.step(&tick(wall, step), senses).unwrap();
-        // Lets go of the core between looks: what is waited for is
-        // often a thread at idle priority, which a wait that spins
-        // starves on a host with more to run than cores.
-        std::thread::sleep(std::time::Duration::from_millis(1));
+        waited.pauses(unmet);
     }
 }
 
@@ -398,7 +396,8 @@ fn a_count_under_way_stands_down_as_the_machine_comes_to_save_power() {
         ..CALM
     };
     let ended = || !walks(&home, "account").is_empty();
-    until_sensing(&mut guard, NIGHT, &saving, &ended, &String::new);
+    let unmet = || "the count's walk journaled as it stands down".to_owned();
+    until_sensing(&mut guard, NIGHT, &saving, &ended, &unmet);
     heard_only(&heard, &["stands down for low power, keeping what it read"]);
     let walk = &walks(&home, "account")[0];
     assert_eq!(
@@ -534,10 +533,9 @@ fn a_count_whose_thread_ends_without_a_word_costs_this_guard_the_night_and_no_ot
     still(&mut guard);
     let heard = hearing(&mut guard);
     until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
-    let began = test_pace::Timed::start();
+    let mut waited = Waited::begun();
     while begins(&mut guard, NIGHT) {
-        assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
-        std::thread::yield_now();
+        waited.pauses(|| "the count's thread to have ended".to_owned());
     }
     assert_eq!(
         asked.load(Ordering::Relaxed),
@@ -591,6 +589,7 @@ fn a_count_under_way_stands_down_as_its_hours_end() {
 }
 
 /// Has a guard of `home` count its disk whole at `wall`, and ends it.
+#[track_caller]
 fn counted_whole(home: &Home, wall: f64) {
     let mut guard = home.guard(declaring(home));
     counting(&mut guard, &Arc::new(AtomicUsize::new(0)), false);

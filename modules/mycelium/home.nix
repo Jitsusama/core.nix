@@ -398,8 +398,11 @@ let
   # What the home realm's node may do to ease the machine (eases.nix).
   eases = import ./eases.nix { inherit config lib mycelium; };
   # What the home realm's node runs to answer a search of what this
-  # machine's sessions wrote (recalls.nix).
-  recalls = import ./recalls.nix { inherit config lib mycelium; };
+  # machine's sessions wrote (node-readers/recalls.nix).
+  recalls = import ./node-readers/recalls.nix { inherit config lib mycelium; };
+  # What the home realm's node runs to say the entries of a session's
+  # log on this machine (node-readers/entries.nix).
+  entries = import ./node-readers/entries.nix { inherit config lib mycelium; };
   # What the home realm's node runs for a secret a session on another
   # machine asks of this one (secret-asks.nix).
   secretAsks = import ./secret-asks.nix { inherit config lib; };
@@ -452,6 +455,7 @@ let
     ++ agentsSocket.args
     ++ gates.args
     ++ recalls.args
+    ++ entries.args
     ++ secretAsks.args
     ++ taints.args
     ++ lib.optionals isLinux builders
@@ -841,6 +845,7 @@ in
   // agentsSocket.options
   // gates.options
   // recalls.options
+  // entries.options
   // secretAsks.options
   // here.options
   // taints.options
@@ -854,6 +859,7 @@ in
     { inherit (agentsSocket) assertions; }
     { inherit (gates) assertions; }
     { inherit (recalls) assertions warnings; }
+    { inherit (entries) assertions warnings; }
     { inherit (secretAsks) assertions; }
     { inherit (here) warnings; }
     { inherit (taints) warnings; }

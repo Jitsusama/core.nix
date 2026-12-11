@@ -21,8 +21,10 @@
 //! - `frame`: every square of the window, and the strokes that draw it.
 //! - `handed`: a frame's way to the terminal, on a thread of its own.
 //! - `last`: the cell he was in last, kept for the next bare portal.
-//! - `line`: the one line under the cell.
+//! - `line`: the one line under the cell, and the row under it that
+//!   a command is typed on.
 //! - `lines`: what every cell says of itself, found across them all.
+//! - `menu`: what could finish the command line, listed over it.
 //! - `far`: what a cell with no log on this machine wrote, asked of
 //!   the node.
 //! - `finder`: the float that finds a cell, and what it lists.
@@ -63,6 +65,7 @@ pub mod last;
 mod letters;
 pub mod line;
 pub mod lines;
+pub mod menu;
 pub mod modes;
 pub mod mouse;
 pub mod node;

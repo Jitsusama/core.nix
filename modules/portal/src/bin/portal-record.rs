@@ -1,4 +1,4 @@
-//! portal-record SESSION
+//! portal-record [--socket PATH] SESSION
 //!
 //! Writes one session's record to the terminal it runs on, as a page:
 //! what Joel typed, what the model wrote and each tool it called,
@@ -14,9 +14,12 @@
 //! though typed in a terminal it writes the same page there, until
 //! it's interrupted.
 //!
-//! It reads the log of a session on this machine alone. A session
-//! whose log is elsewhere ends it as not found, which the window
-//! says in its own words.
+//! A session whose log is on this machine is read from it. One with
+//! none here is asked of the node at the socket named, which says
+//! the entries of a session on any machine it can read them from
+//! (`portal::record::Far`). Where the node gives none, what it said
+//! is written as it said it, on a line by itself, and the program
+//! ends as not found: the window says that line as its why.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -26,15 +29,30 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
-use portal::record::{Inks, Log, Shown};
+use portal::record::{Far, Inks, Log, Page, Shown};
 use portal::theme::Theme;
 use signal_hook::consts::SIGWINCH;
-use terminal_kit::{Context, Exit, Failure, Help, ink};
+use terminal_kit::layout::{Room, cut};
+use terminal_kit::{Context, Exit, Failure, Help, flags, ink};
 
 /// How often the log is read for what it gained: as often as the
 /// eye tells one moment from the next, and a read that finds nothing
 /// added is one look at the file's length.
 const EVERY: Duration = Duration::from_millis(250);
+
+/// How often the node is asked what a record gained. Each ask runs
+/// a reader on the machine that holds the log, which a look at a
+/// file's length isn't, so it's asked every other second: until the
+/// node follows a log itself and says each entry as it lands.
+const ASKED_EVERY: Duration = Duration::from_secs(2);
+
+/// The most squares of why a node gave no record that are written:
+/// more than any refusal of a node's own, and no more than the few
+/// rows of a narrow window that its line reads the why from.
+const REFUSED: usize = 240;
+
+/// The options it takes, for the refusal of one it doesn't.
+const OPTIONS: [&str; 1] = ["--socket"];
 
 /// What `portal-record --help` says.
 fn help() -> Help {
@@ -47,7 +65,14 @@ fn help() -> Help {
         "what the portal runs for :Record, the session by its id",
     )
     .argument("<session>", "the session's id, as its log's name ends")
-    .exit(Exit::NotFound, "the session has no log on this machine")
+    .option(
+        "--socket PATH",
+        "the node asked for a record with no log on this machine",
+    )
+    .exit(
+        Exit::NotFound,
+        "the session has no log on this machine, and no node gave its record",
+    )
     .exit(Exit::Failed, "its log couldn't be read")
     .exit(
         Exit::Config,
@@ -55,28 +80,126 @@ fn help() -> Help {
     )
 }
 
-/// The session's log read whole, from under `folder`.
-fn read(folder: &Path, session: &str) -> Result<Log, Failure> {
-    Log::of(folder, session).map_err(|why| {
-        if why.kind() == io::ErrorKind::NotFound {
-            let nowhere = format!("no log of {session} is on this machine");
-            let under = format!("its logs are looked for under {}", folder.display());
-            Failure::new(Exit::NotFound, nowhere).because(under)
-        } else {
-            let unread = format!("the log of {session} couldn't be read");
-            Failure::new(Exit::Failed, unread).because(why.to_string())
+/// Where a session's record is read from.
+enum Source {
+    /// Its log on this machine.
+    Here(Log),
+    /// The node, which says its entries from where its log is.
+    Afar(Far),
+}
+
+impl Source {
+    /// The record of `session`: from its log under `folder`, else
+    /// from the node at `socket`, where one is named.
+    ///
+    /// A node that gives none has said why, or why it couldn't be
+    /// asked is said for it, in one sentence written here as it is,
+    /// with nothing of the kit's around it: the window shows the
+    /// record's last line as the reason it has none, and a refusal
+    /// is shown in the words the node refused in.
+    fn of(folder: &Path, session: &str, socket: Option<&Path>) -> Result<Self, Failure> {
+        let unread = match (Log::of(folder, session), socket) {
+            (Ok(log), _) => return Ok(Self::Here(log)),
+            (Err(why), Some(socket)) if why.kind() == io::ErrorKind::NotFound => {
+                let far = Far::of(socket, session).map_err(|why| {
+                    // The node may be passing on another machine's
+                    // words: they are written as a line of a page
+                    // is, printable and of one line.
+                    let why = cut(&why.to_string(), REFUSED);
+                    eprintln!("{why}");
+                    Failure::new(Exit::NotFound, why).said_already()
+                });
+                return far.map(Self::Afar);
+            }
+            (Err(why), _) => why,
+        };
+        Err(unread_here(folder, session, &unread))
+    }
+
+    fn page(&self) -> &Page {
+        match self {
+            Self::Here(log) => log.page(),
+            Self::Afar(far) => far.page(),
         }
-    })
+    }
+
+    /// How long to leave it before it's read for what it gained.
+    fn every(&self) -> Duration {
+        match self {
+            Self::Here(_) => EVERY,
+            Self::Afar(_) => ASKED_EVERY,
+        }
+    }
+
+    /// Reads what the record gained, and says whether the page is
+    /// to be written again.
+    fn more(&mut self, folder: &Path, session: &str) -> Result<bool, Failure> {
+        match self {
+            Self::Here(log) => {
+                if let Ok(gained) = log.more() {
+                    return Ok(gained);
+                }
+                // A log cut short under it is read anew from its start.
+                *log =
+                    Log::of(folder, session).map_err(|why| unread_here(folder, session, &why))?;
+                Ok(true)
+            }
+            // A node that doesn't answer now is asked again, and the
+            // page keeps all it read: what the node said before it
+            // stopped is written, so the page is written either way.
+            Self::Afar(far) => Ok(far.more().unwrap_or(true)),
+        }
+    }
+}
+
+/// Why the session's log under `folder` wasn't read.
+fn unread_here(folder: &Path, session: &str, why: &io::Error) -> Failure {
+    if why.kind() == io::ErrorKind::NotFound {
+        let nowhere = format!("no log of {session} is on this machine");
+        let under = format!("its logs are looked for under {}", folder.display());
+        Failure::new(Exit::NotFound, nowhere).because(under)
+    } else {
+        let unread = format!("the log of {session} couldn't be read");
+        Failure::new(Exit::Failed, unread).because(why.to_string())
+    }
+}
+
+/// The session the line names, and the node's socket where it
+/// names one.
+///
+/// # Errors
+///
+/// Asked wrongly, 64: an option it doesn't take, one with no value,
+/// or not one session.
+fn asked(args: &[String]) -> Result<(&str, Option<PathBuf>), Failure> {
+    let wrongly = |how: &str| Failure::new(Exit::Usage, how).try_this("portal-record --help");
+    let (mut sessions, mut socket) = (Vec::new(), None);
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--socket" => {
+                let path = args
+                    .next()
+                    .ok_or_else(|| wrongly("--socket takes a value"))?;
+                socket = Some(PathBuf::from(path));
+            }
+            option if option.starts_with('-') && option.len() > 1 => {
+                return Err(flags::no_option("portal-record", option, &OPTIONS));
+            }
+            session => sessions.push(session),
+        }
+    }
+    let [session] = sessions.as_slice() else {
+        return Err(wrongly("it takes one session, by its id"));
+    };
+    Ok((session, socket))
 }
 
 /// Writes the session's page and goes on writing what it gains.
 /// It ends well only once its terminal takes no more, which is the
 /// window letting it go.
 fn shows(context: &Context) -> Result<(), Failure> {
-    let [session] = context.args.as_slice() else {
-        let asked = "it takes one session, by its id";
-        return Err(Failure::new(Exit::Usage, asked).try_this("portal-record --help"));
-    };
+    let (session, socket) = asked(&context.args)?;
     let named = |name: &str| {
         let folder = std::env::var_os(name).filter(|folder| !folder.is_empty());
         folder.map(PathBuf::from)
@@ -87,31 +210,30 @@ fn shows(context: &Context) -> Result<(), Failure> {
     };
     let theme = Theme::read(ink::theme(&context.environment).as_ref(), &context.out);
     let inks = Inks::of(&theme);
-    let mut log = read(&folder, session)?;
+    let mut source = Source::of(&folder, session, socket.as_deref())?;
     // A terminal that changes its width is written the page again,
-    // each row's ground as wide as it is now. With nothing to hear
-    // that by, the page stays as it was first written.
+    // its lines broken for the width it has now and each row's
+    // ground as wide. With nothing to hear that by, the page stays
+    // as it was first written. Into a pipe nothing says a width,
+    // and a line stays whole.
     let resized = Arc::new(AtomicBool::new(false));
     let _ = signal_hook::flag::register(SIGWINCH, Arc::clone(&resized));
     let mut out = io::stdout().lock();
+    let wide = || Room::of_stdout(&context.environment).cells();
     let mut shown = Shown::default();
+    shown.to(wide());
     let mut gained = true;
     loop {
         if resized.swap(false, Ordering::Relaxed) {
+            shown.to(wide());
             shown.anew();
             gained = true;
         }
-        if gained && shown.write(log.page(), &inks, &mut out).is_err() {
+        if gained && shown.write(source.page(), &inks, &mut out).is_err() {
             return Ok(());
         }
-        thread::sleep(EVERY);
-        gained = if let Ok(gained) = log.more() {
-            gained
-        } else {
-            // A log cut short under it is read anew from its start.
-            log = read(&folder, session)?;
-            true
-        };
+        thread::sleep(source.every());
+        gained = source.more(&folder, session)?;
     }
 }
 

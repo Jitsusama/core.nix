@@ -88,6 +88,14 @@ impl<Out: Write> Window<Out> {
         }
     }
 
+    /// Has the places that could finish what he typed of one asked
+    /// for as he types it, to list over the line. A thread that's
+    /// gone lists none, and Tab says so where he asks it.
+    pub(super) fn fits_a_place(&mut self, typed: String) {
+        // Nothing is said of a list that can't come: it was a help.
+        let _unheard = self.sprouting.send(Sprouting::Fit(typed));
+    }
+
     /// Takes what became of work he said to start: why it didn't,
     /// said on the line as the node said it, or that it did, whose
     /// cell is awaited from here on. Work with nowhere to begin that

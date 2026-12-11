@@ -629,12 +629,16 @@ fn the_session_that_holds_a_start_is_found_among_the_node_s_sessions() {
 #[test]
 fn how_every_session_stands_is_read_from_the_node_s_sessions() {
     // The stand-in gives what it is asked for: each session's state,
-    // its machine, when its record last changed and since when its
-    // machine hasn't been reached, and nothing else of it.
+    // its machine, when its record last changed, since when its
+    // machine hasn't been reached and whether its node brings it
+    // back, whole, and nothing else of it.
     let since = 1_796_731_020_000_i64;
+    let returning = json!({"state": "waits", "was": "h1",
+        "why": "its start was refused for now, and it is asked again"});
     let sessions = json!([
         {"key": "session:id-GATE01", "state": "ended", "machine": "kestrel",
             "at": "2026-12-08T11:48:00.000Z", "held": "h1",
+            "returning": returning,
             "presence": {"cwd": "/home/joel/src/core.nix"}},
         {"key": "session:id-MIRROR", "state": "unreachable", "machine": "room-7",
             "presence": {"unreachableSince": since, "cwd": "/world"}},
@@ -643,7 +647,8 @@ fn how_every_session_stands_is_read_from_the_node_s_sessions() {
     let node = node_of(&stand_in);
     let listed = node::states(&node).expect("the stand-in lists them");
     let ended = json!({"key": "session:id-GATE01", "kind": "session",
-        "state": "ended", "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z"});
+        "state": "ended", "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z",
+        "returning": returning});
     let unreached = json!({"key": "session:id-MIRROR", "kind": "session",
         "state": "unreachable", "machine": "room-7",
         "presence": {"unreachableSince": since}});

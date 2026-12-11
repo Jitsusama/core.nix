@@ -19,13 +19,17 @@
 //! written as typed, so a `/` after a place and Tab again goes into
 //! its folders. The answer `none` asks for work with no repository
 //! (places.rs), which the line names so he needn't remember it.
+//!
+//! The places that could finish what's typed are listed over the
+//! line as he types it too, none written (suggests.rs), as his
+//! editor's line lists what fits before Tab is pressed.
 
 use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::command::IN;
-use super::{Does, Mode, Modes, Pressed, parts, word_back};
+use super::command::{IN, Offer};
+use super::{Does, Mode, Modes, Pressed, caret, parts};
 
 impl Modes {
     /// Asks where the work `words` say begins, on the command line.
@@ -39,6 +43,8 @@ impl Modes {
             return false;
         }
         self.placing = Some(words.to_owned());
+        self.listed = None;
+        self.caret.ends();
         self.mode = Mode::Command(String::new());
         self.note = self.asking();
         true
@@ -94,8 +100,12 @@ impl Modes {
         let many = places.len();
         let said = |nth: usize| parts(&[&format!("{} of {many}", nth + 1), &work]);
         let offered = places.into_iter().enumerate();
-        let offered = offered.map(|(nth, place)| (place, said(nth))).collect();
-        self.offer(offered, back);
+        let offered = offered.map(|(nth, place)| Offer {
+            writes: place,
+            says: said(nth),
+            about: String::new(),
+        });
+        self.offer(0, offered.collect(), back);
     }
 
     /// Whether a key goes through the places that could finish the
@@ -119,8 +129,9 @@ impl Modes {
     /// places.
     pub(super) fn names_a_place(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         let control = key.modifiers == KeyModifiers::CONTROL;
-        let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         if let Some(back) = self.through_places(key) {
+            // What's finished is the line's end, as a command's is.
+            self.caret.ends();
             if self.completing.is_some() {
                 return self.completes(back);
             }
@@ -131,24 +142,15 @@ impl Modes {
             return vec![Does::Places { typed, back }];
         }
         // Any other key takes the place written as typed.
-        self.completing = None;
+        let written = self.completing.take().is_some();
         let Mode::Command(typed) = &mut self.mode else {
             return vec![];
         };
+        let was = (typed.clone(), self.caret.behind());
         let leaves = match key.code {
             KeyCode::Esc => true,
             KeyCode::Char('c') if control => true,
-            KeyCode::Char('u') if control => {
-                typed.clear();
-                false
-            }
-            KeyCode::Char('w') if control => {
-                word_back(typed);
-                false
-            }
-            code if code == KeyCode::Backspace || (control && code == KeyCode::Char('h')) => {
-                typed.pop().is_none()
-            }
+            _ if caret::leaves(key) && typed.is_empty() => true,
             KeyCode::Enter => {
                 let place = typed.trim().to_owned();
                 if !place.is_empty() {
@@ -156,11 +158,12 @@ impl Modes {
                 }
                 true
             }
-            KeyCode::Char(letter) if typing => {
-                typed.push(letter);
+            // Any other key of the line's moves the caret in the
+            // place or edits it there (caret.rs).
+            _ => {
+                self.caret.edits(typed, key);
                 false
             }
-            _ => false,
         };
         if leaves {
             // The work asked about goes with the line, at the next
@@ -168,10 +171,38 @@ impl Modes {
             self.mode = self.ended();
             let kept = ": and Up has it as typed";
             self.note = Some(parts(&["not sprouted: no place named", kept]));
-        } else {
-            self.note = self.asking();
+            return vec![];
         }
-        vec![]
+        self.note = self.asking();
+        // A key that left the line and its caret as they were asks
+        // for nothing again, unless it took a place Tab wrote as
+        // typed, which what's listed doesn't fit yet.
+        let now = (self.typed().to_owned(), self.caret.behind());
+        if now == was && !written {
+            return vec![];
+        }
+        self.fits_a_place()
+    }
+
+    /// What's typed on the command line, or nothing where none is.
+    fn typed(&self) -> &str {
+        match &self.mode {
+            Mode::Command(typed) => typed,
+            _ => "",
+        }
+    }
+
+    /// Asks the window to list the places that could finish the one
+    /// the line now ends on, as his editor's line lists what fits
+    /// as it's typed. Not over an empty line, nor while the caret
+    /// stands before the line's end, where nothing is listed.
+    fn fits_a_place(&mut self) -> Vec<Does> {
+        let typed = self.typed().to_owned();
+        if typed.trim().is_empty() || self.caret.behind() > 0 {
+            self.listed = None;
+            return vec![];
+        }
+        vec![Does::Fit { typed }]
     }
 
     /// Starts the work asked about in `place`, and keeps the line
@@ -232,6 +263,14 @@ mod tests {
         key(KeyCode::Enter, NONE)
     }
 
+    /// What `keys` did, apart from asking what fits the place as
+    /// each letter of it is typed (suggests.rs has those).
+    fn did(modes: &mut Modes, keys: &[Event]) -> Vec<Does> {
+        let mut did = pressed(modes, keys);
+        did.retain(|does| !matches!(does, Does::Fit { .. }));
+        did
+    }
+
     #[test]
     fn the_ask_opens_an_empty_line_that_says_what_it_is_for() {
         let modes = asked();
@@ -245,7 +284,7 @@ mod tests {
         let mut modes = asked();
         let mut keys = typed(" ~/src/reef ");
         keys.push(enter());
-        let does = pressed(&mut modes, &keys);
+        let does = did(&mut modes, &keys);
         let started = Does::Sprout {
             words: WORK.to_owned(),
             place: Some("~/src/reef".to_owned()),
@@ -281,7 +320,7 @@ mod tests {
         keys.push(key(KeyCode::Char('w'), CONTROL));
         keys.push(key(KeyCode::Backspace, NONE));
         keys.push(key(KeyCode::Char('h'), CONTROL));
-        assert_eq!(pressed(&mut modes, &keys), []);
+        assert_eq!(did(&mut modes, &keys), []);
         assert_eq!(modes.mode, Mode::Command("src/reef".to_owned()));
         assert_eq!(noted(&modes), ASKS);
         // No key goes through commands or the lines he ran.
@@ -334,6 +373,22 @@ mod tests {
             assert_eq!(line(&modes), "co", "after {way:?}");
             assert_eq!(noted(&modes), ASKS, "after {way:?}");
         }
+    }
+
+    #[test]
+    fn a_place_tab_wrote_is_asked_about_as_typed_once_a_key_takes_it() {
+        let mut modes = asked();
+        pressed(&mut modes, &typed("co"));
+        pressed(&mut modes, &[key(KeyCode::Tab, NONE)]);
+        modes.places_found("co", false, found(&["~/src/core", "~/src/coral"]));
+        // Up goes through no lines here and edits nothing, but it
+        // takes what Tab wrote as typed, which what was listed for
+        // `co` no longer fits.
+        let up = key(KeyCode::Up, NONE);
+        let typed = "~/src/core".to_owned();
+        assert_eq!(pressed(&mut modes, from_ref(&up)), [Does::Fit { typed }]);
+        // Pressed again it changes nothing, and asks for nothing.
+        assert_eq!(pressed(&mut modes, from_ref(&up)), []);
     }
 
     #[test]
@@ -477,12 +532,50 @@ mod tests {
         let mut modes = asked();
         let mut keys = typed("src/reef");
         keys.push(key(KeyCode::Esc, NONE));
-        assert_eq!(pressed(&mut modes, &keys), []);
+        assert_eq!(did(&mut modes, &keys), []);
         // The next line run is a command, and names no command.
         let mut keys = typed(":src/reef");
         keys.push(enter());
         assert_eq!(pressed(&mut modes, &keys), []);
         assert_eq!(noted(&modes), ["no command src/reef", ":q closes"]);
+    }
+
+    #[test]
+    fn a_place_is_mended_where_the_caret_stands_and_started_in_whole() {
+        let mut modes = asked();
+        assert_eq!(modes.caret(), 0, "an ask opens with nothing typed");
+        let mut keys = typed("scr/reef");
+        // The second and third letters are the wrong way round.
+        keys.extend([key(KeyCode::Home, NONE), key(KeyCode::Right, NONE)]);
+        keys.extend([key(KeyCode::Delete, NONE), key(KeyCode::Right, NONE)]);
+        keys.extend(typed("c"));
+        pressed(&mut modes, &keys);
+        assert_eq!(modes.mode, Mode::Command("src/reef".to_owned()));
+        assert_eq!(modes.caret(), 3);
+        // At its start a key that erases takes nothing, and the ask
+        // stands: only a place with nothing typed is left by it.
+        let erases = [key(KeyCode::Home, NONE), key(KeyCode::Backspace, NONE)];
+        assert_eq!(pressed(&mut modes, &erases), []);
+        assert!(modes.places(), "Backspace at the start left the ask");
+        let (words, place) = (WORK.to_owned(), Some("src/reef".to_owned()));
+        assert_eq!(
+            pressed(&mut modes, &[enter()]),
+            [Does::Sprout { words, place }]
+        );
+        // An ask opens with the caret at its end, wherever it stood
+        // in the command that asked.
+        let mut modes = normal();
+        let mut keys = typed(&format!(":Sprout {WORK}"));
+        keys.extend([key(KeyCode::Home, NONE), enter()]);
+        pressed(&mut modes, &keys);
+        assert!(modes.asks_where(WORK), "Normal at rest is asked");
+        pressed(&mut modes, &typed("co"));
+        assert_eq!((line(&modes), modes.caret()), ("co", 2));
+        // Tab finishes the place's end, and the caret is after it.
+        let tab = [key(KeyCode::Left, NONE), key(KeyCode::Tab, NONE)];
+        assert_eq!(pressed(&mut modes, &tab).len(), 1, "Tab asked for places");
+        modes.places_found("co", false, found(&["~/src/core"]));
+        assert_eq!((line(&modes), modes.caret()), ("~/src/core", 10));
     }
 
     #[test]

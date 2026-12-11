@@ -115,6 +115,51 @@ fn a_nights_measure_says_growth_since_the_night_befores_begun_seconds_past_a_day
     );
 }
 
+// Growth was read before the old measurements were let go, from one
+// of any age: the first measure after a week off said a week's growth
+// of each place, and listed what grew 5 GiB in it as a leak.
+#[test]
+fn nothing_has_grown_since_a_measurement_older_than_the_ledger_keeps() {
+    let now = 9.0 * DAY;
+    let entries = [entry(now - 5.0 * DAY, &[("/a", GIB)])];
+    let measured = sized(&[("/a", 10 * GIB)]);
+    assert_eq!(grown(&entries, now, &measured), BTreeMap::new());
+    let dir = tempfile::tempdir().unwrap();
+    record(dir.path(), now - 5.0 * DAY, &sized(&[("/a", GIB)])).unwrap();
+    assert_eq!(
+        record(dir.path(), now, &measured).unwrap(),
+        BTreeMap::new(),
+        "the measure itself says growth since one it then lets go"
+    );
+}
+
+// The guard that measured said growth since the measure two nights
+// before, begun seconds earlier, and one started after it said none:
+// the first read before the ledger let that measure go, the second
+// after.
+#[test]
+fn a_guard_started_again_says_the_growth_the_one_that_measured_did() {
+    for late in [3.0, HOUR + 3.0] {
+        let dir = tempfile::tempdir().unwrap();
+        record(dir.path(), 0.0, &sized(&[("/a", GIB)])).unwrap();
+        let measured = sized(&[("/a", 3 * GIB)]);
+        let at = 2.0 * DAY + late;
+        let said = record(dir.path(), at, &measured).unwrap();
+        let places = measured.iter().map(|(place, _)| place.clone()).collect();
+        let (_, _, noted) = last(dir.path(), places).unwrap();
+        assert_eq!(
+            noted.grew, said,
+            "a guard started again says other growth, the last {late} s past two days old"
+        );
+        assert_eq!(
+            said.is_empty(),
+            late > HOUR,
+            "a night seconds late after a missed one says no growth, or one an hour \
+             later says it: {late} s past two days"
+        );
+    }
+}
+
 #[test]
 fn nothing_has_grown_until_a_measurement_is_an_hour_old() {
     let now = DAY;

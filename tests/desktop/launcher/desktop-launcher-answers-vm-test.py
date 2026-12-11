@@ -1329,10 +1329,9 @@ def test_firmware_says_whats_offered_and_holds_each_devices_version(desktop: Des
     """Firmware says whether an update is offered, last of Machine's own, and each version."""
     machine = desktop.machine
     said = "$XDG_RUNTIME_DIR/fwupd"
-    # With nothing offered, as the laptop's fwupd says, it's up to date,
-    # the last of this machine's own places, after Lag where Lag is shown
-    # (only once something has lagged), and before Machines, Receptors and
-    # its commands.
+    # With nothing offered, as the laptop's fwupd says, it's up to date, the last of this
+    # machine's own places, after Lag where Lag is shown (only once something has lagged), and
+    # before Machines, Receptors and its commands.
     desktop.as_account("qs ipc call launcher toggle")
     desktop.launcher_ready()
     machine.send_chars("machine ", delay=KEY_PACE)
@@ -1343,19 +1342,10 @@ def test_firmware_says_whats_offered_and_holds_each_devices_version(desktop: Des
         )
     )
     desktop.close_launcher()
-    # LVFS offers the BIOS an update: Firmware says so, and the BIOS is
-    # listed first, its version and what's offered a step in and in its
-    # drawer.
-    offered = {
-        "Devices": [
-            {
-                "DeviceId": "bios",
-                "Releases": [
-                    {"Version": "1.13.0", "Description": "<p>Fixes the keyboard's light.</p>"}
-                ],
-            }
-        ]
-    }
+    # LVFS offers the BIOS an update: Firmware says so, and the BIOS is listed first, its
+    # version and what's offered a step in and in its drawer.
+    release = {"Version": "1.13.0", "Description": "<p>Fixes the keyboard's light.</p>"}
+    offered = {"Devices": [{"DeviceId": "bios", "Releases": [release]}]}
     # Quoted whole, since a release's words may hold an apostrophe.
     written = shlex.quote(json.dumps(offered))
     desktop.as_account(f"mkdir -p {said} && echo {written} > {said}/get-updates.json")
@@ -1383,6 +1373,14 @@ def test_firmware_says_whats_offered_and_holds_each_devices_version(desktop: Des
         assert reads[0].startswith("System Firmware \u00b7 1.13.0 ready \u00b7 from 1.12.0"), reads
         assert reads[1].startswith("PVC10 SK hynix 1024GB \u00b7 61001171"), reads
         desktop.shoot("launcher-firmware")
+        # The charger out, fwupd hides the BIOS and says why, and offers its update only to an
+        # asker that said it shows problems: it stays listed, with what holds its update back.
+        unplugged: Json = {"DeviceId": "bios", "Name": "System Firmware", "Version": "1.12.0"}
+        unplugged |= {"Flags": ["internal", "updatable-hidden"], "Problems": ["require-ac-power"]}
+        written = shlex.quote(json.dumps({"Devices": [unplugged]}))
+        desktop.as_account(f"echo {written} > {said}/get-devices.json")
+        # Only the BIOS is held by it, so the first row saying so is the BIOS still listed.
+        desktop.launcher_until(lambda shown: "no charger" in str(shown["things"][:1]))
         desktop.follow()
         desktop.launcher_until(lambda shown: shown["rows"] == ["Install 1.13.0", "Version"])
         desktop.close_launcher()
@@ -1397,9 +1395,8 @@ def test_firmware_installs_an_update_once_asked_and_waits_for_the_restart(
     machine = desktop.machine
     said = "$XDG_RUNTIME_DIR/fwupd"
     offered = {"Devices": [{"DeviceId": "bios", "Releases": [{"Version": "1.13.0"}]}]}
-    # Once in, fwupd's history says the BIOS's update waits for the
-    # restart, as a capsule does; each run is counted, so a second Return
-    # that started a second would show.
+    # Once in, fwupd's history says the BIOS's update waits for the restart, as a capsule
+    # does; each run is counted, so a second Return that started a second would show.
     pending = {
         "Devices": [{"DeviceId": "bios", "UpdateState": 1, "Releases": [{"Version": "1.13.0"}]}]
     }

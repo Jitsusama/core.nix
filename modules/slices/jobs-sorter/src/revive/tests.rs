@@ -4,6 +4,8 @@
 use super::*;
 use std::io;
 
+mod alone;
+mod cache;
 mod reads;
 
 /// A fresh folder of the test's own, standing in for the jobs slice.

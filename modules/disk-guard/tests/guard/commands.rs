@@ -1,3 +1,4 @@
+use crate::waiting::SetOnLeaving;
 use disk_guard::commands::{Job, Ran, fed, run, stoppable, streamed};
 use std::ffi::OsString;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -81,24 +82,43 @@ fn finished(ran: Ran) -> disk_guard::commands::Output {
 
 /// Runs `job` until `stop` is asked after `after`, with `grace` to end.
 fn stopped_after(job: &Job, after: Duration, grace: Duration) -> (Ran, Duration) {
-    stopped_when(job, || std::thread::sleep(after), grace)
+    stopped_when(job, |_| std::thread::sleep(after), grace)
 }
 
 /// Runs `job` and asks it to stop once `ready` returns, as
 /// `stopped_after` does after a while, and how long it took from then.
-fn stopped_when(job: &Job, ready: impl FnOnce() + Send, grace: Duration) -> (Ran, Duration) {
+/// `ready` is handed whether the job is over, so one that waits on the
+/// job needn't wait on once it has ended by itself.
+fn stopped_when(
+    job: &Job,
+    ready: impl FnOnce(&AtomicBool) + Send,
+    grace: Duration,
+) -> (Ran, Duration) {
     let stop = AtomicBool::new(false);
+    let over = AtomicBool::new(false);
     let asked = std::sync::OnceLock::new();
     std::thread::scope(|scope| {
         scope.spawn(|| {
-            ready();
+            // Each side says it is done however it leaves, so neither
+            // waits out one that failed.
+            let _stop = SetOnLeaving(&stop);
+            ready(&over);
             asked.get_or_init(Instant::now);
-            stop.store(true, Ordering::Relaxed);
         });
-        let ran = stoppable(job, &stop, grace).unwrap();
+        let _over = SetOnLeaving(&over);
+        let ran = stoppable(job, &stop, grace);
         let took = asked.get().map_or(Duration::ZERO, Instant::elapsed);
-        (ran, took)
+        (ran.unwrap(), took)
     })
+}
+
+#[test]
+fn a_command_that_ends_by_itself_frees_the_one_waiting_to_stop_it() {
+    let waits = |over: &AtomicBool| {
+        crate::waiting::until("the job to be over", || over.load(Ordering::Relaxed));
+    };
+    let (ran, _) = stopped_when(&job(&["true"]), waits, Duration::from_secs(1));
+    assert_eq!(finished(ran).status, Some(0), "it ended unasked");
 }
 
 #[test]
@@ -109,22 +129,32 @@ fn a_stopped_command_is_asked_to_end_and_given_its_grace() {
     // Stopped once its trap is set, since a loaded builder once asked it
     // before the shell had read that far, and the shell ended unheard.
     let script = format!(
-        "trap 'sleep 0.3; echo ended > {}; exit 0' TERM; : > {}; sleep 30 & wait",
+        "trap 'sleep 0.3; echo ended > {}; exit 0' TERM; : > {}; sleep 600 & wait",
         said.display(),
         trapped.display()
     );
+    // No time of the job's own ends it: the shell has as long as a
+    // busy builder takes to set its trap, where ten seconds once
+    // killed it first, and the stop is what ends it.
+    let mut job = job(&["sh", "-c", &script]);
+    job.timeout = Duration::from_hours(1);
+    // A grace no builder's pace reaches, so what the trap wrote says
+    // the shell was let end, and half of it unused says the guard
+    // came back as the shell ended and didn't wait the grace out.
+    let grace = Duration::from_mins(10);
     let (ran, took) = stopped_when(
-        &job(&["sh", "-c", &script]),
-        || {
-            let began = test_pace::Timed::start();
-            while !trapped.exists() && began.within(Duration::from_secs(10)) {
-                std::thread::sleep(Duration::from_millis(10));
-            }
+        &job,
+        |over| {
+            // Or the shell to have ended with none set, which the
+            // asserts below then say.
+            crate::waiting::until("the shell to have set its trap", || {
+                trapped.exists() || over.load(Ordering::Relaxed)
+            });
         },
-        Duration::from_secs(5),
+        grace,
     );
     assert!(matches!(ran, Ran::Stopped), "{ran:?}");
-    assert!(took < Duration::from_secs(3), "{took:?}");
+    assert!(took < grace / 2, "it waited its grace out: {took:?}");
     assert_eq!(std::fs::read_to_string(&said).unwrap(), "ended\n");
 }
 

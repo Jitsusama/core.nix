@@ -83,26 +83,6 @@ pub fn every() -> Vec<[String; 3]> {
 /// Where a key works that is taken from the cell, as the file says it.
 const CELL: &str = "while the cell has the keys";
 
-/// The chord that does one of the leader's verbs outright from inside
-/// a cell, with that verb, where the file lists one.
-fn outright(keys: &str) -> Option<(String, String)> {
-    listed(keys).iter().find_map(|key| {
-        let verb = said(key, "goes")?;
-        let chord = said(key, "chord")?;
-        (said(key, "when") == Some(CELL)).then(|| (chord.to_owned(), verb.to_owned()))
-    })
-}
-
-/// The chord that opens the next cell that needs Joel from inside a
-/// cell, and the verb it does, as the portal's line names them there.
-pub fn onward() -> Option<(&'static str, &'static str)> {
-    static ONWARD: OnceLock<Option<(String, String)>> = OnceLock::new();
-    ONWARD
-        .get_or_init(|| outright(KEYS))
-        .as_ref()
-        .map(|(chord, verb)| (chord.as_str(), verb.as_str()))
-}
-
 /// The first chord the file lists that takes the keys from the cell
 /// and does nothing more, and that the terminal can be heard to press,
 /// with Escape said as its key's cap says it. Escape itself is the
@@ -119,7 +99,7 @@ fn taking(keys: &str, shift_escape: bool) -> Option<String> {
 }
 
 /// The chord that gives Normal from inside a cell, as the portal's
-/// line names it at rest: the first listed that the window's terminal
+/// line names it in Insert: the first listed that the window's terminal
 /// delivers, which `shift_escape` says of Shift+Escape.
 pub fn leaving(shift_escape: bool) -> Option<String> {
     taking(KEYS, shift_escape)
@@ -146,6 +126,7 @@ mod tests {
     const SEARCH: &str = "on the search line";
     const LIST: &str = "in the finder's list";
     const LINES: &str = "typing in the finder, or on the command or search line";
+    const TYPED: &str = "on the command or search line";
     const SELECTING: &str = "while selecting";
     const ROWS: &str = "while selecting rows";
     const ASKING: &str = "while the line asks whether to close";
@@ -199,6 +180,9 @@ mod tests {
             ("Down", ..) => key(KeyCode::Down, held),
             ("Left", ..) => key(KeyCode::Left, held),
             ("Right", ..) => key(KeyCode::Right, held),
+            ("Home", ..) => key(KeyCode::Home, held),
+            ("End", ..) => key(KeyCode::End, held),
+            ("Delete", ..) => key(KeyCode::Delete, held),
             ("F1", ..) => key(KeyCode::F(1), held),
             (_, Some(letter), None) if held.contains(CONTROL) => {
                 key(KeyCode::Char(letter.to_ascii_lowercase()), held)
@@ -368,6 +352,7 @@ mod tests {
             COMMAND => vec![command_line()],
             SEARCH => vec![search_line()],
             LINES => vec![finder(), command_line(), search_line()],
+            TYPED => vec![command_line(), search_line()],
             SELECTING => vec![selecting()],
             ROWS => vec![selecting_rows()],
             ASKING => vec![asking()],
@@ -396,11 +381,12 @@ mod tests {
 
     /// Whether the keys did anything where they were pressed: something
     /// asked of the window, the mode changed, or what's typed on a line
-    /// changed.
+    /// or where its caret stands changed.
     fn took(mut modes: Modes, keys: &[Event]) -> bool {
-        let before = modes.mode.clone();
+        let before = (modes.mode.clone(), modes.caret());
         let did = pressed(&mut modes, keys);
-        !refused(&modes) && (!did.is_empty() || modes.mode != before)
+        let moved = (modes.mode.clone(), modes.caret()) != before;
+        !refused(&modes) && (!did.is_empty() || moved)
     }
 
     #[test]
@@ -465,6 +451,14 @@ mod tests {
                     let wrote = modes.mode == Mode::Command(FIRST.to_owned());
                     pressed(&mut modes, keys);
                     wrote && !refused(&modes) && modes.mode == Mode::Command(BEGUN.to_owned())
+                }
+                // A key that goes right in what's typed has work
+                // only once the caret stands inside it.
+                (TYPED, "Right" | "Shift+Right" | "Ctrl+Right" | "End") => {
+                    places(when).into_iter().all(|mut place| {
+                        pressed(&mut place, &[one("Home")]);
+                        took(place, keys)
+                    })
                 }
                 _ => places(when).into_iter().all(|place| took(place, keys)),
             };
@@ -1037,19 +1031,19 @@ mod tests {
 
     /// A line as it's opened, what's typed on it, and where the file
     /// says a key works there.
-    type Line = (fn() -> Modes, &'static str, [&'static str; 2]);
+    type Line = (fn() -> Modes, &'static str, &'static [&'static str]);
 
     #[test]
     fn a_line_takes_no_key_the_key_map_doesn_t_list_for_it_but_to_type_it() {
         let chords = chords();
         let cancels = one("Escape");
         let lines: [Line; 3] = [
-            (finder, SOUGHT, [FINDER, LINES]),
-            (command_line, ASKED, [COMMAND, LINES]),
-            (search_line, SOUGHT, [SEARCH, LINES]),
+            (finder, SOUGHT, &[FINDER, LINES]),
+            (command_line, ASKED, &[COMMAND, LINES, TYPED]),
+            (search_line, SOUGHT, &[SEARCH, LINES, TYPED]),
         ];
         for (line, was, whens) in lines {
-            let mut listed = starts(&chords, &whens);
+            let mut listed = starts(&chords, whens);
             listed.push(&cancels);
             for pressing in every_key() {
                 if listed.contains(&&pressing) {
@@ -1166,14 +1160,7 @@ mod tests {
     }
 
     #[test]
-    fn the_line_names_the_chord_the_file_lists_as_doing_next_from_a_cell() {
-        assert_eq!(onward(), Some(("Alt+n", "next")));
-        // A key that does a verb outright only from Normal is none the
-        // line could name over a cell, nor is a file that lists none.
-        let normal = "[[key]]\nchord = \"Alt+n\"\ndoes = \"Go on\"\ngoes = \"next\"\n";
-        assert_eq!(outright(normal), None);
-        // Whatever it names is a chord taken from the cell that does
-        // the verb it says.
+    fn a_chord_the_file_lists_as_doing_a_verb_outright_does_it() {
         let named: Vec<Listed> = chords()
             .into_iter()
             .filter(|listed| listed.goes.is_some())

@@ -68,10 +68,11 @@ pub struct Status {
     /// What stands to be told now, from any band below healthy, for
     /// whoever reads this file: the desktop is told only once a disk is nearly full.
     pub notice: Option<crate::notices::Notice>,
-    /// What holds the disks, biggest first, measured while one is below
-    /// healthy, and when it was measured, in wall seconds.
+    /// What holds the disks, biggest first, when they were measured and
+    /// since when a measure of them is owed, if one is, in wall seconds.
     pub holders: Vec<crate::holders::Holder>,
     pub holders_at: Option<f64>,
+    pub holders_owed_since: Option<f64>,
     /// How hard each disk is written and how worn it is, for a guard
     /// given its disks to watch: the machine's.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -636,6 +637,7 @@ impl Guard {
             notice: None,
             holders: Vec::new(),
             holders_at: None,
+            holders_owed_since: None,
             disks: self
                 .disks
                 .as_ref()
@@ -643,13 +645,7 @@ impl Guard {
             wont_run: self.wont_run(now),
         };
         status.notice = crate::notices::standing(&status);
-        if let Some((at, measured, noted)) =
-            &*self.measured.lock().unwrap_or_else(PoisonError::into_inner)
-        {
-            status.holders =
-                crate::holders::holders(measured, self.offered.as_ref(), &self.kept, noted, home);
-            status.holders_at = Some(*at);
-        }
+        self.tell_holders(&mut status, home);
         mark(&mut status, self.state(), home);
         status
     }
