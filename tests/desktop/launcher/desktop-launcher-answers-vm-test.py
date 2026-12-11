@@ -1383,6 +1383,19 @@ def test_firmware_says_whats_offered_and_holds_each_devices_version(desktop: Des
         assert reads[0].startswith("System Firmware \u00b7 1.13.0 ready \u00b7 from 1.12.0"), reads
         assert reads[1].startswith("PVC10 SK hynix 1024GB \u00b7 61001171"), reads
         desktop.shoot("launcher-firmware")
+        # The charger out, fwupd hides the BIOS and says why, and offers its update only to an
+        # asker that said it shows problems: it stays listed, with what holds its update back.
+        unplugged: Json = {"DeviceId": "bios", "Name": "System Firmware", "Version": "1.12.0"}
+        unplugged |= {"Flags": ["internal", "updatable-hidden"], "Problems": ["require-ac-power"]}
+        desktop.as_account(
+            f"echo {shlex.quote(json.dumps({'Devices': [unplugged]}))} > {said}/get-devices.json"
+        )
+        desktop.launcher_until(
+            lambda shown: (
+                shown["rows"][:1] == ["System Firmware"]
+                and "no charger" in str(shown["things"][0]["reads"])
+            )
+        )
         desktop.follow()
         desktop.launcher_until(lambda shown: shown["rows"] == ["Install 1.13.0", "Version"])
         desktop.close_launcher()
