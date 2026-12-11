@@ -637,12 +637,14 @@ fn staying(title: &str, on: &str, code: i32) -> String {
 
 /// What a window says as it closes on a join on `on` that ended as
 /// one does whose pi host let the conversation go back to plain pi
-/// ([`hold::holder::RELEASED`]). Nothing but the code says the host
-/// did, so the line says it of the code.
+/// ([`hold::holder::RELEASED`]). What happened is said first, for
+/// the person who reads it, and the code last: nothing but the code
+/// says the host did, so the line says whose word it is (the lead's
+/// word of 11 December 2026).
 fn released(on: &str) -> String {
     format!(
-        "The join on {on} ended with {}, which says its pi host let the conversation go back \
-         to plain pi, so this window isn't kept to join it again.",
+        "The pi host on {on} let the conversation go back to plain pi, so this window isn't \
+         kept to join it again: its join ended with {}, which is how the host says so.",
         hold::holder::RELEASED
     )
 }
@@ -3223,9 +3225,14 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// join of a host on this machine keeps none: what runs in the
 /// window next reads a release by that code alone, and a window that
 /// stayed kept the code from it until a key (the lead's ruling of 11
-/// December 2026). Where somebody stays it puts the terminal back
-/// and says so first, one line ([`released`]); the node is not
-/// asked whether the session runs. Any words that end so for
+/// December 2026). Where somebody stays it puts the terminal back,
+/// drops what was typed and not yet read, which was meant for the
+/// program joined and would else be read by what runs in the window
+/// next, and says so, one line ([`released`]); the node is not
+/// asked whether the session runs. A join that is its hold's own
+/// has asked of a carry of its session before any of this, as after
+/// every try that ended so, and where one takes the session has
+/// waited for it. Any words that end so for
 /// another reason close a window that Return would have joined
 /// again. A session still
 /// listed running then keeps the window, which puts the terminal back,
@@ -3267,7 +3274,7 @@ async fn ends_with(
     let ended = u8::try_from(code).unwrap_or(1);
     if code == i32::from(hold::holder::RELEASED) && joining.stays(code) {
         joining.reset();
-        joining.say(&released(on));
+        joining.asks(&released(on));
         return Some(ended);
     }
     if code == 0 || code == i32::from(INTERRUPTED) || !joining.stays(code) {
@@ -3460,6 +3467,9 @@ mod tests {
         prompt: bool,
         /// When its test began, which its clock counts from.
         began: Option<Instant>,
+        /// How many times what was typed and not yet heard was
+        /// dropped, as a line was said that asks.
+        dropped: usize,
     }
 
     impl Scripted {
@@ -3554,6 +3564,7 @@ mod tests {
         }
 
         fn asks(&mut self, line: &str) {
+            self.dropped += 1;
             self.say(line);
             if let Some(key) = self.keys.as_mut().and_then(VecDeque::pop_front) {
                 let unpressed = self.unpressed.take().expect("a key is waited for");
@@ -3816,9 +3827,9 @@ mod tests {
     }
 
     /// What a window says as it closes on a join that ended with 3.
-    const RELEASED: &str = "The join on skiff ended with 3, which says its pi host let the \
-                            conversation go back to plain pi, so this window isn't kept to join \
-                            it again.";
+    const RELEASED: &str = "The pi host on skiff let the conversation go back to plain pi, so \
+                            this window isn't kept to join it again: its join ended with 3, \
+                            which is how the host says so.";
 
     // What runs in a window next reads a release by a join's ending
     // with 3 alone, and a window that stayed on such a join kept the
@@ -3850,6 +3861,30 @@ mod tests {
         );
         assert_eq!(joining.asked, 0, "its node is asked nothing of the session");
         assert_eq!(joining.tried.len(), 1, "and it is joined no more");
+    }
+
+    // What was typed at a join that has ended was meant for the
+    // program joined, and a window that stays drops it before it
+    // says anything. One that closed on a release dropped nothing,
+    // so what was typed at the session as its host let it go was
+    // left for what ran in the window next to read (our council
+    // 000015 of 11 December 2026).
+    #[tokio::test(start_paused = true)]
+    async fn a_join_that_ended_as_a_release_does_drops_what_was_typed_at_it() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            ..Scripted::ending(&[(3, 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(ended.expect("it ends"), 3, "as its join ended");
+        assert_eq!(joining.dropped, 1, "dropped once, as its line is said");
+        assert_eq!(
+            joining.told,
+            ["(reset)", RELEASED],
+            "and the line is said as it was"
+        );
     }
 
     // A join nobody is at ends with 3 as with any code, saying
