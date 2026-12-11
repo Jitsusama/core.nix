@@ -40,15 +40,21 @@ QtObject {
             [false, true, true, false, false]);
 
         // The file's line, for the shell after this one and for what asks outside it.
-        Expect.same("each word is said with its times and when, and nothing else",
-            [Stillness.line(still, noon + 11 * minute), Stillness.line(back, noon + 91 * minute),
-                Stillness.line(unseen, noon)],
-            [`{"word":"still","since":${noon},"said":${noon + 11 * minute}}\n`,
+        Expect.same("each word is said with its times, when, and the lock's word, and nothing else",
+            [Stillness.line(still, noon + 11 * minute, false),
+                Stillness.line(back, noon + 91 * minute, true),
+                Stillness.line(unseen, noon, false), Stillness.line(still, noon, true)],
+            [`{"word":"still","since":${noon},"said":${noon + 11 * minute},"locked":false}\n`,
                 `{"word":"here","since":${noon + 90 * minute},"still_from":${noon},`
-                + `"said":${noon + 91 * minute}}\n`,
-                `{"word":"here","since":0,"still_from":0,"said":${noon}}\n`]);
+                + `"said":${noon + 91 * minute},"locked":true}\n`,
+                `{"word":"here","since":0,"still_from":0,"said":${noon},"locked":false}\n`,
+                `{"word":"still","since":${noon},"said":${noon},"locked":true}\n`]);
+        Expect.same("a lock's word that is no yes is said as not locked",
+            [undefined, null, 1, "true"].map(word => Stillness.line(unseen, noon, word)),
+            [0, 1, 2, 3].map(() =>
+                `{"word":"here","since":0,"still_from":0,"said":${noon},"locked":false}\n`));
         Expect.same("a line read back says the word it was written with",
-            [still, back, unseen].map(state => Stillness.read(Stillness.line(state, noon))),
+            [still, back, unseen].map(state => Stillness.read(Stillness.line(state, noon, true))),
             [still, back, unseen]);
         Expect.same("a line that says neither word with its times is no word kept",
             ["", "still", "{", "null", "[]", "{\"word\":\"gone\",\"since\":5}",
