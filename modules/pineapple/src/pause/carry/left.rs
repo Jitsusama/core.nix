@@ -18,7 +18,7 @@
 use super::Gift;
 use super::look::BROKE;
 use crate::pause::words::closed;
-use crate::pause::{one_line, quoted, typed};
+use crate::pause::{one_line, typed};
 
 /// A machine left out of one of Joel's stops on everything, its node
 /// having answered that the act isn't for it: asked nothing more of
@@ -61,10 +61,13 @@ impl LeftOut {
     /// the words typed would name another machine or stop, so the
     /// drop is named without them, with the realm it was asked in
     /// where that is whole, since a drop typed without it is asked of
-    /// mycelium's own. A name or a realm that isn't whole is marked
-    /// where it is said, whether or not a copy is held, so the head
-    /// of a line cut short still says it. Any other is told plainly:
-    /// one of Joel's own machines answers so each time it is asked.
+    /// mycelium's own. A machine's name or a stop's that isn't whole
+    /// is marked ahead of where it is said, whether or not a copy is
+    /// held, so the head of a line cut short still says it and
+    /// nothing the name holds stands before its mark; a realm that
+    /// isn't whole is marked so where the drop names it. Any other
+    /// is told plainly: one of Joel's own machines answers so each
+    /// time it is asked.
     pub(super) fn line(&self) -> String {
         let what = self.gift.said();
         let machine = near(&self.machine);
@@ -121,29 +124,32 @@ impl LeftOut {
 }
 
 /// What ends a drop named without its words: where each is read.
-const UNMARKED: &str = "neither taken from a name this line marks as not to the letter";
+/// It names neither mark, so it holds of a name under either.
+const UNMARKED: &str = "neither taken from a name this line marks";
 
 /// What marks a name the line shows other than as it is.
 const NOT: &str = "(not to the letter)";
 
 /// What marks a name the line shows as it is, and can't tell whether
-/// a terminal draws as it is.
+/// a terminal draws, or each shell reads, as it is.
 const PERHAPS: &str = "(perhaps not to the letter)";
 
 /// Whether a line can tell `word` to the letter, as a word to type:
 /// it holds something, only the letters, digits and marks of ASCII
-/// that are drawn, with single blanks between, and the line shows it
-/// [`unchanged`]. So one cut short, one holding a character no
+/// that are drawn, but for a backslash, with single blanks between,
+/// and the line shows it [`unchanged`]. So one cut short, one holding a character no
 /// terminal draws, two blanks together or a blank at either end,
 /// which no eye counts in a journal, isn't whole; nor is one holding
 /// a letter from outside ASCII, which may be drawn as another's is,
 /// or not at all, for all this can tell; nor one of nothing, which a
-/// person types only knowing it is so. Such a name is marked where
-/// the line says it, and loses the drop spelled out for it.
+/// person types only knowing it is so; nor one holding a backslash,
+/// which fish reads inside quotes as an escape, so that the quotes
+/// a drop's words are typed in would name another there, or run
+/// what follows. Such a name is marked where the line says it, and
+/// loses the drop spelled out for it.
 fn whole(word: &str) -> bool {
-    !word.is_empty()
-        && word.chars().all(|one| one.is_ascii_graphic() || one == ' ')
-        && unchanged(word)
+    let drawn = |one: char| one == ' ' || (one.is_ascii_graphic() && one != '\\');
+    !word.is_empty() && word.chars().all(drawn) && unchanged(word)
 }
 
 /// Whether making `word` plain for a line and closing it change
@@ -153,20 +159,36 @@ fn unchanged(word: &str) -> bool {
 }
 
 /// `word` as the line says a name: as a shell takes it where it is
-/// [`whole`]. Any other is said with a blank where what isn't drawn
-/// stood, cut where it is long, always in a shell's quotes, so what
-/// it holds is typed as a word and never as a command and one of
-/// nothing drawn stands as empty quotes, and marked there as not to
-/// the letter, so it reads as no other machine's or stop's: one the
-/// line changed isn't to the letter, and one it shows as it is may
-/// not be drawn so.
+/// [`whole`]. Any other is said cut where it is long, with a blank
+/// where what isn't drawn stood and its blanks closed, always in
+/// quotes ([`worded`]), so what it holds is typed as a word and
+/// never as a command and one of nothing drawn stands as empty
+/// quotes. Its mark stands ahead of it, so nothing the name holds,
+/// a quote from outside ASCII and words like this line's own among
+/// them, is read before the mark, and it reads as no other
+/// machine's or stop's: one shown other than as it is isn't to the
+/// letter, and one shown as it is may not be drawn or read so.
 fn near(word: &str) -> String {
     if whole(word) {
         return typed(word);
     }
-    let shown = quoted(&one_line(&closed(word), " "));
-    let mark = if unchanged(word) { PERHAPS } else { NOT };
-    format!("{shown} {mark}")
+    let shown = closed(&one_line(word, " "));
+    let mark = if shown == word { PERHAPS } else { NOT };
+    format!("{mark} {}", worded(&shown))
+}
+
+/// `shown` as one word in single quotes for sh, bash, zsh, dash and
+/// fish alike: each quote and each backslash of its own stands
+/// outside the quotes, where all of them read `\'` as a quote and
+/// `\\` as one backslash. Inside them fish alone reads a backslash
+/// as an escape, so a name holding `\'` would end the quotes there
+/// and run what follows.
+fn worded(shown: &str) -> String {
+    let parts: Vec<String> = shown
+        .split('\\')
+        .map(|part| part.replace('\'', r"'\''"))
+        .collect();
+    format!("'{}'", parts.join(r"'\\'"))
 }
 
 #[cfg(test)]
@@ -276,6 +298,12 @@ mod tests {
              the line opens as in its drop"
         );
         assert_eq!(
+            drop_of("room", "stop-all-1", Some("work")),
+            "a person ends such a copy by mycelium --realm work stops drop -- room \
+             stop-all-1, typed on the machine that made it, whose word alone its node takes",
+            "a realm of one plain word, as a plan names one, is typed as it is"
+        );
+        assert_eq!(
             left("a room", Gift::Stop, None).line(),
             format!(
                 "left 'a room' out of the stop stop-all-1: its node takes no word of this \
@@ -306,8 +334,7 @@ mod tests {
 
     const BARE: &str = "a person ends such a copy by mycelium stops drop, typed on the \
                         machine that made it, and after a -- with the machine's name and \
-                        the stop's whole, neither taken from a name this line marks as not \
-                        to the letter";
+                        the stop's whole, neither taken from a name this line marks";
 
     /// The line for a machine and a stop so named, held and left out
     /// of a resume, up to what its node is said to have answered.
@@ -325,10 +352,15 @@ mod tests {
     #[test]
     fn a_name_that_isnt_whole_is_marked_where_it_is_said_and_its_drop_named_without_it() {
         let long = "r".repeat(SAID_MOST + 1);
-        let cut = one_line(&long, " ");
-        let cut = format!("'{cut}' (not to the letter)");
-        let not = |shown: &str| format!("'{shown}' (not to the letter)");
-        let perhaps = |shown: &str| format!("'{shown}' (perhaps not to the letter)");
+        let not = |shown: &str| format!("(not to the letter) '{shown}'");
+        let perhaps = |shown: &str| format!("(perhaps not to the letter) '{shown}'");
+        let cut = not(&one_line(&long, " "));
+        // Two blanks where a long name is cut: what closing them
+        // leaves is cut, and closed again where the cut's own blank
+        // meets one. The last is that name as the line shows it,
+        // which is a name of its own, shown as it is.
+        let (head, tail) = ("a".repeat(SAID_MOST - 101), "b".repeat(100));
+        let (spread, met) = (format!("{head}  ... {tail}"), format!("{head} ... {tail}"));
         let stop = "stop-all-1";
         for (machine, name, shown, of) in [
             // A hidden mark at an end, where what is left reads as
@@ -336,6 +368,8 @@ mod tests {
             ("room\u{200b}", stop, not("room"), stop.to_owned()),
             ("\u{feff}room", stop, not("room"), stop.to_owned()),
             (long.as_str(), stop, cut, stop.to_owned()),
+            (spread.as_str(), stop, not(&met), stop.to_owned()),
+            (met.as_str(), stop, perhaps(&met), stop.to_owned()),
             ("room", "stop\nall", "room".to_owned(), not("stop all")),
             // What no terminal draws: a soft hyphen, a selector, a
             // filler the kit keeps from a terminal and one it lets by.
@@ -356,8 +390,28 @@ mod tests {
             ("a\u{a0}room", stop, not("a room"), stop.to_owned()),
             ("a  room", stop, not("a room"), stop.to_owned()),
             ("room ", stop, not("room"), stop.to_owned()),
-            // What a shell would run stands in quotes.
+            // What a shell would run stands in quotes, a quote of
+            // its own closed outside them, and a backslash too, which
+            // fish reads inside them as an escape.
             ("x\u{200b}$(cmd)", stop, not("x $(cmd)"), stop.to_owned()),
+            (
+                "x'\u{200b}$(cmd)",
+                stop,
+                not(r"x'\'' $(cmd)"),
+                stop.to_owned(),
+            ),
+            (
+                r"a\';id;\'",
+                stop,
+                perhaps(r"a'\\''\'';id;'\\''\''"),
+                stop.to_owned(),
+            ),
+            (
+                "room",
+                r"stop\all",
+                "room".to_owned(),
+                perhaps(r"stop'\\'all"),
+            ),
             // Nothing drawn, and nothing at all.
             ("\u{200b}", "\u{ad}\u{fe0f}", not(""), not("")),
             ("", stop, perhaps(""), stop.to_owned()),
@@ -366,13 +420,36 @@ mod tests {
             // and one of another script that draws as an `o`.
             ("b\u{fc}ro", stop, perhaps("b\u{fc}ro"), stop.to_owned()),
             ("r\u{43e}om", stop, perhaps("r\u{43e}om"), stop.to_owned()),
+            // A quote from outside ASCII with words like the line's
+            // own after it: the mark is read before any of them.
+            (
+                "room\u{2019} out of the resume of stop-all-1",
+                stop,
+                perhaps("room\u{2019} out of the resume of stop-all-1"),
+                stop.to_owned(),
+            ),
+            // A notehead that is blank by design and one that is no
+            // character: neither is in a list of what isn't drawn,
+            // so each is shown as it is.
+            (
+                "room\u{1d159}",
+                stop,
+                perhaps("room\u{1d159}"),
+                stop.to_owned(),
+            ),
+            (
+                "room\u{ffff}",
+                stop,
+                perhaps("room\u{ffff}"),
+                stop.to_owned(),
+            ),
         ] {
             assert_eq!(
                 opening_of(machine, name),
                 format!("<4>left {shown} out of the resume of {of}"),
                 "a name the line can't tell as it is stands closed, cut and in quotes, \
-                 marked where it is said, so it reads as no other's even at the head of \
-                 a line cut short, for {machine:?} {name:?}"
+                 its mark ahead of it, so it reads as no other's even at the head of a \
+                 line cut short, for {machine:?} {name:?}"
             );
             assert_eq!(
                 drop_of(machine, name, None),
@@ -381,16 +458,6 @@ mod tests {
                  it, for {machine:?} {name:?}"
             );
         }
-        // A notehead that is blank by design and one that is no
-        // character: marked one way or the other, and never whole.
-        for machine in ["room\u{1d159}", "room\u{ffff}"] {
-            let opening = opening_of(machine, stop);
-            assert!(
-                opening.ends_with("to the letter) out of the resume of stop-all-1"),
-                "a letter from outside ASCII is marked however it is shown: {opening}"
-            );
-            assert_eq!(drop_of(machine, stop, None), BARE, "and its drop is bare");
-        }
     }
 
     #[test]
@@ -398,7 +465,7 @@ mod tests {
         assert_eq!(
             left("ro\u{ad}om", Gift::Stop, None).line(),
             format!(
-                "left 'ro om' (not to the letter) out of the stop stop-all-1: its node \
+                "left (not to the letter) 'ro om' out of the stop stop-all-1: its node \
                  takes no word of this machine's, {ASKED_AGAIN}"
             ),
             "where no copy is held and no drop is named, the line still marks a name it \
@@ -411,7 +478,7 @@ mod tests {
         assert_eq!(
             warned.line(),
             format!(
-                "<4>left room out of the stop 'stop' (not to the letter): {NO_FOLDER}, \
+                "<4>left room out of the stop (not to the letter) 'stop': {NO_FOLDER}, \
                  {ASKED_AGAIN}"
             ),
             "the stop's name is marked as the machine's is, and the line is a warning \
@@ -424,14 +491,13 @@ mod tests {
         assert_eq!(
             standing.line(),
             format!(
-                "<4>left 'room' (not to the letter) out of the stop stop-all-1: its node \
+                "<4>left (not to the letter) 'room' out of the stop stop-all-1: its node \
                  takes no word of this machine's, {ASKED_AGAIN}, though it is noted as \
                  holding a copy it took from here, which may stand there with nothing \
                  here to end it unless its node keeps the stop when asked again; once the \
                  stop is resumed here a person ends such a copy by mycelium stops drop, \
                  typed on the machine that made it, and after a -- with the machine's \
-                 name and the stop's whole, neither taken from a name this line marks as \
-                 not to the letter"
+                 name and the stop's whole, neither taken from a name this line marks"
             ),
             "of a stop that stands the drop named without its words is for after the \
              resume too"
@@ -441,7 +507,7 @@ mod tests {
     #[test]
     fn a_drop_named_without_its_words_says_the_realm_where_that_reads_as_it_is() {
         const AFTER: &str = ", and after a -- with the machine's name and the stop's whole, \
-                             neither taken from a name this line marks as not to the letter";
+                             neither taken from a name this line marks";
         let by = "a person ends such a copy by mycelium stops drop, typed on the machine \
                   that made it with --realm";
         let said = " ahead of stops and the realm it was asked in, said here as";
@@ -449,39 +515,48 @@ mod tests {
             (
                 "room",
                 "work\u{200b}",
-                format!("{said} 'work' (not to the letter)"),
+                format!("{said} (not to the letter) 'work'"),
             ),
             (
                 "room",
                 "wo\u{ad}rk",
-                format!("{said} 'wo rk' (not to the letter)"),
+                format!("{said} (not to the letter) 'wo rk'"),
             ),
             (
                 "room",
                 "my  realm",
-                format!("{said} 'my realm' (not to the letter)"),
+                format!("{said} (not to the letter) 'my realm'"),
             ),
             (
                 "room",
                 "a\u{200b}, typed with -- $(x)",
-                format!("{said} 'a , typed with -- $(x)' (not to the letter)"),
+                format!("{said} (not to the letter) 'a , typed with -- $(x)'"),
             ),
-            ("room", "\u{ad}", format!("{said} '' (not to the letter)")),
-            ("room", "", format!("{said} '' (perhaps not to the letter)")),
+            // A quote of the realm's own can't end the quotes it
+            // is said in.
+            (
+                "room",
+                "a' $(x) '\u{200b}",
+                format!(r"{said} (not to the letter) 'a'\'' $(x) '\'''"),
+            ),
+            ("room", "\u{ad}", format!("{said} (not to the letter) ''")),
+            ("room", "", format!("{said} (perhaps not to the letter) ''")),
             (
                 "room",
                 "b\u{fc}ro",
-                format!("{said} 'b\u{fc}ro' (perhaps not to the letter)"),
+                format!("{said} (perhaps not to the letter) 'b\u{fc}ro'"),
             ),
             (
                 "room\u{200b}",
                 "my realm",
                 " 'my realm' ahead of stops".to_owned(),
             ),
+            // A realm of one plain word, as a plan names one.
+            ("room\u{200b}", "work", " work ahead of stops".to_owned()),
             (
                 "room\u{200b}",
                 "work\u{200b}",
-                format!("{said} 'work' (not to the letter)"),
+                format!("{said} (not to the letter) 'work'"),
             ),
         ] {
             assert_eq!(

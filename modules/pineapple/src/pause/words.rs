@@ -85,10 +85,10 @@ fn plain(said: &str, gap: &str) -> String {
 /// record's by a character the kit keeps from a terminal, a soft
 /// hyphen, a selector or a vowel's filler isn't said as the
 /// record's; a name holding any of these is said near enough to find
-/// it by, not to the letter. A mark drawn onto the letter before it, and any other
-/// character neither rule names, is said as it comes, whatever a
-/// terminal makes of it. The list of stops draws its words
-/// through the kit, which changes nothing of what this answers, so a
+/// it by, not to the letter. A mark drawn onto the letter before it,
+/// and any other character neither rule names, is said as it comes,
+/// whatever a terminal makes of it. The list of stops draws its
+/// words through the kit, which changes nothing of what this answers, so a
 /// press's warning, a look's of what a stop paused and a resume's
 /// line say a path as the list does, to the character, and none pads
 /// a line to where a terminal wraps it into a row of its own.
