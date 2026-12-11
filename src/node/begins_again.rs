@@ -21,7 +21,9 @@
 //! that were parked and the longest held first, and none while the
 //! machine is short of memory ([`Shared::short_of_memory`]), which is
 //! read before each, what the look itself began allowed for
-//! ([`super::begun_memory`]). Until 10 December 2026 a look began three, a
+//! ([`super::begun_memory`]), and each only once the one begun before
+//! it is here or a few seconds on ([`super::begun_paced`]). Until 10
+//! December 2026 a look began three, a
 //! refusal counting as one, and a laptop that held twenty-eight was
 //! reopened by hand first. A parked one is begun as the others are:
 //! the holder that would have woken it went with the boot.
@@ -279,19 +281,10 @@ impl<S: Store> Shared<S> {
             let asked = asked.unwrap_or_else(PoisonError::into_inner);
             asked.contains(&line.id)
         };
-        let unkept = self.begun_again.unkept.lock();
-        let unkept = unkept.unwrap_or_else(PoisonError::into_inner).clone();
-        // A line this run couldn't write reads as it last asked it.
-        let as_asked = |line: Line| match unkept.get(&line.id) {
-            Some(again) => Line {
-                again: Some(again.clone()),
-                ..line
-            },
-            None => line,
-        };
         let ended: Vec<Line> = (lines.into_iter())
             .filter(|line| line.boot != boot)
-            .map(as_asked)
+            // A line this run couldn't write reads as it last asked it.
+            .map(|line| self.as_asked(line))
             .collect();
         // Read only where a line waits on a cause that may pass.
         let waits = |line: &Line| line.again.as_ref().is_some_and(|again| again.waits > 0);
@@ -324,7 +317,13 @@ impl<S: Store> Shared<S> {
             ))
         });
         let mut began = Vec::new();
+        let mut before: Option<String> = None;
         for line in due {
+            let waited = before.take();
+            let due = |one: &Line| Self::due(one, &boot, state.as_deref(), jiff::Timestamp::now());
+            let Some(line) = self.paced(&kept, waited.as_deref(), line, due).await else {
+                continue;
+            };
             let sessions = self.lock().state.sessions();
             let left = Self::left(&line, &left_since);
             if let Some(why) = self.lives_or_left(&line, left, &sessions) {
@@ -348,6 +347,7 @@ impl<S: Store> Shared<S> {
             let came = self.begin(&kept, &line, &here).await;
             if matches!(came, Came::Began(_)) {
                 began.push(line.session.clone());
+                before = Some(line.session.clone());
             }
             self.keep_asked(&kept, line, (&boot, state_of(&here)), came);
         }

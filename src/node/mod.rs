@@ -72,6 +72,7 @@ pub use asker::Processes;
 mod begins_again;
 mod begun_died;
 mod begun_memory;
+mod begun_paced;
 mod cell;
 mod comes_back;
 mod held_before;
@@ -32539,6 +32540,8 @@ mod tests {
     mod begun_later;
     // And every one begun at that look, by the agent declared.
     mod begun_whole;
+    // And the next asked only once the one before is here.
+    mod begun_paced;
     // And a folder a boot took, made again for its session.
     mod made_again;
     // And a session that ran in a cut tree, begun again in it.

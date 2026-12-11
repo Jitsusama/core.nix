@@ -28238,6 +28238,26 @@ nothing was allowed for, and such a machine was asked to bring up
 every one at once. Where the kernel says no memory, as on a Mac,
 nothing is read and nothing allowed.
 
+A look that began a session asks for the next only once that one
+says it is here, a presence of it on this machine saying it runs,
+or eight seconds on, whichever comes first (RETRIES.md §14). The
+node is told as its sessions move and reads them then; the seconds
+only cap the wait, so a pi that never says a presence holds no
+other back for longer. The wait falls after the holder's answer and
+after the line is marked as asked, so it lengthens no start's own
+going, and a look waits on nothing after the last session it
+begins. A look that waits lasts minutes, and the minute's keeping
+of the lines goes on beside it: each line is read again from its
+folder once the wait before it is over, and asked only where it is
+still kept and still to be asked. Until 11 December 2026 the next
+was asked the moment the holder of the one before answered, and a
+laptop that held twenty-six would have had twenty-six pis starting
+inside a few seconds. KNOWN: a pi a room's node began that day said
+its first presence 24 seconds after its begin, so at that cost
+three are starting at once; and a node started again while a look
+waits asks for its next line at its own first look, whatever was
+begun a moment before.
+
 A session begun again is no new seat: it stood on this machine when
 the boot took it. So its start tolerates every mark the machine
 declares to keep new work off itself, as a room kept for runs does,

@@ -14,11 +14,13 @@
 //! So each session a look began that isn't here yet is allowed
 //! [`ALLOWED_KIB`], taken off what the kernel says is free, and a
 //! look stops itself where what it began would leave under a fifth.
-//! No count and no wait bounds a look: a machine with memory for
-//! every session begins every one, and one short of it begins what
-//! it has room for and the rest at a later look, by which time the
-//! sessions begun before have taken theirs where the kernel reads
-//! it.
+//! No count bounds a look: a machine with memory for every session
+//! begins every one, and one short of it begins what it has room
+//! for and the rest at a later look, by which time the sessions
+//! begun before have taken theirs where the kernel reads it. The
+//! one wait a look keeps is on each session it began, before it
+//! asks for the next ([`super::begun_paced`]), so those not here
+//! yet are the few begun inside that wait's cap.
 
 use std::fs;
 
