@@ -44,6 +44,10 @@ grow no further:
   can't read costs that word and never the presence or the patch, a
   patch says them as a presence does, and a worker's word of them is
   kept.
+- `judged_alike.rs`: the addresses a link reads of a session's
+  presence. What it answers to and what its presence lists are the
+  ones it is judged by: of more than 64 the first, its own and the
+  newest, as a worker's refusal and a cell's finder read them.
 - `node_away.rs`: a start asked while this machine's node is away, as
   it is while a take restarts it. It is held until the node is back,
   no longer than its asker waits, eight at once, and handed on once.
