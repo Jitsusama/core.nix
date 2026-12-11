@@ -25,14 +25,16 @@ pub struct Row {
 }
 
 /// The menu over the command line: its rows in the order the keys go
-/// through them, which of them is written on the line, and how many
+/// through them, which of them is written on the line, how many
 /// letters into what's typed the word they finish begins, which is
-/// the square the rows' words stand over.
+/// the square the rows' words stand over, and what he typed of that
+/// word, which the rows were found by and is lit in each.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Suggested {
     pub rows: Vec<Row>,
     pub chosen: Option<usize>,
     pub from: usize,
+    pub sought: String,
 }
 
 /// What the window listed as able to finish the name typed after a
@@ -65,10 +67,12 @@ impl Modes {
     fn fitting(&self, typed: &str) -> Option<Suggested> {
         let listed = self.listed.as_ref()?;
         let (_, rest) = split(typed.trim_start());
+        let sought = rest.trim_start();
         (listed.typed == typed && !listed.rows.is_empty()).then(|| Suggested {
             rows: listed.rows.clone(),
             chosen: None,
-            from: typed.len() - rest.trim_start().len(),
+            from: typed.len() - sought.len(),
+            sought: sought.to_owned(),
         })
     }
 
@@ -79,7 +83,10 @@ impl Modes {
             return None;
         };
         if let Some(Completing {
-            from, offered, at, ..
+            typed: before,
+            from,
+            offered,
+            at,
         }) = &self.completing
         {
             let row = |Offer { writes, about, .. }: &Offer| Row {
@@ -90,6 +97,9 @@ impl Modes {
                 rows: offered.iter().map(row).collect(),
                 chosen: Some(*at),
                 from: *from,
+                // What he typed before a key of the menu's wrote
+                // one: the line reads as the row written by now.
+                sought: before.get(*from..).unwrap_or_default().to_owned(),
             });
         }
         if self.places() || self.caret.behind() > 0 {
@@ -119,6 +129,7 @@ impl Modes {
             rows,
             chosen: None,
             from: typed.len() - line.len(),
+            sought: name.to_owned(),
         })
     }
 }
@@ -148,6 +159,11 @@ mod tests {
         (rows.collect(), menu.chosen)
     }
 
+    /// What the menu's rows were found by.
+    fn sought(modes: &Modes) -> String {
+        modes.suggested().expect("a menu over the line").sought
+    }
+
     #[test]
     fn a_name_being_typed_lists_the_commands_it_could_be_and_chooses_none() {
         // Nothing typed lists nothing, as his editor's line doesn't.
@@ -157,11 +173,13 @@ mod tests {
         let both = ["buffer opens", "buffers lists"].map(str::to_owned);
         assert_eq!(listed(&modes), (both.to_vec(), None));
         assert_eq!(modes.suggested().map(|menu| menu.from), Some(0));
+        assert_eq!(sought(&modes), "bu", "what the rows were found by");
         // Each by its whole name, which is what a key of the menu's
         // writes, and where the name begins on the line.
         let modes = after(":  q");
         assert_eq!(listed(&modes), (vec!["quit closes".to_owned()], None));
         assert_eq!(modes.suggested().map(|menu| menu.from), Some(2));
+        assert_eq!(sought(&modes), "q", "the spaces before it were sought");
         // A name no command starts with lists none, and neither does
         // a line that has gone on past its name.
         assert_eq!(after(":zz").suggested(), None);
@@ -174,8 +192,10 @@ mod tests {
         let mut modes = after(":bu");
         let both = ["buffer opens", "buffers lists"].map(str::to_owned);
         pressed(&mut modes, &[key(KeyCode::Tab, NONE)]);
-        // The rows hold still while the line goes through them.
+        // The rows hold still while the line goes through them, lit
+        // by what he typed and not by what a key of theirs wrote.
         assert_eq!(listed(&modes), (both.to_vec(), Some(0)));
+        assert_eq!(sought(&modes), "bu", "sought by what was written");
         pressed(&mut modes, &[key(KeyCode::Tab, NONE)]);
         assert_eq!(listed(&modes), (both.to_vec(), Some(1)));
         pressed(&mut modes, &[key(KeyCode::BackTab, SHIFT)]);
@@ -198,8 +218,10 @@ mod tests {
         modes.offered(cells.to_vec(), true);
         let rows = ["GATE01 Gate on a Room", "GATE02 Gate Two"].map(str::to_owned);
         assert_eq!(listed(&modes), (rows.to_vec(), Some(1)));
-        // The addresses stand over where one is written on the line.
+        // The addresses stand over where one is written on the line,
+        // found by what he typed there.
         assert_eq!(modes.suggested().map(|menu| menu.from), Some(7));
+        assert_eq!(sought(&modes), "ga", "what the cells were found by");
     }
 
     #[test]
@@ -217,6 +239,7 @@ mod tests {
         let rows = ["GATE01 Gate on a Room", "GATE02 Gate Two"].map(str::to_owned);
         assert_eq!(listed(&modes), (rows.to_vec(), None), "none is written yet");
         assert_eq!(modes.suggested().map(|menu| menu.from), Some(2));
+        assert_eq!(sought(&modes), "ga", "the name typed after the command");
         // The list was for the line as it read: a letter more asks
         // again, and nothing is listed until the window answers.
         assert_eq!(pressed(&mut modes, &[letter('t')]), lists("gat", false));

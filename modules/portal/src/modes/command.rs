@@ -161,8 +161,8 @@ fn sprout(after: &str) -> Option<Does> {
 #[derive(Debug)]
 pub(super) struct Completing {
     /// What was typed before the first was written, which Ctrl+E
-    /// puts back.
-    typed: String,
+    /// puts back and the menu over the line lights in each.
+    pub(super) typed: String,
     /// How far into each line written the word being finished
     /// begins: what the menu over the line lists each by.
     pub(super) from: usize,
