@@ -146,6 +146,10 @@ mod tests {
         // One that offers more, or nothing, or isn't a cell's here,
         // or names its kind or its instant unplainly, waits for him.
         let since = "2026-12-08T11:00:00Z";
+        let (long, longer) = ("k".repeat(64), "k".repeat(65));
+        let longest = wanting("s1", (&long, since), &seen, 1);
+        let named = answer(longest).map(|answer| answer.want);
+        assert_eq!(named, Some(format!("{long}@2026-12-08T11:00:00.000Z")));
         let more = json!([{"value": "seen"}, {"value": "keep"}]);
         let other = json!([{"value": "keep"}]);
         for (id, kind, since, choices) in [
@@ -156,6 +160,7 @@ mod tests {
             ("s2", "look", since, &seen),
             ("s1", "", since, &seen),
             ("s1", "lo ok", since, &seen),
+            ("s1", &longer, since, &seen),
             ("s1", "look", "2026-12-08T11:00:00+01:00", &seen),
         ] {
             let waits = wanting(id, (kind, since), choices, 1);
