@@ -5102,6 +5102,78 @@ mod tests {
         );
     }
 
+    // A parked cell kept its senses, but nothing woke it as a record
+    // of one moved, so it still polled by its timer.
+    #[tokio::test(start_paused = true)]
+    async fn a_parked_cell_is_woken_once_a_while_for_what_it_senses() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let dir = fs::canonicalize(dir.path()).expect("its real path");
+        let dir = dir.as_path();
+        let shared = sensing_node(dir);
+        let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        assert_eq!(why, None, "the node's table is taken");
+        let mine = format!("{TERN}/12");
+        let host = (70, 700);
+        hosts_above_a_bubblewrap(dir, host, "work-background", "cccccc", 71);
+        let mut running = presence("CCCCCC", Some(host), &[&mine]);
+        running["owner"]["host"] = json!("work-background");
+        running["fence"] = json!("none");
+        shared.store.start_here("cccccc", running, true);
+        shared.gather_senses_once(&open).await;
+        let (parked, wake) = parked_by_host(dir, "CCCCCC", "work-background", &[&mine]);
+        shared.store.start_here("cccccc", parked, false);
+        shared.gather_senses_once(&open).await;
+        let gathering = tokio::spawn(shared.clone().gather_senses());
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let asked = |shared: &Shared<Memory>| -> Vec<(String, Value)> {
+            let store = &shared.store;
+            let ids = store.message_ids(0).into_iter();
+            ids.map(|id| (id.clone(), store.message(&id).expect("it is in the store")))
+                .filter(|(_, said)| said["intent"] == "question" && said["to"][0] == "@CCCCCC")
+                .collect()
+        };
+        assert_eq!(asked(&shared).len(), 0, "nothing moved, nothing asks");
+
+        let moved = |draft: &str| json!({"unit": mine, "fields": {"draft": draft}});
+        let found = shared.sensing.tray.found("changes", &[moved("no")], 2_000);
+        assert_eq!(found.map(|found| found.moved), Ok(1));
+        tokio::time::sleep(Duration::from_secs(31)).await;
+        let first = asked(&shared);
+        assert_eq!(first.len(), 1, "a record of its own moving asks it once");
+        let (id, first) = &first[0];
+        assert!(
+            (first["from"].as_str()).is_some_and(|from| from.starts_with("mycelium@")),
+            "from the node itself: {first}"
+        );
+        assert!(
+            (first["text"].as_str()).is_some_and(|text| text.contains(&mine)),
+            "naming what moved: {first}"
+        );
+        let said: Value =
+            serde_json::from_slice(&fs::read(&wake).expect("it is woken")).expect("a wake");
+        assert_eq!(said["session"], "cccccc");
+        assert_eq!(said["messageId"], json!(id), "for that question");
+
+        let found = shared
+            .sensing
+            .tray
+            .found("changes", &[moved("yes")], 40_000);
+        assert_eq!(found.map(|found| found.moved), Ok(1));
+        tokio::time::sleep(Duration::from_secs(31)).await;
+        assert_eq!(
+            asked(&shared).len(),
+            1,
+            "no cell is woken twice in two minutes"
+        );
+        tokio::time::sleep(Duration::from_secs(90)).await;
+        assert_eq!(
+            asked(&shared).len(),
+            2,
+            "what moved since is asked once the two minutes are out"
+        );
+        gathering.abort();
+    }
+
     /// The node under `dir` once it has gathered the senses of the one
     /// cell `address`, whose pi `owner` began in `environ` naming no
     /// fence and says a sense of tern, open to every cell, and one of
