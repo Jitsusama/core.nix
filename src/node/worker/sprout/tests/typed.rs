@@ -263,7 +263,10 @@ async fn present_as_its_pi_says(store: &Memory, socket: &Path) {
 /// `asked` at that socket, the node's own, makes: the first line it
 /// gains. The node answers a sprout only once a session of it is
 /// present, which none here is, so no answer is waited on; one that
-/// comes before the line is a refusal, and fails.
+/// comes before the line is a refusal, and fails. Held to Linux with
+/// the cases that ask so, the only ones a start is kept for at this
+/// socket.
+#[cfg(target_os = "linux")]
 async fn kept_of(socket: &Path, asked: Value) -> Value {
     use std::io::{Read as _, Write as _};
     let book = socket.with_file_name("starts.jsonl");
@@ -337,7 +340,10 @@ async fn at_its_own_socket(
 // started there for a review he typed for was told nothing of it
 // (11 December 2026). The node reads the asking hold there as it
 // does at a worker socket, and keeps what the session said typed on
-// the same terms.
+// the same terms. Held to Linux: off it a node reads no asker's
+// view of the disk, so an agent's sprout at this socket is refused
+// always and no start is kept to read.
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_sprout_at_the_nodes_own_socket_keeps_how_its_hold_stood_and_what_was_said_typed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -363,7 +369,9 @@ async fn a_sprout_at_the_nodes_own_socket_keeps_how_its_hold_stood_and_what_was_
 // What a node drops of a sprout at its own socket it says in its
 // log, naming the asking hold, and the sprout starts all the same:
 // of a hold nothing counts, and of what a process it can't tell is
-// its session's harness said was typed.
+// its session's harness said was typed. Held to Linux, as the case
+// above is and for its reason: off it no such sprout starts.
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_sprout_at_the_nodes_own_socket_says_in_the_log_what_it_keeps_none_of() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -395,6 +403,48 @@ async fn a_sprout_at_the_nodes_own_socket_says_in_the_log_what_it_keeps_none_of(
     let dropped = format!("{who} {DROPPED}");
     let told = logged.iter().filter(|line| **line == dropped).count();
     assert_eq!(told, 1, "said once of a fenced one: {logged:?}");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// An agent's sprout is judged on the disk as its asker sees it, so
+// where the node can't read the asker's folders it is refused and
+// no start is kept, whatever it said was typed. Off Linux a node
+// reads no asker's folders at all, so every agent's sprout at its
+// own socket ends so, in the words held whole here: a Mac's run of
+// the two cases above, 11 December 2026, met them. On Linux the
+// asker here is left with no folder it stands in to be read.
+#[tokio::test]
+async fn an_agents_sprout_at_the_nodes_own_socket_is_refused_where_its_folders_cant_be_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (stop, node) = at_its_own_socket(dir.path(), &socket, &store).await;
+    stands(dir.path(), 1, None);
+    let asker = dir.path().join("proc").join(std::process::id().to_string());
+    fs::remove_file(asker.join("cwd")).expect("where it stands is said no more");
+    let typed = json!({"line": "7e".repeat(32), "at": 1_795_000_000_000_i64,
+                       "changes": ["harbour#12"]});
+
+    let refused = asks(&socket, sprout_here(dir.path(), "harbour#12", &typed)).await;
+
+    let why = refused["Err"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with("an agent's sprout is judged on the disk as it sees it, and ")
+            && why.ends_with("; the person can start it"),
+        "{refused}"
+    );
+    if cfg!(not(target_os = "linux")) {
+        assert_eq!(
+            why,
+            "an agent's sprout is judged on the disk as it sees it, and the asker's folders \
+             can't be read here; the person can start it",
+            "off Linux, in these words whole"
+        );
+    }
+    let book = socket.with_file_name("starts.jsonl");
+    let kept = fs::read_to_string(book).unwrap_or_default();
+    assert_eq!(kept, "", "and no start is kept");
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
