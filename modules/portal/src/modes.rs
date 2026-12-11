@@ -593,7 +593,8 @@ pub struct Modes {
 }
 
 impl Default for Modes {
-    /// A window at rest: the keys are the cell's.
+    /// A window at rest once its cell has the keys. No window opens
+    /// so: [`Modes::telling`] is how one does.
     fn default() -> Self {
         Self {
             mode: Mode::Cell,
@@ -625,11 +626,15 @@ impl Default for Modes {
 }
 
 impl Modes {
-    /// A window at rest in a terminal that `tells` Shift+Escape from
-    /// Escape, or one that can't.
+    /// A window as it opens, in a terminal that `tells` Shift+Escape
+    /// from Escape or one that can't: the keys are the window's, in
+    /// Normal, as a terminal's buffer opens in his editor, and i, a
+    /// or Return gives them to the cell (Joel, 2026-12-10: "i want
+    /// buffers to start in normal mode").
     pub fn telling(tells: bool) -> Self {
         let escape = if tells { Escape::Window } else { Escape::Cell };
         Self {
+            mode: Mode::Normal,
             escape,
             ..Self::default()
         }
@@ -1819,8 +1824,34 @@ mod tests {
     }
 
     #[test]
+    fn a_window_opens_in_normal_and_i_a_or_return_gives_its_cell_the_keys() {
+        for tells in [true, false] {
+            for gives in [letter('i'), letter('a'), key(KeyCode::Enter, NONE)] {
+                let mut modes = Modes::telling(tells);
+                assert_eq!(
+                    modes.mode,
+                    Mode::Normal,
+                    "it opened with the keys the cell's"
+                );
+                // What he types as it opens is Normal's, and no cell's.
+                let did = pressed(&mut modes, &[letter('l'), letter('x')]);
+                let sent = did.iter().any(|does| matches!(does, Does::Send(_)));
+                assert!(!sent, "the cell was typed to before he asked: {did:?}");
+                assert_eq!(modes.mode, Mode::Normal);
+                // The cell hears what he types once he asks, from the
+                // key after the one that asked.
+                assert_eq!(pressed(&mut modes, &[gives]), [Does::Scroll(Move::Bottom)]);
+                assert_eq!(modes.mode, Mode::Cell);
+                let did = pressed(&mut modes, &[letter('x')]);
+                assert_eq!(did, [Does::Send(b"x".to_vec())]);
+            }
+        }
+    }
+
+    #[test]
     fn a_terminal_that_can_t_tell_the_two_apart_leaves_escape_the_cell_s() {
         let mut modes = Modes::telling(false);
+        let _ = pressed(&mut modes, &[letter('i')]);
         let did = pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(did, [Does::Send(vec![0x1b])]);
         assert_eq!(modes.mode, Mode::Cell);

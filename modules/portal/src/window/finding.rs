@@ -14,6 +14,7 @@ use crate::cell::Joined;
 use crate::cells::{self, Cell, Order, Standing};
 use crate::finder::{self, Choice, Found, Lists, Shows};
 use crate::frame::{Caret, Frame};
+use crate::keys;
 use crate::modes::{Mode, Step};
 use crate::reach::Asked;
 
@@ -99,9 +100,10 @@ const OFFERED: usize = 48;
 
 /// The most squares the wait's note has for the awaited cell's name
 /// and the chord that ends the wait together, so the whole note fits
-/// the eighty squares a terminal opens at: the longer the chord the
-/// terminal can deliver, the less of the name is said.
-const AWAITED: usize = 30;
+/// the eighty squares a terminal opens at beside the mode the line
+/// names at its left: the longer the chord the terminal can deliver,
+/// the less of the name is said.
+const AWAITED: usize = 25;
 
 /// The most squares of a failure's own first words that stand as a
 /// note's first part: what a line keeps when it sheds the rest.
@@ -239,17 +241,30 @@ impl<Out: Write> Window<Out> {
     /// And each is nobody's that is typed at a cell he didn't name
     /// before it has drawn anything, however long that takes: the
     /// typing is counted as begun again at each, so it is nobody's to
-    /// its end. Once he takes the keys from that cell they are his.
+    /// its end. That holds though the keys are the window's as it
+    /// opens: an i among them would give that cell what follows. Once
+    /// he presses Escape at it, or Ctrl+N as the second of Vim's two
+    /// keys out of a terminal, which the line names where the
+    /// window's terminal can't tell Escape apart, or a key that is
+    /// never nobody's, as the one that goes on to the next cell is,
+    /// the keys are his.
     pub(super) fn nobody_s(&mut self, event: &Event, at: Instant) -> bool {
-        if self.unread && matches!(event, Event::Key(_) | Event::Paste(_)) {
-            if self.modes.mode == Mode::Cell {
-                self.modes.opened_unnamed(at);
-            } else {
-                self.unread = false;
-            }
+        let waits = self.unread && matches!(event, Event::Key(_) | Event::Paste(_));
+        if waits {
+            self.modes.opened_unnamed(at);
         }
         if self.opening.is_none() {
-            return self.modes.still_held(event, at);
+            let held = self.modes.still_held(event, at);
+            let takes = matches!(event, Event::Key(key)
+                if keys::ends_leaving(key)
+                    || (key.code == KeyCode::Esc && key.kind != KeyEventKind::Release));
+            if waits && (takes || !held) {
+                // He knows the screen is empty, and nothing he types
+                // from here waits on his having read it.
+                self.unread = false;
+                self.modes.called_off();
+            }
+            return held;
         }
         match event {
             Event::Key(key) if key.code == KeyCode::Esc && key.kind != KeyEventKind::Release => {
@@ -390,17 +405,12 @@ impl<Out: Write> Window<Out> {
             }
             None => return,
         };
-        let listed = matches!(self.modes.mode, Mode::Listed(_));
         self.forgets();
-        if listed && cell.address == self.cell.address {
+        if cell.address == self.cell.address {
+            // The cell he is on is chosen with nothing to open: the
+            // list goes, and he stands where he stood before it.
             self.modes.stand(&[]);
             self.modes.note = None;
-            return;
-        }
-        if cell.address == self.cell.address {
-            // Back at its newest, as every way back to the cell is.
-            self.joined.newest();
-            self.modes.give_back(Some(KeyCode::Enter));
             return;
         }
         self.ask_to_open(cell, By::Return);
@@ -593,14 +603,17 @@ impl<Out: Write> Window<Out> {
                 self.last = None;
                 self.passed.clear();
                 self.shut.retain(|shut| *shut != self.cell.address);
-                // The keys that take the keys from a cell, both read
-                // before this one had them, keep them from it.
-                let took = self.modes.took_ahead();
-                if self.by == By::Return && !took {
-                    // Return, held past here, is still that Return.
-                    self.modes.give_back(Some(KeyCode::Enter));
-                } else {
-                    self.modes.keep();
+                // Every cell opens with the keys the window's, as a
+                // terminal's buffer opens in Normal in his editor
+                // (Joel, 2026-12-10: "i want buffers to start in
+                // normal mode"): i, a or Return gives them to it. So
+                // the keys that take them from a cell, read ahead of
+                // this one, have nothing to take and are forgotten.
+                self.modes.took_ahead();
+                self.modes.keep();
+                if self.by == By::Return {
+                    // A cell he chose from a list is where he is.
+                    self.where_he_was.keep(&self.cell.address);
                 }
                 self.title_by_the_cell()?;
             }
