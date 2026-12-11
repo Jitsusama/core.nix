@@ -589,6 +589,7 @@ fn a_count_under_way_stands_down_as_its_hours_end() {
 }
 
 /// Has a guard of `home` count its disk whole at `wall`, and ends it.
+#[track_caller]
 fn counted_whole(home: &Home, wall: f64) {
     let mut guard = home.guard(declaring(home));
     counting(&mut guard, &Arc::new(AtomicUsize::new(0)), false);

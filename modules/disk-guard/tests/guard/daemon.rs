@@ -6572,8 +6572,11 @@ fn measured_and_resting(home: &Home, manager: &Manager) -> Guard {
     guard.freeze_with(Box::new(manager.clone()));
     home.writer(700, &app(uid()), 0);
     // The measure runs at idle, which on a loaded builder has taken past
-    // 30 s to start; the wait ends as soon as it's seen to finish.
-    let mut waited = Waited::pausing(std::time::Duration::from_millis(50));
+    // 30 s to start; the wait ends as soon as it's seen to finish. It
+    // had five minutes before waits were judged by what an idle thread
+    // is given, and a disk that holds it up is measured by none of that.
+    let mut waited = Waited::pausing(std::time::Duration::from_millis(50))
+        .outlasting(std::time::Duration::from_mins(5));
     let measured = |home: &Home| home.memory()["holders_measured"]["took"].as_f64() > Some(0.0);
     let mut stepped = false;
     // The step's monotonic clock, which times the rests, stays put however
