@@ -324,8 +324,10 @@ impl Shown {
     /// as where its read failed, what the page said under itself
     /// is taken off first and the rows kept from under it written:
     /// all that was read stands, and nothing over the failure says
-    /// it is still being read. Into a pipe, where nothing says a
-    /// width, it writes nothing.
+    /// it is still being read. A row of nothing parts what is said
+    /// from the page's rows, of which it would otherwise read as
+    /// one more. Into a pipe, where nothing says a width, it writes
+    /// nothing.
     ///
     /// # Errors
     ///
@@ -340,6 +342,9 @@ impl Shown {
             queue!(drawn, MoveTo(0, 0), all, scrolled)?;
         } else {
             drawn = self.footed(None, drawn, inks)?;
+            if self.rows > 0 {
+                queue!(drawn, Print("\r\n"))?;
+            }
         }
         for said in said {
             let said = Marked::plain(said);
@@ -910,9 +915,11 @@ mod tests {
         assert!(kept, "its newest two kept under what it says: {first:?}");
         // The read failed partway: all that was read is written,
         // and nothing over the failure says it is still being read.
+        // A row of nothing parts the failure from the talk, which
+        // it would otherwise read as one more line of.
         let failed = waited(&mut shown, &["the node stopped"]);
         let rows = format!(
-            "\u{1b}[2F\u{1b}[J reply 2{END} reply 3{END}\u{1b}[38;5;7m the node stopped{END}"
+            "\u{1b}[2F\u{1b}[J reply 2{END} reply 3{END}\r\n\u{1b}[38;5;7m the node stopped{END}"
         );
         assert_eq!(failed, rows, "the kept rows in its place, then why");
     }
