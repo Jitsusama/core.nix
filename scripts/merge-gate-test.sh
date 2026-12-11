@@ -718,12 +718,14 @@ remade refuses "${old}" "${puts_back}" \
   "a tip that rides made on a main since taken out puts nothing back"
 ended 3 "and the tip is left to be laid again without it"
 git push -q origin --delete "refs/heads/landing/${rode_back}"
-# Nor is one whose merge isn't worded as a making words it.
+# Nor is one whose merge isn't worded as a making words it, and of
+# it the gate doesn't say main was set back, which nothing shows:
+# until the change after 11 December 2026's eighth it said so.
 rode_odd=$(git commit-tree "${rode}^{tree}" -p "${was}" -p "${stray}" -m odd)
 git push -q origin "${rode_odd}:refs/heads/landing/${rode_odd}"
 rides=("${rode_odd}")
 remade refuses "${old}" "${longer}" \
-  "${rode_odd:0:12}, named as riding, meets main's line" \
+  "was taken out would ride with its heads, or it is no making of a train." \
   "nor does a tip ride whose merge no making worded"
 git push -q origin --delete "refs/heads/landing/${rode_odd}"
 # Two that ride, each whole and in the order named.

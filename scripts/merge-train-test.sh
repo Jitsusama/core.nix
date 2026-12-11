@@ -3839,8 +3839,12 @@ for each in "${clashes}" "${owing}" "${aged}" "${spent}" "${theirs}" \
   "${ahead_word}"; do
   says "${each}"
 done
+# A name is its pusher's to choose: one a shell would run is neither
+# said nor made a command of.
+run_me="landing/odd;touch\${IFS}ran;\$(id)"
 git push -q origin "${misnamed}:refs/heads/landing/not-its-id" \
-  "${spent}:refs/heads/landing/old-and-misnamed"
+  "${spent}:refs/heads/landing/old-and-misnamed" \
+  "${misnamed}:refs/heads/${run_me}"
 rode goes "riding ${many_head:0:12}" "a train is made that will carry some" \
   make "${many_head}"
 kept=$(made)
@@ -3858,10 +3862,26 @@ for each in \
   fi
 done
 if [[ ${said} == *"${theirs:0:12}"* || ${said} == *"${spent:0:12}, whose"* ]]; then
-  echo "FAIL and says nothing of a word whose heads main holds, nor of" \
-    "one it took down as spent: ${said}" >&2
+  echo "FAIL and says nothing of a word whose heads main holds, and of" \
+    "one it took down as spent only that it did: ${said}" >&2
   failed=1
 fi
+# Each word taken down is said as it is, with what this clock read
+# of it: one lander's clock over thirty minutes off takes down every
+# live word, and until the change after 11 December 2026's eighth it
+# said nothing, so no writer could read who took its word, or why.
+for each in \
+  "origin's branch landing/${spent:0:12}, a landing's word, is dated 19" \
+  "seconds back by this clock, over thirty minutes from it, so it is taken down as spent." \
+  "origin's branch landing/${ahead_word:0:12}, a landing's word, is dated 1" \
+  "seconds ahead of this clock, over thirty minutes from it, so it is taken down as spent." \
+  "origin's branch landing/old-and-misnamed stands at ${spent:0:12}, a train's tip dated 19"; do
+  if [[ ${said} != *"${each}"* ]]; then
+    echo "FAIL and says each word it takes down, and what its clock read" \
+      "(${each}): ${said}" >&2
+    failed=1
+  fi
+done
 points "refs/heads/landing/${spent}" "" \
   "a word past the thirty minutes a pass carries for is taken down"
 points "refs/heads/landing/${ahead_word}" "" \
@@ -3879,6 +3899,16 @@ if [[ ${said} != *"${words}"* ]]; then
 fi
 points refs/heads/landing/not-its-id "${misnamed}" \
   "and is left, since a fresh commit may be its writer's only copy"
+words="a branch of origin's under landing/, whose name holds more than"
+words+=" letters, digits and . _ / - and so isn't said here, isn't named"
+words+=" by the id of the commit it stands at, ${misnamed:0:12}, so it is"
+words+=" no landing's word and nothing rides on it. Whoever pushed it"
+words+=" takes it down."
+if [[ ${said} != *"${words}"* || ${said} == *'odd;touch'* ]]; then
+  echo "FAIL a branch whose name a shell would run is said without its" \
+    "name, and no command is made of it: ${said}" >&2
+  failed=1
+fi
 in_main "${left_head}" yes "the head that may ride is in main"
 for each in "${clash_head}" "${owing_head}" "${aged_head}" "${spent_head}" \
   "${ahead_head}" "${misnamed_head}"; do
@@ -3887,7 +3917,8 @@ done
 for each in "${clashes}" "${owing}" "${aged}" "${theirs}" "${left}"; do
   git push -q origin --delete "refs/heads/landing/${each}"
 done
-git push -q origin --delete refs/heads/landing/not-its-id
+git push -q origin --delete refs/heads/landing/not-its-id \
+  "refs/heads/${run_me}"
 
 # A tip that carries another landing's head and doesn't type-check
 # is laid once more with none carried, since whose the break is
@@ -4034,7 +4065,7 @@ rode goes "main is now" \
   land "${kept}"
 words="origin's branch landing/${leaves:0:12} no longer stands there, as"
 words+=" it did when the gate read it: its landing ended or took its word"
-words+=" back, so"
+words+=" back, or another took it down as spent, so"
 if [[ ${said} != *"${words}"* || ${said} != *"isn't pushed."* ||
   ${said} != *"are laid once more, none carried with them from here on."* ||
   ${said} == *"riders on passes"* ]]; then
@@ -4092,8 +4123,8 @@ in_main "${late_head}" no "and so does the head made on it"
 git push -q origin --delete "refs/heads/landing/${late}"
 
 # Last, since every train after it would be dated ahead too: a main
-# whose clock is ahead dates the merge made onto it as itself,
-# and git archives each file of a tip dated as the tip is. Laid so,
+# whose clock is ahead dates the merge made onto it a second past
+# itself, and git archives each file of a tip dated as the tip is. Laid so,
 # every file would be newer than any build kept and cargo would build
 # the whole anew at each landing; one dated behind a kept build would
 # be answered for by it, unread. The tree is dated as it is laid.
@@ -4110,6 +4141,18 @@ was_asked=$(sed -n '$p' "${work}/checked")
 if [[ ${was_asked} != "${asks}"* ]]; then
   echo "FAIL the tree cargo is asked of is dated as it is laid, not as a" \
     "main dated ahead dates its tip: ${was_asked}" >&2
+  failed=1
+fi
+# No merge of a train is dated as the main under it: `laid_on` tells
+# a tip's own merges from that main by their one date, and until the
+# change after 11 December 2026's eighth a tip made on a main dated
+# at or ahead of the maker's clock was dated as it, so that main,
+# taken out since, read as the tip's own merge and rode with it.
+past=$(git ls-remote origin refs/heads/main | cut -f 1)
+dated=$(git log -1 --format=%ct "${past}")
+if ((dated != 2524608001)); then
+  echo "FAIL a train made on a main dated ahead is dated a second past" \
+    "it, never as it: ${dated}" >&2
   failed=1
 fi
 
