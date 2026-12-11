@@ -533,8 +533,8 @@ impl<Out: Write> Window<Out> {
     /// the window opens it once the node holds it. Since it
     /// remembers, it is for a key of his that asks for the buffer
     /// and never for drawing a row. One that isn't on its way is
-    /// said with how its record is read, where it kept a session:
-    /// what was said in it is what tells him which it was.
+    /// said with how its record is read, where this machine holds
+    /// it: what was said in it is what tells him which it was.
     pub(in crate::window) fn no_cell(&mut self, address: &str) -> Option<Vec<String>> {
         if let Some(said) = self.brought_back(address) {
             let reads = self.read_by(address).filter(|_| !self.comes_back(address));
@@ -557,8 +557,7 @@ impl<Out: Write> Window<Out> {
         } else {
             why
         };
-        // A record on a machine not reached can't be read from here.
-        let reads = self.read_by(address).filter(|_| !away);
+        let reads = self.read_by(address);
         let said = [format!("no cell: {name}"), why].into_iter().chain(reads);
         (!name.is_empty()).then(|| said.collect())
     }
