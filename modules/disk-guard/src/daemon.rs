@@ -360,9 +360,9 @@ pub struct Guard {
     /// When the last such run failed.
     dedupe_failed: Option<f64>,
     /// When each build's artifacts were last opened, shared with whatever
-    /// hears the opens, and where it's kept for the next guard.
+    /// hears the opens, and what keeps it for the next guard.
     uses: Arc<Mutex<Uses>>,
-    uses_path: PathBuf,
+    uses_kept: crate::uses_kept::Kept,
     /// What hears the opens, once the guard listens, and when it last
     /// marked what's built, with what it marks from.
     opens: Option<Arc<crate::opens::Watch>>,

@@ -20,7 +20,7 @@
 //! acts are one place's, worded from one record, and its cases beside
 //! them; split by kind, each would carry the same helpers again.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 
@@ -70,9 +70,6 @@ const NEWER: &str = "problem-";
 /// (`fu_engine_ensure_device_supported`): the laptop's BIOS has it and
 /// its flash region, locked, hasn't (a read of it, 2026-12-11).
 const KNOWN: &str = "supported";
-/// The record's mark that the ask of what's offered went unanswered
-/// (`firmware::Declined`).
-const UNANSWERED: &str = "unanswered";
 /// An update that finishes only at a restart, as the BIOS's does.
 const AT_RESTART: &str = "needs-reboot";
 /// What fwupd names a vendor it doesn't know.
@@ -126,14 +123,63 @@ const DOT: &str = " \u{b7} ";
 /// How Firmware's acts stand, as the daemon runs them: the one going, and
 /// how each since the place was watched ended, each by its act and what
 /// it acts on, as "install:<device>", "fix:<attribute>",
-/// "undo:<attribute>" or "setup".
+/// "undo:<attribute>" or "setup"; and the installs stopped waiting for
+/// that no answer of fwupd's asked for since has spoken of (`unread`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Acting {
     pub going: Option<String>,
     pub ended: BTreeMap<String, Ended>,
+    pub unread: BTreeSet<String>,
 }
 
 impl Acting {
+    /// Begins the act `key`, unless one goes already: how it ended
+    /// before is no longer so.
+    pub fn begin(&mut self, key: &str) -> bool {
+        if self.going.is_some() {
+            return false;
+        }
+        self.going = Some(key.to_owned());
+        self.ended.remove(key);
+        self.unread.remove(key);
+        true
+    }
+
+    /// Ends the act going, keeping how it ended while Firmware's rows
+    /// are `watched`: a launcher opened after has nothing to be told of
+    /// it. But an install the daemon stopped waiting for is kept
+    /// watched or not, where `records` list its device: fwupd may go on
+    /// with that, and the launcher opened next is told it is this
+    /// daemon's own, where unkept it read as another's. A wait of half
+    /// an hour or more most often runs out with the launcher shut (a
+    /// council, 2026-12-11).
+    ///
+    /// Only an install outlasts its watch. A fix, an undo or a setup
+    /// the daemon stopped waiting for is a prompt left unanswered,
+    /// which fwupd goes on with nothing of: kept unwatched as any
+    /// stopped act was, it was said or not by which watch came next,
+    /// and a client naming devices fwupd lists none of grew what is
+    /// kept with nothing watching (a second council that day).
+    pub fn end(&mut self, key: String, how: Ended, watched: bool, records: &[Value]) {
+        self.going = None;
+        let outlasts = matches!(how, Ended::Stopped(_))
+            && (key.strip_prefix("install:"))
+                .is_some_and(|id| records.iter().any(|record| record["id"] == id));
+        if outlasts {
+            self.unread.insert(key.clone());
+        }
+        if watched || outlasts {
+            self.ended.insert(key, how);
+        }
+    }
+
+    /// Takes fwupd's answer to an ask begun with `stopped` unread: its
+    /// records speak of those installs now. One stopped while the ask
+    /// went is left unread, since the answer may be from before it.
+    pub fn read(&mut self, stopped: &BTreeSet<String>) {
+        self.unread.retain(|key| !stopped.contains(key));
+    }
+
     /// Lets go of how each act ended, as Firmware's rows stop being
     /// watched, but an install the daemon stopped waiting for while
     /// fwupd, by `records`, names an update in progress on its device
@@ -142,12 +188,23 @@ impl Acting {
     /// met: asked, the launcher shut, and looked at again later (a
     /// council, 2026-12-11). Once fwupd names none it has nothing left
     /// to claim and goes as the others do.
+    ///
+    /// One still `unread` is kept whatever the records say. fwupd is
+    /// asked only while Firmware is watched, so with the launcher shut
+    /// the records are what it said before: judged by those, an
+    /// install asked and left before fwupd named it was let go at the
+    /// next watch of anything, and read as another's after all (a
+    /// second council that day). It is judged once an answer asked for
+    /// since speaks of it.
     pub fn let_go(&mut self, records: &[Value]) {
+        let unread = &self.unread;
         self.ended.retain(|key, how| {
             matches!(how, Ended::Stopped(_))
-                && records.iter().any(|record| {
-                    key.strip_prefix("install:") == record["id"].as_str()
-                        && holds(record, "problems", "update-in-progress")
+                && key.strip_prefix("install:").is_some_and(|id| {
+                    unread.contains(key)
+                        || records.iter().any(|record| {
+                            record["id"] == id && holds(record, "problems", "update-in-progress")
+                        })
                 })
         });
     }
@@ -266,29 +323,28 @@ fn unnamed(record: &Value) -> String {
 ///   kept from people for good lists nothing, whatever else is named
 ///   beside it: the BIOS's flash region, hidden for being locked, was
 ///   a row of its own beside the BIOS for good (a council and a read
-///   of the laptop, 2026-12-11). An ask that went unanswered changes
-///   none of that: one kept from people has no update an answer
-///   would have shown, fwupd knowing no firmware for it or showing
-///   its twin, and kept on the list whenever its ask failed, the
-///   flash region came and went with how fwupd fared, and stayed for
-///   good under an fwupd that answers every ask with an error (a
-///   second council, 2026-12-11).
+///   of the laptop, 2026-12-11).
 /// - It has an update offered and fwupd says in its own words why it
 ///   won't go in. One offered with no word of why stays out: listed, it
 ///   read "ready" with an Install that asked, for a device fwupd would
-///   refuse (the same council). Nothing offered is fwupd's own answer
-///   alone: where the ask went unanswered, one fwupd knows firmware
-///   for (`KNOWN`) keeps its row by its words, or a device held with
-///   an update left the list as up to date for as long as fwupd was
-///   slow.
+///   refuse (the same council).
+///
+/// An ask of what's offered that went unanswered is no sign here. The
+/// daemon carries the device's last real answer into its record
+/// (`firmware::answers::Answers`), so a held update keeps its row through a
+/// slow fwupd by being offered still. Read here as a sign of its own,
+/// each rule for it made a row come and go with how fwupd fared: the
+/// flash region listed whenever its ask failed, then the lesser of two
+/// that had words, and a device up to date and held by words alone,
+/// each for good under an fwupd that answers every ask with an error
+/// (two councils, 2026-12-11).
 fn shown_though_hidden(device: &Device) -> bool {
     let record = device.record;
     let offered = device.offered.is_some();
-    let unasked = record[UNANSWERED] == true && holds(record, "flags", KNOWN);
     let named = problems_of(record).next().is_some();
     device.waits.is_some()
         || (named && (offered || !kept_from_people(record)))
-        || ((offered || unasked) && !unnamed(record).is_empty())
+        || (offered && !unnamed(record).is_empty())
 }
 
 /// Whether a hidden device with nothing offered is one fwupd keeps
@@ -1278,18 +1334,46 @@ mod tests {
     /// in the order of fwupd's bits, which is the only order the daemon
     /// says them in. One written out of it is refused here, where a
     /// comment asking for the order let fixtures assert a drawer and a
-    /// side the daemon can't say (a council, 2026-12-11).
+    /// side the daemon can't say (a council, 2026-12-11). So is a name
+    /// the daemon doesn't say, or one said twice: with every name the
+    /// table lacks taken as the last bit, a known name misspelt in last
+    /// place passed, as did two unknown ones in either order (a second
+    /// council that day).
     fn problems(names: &[&str]) -> Value {
+        let table = crate::firmware::PROBLEMS;
         let bit = |name: &&str| {
-            let table = crate::firmware::PROBLEMS;
             let known = table.iter().find(|(_, known)| known == name);
-            known.map_or(u32::MAX, |(bit, _)| *bit)
+            let unknown = || {
+                let bit = name.strip_prefix("problem-")?.parse::<u32>().ok()?;
+                table.iter().all(|(known, _)| *known != bit).then_some(bit)
+            };
+            known.map(|(bit, _)| *bit).or_else(unknown)
         };
+        let bits: Vec<Option<u32>> = names.iter().map(bit).collect();
         assert!(
-            names.iter().map(bit).is_sorted(),
-            "{names:?} isn't in the order of fwupd's bits, so no record lists it so"
+            bits.iter().all(Option::is_some) && bits.is_sorted_by(|one, next| one < next),
+            "{names:?} isn't what the daemon names, each once in the order of fwupd's bits, \
+             so no record lists it so"
         );
         json!(names)
+    }
+
+    #[test]
+    fn a_fixture_naming_what_the_daemon_cant_say_is_refused() {
+        let refused = |names: &[&str]| std::panic::catch_unwind(|| problems(names)).is_err();
+        assert_eq!(
+            [
+                refused(&["require-ac-power", "update-in-progres"]),
+                refused(&["problem-20", "problem-15"]),
+                refused(&["require-ac-power", "require-ac-power"]),
+                refused(&["problem-3"]),
+                refused(&["update-in-progress", "update-pending"]),
+                refused(&["update-pending", "update-in-progress", "problem-15"]),
+            ],
+            [true, true, true, true, true, false],
+            "whether a list is refused: a name misspelt, two unknown out of order, one \
+             twice, a known bit by its number, two known out of order, and one in order"
+        );
     }
 
     /// The BIOS as fwupd says one it hides: no longer updatable, with
@@ -1752,10 +1836,15 @@ mod tests {
             "what its install says while it waits"
         );
         // Its own update, pending or in progress, blocks nothing while it
-        // waits; anything else fwupd lists of it is still said.
+        // waits; anything else fwupd lists of it is still said, as is one
+        // pending that fwupd names with none waiting, should it name one
+        // of an update that failed or was flashed.
+        let named = Some(json!("an update waiting to go in"));
         for (ready, how, by) in [
             (&waits, "staged, waiting", Some(json!("no charger"))),
             (&pending, "pending, waiting", None),
+            (&waiting("failed", "1.12.0"), "that failed", named.clone()),
+            (&waiting("pending", "1.13.0"), "flashed", named),
         ] {
             let said = blocked(ready, "row:firmware:b10");
             assert_eq!(said, by, "what blocks one {how}");
@@ -1856,13 +1945,13 @@ mod tests {
             "insecure-platform",
             "firmware-locked",
         ];
-        let rows: Vec<&str> = table
+        let kept_out: Vec<&str> = table
             .iter()
             .filter(|(bit, _)| !listed(*bit, 0))
             .map(|(_, name)| *name)
             .collect();
         assert_eq!(
-            rows, out,
+            kept_out, out,
             "the problems a region fwupd knows no firmware for is no row under"
         );
         assert!(
@@ -1925,40 +2014,45 @@ mod tests {
             out,
             "the lesser of two fwupd takes for one stays out, known firmware or not"
         );
-        // An ask that went unanswered moves none of them: a region fwupd
-        // knows no firmware for and the lesser of two stay out, and one
-        // it knows firmware for keeps its row, as answered.
+        // An ask that went unanswered, with no answer of before to
+        // carry, moves none of them: each is a row or not as it is
+        // answered with nothing offered. The mark is written as the
+        // daemon's record writes it, not read from a name kept here.
+        let is_row = |record: Value| bios_said(record).0.is_some();
         let unanswered = |record: Value| {
             let mut record = nothing_offered(record);
             record["no_update"] = json!("no reply in time");
-            record[UNANSWERED] = json!(true);
-            bios_said(record).0.is_some()
+            record["unanswered"] = json!(true);
+            record
         };
+        let each = [
+            hidden(&["firmware-locked"], ""),
+            hidden(&["lower-priority"], ""),
+            known(hidden(&["lower-priority"], "")),
+            known(hidden(&["lower-priority"], "Device is busy.")),
+            known(hidden(&["firmware-locked"], "")),
+            hidden(&["require-ac-power"], ""),
+            known(hidden(&[], "Device is busy.")),
+            hidden(&[], "Device is busy."),
+            known(hidden(&[], "")),
+        ];
+        let answered = each.clone().map(|record| is_row(nothing_offered(record)));
         assert_eq!(
-            [
-                unanswered(hidden(&["firmware-locked"], "")),
-                unanswered(hidden(&["lower-priority"], "")),
-                unanswered(known(hidden(&["lower-priority"], ""))),
-                unanswered(known(hidden(&["firmware-locked"], ""))),
-                unanswered(hidden(&["require-ac-power"], "")),
-            ],
-            [false, false, false, true, true],
-            "whether one whose ask went unanswered is a row: a locked region fwupd knows no \
-             firmware for, the lesser of two, the same known, a locked one known, and one \
-             held for the charger"
+            (answered, each.map(|record| is_row(unanswered(record)))),
+            (
+                [false, false, false, false, true, true, false, false, false],
+                answered
+            ),
+            "whether one with nothing offered is a row, answered and then unanswered: a \
+             locked region fwupd knows no firmware for, the lesser of two, the same known, \
+             the same with words, a locked one known, one held for the charger, then \
+             three held by words alone: known, not known, and known with no word of why"
         );
-        // Held by fwupd's words alone, one it knows firmware for keeps
-        // its row through an unanswered ask, where its update showed a
-        // minute before; one it knows none for has none to show.
-        assert_eq!(
-            [
-                unanswered(known(hidden(&[], "Device is busy."))),
-                unanswered(hidden(&[], "Device is busy.")),
-                unanswered(known(hidden(&[], ""))),
-            ],
-            [true, false, false],
-            "whether one held by words alone whose ask went unanswered is a row: known, \
-             not known, and known with no word of why"
+        // The lesser of two is a row where fwupd offers it an update,
+        // as any device named a problem with one offered is.
+        assert!(
+            is_row(known(hidden(&["lower-priority"], ""))),
+            "the lesser of two with an update offered is a row"
         );
         // Its own update in hand outranks what stands.
         let mut staged = nothing_offered(hidden(&["firmware-locked"], ""));
@@ -1976,6 +2070,56 @@ mod tests {
                 "an update waiting to go in \u{b7} firmware locked"
             ))),
             "one that names its own update staged, its history unread, stays listed"
+        );
+    }
+
+    #[test]
+    fn a_held_update_keeps_its_row_through_an_ask_that_went_unanswered() {
+        use crate::firmware::answers::Answers;
+        use crate::firmware::{Declined, Offered, records};
+        // A hidden BIOS fwupd holds by its words alone, as it lists one.
+        let device = [
+            json!({ "DeviceId": "b10", "Name": "System Firmware", "Version": "1.12.0",
+            "Flags": 1u64 | 1 << 37, "UpdateError": "Device is busy." }),
+        ];
+        let asked = |answers: &mut Answers, offered: Offered| {
+            let offered = BTreeMap::from([("b10".to_owned(), offered)]);
+            let mut found = records(&device, &offered, &BTreeMap::new());
+            answers.carry(&mut found);
+            bios_said(found.remove(0))
+        };
+        let slow = || Err(Declined::Unanswered("no reply in time".to_owned()));
+        let held = || Ok(Some(json!({ "Version": "1.13.0" })));
+        let mut answers = Answers::default();
+        let listed = asked(&mut answers, held());
+        assert_eq!(
+            listed,
+            (
+                Some((
+                    json!([{ "keep": 2, "said": "1.13.0 ready \u{b7} from 1.12.0" },
+                        { "keep": 1, "said": "device is busy" }]),
+                    Some(json!("device is busy")),
+                    Some((json!("device is busy"), json!([])))
+                )),
+                Some(json!("1 update ready"))
+            ),
+            "a held update answered: its side, what blocks it, an Install that says why \
+             and does nothing, and the headline"
+        );
+        assert_eq!(
+            [asked(&mut answers, slow()), asked(&mut answers, slow())],
+            [listed.clone(), listed.clone()],
+            "the same through two asks that went unanswered in a row"
+        );
+        assert_eq!(
+            asked(&mut answers, Ok(None)).0,
+            None,
+            "and gone once fwupd answers that it offers none"
+        );
+        assert_eq!(
+            asked(&mut Answers::default(), slow()).0,
+            None,
+            "one never answered has nothing carried, so no row"
         );
     }
 
@@ -2133,6 +2277,7 @@ mod tests {
                 .into_iter()
                 .map(|how| ("install:b10".to_owned(), how))
                 .collect(),
+            ..Acting::default()
         };
         let going = acting(Some("install:b10"), None);
         let done = acting(None, Some(Ended::Done));
@@ -2175,27 +2320,120 @@ mod tests {
         let pended = hidden(&["update-pending"], "");
         let mut another = writing.clone();
         another["id"] = json!("d1");
+        // A record with no id that names an update going in, which no
+        // device's is: a key that is no install's matched it, none
+        // being equal to none.
+        let mut nameless = writing.clone();
+        nameless["id"] = Value::Null;
         let refused = Ended::Refused("no".to_owned());
         let stop = Ended::Stopped(50);
-        for (how, record, kept, wrong) in [
-            (stop.clone(), &writing, true, "one going in still went"),
-            (stop.clone(), &pended, false, "one with none going stayed"),
-            (stop, &another, false, "another device's kept it"),
-            (Ended::Done, &writing, false, "one that ended well stayed"),
-            (refused, &writing, false, "one refused stayed"),
+        let install = "install:b10";
+        for (key, how, record, kept, wrong) in [
+            (install, stop.clone(), &writing, true, "one going in went"),
+            (install, stop.clone(), &pended, false, "one idle stayed"),
+            (install, stop.clone(), &another, false, "another's kept it"),
+            (install, Ended::Done, &writing, false, "one done stayed"),
+            (install, refused, &writing, false, "one refused stayed"),
+            ("fix:b10", stop.clone(), &writing, false, "a fix stayed"),
+            ("setup", stop, &nameless, false, "a setup stayed"),
         ] {
             let mut acting = Acting {
                 going: Some("fix:boot-order".to_owned()),
-                ended: BTreeMap::from([("install:b10".to_owned(), how)]),
+                ended: BTreeMap::from([(key.to_owned(), how)]),
+                ..Acting::default()
             };
             acting.let_go(std::slice::from_ref(record));
-            let stays = acting.ended.contains_key("install:b10");
             assert_eq!(
-                (stays, acting.going.is_some()),
+                (acting.ended.contains_key(key), acting.going.is_some()),
                 (kept, true),
                 "as Firmware's watch ended, {wrong}, or the act going was let go"
             );
         }
+    }
+
+    /// How each act's end is kept as it ends, by its key, whether
+    /// Firmware is watched, and whether fwupd's records list b10.
+    #[test]
+    fn only_a_stopped_install_of_a_listed_device_is_kept_unwatched() {
+        let listed = [nothing_offered(bios())];
+        let stop = Ended::Stopped(30);
+        let no = Ended::Refused("no".to_owned());
+        let kept = |key: &str, how: &Ended, watched: bool, records: &[Value]| {
+            let mut acting = Acting::default();
+            assert!(acting.begin(key), "an act begins where none goes");
+            acting.end(key.to_owned(), how.clone(), watched, records);
+            assert_eq!(acting.going, None, "an act ended is going still");
+            (acting.ended.contains_key(key), acting.unread.contains(key))
+        };
+        assert_eq!(
+            [
+                kept("install:b10", &stop, true, &listed),
+                kept("install:b10", &stop, false, &listed),
+                kept("install:b10", &stop, true, &[]),
+                kept("install:b10", &stop, false, &[]),
+                kept("install:b10", &Ended::Done, true, &listed),
+                kept("install:b10", &Ended::Done, false, &listed),
+                kept("install:b10", &no, true, &listed),
+                kept("install:b10", &no, false, &listed),
+                kept("fix:b10", &stop, true, &listed),
+                kept("fix:b10", &stop, false, &listed),
+                kept("setup", &stop, false, &listed),
+            ],
+            [
+                (true, true),
+                (true, true),
+                (true, false),
+                (false, false),
+                (true, false),
+                (false, false),
+                (true, false),
+                (false, false),
+                (true, false),
+                (false, false),
+                (false, false),
+            ],
+            "whether an act's end is kept, and kept unread: an install stopped, watched \
+             and not, listed and not; one done; one refused; a fix stopped; a setup stopped"
+        );
+    }
+
+    /// An install stopped with the launcher shut is judged by what
+    /// fwupd says after, never by what it said before: its records
+    /// are as old as Firmware's last watch.
+    #[test]
+    fn a_stopped_install_is_kept_until_fwupd_is_asked_of_it_again() {
+        let before = [nothing_offered(bios())];
+        let key = "install:b10";
+        let mut acting = Acting::default();
+        acting.begin(key);
+        acting.end(key.to_owned(), Ended::Stopped(30), false, &before);
+        acting.let_go(&before);
+        let unread = acting.ended.contains_key(key);
+        // An ask that began before it stopped speaks of none of it.
+        acting.read(&BTreeSet::new());
+        acting.let_go(&before);
+        let early = acting.ended.contains_key(key);
+        let stopped = acting.unread.clone();
+        acting.read(&stopped);
+        acting.let_go(&[hidden(&["update-in-progress"], "")]);
+        let going = acting.ended.contains_key(key);
+        acting.let_go(&before);
+        assert_eq!(
+            [unread, early, going, acting.ended.contains_key(key)],
+            [true, true, true, false],
+            "whether it is kept: by records from before it, after an ask begun before \
+             it stopped, by an answer naming it going, and by one naming none"
+        );
+        // Begun again, how it ended before is no longer so; and none
+        // begins while one goes.
+        acting.end(key.to_owned(), Ended::Stopped(30), false, &before);
+        let began = [acting.begin(key), acting.begin("fix:a")];
+        assert_eq!(
+            (began, acting.ended.len(), acting.unread.len()),
+            ([true, false], 0, 0),
+            "whether an install that ended begins again and a fix beside it does, and \
+             how many ends are kept and unread"
+        );
     }
 
     #[test]
@@ -2211,6 +2449,7 @@ mod tests {
                     .into_iter()
                     .map(|(key, how)| (key.to_owned(), how))
                     .collect(),
+                ..Acting::default()
             };
             let ready = read(std::slice::from_ref(&staged), &acting, &words());
             (

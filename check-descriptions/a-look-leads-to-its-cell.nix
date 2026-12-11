@@ -37,11 +37,14 @@
   count and what happened, opened by him or not, a field it says that isn't read dropping
   nothing, his choice steered by the look's own id and the value its session gave the
   choice to the session that says it and no other, whatever quest or pi id its presence
-  claims, a page or a pull request on the web at an address naming no account opened here
-  and anything else leading to its session, one out of a look's shape, its id no plain
-  word, or of a session with no address read as none, turned and hidden letters left out
+  claims, a page or a pull request on the web at an address naming no account opened here,
+  a picture or plain words by name, naming a copy in shape under its session's own quest,
+  staying a file whose copy opens, as no file of the looks folder saying the same does,
+  and anything else, a file of another kind among them, leading to its session, one out of
+  a look's shape, its id no plain word, or of a session with no address read as none, turned and hidden letters left out
   of its words, sixteen of a presence at most, one two sessions of a quest both say being
-  one row whichever is listed first and one that differs a row of its own, one the looks
+  one row whichever is listed first and one that differs, by the sum or the path of the
+  copy it names too, a row of its own, one the looks
   folder holds being the folder's alone and one its session raised as its want that want's
   row, and only one offering no choice and taking no words settled or cleared by word that
   he saw it

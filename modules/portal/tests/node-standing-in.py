@@ -33,7 +33,9 @@ refused, and one taken closes no cell. A second session, which needs
 nothing of him, lists in its presence alone a file in his home that it
 points him at, as a session on his own machine does with no want raised,
 and lists it until a steer answers, by that look's own id and the raising
-its entry says, that he saw it. Every session works in a worktree but the
+its entry says, that he saw it. The session of the work the check starts
+lists in its presence its own screen as a look, which nothing but its own
+cell shows and no answer here lowers. Every session works in a worktree but the
 steward's, which works in a folder, and every one ran under no fence but
 the launcher's, which ran strict. The stand-in for the desktop's shell
 (shell-standing-in.py) says here which sessions it brought back and the
@@ -218,6 +220,17 @@ NOTES = {
     "raised": 2,
 }
 NOTES_SEEN: set[str] = set()
+# The look the session of the work the check starts says in its presence:
+# its own screen, which is on its machine and nowhere else, so nothing is
+# opened for it and no word that he saw it is taken.
+SCREEN = {
+    "id": "the-old-room-s-screen",
+    "title": "The old room, as it is tidied",
+    "kind": "terminal",
+    "target": SPROUT,
+    "state": "waiting",
+    "at": LOOK_SINCE,
+}
 # The three lines every session keeps above its prompt: what it does now is
 # the first of the two when a watch of it opens and the second MOVES seconds
 # on, no key pressed.
@@ -365,7 +378,7 @@ def lines() -> list[dict[str, object]]:
     """Give each session with its three lines and what it did, as the node lists them cut so.
 
     One that has ended keeps none, and is listed by its key alone; every
-    other runs here, and one says the look its presence alone points him at.
+    other runs here, and two say a look their presence alone points him at.
     """
 
     def strip(address: str) -> dict[str, object]:
@@ -373,7 +386,8 @@ def lines() -> list[dict[str, object]]:
             return {}
         kept = presence(DOING.get(address, NOW[0]), address)
         points = address == NOTES_BY and NOTES["id"] not in NOTES_SEEN
-        looks = {"looks": [NOTES]} if points else {}
+        said = {NOTES_BY: [NOTES] if points else [], SPROUT: [SCREEN]}.get(address)
+        looks = {"looks": said} if said else {}
         return {"here": True, "presence": {"strip": kept["strip"]} | looks}
 
     def wants(standing: str, address: str) -> dict[str, object]:

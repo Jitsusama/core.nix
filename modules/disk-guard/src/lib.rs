@@ -136,6 +136,7 @@ pub mod tree_search;
 pub mod trees;
 pub mod units;
 pub mod unregistered;
+pub mod uses_kept;
 pub mod vouch;
 pub mod words;
 pub mod workspaces;

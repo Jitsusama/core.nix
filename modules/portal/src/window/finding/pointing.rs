@@ -8,7 +8,10 @@
 //! no desktop, as through ssh, or the look points at something
 //! nothing here opens, the line says what it points at instead: an
 //! address whole, which his terminal opens under the mouse and `y`
-//! copies.
+//! copies. A look at something on its session's own machine that
+//! nothing here is handed (its screen, a diff, a file no copy is
+//! named for) leads to that session's cell, as his launcher's Open
+//! does: Return shows it, where what it points at is read.
 //!
 //! A look that asks only to be seen is answered so once its page
 //! has opened, as his launcher answers one it opens
@@ -20,11 +23,24 @@
 use std::io::Write;
 
 use super::super::Window;
+use crate::cells::{self, Cell};
 use crate::looks::answer::{Lowered, Pointed, Tell};
-use crate::looks::{self, Look};
+use crate::looks::{self, Kind, Look};
 use crate::opener::Open;
 
 impl<Out: Write> Window<Out> {
+    /// The cell of the session that points at a look on its own
+    /// machine, where nothing of the look is handed to an opener
+    /// here and the node holds that cell: the one Return on such a
+    /// look shows. Its session is told nothing by that, so the look
+    /// stays listed until its session lowers it.
+    pub(super) fn led_by(&self, look: &Look) -> Option<Cell> {
+        let copied = self.opener.is_some() && look.whole.is_some();
+        let leads = look.kind == Kind::There && !copied;
+        let address = look.address.as_deref().filter(|_| leads)?;
+        cells::at(&self.held, address)
+    }
+
     /// Has the page or the file here a look points at opened, and
     /// says so; or says what it points at where nothing here opens
     /// it.

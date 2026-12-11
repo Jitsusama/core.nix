@@ -160,6 +160,13 @@ work started on, and then, no key pressed, the window titled by the cell of
 that work, which takes the portal running the node's command with the work
 as its last word, here the stand-in for it (mycelium-standing-in.py),
 finding the cell by the hold that command answered, and opening it;
+unless, back on the cell shown before it, `:Looks` and Return list the
+screen that work's session points him at in its presence, which nothing
+here opens, Return on its row has the window titled by that work's cell
+again with the list gone, nothing more handed to the desktop's opener, and
+`:Looks` lists it still, which takes the portal leading a look at something
+on its session's own machine to that session's cell and telling the
+session nothing;
 unless `:Looks` and Return list the page the cell that needs him points at,
 Return on its row hands that page's address, once, to the desktop's opener,
 here a stand-in that keeps what it is handed and opens nothing, the row
@@ -281,6 +288,9 @@ LEFT = "\u03c0 - The Steward Keeps What Waits on Joel - core.nix"
 SPROUTS = ":Sprout Tidy the Old Room"
 SPROUTED_ON = "sprouted on kestrel"
 SPROUTED = "\u03c0 - Tidy the Old Room - core.nix"
+# What `:Looks` lists of that work's session once it is among the cells,
+# which is the title of the look its presence says: its own screen.
+ITS_SCREEN = "The old room, as it is tidied"
 # That cell's name as the portal says it over a cell it has just come to
 # show, which stands there a moment.
 LARGE = "T h e   S t e w a r d   K e e p s   W h a t   W a i t s   o n   J o e l"
@@ -1898,7 +1908,47 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
         "the window hadn't opened the cell of the work it started once the node held it",
     )
     shot(pictures, "30d-sprout-opens-its-cell")
+    to_a_look_s_cell(desk, pictures, before, sprouted)
     desk.closed()
+
+
+def to_a_look_s_cell(desk: Desk, pictures: Path, before: str, led_to: str) -> None:
+    """Go back a cell, and hold Return on a look nothing here opens to showing its session's cell.
+
+    The look is at its session's own screen, so no opener is handed anything
+    and its session is told nothing: it is listed still once its cell is shown.
+    """
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    pages = Path(os.environ["HOME"]) / PAGES
+    handed = pages.read_text()
+    press("-k", "Escape")
+    held(lambda: opens(NORMAL), "Escape hadn't left the keys the window's over the work's cell")
+    press(*CTRL_6)
+    held(lambda: titles() == [before], "Ctrl and 6 hadn't gone back from the cell of the work")
+    press(":Looks")
+    press("-k", "Return")
+    held(lambda: shows(ITS_SCREEN), ":Looks hadn't listed the screen the work's session says")
+    shot(pictures, "30e-a-look-at-a-screen")
+    press("-k", "Return")
+    held(
+        lambda: titles() == [led_to],
+        "Return on a look at its session's own screen hadn't shown that session's cell",
+    )
+    held(
+        lambda: not shows(ITS_SCREEN) and opens(NORMAL),
+        "the list of looks was still over the cell a look led to, or the keys weren't the window's",
+    )
+    held(lambda: pages.read_text() == handed, "a look nothing here opens was handed to the opener")
+    shot(pictures, "30f-a-look-led-to-its-cell")
+    press(":Looks")
+    press("-k", "Return")
+    held(
+        lambda: shows(ITS_SCREEN),
+        "a look that led to its session's cell had left the list, its session told nothing",
+    )
+    press(":q")
+    press("-k", "Return")
+    held(lambda: not shows(ITS_SCREEN) and opens(NORMAL), ":q and Return hadn't put the looks away")
 
 
 def asked_for_at_once(desk: Desk, pictures: Path, left: str) -> None:
