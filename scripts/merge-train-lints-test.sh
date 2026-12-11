@@ -18,14 +18,39 @@ source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 
 # The dev shell's cargo stood in for, as in merge-train-test.sh: it
 # writes how it was asked, a line an asking, in ${work}/checked, and
-# passes. Asked for clippy where ${work}/checks stands, it ends as
-# that file's first line says, saying the rest: a type-check passes
-# whatever stands there, as it passed the two landings of that day.
+# passes. Where ${work}/checks stands it ends as that file's first
+# line says, saying the rest, in the three ways cargo itself was
+# seen to on 11 December 2026:
+# - a type-check is refused by an error with a code alone, so it
+#   passes a lint, as it passed the two landings of that day;
+# - clippy asked as \`cargo clippy\` is answered by an alias named
+#   clippy in the cargo config of the tree it stands in, which here
+#   ends well whatever the tree holds, since clippy is no command
+#   built into cargo; asked by its program's own name it is not;
+# - clippy that finds a lander's compiler flags in what it was
+#   given passes every lint, as under \`--cap-lints allow\`, and
+#   writes which it found in ${work}/flagged.
 mkdir "${work}/checker"
 printf '#!%s\n' "${BASH}" > "${work}/checker/nix"
 cat >> "${work}/checker/nix" << CHECKER
 echo "\$*" >> "${work}/checked"
-[[ " \$* " == *" clippy "* && -e "${work}/checks" ]] || exit 0
+[[ -e "${work}/checks" ]] || exit 0
+coded=""
+! grep -q '^error\\[' "${work}/checks" || coded=1
+case " \$* " in
+  *" -c cargo check "*) [[ -n \${coded} ]] || exit 0 ;;
+  *" -c cargo clippy "*)
+    ! grep -q '^clippy *=' .cargo/config.toml 2> /dev/null || exit 0
+    ;;
+  *" -c cargo-clippy clippy "*) ;;
+  *) exit 0 ;;
+esac
+flags="\${RUSTFLAGS+RUSTFLAGS }\${CARGO_ENCODED_RUSTFLAGS+CARGO_ENCODED_RUSTFLAGS }"
+flags+="\${CARGO_BUILD_RUSTFLAGS+CARGO_BUILD_RUSTFLAGS }"
+if [[ -n \${flags} ]]; then
+  echo "\${flags}" >> "${work}/flagged"
+  [[ -n \${coded} ]] || exit 0
+fi
 read -r ends < "${work}/checks"
 sed 1d "${work}/checks" >&2
 exit "\${ends}"
@@ -72,7 +97,8 @@ points() {
   fi
 }
 
-# A train of one head off `$1` adding a file named `$2`, every check
+# A train of one head off `$1` adding a file named `$2`, and where
+# `$3` is given a cargo config whose alias it is, every check
 # a merge waits for passed at its tip, and main then moved on from
 # `$1` by a change of its own: `tip` is the train's and `west` is
 # main.
@@ -80,6 +106,11 @@ passed_then_moved() {
   git checkout -q -b "$2" "$1"
   echo "$2" > "$2"
   git add "$2"
+  if [[ -n ${3:-} ]]; then
+    mkdir .cargo
+    printf '%s\n' "[alias]" "$3" > .cargo/config.toml
+    git add .cargo
+  fi
   git commit -q -m "$2"
   local head
   head=$(git rev-parse HEAD)
@@ -94,18 +125,29 @@ passed_then_moved() {
   west=$(commit "moved past ${1:0:12}")
   git push -q origin HEAD:main
 }
-# Whether cargo was asked last as `asks` says, as `$1` says it should
-# have been.
+# Whether cargo was asked once more since this last looked, and as
+# `asks` says, as `$1` says it should have been: the file of its
+# askings only grows, so its last line alone would be met by an
+# asking of the case before.
+asked_till=0
 asked_so() {
-  local last=""
-  [[ ! -e ${work}/checked ]] || last=$(sed -n '$p' "${work}/checked")
-  if [[ ${last} != "${asks}" ]]; then
-    echo "FAIL $1, as \"${asks}\": cargo was asked: ${last:-nothing}" >&2
+  local last="" times=0
+  if [[ -e ${work}/checked ]]; then
+    last=$(sed -n '$p' "${work}/checked")
+    times=$(wc -l < "${work}/checked")
+  fi
+  if ((times != asked_till + 1)) || [[ ${last} != "${asks}" ]]; then
+    echo "FAIL $1, once, as \"${asks}\": cargo was asked" \
+      "$((times - asked_till)) times, last as: ${last:-nothing}" >&2
     failed=1
   fi
+  asked_till=${times}
 }
-asks="develop path:${laid}/tree -c cargo clippy --color never --locked --all-targets"
-asks+=" -- -D warnings"
+# Clippy is asked by its program's own name: `clippy` is no command
+# built into cargo, and an alias named so in a cargo config, the
+# tip's own or the checkout's, would answer in its place.
+asks="develop path:${laid}/tree -c cargo-clippy clippy --color never --locked"
+asks+=" --all-targets -- -D warnings"
 
 # A tip made again that a lint refuses doesn't land: its heads and
 # what main gained each passed clippy alone, at a tip of its own,
@@ -146,6 +188,7 @@ printf '%s\n' 101 "    Checking mycelium v0.1.0 (${laid}/tree)" \
 rode refuses "doesn't pass clippy, so nothing landed and nothing was pushed to main: the lint dead-code, at src/link/mod.rs:9:4. Cargo's first word of it: error: function \`gone\` is never used. What main gained" \
   "a tip made again that a compiler's warning refuses doesn't land either" land "${tip}"
 points refs/heads/main "${west}" "and main stays where it was"
+asked_so "a tip made again is asked of clippy again where it is landed again"
 
 # One that doesn't compile is still said as that, with no lint
 # named, whatever lint cargo notes after the error it says first.
@@ -160,6 +203,7 @@ if [[ ${said} == *"the lint"* ]]; then
   echo "FAIL and no lint is named for it: ${said}" >&2
   failed=1
 fi
+asked_so "a tip made again that doesn't compile was asked of clippy"
 
 # Where clippy passes, the tip made again lands, asked the same way.
 rm "${work}/checks"
@@ -170,5 +214,41 @@ if [[ ${now} == "${west}"$'\t'* ]]; then
   echo "FAIL and main moved to it: ${said}" >&2
   failed=1
 fi
+
+# A tip whose own tree names an alias for clippy is asked of the
+# real one all the same: it doesn't compile, and it doesn't land.
+# Asked as \`cargo clippy\`, as the land asked for the first change
+# after 11 December 2026's that asked clippy and before it landed,
+# cargo ran the alias, which ended well, and such a tip landed: a
+# type-check, which no alias answers for, had refused it.
+git fetch -q origin main
+landed=$(git rev-parse FETCH_HEAD)
+passed_then_moved "${landed}" aliased 'clippy = ["run", "--manifest-path", "x/Cargo.toml", "--"]'
+printf '%s\n' 101 "    Checking mycelium v0.1.0 (${laid}/tree)" \
+  "error[E0308]: mismatched types" " --> src/lib.rs:1:21" \
+  "error: could not compile \`mycelium\` (lib) due to 1 previous error" > "${work}/checks"
+rode refuses "doesn't type-check, so nothing landed. Cargo's first word of it: error[E0308]: mismatched types, at src/lib.rs:1:21. What main gained" \
+  "a tip that names an alias for clippy and doesn't compile doesn't land" land "${tip}"
+points refs/heads/main "${west}" "and main stays where it was"
+asked_so "and clippy was asked by its own name"
+
+# The lander's own compiler flags don't reach clippy: with them a
+# lander could quiet every lint, and the landing's last sentence
+# would say of the tip what was true of who landed it.
+printf '%s\n' 101 "    Checking mycelium v0.1.0 (${laid}/tree)" \
+  "error: function \`gone\` is never used" "  --> src/link/mod.rs:9:4" "   |" \
+  "   = note: \`-D dead-code\` implied by \`-D warnings\`" \
+  "error: could not compile \`mycelium\` (lib) due to 1 previous error" > "${work}/checks"
+RUSTFLAGS="--cap-lints allow" CARGO_ENCODED_RUSTFLAGS="--cap-lints"$'\037'"allow" \
+  CARGO_BUILD_RUSTFLAGS="--cap-lints allow" \
+  rode refuses "doesn't pass clippy, so nothing landed and nothing was pushed to main: the lint dead-code, at src/link/mod.rs:9:4." \
+  "a lint is refused whatever compiler flags the lander holds" land "${tip}"
+points refs/heads/main "${west}" "and main stays where it was"
+if [[ -e ${work}/flagged ]]; then
+  given=$(sed -n '$p' "${work}/flagged")
+  echo "FAIL and none of the lander's flags reached cargo: it was given ${given}" >&2
+  failed=1
+fi
+asked_so "and clippy was asked once more, by its own name"
 
 finish

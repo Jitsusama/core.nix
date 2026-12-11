@@ -673,8 +673,8 @@ points refs/heads/main "${remade}" "main moves to the tip made again"
 # tree laid as a folder in the checkout's git folder with the build
 # kept beside it from one landing to the next.
 laid="$(git rev-parse --path-format=absolute --git-common-dir)/merge-train-check"
-asks="develop path:${laid}/tree -c cargo clippy --color never --locked --all-targets"
-asks+=" -- -D warnings"
+asks="develop path:${laid}/tree -c cargo-clippy clippy --color never --locked"
+asks+=" --all-targets -- -D warnings"
 asks+=" in ${laid}/tree kept ${laid}/target given nothing dated as laid colour never over "
 # The check's folder is held by none once a landing has ended,
 # whichever way.
@@ -771,7 +771,7 @@ fi
 # said the tip made again builds: it is named to build the checks at.
 printf '%s\n' 1 "error: unable to download the dev shell" \
   "error: no route to cache.example.org" > "${work}/checks"
-rode refuses "couldn't be type-checked here, so nothing landed: \`nix develop path:${laid}/tree -c cargo clippy --color never --locked --all-targets -- -D warnings\` ended 1 with no word from cargo that it doesn't compile, saying last: error: no route to cache.example.org" \
+rode refuses "couldn't be type-checked here, so nothing landed: \`nix develop path:${laid}/tree -c cargo-clippy clippy --color never --locked --all-targets -- -D warnings\` ended 1 with no word from cargo that it doesn't compile, saying last: error: no route to cache.example.org" \
   "a tip made again that cargo can't be asked of doesn't land" land "${unsound}"
 points refs/heads/main "${west}" "and main stays where it was"
 named=$(sed -n 's/.*build the checks at \([0-9a-f]\{12\}\), pushed as train\/\1, then land that.*/\1/p' \
