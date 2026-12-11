@@ -1055,7 +1055,12 @@ areas sharing one would hide one from a reader:
   own model.
 - `first_look.rs`: whether a boot's first look at the sessions the
   boot before it ended is over, as the machine's own record says. A
-  mark of it kept beside the lines is read as no line.
+  mark of it kept beside the lines is read as no line. The record
+  says it is not over before the look or while it waits, and over
+  once it ends, the rows saying each return and the watches told; a
+  node that begins none says it once its rows say each return; one
+  started again in the same boot says it before its own look ends;
+  and a mark an earlier boot left ends none.
 - `returning.rs`: what a session's row says of its return after a
   boot. One a line is kept of says it waits, the hold the boot ended
   and why, from the node's first judgement and before any look; one

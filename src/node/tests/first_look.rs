@@ -75,3 +75,107 @@ async fn a_mark_beside_the_kept_lines_is_read_as_no_line() {
         "and the mark is left there"
     );
 }
+
+// The record says the first look is not over before the node has
+// looked, and while its look still waits on the session it began;
+// and that it is over once the look ends, with the row of that
+// session saying its return and the watches of the machines told.
+#[tokio::test]
+async fn the_machine_says_its_first_look_is_over_once_it_ends_and_not_before() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "f1", ("s-one", "LANE01"), &none);
+    assert_eq!(over(&skiff), json!(false), "not over before any look");
+    skiff.settle_carries();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(over(&skiff), json!(false), "nor while the look waits");
+    let told = skiff.said.machines.subscribe();
+    let (_given, _let_go) = begun(dir.path(), 1).await;
+    asked(dir.path(), "f1").await;
+    is_over(&skiff).await;
+    assert_eq!(
+        returns(&skiff, "s-one")["state"],
+        "asked",
+        "its row says it"
+    );
+    assert!(
+        told.has_changed().expect("the node stands"),
+        "and the watches of the machines are told"
+    );
+}
+
+// A node started to begin none looks at nothing: it says its first
+// look is over once each row says its session's return, so a shell
+// reads from the rows which sessions are its own to begin.
+#[tokio::test]
+async fn a_node_that_begins_none_says_its_first_look_over_once_its_rows_say_each_return() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = booted(dir.path());
+    skiff.after_boot = AfterBoot::BeginsNone;
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "n1", ("s-one", "LANE01"), &none);
+    assert_eq!(over(&skiff), json!(false), "not over before any look");
+    skiff.settle_carries();
+    is_over(&skiff).await;
+    assert_eq!(
+        returns(&skiff, "s-one")["state"],
+        "waits",
+        "its row says it"
+    );
+}
+
+// A node started again in the same boot says it without waiting its
+// own first look out: the node before it kept this boot's id beside
+// the lines. The one started again says it while its own look still
+// waits on a session it began.
+#[tokio::test]
+async fn a_node_started_again_in_the_same_boot_says_it_before_its_own_look_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let none = json!({"ran": "none"});
+    {
+        let first = booted(dir.path());
+        left_by_a_boot(&first, dir.path(), "a1", ("s-one", "LANE01"), &none);
+        assert_eq!(over(&first), json!(false), "not over before any look");
+        first.settle_carries();
+        let (_given, _let_go) = begun(dir.path(), 1).await;
+        asked(dir.path(), "a1").await;
+        is_over(&first).await;
+    }
+    let kept = fs::read_to_string(dir.path().join("comes-back").join("first-look"));
+    let boot = store::folders::boot_id().expect("this boot's id");
+    assert_eq!(
+        kept.expect("the mark is kept").trim(),
+        boot,
+        "this boot's id"
+    );
+
+    let again = booted(dir.path());
+    left_by_a_boot(&again, dir.path(), "a2", ("s-two", "LANE02"), &none);
+    assert_eq!(over(&again), json!(false), "not before its rows say it");
+    again.settle_carries();
+    is_over(&again).await;
+    let (_given, _let_go) = begun(dir.path(), 1).await;
+    asked(dir.path(), "a2").await;
+}
+
+// A mark an earlier boot left says nothing of this one: the node
+// says its first look is over only once its own ends.
+#[tokio::test]
+async fn a_mark_an_earlier_boot_left_ends_no_first_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "e1", ("s-one", "LANE01"), &none);
+    let kept = dir.path().join("comes-back").join("first-look");
+    fs::write(&kept, "an-earlier-boot\n").expect("a mark");
+    skiff.settle_carries();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(over(&skiff), json!(false), "not while its own look waits");
+    let (_given, _let_go) = begun(dir.path(), 1).await;
+    asked(dir.path(), "e1").await;
+    is_over(&skiff).await;
+    let boot = store::folders::boot_id().expect("this boot's id");
+    let kept = fs::read_to_string(kept).expect("the mark");
+    assert_eq!(kept.trim(), boot, "and the mark names this boot now");
+}
