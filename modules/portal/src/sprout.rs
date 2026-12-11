@@ -12,6 +12,14 @@
 //! repository, else in that folder. `++in=PLACE` before the words
 //! names a folder or a place instead, as the command's `--in` does.
 //!
+//! The work is asked to need a cloud machine (`--need=cloud`), since
+//! the window has no word for a machine: the node weighs how new a
+//! room's image is only for work that needs a cloud machine, so a
+//! start that named neither a machine nor a need landed on whichever
+//! room had room, one of an old image among them, and failed there
+//! (2026-12-10). Where no room takes it the node says each machine
+//! and why, and the line says that as it says any refusal.
+//!
 //! The command answers one line of JSON (`-o json`): that it
 //! started, with the machine and the hold it runs under, or why not,
 //! in the node's words, which the line under the cell says as they
@@ -71,6 +79,10 @@ pub fn folder(session: &Value) -> Option<PathBuf> {
     (!shell::elsewhere(session)).then(|| PathBuf::from(whole))
 }
 
+/// What has the node start the work on a cloud machine, one word
+/// with its `=` as the place is.
+const NEEDS: &str = "--need=cloud";
+
 /// The words after the command's name that ask for `sprout`, of the
 /// node the window reads its cells from.
 fn words(asks: Asks, sprout: &Sprout) -> Vec<String> {
@@ -80,7 +92,8 @@ fn words(asks: Asks, sprout: &Sprout) -> Vec<String> {
     // the option's value and never an option.
     let place = sprout.place.as_ref().map(|place| format!("--in={place}"));
     let named = socket.into_iter().chain(realm).flatten();
-    let asked = named.chain(["sprout", "-o", "json"]).map(str::to_owned);
+    let asked = named.chain(["sprout", "-o", "json", NEEDS]);
+    let asked = asked.map(str::to_owned);
     let work = ["--".to_owned(), sprout.words.clone()];
     asked.chain(place).chain(work).collect()
 }
@@ -223,6 +236,7 @@ mod tests {
                 "sprout",
                 "-o",
                 "json",
+                "--need=cloud",
                 "--",
                 "mend the gate's hinge"
             ]
@@ -245,6 +259,7 @@ mod tests {
                 "sprout",
                 "-o",
                 "json",
+                "--need=cloud",
                 "--in=-odd",
                 "--",
                 "--join the two halves"
@@ -259,8 +274,8 @@ mod tests {
         let folder = std::env::temp_dir();
         let stands = folder.canonicalize().expect("the folder is there");
         let reads = format!(
-            "[ \"$0 $1 $2 $3 $4 $5\" = '--realm work sprout -o json --' ] \
-             && [ \"$6\" = \"mend the gate's hinge\" ] && [ \"$(pwd -P)\" = '{}' ] \
+            "[ \"$0 $1 $2 $3 $4 $5 $6\" = '--realm work sprout -o json --need=cloud --' ] \
+             && [ \"$7\" = \"mend the gate's hinge\" ] && [ \"$(pwd -P)\" = '{}' ] \
              && echo '{{\"Ok\":{{\"Started\":{{\"machine\":\"kestrel\",\
              \"held\":\"fc4a5671\"}}}}}}'",
             stands.display()
