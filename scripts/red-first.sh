@@ -831,7 +831,9 @@ named() {
 # the reading goes on under it. A function's line inside such a
 # comment is the comment's, and one after a comment on its own
 # line is the function's. Any other line ends the reading there,
-# and what is under it is no test of that side. Until the change
+# and what is under it is no test of that side; a comment left
+# open ends at the next test attribute, as a string's lines may
+# open one that nothing shuts. Until the change
 # after the one of 11 December 2026 that cased a name one side
 # holds twice, a comment's line or such a word's ended it as
 # well: a test under one was no test of the side holding the
@@ -921,6 +923,7 @@ stood_by() {
         }
       }
       armed[s] = 1
+      veil[s] = 0
       deep[s] = spans(line)
       first[s] = ""
       text[s] = line "\n"
