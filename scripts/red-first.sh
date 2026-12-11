@@ -786,7 +786,8 @@ named() {
 # The tests that stood and a patch changes, a file and a name a line
 # with a tab between: a function under a test attribute that both
 # sides of the patch hold under one name in one file, where the
-# lines of the two differ. A test is read from its test attribute
+# lines of the two differ. A test is read from its test attribute,
+# and the attributes straight over it as said below,
 # to the line that closes it, the first that is a `}` as far in as
 # its function's line, or to that line where it ends in one; an
 # empty line and one that is all comment are no lines of it. So a
@@ -847,7 +848,11 @@ named() {
 # name, and its lines from its test attribute to its end as one
 # word, every blank out and a comma before what closes a bracket
 # out too, since rustfmt lays a line again, and drops such a comma,
-# where the margin moves. What stands between two double quotes on
+# where the margin moves. A line that holds `//` keeps its end,
+# told as a byte no source holds: what follows a comment on its
+# line is the comment's, so a line joined onto one is a line the
+# test lost, and with every line's end out the two read alike.
+# What stands between two double quotes on
 # one line is kept as written, since a blank a string holds is the
 # test's own: the quotes are paired as they come, with no reading
 # of Rust, so a quote in a character's or a raw string's keeps the
@@ -857,6 +862,21 @@ named() {
 # whose tests are read less surely says none, and a name a side
 # holds twice there is said once, its tests' lines one after
 # another.
+#
+# The attributes that stand straight over a test attribute, with
+# nothing between them and it but empty lines and comments, `//`
+# and `/* */` alike, on a line, over lines or opened on an
+# attribute's own line, are the test's lines too, each as far as
+# its brackets run, and the `/* */` comments' lines with them:
+# `#[ignore]`, `#[should_panic]` and `#[cfg(...)]` may be laid
+# there, and a test that gains or loses one is another test
+# asked. Until the change after the one of 11 December 2026 that
+# read a case that only changed file, a test's lines began at its
+# test attribute: a case that gained `#[ignore]` over it as it
+# moved read as moved, in the same words, and a test that stood
+# and gained one stood unchanged. An attribute that a `/* */`
+# comment stands before on its own line is read as no attribute:
+# it and what stands over it are none of the test's lines.
 stood_by() {
   awk -v texts="${1:-}" '
   function bare(words) {
@@ -866,7 +886,14 @@ stood_by() {
     gsub(/,\}/, "}", words)
     return words
   }
-  function squeezed(words,  out, kept) {
+  function squeezed(words,  out, kept, lines, count, at) {
+    count = split(words, lines, "\n")
+    words = ""
+    for (at = 1; at <= count; at++) {
+      words = words lines[at]
+      if (at < count) words = words "\n"
+      if (lines[at] ~ /\/\//) words = words "\036"
+    }
     out = ""
     while (match(words, /"([^"\\\n]|\\.)*"/)) {
       kept = substr(words, RSTART, RLENGTH)
@@ -961,10 +988,26 @@ stood_by() {
       veil[s] = 0
       deep[s] = spans(line)
       first[s] = ""
-      text[s] = line "\n"
+      text[s] = over[s] line "\n"
+      over[s] = ""
+      high[s] = 0
       return
     }
-    if (!armed[s]) return
+    if (!armed[s]) {
+      if (high[s] > 0 || (!veil[s] && line ~ /^[[:space:]]*#\[/)) {
+        over[s] = over[s] line "\n"
+        high[s] += spans(line)
+        probe = line
+        gsub(/"([^"\\]|\\.)*"/, "", probe)
+        if (high[s] <= 0) bared(s, probe)
+      } else if (over[s] != "" && bared(s, line) ~ /^[[:space:]]*$/) {
+        over[s] = over[s] line "\n"
+      } else {
+        over[s] = ""
+        veil[s] = 0
+      }
+      return
+    }
     if (!veil[s] && (deep[s] > 0 || line ~ /^[[:space:]]*#/)) {
       if (deep[s] > 0 && first[s] == "" &&
         line ~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) {
@@ -1193,7 +1236,11 @@ shared() {
 # counted on the line a run ends on, and asked of no run, since
 # on main's code it passes as it always did. A name that arrives
 # anywhere in other words, or more often than it left, is a test
-# added, as before. A test that left a file and arrives in none,
+# added, as before. So is a name the head adds oftener than it
+# arrives in its own words: one more test of that name, laid in
+# a file that held the name already and so tells nothing of it,
+# or in one read less surely, would ride the move unjudged.
+# A test that left a file and arrives in none,
 # under that name, or left more files than take it, is said and
 # counted too, and nothing more: a case that lost its attribute
 # as it moved is one. Until the
@@ -1218,17 +1265,20 @@ moved_read=$(stood_by texts <<< "${shown}" | awk -F '\t' '
       if (side[at] != "+") continue
       if (left[name[at], text[at]] > 0) {
         left[name[at], text[at]]--
-        same[name[at]] = 1
+        same[name[at]]++
       } else if (name[at] in leaves) {
         other[name[at]] = 1
       }
     }
-    for (one in same) if (!(one in other)) print "M\t" one
+    for (one in same) if (!(one in other)) print "M\t" one "\t" same[one]
     for (one in other) print "O\t" one
     for (one in leaves) if (leaves[one] > arrives[one]) print "G\t" one
   }
 ')
-moved=$(awk -F '\t' '$1 == "M" { print $2 }' <<< "${moved_read}" | sort -u)
+moved=$(awk -F '\t' '
+  NR == FNR { if ($0 != "") added[$0]++; next }
+  $1 == "M" && added[$2] <= $3 { print $2 }
+' <(printf '%s\n' "${found}") <(printf '%s\n' "${moved_read}") | sort -u)
 moved_other=$(awk -F '\t' '$1 == "O" { print $2 }' <<< "${moved_read}" | sort -u)
 gone=$(awk -F '\t' '$1 == "G" { print $2 }' <<< "${moved_read}" | sort -u)
 moved=$(shared "${moved}" "${names}")
