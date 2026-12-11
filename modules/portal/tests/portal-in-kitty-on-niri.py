@@ -10,8 +10,9 @@ keyboard sends it and the rest as text, and fails unless each of these holds
 by its deadline:
 
 - the window is titled MARK, the theme's mark for the portal, and then the
-  title of the one cell that needs Joel, and kitty's screen holds what that
-  cell printed;
+  title of the one cell that needs Joel, kitty's screen holds what that
+  cell printed, and the portal's line says Normal, the keys the window's
+  over a cell it has just opened;
 - after wlrctl turns the pointer's wheel back over the cell the portal's
   line says Normal and the cell's newest line is scrolled away, and after
   it turns as far on that line is shown again, which takes the portal
@@ -100,11 +101,12 @@ by its deadline:
   where they are; a search for the word in the second box opens them, z and
   a closes them again and z and R opens them;
 - after Space and f again, the name of a cell that doesn't need him and
-  Return, the window is titled by that cell and the keys are its own, and
-  the cell's name said over its screen with its letters set apart is gone
-  with no key pressed; it stands a second and a half, which a busy builder
-  can miss, so it is pictured where a look comes in time and held to
-  nothing else here, the crate's own tests holding it to its moment;
+  Return, the window is titled by that cell and the portal's line says
+  Normal still, and the cell's name said over its screen with its letters
+  set apart is gone with no key pressed; it stands a second and a half,
+  which a busy builder can miss, so it is pictured where a look comes in
+  time and held to nothing else here, the crate's own tests holding it to
+  its moment; and after i the keys are that cell's;
 - after niri is told to go to the workspace below and back, the name is
   pictured again where a look comes in time, the window having heard the
   desktop's focus come back to it, and is gone with no key pressed, the
@@ -129,8 +131,9 @@ by its deadline:
 
 Then the stand-in node is told Joel answered the cell that needed him, and a
 second kitty runs the portal as the first did, with no cell named. It fails
-unless the window is titled by the cell he chose in the first, the keys that
-cell's and no finder over it, which takes the portal keeping where he was;
+unless the window is titled by the cell he chose in the first, the portal's
+line saying Normal and no finder over it, which takes the portal keeping
+where he was;
 unless `:Sprout`, some work and Return have the line say the machine that
 work started on, and then, no key pressed, the window titled by the cell of
 that work, which takes the portal running the node's command with the work
@@ -609,8 +612,8 @@ def widened(pictures: Path) -> None:
     """Picture the window as it opened, half the screen wide, then at the screen's whole width.
 
     niri is told to open a window at half the screen, so the portal's line is
-    pictured under the cell's own at that width while the keys are the cell's,
-    and at the whole width from here on.
+    pictured under the cell's own at that width as the window opens, in
+    Normal, and at the whole width from here on.
     """
     shot(pictures, "0-opened-at-half-the-screen")
     niri("action", "maximize-column")
@@ -629,6 +632,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: titles() == [title], f"no window was titled by the cell opened, {title!r}")
     held(lambda: SOUGHT in screen(desk.listening), "the cell hadn't drawn what it printed")
     held(lambda: not shows(OPENED), "the name of the cell opened was still over its screen")
+    held(lambda: opens(NORMAL), "the window hadn't opened with the keys its own, in Normal")
     widened(pictures)
     by_the_wheel(desk, pictures)
     press("-k", "Escape")
@@ -661,9 +665,11 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press("-k", "Return")
     glimpsed(desk, pictures, "28c-a-cell-chosen-is-named", LARGE)
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
-    held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
+    held(lambda: opens(NORMAL), "Return in the finder hadn't left the keys the window's")
     held(lambda: not shows(LARGE), "the chosen cell's name was still over its screen")
     shot(pictures, "29-a-cell-chosen")
+    press("i")
+    held(lambda: opens(CELL), "i hadn't given the chosen cell the keys")
     away_and_back(desk, pictures)
     heard_by_the_cell(desk, pictures)
     press("-k", "Escape")
@@ -785,7 +791,7 @@ def heard_by_the_cell(desk: Desk, pictures: Path) -> None:
 
 
 def by_the_wheel(desk: Desk, pictures: Path) -> None:
-    """Turn the wheel back over the cell's lines and on again, and give the cell its keys back."""
+    """Turn the wheel back over the cell's lines and on again, and give the cell the keys."""
     held, opens, shows = desk.held, desk.opens, desk.shows
     pointer("move", *OVER)
     pointer("scroll", f"-{TURN}", "0")
@@ -797,7 +803,7 @@ def by_the_wheel(desk: Desk, pictures: Path) -> None:
     shot(pictures, "1b-the-wheel-turned-on")
     by_a_click(desk, pictures)
     press("i")
-    held(lambda: opens(CELL), "i hadn't given the cell its keys back")
+    held(lambda: opens(CELL), "i hadn't given the cell the keys")
 
 
 def clicked_on() -> int:
@@ -1380,7 +1386,10 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     """
     desk.held(lambda: titles() == [left], f"no window was titled by the cell he left, {left!r}")
     desk.held(lambda: desk.shows(SOUGHT), "the cell he left hadn't drawn what it printed")
-    desk.held(lambda: desk.opens(CELL), "the keys weren't the cell's he left")
+    desk.held(
+        lambda: desk.opens(NORMAL),
+        "the window hadn't opened in Normal over the cell he left",
+    )
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")

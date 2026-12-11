@@ -631,6 +631,7 @@ gather {
     ./modules/desk-facts/checks.nix
     ./modules/device-check/checks.nix
     ./modules/dictation/checks.nix
+    ./modules/disk-account/checks.nix
     ./modules/disk-dirtiers/checks.nix
     ./modules/disk-guard/checks.nix
     ./modules/disk-loss-panic/checks.nix

@@ -343,17 +343,17 @@ pub struct Window<Out: Write> {
 /// What asked for a cell to be opened.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum By {
-    /// The finder's Return, which gives the cell the keys once it's
-    /// shown, as Return does in Normal.
+    /// The finder's Return, on a cell he chose from a list: where he
+    /// is from when it's shown, as a cell he named is.
     Return,
-    /// The leader's b and the command line's, which keep the keys
-    /// with the window.
+    /// The leader's b and the command line's, which show a cell he
+    /// has yet to be in.
     Back,
-    /// The leader's n, which keeps them too, and goes on past a cell
-    /// that couldn't be opened.
+    /// The leader's n, which goes on past a cell that couldn't be
+    /// opened.
     Next,
-    /// The command line's `:bn` and `:bp`, which keep them too, and
-    /// go on past such a cell as the leader's n does.
+    /// The command line's `:bn` and `:bp`, which go on past such a
+    /// cell as the leader's n does.
     Along,
 }
 
@@ -490,7 +490,16 @@ impl<Out: Write> Window<Out> {
             window.modes.mode = Mode::Find(String::new());
             window.choose(Step::Shown);
         }
-        window.keeps_where_he_is();
+        if opens.came != Came::Listed {
+            // The cell a window opens on is where he is from here,
+            // though the keys are the window's as over every cell it
+            // shows; but not one the finder floats over, which the
+            // portal only guessed at. Given the keys later it's kept
+            // anew, since another window of the realm's may have kept
+            // its own meanwhile.
+            window.where_he_was.keep(&window.cell.address);
+            window.where_he_was.taken();
+        }
         window.stand();
         Ok(window)
     }
@@ -555,10 +564,12 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Keeps the cell shown as the one he was in last while the keys
-    /// are its own. A cell he only looks at, the keys still the
+    /// are its own. A cell the portal showed him, the keys still the
     /// window's, isn't one he was in: the finder floats over a cell
     /// the portal guessed at, and next and back show a cell for him to
-    /// read before he says anything to it.
+    /// read before he says anything to it. The one a window opens on
+    /// with no finder over it, or that he chose by Return in a list,
+    /// is kept as it's shown.
     fn keeps_where_he_is(&mut self) {
         if self.modes.mode == Mode::Cell {
             self.where_he_was.keep(&self.cell.address);
@@ -713,18 +724,16 @@ impl<Out: Write> Window<Out> {
         Ok(None)
     }
 
-    /// Notes the first thing drawn by a cell he didn't name whose keys
-    /// are its own, once its screen holds something to read: he can
-    /// read it from now, so what he types is the cell's once half a
-    /// second has passed with nothing typed, as it is after any cell
-    /// opens. Where he has taken the keys from the cell meanwhile they
-    /// are his, and nothing is held.
+    /// Notes the first thing drawn by a cell he didn't name, once its
+    /// screen holds something to read: he can read it from now, so
+    /// what he types is his once half a second has passed with
+    /// nothing typed, as it is after any cell opens. Where he has
+    /// pressed Escape at the empty screen meanwhile the keys are his
+    /// already, and nothing is held.
     fn first_drawn(&mut self, said: &Said) {
         if self.unread && matches!(said, Said::Wakeup) && self.joined.shows() {
             self.unread = false;
-            if self.modes.mode == Mode::Cell {
-                self.modes.opened_unnamed(Instant::now());
-            }
+            self.modes.opened_unnamed(Instant::now());
         }
     }
 
@@ -915,10 +924,11 @@ impl<Out: Write> Window<Out> {
         // the only one.
         let unfloated = self.modes.lists() && !verbs::draw(&mut frame, row, &self.theme);
         let verbs = unfloated.then(|| [verbs::on_a_line().join(&line::separator(&self.theme))]);
-        // A cell he didn't name that has yet to draw has the keys in
-        // name only: the line says what the empty screen is and that
-        // nothing typed reaches it, which nothing else would.
-        let waits = (self.unread && self.modes.mode == Mode::Cell).then(|| self.joining());
+        // At a cell he didn't name that has yet to draw the keys are
+        // his in name only: the line says what the empty screen is
+        // and that nothing typed does anything, which nothing else
+        // would.
+        let waits = self.unread.then(|| self.joining());
         let (place, another) = self.among();
         let says = Says {
             mode,
@@ -1762,6 +1772,13 @@ mod tests {
         fn hears_refused(&mut self, address: &str) {
             let refused = refuses(self, address);
             self.window.hear(refused).expect("it hears");
+        }
+
+        /// Gives the cell the keys as `i` does: a window opens, and
+        /// shows each cell it opens, with them its own.
+        fn gives(&mut self) {
+            self.press(KeyCode::Char('i'), KeyModifiers::NONE);
+            assert_eq!(self.window.modes.mode, Mode::Cell, "i gave no keys");
         }
 
         /// Takes the keys from the cell and presses the leader's verb.
@@ -3665,27 +3682,34 @@ mod tests {
     }
 
     #[test]
-    fn return_on_the_cell_already_here_gives_its_keys_back_at_its_newest() {
+    fn return_on_the_cell_already_here_leaves_him_in_normal_where_he_stood() {
         let mut opened = opened_in(
             "seq 40; echo ready; read -r word; echo got $word; sleep 30",
             (60, 14),
         );
         opened.until("ready");
-        opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.press(KeyCode::Char('u'), KeyModifiers::CONTROL);
-        assert_ne!(opened.window.joined.back(), 0, "nothing was scrolled back");
+        let back = opened.window.joined.back();
+        assert_ne!(back, 0, "nothing was scrolled back");
         opened.type_in(" f");
         opened.type_in("gate");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        // Nothing was opened, so nothing moves: the list goes, and
+        // the keys are the window's as they are over any cell shown.
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
         assert_eq!(
             opened.window.joined.back(),
-            0,
-            "the keys went back to a cell whose newest is off the window"
+            back,
+            "the view moved under a list that opened nothing"
         );
+        let line = &opened.rows()[13];
+        assert!(names_normal(line), "the line doesn't say Normal: {line:?}");
+        // The cell has the keys once he asks, at its newest.
+        opened.gives();
+        assert_eq!(opened.window.joined.back(), 0, "i left the view back");
         opened.type_in("x");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
-        let (rows, _) = opened.until("got x");
-        assert!(!names_normal(&rows[13]), "the keys aren't the cell's");
+        opened.until("got x");
     }
 
     #[test]
@@ -3827,13 +3851,21 @@ mod tests {
             "the cell now shown isn't as the node holds it"
         );
         assert_eq!(
-            rows[13], "Esc normal",
-            "the line said more than its chord at rest with no cell needing him"
+            rows[13], "NOR",
+            "the line said more than its mode with no cell needing him"
         );
-        // Return still held from choosing it is typed into neither,
-        // by the clock of the keys and not of how long the cell took.
+        // Return still held from choosing it is nobody's, by the
+        // clock of the keys and not of how long the cell took: it's
+        // typed into neither cell, and gives this one no keys as a
+        // Return pressed in Normal would.
         opened.returns(chose + Duration::from_millis(200));
         opened.returns(chose + Duration::from_millis(225));
+        assert_eq!(
+            opened.window.modes.mode,
+            Mode::Normal,
+            "Return held gave the cell opened the keys"
+        );
+        opened.gives();
         opened.type_in("x");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         let (rows, _) = opened.until("got [");
@@ -3983,17 +4015,27 @@ mod tests {
             let joined = joins(&opened, "MIRROR", TWICE);
             opened.window.hear(joined).expect("it hears");
             // Every Return read in the half second after the cell
-            // appears is nobody's, the second as the first.
+            // appears is nobody's, the second as the first: none
+            // gives the cell the keys, as Return in Normal would.
             for wait in [100, 400] {
                 opened.returns(again + Duration::from_millis(wait));
             }
-            // Long after, Return alone is the cell's. The answer was
+            assert_eq!(
+                opened.window.modes.mode,
+                Mode::Normal,
+                "a Return he couldn't have meant for it gave the cell the keys"
+            );
+            // Long after, Return alone is Normal's, and gives the cell
+            // the keys with nothing typed into it. The answer was
             // timed by the machine's clock and this by the test's, so
             // it's a minute on: no stall of the test passes that.
             opened.returns(again + Duration::from_secs(60));
-            opened.type_in("x");
-            opened.press(KeyCode::Enter, KeyModifiers::NONE);
-            opened.until("got [][x]");
+            assert_eq!(opened.window.modes.mode, Mode::Cell, "Return gave no keys");
+            for line in ["x", "y"] {
+                opened.type_in(line);
+                opened.press(KeyCode::Enter, KeyModifiers::NONE);
+            }
+            opened.until("got [x][y]");
         }
     }
 
@@ -4036,9 +4078,12 @@ mod tests {
                 };
                 opened.struck_at(code, held, now + Duration::from_millis(100) * nth);
             }
-            // A minute on, by the keys' clock, the cell has what he
-            // types and nothing from before.
-            opened.pressed_at(KeyCode::Char('a'), now + Duration::from_secs(60));
+            // None of it gave the cell the keys, though an i was
+            // among it. A minute on, by the keys' clock, i does, and
+            // the cell has what he types and nothing from before.
+            assert_eq!(opened.window.modes.mode, Mode::Normal, "{typed:?}");
+            opened.pressed_at(KeyCode::Char('i'), now + Duration::from_secs(60));
+            opened.type_in("a");
             opened.press(KeyCode::Enter, KeyModifiers::NONE);
             opened.type_in("b");
             opened.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -7005,8 +7050,11 @@ mod tests {
         let mut opened = opened("stty size; sleep 30");
         let (rows, _) = opened.until("7 60");
         assert_eq!(rows[0], "7 60", "the cell wasn't given all but one row");
+        // It opens with the keys the window's, and the line says so.
+        assert_eq!(rows[7], format!("NOR{}W 1 needs you", " ".repeat(44)));
+        opened.gives();
         assert_eq!(
-            rows[7],
+            opened.rows()[7],
             "Esc normal                        W 1 needs you \u{b7} Alt+n next"
         );
     }
@@ -7014,6 +7062,7 @@ mod tests {
     #[test]
     fn what_s_typed_goes_to_the_cell_and_its_cursor_is_the_window_s() {
         let mut opened = opened("read word; echo got-$word; sleep 30");
+        opened.gives();
         for letter in "this".chars() {
             opened.press(KeyCode::Char(letter), KeyModifiers::NONE);
         }
@@ -7030,6 +7079,7 @@ mod tests {
     #[test]
     fn a_cell_that_moves_is_said_on_the_line_as_the_node_says_it() {
         let mut opened = opened("sleep 30");
+        opened.gives();
         let change = json!({"changed": [
             {"key": "cell:GATE01", "standing": "needs-you"},
         ]});
@@ -7073,6 +7123,7 @@ mod tests {
     #[test]
     fn a_cell_the_node_no_longer_holds_stands_as_nothing_it_last_said() {
         let mut opened = opened("sleep 30");
+        opened.gives();
         for change in [
             json!({"changed": [{"key": "cell:GATE01", "standing": "needs-you"}]}),
             json!({"gone": ["cell:GATE01"]}),
@@ -7133,16 +7184,17 @@ mod tests {
         );
         // The mirror needs him and so is listed first, but the gate is
         // the cell under the float, as it is where the mirror couldn't
-        // be joined: Return there gives the keys to the cell he is
-        // looking at, and asks the node for no other: only that no
-        // session be watched, the finder gone.
+        // be joined: Return there puts the list away over the cell he
+        // is looking at, the keys the window's still, and asks the
+        // node for no other: only that no session be watched, the
+        // finder gone.
         opened.returns(Instant::now() + Duration::from_secs(60));
         assert_eq!(
             opened.asked(),
             ["look away"],
             "the finder's choice wasn't on the cell it floats over"
         );
-        assert_eq!(opened.window.modes.mode, Mode::Cell);
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
     }
 
     #[test]
@@ -7192,15 +7244,18 @@ mod tests {
             let mut opened = came_in(ONCE, (60, 8), came);
             assert_eq!(
                 opened.window.modes.mode,
-                Mode::Cell,
-                "the keys aren't the cell's that {came:?} opened on"
+                Mode::Normal,
+                "the keys aren't the window's over the cell {came:?} opened on"
             );
             opened.until_drawn();
-            typed_at(&mut opened, "no", before);
-            // What's typed once he could have read the cell is the
-            // cell's.
+            // An i among it would give the cell the keys and the
+            // rest, were it Normal's as what he types later is.
+            typed_at(&mut opened, "ino", before);
+            assert_eq!(opened.window.modes.mode, Mode::Normal, "an i typed blind");
+            // What's typed once he could have read the cell is his:
+            // i gives the cell the keys, and the rest is the cell's.
             let later = Instant::now() + Duration::from_secs(60);
-            typed_at(&mut opened, "yes", later);
+            typed_at(&mut opened, "iyes", later);
             let (rows, _) = opened.until("got [");
             assert!(
                 rows.iter().any(|row| row == "got [yes]"),
@@ -7347,7 +7402,8 @@ mod tests {
         typed_at(&mut opened, "mirror", chose);
         assert_eq!(kept_under(&state), None, "a cell not yet shown was kept");
         opened.hears_joined("MIRROR", "echo the mirror; sleep 30");
-        assert_eq!(opened.window.modes.mode, Mode::Cell, "Return gave no keys");
+        // He chose it, so it's where he is, the keys the window's.
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
         assert_eq!(kept_under(&state).as_deref(), Some("MIRROR"));
         // Back shows the gate and keeps the keys with the window: he
         // reads it, and has yet to be in it.
@@ -7379,8 +7435,7 @@ mod tests {
             Some("MIRROR"),
             "what the cell said was taken for his going to it"
         );
-        opened.press(KeyCode::Esc, KeyModifiers::NONE);
-        opened.press(KeyCode::Char('i'), KeyModifiers::NONE);
+        opened.gives();
         assert_eq!(kept_under(&state).as_deref(), Some("GATE01"));
         // So is this one once he comes back to its window, the keys
         // its cell's all the while he was in the other.
@@ -7419,14 +7474,16 @@ mod tests {
             let (gate, script) = dialled(test);
             let began = Instant::now();
             let mut opened = came_in(&script, (60, 8), came);
-            // A minute after the window opened, at a screen still empty.
-            typed_at(&mut opened, "no", began + Duration::from_secs(60));
+            // A minute after the window opened, at a screen still
+            // empty: an i among it gives the cell no keys.
+            typed_at(&mut opened, "ino", began + Duration::from_secs(60));
+            assert_eq!(opened.window.modes.mode, Mode::Normal, "an i typed blind");
             std::fs::write(&gate, "").expect("the gate opened");
             opened.until_drawn();
             let _ = std::fs::remove_file(&gate);
             // Half a second after it drew with nothing typed, the keys
-            // are the cell's.
-            typed_at(&mut opened, "yes", Instant::now() + Duration::from_secs(1));
+            // are his, and i gives them to the cell.
+            typed_at(&mut opened, "iyes", Instant::now() + Duration::from_secs(1));
             let (rows, _) = opened.until("got [");
             assert!(
                 rows.iter().any(|row| row == "got [yes]"),
@@ -7448,8 +7505,9 @@ mod tests {
         opened.until_drawn();
         let _ = std::fs::remove_file(&gate);
         // Read just as the cell drew, which he can't yet have read.
-        typed_at(&mut opened, "no", Instant::now());
-        typed_at(&mut opened, "yes", Instant::now() + Duration::from_secs(1));
+        typed_at(&mut opened, "ino", Instant::now());
+        assert_eq!(opened.window.modes.mode, Mode::Normal, "an i typed blind");
+        typed_at(&mut opened, "iyes", Instant::now() + Duration::from_secs(1));
         let (rows, _) = opened.until("got [");
         assert!(
             rows.iter().any(|row| row == "got [yes]"),
@@ -7459,24 +7517,38 @@ mod tests {
 
     #[test]
     fn the_keys_are_his_to_take_from_a_cell_that_hasn_t_drawn_and_his_from_then() {
-        let mut opened = came_in("sleep 30", (60, 8), Came::Needing);
-        let late = Instant::now() + Duration::from_secs(60);
-        opened.struck_at(KeyCode::Esc, KeyModifiers::NONE, late);
-        assert_eq!(
-            opened.window.modes.mode,
-            Mode::Normal,
-            "the keys couldn't be taken from a cell with nothing drawn"
-        );
-        for letter in ":q".chars() {
-            opened.pressed_at(KeyCode::Char(letter), late);
+        // By Escape, or by the two keys the line names where the
+        // window's terminal can't tell Escape from the one with Shift.
+        let escape = [(KeyCode::Esc, KeyModifiers::NONE)];
+        let two = [
+            (KeyCode::Char('\\'), KeyModifiers::CONTROL),
+            (KeyCode::Char('n'), KeyModifiers::CONTROL),
+        ];
+        for takes in [&escape[..], &two] {
+            let mut opened = came_in("sleep 30", (60, 8), Came::Needing);
+            let late = Instant::now() + Duration::from_secs(60);
+            // Until he does, what closes a window is dropped as all
+            // he types is, though the keys are the window's.
+            typed_at(&mut opened, ":q", late);
+            assert!(opened.window.unread, "what he typed blind was heard");
+            for (code, held) in takes {
+                opened.struck_at(*code, *held, late);
+            }
+            assert!(
+                !opened.window.unread && opened.window.modes.mode == Mode::Normal,
+                "the keys couldn't be taken at a cell with nothing drawn by {takes:?}"
+            );
+            for letter in ":q".chars() {
+                opened.pressed_at(KeyCode::Char(letter), late);
+            }
+            let key = Event::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+            let ended = opened.window.hear(Told::Terminal(key, late));
+            assert_eq!(
+                ended.expect("it hears"),
+                Some(Ended::Left),
+                "a window on a cell that never drew couldn't be closed"
+            );
         }
-        let key = Event::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-        let ended = opened.window.hear(Told::Terminal(key, late));
-        assert_eq!(
-            ended.expect("it hears"),
-            Some(Ended::Left),
-            "a window on a cell that never drew couldn't be closed"
-        );
     }
 
     #[test]
@@ -7533,8 +7605,9 @@ mod tests {
         opened.pressed_at(KeyCode::Char('y'), began);
         // What's typed as the cell draws is still typed at a screen
         // he can't have read.
-        typed_at(&mut opened, "no", drew);
-        typed_at(&mut opened, "yes", drew + Duration::from_secs(60));
+        typed_at(&mut opened, "ino", drew);
+        assert_eq!(opened.window.modes.mode, Mode::Normal, "an i typed blind");
+        typed_at(&mut opened, "iyes", drew + Duration::from_secs(60));
         let (rows, _) = opened.until("got [");
         assert!(
             rows.iter().any(|row| row == "got [yes]"),
@@ -7568,11 +7641,12 @@ mod tests {
             opened.window.unread,
             "a mode set was taken for a cell he could read"
         );
-        typed_at(&mut opened, "no", Instant::now() + Duration::from_secs(60));
+        typed_at(&mut opened, "ino", Instant::now() + Duration::from_secs(60));
+        assert_eq!(opened.window.modes.mode, Mode::Normal, "an i typed blind");
         std::fs::write(&gate, "").expect("the gate opened");
         opened.until_drawn();
         let _ = std::fs::remove_file(&gate);
-        typed_at(&mut opened, "yes", Instant::now() + Duration::from_secs(1));
+        typed_at(&mut opened, "iyes", Instant::now() + Duration::from_secs(1));
         let (rows, _) = opened.until("got [");
         assert!(
             rows.iter().any(|row| row == "got [yes]"),
@@ -7586,7 +7660,11 @@ mod tests {
         let mut opened = came_in(&script, (100, 8), Came::Needing);
         let waits = "typing is dropped until Gate on a Room shows \u{b7} \
                      Esc takes the keys";
-        assert_eq!(opened.rows()[7].trim_start(), waits);
+        // The keys are the window's in name only: the line names
+        // Normal, and says that nothing typed does anything yet.
+        let line = opened.rows()[7].clone();
+        assert!(names_normal(&line), "{line:?}");
+        assert_eq!(at_right(&line), waits);
         // Once he takes the keys nothing waits, and the line says who
         // needs him as it does in Normal.
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
@@ -7616,7 +7694,7 @@ mod tests {
         for (columns, said) in [(80, whole.as_str()), (60, dropped)] {
             let opened = came_in("sleep 30", (columns, 8), Came::Needing);
             assert_eq!(
-                opened.rows()[7].trim_start(),
+                at_right(&opened.rows()[7]),
                 said,
                 "the wait as said in {columns} squares"
             );
@@ -7631,17 +7709,17 @@ mod tests {
             (
                 80,
                 unbroken,
-                "a-name-far-to\u{2026}",
-                "e-on-any-line shows \u{b7} Esc takes the keys",
+                "a-name-far\u{2026}",
+                "on-any-line shows \u{b7} Esc takes the keys",
             ),
-            (60, unbroken, "a-name-far-to\u{2026}", "e-on-any-line shows"),
+            (60, unbroken, "a-name-far\u{2026}", "on-any-line shows"),
             (60, worded, "A Name Far", "\u{2026} shows"),
         ] {
             let mut opened = came_in("sleep 30", (columns, 8), Came::Needing);
             let renamed = json!([says("GATE01", long, "moving")]);
             let heard = Told::Node(Heard::Answer(json!({"changed": renamed})));
             opened.window.hear(heard).expect("it hears");
-            let line = opened.rows()[7].trim_start().to_owned();
+            let line = at_right(&opened.rows()[7]).to_owned();
             assert!(
                 line.starts_with(&format!("typing is dropped until {begins}"))
                     && line.ends_with(ends),
@@ -7655,15 +7733,16 @@ mod tests {
         let renamed = json!([says("GATE01", unbroken, "moving")]);
         let heard = Told::Node(Heard::Answer(json!({"changed": renamed})));
         opened.window.hear(heard).expect("it hears");
-        let line = opened.rows()[7].trim_start().to_owned();
+        let line = at_right(&opened.rows()[7]).to_owned();
         assert_eq!(
             line,
-            "typing is dropped until a-name-f\u{2026}any-line shows \u{b7} \
+            "typing is dropped until a-nam\u{2026}y-line shows \u{b7} \
              Ctrl+\\ Ctrl+N takes the keys",
             "the longer chord left the line saying something else"
         );
         // At rest it's the chord the line names.
         let mut opened = opened_in("sleep 30", (80, 8));
+        opened.gives();
         opened.window.leaves = chords::leaving(false);
         let line = opened.rows()[7].clone();
         assert!(
@@ -7686,7 +7765,7 @@ mod tests {
         let _ = std::fs::remove_file(&gate);
         assert_eq!(
             at_right(&opened.rows()[7]),
-            "W 1 needs you \u{b7} Alt+n next",
+            "W 1 needs you",
             "the line says a wait that is over"
         );
     }
@@ -7695,6 +7774,7 @@ mod tests {
     fn alt_n_inside_a_cell_opens_the_next_that_needs_him_with_the_keys_the_window_s() {
         let mut opened = opened_in(ONCE, (60, 14));
         opened.until("ready");
+        opened.gives();
         let pressed = Instant::now() + Duration::from_secs(60);
         opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, pressed);
         assert_eq!(
@@ -7746,6 +7826,7 @@ mod tests {
         let chord = (KeyCode::Char('n'), KeyModifiers::ALT);
         let mut opened = opened_in(ONCE, (60, 14));
         opened.until("ready");
+        opened.gives();
         assert_eq!(at_rest(&opened), "W 1 needs you \u{b7} Alt+n next");
         let pressed = Instant::now() + Duration::from_secs(60);
         opened.struck_at(chord.0, chord.1, pressed);
@@ -7849,6 +7930,7 @@ mod tests {
     fn the_waits_are_asked_as_who_needs_him_changes_and_said_unread_until_answered() {
         let mut opened = opened_in(ONCE, (80, 14));
         opened.until("ready");
+        opened.gives();
         // What it opened on was read before it opened.
         assert_eq!(opened.read(), [""; 0], "it asked for waits it was given");
         assert_eq!(at_rest(&opened), "W 1 needs you \u{b7} Alt+n next");
@@ -8044,6 +8126,7 @@ mod tests {
         let chord = (KeyCode::Char('n'), KeyModifiers::ALT);
         let mut opened = opened_in(ONCE, (60, 14));
         opened.until("ready");
+        opened.gives();
         // Three need him, this one among them. By name they go Gate on
         // a Room, Lanes Are Woven, The Mirror Builds; by address, or as
         // the node holds them, the mirror comes before the lanes.
@@ -8115,11 +8198,13 @@ mod tests {
     }
 
     #[test]
-    fn what_s_typed_as_a_window_opens_on_a_cell_he_named_is_the_cell_s() {
+    fn what_s_typed_as_a_window_opens_on_a_cell_he_named_is_his_from_the_first_key() {
         let before = Instant::now();
         let mut opened = came_in(ONCE, (60, 8), Came::Named);
         opened.until("ready");
-        typed_at(&mut opened, "no", before);
+        // He named the cell, so nothing waits on his reading it: the
+        // keys are Normal's, whose i gives the cell the rest.
+        typed_at(&mut opened, "ino", before);
         let (rows, _) = opened.until("got [");
         assert!(rows.iter().any(|row| row == "got [no]"), "{rows:?}");
     }
@@ -8128,6 +8213,7 @@ mod tests {
     fn a_smaller_window_gives_the_cell_a_smaller_room() {
         let mut opened = opened("trap 'stty size' WINCH; stty size; while :; do sleep 1; done");
         opened.until("7 60");
+        opened.gives();
         opened
             .window
             .hear(Told::Terminal(Event::Resize(50, 6), Instant::now()))
@@ -8254,6 +8340,7 @@ mod tests {
             printf ' got%s' \"${key#?}\"; sleep 30";
         let mut opened = opened(script);
         opened.until("asked");
+        opened.gives();
         opened.press(KeyCode::Enter, KeyModifiers::SHIFT);
         let (rows, _) = opened.until("got");
         assert_eq!(
@@ -8316,6 +8403,7 @@ mod tests {
     fn a_wheel_over_a_cell_that_asked_for_the_mouse_is_sent_to_it_where_it_turned() {
         let mut opened = opened(&pointed_at(10));
         opened.until("asked");
+        opened.gives();
         opened.points(MouseEventKind::ScrollUp, 2);
         let (rows, _) = opened.until("got");
         assert_eq!(rows[0], "asked got[<64;5;3M", "the wheel wasn't the cell's");
@@ -8335,6 +8423,7 @@ mod tests {
     fn a_button_on_the_window_s_own_line_is_nobody_s() {
         let mut opened = opened(&pointed_at(9));
         opened.until("asked");
+        opened.gives();
         let left = MouseEventKind::Down(MouseButton::Left);
         opened.points(left, 7);
         opened.points(left, 1);
@@ -8385,6 +8474,7 @@ mod tests {
         let script = "printf first; read -r go; printf '\\033[?1002h'; printf asked; sleep 30";
         let mut opened = opened(script);
         opened.until("first");
+        opened.gives();
         opened.window.draw().expect("it draws");
         let written = String::from_utf8_lossy(&opened.window.out).into_owned();
         for asks in ["\u{1b}[?1000h", "\u{1b}[?1006h"] {
@@ -10593,6 +10683,7 @@ mod tests {
         opened.until_written("\u{1b}]0;\u{2302} π - Gate on a Room - core.nix\u{7}");
         opened.until_written("\u{1b}]0;\u{2302} its title\u{7}");
         // A title of no words is the mark alone, with no space after.
+        opened.gives();
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         opened.until_written("\u{1b}]0;\u{2302}\u{7}");
         // A cell the node holds no title for is titled by its name.
@@ -10617,6 +10708,7 @@ mod tests {
             {"key": "cell:GATE01", "kind": "cell", "type": "session", "name": "GATE01",
                 "title": more, "id": "s1", "standing": "moving"},
         ]}));
+        opened.gives();
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         // The whole sequence, so neither the cell's name in its place
         // nor an escape let through with the bell dropped would pass.
