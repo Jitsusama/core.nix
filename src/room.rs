@@ -2758,7 +2758,8 @@ mod tests {
             serde_json::json!(word),
             "one plain line is heard as said, and passed on so"
         );
-        let longest = "\u{e9}".repeat(160);
+        let longest = format!("its queue's record {}", "\u{e9}".repeat(141));
+        assert_eq!(longest.chars().count(), 160, "the bound itself");
         assert_eq!(
             heard(serde_json::json!(longest)),
             serde_json::json!(longest),
@@ -2784,6 +2785,73 @@ mod tests {
                 serde_json::Value::Null,
                 "{odd} is no one line of a hundred and sixty characters, so none is \
                  said, whichever node said it"
+            );
+        }
+    }
+
+    /// The marks that turn the way a line reads: Unicode's embeddings,
+    /// overrides and isolates, with what ends each.
+    const TURNS: [char; 9] = [
+        '\u{202a}', '\u{202b}', '\u{202c}', '\u{202d}', '\u{202e}', '\u{2066}', '\u{2067}',
+        '\u{2068}', '\u{2069}',
+    ];
+
+    /// What a node that heard `unsaid` as a room's `lacks_unsaid`
+    /// passes on as that room's, the rest of the room standing.
+    fn passed_on(unsaid: &str) -> serde_json::Value {
+        let room = said(&lacking("delta"), KEPT_AT + 30).expect("a room");
+        let mut told = serde_json::to_value(&room).expect("a room says itself");
+        told["lacks_unsaid"] = serde_json::json!(unsaid);
+        let heard: Room = serde_json::from_value(told)
+            .unwrap_or_else(|why| panic!("{unsaid:?} cost the room's whole record: {why}"));
+        assert_eq!(heard.in_hand, Some(COUNTED), "its runs in hand stand");
+        serde_json::to_value(&heard).expect("a room says itself")["lacks_unsaid"].clone()
+    }
+
+    // A node heard any one line of a hundred and sixty characters as
+    // a room's own word and passed it on (2026-12-11), so a room could
+    // be said to say what no node says of one; and a mark that turns
+    // the way a line reads went through, so what a terminal showed of
+    // it could read in another order than it was said in.
+    #[test]
+    fn a_why_no_node_says_of_a_room_is_none_said_where_it_is_heard() {
+        for odd in [
+            "the harness here says none of it".to_owned(),
+            "Its queue's record isn't there".to_owned(),
+            " its queue's record isn't there".to_owned(),
+            "its queue's record".to_owned(),
+            "its queues record isn't there".to_owned(),
+            "\u{e9}".repeat(160),
+        ] {
+            assert_eq!(
+                passed_on(&odd),
+                serde_json::Value::Null,
+                "{odd:?} opens as no word a node says of a room, so none is said"
+            );
+        }
+        for turn in TURNS {
+            let turned = format!("its queue's record isn't {turn}there");
+            assert_eq!(
+                passed_on(&turned),
+                serde_json::Value::Null,
+                "{turned:?} holds a mark that turns the way its line reads, so none is said"
+            );
+        }
+    }
+
+    // A fault's words are its reader's and the system's, and may name
+    // a folder: a mark in one that turns the way a line reads was said
+    // on as part of the room's word (2026-12-11). A node that hears no
+    // such word must say none, or what it said would go unheard.
+    #[test]
+    fn a_fault_is_said_without_a_mark_that_turns_the_way_its_line_reads() {
+        let queue = Path::new("/run/queue/told.json");
+        for turn in TURNS {
+            let fault = format!("/run/queue/told.json can't be read: {turn}dab{turn} at line 1");
+            assert_eq!(
+                lacks_unsaid(queue, &Err(fault)).as_deref(),
+                Some("its queue's record can't be read: dab at line 1"),
+                "{turn:?} is left out and the rest of the fault is said"
             );
         }
     }
