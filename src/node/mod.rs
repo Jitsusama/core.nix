@@ -32449,6 +32449,8 @@ mod tests {
     mod tree_again;
     // And what a session's row says of its return.
     mod returning;
+    // And the holds it stood in before, said there once it is back.
+    mod held_before;
     // And a machine no way in names any more.
     mod unnamed;
     // And the end of a hold whose record is longer than is read.

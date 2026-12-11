@@ -1,0 +1,239 @@
+//! The holds a session stood in before the one it stands in now,
+//! as its row says them.
+//!
+//! On 10 December 2026 the person's laptop booted, and the buffers
+//! he kept open on another machine could not be opened again: each
+//! named the hold its session stood in before the boot, and once
+//! the session stood in a new hold nothing said which. These hold
+//! the node to keeping what each old hold held, beside the lines,
+//! before it takes a line away, and to saying those holds on the
+//! session's row for as long as it stands in one here: after the
+//! node's own begin, after a hand's, and from a node made anew.
+
+use super::begins_again::{begun, booted, left_by_a_boot, line};
+use super::*;
+
+/// Has skiff's store hold `session` as one that ended here just
+/// now, by the presence its pi last wrote.
+fn ended_here(skiff: &Shared<Memory>, session: &str, address: &str) {
+    let ended = json!({"session": session, "addresses": [address], "groups": [],
+                       "busy": false, "at": jiff::Timestamp::now().to_string()});
+    skiff.store.start_here(session, ended, false);
+    skiff.read_sessions();
+}
+
+/// The row skiff's node holds of `session`, as one that lists its
+/// sessions reads it.
+fn row(skiff: &Shared<Memory>, session: &str) -> Value {
+    let sessions = skiff.lock().state.sessions();
+    let one = sessions.iter().find(|one| easing::id(one) == session);
+    one.map_or(Value::Null, |one| {
+        serde_json::to_value(one).expect("a row in JSON")
+    })
+}
+
+/// Has `session` stand on skiff in the hold `id` that lies in
+/// `dir`, as its pi does once it has read its log: the hold's
+/// record names the resume a real holder was asked, which the
+/// stand-in's doesn't, and the session's presence names the hold.
+fn stands_in(skiff: &Shared<Memory>, dir: &Path, (session, address): (&str, &str), id: &str) {
+    let file = dir.join("held").join(format!("{id}.json"));
+    let mut record: Value =
+        serde_json::from_slice(&fs::read(&file).expect("its record")).expect("a record");
+    record["command"] = json!(["pi", "--session", session]);
+    fs::write(&file, record.to_string()).expect("its record");
+    let wake = dir.join("held").join(format!("{id}.wake"));
+    let here = json!({"session": session, "addresses": [address], "groups": [],
+                      "busy": false, "state": "listening", "owner": {"pid": record["pid"]},
+                      "at": jiff::Timestamp::now().to_string(), "wake": wake});
+    skiff.store.start_here(session, here, true);
+    skiff.read_sessions();
+}
+
+/// Waits until the row of `session` says it stood before in the
+/// holds `ids`, and answers the row.
+async fn stood_in(skiff: &Shared<Memory>, session: &str, ids: &[&str]) -> Value {
+    tokio::time::timeout(PATIENCE, async {
+        loop {
+            skiff.read_sessions();
+            let says = row(skiff, session);
+            if says["held_before"] == json!(ids) {
+                break says;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("its row says {ids:?}: {}", row(skiff, session)))
+}
+
+/// What `dir` keeps of the hold `id` as one a session stood in.
+fn back(dir: &Path, id: &str) -> PathBuf {
+    dir.join("comes-back").join(format!("{id}.back"))
+}
+
+/// Lays in `dir` that the hold `id` held `session`, as a node kept
+/// it `hours` ago, the file written eleven minutes ago where `old`.
+fn kept_back(dir: &Path, id: &str, session: &str, hours: i64, old: bool) {
+    let when = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(hours);
+    let said = json!({"session": session, "when": when.to_string()});
+    fs::write(back(dir, id), said.to_string()).expect("what a node kept");
+    if old {
+        aged(&back(dir, id));
+    }
+}
+
+/// Has `file` read as written eleven minutes ago.
+fn aged(file: &Path) {
+    let ago = std::time::SystemTime::now() - Duration::from_secs(11 * 60);
+    let open = fs::File::options().write(true).open(file);
+    open.and_then(|open| open.set_modified(ago))
+        .expect("a file aged");
+}
+
+// The node begins a session again, it stands in its new hold, and
+// the minute's look takes the old line away. What the old hold
+// held is kept beside the lines by then, and the row says it. A
+// node made anew over the same folders says it too, from its first
+// judgement, and its first look, which has judged no session yet,
+// takes nothing away.
+#[tokio::test]
+async fn a_session_come_back_says_the_hold_a_boot_ended_it_in_as_a_node_made_anew_does() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "a1", ("s-back", "BACK01"), &none);
+    ended_here(&skiff, "s-back", "BACK01");
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    let new = given_after(&given[0], "--id").to_owned();
+    stands_in(&skiff, dir.path(), ("s-back", "BACK01"), &new);
+    tokio::time::timeout(PATIENCE, async {
+        while line(dir.path(), "a1").is_some() {
+            skiff.read_sessions();
+            skiff.tell_idle();
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the minute's look takes the old line away");
+    assert!(
+        back(dir.path(), "a1").exists(),
+        "what the old hold held is kept beside the lines"
+    );
+    let says = stood_in(&skiff, "s-back", &["a1"]).await;
+    assert_eq!(
+        says["held"],
+        json!(new),
+        "beside the hold it stands in: {says}"
+    );
+    assert!(
+        says["returning"].is_null(),
+        "its return said no more: {says}"
+    );
+
+    let anew = booted(dir.path());
+    anew.keep_holds(&[], jiff::Timestamp::now());
+    assert!(
+        back(dir.path(), "a1").exists(),
+        "a look that has judged no session takes nothing away"
+    );
+    stands_in(&anew, dir.path(), ("s-back", "BACK01"), &new);
+    let says = stood_in(&anew, "s-back", &["a1"]).await;
+    assert_eq!(says["held"], json!(new), "from a node made anew: {says}");
+}
+
+// A hand, or a person's shell, begins the session before the
+// node's look judges its line: the look then lets the line go, as
+// a hold here resumes the session already. That road keeps what
+// the old hold held too, before the line goes, and the row says it
+// once the session stands in the hold.
+#[tokio::test]
+async fn a_session_a_hand_began_before_the_look_says_the_hold_a_boot_ended_it_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "w1", ("s-hand", "HAND01"), &none);
+    ended_here(&skiff, "s-hand", "HAND01");
+    let (holder, program) = holds_for_real(&dir.path().join("held"), "h7");
+    let _let_go = LetGo(vec![holder, program]);
+    let file = dir.path().join("held").join("h7.json");
+    let mut record: Value =
+        serde_json::from_slice(&fs::read(&file).expect("its record")).expect("a record");
+    record["command"] = json!(["pi", "--session", "s-hand"]);
+    fs::write(&file, record.to_string()).expect("its record");
+    skiff.settle_carries();
+    tokio::time::timeout(PATIENCE, async {
+        while line(dir.path(), "w1").is_some() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the look lets the old line go");
+    assert!(
+        back(dir.path(), "w1").exists(),
+        "what the old hold held is kept as its line is let go"
+    );
+    stands_in(&skiff, dir.path(), ("s-hand", "HAND01"), "h7");
+    let says = stood_in(&skiff, "s-hand", &["w1"]).await;
+    assert_eq!(
+        says["held"],
+        json!("h7"),
+        "beside the hold it stands in: {says}"
+    );
+}
+
+// A row says at most eight holds, the newest first. What is kept
+// of a ninth, of a hold whose session has neither a line nor a
+// hold here, and of one that reads as nothing, is taken away by the
+// look once it was written ten minutes ago, and one written since
+// is left. When the session's hold and its line are gone, so is
+// what was kept of every hold it stood in.
+#[tokio::test]
+async fn the_holds_a_session_stood_in_are_eight_at_most_and_go_once_it_has_none_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "q1", ("s-other", "OTHR01"), &none);
+    let (holder, program) = holds_for_real(&dir.path().join("held"), "m7");
+    let let_go = LetGo(vec![holder, program]);
+    ended_here(&skiff, "s-many", "MANY01");
+    stands_in(&skiff, dir.path(), ("s-many", "MANY01"), "m7");
+    let olds = ["o1", "o2", "o3", "o4", "o5", "o6", "o7", "o8", "o9"];
+    for (hours, id) in (1..).zip(olds) {
+        kept_back(dir.path(), id, "s-many", hours, true);
+    }
+    kept_back(dir.path(), "x1", "s-gone", 1, true);
+    kept_back(dir.path(), "y1", "s-gone", 1, false);
+    fs::write(back(dir.path(), "z1"), "no such thing").expect("a file that reads as nothing");
+    aged(&back(dir.path(), "z1"));
+
+    skiff.read_sessions();
+    skiff.tell_idle();
+    for gone in ["o9", "x1", "z1"] {
+        assert!(!back(dir.path(), gone).exists(), "{gone} is taken away");
+    }
+    for stays in ["o1", "o8", "y1"] {
+        assert!(back(dir.path(), stays).exists(), "{stays} is left");
+    }
+    let says = stood_in(&skiff, "s-many", &olds[..8]).await;
+    assert_eq!(
+        says["held"],
+        json!("m7"),
+        "the eight newest, newest first: {says}"
+    );
+
+    drop(let_go);
+    for ending in ["json", "sock"] {
+        let _ = fs::remove_file(dir.path().join("held").join(format!("m7.{ending}")));
+    }
+    let _ = fs::remove_file(dir.path().join("comes-back").join("m7.json"));
+    skiff.read_sessions();
+    skiff.tell_idle();
+    for gone in ["o1", "o8"] {
+        assert!(
+            !back(dir.path(), gone).exists(),
+            "{gone} goes once its session has neither a line nor a hold here"
+        );
+    }
+}
