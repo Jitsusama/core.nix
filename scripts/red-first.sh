@@ -969,7 +969,8 @@ names=$(sort -u <<< "${found}" | sed '/^$/d')
 # and fails on main's code was made red by the change as an added
 # one is, and one that passes there may be one weakened, which is
 # its reader's to say. Where nothing is built none is run, and the
-# line says so. One a `test` commit changed and a later commit laid
+# line says so; a head that adds no test is built for them alone,
+# as is said where that is chosen below. One a `test` commit changed and a later commit laid
 # back as BASE held it is none of them: the head leaves it as it
 # stood. Until the change after 11 December 2026's sixteenth such
 # a test was said and counted.
@@ -1030,7 +1031,23 @@ stood_unbuilt() {
   stood_apart
   stood_said="Tests that stood, changed: ${stood_unrun}."
 }
-if [[ -z ${names} && -z ${reads} ]]; then
+# A head that adds no test is built all the same for the tests that
+# stood and a `test` commit of its changed, where a commit of
+# another kind is in the range, so main's code isn't HEAD's own
+# tree, and no merge is, which no run judges. Until the change after
+# 11 December 2026's seventeenth such a head ended below with
+# nothing built, so a test changed to pass whatever the fix does
+# was never run on main's code. It is built as a head that adds a
+# test is, and ends 2 wherever that can't be done.
+stood_alone=""
+if [[ -z ${names} && -z ${reads} && -n ${stood_tested} ]]; then
+  stood_merges=$(git rev-list --merges "${base}..${head}") || unlisted "${base}" "${head}"
+  while read -r sha subject; do
+    [[ -n ${sha} && -z ${stood_merges} ]] || continue
+    [[ ${subject} == test\(* || ${subject} == test:* ]] || stood_alone=1
+  done <<< "${stood_commits}"
+fi
+if [[ -z ${names} && -z ${reads} && -z ${stood_alone} ]]; then
   # A commit that says it pins is said all the same: until the change
   # after 7 December 2026 a range of such commits alone ended here
   # with nothing said of them, and read as pins counted.
@@ -1883,7 +1900,8 @@ fi
 # Every name as a filter, pins among them, so one run builds once; a
 # filter matches more than its own test, so only a result whose last
 # part is the name counts.
-mapfile -t asked <<< "${names}"
+asked=()
+[[ -z ${names} ]] || mapfile -t asked <<< "${names}"
 # And each test that stood and a `test` commit changed, asked of the
 # same run and judged apart from those: none is a test added, so
 # none is looked for among the tests main's code no longer holds or
@@ -1896,12 +1914,12 @@ stood_asked=()
 # after 8 December 2026 every target was built to find that out, and
 # the run ended saying no test's result, or none for that test.
 gone=()
-for name in "${asked[@]}"; do
+for name in ${asked[@]+"${asked[@]}"}; do
   found=0
   git grep -q -E "fn ${name}([^A-Za-z0-9_]|\$)" "${main_code}" -- '*.rs' || found=$?
   ((found != 1)) || gone+=("${name}")
 done
-if ((${#gone[@]} == ${#asked[@]})); then
+if ((${#asked[@]})) && ((${#gone[@]} == ${#asked[@]})); then
   echo "Can't judge: main's code here holds none of the tests HEAD adds (${gone[*]}):" \
     "each was added by a commit reverted here and went with the code it tests, so" \
     "nothing was built."
@@ -2004,7 +2022,7 @@ died='^ *process didn.t exit successfully: .*\(signal: '
 run() {
   anothers
   ran=$(CARGO_TERM_QUIET=false CARGO_TERM_COLOR=never "${cargo}" test --no-fail-fast "$@" \
-    -- "${asked[@]}" ${stood_asked[@]+"${stood_asked[@]}"} 2>&1) || true
+    -- ${asked[@]+"${asked[@]}"} ${stood_asked[@]+"${stood_asked[@]}"} 2>&1) || true
   # A compiler that broke on its threads, or wouldn't take them, has
   # said nothing of the code: it is run once more as it comes. What
   # it says of code it can't compile never opens as these lines do.
@@ -2021,7 +2039,7 @@ run() {
     through=""
     unset RUSTC_WORKSPACE_WRAPPER
     ran=$(CARGO_TERM_QUIET=false CARGO_TERM_COLOR=never "${cargo}" test --no-fail-fast "$@" \
-      -- "${asked[@]}" ${stood_asked[@]+"${stood_asked[@]}"} 2>&1) || true
+      -- ${asked[@]+"${asked[@]}"} ${stood_asked[@]+"${stood_asked[@]}"} 2>&1) || true
   fi
   if [[ ${ran} == *"error: could not compile"* || ${ran} == *$'\nerror['* ]]; then
     echo "Can't judge: main's code with HEAD's tests doesn't compile:"
@@ -2058,7 +2076,7 @@ verdicts_of() {
 }
 judge() {
   green=() unheld=() unnamed=() skipped=() unclear=() reds=0 held_pins=0 said=""
-  for name in "${asked[@]}"; do
+  for name in ${asked[@]+"${asked[@]}"}; do
     verdicts=$(verdicts_of "${name}")
     case ${verdicts} in
       '') unnamed+=("${name}") ;;
@@ -2094,7 +2112,9 @@ if ((${#targets[@]})) && ((${#unnamed[@]} > ${#gone[@]})); then
   run
   judge
 fi
-if ! grep -qE '^test .* \.\.\. ' <<< "${ran}"; then
+# A run made for tests that stood alone may say no result and is
+# judged no less: each is said below as having none.
+if [[ -z ${stood_alone} ]] && ! grep -qE '^test .* \.\.\. ' <<< "${ran}"; then
   echo "Can't judge: the run said no test's result, ending:"
   tail -n 20 <<< "${ran}"
   if grep -q '^test result:' <<< "${ran}"; then
@@ -2206,6 +2226,11 @@ if ((${#green[@]} + ${#unheld[@]})); then
 fi
 if ((${#unnamed[@]} + ${#skipped[@]} + ${#unclear[@]})); then
   exit 2
+fi
+if [[ -n ${stood_alone} ]]; then
+  echo "HEAD adds no test over BASE, so there's nothing to judge. ${lone_said}" \
+    "${stood_said}"
+  exit 0
 fi
 plural=pins
 ((held_pins != 1)) || plural=pin
