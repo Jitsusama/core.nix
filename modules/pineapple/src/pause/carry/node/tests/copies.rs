@@ -10,12 +10,14 @@
 //! takes a line of it as no record. A copy carries only the fields
 //! `COPIED` names, so the makers differ in what each holds and how:
 //! the press's record, a stop heard, each resumed, a stop of Joel's
-//! making from an alert's row with nothing in the row, which gives
-//! each field as nothing, a stop reaching in every way a reach is
-//! written, words cut at their most bytes, and the bare copy of a
-//! stop kept here no longer.
+//! making from an alert's row at the least such a row holds, a stop
+//! reaching in every way a reach is written, words cut at their most
+//! bytes, the bare copy of a stop kept here no longer, and a stop of
+//! Joel's heard after he resumed it, which is marked resumed by
+//! another hand than the command's (`as_left` in src/resume.rs).
 
 use std::fs;
+use std::path::Path;
 
 use serde_json::{Value, json};
 
@@ -29,6 +31,9 @@ use crate::{pause, resume};
 /// What the locked client is shown, a copy a line.
 const COPIES: &str = include_str!("../../../../../kept-copies.jsonl");
 
+/// What shows it them.
+const TAKES: &str = include_str!("../../../../../takes-each-kept-copy.sh");
+
 /// When each stop here was said and heard, in milliseconds.
 const AT: u64 = 1_765_400_000_000;
 
@@ -38,19 +43,21 @@ const RESUMED: u64 = AT + 60_000;
 /// When each copy was sent.
 const SENT: u64 = AT + 61_000;
 
-/// A stop heard in Slack that reaches `reaches`, live or in shadow.
-fn heard(key: &str, reaches: Vec<Target>, shadow: bool) -> Value {
+/// A stop of Joel's said in Slack at `said_at`, in seconds, and heard
+/// at `at`, live, that reaches `reaches`. None is made in shadow: the
+/// carrier gives no node a stop in shadow (src/pause/carry/kept.rs).
+fn heard(key: &str, reaches: Vec<Target>, (said_at, at): (&str, u64)) -> Value {
     let source = Source {
         key,
         thread: "slack:C1:1.0",
         link: "https://example.slack.com/archives/C1/p2",
         author: "U0OTHER001",
         text: "pineapple, stop it's all \"gone\" wrong\nnow",
-        said_at: "2.0",
+        said_at,
     };
     let decision = Decision {
         verdict: Verdict::Stop,
-        by_joel: !shadow,
+        by_joel: true,
         reaches,
         fell_back: false,
         would_reach: Vec::new(),
@@ -58,38 +65,66 @@ fn heard(key: &str, reaches: Vec<Target>, shadow: bool) -> Value {
         tell: Tell::Loud,
         reply: Reply::WhatStopped,
     };
-    record::stop(&source, &decision, AT, shadow)
+    record::stop(&source, &decision, at, false)
 }
 
-/// Each way a reach is written (src/scope.rs), but everything.
-fn each_reach() -> Vec<Target> {
+/// The way a reach is written that comes after `reach`, so that each
+/// (src/scope.rs) is come to once from everything, and none after the
+/// last. It has an arm for each way and none for any other, so a way
+/// that joins `Target` builds nothing here until it is given its
+/// place in the line, and with it a place in what the locked client
+/// is shown.
+fn after(reach: &Target) -> Option<Target> {
     let repo = || Some("owner/name".to_owned());
-    vec![
-        Target::Pr {
+    let name = || "a/branch".to_owned();
+    Some(match reach {
+        Target::Everything => Target::Pr {
             repo: repo(),
             number: 12,
         },
-        Target::Pr {
+        Target::Pr { repo: Some(_), .. } => Target::Pr {
             repo: None,
             number: 12,
         },
-        Target::Branch {
+        Target::Pr { repo: None, .. } => Target::Branch {
             repo: repo(),
-            name: "a/branch".to_owned(),
+            name: name(),
         },
-        Target::Branch {
+        Target::Branch { repo: Some(_), .. } => Target::Branch {
             repo: None,
-            name: "a/branch".to_owned(),
+            name: name(),
         },
-        Target::Repo("owner/name".to_owned()),
-        Target::Realm("work".to_owned()),
-        Target::Quest("QEST-1".to_owned()),
-        Target::Named("a lane".to_owned()),
-        Target::ThisPr,
-        Target::ThisBranch,
-        Target::ThisRepo,
-        Target::ThisQuest,
-    ]
+        Target::Branch { repo: None, .. } => Target::Repo("owner/name".to_owned()),
+        Target::Repo(_) => Target::Realm("work".to_owned()),
+        Target::Realm(_) => Target::Quest("QEST-1".to_owned()),
+        Target::Quest(_) => Target::Named("a lane".to_owned()),
+        Target::Named(_) => Target::ThisPr,
+        Target::ThisPr => Target::ThisBranch,
+        Target::ThisBranch => Target::ThisRepo,
+        Target::ThisRepo => Target::ThisQuest,
+        Target::ThisQuest => return None,
+    })
+}
+
+/// Each way a reach is written, but everything.
+fn each_reach() -> Vec<Target> {
+    std::iter::successors(after(&Target::Everything), after).collect()
+}
+
+/// A stop of Joel's said when the others were heard and heard only
+/// after a resume of his kept beside `stops`, which names it: marked
+/// as left, by no command.
+fn heard_late(stops: &Path) -> Value {
+    let said_at = format!("{}.0", AT / 1000);
+    let everything = vec![Target::Everything];
+    let late = heard("slack:C1:5.0", everything, (&said_at, RESUMED + 1));
+    let late = resume::as_left(stops, late);
+    assert!(
+        late["resumed"].is_object(),
+        "a stop of Joel's heard after a resume of his that names it is marked \
+         resumed as it is kept: {late}"
+    );
+    late
 }
 
 #[test]
@@ -101,7 +136,7 @@ fn each_copy_a_node_is_handed_is_a_line_of_what_the_locked_client_is_shown() {
     fs::create_dir_all(&stops).expect("a scratch folder is made");
     let room = Reached {
         machine: "room".to_owned(),
-        realm: Some("work".to_owned()),
+        realm: Some("nowhere".to_owned()),
         asked: true,
     };
     let name = |record: &Value| record::file_name(record["id"].as_str().expect("an id"));
@@ -116,34 +151,43 @@ fn each_copy_a_node_is_handed_is_a_line_of_what_the_locked_client_is_shown() {
         serde_json::from_str(&read).expect("it holds a record")
     };
     let pressed = pause::record(&pause::id(AT), "here", AT);
-    let said = heard("slack:C1:2.0", vec![Target::Everything], false);
-    let narrow = heard("slack:C1:3.0", each_reach(), false);
+    let said = heard("slack:C1:2.0", vec![Target::Everything], ("2.0", AT));
+    let narrow = heard("slack:C1:3.0", each_reach(), ("2.0", AT));
     // A character JSON writes in six bytes, the most a cut can come to.
     let mut long = pressed.clone();
     long["words"] = json!("\u{1}".repeat(WORDS_MOST + 1));
-    let bare = crate::acts::stopped(&json!({"saying": "slack:C1:4.0"}), &Value::Null, AT);
+    // An alert's row at its least: `alert_row` (src/tell.rs) gives each
+    // text, empty where its line holds none, and a list of reaches.
+    let least = json!({"saying": "slack:C1:4.0", "link": "", "said_by": "",
+        "said_at": "", "reaches": [], "fell_back": false});
+    let bare = crate::acts::stopped(&least, &json!(""), AT);
+    let unpressed = resumed(&pressed, "all");
+    // Heard only after the resume above.
+    let late = heard_late(&stops);
     let made = [
         ("a stop pressed here", kept(&pressed)),
-        ("that stop resumed", kept(&resumed(&pressed, "all"))),
+        ("that stop resumed", kept(&unpressed)),
         ("a stop heard", kept(&said)),
         ("that stop resumed", kept(&resumed(&said, "slack:C1:2.0"))),
         ("a stop reaching in each way but everything", kept(&narrow)),
         ("a stop whose words are cut", kept(&long)),
-        ("a stop made from a row that holds nothing", kept(&bare)),
+        ("a stop made from an alert's row at its least", kept(&bare)),
         (
             "the bare copy of a stop kept here no longer",
             handed(Act::End("here", RESUMED), &name(&pressed)),
         ),
+        ("a stop heard after its resume", kept(&late)),
     ];
     let _ = fs::remove_dir_all(stops.parent().expect("the scratch folder"));
 
     for (_, words) in &made {
-        assert_eq!(
-            words[..words.len() - 1],
-            ["stops", "keep", "--realm", "work", "--", "room"],
-            "takes-each-kept-copy.sh hands the locked client each copy after these \
-             words, which are the carrier's own for a room in a realm: where they \
-             change here they change there"
+        // The script's own line, less the copy it hands last.
+        let asks = format!(" {} \"$copy\"", words[..words.len() - 1].join(" "));
+        assert!(
+            TAKES.contains(&asks),
+            "takes-each-kept-copy.sh hands the locked client each copy after the \
+             carrier's own words for a room in a realm, which are now `{asks}`: \
+             where they change here that script's line changes with them"
         );
     }
     let copies: Vec<&str> = made
@@ -179,10 +223,10 @@ fn each_copy_a_node_is_handed_is_a_line_of_what_the_locked_client_is_shown() {
         .collect();
     for field in COPIED {
         assert!(
-            shown.iter().any(|copy| copy.get(field).is_some()),
-            "a copy may carry `{field}`, which no line of kept-copies.jsonl holds, so \
-             the locked client is never shown it: a copy made from a record that \
-             holds it joins the lines"
+            shown.iter().any(|copy| !copy[field].is_null()),
+            "a copy may carry `{field}`, which no line of kept-copies.jsonl holds as \
+             anything, so the locked client is never shown it: a copy made from a \
+             record that holds it joins the lines"
         );
     }
 }

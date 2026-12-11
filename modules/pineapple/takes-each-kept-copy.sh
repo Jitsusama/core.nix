@@ -1,25 +1,27 @@
 #!/usr/bin/env bash
 # Hands the mycelium named first each copy in the file named second, a
 # copy a line, by the words pineapple's carrier asks a room in a realm
-# with (src/pause/carry/node.rs, held to these by
-# src/pause/carry/node/tests/copies.rs), where no node listens and
-# nothing of the caller's environment but its PATH reaches the client,
-# and fails on one it doesn't take. The client finds its node at the
-# realm's socket in the runtime folder a variable names
-# (`place::reach`: AGENTS_RUNTIME_DIR ahead of XDG_RUNTIME_DIR), so the
-# fresh folder and the emptied environment here are what leave it
-# none, wherever this runs. The client reads a copy before it
-# looks for its node (`stops` in mycelium's src/main.rs, read at
-# 11769b2e: a record it refuses ends 64 having printed `unasked`, and
-# only past that is its node's socket opened), so one it takes ends as
-# an ask no node answered does: 1, nothing printed, its errors saying
-# the node couldn't be asked. Only that ending is a copy taken. Any
-# other is said under the file's line, with which of the three it
-# missed, what that most likely means and what the client said. A
-# file that holds no line fails, nothing having been shown. This
-# script's work goes in a temporary folder, removed as it ends. A last
-# line that ends in no newline is handed as any other. Each copy's run
-# is given 30 seconds.
+# with (src/pause/carry/node.rs; src/pause/carry/node/tests/copies.rs
+# holds the carrier's words to the line here that hands a copy), where
+# no node listens and nothing of the caller's environment but its PATH
+# reaches the client, and fails on one it doesn't take. The client
+# finds its node at the realm's socket in the runtime folder a
+# variable names (`place::reach`: AGENTS_RUNTIME_DIR ahead of
+# XDG_RUNTIME_DIR), or at a worker socket another variable tells it,
+# so the fresh folder and the emptied environment here are what leave
+# it none, wherever this runs; and the realm asked in is one no
+# machine joins, so a node found all the same has no room to ask. The
+# client reads a copy before it looks for its node (`stops` in
+# mycelium's src/main.rs, read at 11769b2e: a record it refuses ends
+# 64 having printed `unasked`, and only past that is its node's socket
+# opened), so one it takes ends as an ask no node answered does: 1,
+# nothing printed, its errors saying the node couldn't be asked. Only
+# that ending is a copy taken. Any other is said under the file's
+# line, with which of the three it missed, what that most likely means
+# and what the client said. A file that holds no line fails, nothing
+# having been shown. This script's work goes in a temporary folder,
+# removed as it ends. A last line that ends in no newline is handed as
+# any other. Each copy's run is given 30 seconds.
 #
 #   takes-each-kept-copy.sh MYCELIUM COPIES
 set -euo pipefail
@@ -42,17 +44,30 @@ while IFS= read -r copy || [ -n "$copy" ]; do
   ended=0
   env -i PATH="$PATH" HOME="$work/home" XDG_STATE_HOME="$work/state" \
     XDG_RUNTIME_DIR="$work/runtime" \
-    timeout -k 5 "$limit" "$mycelium" stops keep --realm work -- room "$copy" \
+    timeout -k 5 "$limit" "$mycelium" stops keep --realm nowhere -- room "$copy" \
     </dev/null >"$work/out" 2>"$work/err" || ended=$?
   why=
-  if [ "$ended" = 124 ] || [ "$ended" = 137 ]; then
-    why="it wasn't done in the $limit seconds this script gives it (ended $ended)"
+  if [ "$ended" = 124 ]; then
+    why="it wasn't done in the $limit seconds this script gives it (ended 124)"
+  elif [ "$ended" = 137 ]; then
+    why="it was killed (ended 137): by this script, not done 5 seconds past its
+  $limit, or by whatever else kills a build's work, as for want of memory"
+  elif [ "$ended" = 64 ] && grep -qx unasked "$work/out"; then
+    why="it ended 64 having printed unasked, as it does on a record it refuses
+  before it asks its node: the copy holds a field, or a field of a shape, the
+  locked mycelium keeps no record with, or is longer than it keeps one, so each
+  room would refuse it. What the client said below tells which. Change what a
+  copy carries (COPIED, WORDS_MOST and the makers in src/pause/carry/node.rs)
+  and this line with it, or leave the lock where the copy is taken"
   elif [ "$ended" = 64 ]; then
-    why="it ended 64, as it does on a record it refuses before it asks its node: the
-  copy holds a field, or a field of a shape, the locked mycelium keeps no record
-  with, so each room would refuse it. Change what a copy carries (COPIED and its
-  makers in src/pause/carry/node.rs) and this line with it, or leave the lock
-  where the copy is taken"
+    why="it ended 64 without printing unasked, as it does where it read no act
+  in the words it was asked: the locked mycelium is from before the act, or
+  reads the carrier's words another way than this script and
+  src/pause/carry/node.rs lay them out, so no copy was read at all"
+  elif [ "$ended" = 0 ]; then
+    why="it ended 0, where a copy taken ends 1 with its node unasked: a node answered
+  where none should listen, and may hold this copy for a machine named room in a
+  realm named nowhere, to be dropped there"
   elif [ "$ended" != 1 ]; then
     why="it ended $ended, where a copy taken ends 1 with its node unasked"
   elif [ -s "$work/out" ]; then
