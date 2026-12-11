@@ -606,8 +606,11 @@ impl Asks {
     /// but only until the way in says the machine stopped again: a
     /// machine started again with what names it left as it was is
     /// named afresh by nothing else. Where the machine's link was
-    /// let rest as well, by another way to it, the take waits for
-    /// that link as any ask does, whatever the way aside says. No
+    /// let rest as well, the take waits for that link as any ask
+    /// does, whatever the way aside says, and any ask waits for it
+    /// only while a way may yet bring it
+    /// ([`AtRest::may_bring`]): not once each way kept to the
+    /// machine stands aside, which nothing then dials. No
     /// other ask dials such a machine, a take passed on
     /// ([`Self::pass`]) no more than a lend, so nothing the node asks
     /// by itself dials one stopped on purpose.
@@ -619,7 +622,9 @@ impl Asks {
         if !rested && !aside {
             return;
         }
-        let awaited = || rested || !aside || at_rest.aside().awaited(machine);
+        let awaited = || {
+            (rested && at_rest.may_bring(machine)) || (aside && at_rest.aside().awaited(machine))
+        };
         let until = tokio::time::Instant::now() + DIALLED_WITHIN;
         while !linked() && awaited() && tokio::time::Instant::now() < until {
             tokio::time::sleep(DIAL_LOOKED_EVERY).await;

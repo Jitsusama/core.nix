@@ -5210,7 +5210,8 @@ async fn stood_aside(
     };
     let (at, by) = (jiff::Timestamp::now(), refused::stopped_by(said));
     let kept = || dial.lasting().and_then(|way| store.named_over(&way));
-    let Some(machine) = dial.machine().or_else(kept) else {
+    let linked = dial.machine();
+    let Some(machine) = linked.clone().or_else(kept) else {
         said!(
             "{} is said stopped, but no link over it has named its machine, so it reads as \
              it did, and no take has it dialled",
@@ -5247,7 +5248,14 @@ async fn stood_aside(
             said!("{machine} is said stopped, but another link holds it, so it stays");
         }
     }
-    let aside = at_rest.aside().stands(&machine);
+    // A way no link named its machine over in this run is counted
+    // among those kept to no machine, so it isn't counted among
+    // those kept to this one that stand aside.
+    let aside = if linked.is_some() {
+        at_rest.aside().stands(&machine)
+    } else {
+        at_rest.aside().stands_unlinked(&machine)
+    };
     tokio::select! {
         () = named.afresh(write) => {}
         () = aside.named() => {}

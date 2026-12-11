@@ -324,6 +324,28 @@ impl AtRest {
         self.rests(machine) || self.dialled(machine)
     }
 
+    /// Whether a way may yet bring `machine`'s link: no way to it
+    /// stands aside ([`StoodAside::stands`]), or more ways that
+    /// reach it are kept ([`Self::kept`]) than stand aside. What
+    /// names a machine dialled out of its rest waits for its link
+    /// only while this holds: a way that stands aside is dialled by
+    /// nothing but a take, so once each way to the machine does, no
+    /// dial of the rest is on its way, and what waited on waited the
+    /// whole of its patience for nothing (council 000138: F1, F7,
+    /// F11, F15). Each way is asked with the record let go, as
+    /// [`Self::forgotten`] asks them.
+    #[must_use]
+    pub fn may_bring(&self, machine: &str) -> bool {
+        let Some(aside) = self.0.aside.stand(machine) else {
+            return true;
+        };
+        let ways: Vec<Reaches> = self.of().ways.values().cloned().collect();
+        let kept = (ways.iter())
+            .filter(|reaches| (reaches.0)().as_deref() == Some(machine))
+            .count();
+        kept > aside
+    }
+
     /// Counts a way as kept, until what this gives is dropped:
     /// `machine` names the machine it reaches at each look, none
     /// until a link over it has said one. Counted from when the way
