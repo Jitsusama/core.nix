@@ -2651,4 +2651,57 @@ mod tests {
             "what a session there would lack, beside the rest"
         );
     }
+
+    // The last hole in placement's order of work (2026-12-11): a room
+    // whose node is told of a queue's record that isn't there, can't
+    // be read or wasn't kept said none of what a session started there
+    // would lack, as a room whose harness says none of it does, and
+    // nothing a node heard told the two apart.
+    #[test]
+    fn why_a_room_leaves_its_lacks_unsaid_is_heard_only_as_one_plain_line() {
+        let room = said(&lacking("delta"), KEPT_AT + 30).expect("a room");
+        let heard = |unsaid: serde_json::Value| {
+            let mut told = serde_json::to_value(&room).expect("a room says itself");
+            told["lacks_unsaid"] = unsaid.clone();
+            let heard: Room = serde_json::from_value(told)
+                .unwrap_or_else(|why| panic!("{unsaid} cost the room's whole record: {why}"));
+            assert_eq!(heard.in_hand, Some(COUNTED), "its runs in hand stand");
+            let passed_on = serde_json::to_value(&heard).expect("a room says itself");
+            passed_on["lacks_unsaid"].clone()
+        };
+        let word = "its queue's record isn't there: no queue keeps it yet";
+        assert_eq!(
+            heard(serde_json::json!(word)),
+            serde_json::json!(word),
+            "one plain line is heard as said, and passed on so"
+        );
+        let longest = "\u{e9}".repeat(160);
+        assert_eq!(
+            heard(serde_json::json!(longest)),
+            serde_json::json!(longest),
+            "a hundred and sixty characters are, whatever bytes they take"
+        );
+        for odd in [
+            serde_json::json!(""),
+            serde_json::json!("\u{e9}".repeat(161)),
+            serde_json::json!("two\nlines"),
+            serde_json::json!("a return\rover it"),
+            serde_json::json!("a bell\u{7}"),
+            serde_json::json!("\u{1b}[31mred"),
+            serde_json::json!("a line\u{2028}parted"),
+            serde_json::json!("a paragraph\u{2029}parted"),
+            serde_json::json!(7),
+            serde_json::json!(true),
+            serde_json::json!(["its queue's record isn't there"]),
+            serde_json::json!({"why": "its queue's record isn't there"}),
+            serde_json::Value::Null,
+        ] {
+            assert_eq!(
+                heard(odd.clone()),
+                serde_json::Value::Null,
+                "{odd} is no one line of a hundred and sixty characters, so none is \
+                 said, whichever node said it"
+            );
+        }
+    }
 }
