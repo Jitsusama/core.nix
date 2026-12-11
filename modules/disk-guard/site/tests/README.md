@@ -84,7 +84,10 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   yes to that left stale; the count's notes as how many; a record it
   can't read said, one whose mount opens on no slash, or is empty, read
   into no account however whole it is, one whose mount ends on a slash
-  read into an account whose own address names another mount, and a
+  read into an account whose own address names another mount, one
+  whose mount the address refuses, for a joiner of no width, a line
+  separator or its length, read into an account whose own address
+  names none, and a
   disk whose record read into no account told
   from one no record names; two disks with `/` first; and each drive
   kept under its name.
@@ -126,7 +129,8 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   than a path can be or by one holding a control, a mark of format or a
   line break; words from the root that a link chose naming one all the
   same, since the rule bounds an address and refuses it nothing; a
-  name's trailing slashes dropped and the root's own kept; the
+  name ending on a variation selector or on a space named as written;
+  a name's trailing slashes dropped and the root's own kept; the
   disk asked for once the address changes, a name no told disk has
   going where the address holds no fragment and staying through the
   skip link's, a told disk staying through both; and a

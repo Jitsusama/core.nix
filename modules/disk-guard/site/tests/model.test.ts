@@ -402,6 +402,26 @@ it("a key ending on a slash reads into an account whose own address names anothe
   );
 });
 
+it("a key whose mount the address refuses reads into an account whose address names none", () => {
+  // The address refuses a name for what it holds or for its length and a key isn't held to
+  // either, so such a record is a place whose press moves the address and no disk (MOUNTED,
+  // model.ts). A daemon can tell the first two: a joiner of no width in a volume's label
+  // and a line separator in a folder's name reach its key as written.
+  const mounts = [
+    ["/run/media/someone/a\u200Db", "a joiner of no width"],
+    ["/run/media/someone/a\u2028b", "a line separator"],
+    [`/${"m".repeat(4096)}`, "4,097 units"],
+  ] as const;
+  const others = mounts.map(([mount]) => ({ ...theDay(), key: `disk-account:${mount}` }));
+  const { accounts, unread } = accountsOf(holding([theDay(), ...others]));
+  assert.deepEqual(unread, [], "a key whose mount the address refuses was said as unread");
+  for (const [mount, what] of mounts) {
+    const aDisk = accounts.some((account) => account.mount === mount);
+    assert.ok(aDisk, `the key holding ${what} isn't a disk by its own spelling`);
+    assert.equal(namedBy(addressOf(mount)), undefined, `the address of ${what} named a disk`);
+  }
+});
+
 it("a disk whose record reads into no account is told from one no record names", () => {
   const classes = [{ name: "caches" }];
   const { unread } = accountsOf(

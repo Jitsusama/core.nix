@@ -18,10 +18,13 @@
   into no account and drawn nowhere, a disk off Btrfs promised no count, one not yet counted
   or held to no line, a record it can't read said, one whose mount opens on no slash read
   into no account, one whose mount ends on a slash read into an account whose own address
-  names another mount; its sizes as the guard's command writes
+  names another mount, one whose mount the address refuses, for a joiner of no width, a
+  line separator or its length, read into an account whose own address names none; its
+  sizes as the guard's command writes
   them to the digit, the moments it was read and counted, its address naming a disk only by
   a name that opens on a slash, runs no longer than a path can and holds no control, mark of
-  format or line break, words from the root a link chose naming one all the same, the
+  format or line break, words from the root a link chose naming one all the same, a name
+  ending on a variation selector or on a space named as written, the
   slashes a name ends on dropped and the root's own kept, a name no
   told disk has asked for no longer once the address holds no fragment, and still through
   the skip link's, as a told disk is through both, a mount
