@@ -56,6 +56,8 @@ fn a_clear_on_disks_that_owe_no_measure_owes_its_hours_one_and_reads_none_by_day
     );
     // The account's glance, of the memory the guard itself saved.
     let env = Env {
+        boot: None,
+        system_boot: None,
         state: home.root.join("state"),
         ..Machine::new().env
     };
