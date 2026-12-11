@@ -8613,8 +8613,11 @@ onLinux {
             # or passes it by and none makes one, so no end of the
             # lock sends the ask. One that starts to fails here, to be
             # read before its line is added: what the far node then
-            # opens is in the record over `frame Entries`. A line of
-            # src outside src/link that made the frame is not held.
+            # opens is in the record over `frame Entries`. Not held: a
+            # line of src outside src/link that made the frame, and
+            # one that made it under another spelling, an arm named
+            # by `Self` or brought in by a `use` of the frame's arms,
+            # of which 71f90dc9 has none in src.
             && reading (
               codeSays "src/link/mod.rs" linked "Frame::Entries" [
                 "        | Frame::Entries { .. }"
@@ -14670,9 +14673,13 @@ onLinux {
         # runs named call in files that change was not
         # read again.
         # At 71f90dc9, the lock core took after 94bf59d5:
-        # the same six files are unchanged. What the runs
-        # named call in files that change was not read
-        # again.
+        # the same six files are unchanged, and the two
+        # runs named in files this lock changes are each
+        # the same line for line: `vouches_for_its_maker`
+        # of src/link/mod.rs, eight lines, and
+        # `starts_asked` of src/node/mod.rs, 35. What
+        # those runs call in files that change was not
+        # read again.
         "frame StartsOf"
         # A room beside this one asking whether the arrival of a
         # carried session would be let here, before its carry tells
@@ -15245,9 +15252,11 @@ onLinux {
         # `entries_for` and `read_by` of src/node/entries.rs with
         # `makers_alone` of src/node/recall.rs. No end of this build
         # sends the ask: a search of src at 71f90dc9 finds
-        # `Frame::Entries` made nowhere outside tests, only defined,
-        # matched and taken, and an end that hears `Entered` drops
-        # it, having asked none. mycelium-lends-from-the-store
+        # `Frame::Entries` made nowhere, its tests among it, which
+        # hand the node's reader the wire's `Entries` and make no
+        # frame; it is only defined, matched and taken, and named
+        # in one comment of src/link/membership.rs. An end that
+        # hears `Entered` drops it, having asked none. mycelium-lends-from-the-store
         # holds each line of src/link that says the frame, so an
         # end that starts to send it stops a lock to be read;
         # outside src/link no line of src says it, read once and

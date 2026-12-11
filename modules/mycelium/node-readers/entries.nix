@@ -35,11 +35,7 @@ in
       one line, and sends each line it prints on to the asker; it runs
       as the node's account, so it reads the logs that account's HOME
       holds. The person's portal asks it for the record of a session
-      whose log isn't on the portal's own machine. From the lock at
-      mycelium's 71f90dc9 a node given one also answers the machine
-      that made this one, asked over a link a key a hand pinned
-      proved, the entries of this machine's own sessions; no end of
-      that lock sends such an ask yet. Null, the default,
+      whose log isn't on the portal's own machine. Null, the default,
       gives the node no reader, and it refuses each such ask, saying
       so. No module of core sets it yet. A further realm's node is
       given none either way, since the reader reads the home realm's
