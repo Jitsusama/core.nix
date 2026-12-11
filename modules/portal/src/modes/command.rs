@@ -257,7 +257,7 @@ impl Modes {
     /// after `:b` or `:bd` a buffer, and after `:e` any cell, which
     /// the window is asked for since it holds them. Any other line
     /// has nothing to finish it.
-    fn completes(&mut self, back: bool) -> Vec<Does> {
+    pub(super) fn completes(&mut self, back: bool) -> Vec<Does> {
         let Mode::Command(typed) = &self.mode else {
             return vec![];
         };
@@ -294,7 +294,7 @@ impl Modes {
 
     /// Takes what could finish the line and writes the first of it,
     /// or the last where he went back from the line as typed.
-    fn offer(&mut self, offered: Vec<(String, Vec<String>)>, back: bool) {
+    pub(super) fn offer(&mut self, offered: Vec<(String, Vec<String>)>, back: bool) {
         let Mode::Command(typed) = &self.mode else {
             return;
         };
