@@ -50,8 +50,9 @@ def test_a_held_chord_opens_the_launcher_once_and_a_held_return_does_its_row_onc
     started = screens.in_niri(f"journalctl --user -u keep-awake.service --since @{since} -o cat")
     # Each time niri runs the chord's launcher-say, systemd starts it a scope of its own. They're
     # counted, rather than the launcher looked at, since a repeat toggles it shut and the next
-    # one open again, faster than a look sees.
-    chords = screens.in_niri("journalctl --user -o cat")
+    # one open again, faster than a look sees. From the mark alone, as Keep Awake's are: read
+    # whole, the journal dropped an old line between the two counts and one start read as -1.
+    chords = screens.in_niri(f"journalctl --user --since @{since} -o cat")
     chord = "Started app-niri-launcher\\x2dsay-"
 
     def counted(read: str, said: str) -> int:
