@@ -18549,15 +18549,17 @@ mod tests {
         // Our council 000165 (F4, F16) of 11 December 2026: nothing
         // held that a row of another machine, or a node that doesn't
         // say which machine is its own, leads a join to no hold
-        // here. Of a session that returns, each says the words main
-        // said, which are untrue of another machine's hold and a
-        // row of ours.
+        // here. Of a session that returns, a row of another machine
+        // says nothing, as the hold it names is none of this
+        // machine's (the lead's word, 11 December 2026); a node that
+        // doesn't say its machine says the words main said, by
+        // whichever row.
         #[test]
         fn a_join_of_a_hold_is_led_on_by_no_return_its_own_nodes_machine_does_not_say() {
             let begun = json!({"state": "asked", "was": WAS, "hold": NOW});
             assert_eq!(
                 refused_among(&json!([returns_on("tern", &begun)])),
-                told_its_hold(),
+                UNHELD,
                 "a row of another machine than the node's own"
             );
             let dir = tempfile::tempdir().expect("a temporary folder");
@@ -18615,6 +18617,50 @@ mod tests {
                      held as c0ffee00), so none is joined in its place"
                 ),
                 "both rows, of whichever machine, and no hold in its place"
+            );
+        }
+
+        // The lead's word, 11 December 2026: a hold's id names a
+        // hold of this machine alone, and the join counted every row
+        // that named the old one before it asked which machine a
+        // row is of. So once a link carries what another machine
+        // says of its holds, a row of that machine naming the same
+        // id left the join choosing none.
+        #[test]
+        fn a_join_of_a_hold_a_row_of_another_machine_names_too_joins_the_hold_its_own_says() {
+            let mut far = stood("FA44AB", "c0ffee00", &[WAS]);
+            far["machine"] = json!("tern");
+            assert_eq!(
+                refused_among(&json!([far, stood("5E55AB", NOW, &[WAS])])),
+                LED,
+                "a far row that stood in it, said first, and the near one that did"
+            );
+            let waits = json!({"state": "waits", "was": WAS});
+            assert_eq!(
+                refused_among(&json!([
+                    returns_on("tern", &waits),
+                    stood("5E55AB", NOW, &[WAS])
+                ])),
+                LED,
+                "a far row that returns from it, said first, and the near one that stood in it"
+            );
+        }
+
+        // What a row of another machine says of a return from the
+        // hold typed is nothing to a join here: the return said is
+        // the first that a row of the node's own machine says.
+        #[test]
+        fn a_join_of_a_hold_says_the_return_its_own_machines_row_says_and_no_other_machines() {
+            let begun = json!({"state": "asked", "was": WAS, "hold": NOW});
+            let mut waits = stood("A11EAB", "c0ffee00", &[]);
+            waits["returning"] = json!({"state": "waits", "was": WAS});
+            assert_eq!(
+                refused_among(&json!([returns_on("tern", &begun), waits])),
+                format!(
+                    "{UNHELD}; its session A11EAB (Harbour work) is to be begun again after \
+                     the boot that ended it and isn't yet"
+                ),
+                "the near row's return, though the far row's is said first"
             );
         }
 
