@@ -39,9 +39,12 @@ const LINE: usize = 200;
 /// on one line as two sentences do. Any break made an ask one at
 /// length, so "Done.\nPush?" beside its own fold gave up five places
 /// of its glance and folded an unread answer of a talk for the same
-/// two sentences as its prose; three lines or more are a list or
-/// paragraphs, whose shape is part of the ask (two readers of a
-/// council, 2026-12-11).
+/// two sentences as its prose (two readers of a council, 2026-12-11).
+/// The count is of lines that draw something, so two paragraphs of
+/// one line each are said above too, their blank line dropped. Three
+/// lines or more are a list or paragraphs whose shape is part of the
+/// ask, and so are two where either opens with an indent or a list's
+/// mark (`shaped`).
 const SAID_ABOVE: usize = 2;
 
 /// The key a session's drawer goes by.
@@ -421,10 +424,12 @@ fn one_line(said: &str) -> String {
 /// row said an ask couldn't be shown over a drawer that said nothing
 /// of any ask, its prose what its quest is about (four readers of a
 /// council, 2026-12-11). So for a secret asked for with no line,
-/// whatever its ask is written as: none of it is ever drawn, so it is
-/// withheld by its kind where a payload is by its shape, and a
-/// secret's ask in words left the drawer saying nothing of any ask
-/// (four readers of the council after).
+/// whatever its ask is written as and where none is written at all:
+/// none of it is ever drawn, so it is withheld by its kind where a
+/// payload is by its shape. A secret's ask in words left the drawer
+/// saying nothing of any ask (four readers of the council after),
+/// and so did one with no ask written, the drawer being the one
+/// place that says such a session waits (two readers of the next).
 ///
 /// A drawer says these words of any want, with no sorting by whose it
 /// is, where a row is asked only of a want that is Joel's: a secret
@@ -443,11 +448,12 @@ pub(crate) fn wanted(wants: &Value, words: &Words, under: Under) -> (String, boo
     if !line.is_empty() {
         return (line, false);
     }
+    let secret = crate::joels::asks_a_secret(wants);
     let whole = one_line(read.whole);
-    if !whole.is_empty() && !crate::joels::asks_a_secret(wants) {
+    if !whole.is_empty() && !secret {
         let above = read.held || under == Under::Nothing;
         (if above { whole } else { String::new() }, false)
-    } else if read.withheld || !whole.is_empty() {
+    } else if read.withheld || secret {
         (words.agents.word("askHeld").to_owned(), true)
     } else {
         (String::new(), false)
@@ -728,10 +734,11 @@ pub fn talked(drawn: &mut Value, talk: Vec<Value>, unread: Option<&str>) {
 /// indent as For You's reading does and a run of blank lines can't
 /// stand for its five lines at rest. "" where it asks nothing more
 /// than what is said above it (`wanted`), its line or, that held
-/// back, the ask itself on one line: only an ask of one line that
-/// the fact above holds whole, the two read as the drawer puts words
-/// on one line, so one that differs from it by a space or a letter
-/// unseen is said once (a council, 2026-12-11). What is above is
+/// back, the ask itself on one line: only an ask of one line or two
+/// that the fact above holds whole (`SAID_ABOVE`), the two read as
+/// the drawer puts words on one line, so one that differs from it by
+/// a space or a letter unseen is said once (a council, 2026-12-11).
+/// What is above is
 /// read as it is said there, cut where it is past a line's letters:
 /// read uncut, a line past them beside the same words on two lines
 /// was said to its cut and its tail drawn nowhere (the same
@@ -746,7 +753,11 @@ pub fn talked(drawn: &mut Value, talk: Vec<Value>, unread: Option<&str>) {
 /// of the round after). Its words are then said twice, on one line
 /// above and as written here: the shape of an ask is part of it, and
 /// the fold above is the glance. One of two lines that the fact
-/// above holds whole is said there alone (`SAID_ABOVE`).
+/// above holds whole is said there alone (`SAID_ABOVE`), unless
+/// either line opens with an indent or a list's mark: two items of a
+/// list, or a command set under its question, ran into one line and
+/// then into the quest's to-dos after it (two readers of a council,
+/// 2026-12-11).
 ///
 /// A line past a line's letters is drawn here whole, since the fact
 /// above says it only to its cut. Where it is all its want asks, the
@@ -755,18 +766,27 @@ pub fn talked(drawn: &mut Value, talk: Vec<Value>, unread: Option<&str>) {
 /// draws nothing or is held back, which is asked of the ask as it is
 /// drawn: asked of it as written, an ask of unseen letters kept the
 /// line's tail from being drawn anywhere (two readers of the round
-/// after). Beside an ask in other words it stands ahead of that ask,
-/// a blank line between, unless the ask holds the line's words
-/// itself: the ask alone left the line's tail in no part of the
-/// drawer (a reader of the same round).
+/// after). Beside an ask in other words it stands after that ask, a
+/// blank line between: the ask alone left the line's tail in no part
+/// of the drawer (a reader of the same round), and the line ahead of
+/// the ask took the prose's five lines at rest with words the fact
+/// above had said, the ask itself under the fold (four readers of
+/// the council after). Where the ask holds the line's words itself
+/// it stands alone, the line read less a cut's mark at its end: a
+/// line that is its ask's own start, cut with a mark, was laid
+/// beside the ask it was cut from (three readers of that council).
 ///
-/// Never a secret's whole ask: that is no words of its session's but
-/// what the node reads to release it, the item it names and the
-/// command it's for, which was this drawer's prose, a shared screen
-/// included, where one led a presence (a council, 2026-12-11). Its
-/// line past its cut is drawn as any other's, being its session's
-/// words. A whole ask that is a payload under any other kind is none
-/// already (`wants::Weighed::whole`).
+/// Nothing of a secret asked for: its whole ask is no words of its
+/// session's but what the node reads to release it, the item it
+/// names and the command it's for, which was this drawer's prose, a
+/// shared screen included, where one led a presence (a council,
+/// 2026-12-11). Its line stays at its cut in the fact above. Drawn
+/// whole here for the sake of its tail, a line that led with words
+/// and named the item past the cut put the item in the prose, and
+/// nothing but a payload's shape kept it out (three readers of a
+/// later council); its tail is drawn nowhere, which a line the
+/// harness writes never has. A whole ask that is a payload under any
+/// other kind is none already (`wants::Weighed::whole`).
 ///
 /// A line that draws nothing, braille's blank or a filler alone on it
 /// or among its spaces, is a blank line as one of spaces is, or five
@@ -778,31 +798,52 @@ fn asked(presence: Option<&Value>) -> String {
     let Some(wants) = presence.and_then(|presence| presence.get("wants")) else {
         return String::new();
     };
+    if crate::joels::asks_a_secret(wants) {
+        return String::new();
+    }
     let read = wants::weighed(wants);
     let above = one_line(if read.held { read.whole } else { read.line });
     // The fact above says a line only to its cut. A held line is read
     // as none (`wants::weighed`), so there is none of it to lay here.
     let cut = above != spaced(read.line);
     let line = if cut { laid(read.line) } else { String::new() };
-    let ask = if crate::joels::asks_a_secret(wants) {
-        String::new()
-    } else {
-        laid(read.whole)
-    };
+    let ask = laid(read.whole);
     if ask.is_empty() {
         return line;
     }
     let folded = spaced(&ask);
     if line.is_empty() {
-        let lines = ask.lines().filter(|line| !line.is_empty()).count();
-        let said_above = folded == above && lines <= SAID_ABOVE;
+        let said_above = folded == above && sentences(&ask);
         return if said_above { String::new() } else { ask };
     }
-    if folded.contains(&spaced(read.line)) {
+    let uncut = spaced(read.line);
+    if folded.contains(uncut.trim_end_matches([ELLIPSIS, '.', ' '])) {
         ask
     } else {
-        format!("{line}\n\n{ask}")
+        format!("{ask}\n\n{line}")
     }
+}
+
+/// Whether an ask as laid reads as sentences do on one line: on no
+/// more lines than are said above, and where on two, neither opening
+/// with an indent or a list's mark.
+fn sentences(ask: &str) -> bool {
+    let lines: Vec<&str> = ask.lines().filter(|line| !line.is_empty()).collect();
+    lines.len() <= 1 || (lines.len() <= SAID_ABOVE && !lines.iter().any(|line| shaped(line)))
+}
+
+/// Whether a line opens as part of a shape: with an indent, a bullet
+/// or a number and its stop, a space after either.
+fn shaped(line: &str) -> bool {
+    let open = line.trim_start();
+    let numbered = open.trim_start_matches(|letter: char| letter.is_ascii_digit());
+    let marked = |rest: &str, marks: &[char]| {
+        rest.strip_prefix(marks)
+            .is_some_and(|after| after.starts_with(' '))
+    };
+    open.len() != line.len()
+        || marked(open, &['-', '*', '+', '\u{2022}'])
+        || (numbered.len() != open.len() && marked(numbered, &['.', ')']))
 }
 
 /// A text of a want's as the drawer's prose lays it: each line as the
@@ -1546,10 +1587,11 @@ mod tests {
     /// what its quest is about. A payload, a secret's among them, and
     /// an ask past the most read are each served nowhere, and no
     /// letter of one is drawn. So is a secret's ask in words, which
-    /// its kind withholds where no shape does, and an action's
-    /// payload, a want its row leaves out as none of Joel's. An ask
-    /// that only draws nothing is no ask held back, so nothing is
-    /// said of it.
+    /// its kind withholds where no shape does, one with no ask
+    /// written at all or one that draws nothing among them, and an
+    /// action's payload, a want its row leaves out as none of Joel's.
+    /// Under any other kind an ask that only draws nothing is no ask
+    /// held back, so nothing is said of it.
     #[test]
     fn an_ask_served_nowhere_beside_no_line_is_said_as_one_that_cant_be_shown() {
         let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
@@ -1569,13 +1611,16 @@ mod tests {
                 drawn(json!({"kind": "secret-ask", "asked": "op://v/i/f for gh"})),
                 drawn(json!({"kind": "secret-ask", "said": "\u{200b}",
                     "asked": "op://v/i/f for gh"})),
+                drawn(json!({"kind": "secret-ask"})),
+                drawn(json!({"kind": "secret-ask", "asked": "\u{200d}\n"})),
                 drawn(json!({"kind": "action", "asked": payload})),
             ],
-            std::array::from_fn::<_, 7, _>(|_| unshown.clone()),
+            std::array::from_fn::<_, 9, _>(|_| unshown.clone()),
             "the drawer's first fact and its body for no line beside a payload, a line that \
              draws nothing beside one, no line beside an ask past the most read, a secret \
-             asked for with no line beside a payload, beside words, and beside words under \
-             a line that draws nothing, and an action with no line beside a payload"
+             asked for with no line beside a payload, beside words, beside words under a \
+             line that draws nothing, beside no ask and beside one that draws nothing, \
+             and an action with no line beside a payload"
         );
         let (first, body) = drawn(json!({"kind": "question", "asked": "\u{200d}\n"}));
         assert_eq!(
@@ -1592,9 +1637,11 @@ mod tests {
     /// line is all its want asks, the very words as its ask or no ask
     /// at all: it is then its own whole ask. So where the ask beside
     /// it only draws nothing or is held back, no letter of that one
-    /// drawn, and for a secret asked for, whose line is its session's
-    /// words. Beside an ask in other words the line stands ahead of
-    /// it, unless that ask holds the line itself.
+    /// drawn. Beside an ask in other words the line stands after it,
+    /// so the ask leads the lines at rest. Where that ask holds the
+    /// line itself it stands alone: at its end or its start, broken
+    /// elsewhere than the line is, or with the line its own start cut
+    /// with a mark.
     #[test]
     fn a_line_past_its_cut_keeps_the_ask_that_holds_its_tail() {
         let line = "Which tide? ".repeat(25);
@@ -1605,6 +1652,11 @@ mod tests {
         let drawn = first_and_prose;
         let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
         let holds = format!("Left or right?\n\n{line}");
+        let leads = format!("{}\n\nLeft or right?", line.replacen("? W", "?\nW", 2));
+        let broken = line.replacen("e? W", "e?\n  W", 1);
+        let longer = "Which tide? ".repeat(40);
+        let longer = longer.trim_end();
+        let marked: String = longer.chars().take(250).chain([ELLIPSIS]).collect();
         assert_eq!(
             [
                 drawn(json!({"kind": "question", "said": line, "asked": asked})),
@@ -1612,9 +1664,10 @@ mod tests {
                 drawn(json!({"kind": "question", "said": line})),
                 drawn(json!({"kind": "question", "said": line, "asked": "\u{200d}\n"})),
                 drawn(json!({"kind": "question", "said": line, "asked": payload})),
-                drawn(json!({"kind": "secret-ask", "said": line, "asked": "op://v/i/f"})),
                 drawn(json!({"kind": "question", "said": line, "asked": "Left or right?"})),
                 drawn(json!({"kind": "question", "said": line, "asked": holds})),
+                drawn(json!({"kind": "question", "said": broken, "asked": leads})),
+                drawn(json!({"kind": "question", "said": marked, "asked": longer})),
             ],
             [
                 (fact.clone(), asked.clone()),
@@ -1622,14 +1675,55 @@ mod tests {
                 (fact.clone(), line.to_owned()),
                 (fact.clone(), line.to_owned()),
                 (fact.clone(), line.to_owned()),
-                (fact.clone(), line.to_owned()),
-                (fact.clone(), format!("{line}\n\nLeft or right?")),
-                (fact, holds.clone()),
+                (fact.clone(), format!("Left or right?\n\n{line}")),
+                (fact.clone(), holds.clone()),
+                (fact.clone(), leads.clone()),
+                (fact, longer.to_owned()),
             ],
             "the drawer's first fact and its body for a line of 299 letters beside the same \
              words on two lines, beside the very same words, beside no ask, beside an ask \
-             that draws nothing, beside a payload, as a secret's beside what releases it, \
-             beside an ask in other words, and beside an ask that holds the line"
+             that draws nothing, beside a payload, beside an ask in other words, beside \
+             an ask that ends with the line, a line broken once beside an ask that leads \
+             with its words broken elsewhere, and a line that is its ask's start cut \
+             with a mark"
+        );
+    }
+
+    /// A secret asked for keeps its line at its cut, in the fact, and
+    /// nothing of its want is its drawer's prose: drawn whole for the
+    /// sake of its tail, a line that named its item past the cut put
+    /// the item in the prose. So it is no ask at length either, and a
+    /// talk of Joel's leads its glance with nothing more folded.
+    #[test]
+    fn a_secrets_line_past_its_cut_is_drawn_no_further() {
+        let said = format!("{}op://v/i/f for gh", "Which tide? ".repeat(17));
+        let cut: String = said.chars().take(LINE).collect();
+        let fact = format!("Needs You For={}{ELLIPSIS}", cut.trim_end());
+        let about = "what it's for, at length";
+        let alone = json!({"kind": "secret-ask", "said": said});
+        let beside = json!({"kind": "secret-ask", "said": said, "asked": "op://v/i/f"});
+        assert_eq!(
+            [first_and_prose(alone.clone()), first_and_prose(beside)],
+            [
+                (fact.clone(), about.to_owned()),
+                (fact.clone(), about.to_owned())
+            ],
+            "the drawer's first fact and its body for a secret asked for whose line names \
+             its item past the cut, with no ask beside it and beside what releases it"
+        );
+        let talk = vec![
+            json!({"label": "You Asked", "value": "still lit?", "words": true}),
+            json!({"label": "Its Answer", "value": "Yes.", "words": true,
+                "at": {"at": 1, "as": "clock"}}),
+        ];
+        let talked_to = put(alone.clone(), talk);
+        let leads = format!("You Asked=still lit?:words; Its Answer=Yes.@clock:words; {fact}; ");
+        assert!(
+            facts(&talked_to).starts_with(&leads)
+                && folded(&talked_to) == folded(&put(alone, Vec::new())),
+            "a talk doesn't lead the glance of one asking for a secret in a line past its \
+             cut: {}",
+            facts(&talked_to)
         );
     }
 
@@ -2171,9 +2265,12 @@ mod tests {
     /// What it asks is its prose only as far as it says more than its
     /// line and is its session's own words: an ask of one line that
     /// is its line but for a space or a letter unseen in either is
-    /// said once, where one written on several lines keeps them, a
-    /// list beside its own fold as the harness writes the two among
-    /// them; one past the most the harness writes is left for the line,
+    /// said once, as is one of two paragraphs of a line each, where
+    /// one written on three lines or more keeps them, a list beside
+    /// its own fold as the harness writes the two among them, and so
+    /// does one of two lines where either opens with an indent or a
+    /// list's mark; one past the most the harness writes is left for
+    /// the line,
     /// and a secret asked for never has what releases it drawn, in its
     /// prose or anywhere in its drawer, under whatever kind it came.
     /// Its first line keeps its indent, and blank lines never run
@@ -2196,21 +2293,27 @@ mod tests {
         );
         let past = "a\n".repeat(2001);
         let list = "Pick one:\n- rebase onto main\n- merge main in";
+        let pair = "- rebase onto main\n- merge main in";
         assert_eq!(
             [
-                asks("Which way?", "Which\n  way?"),
                 asks("Which way? Now?", "Which way?\n\n \nNow?"),
+                asks("Which way?", "Which\n  way?"),
+                asks("- rebase onto main - merge main in", pair),
+                asks("1. rebase 2) merge", "1. rebase\n2) merge"),
                 asks("Pick one: - rebase onto main - merge main in", list),
                 asks("Which way? Now? Or not?", "Which way?\nNow?\nOr not?"),
             ],
             [
                 json!(about),
-                json!(about),
+                json!("Which\n  way?"),
+                json!(pair),
+                json!("1. rebase\n2) merge"),
                 json!(list),
                 json!("Which way?\nNow?\nOr not?")
             ],
-            "an ask that breaks its line once and one of two paragraphs, each said whole \
-             above, then a list beside its own fold and an ask of three lines, as its prose"
+            "an ask of two paragraphs said whole above, then one whose second line is set \
+             in, a list of two items, a numbered one, a list beside its own fold and an \
+             ask of three lines, each as its prose"
         );
         // Only a line past its cut is its own whole ask: a short one
         // is whole in the fact above, however it was written.
