@@ -31,10 +31,12 @@
 //! The judge itself, `marks_out_of_reach`, asked with no store, at
 //! a clock of 1,000,000,000 and a seen handed a second before it:
 //!
-//! - the edge: a since and a seen exactly a day ahead stand; each a
-//!   millisecond past it, or at the greatest number, is held to the
-//!   day; the day is 86,400,000 milliseconds; and at a clock of the
-//!   greatest number nothing is ahead;
+//! - the edge: a since and a seen exactly a day ahead stand; a
+//!   since a millisecond past it, or at the greatest number, is
+//!   held to the day, and so is a seen a millisecond past it where
+//!   a seen is handed, while with none handed that seen is left as
+//!   laid; the day is 86,400,000 milliseconds; and at a clock of
+//!   the greatest number nothing is ahead;
 //! - a table with a seen handed and one with none: what stands,
 //!   what is held to or dated from the day, what gains the seen
 //!   handed and what is made anew, the seen taken away where none
@@ -61,7 +63,7 @@
 //! the clock is put right.
 //!
 //! No case here runs a link, a rest or an ending that hands its own
-//! clock.
+//! clock. `handed.rs` holds the cases this file has no room for.
 
 use super::*;
 use crate::store::{
@@ -70,13 +72,13 @@ use crate::store::{
 };
 
 const MINUTE: i64 = 60 * 1000;
-const HOUR: i64 = 60 * MINUTE;
-const DAY: i64 = 24 * HOUR;
+pub(super) const HOUR: i64 = 60 * MINUTE;
+pub(super) const DAY: i64 = 24 * HOUR;
 
 /// A store on a mesh whose presence folder is the account's alone,
 /// holding the presence of `stray`, a session of skiff's, laid by
 /// hand with `marks` added to what it says; and its file.
-fn laid_with(marks: &Value) -> (tempfile::TempDir, Folders, PathBuf) {
+pub(super) fn laid_with(marks: &Value) -> (tempfile::TempDir, Folders, PathBuf) {
     let (dir, mesh, claims) = unopened();
     for own in ["presence", "messages"] {
         fs::set_permissions(mesh.join(own), fs::Permissions::from_mode(0o755)).expect("its own");
@@ -306,24 +308,24 @@ fn a_mark_made_in_the_run_keeps_its_since_at_the_stops_sweep() {
 }
 
 /// The clock each case of the judge alone hands, but where it says.
-const AT: i64 = 1_000_000_000;
+pub(super) const AT: i64 = 1_000_000_000;
 /// A since handed, an hour before the clock.
-const SINCE: i64 = AT - HOUR;
+pub(super) const SINCE: i64 = AT - HOUR;
 /// A seen handed, a second before the clock.
-const SEEN: i64 = AT - 1_000;
+pub(super) const SEEN: i64 = AT - 1_000;
 /// As far ahead of the clock as a mark may read and stand.
-const MOST: i64 = AT + MARK_AHEAD;
+pub(super) const MOST: i64 = AT + MARK_AHEAD;
 
 /// Whether the judge changed `laid` when handed `since` and `seen`
 /// at the clock `at`, and what stands after.
-fn judged_at(laid: &Value, since: i64, seen: Option<i64>, at: i64) -> (bool, Value) {
+pub(super) fn judged_at(laid: &Value, since: i64, seen: Option<i64>, at: i64) -> (bool, Value) {
     let mut fields = laid.as_object().cloned().expect("an object");
     let changed = marks_out_of_reach(&mut fields, since, seen, at);
     (changed, Value::Object(fields))
 }
 
 /// [`judged_at`] the clock [`AT`], handed [`SINCE`].
-fn judged(laid: &Value, seen: Option<i64>) -> (bool, Value) {
+pub(super) fn judged(laid: &Value, seen: Option<i64>) -> (bool, Value) {
     judged_at(laid, SINCE, seen, AT)
 }
 
@@ -335,7 +337,15 @@ fn a_mark_stands_a_day_ahead_of_the_clock_and_is_held_to_the_day_past_that() {
     assert_eq!(judged(&at_it, Some(SEEN)), (false, at_it.clone()));
     assert_eq!(judged(&at_it, None), (false, at_it.clone()));
 
-    for (since, seen) in [(edge + 1, edge), (edge, edge + 1), (i64::MAX, i64::MAX)] {
+    let seen_past = json!({"unreachableSince": edge, "unreachableSeen": edge + 1});
+    assert_eq!(judged(&seen_past, Some(SEEN)), (true, at_it.clone()));
+    assert_eq!(
+        judged(&seen_past, None),
+        (false, seen_past.clone()),
+        "with none handed a seen past the day is left as laid"
+    );
+
+    for (since, seen) in [(edge + 1, edge), (i64::MAX, i64::MAX)] {
         let past = json!({"unreachableSince": since, "unreachableSeen": seen});
         for handed in [Some(SEEN), None] {
             assert_eq!(
@@ -453,7 +463,7 @@ fn with_no_seen_handed_the_judge_keeps_holds_or_makes_anew_as_said() {
             (
                 "a seen past the day beside a since that stands",
                 json!({"unreachableSince": 5, "unreachableSeen": past}),
-                Some(json!({"unreachableSince": 5, "unreachableSeen": MOST})),
+                None,
             ),
             (
                 "a since past the day with no seen",
@@ -535,7 +545,7 @@ fn a_stamp_that_is_no_whole_number_reads_as_none_laid() {
 }
 
 /// What the presence of `stray` in `store` says of its marks.
-fn marks_of(store: &impl Store) -> (Option<i64>, Option<i64>) {
+pub(super) fn marks_of(store: &impl Store) -> (Option<i64>, Option<i64>) {
     let held = store.presences();
     assert_eq!(held.len(), 1, "the one presence reads: {held:?}");
     let said = |word: &str| held[0].body[word].as_i64();
