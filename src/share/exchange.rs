@@ -105,8 +105,9 @@ impl Places {
     /// every look, some with the quest's ledger held, so it is read
     /// by one open that waits on no pipe, judged by what was opened
     /// and no further than its first [`README_MOST`] bytes
-    /// ([`readme_at`]): one that is no plain file, or whose front
-    /// matter isn't whole in what was read, can't be read.
+    /// ([`readme_at`]): one that is no plain file, or that holds
+    /// more than was read with its front matter not whole in what
+    /// was read, can't be read.
     fn says_ended(&self, id: &str) -> bool {
         self.ended_by_readme(id).0
     }
@@ -3122,8 +3123,9 @@ impl Places {
     /// # Errors
     ///
     /// When the README is there and can't be read, as one that is no
-    /// plain file, or whose front matter isn't whole in what a look
-    /// reads of it ([`readme_at`]), can't.
+    /// plain file, or that holds more than a look reads of it with
+    /// its front matter not whole in what was read ([`readme_at`]),
+    /// can't.
     pub fn named_above(&self, id: &str) -> io::Result<Option<String>> {
         let readme = readme_at(&self.record(id).join("README.md"))?;
         Ok(readme.as_deref().and_then(parent))
@@ -3915,6 +3917,12 @@ struct FrontKept {
     /// ([`Exchange::put_beside`]), which takes it: the quest's
     /// sessions are told why that copy is beside.
     beside: Option<String>,
+    /// The quests whose README so refused wasn't taken at all, this
+    /// machine holding none to put it beside: the worker holds the
+    /// only copy, so it is waited on for it as for a file at a path
+    /// too long to write ([`Exchange::waited_on`]), from the refusal
+    /// until it says its README again, which is then judged again.
+    unheld: BTreeSet<String>,
 }
 
 /// What a link keeps of the READMEs a worker sent that would have
@@ -6222,6 +6230,9 @@ impl Exchange {
             if let Some(long) = self.long.get_mut(id) {
                 long.remove(key);
             }
+            if key == README {
+                self.untaken.front.unheld.remove(id);
+            }
             let lapsed = self.unanswered.remove(&file);
             // Only a file that crosses is asked, so no name a worker says
             // reaches past the quest's own, nor what is beside its copy.
@@ -7222,6 +7233,14 @@ impl Exchange {
                 if self.long.get(quest).is_some_and(|long| !long.is_empty()) {
                     said.push("at paths longer than a worker may write".to_owned());
                 }
+                if self.untaken.front.unheld.contains(quest) {
+                    said.push(format!(
+                        "its README not taken, since its front matter would land here \
+                         open past {WORKER_FRONT_MOST} bytes and this machine holds no \
+                         README of the quest: the seat that wrote it ends this by closing \
+                         its front matter"
+                    ));
+                }
                 format!("{quest} ({})", said.join(", "))
             })
             .collect();
@@ -7256,6 +7275,15 @@ impl Exchange {
         let long = self.long.iter().filter(|(quest, _)| written(quest));
         let long = long.flat_map(|(quest, files)| files.iter().map(move |file| (quest, file)));
         files.extend(long.map(|(quest, file)| (quest.as_str(), file.as_str())));
+        // So does a README not taken where this machine holds none
+        // ([`Self::keeping_front`]): the worker holds the only copy.
+        let unheld = self
+            .untaken
+            .front
+            .unheld
+            .iter()
+            .filter(|quest| written(quest));
+        files.extend(unheld.map(|quest| (quest.as_str(), README)));
         // A ledger that can't be read counts every file kept of its quest,
         // so a fault here holds a machine rather than letting it go.
         // What a worker holds of a quest it may write, kept to hear at
@@ -7880,11 +7908,13 @@ impl Exchange {
     /// and before the wait is read ([`Self::waiting_on`]). No ledger
     /// is opened where nothing was refused.
     fn says_let_go(&mut self) {
-        if !self.worker || (self.full.is_empty() && self.long.is_empty()) {
+        let unheld = &self.untaken.front.unheld;
+        if !self.worker || (self.full.is_empty() && self.long.is_empty() && unheld.is_empty()) {
             return;
         }
         let ledgers = self.places.ledgers();
-        let kept: BTreeSet<String> = self.full.keys().chain(self.long.keys()).cloned().collect();
+        let kept = self.full.keys().chain(self.long.keys()).chain(unheld);
+        let kept: BTreeSet<String> = kept.cloned().collect();
         for quest in kept {
             if ledgers.shares(&quest) {
                 self.keep_waited(&quest);
@@ -7919,7 +7949,8 @@ impl Exchange {
             return;
         }
         let long = self.long.get(id).map_or(0, BTreeSet::len);
-        let files = usize::from(self.full.contains_key(id)) + long;
+        let unheld = usize::from(self.untaken.front.unheld.contains(id));
+        let files = usize::from(self.full.contains_key(id)) + long + unheld;
         // A worker that removed or renamed every file refused of the
         // quest, as its sessions are told to, holds nothing refused.
         if files == 0 {
@@ -10289,6 +10320,7 @@ impl Exchange {
         self.say_let_go(id);
         self.full.remove(id);
         self.long.remove(id);
+        self.untaken.front.unheld.remove(id);
     }
 
     /// What a worker says of a gate's files, answered here, or `None`
@@ -13374,8 +13406,12 @@ impl Exchange {
     /// off does ([`Self::keeping_mark`]), the quest's sessions told
     /// why ([`Self::kept_open`]); where this machine holds no
     /// README of the quest it is not taken at all, since a copy
-    /// beside no file would be said back as a file deleted here.
-    /// The log says so once a link a quest.
+    /// beside no file would be said back as a file deleted here,
+    /// and the worker, which then holds the only copy, is waited on
+    /// for it ([`Self::waited_on`]). The log says so once a link a
+    /// quest. A merge of the two that would land so is a merge
+    /// that can't be made ([`appended`]): the worker's own README
+    /// is what the log and the telling speak of, never a merge.
     fn keeping_front(
         &mut self,
         id: &str,
@@ -13384,15 +13420,19 @@ impl Exchange {
         body: Option<&[u8]>,
     ) -> Whole {
         let readme = shared.place == Place::Record && shared.path == "README.md";
-        let written = match &whole {
-            Whole::As(Settled::Take) => body,
-            Whole::Merged(_, merged) => Some(merged.as_bytes()),
-            _ => None,
-        };
-        let (true, true, Some(written)) = (self.worker, readme, written) else {
+        if !(self.worker && readme) {
             return whole;
+        }
+        // Weighed afresh each time, so a refusal whose take then
+        // failed leaves its telling for no later copy put beside.
+        self.untaken.front.beside = None;
+        let open = |written: &[u8]| !front_within(&local(written, &quest.home), WORKER_FRONT_MOST);
+        let whole = match whole {
+            Whole::Merged(_, merged) if open(merged.as_bytes()) => appended(quest, shared, body),
+            whole => whole,
         };
-        if front_within(&local(written, &quest.home), WORKER_FRONT_MOST) {
+        let taken = body.filter(|_| matches!(whole, Whole::As(Settled::Take)));
+        if !taken.is_some_and(open) {
             return whole;
         }
         let here = !matches!(quest.seen_of(shared), Ok(None));
@@ -13415,6 +13455,7 @@ impl Exchange {
             self.untaken.front.beside = Some(id.to_owned());
             Whole::As(Settled::Beside)
         } else {
+            self.untaken.front.unheld.insert(id.to_owned());
             Whole::As(Settled::Keep)
         }
     }
@@ -15442,14 +15483,19 @@ fn front_closed(readme: &str) -> bool {
 /// Whether a README holding `readme` says its word within its
 /// first `most` bytes: it holds no more than them, or they, cut
 /// back to their last whole line, are text that holds its front
-/// matter whole ([`front_closed`]).
+/// matter whole ([`front_closed`]). Where they hold no whole line
+/// the first line runs past them, and the front matter is whole
+/// only where that line, read to its end, opens none.
 fn front_within(readme: &[u8], most: usize) -> bool {
     let Some(head) = readme.get(..most).filter(|_| readme.len() > most) else {
         return true;
     };
-    let whole = head.iter().rposition(|byte| *byte == b'\n');
-    let whole = whole.map_or(0, |at| at + 1);
-    whole > 0 && std::str::from_utf8(&head[..whole]).is_ok_and(front_closed)
+    let Some(whole) = head.iter().rposition(|byte| *byte == b'\n') else {
+        let first = readme.split(|byte| *byte == b'\n').next();
+        let first = first.unwrap_or_default();
+        return std::str::from_utf8(first).map(str::trim_end) != Ok("---");
+    };
+    std::str::from_utf8(&head[..=whole]).is_ok_and(front_closed)
 }
 
 /// Whether a quest's README says it has ended: its front matter's `status`

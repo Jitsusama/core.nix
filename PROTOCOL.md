@@ -8342,17 +8342,26 @@ A change found while hearing the other end is said at the next look:
   that machine's files of it swept at its word. Whose writing ended
   it is kept in the quest's ledger before that README is written, so
   an end started again between the two keeps the scratch still. A
-  README that is no text says nothing of the quest's end, and a
-  worker's that is no text isn't taken, which the log says. Nor is
-  a worker's README of more than 262,144 bytes as it would land,
-  each home mark written back, written here where those first
-  bytes leave its front matter open or hold no whole line: a
-  quarter of what a look reads, so that no worker's README leaves
-  a quest's end where a look reads none. It is put beside this
-  machine's, the quest's sessions told to leave its front matter
-  out, or, where this machine holds no README of the quest, isn't
-  taken, the quest's other files crossing as ever; the log says
-  so once a link a quest. Whose
+  README that is no text as far as a look reads it says nothing of
+  the quest's end, and a worker's that is no text isn't taken,
+  which the log says. Nor is a worker's README of more than
+  262,144 bytes as it would land, each home mark written back,
+  written here where those first bytes leave its front matter
+  open: a quarter of what a look reads, so that what this
+  machine's sessions add to it after has room. It is put beside
+  this machine's, the quest's sessions told to leave its front
+  matter out; a merge of the two that would land so isn't made,
+  and they settle as two that can't be merged do, the worker's
+  beside this machine's. Where this machine holds no README of
+  the quest it isn't taken, the quest's other files crossing as
+  ever, and the worker, which holds the only copy, is waited on
+  for it as for a file at a path too long to write, its handover
+  saying why, until it says its README again, which is judged
+  again, or the quest is no longer its to write or shared here.
+  So a seat can hold its own room from being let go by one such
+  README, as by a file at such a path, and the seat that wrote
+  it ends that by closing its front matter. The log says either
+  refusal once a link a quest. Whose
   end it is is forgotten as a worker's README saying the quest live
   is taken, and at the first look that reads the README here as
   text saying it live, never one that finds none or can't read it,
