@@ -374,3 +374,70 @@ async fn entries_asked_over_a_link_are_held_to_an_asks_shape_and_to_this_machine
         "and no reader heard of any of them"
     );
 }
+
+/// The line an ask is refused by where its process isn't known to
+/// be the one that connected.
+const TAKEN: &str = "the process that asked can't be told from one that took its number since";
+
+/// The ask for the entries of the session `s-a` that a link's end
+/// says [`MAKER`] made over a link its key proved, as a line.
+fn makers_ask() -> String {
+    let ask = json!({"from": MAKER, "asked": {"session": "s-a"}, "proven": true, "made": true});
+    format!("{}\n", json!({"EntriesFor": ask}))
+}
+
+// A reading of 10 December 2026: where a person works, a node said
+// a session's entries to whatever process held the asker's number
+// as the answer began, where the person's own ask is held to the
+// process that connected. A process's number is taken again once it
+// ends, so one that took a link's end's number could read a
+// session's log. The first test of this file is the control: the
+// same room answers the same words from a process that still is
+// the one that connected.
+#[tokio::test]
+async fn entries_asked_over_a_link_are_held_to_the_process_that_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, true);
+    asks_as(dir.path(), false);
+    reads(&mut link, dir.path(), "true", &entry("e1"));
+    let pid = std::process::id();
+    let stat = dir.path().join(format!("proc/{pid}/stat"));
+    let (asking, answering) = UnixStream::pair().expect("a connection's two ends");
+    tokio::spawn(serve(answering, link.clone()));
+    let mut said = BufReader::new(asking).lines();
+    // A line the node answers at once, so it has read by now when
+    // the process at its connection began.
+    let asker = said.get_mut().get_mut();
+    let unknown = asker.write_all(b"\"NoWordOfTheNodes\"\n").await;
+    unknown.expect("a first line is written whole");
+    let first = next(&mut said).await;
+    assert!(first.get("Err").is_some(), "the node refuses it: {first}");
+    // The number its end connected by is another process's by now:
+    // one that began later.
+    let later = format!("{pid} (x) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 {pid}1 0\n");
+    fs::write(&stat, later).expect("its stat is written again");
+    let asker = said.get_mut().get_mut();
+    let written = asker.write_all(makers_ask().as_bytes()).await;
+    written.expect("the ask is written whole");
+    assert_eq!(
+        next(&mut said).await,
+        json!({"Err": TAKEN}),
+        "a process that took the asker's number is said nothing"
+    );
+    // When its end began can't be read as its connection is taken up.
+    fs::remove_file(&stat).expect("its stat is gone");
+    let (mut asking, answering) = UnixStream::pair().expect("a connection's two ends");
+    tokio::spawn(serve(answering, link.clone()));
+    let written = asking.write_all(makers_ask().as_bytes()).await;
+    written.expect("the ask is written whole");
+    let mut said = BufReader::new(asking).lines();
+    assert_eq!(
+        next(&mut said).await,
+        json!({"Err": START_UNREAD}),
+        "nor is one the node can't tell from such a process"
+    );
+    assert!(
+        !dir.path().join("asked").exists(),
+        "and no reader heard of either"
+    );
+}

@@ -15713,8 +15713,7 @@ impl<S: Store> Shared<S> {
         // that asked read one number, and a connection the kernel
         // names no process of has one refusal.
         let pid = self.client.ok_or_else(|| asker::unnamed(does))?;
-        let (began, processes) = (self.client_started, self.processes.clone());
-        let judging = processes.clone();
+        let judging = self.processes.clone();
         tokio::task::spawn_blocking(move || asker::persons_own(Some(pid), &judging, does))
             .await
             .map_err(|error| format!("who asks couldn't be told: {error}"))??;
@@ -15725,13 +15724,29 @@ impl<S: Store> Shared<S> {
                 since_unlisted(unlisted.as_ref())
             ));
         }
+        self.held_to_its_asker(pid).await
+    }
+
+    /// Holds what an ask is answered to the process `pid` that
+    /// connected, once its asker is judged: a process's number is
+    /// taken again once it ends and the judging goes by that
+    /// number, so the start the node read of it as the connection
+    /// was taken up is read again now ([`worker::still_the_asker`]).
+    ///
+    /// # Errors
+    ///
+    /// [`START_UNREAD`] where the node reads when a process began
+    /// and read no start of this one then; that the process can't
+    /// be told from one that took its number since; or that who
+    /// asks couldn't be told.
+    async fn held_to_its_asker(&self, pid: i32) -> Result<(), String> {
+        let (began, processes) = (self.client_started, self.processes.clone());
         if began.is_none() && worker::reads_starts(&processes) {
             return Err(START_UNREAD.to_owned());
         }
         tokio::task::spawn_blocking(move || worker::still_the_asker((pid, began), &processes))
             .await
-            .map_err(|error| format!("who asks couldn't be told: {error}"))??;
-        Ok(())
+            .map_err(|error| format!("who asks couldn't be told: {error}"))?
     }
 
     /// Updates `machine` to its configuration's main: this one through its

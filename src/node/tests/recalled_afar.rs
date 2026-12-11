@@ -396,3 +396,47 @@ async fn a_recall_over_a_link_is_held_to_what_one_ask_may_hold_and_to_this_machi
         "and no reader heard of either"
     );
 }
+
+/// The line an ask is refused by where its process isn't known to
+/// be the one that connected.
+const TAKEN: &str = "the process that asked can't be told from one that took its number since";
+
+// A reading of 10 December 2026: where a person works, a node
+// answered a recall said to be its maker's to whatever process held
+// the asker's number as the answer began. The person's own recall is
+// held to the process that connected, since a process's number is
+// taken again once it ends; this one wasn't, so a process that took
+// a link's end's number could be answered what sessions wrote. The
+// first ask is the control: the same room answers the same words
+// while the asker is still the process that connected.
+#[tokio::test]
+async fn a_recall_over_a_link_is_held_to_the_process_that_asked_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, true);
+    reads(&mut link, dir.path(), "true", &found());
+    let sessions = || json!([seeks("s-a")]);
+    let control = recalled_for(&link, (MAKER, true, true), sessions()).await;
+    assert!(
+        control.is_ok(),
+        "the control: the process that connected is answered: {control:?}"
+    );
+    fs::remove_file(dir.path().join("asked")).expect("the control's ask is cleared");
+    // The number its end connected by is another process's by now.
+    link.client_started = Some(311);
+    assert_eq!(
+        recalled_for(&link, (MAKER, true, true), sessions()).await,
+        Err(TAKEN.to_owned()),
+        "a process that took the asker's number is answered nothing"
+    );
+    // When its end began wasn't read as its connection was taken up.
+    link.client_started = None;
+    assert_eq!(
+        recalled_for(&link, (MAKER, true, true), sessions()).await,
+        Err(START_UNREAD.to_owned()),
+        "nor is one the node can't tell from such a process"
+    );
+    assert!(
+        !dir.path().join("asked").exists(),
+        "and no reader heard of either"
+    );
+}

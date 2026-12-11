@@ -309,10 +309,12 @@ impl<S: Store> Shared<S> {
     ///
     /// # Errors
     ///
-    /// [`recall::ONLY_ITS_MAKER`] from any other asker; where the
-    /// ask names what is no id ([`unasked`]) or a session the
-    /// record shows on another machine; where this node was given
-    /// no reader; or in [`afar_busy`]'s words while
+    /// [`recall::ONLY_ITS_MAKER`] from any other asker; what
+    /// [`Shared::makers_alone`] refuses its maker's asker with,
+    /// where its process isn't known to be the one that connected;
+    /// where the ask names what is no id ([`unasked`]) or a session
+    /// the record shows on another machine; where this node was
+    /// given no reader; or in [`afar_busy`]'s words while
     /// [`AFAR_AT_ONCE`] are being answered.
     async fn entries_for(&self, asked: EntriesFor) -> Result<mpsc::Receiver<Entered>, String> {
         let EntriesFor {

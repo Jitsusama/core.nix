@@ -578,12 +578,18 @@ impl<S: Store> Shared<S> {
     /// asker was refused, and once for each thing read that a
     /// machine named wasn't read as its maker.
     ///
+    /// An asker read as its maker's is then held to the process
+    /// that connected, as the person's own recall is
+    /// ([`Shared::held_to_its_asker`]).
+    ///
     /// # Errors
     ///
     /// [`ONLY_ITS_MAKER`] from any other asker, before the ask is
-    /// read; why the ask is past what one may hold ([`Ask::read`]);
-    /// [`AFAR_BUSY`] while [`AFAR_AT_ONCE`] are being read; or that
-    /// who asks couldn't be told.
+    /// read; what [`Shared::held_to_its_asker`] refuses its
+    /// maker's asker with, before the ask is read too; why the ask
+    /// is past what one may hold ([`Ask::read`]); [`AFAR_BUSY`]
+    /// while [`AFAR_AT_ONCE`] are being read; or that who asks
+    /// couldn't be told.
     pub(super) async fn recall_for(&self, asked: &RecallFor) -> Reply {
         let (from, made) = (asked.from.as_str(), asked.proven && asked.made);
         self.makers_alone("recall", (from, made)).await?;
@@ -600,15 +606,19 @@ impl<S: Store> Shared<S> {
     /// Whether what a link's end says `from` asked of what this
     /// machine's sessions wrote, `made` where it says over a link
     /// its key proved that `from` made this machine, is its maker's
-    /// to be answered, as [`Self::recall_for`] says it is judged.
+    /// to be answered, as [`Self::recall_for`] says it is judged,
+    /// and the process at the connection still the one that
+    /// connected ([`Shared::held_to_its_asker`]): the judging goes
+    /// by a process's number, which is taken again once it ends.
     /// `word` names the ask in the lines the log says of it.
     ///
     /// # Errors
     ///
     /// [`ONLY_ITS_MAKER`] from any other asker, the log saying once
     /// that one was refused, and once for each thing read that a
-    /// machine named wasn't read as its maker; or that who asks
-    /// couldn't be told.
+    /// machine named wasn't read as its maker; what
+    /// [`Shared::held_to_its_asker`] refuses with, of an asker read
+    /// as its maker's; or that who asks couldn't be told.
     pub(super) async fn makers_alone(
         &self,
         word: &str,
@@ -616,7 +626,20 @@ impl<S: Store> Shared<S> {
     ) -> Result<(), String> {
         let ((by, claims, _), _) = self.judged_noting().await?;
         let its_makers = self.keeps_a_maker() && self.is_its_makers((made, from), by, &claims);
-        if let Some(why) = its_makers.then(|| self.unread_as_its_maker(from)).flatten() {
+        // Refused as no maker's: an asker not judged its maker's,
+        // and one the kernel names no process of, which has none to
+        // be held to.
+        let Some(asker) = self.client.filter(|_| its_makers) else {
+            let refused = format!(
+                "{word}: refused an asker that said a link's words what this machine's \
+                 sessions wrote: {ONLY_ITS_MAKER}; said once"
+            );
+            if self.untold.first(&refused) {
+                said!("{refused}");
+            }
+            return Err(ONLY_ITS_MAKER.to_owned());
+        };
+        if let Some(why) = self.unread_as_its_maker(from) {
             // Quoted, since its asker names it.
             let unread = format!(
                 "{word}: {from:?} isn't read as the machine that made this one, so it is \
@@ -627,17 +650,7 @@ impl<S: Store> Shared<S> {
             }
             return Err(ONLY_ITS_MAKER.to_owned());
         }
-        if !its_makers {
-            let refused = format!(
-                "{word}: refused an asker that said a link's words what this machine's \
-                 sessions wrote: {ONLY_ITS_MAKER}; said once"
-            );
-            if self.untold.first(&refused) {
-                said!("{refused}");
-            }
-            return Err(ONLY_ITS_MAKER.to_owned());
-        }
-        Ok(())
+        self.held_to_its_asker(asker).await
     }
 
     /// Has the log say, once while the node runs, that `from`, the

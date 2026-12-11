@@ -23842,7 +23842,16 @@ doesn't read so as its maker whatever its link's end says of it, and
 each asker on a machine that keeps no maker, as one that declares
 itself no worker keeps none whatever its record names. The person's
 own machine is such a one, so no room is answered what the sessions
-of the machine that made it wrote. It is answered
+of the machine that made it wrote. Where the node reads when a
+process began, the asker of a recall answered so must also be told
+from any process that took its number since the node took its
+connection up, as the person's own `recall`'s must, and one that
+can't be is refused before any reader is run: in that recall's words
+for it, or, where no person works and it couldn't be as the asker
+was judged, in the one line above, since such a one speaks for no
+link there. Where the node reads no start, as on a Mac, and a person
+works, the number is taken at its word, as for that recall.
+It is answered
 `{"Recalled": {"recalled", "unread", "unread_why"}}` by this machine's
 reader alone, in the shape and
 within the mebibyte of a `recall`'s answer: a session the record
@@ -23930,7 +23939,8 @@ the machine at the link's other end as `{"EntriesFor": {"from",
 `Entries`' `session` and `after`, held to such ids by the node that
 answers it; `proven` and `made` are that end's words of `from`, as
 of a recall it asks for that machine. The asker is judged as that
-recall's is and refused in its one line before any reader is run:
+recall's is, held to the process that connected as that recall's
+is, and refused in that recall's lines before any reader is run:
 the node answers only the machine it reads for itself as its maker,
 whether a person works there or none, so no room is said what the
 sessions of the machine that made it wrote, nor a room beside it's.
