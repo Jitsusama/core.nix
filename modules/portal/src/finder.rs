@@ -774,7 +774,7 @@ fn counted(count: usize) -> String {
 /// The styles a float draws in, each on the floats' shade.
 pub(crate) struct Inks {
     pub(crate) shade: Style,
-    strong: Style,
+    pub(crate) strong: Style,
     pub(crate) text: Style,
     pub(crate) muted: Style,
     rule: Style,
