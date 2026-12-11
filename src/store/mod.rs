@@ -1400,64 +1400,82 @@ fn put_leaving(store: &impl Store, machine: &str, at: jiff::Timestamp) {
 }
 
 /// How far ahead of its caller's clock a mark out of reach may read
-/// and be kept: a minute. A link stamps each drop a millisecond past
-/// the drop before it, so a burst of drops stamps ahead of the clock
-/// by its count, far under a minute; and a minute gains a mark laid
-/// by hand nothing against the day one is kept ([`UNRECORDED_KEPT`]).
+/// and stand: a day. A clock set back between a true mark and the
+/// next marking makes the mark read ahead, by the step less the time
+/// since the mark was made; up to a day ahead it stands as it is, so
+/// no step that small moves a true mark.
 ///
-/// A clock set back by more than that between a true mark and the
-/// next marking makes the mark read as ahead, and it is made anew
-/// from the since handed. Where that since is the clock itself, the
-/// mark counts from then: longer than its true day while the clock
-/// stays back, and once the clock is put right, shorter by as far as
-/// it was back, less the time since. Where it is a link's last word
-/// from before the step, it is as far ahead as the mark it replaces,
-/// and is laid again at each marking until the clock reaches it.
-pub const MARK_AHEAD: i64 = 60 * 1000;
+/// One further ahead is dated anew, from the since handed or from a
+/// day ahead of the clock, whichever is later. The since handed
+/// keeps a true mark where a sweep hands the machine's last link,
+/// which the node keeps in a folder of its own, as it did. The day
+/// ahead keeps a mark laid by hand far ahead from holding for good:
+/// where what is handed is no later, it comes to be a day old
+/// ([`UNRECORDED_KEPT`]) within two days of the marking that meets
+/// it.
+///
+/// KNOWN WRONG: a true mark under a clock more than a day back,
+/// handed a since earlier than its own, as a sweep's clock is where
+/// no last link is kept, is dated a day ahead of that clock, and
+/// once the clock is put right it is let go early. The node does
+/// not read the clock's step itself.
+pub const MARK_AHEAD: i64 = 24 * 60 * 60 * 1000;
 
 /// Marks `fields`, what a carried presence says, out of reach since
 /// `since` as seen at `seen`, by the caller's clock `at`, and says
 /// whether it changed them ([`Store::mark_unreachable`]).
 ///
-/// A since no more than [`MARK_AHEAD`] past `at` stands. So does a
-/// seen beside it that is no further ahead, and nothing is changed:
-/// such a mark is this run's or a killed run's, whose time down
-/// counts as seen. A since that stands with no seen gains `seen`
-/// where one is given, and is left as it is where none is.
+/// A since the presence says, no more than [`MARK_AHEAD`] past
+/// `at`, is the mark's own and is left as it is. A seen beside it
+/// is held to that bound. With no seen beside it, the mark gains
+/// `seen` where one is given, no earlier than its since, and is
+/// left where none is. Nothing else is changed: a mark that stands
+/// whole is this run's or a killed run's, whose time down counts
+/// as seen.
 ///
-/// Two things are no mark, and are made anew from `since` and
-/// `seen` as given, with no seen where none is given: a seen with
-/// no since, which no store writes, since the two are written
-/// together; and a since further ahead than that, which a store
-/// writes only where it is handed one or its clock has since been
-/// set back, and which comes to be a day old only that much later.
-/// What is handed is written as given, read against no clock. A
-/// seen that far ahead beside a since that stands counts for
-/// nothing until the clock reaches it, so it gives way to `seen`
-/// where one is given, and is left where none is.
+/// A since further ahead is dated anew: from `since` or from
+/// [`MARK_AHEAD`] past `at`, whichever is later. A seen beside it
+/// is written as that date, as one given is where it is no later,
+/// since nothing was seen before the mark's own date.
+///
+/// With no since there is no mark of a store's, a seen alone being
+/// what no store writes, since the two are written together. One
+/// is made from `since` as given, with `seen` no earlier than it
+/// where one is given and no seen where none is, and what earlier
+/// runs saw (`unreachableSeenFor`) is taken away with the mark
+/// that was none.
 pub(crate) fn marks_out_of_reach(
     fields: &mut serde_json::Map<String, Value>,
     since: i64,
     seen: Option<i64>,
     at: i64,
 ) -> bool {
-    let kept = |word: &str| {
-        let stamp = fields.get(word).and_then(Value::as_i64);
-        stamp.filter(|stamp| stamp.saturating_sub(at) <= MARK_AHEAD)
+    let most = at.saturating_add(MARK_AHEAD);
+    let laid = |word: &str| fields.get(word).and_then(Value::as_i64);
+    let stood = (laid("unreachableSince"), laid("unreachableSeen"));
+    let (since, seen) = match stood {
+        (Some(stood), had) if stood <= most => {
+            let held = had.map(|had| had.min(most));
+            (stood, held.or(seen.map(|seen| seen.max(stood))))
+        }
+        (Some(_), had) => {
+            let since = since.max(most);
+            let beside = had.map(|_| since);
+            (since, beside.or(seen.map(|seen| seen.max(since))))
+        }
+        (None, _) => {
+            fields.remove("unreachableSeenFor");
+            (since, seen.map(|seen| seen.max(since)))
+        }
     };
-    let since = match (kept("unreachableSince"), kept("unreachableSeen"), seen) {
-        (Some(_), Some(_), _) | (Some(_), None, None) => return false,
-        (kept, _, _) => kept.unwrap_or(since),
-    };
+    if (Some(since), seen) == stood {
+        return false;
+    }
     fields.insert("unreachableSince".to_owned(), Value::from(since));
     match seen {
-        Some(seen) => {
-            fields.insert("unreachableSeen".to_owned(), Value::from(seen.max(since)));
-        }
-        None => {
-            fields.remove("unreachableSeen");
-        }
-    }
+        Some(seen) => fields.insert("unreachableSeen".to_owned(), Value::from(seen)),
+        None => fields.remove("unreachableSeen"),
+    };
     true
 }
 
