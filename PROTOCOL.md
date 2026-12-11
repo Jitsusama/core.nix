@@ -16315,7 +16315,22 @@ which pi begins a new session under an id it finds none of. A bare
 `pi` is the one the login finds, so it fences habit alone, and each
 ended session once an hour through each node, and the 768, bound what
 it hides. A second bringing back the same one within the hour counts
-as new work, unless the first failed, which brought nothing back. An
+as new work, unless the first failed, which brought nothing back.
+THE NODE'S OWN BRINGING BACK of a session that stood on its machine,
+after a carry of it failed with nothing started or after a boot, is
+booked as that session's resume whether or not a row of the session
+stands, and is held to the 768 alone: its second in the hour counts
+toward nothing either, since no asker chose it and the session stood
+there until its carry or the boot closed it. The book tells it by
+words it keeps already: a line that says `resumes`, came by no link,
+is shaped as no carry's arrival, and says `left_started_by` or
+`left_with_no_starter`. Until 11 December 2026 such a start was new
+work where no row of its session stood, as on a machine whose node
+keeps the presences once a carry closed the session, and from its
+second in the hour everywhere: the limits paced it where agents had
+filled the hour, and the session stayed closed. Past the 768 it
+counts as new work still, and one the limits then pace is asked
+nothing again. An
 agent's start bringing back a session on its own machine while
 another start of it is going, or within two minutes of one that
 didn't fail, counted or not, is refused, and kept as refused, as is
