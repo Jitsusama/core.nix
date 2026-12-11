@@ -82,7 +82,8 @@ pub(super) fn seen(wants: &Value, address: &str) -> Option<Answer> {
 /// offers no choice and wants no words of his, while it waits or
 /// was opened, and only naming the raising the look says where it
 /// says one: any other is answered by nothing here, and so is one
-/// whose id isn't a plain line or whose raising is no count.
+/// whose raising is no count or whose id isn't a plain line, a
+/// letter that draws nothing or orders those beside it in it.
 pub(super) fn stood(given: &Value) -> Option<Answer> {
     let picks = match &given["choices"] {
         Value::Null => false,
@@ -92,12 +93,13 @@ pub(super) fn stood(given: &Value) -> Option<Answer> {
     let words = !matches!(given["words"], Value::Null | Value::Bool(false));
     let stands = matches!(given["state"].as_str(), Some("waiting" | "opened"));
     let id = given["id"].as_str()?;
-    let plain = id.trim() == id && !id.chars().any(char::is_control);
+    let plain = id.trim() == id && !id.chars().any(crate::journal::unseen);
     let raised = match &given["raised"] {
         Value::Null => None,
         said => Some(said.as_u64().filter(|count| *count <= RAISED_MOST)?),
     };
-    let sized = !id.is_empty() && id.len() <= ID_MOST;
+    // One with no id is no look at all (looks.rs).
+    let sized = id.len() <= ID_MOST;
     (!picks && !words && stands && plain && sized).then(|| Answer {
         address: String::new(),
         names: Names::Look(id.to_owned()),
@@ -246,6 +248,14 @@ mod tests {
             ..told
         };
         assert_eq!(answer(saying("s1", json!({}))), Some(uncounted));
+        // The longest id and the most raisings there are still go.
+        let most = json!({"id": "k".repeat(ID_MOST), "raised": RAISED_MOST});
+        let bound = answer(saying("s1", most)).expect("answered at its bounds");
+        assert_eq!(
+            (bound.names, bound.raised),
+            (Names::Look("k".repeat(ID_MOST)), Some(RAISED_MOST)),
+            "a look at its bounds is answered as it says"
+        );
         // One that offers a choice, wants his words, has left his
         // list, counts its raisings unplainly, isn't named on one
         // plain line or isn't a cell's here waits for him.
@@ -262,6 +272,7 @@ mod tests {
             ("s1", json!({"raised": RAISED_MOST + 1})),
             ("s1", json!({"id": " L7"})),
             ("s1", json!({"id": "L\n7"})),
+            ("s1", json!({"id": "L\u{202e}7"})),
             ("s1", json!({"id": "k".repeat(ID_MOST + 1)})),
             ("s2", json!({})),
         ] {
