@@ -4055,6 +4055,35 @@ async fn a_start_placed_nowhere_here_is_kept_as_arisen_here_unless_the_room_refu
     );
 }
 
+// What that word must leave be, each passing before it was written:
+// a carry that failed at a step the node reads nothing more of
+// keeps no word of where. Its push failed on this machine; and a
+// start a link answered otherwise than that nothing began may run
+// where it went, which the step says already.
+#[tokio::test]
+async fn a_carry_failed_at_its_push_or_at_a_start_that_may_run_keeps_no_word_of_where() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let pushed = dir.path().join("push");
+    let (skiff, session, began) = carried_on(&pushed, "WCJQSG");
+    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("push", "it failed"));
+    let _held = given_and_held(&pushed, Box::pin(failing)).await;
+    assert_eq!(
+        arose_kept(&skiff),
+        Value::Null,
+        "a push says nothing of where"
+    );
+    let asked = dir.path().join("start");
+    let (skiff, session, began) = carried_on(&asked, "WCJQSG");
+    harness_knows_unsent(&skiff);
+    let why = arrival_asked_of_tern(&skiff, Some("tern has no room for it")).await;
+    brings_none_back(&skiff, &asked, (&session, began), &why).await;
+    assert_eq!(
+        arose_kept(&skiff),
+        Value::Null,
+        "nor does a start that may run"
+    );
+}
+
 // An ask under a name an earlier carry's ask went out by, and was
 // never answered, goes where the first went. Whatever it is
 // answered, the first may have been handed on, and a later carry

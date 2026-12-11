@@ -391,6 +391,11 @@ areas sharing one would hide one from a reader:
   looks of one node holds its machine from the next.
   A failure at its push, its share or its close, one longer ago,
   one at another machine and another asker's hold nothing.
+  By the word its line keeps of where the failure arose, a share
+  the room never came to hold holds that room, said as the carry's
+  share, and a start this node refused itself holds none; any
+  other failure holds as it does with no such word, and the half
+  hour is held a minute short of its end and lifted at it.
 - `room_given.rs`: a room's own carry held to what its own disk says
   the room beside would refuse the seat's start for. Its carry
   refuses, and its look passes over every room for, a quest the room
@@ -503,7 +508,11 @@ areas sharing one would hide one from a reader:
   took and one no judgement tells of are left, the orderer told why,
   and the word taken back from one that may run elsewhere; each back
   here is asked once to go on. A failure is kept against the carry
-  that failed, never one ordered since. One whose done file another
+  that failed, never one ordered since, and says where it arose: a
+  start the room's end refused, its node declined or no link took
+  arose there, one placement here answered nowhere arose here, and
+  a push or a start that may run says nothing of where. One whose
+  done file another
   carry holds has no word left and is started by nobody, nor has
   one started from before the node held it; the node holds the done
   file of a session it brings back from its word until its own
@@ -567,7 +576,7 @@ areas sharing one would hide one from a reader:
   with no start sent; the stop refuses the start that brings its
   session back too, which is told and kept as owed; and the first
   look once the stop is let go brings it back, asks it to go on and
-  tells of it, once.
+  tells of it, once. The failure is kept as one arisen here.
 - `named_before.rs`: a carry's start asked under a name an earlier
   ask went out by and was never answered. The first ask may have
   begun where it went, so the name stays one to ask again under
@@ -869,7 +878,8 @@ areas sharing one would hide one from a reader:
   the look after a stop too; a no, or a yes of a start marked as
   another machine's, brings none back, and the carry waits before it
   is asked after again. Each ask goes by the link of the machine its
-  carry went to, and by no other machine's.
+  carry went to, and by no other machine's. The failure kept on
+  that yes says it arose where the carry went.
 - `secret.rs`: a secret's value handed to a node. A room takes one
   only from the end of its link with the machine its record says made
   it, refuses one past a bound in fixed words, and, having no place

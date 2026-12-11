@@ -366,3 +366,75 @@ async fn a_start_this_node_refused_itself_holds_no_machine() {
         "tern was asked nothing, so it takes the next: {lines:?}"
     );
 }
+
+// What the word of where must leave as it was, each passing on
+// main's code, which reads no such word: a start that began nothing
+// where it went holds as it did, and is said as the carry's start; a
+// start or an answer holds whatever the word says; a share that
+// failed here, or whose word is none this program writes, holds
+// nothing, and a start that began nowhere whose word is no such
+// word holds as one with no word does. So a node gone back to a
+// main without the word reads a line that holds it as it read one
+// before.
+#[tokio::test]
+async fn a_word_of_where_changes_no_other_failure() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    for (case, failed, holds) in [
+        ("refused there", ("start-unsent", "there"), Some("start")),
+        ("a start", ("start", "here"), Some("start")),
+        ("an answer", ("answer", "here"), Some("answer")),
+        ("no such word", ("start-unsent", "elsewhere"), Some("start")),
+        ("a share here", ("share", "here"), None),
+        ("a share, no such word", ("share", "elsewhere"), None),
+    ] {
+        let socket = dir.path().join(case).join("work.sock");
+        let (lines, said) = looks_after_one_where(&socket, failed).await;
+        let last = lines.last().expect("a line");
+        match holds {
+            Some(step) => assert!(
+                lines.iter().all(|line| line["choice"] != "carry")
+                    && (last["why"].as_str()).is_some_and(|why| why.contains(&held(step, said))),
+                "{case}: tern is held, and said so: {lines:?}"
+            ),
+            None => assert_eq!(
+                (&last["choice"], &last["to"]),
+                (&json!("carry"), &json!("tern")),
+                "{case}: tern takes the next: {lines:?}"
+            ),
+        }
+    }
+}
+
+// The half hour itself, which the cases above saw held at eight
+// minutes and lifted at forty-three (our council, 000295): a
+// failure said twenty-nine minutes before the last look holds at
+// every look, and one said thirty-one is held at the look a minute
+// short of the half hour and carried to at the look that reaches it.
+#[tokio::test]
+async fn a_failure_holds_its_machine_for_thirty_minutes_and_no_longer() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let own = ease::by("skiff");
+    let held_still = dir.path().join("held").join("work.sock");
+    let (lines, said) =
+        looks_after_a_failure(&held_still, (&own, "tern"), 40, &[("start", 29)]).await;
+    assert!(
+        lines.iter().all(|line| line["choice"] != "carry")
+            && (lines.last().and_then(|line| line["why"].as_str()))
+                .is_some_and(|why| why.contains(&held("start", said))),
+        "twenty-nine minutes on, tern is held still: {lines:?}"
+    );
+    let lifted = dir.path().join("lifted").join("work.sock");
+    let (lines, said) = looks_after_a_failure(&lifted, (&own, "tern"), 40, &[("start", 31)]).await;
+    let [.., before, last] = &lines[..] else {
+        panic!("two looks or more: {lines:?}");
+    };
+    assert!(
+        (before["why"].as_str()).is_some_and(|why| why.contains(&held("start", said))),
+        "a minute short of the half hour, tern is held: {lines:?}"
+    );
+    assert_eq!(
+        (&last["choice"], &last["to"]),
+        (&json!("carry"), &json!("tern")),
+        "and at the half hour it takes the next: {lines:?}"
+    );
+}
