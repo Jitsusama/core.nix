@@ -23,10 +23,10 @@ fn reviver(folder: &Path) -> Reviver {
 /// What the jobs slice standing in `folder` was last asked for, in
 /// bytes.
 fn asked(folder: &Path) -> u64 {
-    let told = fs::read_to_string(folder.join("memory.reclaim")).unwrap();
-    let (bytes, how) = told.split_once(' ').expect("an ask says how it is taken");
-    assert_eq!(how, "swappiness=0", "the ask was not for cache alone");
-    bytes.parse().unwrap()
+    fs::read_to_string(folder.join("memory.reclaim"))
+        .unwrap()
+        .parse()
+        .unwrap()
 }
 
 /// /proc/zoneinfo's shape for two nodes, cut to what it says of each
@@ -106,7 +106,7 @@ fn a_give_up_asks_the_jobs_slice_for_memory_back() {
         reviver.said,
         [
             "kswapd gave up reclaiming, 611 MiB short of its high marks, so the jobs slice \
-          gave back 1024 MiB of cache to bring it back."
+          gave back 1024 MiB to bring it back."
         ]
     );
 }
@@ -128,7 +128,7 @@ fn a_give_up_with_room_to_spare_asks_for_the_least() {
         reviver.said,
         [
             "kswapd gave up reclaiming, 0 MiB short of its high marks, so the jobs slice \
-          gave back 64 MiB of cache to bring it back."
+          gave back 64 MiB to bring it back."
         ]
     );
 }
@@ -150,7 +150,7 @@ fn a_give_up_short_of_room_asks_for_its_shortfall() {
         reviver.said,
         [
             "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
-          gave back 570 MiB of cache to bring it back."
+          gave back 570 MiB to bring it back."
         ]
     );
 }
@@ -185,7 +185,7 @@ fn a_shortfall_is_counted_in_the_kernels_own_pages() {
         reviver.said,
         [
             "kswapd gave up reclaiming, 93 MiB short of its high marks, so the jobs slice \
-          gave back 187 MiB of cache to bring it back."
+          gave back 187 MiB to bring it back."
         ]
     );
 }
@@ -208,7 +208,7 @@ fn a_give_up_whose_room_cannot_be_read_asks_for_the_whole() {
         reviver.said,
         [
             "kswapd gave up reclaiming, how far short of its high marks can't be read, so the \
-          jobs slice gave back 1024 MiB of cache to bring it back."
+          jobs slice gave back 1024 MiB to bring it back."
         ]
     );
     let pageless = self::folder("pageless");
@@ -228,7 +228,7 @@ fn a_give_up_whose_room_cannot_be_read_asks_for_the_whole() {
             "The kernel won't say how many bytes a page is, so each time kswapd gives up the \
              jobs slice is asked for 1024 MiB, sized to nothing.",
             "kswapd gave up reclaiming, how far short of its high marks can't be said of pages \
-             of no known size, so the jobs slice gave back 1024 MiB of cache to bring it back.",
+             of no known size, so the jobs slice gave back 1024 MiB to bring it back.",
         ],
         "each line tells this from a zoneinfo that can't be read, the first said once at the \
          start"
@@ -285,13 +285,13 @@ fn a_give_up_that_outlasts_its_sized_ask_gets_the_rest_of_the_whole() {
         reviver.said,
         [
             "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
-             gave back 570 MiB of cache to bring it back.",
+             gave back 570 MiB to bring it back.",
             "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
-             570 MiB, so the jobs slice gave back 453 MiB of cache to bring it back.",
+             570 MiB, so the jobs slice gave back 453 MiB to bring it back.",
             "kswapd gave up reclaiming and stayed so 5 s after the jobs slice was asked for \
-             453 MiB, so the jobs slice gave back 1024 MiB of cache to bring it back.",
+             453 MiB, so the jobs slice gave back 1024 MiB to bring it back.",
             "kswapd gave up reclaiming and stayed so 10 s after the jobs slice was asked for \
-             1024 MiB, so the jobs slice gave back 1024 MiB of cache to bring it back.",
+             1024 MiB, so the jobs slice gave back 1024 MiB to bring it back.",
             "kswapd came back 18 s after giving up, 285 MiB short of its high marks: the jobs \
              slice was asked 4 times, for 3072 MiB in all, last 2 s before.",
         ]
@@ -335,11 +335,11 @@ fn a_give_up_the_sized_ask_clears_is_asked_of_no_more() {
         reviver.said,
         [
             "kswapd gave up reclaiming, 132 MiB short of its high marks, so the jobs slice \
-             gave back 264 MiB of cache to bring it back.",
+             gave back 264 MiB to bring it back.",
             "kswapd came back 1 s after giving up, 132 MiB short of its high marks: the jobs \
              slice was asked once, for 264 MiB in all, last 1 s before.",
             "kswapd gave up reclaiming, 0 MiB short of its high marks, so the jobs slice \
-             gave back 64 MiB of cache to bring it back.",
+             gave back 64 MiB to bring it back.",
         ]
     );
 }
@@ -375,12 +375,12 @@ fn a_give_up_that_comes_straight_back_gets_the_whole() {
         reviver.said,
         [
             "kswapd gave up reclaiming, 0 MiB short of its high marks, so the jobs slice \
-             gave back 64 MiB of cache to bring it back.",
+             gave back 64 MiB to bring it back.",
             "kswapd came back 1 s after giving up, 0 MiB short of its high marks: the jobs \
              slice was asked once, for 64 MiB in all, last 1 s before.",
             "kswapd gave up reclaiming again 59 s after it came back with the jobs slice asked \
              for 64 MiB in all, 0 MiB short of its high marks, so the jobs slice gave back \
-             1024 MiB of cache to bring it back.",
+             1024 MiB to bring it back.",
         ],
         "the line that begins again names what the give-up before was asked in all"
     );
@@ -403,7 +403,7 @@ fn a_give_up_that_comes_straight_back_gets_the_whole() {
         Some(
             "kswapd gave up reclaiming again 1 s after it came back with the jobs slice asked \
              for 1024 MiB in all, 0 MiB short of its high marks, so the jobs slice gave back \
-             1024 MiB of cache to bring it back."
+             1024 MiB to bring it back."
         ),
         "and says the gibibyte the second was asked, so it isn't read as a sized ask failing"
     );
@@ -617,7 +617,7 @@ fn each_look_says_its_lines_in_the_journal_and_keeps_none() {
     assert_eq!(
         String::from_utf8(journal).unwrap(),
         "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice gave \
-         back 570 MiB of cache to bring it back.\n\
+         back 570 MiB to bring it back.\n\
          kswapd came back 1 s after giving up, 285 MiB short of its high marks: the jobs \
          slice was asked once, for 570 MiB in all, last 1 s before.\n",
         "each line reaches the journal, one to a line, in the look that made it"

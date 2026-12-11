@@ -257,6 +257,15 @@ fn cold(cgroup: &Path) -> Result<Option<Cold>, String> {
     }))
 }
 
+/// The bytes of cache the cgroup at `cgroup` holds that an ask for file
+/// pages alone takes without going on to pages its programs map: its
+/// inactive cache or its file pages nothing maps, whichever is fewer.
+/// None when it has no memory controller of its own, or why it can't be
+/// read.
+pub fn idle_cache(cgroup: &Path) -> Result<Option<u64>, String> {
+    Ok(cold(cgroup)?.map(Cold::ask))
+}
+
 /// What a look sees of one cgroup under the slice.
 struct Seen {
     path: PathBuf,

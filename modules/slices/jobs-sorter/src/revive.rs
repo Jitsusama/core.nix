@@ -51,19 +51,26 @@
 //! seconds a line gives count from when an ask was made, so the time
 //! the ask itself took is among them.
 //!
-//! Every ask is for the slice's cache alone first (`swappiness=0`),
-//! and only where the slice falls short of that is it asked again the
-//! plain way, which takes its programs' memory too. Until 11 December
-//! every ask was the plain one, and the kernel shared it between cache
-//! and programs by its usual balance: in the first forty minutes after
-//! a boot nine asks, 6,231 MiB in all, left 3.8 GiB of the slice's
-//! programs in swap and 1.5 GiB in memory, with 8.9 GiB of idle cache
-//! still in the slice. A page of cache frees the node as well as a page
-//! of a program does, and is read back from the drive only if wanted,
-//! where a program's page is written to swap and faulted back as soon
-//! as the program runs on. A kernel that takes no ask for cache alone
-//! is asked the plain way from then on, said once. The line that ends
-//! a give-up says how much of what was asked was asked of programs too.
+//! Each ask comes off the slice's idle cache first: as much of it as
+//! the slice's `memory.stat` says is inactive and mapped by nothing is
+//! asked for alone (`swappiness=0`), and only what is left of the ask
+//! is asked the plain way, which the kernel shares between cache and
+//! programs. Until 11 December every ask was the plain one: in the
+//! first forty minutes after a boot nine asks, 6,231 MiB in all, left
+//! 3.8 GiB of the slice's programs in swap and 1.5 GiB in memory, with
+//! 8.9 GiB of inactive cache still in the slice. A page of cache frees
+//! the node as well as a page of a program does, and is read back from
+//! the drive only if wanted, where a program's page is written to swap
+//! and faulted back as soon as the program runs on. The ask for cache
+//! alone is held to what is idle because one that falls short goes on
+//! to the pages programs map, their own code among them, before it
+//! says so. Where the kernel gives less idle cache than was read, or
+//! takes no such ask, the whole ask is made the plain way, so no
+//! give-up is left with less than the plain ask gave it: such an ask
+//! can take up to the idle cache more than it was sized to. An ask
+//! counts once in what a give-up was asked in all, however it was
+//! split, and the line that ends a give-up says how much of that the
+//! idle cache alone gave.
 //!
 //! After that a give-up is asked at most once every [`SPACED`],
 //! so one that lasts doesn't empty the jobs slice, and each ask the
@@ -72,6 +79,7 @@
 //! 5 s, 599 in six hours, kept the sorter reclaiming at a whole core and
 //! pushed agents' work into swap without clearing anything.
 
+use crate::leftovers;
 use std::ffi::{c_int, c_long};
 use std::fs;
 use std::io::{self, Write};
@@ -227,9 +235,8 @@ struct GaveUp {
     fell_short: u32,
     /// What it has been asked for in all, in bytes.
     in_all: u64,
-    /// How much of that was asked the plain way, which takes the
-    /// slice's programs' memory too, in bytes.
-    of_programs: u64,
+    /// How much of that its idle cache alone gave, in bytes.
+    of_cache: u64,
     /// The wait before the next ask, once it has been asked for
     /// [`WHOLE`] in all or has fallen short of a sized ask.
     spacing: Duration,
@@ -252,13 +259,13 @@ impl GaveUp {
             (asks, 0) => format!("{asks} times"),
             (asks, fell_short) => format!("{asks} times, {fell_short} of them falling short"),
         };
-        let of_programs = match self.of_programs {
+        let of_cache = match self.of_cache {
             0 => String::new(),
-            bytes => format!(", {} MiB of it of its programs too", mib(bytes)),
+            bytes => format!(", {} MiB of it of idle cache alone", mib(bytes)),
         };
         format!(
             "kswapd came back {} s after giving up, {}: the jobs slice was asked {asks}, \
-             for {} MiB in all{of_programs}, last {} s before.",
+             for {} MiB in all{of_cache}, last {} s before.",
             now.duration_since(self.began).as_secs(),
             self.was_short(),
             mib(self.in_all),
@@ -266,10 +273,10 @@ impl GaveUp {
         )
     }
 
-    /// Counts `gave`, what the slice made of the ask just made.
-    fn count(&mut self, gave: &Gave) {
-        self.in_all = self.in_all.saturating_add(gave.asked);
-        self.of_programs = self.of_programs.saturating_add(gave.of_programs);
+    /// Counts `gave`, what the slice made of an ask for `bytes`.
+    fn count(&mut self, bytes: u64, gave: &Gave) {
+        self.in_all = self.in_all.saturating_add(bytes);
+        self.of_cache = self.of_cache.saturating_add(gave.of_cache);
         if !gave.met {
             self.fell_short = self.fell_short.saturating_add(1);
         }
@@ -282,108 +289,160 @@ pub type Tell = Box<dyn FnMut(&Path, &str) -> io::Result<()> + Send>;
 
 /// What the slice made of one ask.
 struct Gave {
-    /// Whether it gave all that was asked, of its cache or the plain
-    /// way.
+    /// Whether it gave all that was asked.
     met: bool,
-    /// The bytes it was asked for, both ways together.
-    asked: u64,
-    /// The bytes it was asked for the plain way, which takes its
-    /// programs' memory too.
-    of_programs: u64,
+    /// The bytes of that its idle cache alone gave.
+    of_cache: u64,
+}
+
+/// What a plain ask follows, which its line says first.
+enum After {
+    /// Nothing: the whole ask is the plain one.
+    Nothing,
+    /// These bytes of idle cache, given.
+    Cache(u64),
+    /// An ask for these bytes of idle cache that the slice fell short
+    /// of.
+    Short(u64),
 }
 
 /// The jobs slice as it is asked.
 struct Slice {
-    /// Its `memory.reclaim`.
-    reclaim: PathBuf,
+    /// Its cgroup.
+    cgroup: PathBuf,
     tell: Tell,
     /// Whether the kernel takes an ask for cache alone, as far as is
     /// known: it is until the kernel refuses one as no ask at all.
     cache_alone: bool,
+    /// Why its idle cache couldn't be read, as last said.
+    unread: Option<String>,
 }
 
 impl Slice {
-    /// Asks for `bytes` back, of its cache alone where the kernel takes
-    /// that ask, and the plain way where the cache fell short or no
-    /// such ask is taken. Adds the line that says so, after `why`, to
-    /// `said`.
-    fn ask(&mut self, bytes: u64, why: &str, said: &mut Vec<String>) -> Gave {
-        let size = mib(bytes);
-        if self.cache_alone {
-            match (self.tell)(&self.reclaim, &format!("{bytes} swappiness=0")) {
-                Ok(()) => {
+    /// The bytes of idle cache it holds to ask for alone: none where
+    /// the kernel takes no such ask, and none, said once for each
+    /// reason, where it can't be read.
+    fn idle(&mut self, said: &mut Vec<String>) -> u64 {
+        if !self.cache_alone {
+            return 0;
+        }
+        match leftovers::idle_cache(&self.cgroup) {
+            // A cgroup with no memory.stat has no memory.reclaim either,
+            // which the plain ask's own line says.
+            Ok(idle) => {
+                self.unread = None;
+                idle.unwrap_or(0)
+            }
+            Err(why) => {
+                if self.unread.as_deref() != Some(why.as_str()) {
                     said.push(format!(
-                        "{why}, so the jobs slice gave back {size} MiB of cache to bring it back."
+                        "How much idle cache the jobs slice holds can't be read, so it is \
+                         asked the plain way, which takes its programs' memory too: {why}"
+                    ));
+                    self.unread = Some(why);
+                }
+                0
+            }
+        }
+    }
+
+    /// Asks for `bytes` back: of its idle cache alone as far as that
+    /// goes, and the plain way for what is left, or for it all where
+    /// the cache gave less than it read or no such ask is taken. Adds
+    /// the line that says so, after `why`, to `said`.
+    fn ask(&mut self, bytes: u64, why: &str, said: &mut Vec<String>) -> Gave {
+        let cache = self.idle(said).min(bytes);
+        if mib(cache) == 0 {
+            return self.plainly(bytes, &After::Nothing, why, said);
+        }
+        let reclaim = self.cgroup.join("memory.reclaim");
+        match (self.tell)(&reclaim, &format!("{cache} swappiness=0")) {
+            Ok(()) => {
+                let rest = bytes - cache;
+                if mib(rest) == 0 {
+                    said.push(format!(
+                        "{why}, so the jobs slice gave back {} MiB of idle cache to bring it \
+                         back.",
+                        mib(cache)
                     ));
                     return Gave {
                         met: true,
-                        asked: bytes,
-                        of_programs: 0,
+                        of_cache: cache,
                     };
                 }
-                // The kernel's answer to an ask it met in part: the cache
-                // had less to give, and what it had is given.
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                    return self.plainly(
-                        bytes,
-                        bytes,
-                        &format!(
-                            "{why}, and the jobs slice had less than {size} MiB of cache to give"
-                        ),
-                        said,
-                    );
-                }
-                // Its answer to words it doesn't know.
-                Err(error) if error.kind() == io::ErrorKind::InvalidInput => {
-                    self.cache_alone = false;
-                    said.push(
-                        "The kernel takes no ask for cache alone, so each time kswapd gives up \
-                         the jobs slice is asked for its programs' memory too."
-                            .to_owned(),
-                    );
-                }
-                // Anything else a plain ask would meet too.
-                Err(error) => {
-                    said.push(format!(
-                        "{why}, and the jobs slice gave back less than {size} MiB: {error}"
-                    ));
-                    return Gave {
-                        met: false,
-                        asked: bytes,
-                        of_programs: 0,
-                    };
-                }
+                self.plainly(rest, &After::Cache(cache), why, said)
+            }
+            // The kernel's answer to an ask it met in part: what could
+            // be taken is given, and how much it doesn't say.
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                self.plainly(bytes, &After::Short(cache), why, said)
+            }
+            // Its answer to words it doesn't know.
+            Err(error) if error.kind() == io::ErrorKind::InvalidInput => {
+                self.cache_alone = false;
+                said.push(
+                    "The kernel takes no ask for cache alone, so each time kswapd gives up \
+                     the jobs slice is asked the plain way, which takes its programs' \
+                     memory too."
+                        .to_owned(),
+                );
+                self.plainly(bytes, &After::Nothing, why, said)
+            }
+            // Anything else the plain ask is likely to meet too, and
+            // says for itself if it does.
+            Err(error) => {
+                said.push(format!(
+                    "The jobs slice took no ask for {} MiB of idle cache, so it is asked the \
+                     plain way: {error}",
+                    mib(cache)
+                ));
+                self.plainly(bytes, &After::Nothing, why, said)
             }
         }
-        self.plainly(bytes, 0, why, said)
     }
 
-    /// Asks for `bytes` back the plain way, which takes programs'
-    /// memory too, after `before` bytes were asked of the cache alone,
-    /// and adds the line that says so, after `why`, to `said`.
-    fn plainly(&mut self, bytes: u64, before: u64, why: &str, said: &mut Vec<String>) -> Gave {
+    /// Asks for `bytes` back the plain way, which the kernel shares
+    /// between cache and programs, and adds the line that says so,
+    /// after `why` and what went `before`, to `said`.
+    fn plainly(&mut self, bytes: u64, before: &After, why: &str, said: &mut Vec<String>) -> Gave {
         // A reclaim that falls short of the ask says so, having still
         // given back what it could, which is what clears the give-up.
-        let told = (self.tell)(&self.reclaim, &bytes.to_string());
-        let too = if before > 0 {
-            " of its programs too"
-        } else {
-            ""
-        };
-        said.push(match &told {
-            Ok(()) => format!(
-                "{why}, so the jobs slice gave back {} MiB{too} to bring it back.",
-                mib(bytes)
+        let told = (self.tell)(&self.cgroup.join("memory.reclaim"), &bytes.to_string());
+        let size = mib(bytes);
+        said.push(match (before, &told) {
+            (After::Nothing, Ok(())) => {
+                format!("{why}, so the jobs slice gave back {size} MiB to bring it back.")
+            }
+            (After::Nothing, Err(error)) => {
+                format!("{why}, and the jobs slice gave back less than {size} MiB: {error}")
+            }
+            (After::Cache(cache), Ok(())) => format!(
+                "{why}, so the jobs slice gave back {} MiB of idle cache and {size} MiB more \
+                 off cache and programs alike to bring it back.",
+                mib(*cache)
             ),
-            Err(error) => format!(
-                "{why}, and the jobs slice gave back less than {} MiB{too}: {error}",
-                mib(bytes)
+            (After::Cache(cache), Err(error)) => format!(
+                "{why}, so the jobs slice gave back {} MiB of idle cache, and less than \
+                 {size} MiB more off cache and programs alike: {error}",
+                mib(*cache)
+            ),
+            (After::Short(cache), Ok(())) => format!(
+                "{why}, and the jobs slice gave back less than {} MiB of idle cache, so it \
+                 gave back {size} MiB off cache and programs alike to bring it back.",
+                mib(*cache)
+            ),
+            (After::Short(cache), Err(error)) => format!(
+                "{why}, and the jobs slice gave back less than {} MiB of idle cache, and \
+                 less than {size} MiB off cache and programs alike: {error}",
+                mib(*cache)
             ),
         });
         Gave {
             met: told.is_ok(),
-            asked: before.saturating_add(bytes),
-            of_programs: bytes,
+            of_cache: match before {
+                After::Cache(cache) => *cache,
+                After::Nothing | After::Short(_) => 0,
+            },
         }
     }
 }
@@ -426,9 +485,10 @@ impl Reviver {
         }
         Reviver {
             slice: Slice {
-                reclaim: jobs.join("memory.reclaim"),
+                cgroup: jobs.to_path_buf(),
                 tell,
                 cache_alone: true,
+                unread: None,
             },
             page,
             gave_up: None,
@@ -493,7 +553,7 @@ impl Reviver {
                 asks: 1,
                 fell_short: 0,
                 in_all: 0,
-                of_programs: 0,
+                of_cache: 0,
                 spacing: SPACED,
             };
             let why = match again {
@@ -506,7 +566,7 @@ impl Reviver {
                 ),
                 None => format!("kswapd gave up reclaiming, {}", gave_up.was_short()),
             };
-            gave_up.count(&self.slice.ask(ask, &why, &mut self.said));
+            gave_up.count(ask, &self.slice.ask(ask, &why, &mut self.said));
             self.gave_up = Some(gave_up);
             return true;
         };
@@ -534,7 +594,7 @@ impl Reviver {
         gave_up.asked = now;
         gave_up.asked_for = ask;
         gave_up.asks = gave_up.asks.saturating_add(1);
-        gave_up.count(&self.slice.ask(ask, &why, &mut self.said));
+        gave_up.count(ask, &self.slice.ask(ask, &why, &mut self.said));
         true
     }
 }
