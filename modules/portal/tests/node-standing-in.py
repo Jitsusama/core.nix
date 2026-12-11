@@ -361,11 +361,12 @@ def saw(asked: dict[str, object]) -> dict[str, object]:
     that want and the raising it counts, and only as Joel's.
     """
     steer = asked.get("steer")
+    given = steer if isinstance(steer, dict) else {}
     address = str(asked.get("address"))
     needing = [of[0] for of in CELLS if of[2] == NEEDS and of[0] not in LOOK_SEEN]
     said = {"want": LOOK_WANT, "from": "joel", "value": "seen", "raised": 1}
-    told = {name: steer.get(name) for name in said} if isinstance(steer, dict) else {}
-    if address not in needing or told != said or not isinstance(steer.get("at"), str):
+    told = {name: given.get(name) for name in said}
+    if address not in needing or told != said or not isinstance(given.get("at"), str):
         return {"error": {"code": "refused", "message": f"{address} asks something else now"}}
     LOOK_SEEN.add(address)
     return {"steered": {"machine": MACHINE}}

@@ -822,16 +822,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     past_the_end(desk, pictures)
     through_folds(desk, pictures)
     through_his_looks(desk, pictures)
-    press(" ")
-    press("f")
-    held(lambda: shows(FINDER), "Space and f hadn't floated the finder again")
-    press(CHOSEN)
-    press("-k", "Return")
-    glimpsed(desk, pictures, "28c-a-cell-chosen-is-named", LARGE)
-    held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
-    held(lambda: opens(NORMAL), "Return in the finder hadn't left the keys the window's")
-    held(lambda: not shows(LARGE), "the chosen cell's name was still over its screen")
-    shot(pictures, "29-a-cell-chosen")
+    to_a_cell_chosen(desk, pictures, left)
     press("i")
     held(lambda: opens(CELL), "i hadn't given the chosen cell the keys")
     held(lambda: desk.names(CHOSEN_NAMED), "the line hadn't opened with the chosen cell's name")
@@ -842,6 +833,21 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     among_buffers(desk, pictures, title, left)
     narrowed(pictures)
     desk.closed()
+
+
+def to_a_cell_chosen(desk: Desk, pictures: Path, left: str) -> None:
+    """Float the finder again and open the cell chosen in it, which the window names."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    press(" ")
+    press("f")
+    held(lambda: shows(FINDER), "Space and f hadn't floated the finder again")
+    press(CHOSEN)
+    press("-k", "Return")
+    glimpsed(desk, pictures, "28c-a-cell-chosen-is-named", LARGE)
+    held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
+    held(lambda: opens(NORMAL), "Return in the finder hadn't left the keys the window's")
+    held(lambda: not shows(LARGE), "the chosen cell's name was still over its screen")
+    shot(pictures, "29-a-cell-chosen")
 
 
 def through_his_looks(desk: Desk, pictures: Path) -> None:
