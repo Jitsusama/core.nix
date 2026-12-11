@@ -155,7 +155,8 @@ let
     line:
     "${reader} spells an `i32` declaration in a line no status is read from: " + builtins.toJSON line;
   # What is said of a line where a keyword stands as a declaration's
-  # opening would and no `=` follows it.
+  # opening would and no `=` stands between it and the next `//` or
+  # its line's end.
   broken =
     line:
     "${reader} holds a `const` or `static`, in code, a comment or a string, standing as a"
@@ -769,6 +770,10 @@ let
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "        &raw const length,";
       must = [ ];
     };
+    "a reader ending a line at a raw borrow's name" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "        &raw const made";
+      must = [ (broken "&raw const made") ];
+    };
     "a reader ending a line at a raw borrow a call closes on" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "        ptr::read(&raw const made)";
       must = [ ];
@@ -1149,6 +1154,18 @@ let
         gaining "reader" "const UNREACHED: i32 = 11;"
           "const E2BIG: Table<{ 4 / 2 }, i32> = Table([66, 67]);";
       must = [ (unseen "const E2BIG: Table<{ 4 / 2 }, i32> = Table([66, 67]);") ];
+    };
+    "a reader holding a status in a type that compares after its i32" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: Pair<i32, { 4 == 4 }> = Pair(66);";
+      must = [ (unseen "const E2BIG: Pair<i32, { 4 == 4 }> = Pair(66);") ];
+    };
+    "a reader holding a status in a type that compares before its i32, which nothing says" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: Pair<{ 4 == 4 }, i32> = Pair(66);";
+      must = [ ];
     };
     "a reader holding a status by a name it doesn't declare" = {
       gave = stood "reader" "NOT_ITS_MAKER];" "NOT_ITS_MAKER, ELSEWHERE];";

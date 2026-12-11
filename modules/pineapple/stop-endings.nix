@@ -441,11 +441,13 @@ let
       # type spelling `i32`. No two slashes together: an `=` a line
       # comment holds is none of the declaration's, so
       # `const E2BIG: i32 // = OLD;` over `= 66;` is no line a value
-      # is read from (`broken`). A lone slash is the type's own, as
-      # where a list's length is a division. An `=` the type itself
-      # holds, as a comparison in a generic's braces or a trait's
-      # named type does, ends it early: a declaration so typed is
-      # not seen, as one typed by another name for `i32` is not.
+      # is read from (`broken`). A lone slash with more of the type
+      # after it is the type's own, as where a list's length is a
+      # division. An `=` the type itself holds, as a comparison in
+      # a generic's braces or a trait's named type does, ends it
+      # early: ahead of the `i32` it leaves the declaration unseen,
+      # as one typed by another name for `i32` is, and after the
+      # `i32` the line is said as one no status is read from.
       int = "([^=/]|/[^=/])*i32([^=/]|/[^=/])*";
       # The five marks outside ASCII that Rust's lexer takes as
       # blanks, by their numbers, so each is seen here.
@@ -514,14 +516,17 @@ let
       # keyword behind a `'`, a `*`, a `<` or a letter is none: a
       # lifetime, a pointer, the first of a generic's or a longer
       # name. Nor is one before a word holding what no name does,
-      # an equals sign, a brace, a semicolon, a comma, a quote or a
-      # bracket that closes, round or square, as a constant block
-      # opens and a raw borrow, a string's last words or a setting
-      # spelt in a comment end, or before more words than a name. A
-      # colon after the word takes the rest of the line where that
-      # holds no `=` ahead of any `//`, so a generic's constant
-      # behind another parameter, a raw borrow of a path and a
-      # comment's word before a colon are said.
+      # an equals sign, a brace that opens, a semicolon, a comma, a
+      # double quote or a bracket that closes, round or square, as
+      # a constant block opens and a raw borrow that something
+      # closes, a string's last words or a setting spelt in a
+      # comment end, or before more words than a name. A raw borrow
+      # that ends its line at its name is said: a declaration broken
+      # off after its name reads the same. A colon after the word
+      # takes the rest of the line where that holds no `=` ahead of
+      # any `//`, so a generic's constant behind another parameter,
+      # a raw borrow of a path and a comment's word before a colon
+      # are said.
       before = "[[:space:]]*((([^/[:space:]]|/[^/]).*)?[^'*<[:alnum:]_])?";
       label = "[^]:=[:space:]{;,\")]+";
       trail = "(${gap})?(//.*)?";
