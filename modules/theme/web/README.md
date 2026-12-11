@@ -38,8 +38,11 @@ What the theme module gives a website, on every machine:
   what it shows, a drawing's numbers that lead nowhere and links inside
   a drawing marked an image; `help.js` a
   page whose keys take room, beyond one quiet "?" that opens its
-  Keys list; and `first.js` a first screen that doesn't reach what
-  explains the page, or spends room on a reader's way around it.
+  Keys list; `first.js` a first screen that doesn't reach what
+  explains the page, or spends room on a reader's way around it; and
+  `rest.js` what an interface shows at rest that it shouldn't: a legend
+  on its working surface, a thing said twice in one window, a first row
+  cut by the first window and a drawn word over another.
 - `gate-test.py` holds `gate.js`'s masthead to the mark drawn in the head
   or just before it, as `gate-probe-finds-the-sites-mark` runs it, and
   `gate-escape-test.py` holds it to focus coming back after Escape, on a
@@ -50,6 +53,8 @@ What the theme module gives a website, on every machine:
   `help-probe-keeps-the-keys-off-the-page` runs it.
 - `first-test.py` holds `first.js` to a first screen at a desk's window and
   a phone's, as `first-probe-measures-the-first-screen` runs it.
+- `rest-test.py` holds `rest.js` to an interface at rest at the same two
+  windows, as `rest-probe-holds-an-interface-at-rest` runs it.
 - `layout-test.py` holds `layout.js`'s squeeze to cells whose words wrap,
   as `layout-probe-names-a-squeeze-that-wraps` runs it.
 - `homes-test.py` holds `homes.js` to its cases in headless Chromium, as the
