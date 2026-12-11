@@ -191,10 +191,18 @@ the look's own id; unless Return on that last row hands the opener a copy
 of that file, made in the login's runtime folder and named by the sum of
 its bytes, that says what the quest's folder here holds of it, the row
 under the line says that session is told he saw it, and the list, no key
-pressed, says no look has come, which takes the portal running the
-program that copies a look's whole file out of its quest's folder, here
-the one his launcher runs, and handing the opener the copy and never the
-path the look names;
+pressed, keeps one look alone, a page whose session asks him to pick one
+of two answers, which takes the portal running the program that copies a
+look's whole file out of its quest's folder, here the one his launcher
+runs, and handing the opener the copy and never the path the look names;
+unless Return on that row lists the look's answers under a row that opens
+it, `-` puts the list of looks back with that look still in it, Return
+again and `jj` and Return have the row under the line say its session is
+told he picked the second answer by its label, nothing more handed to the
+opener, and the list, no key pressed, says no look has come, which takes
+the portal going a level in from a look that offers answers, sending
+nothing as he leaves it, and answering by the look's id with the answer's
+own words;
 and unless Escape, `:q` and Return close that window as well.
 
 Then a third portal is run in a kitty of its own, with no name, and the walk
@@ -425,6 +433,13 @@ AFAR_SAYS = "The gate ran on the room it built. Every check it names went green.
 QUEST_FOLDERS = ".local/share/pi/agentic-harness.pi/quest-workflow/quests"
 COPIES = "portal/looks"
 SAW_AFAR = "Gate on a Room, Run in the Sandbox It Builds is told you saw it"
+# What `:Looks` lists of the session whose page asks him to pick an answer,
+# which is that page's title; the row Return on it lists over its answers,
+# which no other list holds; and what the row under the line says once
+# that session is told he picked the second.
+ASKED = "Which room is keyed first"
+OPENS_IT = "Open it"
+PICKED_IT = 'Keys for Rooms, Cut by the Node is told you picked "The second room"'
 # The address of the cell the fourth window is asked for, whose session's
 # log is written here, and the title the stand-in node gives that cell; its
 # name as the portal says it over a cell it has just opened and as the
@@ -1058,6 +1073,7 @@ def through_his_looks(desk: Desk, pictures: Path) -> None:
         "something was handed to the opener that he never asked for",
     )
     a_file_from_afar(desk, pictures, handed)
+    an_answer_picked(desk, pictures, handed)
     press(":q")
     press("-k", "Return")
     held(
@@ -1067,7 +1083,7 @@ def through_his_looks(desk: Desk, pictures: Path) -> None:
 
 
 def a_file_from_afar(desk: Desk, pictures: Path, handed: Callable[[], list[str]]) -> None:
-    """Open the one look left, a file on another machine, and hold the opener to its copy.
+    """Open the last look that asks only to be seen, a file afar, and hold the opener to its copy.
 
     The copy is the one `look-whole` makes out of the quest's folder under
     his home, which the walk wrote as the node's share would have brought it.
@@ -1090,14 +1106,46 @@ def a_file_from_afar(desk: Desk, pictures: Path, handed: Callable[[], list[str]]
         "the session wasn't told he saw the file a copy opened, or the row under didn't say so",
     )
     held(
-        lambda: shows(NO_LOOK) and not shows(FROM_AFAR),
-        "a look opened by its copy was listed still once its session was told he saw it",
+        lambda: shows(ASKED) and not shows(FROM_AFAR),
+        "a look opened by its copy was listed still, its session told, or the last had gone",
     )
     shot(pictures, "28c4-return-on-a-file-from-afar")
     held(
         lambda: handed() == [*before, str(copy)],
         "something was handed to the opener that he never asked for",
     )
+
+
+def an_answer_picked(desk: Desk, pictures: Path, handed: Callable[[], list[str]]) -> None:
+    """Go in to the one look left, which offers answers, leave it, and pick its second.
+
+    Return on its row tells its session nothing: it lists the answers under
+    a row that opens the page, so leaving by `-` leaves the look listed.
+    """
+    held, shows = desk.held, desk.shows
+    before = handed()
+    press("-k", "Return")
+    held(lambda: shows(OPENS_IT), "Return on a look that offers answers hadn't listed them")
+    shot(pictures, "28c5-a-look-s-answers")
+    press(*MINUS)
+    held(
+        lambda: shows(ASKED) and not shows(OPENS_IT),
+        "- hadn't put the list of looks back with the look he left still in it",
+    )
+    press("-k", "Return")
+    held(lambda: shows(OPENS_IT), "Return hadn't listed the look's answers a second time")
+    press("jj")
+    press("-k", "Return")
+    held(
+        lambda: PICKED_IT in under(desk.listening),
+        "the session wasn't told the answer he picked, or the row under the line didn't say so",
+    )
+    held(
+        lambda: shows(NO_LOOK) and not shows(ASKED),
+        "a look whose answer he picked was listed still once its session was told",
+    )
+    shot(pictures, "28c6-an-answer-picked")
+    held(lambda: handed() == before, "picking an answer handed something to the opener")
 
 
 def to_a_line_s_end(desk: Desk, pictures: Path) -> None:

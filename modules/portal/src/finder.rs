@@ -29,6 +29,7 @@ use crate::help;
 use crate::line::{marked, standing_mark};
 use crate::lines::{self, Line};
 use crate::looks::Look;
+use crate::looks::offers::Offer;
 use crate::outline::Part;
 use crate::quests::Quest;
 use crate::receptors::Receptor;
@@ -109,6 +110,8 @@ pub enum Lists {
     Buffers,
     /// What cells point him at: a page, a pull request, a file.
     Looks,
+    /// One look's answers, a level in from the looks.
+    Look,
 }
 
 impl Lists {
@@ -146,6 +149,7 @@ impl Lists {
             Self::Keys => "Keys",
             Self::Buffers => "Buffers",
             Self::Looks => "Looks",
+            Self::Look => "Look",
         }
     }
 
@@ -165,6 +169,7 @@ impl Lists {
             | Self::Buffers
             | Self::Looks => Some(Self::All),
             Self::Quest => Some(Self::Quests),
+            Self::Look => Some(Self::Looks),
         }
     }
 
@@ -186,6 +191,7 @@ impl Lists {
             // Only a cell on another machine says a look to the
             // node today: one laid on this machine isn't listed.
             Self::Looks => "what cells point you at, newest first",
+            Self::Look => "the answers of one look",
         }
     }
 
@@ -227,6 +233,7 @@ impl Lists {
             // yet: it doesn't say none points him at anything.
             Self::Looks if typed.trim().is_empty() => "no look has come from the node",
             Self::Looks => "no look answers that",
+            Self::Look => "none of its answers goes by that",
             Self::All => "nothing answers that",
         }
     }
@@ -253,6 +260,9 @@ pub enum Found {
     Help(help::Row),
     /// Something a cell points him at, which is only said.
     Look(Look),
+    /// What Return does with one look, a level in from it: opens
+    /// it, or tells its session one of its choices.
+    Offer(Offer),
 }
 
 impl Found {
@@ -267,7 +277,8 @@ impl Found {
             | Self::Said(_)
             | Self::Part(_)
             | Self::Help(_)
-            | Self::Look(_) => None,
+            | Self::Look(_)
+            | Self::Offer(_) => None,
         }
     }
 }
@@ -303,6 +314,7 @@ impl Keyed for Found {
             Self::Line(line) => &line.key,
             Self::Help(row) => &row.key,
             Self::Look(look) => &look.key,
+            Self::Offer(offer) => offer.says(),
         }
     }
 
@@ -681,7 +693,8 @@ pub struct LitRows {
 pub struct Shows<'a> {
     /// Which list it is, by which the float is titled.
     pub lists: Lists,
-    /// The name of the quest whose cells it lists, where it lists one's.
+    /// The name of the quest whose cells it lists, or the title of
+    /// the look whose answers it lists, where it lists one's.
     pub quest: Option<&'a str>,
     pub typed: &'a str,
     /// The rows that answer what's typed, in the list's order.
@@ -750,7 +763,7 @@ fn laid(columns: u16, rows: u16, lists: Lists) -> Option<Laid> {
     let first = left + STEP.0;
     // Beside the list a preview starts at the title's row, so it has
     // the head's rows and the list's to be said in.
-    let beside = if lists == Lists::Looks {
+    let beside = if matches!(lists, Lists::Looks | Lists::Look) {
         BESIDE_A_LOOK
     } else {
         BESIDE
@@ -874,7 +887,9 @@ pub fn draw(frame: &mut Frame, rows: u16, shows: &Shows, theme: &Theme) -> Optio
     let counted = u16::try_from(width(&count)).unwrap_or(u16::MAX);
     // A quest's name is as long as its cells make it, so it's cut to
     // leave the count after it its squares; a list's own title is short.
-    let quest = shows.quest.filter(|_| shows.lists == Lists::Quest);
+    let quest = shows
+        .quest
+        .filter(|_| matches!(shows.lists, Lists::Quest | Lists::Look));
     let room = across.saturating_sub(counted + 2);
     let named = quest.map_or_else(
         || cut(shows.lists.title(), usize::from(across)),
@@ -1057,6 +1072,8 @@ fn worded(found: &Found) -> (Option<Standing>, &str, String) {
         // row is its title, which keeps the squares the name of the
         // cell that points him at it took: the side says that whole.
         Found::Look(look) => (Some(Standing::NeedsYou), &look.title, String::new()),
+        // What follows an answer is said beside it, in the side.
+        Found::Offer(offer) => (None, offer.says(), String::new()),
     }
 }
 
@@ -1300,7 +1317,8 @@ fn preview(frame: &mut Frame, at: side::Room, shows: &Shows, theme: &Theme, inks
             keyed(frame, (first, top), across, row, inks);
             return;
         }
-        Some(Found::Look(look)) => {
+        // A look's own list is of that look: its side stays.
+        Some(Found::Look(look) | Found::Offer(Offer { look, .. })) => {
             side::pointed(frame, at, look, theme, inks);
             return;
         }
