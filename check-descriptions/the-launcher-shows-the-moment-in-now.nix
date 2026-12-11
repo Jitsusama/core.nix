@@ -130,7 +130,9 @@
   session that left it while that session wants Joel; a session's ask listed
   as what it asks is named, where Deal With It fills its prompt, by the line the agents
   daemon serves, or by its session's name where the daemon serves none, and not by its
-  presence's own line; and a send refused over
+  presence's own line; a send refused over
   an answer an hour out is warned of in the journal with how long it's been out, where one
-  refused inside the node's answering is said there with no warning
+  refused inside the node's answering is said there with no warning; and the hour its looks
+  are split by turns as the clock turns a minute while the launcher is shut, so the opening
+  after splits none again, and holds still while it's open
 ''

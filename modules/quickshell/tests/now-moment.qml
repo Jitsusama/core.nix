@@ -2758,6 +2758,31 @@ ShellRoot {
                 === JSON.stringify(["on placing the time"]) && !now.timeStale,
             JSON.stringify([theLauncher.felt.map(span => span.name), now.timeStale]));
         theLauncher.wanting = true;
+        // The looks' hour turns as the clock turns a minute while the launcher
+        // is shut, so the first opening of an hour finds it turned and splits
+        // no look again inside what he feels; open, it holds still, and the
+        // turn after the shut turns it. The time is said placed this minute,
+        // so the turn told here asks no placing.
+        const hourBefore = Math.floor(Date.now() / 3600000);
+        now.timedMinute = now.minuteNow();
+        now.looksHour = hourBefore - 1;
+        now.minuteTurned();
+        const hourShut = now.looksHour;
+        const splitShut = now.looksSplit;
+        theLauncher.open = true;
+        const splitOpened = now.looksSplit;
+        const hourOpened = now.looksHour;
+        now.looksHour = hourBefore - 1;
+        now.minuteTurned();
+        const hourOpen = now.looksHour;
+        theLauncher.open = false;
+        now.minuteTurned();
+        expect("a minute turned shut turns the looks' hour, so the opening after splits none "
+            + "again; open, the hour holds still until a turn after the shut",
+            hourShut >= hourBefore && (hourOpened !== hourShut || splitOpened === splitShut)
+                && hourOpen === hourBefore - 1 && now.looksHour >= hourBefore,
+            JSON.stringify([hourBefore, hourShut, hourOpened, splitOpened === splitShut,
+                hourOpen, now.looksHour]));
         // An opening and its shut with no notice read since hold the notices
         // as the very list they were, so nothing that reads them (their
         // join to the cells, what's held of each source) runs again for an
