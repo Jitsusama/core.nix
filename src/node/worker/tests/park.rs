@@ -5,6 +5,7 @@
 //! that session and answered of the same hold. And the record its
 //! holder keeps of that hold, read by that session and no other's.
 
+mod asking;
 mod its_own;
 
 use std::fs;
