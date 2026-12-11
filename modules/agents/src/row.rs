@@ -143,10 +143,13 @@ pub struct Row {
     pub side: String,
     pub side_items: Vec<Item>,
     pub note: String,
-    /// What it asks Joel, on one line as its drawer says it, "" where it
-    /// asks him nothing: For You's row of the ask names itself by this,
-    /// so the shell draws no presence's line it would have to weigh
-    /// itself (`asked_and_noted`).
+    /// What it asks Joel, on one line: its line, or where that is held
+    /// back, draws nothing or is none, its whole ask cut as a line is
+    /// (`asked_and_noted`), which its drawer says as prose where its
+    /// line is only missing. "" where it asks him nothing or nothing
+    /// of the ask is served. For You's row of the ask names itself by
+    /// this, so the shell draws no presence's line it would have to
+    /// weigh itself.
     pub asked: String,
     pub depth: usize,
     /// Whether it orchestrates others, so its drawer says what its whole
@@ -1088,13 +1091,9 @@ mod tests {
         );
     }
 
-    /// A held line beside a whole ask that is words is noted, and
-    /// served as what is asked, as that ask on one line: the row said
-    /// it couldn't be shown over an ask every other reader showed.
-    /// Beside a payload it is still noted as one that can't be shown
-    /// and served as no ask. What a session works on is noted on one
-    /// line too, nothing in it that turns text round, where it asks
-    /// nothing and where its line draws nothing; and whole however
+    /// What a session works on is noted on one line, nothing in it
+    /// that turns text round, where it asks nothing and where its
+    /// line draws nothing with no ask beside it; and whole however
     /// long, since the shell cuts a note to the row's width.
     #[test]
     fn work_is_noted_on_one_line_and_whole() {
@@ -1172,7 +1171,9 @@ mod tests {
     /// ask in words is noted and served as that ask, not as what its
     /// session works on: a yes read as asked about that work. Beside
     /// a payload, which no reader here draws, it is noted as one that
-    /// can't be shown; with no ask drawn beside it, as the work.
+    /// can't be shown; with no ask drawn beside it, as the work, the
+    /// ask one that is not blank as written and not its line's own
+    /// text, which is no ask at all (`wants::weighed`).
     #[test]
     fn a_want_with_no_line_drawn_is_noted_as_its_whole_ask() {
         let payload = r#"{"kind":"secret-ask","item":"op://v/i/f"}"#;
@@ -1188,7 +1189,7 @@ mod tests {
                 asks("approval", Value::Null, "May I\npush main?"),
                 asks("approval", json!("\u{200b}\n"), "May I push main?"),
                 asks("question", Value::Null, payload),
-                asks("approval", json!("\u{200b}\n"), "\u{200b}\n"),
+                asks("approval", json!("\u{200b}\n"), "\u{200d}\n"),
             ],
             [
                 ("May I push main?", "May I push main?"),
@@ -1204,11 +1205,12 @@ mod tests {
     }
 
     /// What a row serves as what its session asks him is weighed as its
-    /// note is: the line on one line, and nothing where the line is held
-    /// back, draws nothing, the want isn't his or it wants nothing, so
-    /// For You's row of the ask names itself by no letter this daemon
-    /// held back, nor by the daemon's own words in the ask's place. Read
-    /// off the record the daemon serves, where the shell reads it.
+    /// note is: the line on one line, and nothing where, with no ask in
+    /// words beside it, the line is held back or draws nothing, or the
+    /// want isn't his or it wants nothing, so For You's row of the ask
+    /// names itself by no letter this daemon held back, nor by the
+    /// daemon's own words in the ask's place. Read off the record the
+    /// daemon serves, where the shell reads it.
     #[test]
     fn what_a_row_serves_as_asked_is_weighed_as_its_note_is() {
         let payload = r#"{"kind":"secret-ask","item":"op://v/i/f"}"#;
