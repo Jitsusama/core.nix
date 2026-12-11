@@ -6483,10 +6483,16 @@ def test_a_session_asking_at_length_says_all_of_it_in_its_drawer(shell: Shell) -
     to ask it what for (2026-12-11). Its name stays whole over the ask, as it is over what its
     quest is about, and the fold is left shut, as it was found. Here and not in a unit case,
     since only the shell's own drawer says how many lines Qt laid its name and its prose in.
+
+    Its glance gives way to the ask: it says what it stands on and how full it is, which
+    under a whole name laid the ask's first line below the drawer's foot, so he read every
+    fact but what it asked ("You needed me for somtehing?", 2026-12-11). What it needs him
+    for stands alone over the ask, and the rest leads its fold.
     """
     since = datetime.now(UTC).isoformat()
     wants = {"kind": "question", "since": since, "said": "Which way?", "asked": LONG_ASK}
-    lay("ATLENGTH", LONG_NAME, {"state": "listening", "busy": False, "wants": wants})
+    said = {"state": "listening", "busy": False, "wants": wants, "strip": STRIP, "usage": FULL}
+    lay("ATLENGTH", LONG_NAME, said)
 
     def asks_at_rest(shown: Json) -> bool:
         drawer = shown["drawer"]
@@ -6514,6 +6520,17 @@ def test_a_session_asking_at_length_says_all_of_it_in_its_drawer(shell: Shell) -
         assert float(lines["titleLast"]) - float(lines["title"]) >= 2 * TITLE_LEADING - NEAR, (
             f"its name is cut to two lines while it asks: {lines}"
         )
+        assert drawer["facts"] == ["Needs You For"], (
+            f"a fact stands between what it needs him for and its ask: {drawer['facts']}"
+        )
+        # The drawer's last slot says what stands hidden under its foot, a fact or a line
+        # of its words at rest: it says nothing, so every line of the ask at rest is in
+        # sight, whatever pitch they are laid at.
+        hidden = (float(lines["words"]) >= float(drawer["foot"]), drawer["moreSays"])
+        assert hidden == (False, ""), (
+            f"its ask at rest runs under its drawer's foot: {lines}, foot {drawer['foot']},"
+            f" hiding {drawer['moreSays']!r}"
+        )
         shell.normal()
         shell.send_chars("za")
         shell.launcher_until(
@@ -6522,10 +6539,22 @@ def test_a_session_asking_at_length_says_all_of_it_in_its_drawer(shell: Shell) -
                 and shown["drawer"]["bodyLines"] >= len(LONG_ASK_DRAWN.splitlines())
             )
         )
+        # What gave way to the ask leads the fold, so none of it is lost.
+        gave_way = ["Waiting On", "Last Landing"]
+        opened = shell.showing()["drawer"]["nerd"]
+        assert [*opened[: len(gave_way)], "Context" in opened] == [*gave_way, True], (
+            f"what gave way to its ask doesn't lead its fold: {opened}"
+        )
         shell.send_chars("za")
         shell.launcher_until(asks_at_rest)
         shell.on_find()
     finally:
+        # The fold is the shell's and not a row's: left open by a failure between the two
+        # z a, it would stand open under every case after this one.
+        left = shell.showing()
+        if left["open"] and left["drawer"]["folded"] is False:
+            shell.normal()
+            shell.send_chars("za")
         (PRESENCE / "atlength.json").unlink(missing_ok=True)
         shell.close_launcher()
         left_the_node("s-atlength")

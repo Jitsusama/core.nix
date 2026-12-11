@@ -283,6 +283,24 @@ pub fn seconds(instant: &str) -> Option<i64> {
     Some(days * 86_400 + figure(11)? * 3600 + figure(14)? * 60 + figure(17)?)
 }
 
+/// So many seconds since 1970 as the harness writes a time, in UTC
+/// to the thousandth of a second, `2026-12-08T12:00:00.000Z`: what
+/// `seconds` reads back, after Howard Hinnant's `civil_from_days`.
+pub fn stamp(seconds: i64) -> String {
+    let (days, of_day) = (seconds.div_euclid(86_400), seconds.rem_euclid(86_400));
+    let shifted = days + 719_468;
+    let (era, of_era) = (shifted.div_euclid(146_097), shifted.rem_euclid(146_097));
+    let year_of_era = (of_era - of_era / 1460 + of_era / 36_524 - of_era / 146_096) / 365;
+    let of_year = of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let from_march = (5 * of_year + 2) / 153;
+    let day = of_year - (153 * from_march + 2) / 5 + 1;
+    let month = (from_march + 2) % 12 + 1;
+    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    let (hour, minute) = (of_day / 3600, of_day / 60 % 60);
+    let second = of_day % 60;
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.000Z")
+}
+
 /// How long it is from `since`, an instant as [`Waits`] keeps one, to
 /// `now`, in seconds since 1970: in the largest unit it's whole in and
 /// never less than a minute, "12 min", "15 h", "3 d", as the launcher
@@ -858,6 +876,25 @@ pub(crate) mod tests {
             "a later instant didn't sort after an earlier: {put:?}"
         );
         assert_eq!(instant("2026-12-07T04:00:00.000Z"), instant(said[0]));
+    }
+
+    #[test]
+    fn a_time_is_stamped_as_the_harness_writes_one_and_reads_back_the_same() {
+        assert_eq!(stamp(1_796_731_200), "2026-12-08T12:00:00.000Z");
+        assert_eq!(stamp(0), "1970-01-01T00:00:00.000Z");
+        // A leap day, a year's last second and its first, and a day
+        // before 1970 each read back as the second they were.
+        for at in [
+            1_709_164_799,
+            1_709_251_199,
+            1_798_761_599,
+            1_798_761_600,
+            -1,
+        ] {
+            let read = instant(&stamp(at)).and_then(|at| seconds(&at));
+            assert_eq!(read, Some(at), "{}", stamp(at));
+        }
+        assert_eq!(stamp(1_709_164_800), "2024-02-29T00:00:00.000Z");
     }
 
     #[test]

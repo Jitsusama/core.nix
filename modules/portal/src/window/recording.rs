@@ -176,6 +176,19 @@ fn given_back() {
 #[cfg(not(target_env = "gnu"))]
 fn given_back() {}
 
+/// Whether what is sent is the cell's Escape, which cancels what pi
+/// is doing: Escape alone, or as a terminal asked to tell its keys
+/// apart spells it, pressed, held or let go. One spelt with another
+/// key beside it, a colon after its number, is read as anything
+/// else sent is: no terminal the window asks spells Escape so.
+fn cancels(sent: &[u8]) -> bool {
+    match sent {
+        [0x1b] => true,
+        [0x1b, b'[', b'2', b'7', told @ .., b'u'] => told.first().is_none_or(|next| *next == b';'),
+        _ => false,
+    }
+}
+
 impl<Out: Write> Window<Out> {
     /// Does what a key or a command asked of the record, and gives
     /// the rest to be done as ever. While a record is shown, what
@@ -192,6 +205,8 @@ impl<Out: Write> Window<Out> {
     /// them. Over the record of another session they go nowhere,
     /// and the line says so and whose record it is: the cell under
     /// is one he can't see, and the key was meant for what he reads.
+    /// It says nothing was cancelled only of the Escape that would
+    /// have cancelled, and of anything else that nothing was sent.
     pub(super) fn recording(&mut self, does: Vec<Does>) -> Vec<Does> {
         let mut rest = Vec::with_capacity(does.len());
         for does in does {
@@ -202,7 +217,8 @@ impl<Out: Write> Window<Out> {
                     Some(shown) if shown.own => shown.under.write(bytes),
                     Some(shown) => {
                         let whose = format!("record of {}", shown.name);
-                        self.modes.note = Some(vec!["nothing cancelled".to_owned(), whose]);
+                        let kept = if cancels(&bytes) { "cancelled" } else { "sent" };
+                        self.modes.note = Some(vec![format!("nothing {kept}"), whose]);
                     }
                     None => rest.push(Does::Send(bytes)),
                 },

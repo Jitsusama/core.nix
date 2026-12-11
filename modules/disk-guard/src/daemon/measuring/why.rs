@@ -126,12 +126,11 @@ impl Asks<'_> {
 }
 
 /// What keeps a measure waiting outside its hours: what the guard
-/// owes of one, when the last to end whole began and when the last
-/// begun did, whole or not, in wall seconds, and the hours it keeps to.
+/// owes of one, when the last to end whole began, in wall seconds,
+/// and the hours it keeps to.
 pub(super) struct Waiting<'a> {
     pub owed: &'a Owed,
     pub whole: Option<f64>,
-    pub began: Option<f64>,
     pub hours: Hours,
 }
 
@@ -139,7 +138,10 @@ impl Waiting<'_> {
     /// What the guard's log says at `now` of the measure it owes and
     /// its hours keep waiting, and at which level: nothing where none
     /// is owed, as on disks healthy since the last whole one, and
-    /// nothing within a day of when it last said so.
+    /// nothing within a day of when it last said so, but the warning
+    /// where the plain line was the last said: that line, said a day
+    /// and a half into the wait, kept the log's warning half a day
+    /// behind the status's.
     ///
     /// One owed under two days waits as it is meant to, for a night
     /// it may yet have: it is said, plainly and with nothing to mend,
@@ -149,16 +151,22 @@ impl Waiting<'_> {
     /// and offered the setting that puts the read by day back.
     ///
     /// One owed two days or more is a warning, and says which it is:
-    /// each measure begun since was cut short, or none began, the
-    /// guard not up in its hours or a writers' hold lasting through
-    /// them. It goes by when one was first owed and not by the last
-    /// begun: one begun and cut short each night, by a call that falls
-    /// in its hours, kept the last begun under a day old while no size
-    /// was newer than the week.
+    /// the last tried failed, its thread refused or ended without a
+    /// word; each measure begun since was cut short; or none began,
+    /// the guard not up in its hours or a writers' hold lasting
+    /// through them. It goes by when one was first owed and not by the
+    /// last begun: one begun and cut short each night, by a call that
+    /// falls in its hours, kept the last begun under a day old while
+    /// no size was newer than the week. Only the last two are mended
+    /// by other hours: said of a thread that fails each night, any
+    /// hour has the measure that falls over tried every half hour the
+    /// disks move, by day.
     pub(super) fn says(&self, now: f64) -> Option<(&'static str, String)> {
         let since = self.owed.since?;
         let said = self.owed.waited;
-        if said.is_some_and(|said| (0.0..RESTS).contains(&(now - said))) {
+        let warns = since + WAITED;
+        let came_due = said.is_some_and(|said| said < warns) && warns <= now;
+        if said.is_some_and(|said| (0.0..RESTS).contains(&(now - said))) && !came_due {
             return None;
         }
         let hours = self.hours;
@@ -172,16 +180,22 @@ impl Waiting<'_> {
                 ("", line)
             });
         }
-        let why = if self.began.is_some_and(|began| began >= since) {
-            format!(
+        let began = self.owed.began.filter(|began| *began >= since);
+        let failed = self.owed.failed.filter(|failed| *failed >= since);
+        // The later of the two says how the last try went.
+        let failed = failed.filter(|failed| began.is_none_or(|began| *failed >= began));
+        let why = match (failed, began) {
+            (Some(_), _) => "the last tried failed, its thread refused or ended without a \
+                             word, as this log said when it did"
+                .to_owned(),
+            (None, Some(_)) => format!(
                 "each begun in its hours, {hours}, was cut short, by a writers' hold or \
                  the guard's own end"
-            )
-        } else {
-            format!(
+            ),
+            (None, None) => format!(
                 "none began in its hours, {hours}, the guard not up in them or a writers' \
                  hold lasting through them"
-            )
+            ),
         };
         let stands = self.whole.map_or_else(
             || "no holder is sized".to_owned(),
@@ -191,10 +205,16 @@ impl Waiting<'_> {
             },
         );
         let days = owed_for / RESTS;
+        let mends = match failed {
+            Some(_) => "",
+            None => {
+                ": a machine never awake in its hours needs `holders.hours` set to hours \
+                 it is awake in, or to null for any hour"
+            }
+        };
         let line = format!(
             "a measure of what holds the disks has been owed {days:.0} days and {why}, so \
-             {stands}: a machine never awake in its hours needs `holders.hours` set to \
-             hours it is awake in, or to null for any hour"
+             {stands}{mends}"
         );
         Some((crate::WARNING_LEVEL, line))
     }
@@ -432,16 +452,18 @@ mod tests {
         let ago = |ago: Option<f64>| ago.map(|ago| NOW - ago);
         let owed = Owed {
             since: ago(owed),
-            asked: false,
             waited: ago(said),
-        };
-        let waiting = Waiting {
-            owed: &owed,
-            whole: ago(whole),
             began: ago(began),
-            hours: Hours::parse("01:30-07:00").unwrap(),
+            ..Owed::default()
         };
-        waiting.says(NOW)
+        waits(&owed, ago(whole))
+    }
+
+    /// What a guard says at `NOW` of what it has `owed`, the last
+    /// whole measure begun at `whole`.
+    fn waits(owed: &Owed, whole: Option<f64>) -> Option<(&'static str, String)> {
+        let hours = Hours::parse("01:30-07:00").unwrap();
+        Waiting { owed, whole, hours }.says(NOW)
     }
 
     // Disks healthy for a week that filled at ten in the morning were
@@ -515,6 +537,78 @@ mod tests {
             level(says(Some(2.0 * RESTS), Some(days), None, None)),
             Some(crate::WARNING_LEVEL),
             "a measure owed two days isn't warned of"
+        );
+        // Begun the second one was first owed, it began since.
+        let since = says(Some(days), None, Some(days), None).unwrap_or_default();
+        assert!(
+            since.1.contains("each begun in its hours"),
+            "one begun as it was first owed isn't one begun since: {}",
+            since.1
+        );
+    }
+
+    // A thread that fell over each night left the last begun at that
+    // night's beginning, so the warning said a hold or the guard's end
+    // cut each short; one refused at a limit on tasks through two
+    // nights kept nothing as begun, so it said the guard wasn't up.
+    // Neither happened, and both offered the hours that have a measure
+    // that falls over tried every half hour by day.
+    #[test]
+    fn a_measure_whose_thread_failed_is_warned_of_as_that_and_offered_no_other_hours() {
+        let days = 3.0 * RESTS;
+        let owed = |began: Option<f64>, failed: Option<f64>| Owed {
+            since: Some(NOW - days),
+            began: began.map(|ago| NOW - ago),
+            failed: failed.map(|ago| NOW - ago),
+            ..Owed::default()
+        };
+        let failed = "a measure of what holds the disks has been owed 3 days and the last \
+                      tried failed, its thread refused or ended without a word, as this \
+                      log said when it did, so no holder is sized";
+        // Begun last night and ended without a word; refused, none
+        // begun; and refused as early as it was first owed.
+        for (began, at) in [(Some(7200.0), 7100.0), (None, 3600.0), (None, days)] {
+            assert_eq!(
+                waits(&owed(began, Some(at)), None),
+                Some((crate::WARNING_LEVEL, failed.to_owned())),
+                "a thread that failed {at} s ago, the last begun {began:?} s ago"
+            );
+        }
+        // One begun since the last failure was cut short, and one that
+        // failed before the measure was owed says nothing of this one.
+        for (began, at, says) in [
+            (Some(3600.0), 7200.0, "each begun in its hours"),
+            (None, days + 1.0, "none began in its hours"),
+        ] {
+            let said = waits(&owed(began, Some(at)), None).unwrap_or_default().1;
+            assert!(
+                said.contains(says) && said.contains("needs `holders.hours` set"),
+                "a failure {at} s ago, the last begun {began:?} s ago, is said as: {said}"
+            );
+        }
+    }
+
+    // The plain line said a day and a half into the wait held the
+    // warning back until a day after it, half a day after status
+    // warned: the machine it is written for sleeps for long stretches.
+    #[test]
+    fn the_plain_line_said_within_the_day_holds_no_warning_back_once_it_comes_due() {
+        let level =
+            |owed: f64, said: f64| says(Some(owed), None, None, Some(said)).map(|(level, _)| level);
+        assert_eq!(
+            level(2.0 * RESTS, RESTS / 2.0),
+            Some(crate::WARNING_LEVEL),
+            "the plain line, said half a day before the warning came due, held it back"
+        );
+        assert_eq!(
+            level(2.0 * RESTS - 1.0, RESTS / 2.0),
+            None,
+            "a second short of two days, the plain line is said twice within the day"
+        );
+        assert_eq!(
+            level(2.5 * RESTS, RESTS / 2.0),
+            None,
+            "the warning, said as it came due, is said again within the day"
         );
     }
 
