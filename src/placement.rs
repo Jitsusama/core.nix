@@ -6971,6 +6971,128 @@ pub(crate) mod tests {
         );
     }
 
+    /// `one` as a node hears it of another once its room says `word`
+    /// for why it says none of what a session there would lack: by the
+    /// room's own words.
+    fn saying_none(mut one: Machine, word: &str) -> Machine {
+        let room = one.room.as_ref().expect("a room");
+        let mut said = serde_json::to_value(room).expect("a room says itself");
+        said["lacks_unsaid"] = serde_json::json!(word);
+        one.room = Some(serde_json::from_value(said).expect("a room still"));
+        assert!(
+            taints(&one).iter().any(|taint| taint.key == ROOM_UNSAID),
+            "{} minds for its room's word",
+            one.name
+        );
+        one
+    }
+
+    // A room whose lacks go unsaid would rather not take a start, and
+    // that weighs as every such word does: in its headroom, which
+    // orders machines only after their kit and what the work prefers.
+    // The landing of the word (2026-12-11) said it takes a start only
+    // where no other machine will, which holds among machines alike in
+    // those and no further: these cases say how far.
+    #[test]
+    fn a_room_whose_lacks_go_unsaid_is_passed_only_for_machines_alike_before_headroom() {
+        let word = "its queue's record isn't there";
+        let (older, newer) = ("/nix/store/aaaa-kit-1", "/nix/store/bbbb-kit-2");
+        let plain = needing(Vec::new());
+        let starting = Weights::STARTING;
+        let realm = [
+            saying_none(room_carrying("osprey", 20, newer), word),
+            room_carrying("tern", 30, newer),
+            room_carrying("kestrel", 40, newer),
+        ];
+        assert_eq!(
+            drawn(&plain, &realm, &Kits::default(), &starting),
+            ["tern"],
+            "of rooms to fill alike, the tightest that minds nothing is filled, though \
+             the room that says the word is tighter still"
+        );
+        let all: Vec<Machine> = (realm.iter().cloned())
+            .map(|one| saying_none(one, word))
+            .collect();
+        assert_eq!(
+            drawn(&plain, &all, &Kits::default(), &starting),
+            ["kestrel"],
+            "where every room says it none is the tightest filled, so the start goes \
+             where the most room is, and waits for nothing"
+        );
+        let kits_apart = [
+            room_carrying("osprey", 40, older),
+            saying_none(room_carrying("tern", 30, newer), word),
+        ];
+        let kits = heard_in_turn(&kits_apart[..1], &kits_apart);
+        assert_eq!(
+            drawn(&plain, &kits_apart, &kits, &starting),
+            ["tern"],
+            "a room of the newest kit that says the word goes before an older kit's \
+             room that minds nothing, however much room that has"
+        );
+        let own = [
+            saying_none(machine("skiff", "linux", 30, &["work"]), word),
+            machine("wren", "linux", 40, &[]),
+        ];
+        let preferring = Work {
+            prefers: vec![Need::Reach("work".to_owned())],
+            ..needing(Vec::new())
+        };
+        assert_eq!(
+            (
+                drawn(&plain, &own, &Kits::default(), &starting),
+                drawn(&preferring, &own, &Kits::default(), &starting)
+            ),
+            (vec!["wren".to_owned()], vec!["skiff".to_owned()]),
+            "of the person's own machines the one that says the word is passed for one \
+             alike, and still takes work preferring what it alone has"
+        );
+    }
+
+    // The word beside another a machine would rather not take work
+    // by: each costs the same of its headroom, so one word is no worse
+    // than another and two are worse than either.
+    #[test]
+    fn a_room_whose_lacks_go_unsaid_weighs_as_any_other_word_it_would_rather_not() {
+        let word = "its queue's record isn't there";
+        let on_battery = |mut one: Machine| {
+            one.power = Some(Power {
+                on_battery: true,
+                charge: Some(90),
+            });
+            one
+        };
+        let plain = needing(Vec::new());
+        let went = |realm: &[Machine]| placed(&place(&plain, realm)).map(str::to_owned);
+        let unsaid = saying_none(machine("skiff", "linux", 30, &[]), word);
+        let unplugged = on_battery(machine("kestrel", "linux", 30, &[]));
+        let roomier = on_battery(machine("kestrel", "linux", 50, &[]));
+        let both = on_battery(saying_none(machine("osprey", "linux", 60, &[]), word));
+        assert_eq!(
+            went(&[unsaid.clone(), unplugged]).as_deref(),
+            Some("kestrel"),
+            "alike in room, one on its battery and one that says the word are told \
+             apart by name alone"
+        );
+        assert_eq!(
+            went(&[unsaid.clone(), roomier]).as_deref(),
+            Some("kestrel"),
+            "and by their room where that differs, the word costing no more than a \
+             battery does"
+        );
+        assert_eq!(
+            went(&[both.clone(), unsaid]).as_deref(),
+            Some("skiff"),
+            "a machine that minds for both goes after one that minds for either, \
+             though it has twice the room"
+        );
+        assert_eq!(
+            went(&[both]).as_deref(),
+            Some("osprey"),
+            "and takes the start where no other machine will"
+        );
+    }
+
     // A machine that is no room to fill carries no kit a room's is
     // weighed against: it stands among the newest kit's rooms as it
     // stood among all, and an older kit's room, however roomy, moves
