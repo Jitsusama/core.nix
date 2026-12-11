@@ -696,13 +696,15 @@ ShellRoot {
     // 2026-12-11: "softer sound makes sense, and a slightly different
     // one"): the bell stays silent for it, the sound is held as the bell is
     // while his desktop marks him away, and a want whose mark is anything
-    // but true, or that says none, rings as an ask does. Each row is the
-    // bells and the softer sounds one hearing adds; `marked` says the mark
-    // and tells the ask as new.
+    // but true, or that says none, rings as an ask does, as does one whose
+    // presence speaks of another moment than the want the daemon rang for;
+    // and while notices are held neither sounds. Each row is the bells
+    // and the softer sounds one hearing adds; `marked` says the mark and
+    // tells the ask as new, and "quiet" holds notices for that row.
     function answerSoundsSofter(live, bells, marked) {
         const softer = () => Niri.spawns
             .filter(one => one === "ring --volume=0.5 answer.oga").length;
-        const reply = { kind: "question", since: new Date().toISOString(),
+        const reply = { kind: "question", since: Sessions.rang(live).since,
             said: "Answered you: it's on main", answer: true };
         const rows = [
             ["for an answer he didn't wait for", reply, "here", [0, 1]],
@@ -712,12 +714,19 @@ ShellRoot {
             ["for a want whose mark isn't true", Object.assign({}, reply, { answer: "true" }),
                 "here", [1, 0]],
             ["for an ask for his yes that says the mark",
-                Object.assign({}, reply, { kind: "approval" }), "here", [1, 0]]
+                Object.assign({}, reply, { kind: "approval" }), "here", [1, 0]],
+            ["for an ask for his yes that says the mark, while he's marked away",
+                Object.assign({}, reply, { kind: "approval" }), "away", [0, 0]],
+            ["for an answer of another moment than the want that rang",
+                Object.assign({}, reply, { since: "2026-12-11T00:00:00.000Z" }), "here", [1, 0]],
+            ["for an answer while notices are held", reply, "quiet", [0, 0]]
         ];
         const got = rows.map(([, wants, mark]) => {
             live.presence.wants = wants;
             const before = [bells(), softer()];
-            marked(mark, "changed");
+            Quiet.on = mark === "quiet";
+            marked(Quiet.on ? "here" : mark, "changed");
+            Quiet.on = false;
             return [bells() - before[0], softer() - before[1]];
         });
         live.presence.wants = undefined;
