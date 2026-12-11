@@ -410,6 +410,83 @@ async fn an_asker_that_reads_nothing_more_is_hung_up_on_and_its_turn_is_anothers
         .expect("the asker is hung up on, with no last line");
 }
 
+/// Skiff's node over `dir` with no socket served, asked by this
+/// process as the person's own login, begun at 4242 by the
+/// kernel's word, as a connection's own end would name it.
+fn skiff_unserved(dir: &Path) -> Shared<Memory> {
+    let socket = socket_in(dir);
+    let given = given_beside(&socket, None, None);
+    let (to_dial, _) = mpsc::unbounded_channel();
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let (mut shared, _) = Shared::of(
+        Memory::default(),
+        (membership.hello(), socket.clone()),
+        given,
+        to_dial,
+    );
+    asks_as_the_person(&socket);
+    began(&socket, 4242);
+    let asker = std::process::id().cast_signed();
+    shared.client = Some(asker);
+    shared.client_started = start_taken(asker, &shared.processes, "client");
+    shared
+}
+
+// A node answers every ask a connection makes, so an asker that
+// left what it was answered before unread, until its connection
+// held no more, and then asks for entries is written not even the
+// line that says they are read here. It is hung up on as any asker
+// that takes nothing: held for as long as it stayed, with a reader
+// that had more to say than waits, its turn was nobody's.
+#[tokio::test]
+async fn an_asker_that_never_takes_its_first_line_is_hung_up_on_and_its_turn_is_anothers() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    reader_saying(dir.path(), &entry("e1", 4 * 1024 * 1024), "sleep 30");
+    let shared = skiff_unserved(dir.path());
+    let (answering, asking) = UnixStream::pair().expect("a connection's two ends");
+    // What the asker was answered before and left unread, as much
+    // as the connection holds.
+    let unread = vec![b' '; PIECE_MOST];
+    while answering.try_write(&unread).is_ok() {}
+    let (reading, writing) = answering.into_split();
+    let lines = BufReader::new(reading).lines();
+    let asked = crate::wire::Entries {
+        session: "s-a".to_owned(),
+        after: None,
+    };
+    let turns = Arc::clone(&shared.entries_here);
+    let answered = tokio::spawn(async move {
+        entries::hand_on(&shared, asked, lines, writing).await;
+    });
+    let taken = async {
+        while turns.available_permits() == entries::HERE_AT_ONCE {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, taken)
+        .await
+        .expect("the ask takes a turn");
+
+    passes(entries::LONGEST * 2).await;
+
+    tokio::time::timeout(PATIENCE, answered)
+        .await
+        .expect("an asker that never took its first line is hung up on")
+        .expect("the answer ends without a panic");
+    let free = async {
+        while turns.available_permits() < entries::HERE_AT_ONCE {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, free)
+        .await
+        .expect("the turn of an asker that took nothing is another's");
+    drop(asking);
+}
+
 // A reader the node ends at its time is cut after the last entry it
 // said whole, in a line that says to ask again after it; one that
 // had said no entry by then failed, and the log says so and names

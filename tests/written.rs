@@ -249,6 +249,11 @@ fn what_is_written_of_an_ask_for_entries_bounds_is_what_the_node_holds() {
             "once it has answered for {} seconds",
             entries_bounds::LONGEST.as_secs()
         ),
+        format!(
+            "answer's end {} seconds past those {} is hung up on",
+            entries_bounds::LAST_WITHIN.as_secs(),
+            entries_bounds::LONGEST.as_secs()
+        ),
         format!("printed a line past {} bytes", entries_bounds::LINE_LONGEST),
         format!("the base64 of {} bytes at most", mycelium::run::PIECE),
         format!("and {waiting} waiting at most"),
