@@ -1062,6 +1062,27 @@ mod tests {
         );
     }
 
+    // An address a session says that is not its own, the end of its
+    // id, is one a quest it was on gave it: listed by no session, it
+    // names none.
+    #[test]
+    fn an_address_a_session_says_that_is_not_its_own_names_none() {
+        let mut swarm = swarm();
+        swarm.sessions[5]["id"] = json!("019b-0a1b-2c3d");
+        swarm.sessions[5]["presence"] = json!({"addresses": ["ALONE", "OLDER1", "0A1B2C3D"]});
+        assert_eq!(
+            aim(&swarm, say("Hi"), "older1"),
+            Err("nothing in the swarm is named older1".to_owned()),
+            "an older quest's address finds no session that only says it"
+        );
+        let own = aim(&swarm, say("Hi"), "0a1b2c3d").expect("aimed");
+        assert_eq!(
+            addresses(&own),
+            ["0A1B2C3D"],
+            "while its own, its id's end with the dashes aside, still does"
+        );
+    }
+
     // An address two sessions say as their own and neither is listed
     // by names neither, as it named none before: which was meant can't
     // be told.

@@ -49086,6 +49086,36 @@ esac
         );
     }
 
+    // An address a session says that is not its own is one a quest it
+    // was on gave it, which every session of that quest says: where no
+    // session is listed by it now it names none, as it named none
+    // before a session's own address named one.
+    #[tokio::test]
+    async fn a_steer_by_an_address_a_session_says_that_is_not_its_own_reaches_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let said = listening("019b-0a1b-2c3d", &["QUEST1", "OLDER1", "0A1B2C3D"]);
+        store.start_here("019b-0a1b-2c3d", said, true);
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let mut client = Speaking::greeted(&socket).await;
+
+        let said = json!({"act": "pause", "from": "joel", "at": "2026-12-11T02:00:00Z"});
+        client
+            .ask(json!({"id": 2, "ask": "steer", "address": "older1", "steer": said}))
+            .await;
+        assert_eq!(
+            client.next().await["error"],
+            json!({"code": "refused", "message": "no session goes by OLDER1 now"}),
+            "an older quest's address reaches no session that only says it"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("OLDER1")),
+            Vec::<Value>::new(),
+            "and nothing lies in that address's inbox here"
+        );
+    }
+
     // Two sessions that say one address as their own, listed by it
     // nowhere and running on two machines, are told nothing by it, as
     // one two machines run is told nothing.
@@ -72933,6 +72963,32 @@ exec sleep 30 >/dev/null 2>&1
             skiff.fork(fork_of("0a1b2c3d")).await,
             Err("0a1b2c3d runs on tern, whose node keeps its log: fork it from there".to_owned()),
             "found by the address it says last, in any case"
+        );
+        assert_eq!(timed_in(dir.path()), Vec::new(), "no fork was begun");
+    }
+
+    // An address it says that is not its own names it to no fork: it
+    // is one a quest it was on gave it, and no session is listed by it.
+    #[tokio::test]
+    async fn a_fork_by_an_address_a_session_says_that_is_not_its_own_names_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[], By::Person);
+        skiff
+            .store
+            .put_presence(
+                "019b-0a1b-2c3d",
+                "tern",
+                &json!({"session": "019b-0a1b-2c3d",
+                        "addresses": ["QUEST1", "OLDER1", "0A1B2C3D"],
+                        "groups": [], "busy": false, "state": "listening", "quest": "QEST-1",
+                        "at": jiff::Timestamp::now().to_string()}),
+            )
+            .expect("its session is kept");
+        skiff.read_sessions();
+        assert_eq!(
+            skiff.fork(fork_of("older1")).await,
+            Err("no session goes by older1".to_owned()),
+            "an older quest's address names no session that only says it"
         );
         assert_eq!(timed_in(dir.path()), Vec::new(), "no fork was begun");
     }
