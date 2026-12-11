@@ -174,8 +174,9 @@ def arrowed(keys: str) -> bool:
     """Say whether keys, spelled as the key map's, press an arrow the leader doesn't begin.
 
     One is held to it alone, held with a modifier or in another sequence,
-    as g and the left arrow; the launcher's own table is held the same way
-    (modules/quickshell/tests/query-keys.qml).
+    as g and the left arrow; the launcher's own table is held by its own
+    case (modules/quickshell/tests/query-keys.qml), which lets an arrow
+    stand in a sequence only where its letter does, as after Ctrl+W.
     """
     pressed = keys.split(" ")
     return pressed[0] != LEADER and any(key.split("+")[-1] in ARROWS for key in pressed)

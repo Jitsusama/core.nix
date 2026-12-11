@@ -116,7 +116,8 @@ and builds here only while this machine is idle; never `nix build` it here,
 where each evaluates the flake beside Joel's work. `merge-net ready` is the
 one that does, on x86_64-linux alone: it builds the few checks
 `tools/merge-net/at-the-merge.txt` names at what a head lands as, each
-reading the tree's text or no more of the flake than its checks' names,
+reading the tree's text, no more of the flake than its checks' names, or
+the text of a locked input, which is fetched once after its lock moves,
 in seconds where the store holds code-health and minutes where it
 doesn't. That build is stopped at fifteen minutes, or at thirty seconds for each
 check it builds where that is longer, up to an hour, however many nix build it at

@@ -7,7 +7,9 @@
 # begun; and one handed over to open no window that's parked here is said woken as it is,
 # its window with it; and a want's bell is said held once, while his desktop marks him away,
 # and rung twice, before that and after; and a portal's file that says something and isn't
-# believed is said once for each reason as it changes, its line's own words never repeated.
+# believed is said once for each kind of reason until it is read believed or empty, by its
+# own name, eight lines a file at most, its line's own words never repeated; and a window
+# opened as a portal's, unread for want of the sessions terminal's pid, is said so once.
 # Every count that's off is said before the log, and
 # a log that can't be read fails as that, not as an empty count.
 set -euo pipefail
@@ -53,18 +55,30 @@ heard "the want bell rung, as first heard, marked here again and not looked at" 
 heard "the want bell rung for a call held until he's back, him marked here, its kind said" 2 \
   "sessions: rang the want bell for LIVE01 (approval)"
 unbelieved="sessions: the portal's file FARAWY isn't believed, "
-heard "a portal's line that is no line, once for the rows of it that follow each other" 1 \
+heard "a portal's line that is no line, once, though another reason came between" 1 \
   "${unbelieved}its line being no cell, a space, a pid and its end, so its window shows no cell"
 heard "a portal's line whose pid runs nothing" 1 \
-  "${unbelieved}pid 99999999 running no program, so"
+  "${unbelieved}pid 4194304 running no program, so"
+# Said though one of its kind was said before it, a line having been believed between.
 heard "a portal's line whose pid runs under a name that only holds the portal's" 1 \
-  "running portal-wrapped, no portal, so its window shows no cell"
+  "running portal-portal, no portal, so its window shows no cell"
 heard "a portal's line whose cell is no address" 1 "${unbelieved}its cell being no address, so"
 heard "a portal's line the bell asked of, whose pid runs no portal, said as any is" 1 \
   "sessions: the portal's file kitty-900 isn't believed, pid 1 running bash, no portal, so"
-# Five of the far one's rows and one of the bell's.
-heard "a portal's file not believed, once for each reason as it changes and no more" 6 \
+heard "a window opened as a portal's while the sessions terminal's pid isn't known, once" 1 \
+  "sessions: window 77, opened as a portal's, is read for no cell, the sessions' terminal's pid"
+heard "no other window said unread, that pid known or the line said already" 1 \
+  ", opened as a portal's, is read for no cell"
+heard "another portal's file not believed, by its own name, and again once read empty" 2 \
+  "sessions: the portal's file kitty-900 isn't believed, its line being no cell, a space, a pid"
+heard "a file rewritten wrongly and rightly nine times over, eight lines and no more" 8 \
+  "sessions: the portal's file kitty-4242 isn't believed, its line being no cell, a space, a pid"
+heard "the last of a file's lines saying it is the last" 1 \
+  "shows no cell; no more is said of this file until the shell starts again"
+# Fifteen of the rows that hold what is said of a file, and one of the bell's.
+heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
+heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
 
 if [ "$off" != 0 ]; then
   echo "what the shell said:"

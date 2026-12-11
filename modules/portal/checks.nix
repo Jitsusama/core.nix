@@ -30,9 +30,9 @@ onLinux {
   # what's typed to the cell in the keyboard modes the cell asked for,
   # says on the line how many cells need Joel, where this one stands
   # among them and the chord to the next, as the node says each, holds
-  # an end he didn't ask for until Return where asked to, keeps Escape
-  # the cell's and stops the typing by Shift+Escape, which the line
-  # names at rest, closes by :q leaving the cell running, and ends as
+  # an end he didn't ask for until Return where asked to, stops the
+  # typing by Escape, which the line names at rest, and sends the cell
+  # Escape for Shift+Escape, closes by :q leaving the cell running, and ends as
   # the join does; the window, given a shell that draws for a cell,
   # stands Normal's block on its screen and moves it by Vim's keys and
   # a count; the line gives
@@ -114,7 +114,7 @@ onLinux {
   # as the `qs` the portal runs to bring a closed cell back, and wtype types at it,
   # Shift+Escape with Shift held as his keyboard sends it, and wlrctl
   # turns the pointer's wheel over it: the window is titled by the cell
-  # that needs him, the wheel scrolls its lines, Shift+Escape gives Normal, a
+  # that needs him, the wheel scrolls its lines, Escape gives Normal, a
   # search, V and y put the line searched for on the desktop's clipboard,
   # and w, v, $ and y the rest of it from its second word with its end,
   # a finder's row says how long ago its cell took a turn, Page Up
