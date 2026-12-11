@@ -701,7 +701,7 @@ async fn end_started<S: Store>(
 /// How long a lane begun beside has for a session of it to be present
 /// before its asker is refused ([`present`]): the two minutes a
 /// sprout's session has here, after the three a cold cut of a
-/// checkout's zone took on a room, which every lane beside waits for,
+/// monorepo's zone took on a room, which every lane beside waits for,
 /// since its room cuts its tree before pi starts.
 const PRESENT_WITHIN: Duration = Duration::from_secs(300);
 
