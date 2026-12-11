@@ -951,7 +951,10 @@ areas sharing one would hide one from a reader:
   line, ended and held by nothing, saying it waits, and a judgement
   that finds it as it was tells nothing; it says it was asked while
   still made of the line and gives way to the presence's row once
-  the session stands in its new hold; and it goes with its line.
+  the session stands in its new hold; and it goes with its line. Its
+  presence says the hold whose line made it, so a look for lost
+  lanes reads it as its machine's own session and asks no other
+  machine's node of a going under its id.
 - `made_again.rs`: a folder a boot took, made again for the session
   that ran in it. Where its line says the folder it lay in is the
   place it was, on the same device and this node's own account's,

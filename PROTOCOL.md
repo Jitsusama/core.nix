@@ -12211,7 +12211,8 @@ line of it, whether or not a presence of it is there. Where no
 presence makes a row of the session, the node makes one of the
 kept line itself: `state` `ended`, `machine` its own, the `address`
 and the `quest` the line kept, `held` by nothing, no `title`, since
-a line keeps none, an empty `presence`, `at` when the hold the boot
+a line keeps none, a `presence` that says the hold whose line made
+it and nothing else (`{"kept": OLD}`), `at` when the hold the boot
 ended it in was found ended or else when it began, and `returning`
 as above: `waits`, `asked` or `failed`, never `let-go`, whose line
 is gone. SO A ROW MAY STAND WITH NO PRESENCE BEHIND IT. Where the
@@ -12228,7 +12229,16 @@ goes at the judgement that finds a presence making a row of that
 session, which takes its place under the same id, or that finds
 its line taken away or let go. The two looks that read a session's
 `at` to tell whether it ran since it was begun again read no such
-row, which is no presence's word. KNOWN: it is counted among its
+row, which is no presence's word. The look for lost lanes knows a
+record under this machine's name that names this machine by a
+presence that names no session, and such a record is no session
+standing to it; the row names none either, so it says the hold its
+line was kept of, and by that word the look reads it as this
+machine's own session, as it reads a presence a boot left: a going
+under its id from another machine is asked of no node and told to
+nobody while the row stands. As the row first landed, on 11
+December 2026, its presence was empty and it read there as such a
+record. KNOWN: it is counted among its
 machine's ended sessions wherever those are counted, as a presence
 left behind is; and until a line keeps its session's title, a
 window names such a session by its address.
