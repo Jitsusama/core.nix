@@ -759,8 +759,8 @@ fn it_takes_the_band_under_its_window_from_its_kitty_and_gives_it_back_as_it_clo
         sized.map(String::as_str),
         Some(
             "MESSAGE=its window is 80 by 25: kitty pads its bottom 2.25 points\nPRIORITY=6\n\
-             SYSLOG_IDENTIFIER=portal\nPORTAL_COLUMNS=80\nPORTAL_ROWS=25\n\
-             PORTAL_BAND=kitty pads its bottom 2.25 points\n"
+             SYSLOG_IDENTIFIER=portal\nPORTAL_CELL=GATE01\nPORTAL_NAME=Gate on a Room\n\
+             PORTAL_COLUMNS=80\nPORTAL_ROWS=25\nPORTAL_BAND=kitty pads its bottom 2.25 points\n"
         ),
         "what the journal was told of its window: {entries:?}"
     );

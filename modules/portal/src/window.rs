@@ -1479,7 +1479,7 @@ fn hold(
     window.journal = Journal::login(std::env::var_os(journal::ELSEWHERE));
     window.newer = Newer::among(std::env::var_os("PATH"));
     window.journal.opened(&window.cell);
-    window.journal.sized(size, band.came());
+    window.journal.sized(&window.cell, size, band.came());
     stops(tell.clone())?;
     let _hooked = Hooked::set(tell.clone());
     let _terminal = Terminal::take()?;
