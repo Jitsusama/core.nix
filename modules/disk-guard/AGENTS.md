@@ -2356,7 +2356,8 @@ fails to build for one, so a tree nothing gated builds a guard all the same.
 On any other system, a Mac and an ARM Linux machine among them, no check
 runs, and the package runs them as it builds. A guard built where its code
 can't be run, an ARM machine's on an x86 builder, holds none, since nothing
-would run them.
+would run them: that machine is warned that nothing ran them, and its config
+files are refused by the guard its builder can run.
 `nix fmt` from the repository root formats the Rust as it formats everything
 else.
 

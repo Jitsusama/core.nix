@@ -13,7 +13,8 @@
 # them still, the one place that system's own code is run before it is
 # the guard. A guard built where its code can't be run, as an ARM
 # machine's is on an x86 builder, would hold them and run none, so it
-# holds none either.
+# holds none either: system.nix warns that machine, and has its config
+# refused by the guard its builder can run.
 #
 # A test's change still makes a new guard where it is to what the guard
 # itself is built from: a unit test inside ./src, or the tables for
@@ -62,8 +63,10 @@ rustPlatform.buildRustPackage (
   }
   # Only with its scenarios, so a change to how they run alone makes no
   # new guard either. What says how they run goes in here: the check
-  # disk-guard-is-built-without-its-scenarios (checks.nix) knows the
-  # names it lists and no other.
+  # disk-guard-is-built-without-its-scenarios (checks.nix) fails a guard
+  # without scenarios that says anything a plain build of the crate
+  # doesn't, under any name, and one with them that says more than
+  # preCheck.
   // lib.optionalAttrs scenarios {
     # The predicate scenarios read a real checkout, through git as the guard does.
     nativeCheckInputs = [ git ];
