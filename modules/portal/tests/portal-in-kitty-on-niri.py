@@ -155,6 +155,8 @@ unless, once a cell opened there is closed and the node says it brings that
 cell's session back, `:ls` says of its buffer that it waits to start and
 `:b` with its number says it isn't up yet and why, in the node's words,
 which takes the portal reading what the node says of a session's return;
+unless `:Sprout ++in=`, the letters of a zone's last step and Tab write
+that zone after `++in=` on the line itself, which is left with nothing run;
 unless `:Sprout`, some work and Return, which the node's command refuses
 for want of a place to begin in, have the row under the line ask for one;
 unless letters no place holds have the line say no place matches them,
@@ -323,6 +325,8 @@ NO_SUCH_PLACE = "zz"
 NO_PLACE = "no place matches zz"
 NAMES_A_PLACE = "reef"
 PLACE = "//system/reef"
+# What opens a `:Sprout` line that names its place itself.
+SPROUTS_IN = ":Sprout ++in="
 BEGINS_WITH_IT = "//system/reef-build"
 SPROUTED = "\u03c0 - Tidy the Old Room - core.nix"
 # What `:Looks` lists of that work's session once it is among the cells,
@@ -1982,9 +1986,20 @@ def to_a_place_asked_for(desk: Desk, pictures: Path) -> None:
 
     The row under the line asks where. Letters no place holds have the line say so, the
     place named whole is listed over the one that only begins with what's typed, Tab writes
-    that first one, and Return starts the work in it.
+    that first one, and Return starts the work in it. Before any of it, Tab finishes the
+    same place on a `:Sprout` line that names it, which is then left with nothing run.
     """
     held, shows = desk.held, desk.shows
+    press(f"{SPROUTS_IN}{NAMES_A_PLACE}")
+    press("-k", "Tab")
+    held(
+        lambda: under(desk.listening) == f"{SPROUTS_IN}{PLACE}",
+        "Tab hadn't written, on a :Sprout line, the place the prompt lists first",
+    )
+    shot(pictures, "30b5-a-place-on-the-sprout-line")
+    press(*CTRL_U)
+    press("-k", "BackSpace")
+    held(lambda: desk.opens(NORMAL), "a :Sprout line emptied and erased hadn't given Normal")
     press(SPROUTS)
     press("-k", "Return")
     held(

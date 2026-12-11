@@ -89,6 +89,11 @@ impl Modes {
     /// line reads otherwise, or asks no more, is of something he no
     /// longer asks and changes nothing under his hands.
     pub fn places_found(&mut self, typed: &str, back: bool, found: Result<Vec<String>, String>) {
+        if self.placing.is_none() {
+            // No line asks for a place: it's one a `:Sprout` line
+            // names, finished where it stands there (placed.rs).
+            return self.placed_found(typed, back, found);
+        }
         let stands = matches!(&self.mode, Mode::Command(line) if line == typed);
         let Some(words) = self.placing.as_ref().filter(|_| stands) else {
             return;

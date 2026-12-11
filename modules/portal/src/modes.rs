@@ -45,6 +45,7 @@ mod ending;
 mod history;
 mod jumping;
 mod lettered;
+mod placed;
 mod placing;
 mod registered;
 mod rows;
