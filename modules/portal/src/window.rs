@@ -45,6 +45,7 @@ use daemon_serve::watch::Held;
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 
+use crate::band::Band;
 use crate::buffers::Buffers;
 use crate::cell::{Joined, Size};
 use crate::cells::{self, Cell, Order, Standing, Waits};
@@ -1407,6 +1408,9 @@ fn hold(
     // From before the window opens, so what the terminal held from
     // while it started counts as typed before it did.
     let began = Instant::now();
+    // Before the size is read, so the cell is joined at the size the
+    // window comes to, and held past the terminal's giving back.
+    let _band = Band::take(|name| std::env::var(name).ok());
     let size = terminal::size()?;
     // The cell is joined before the terminal is taken, so words that
     // can't be run are said on the screen Joel typed them on.
