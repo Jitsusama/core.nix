@@ -1455,3 +1455,134 @@ async fn a_refusal_that_names_the_rooms_beside_says_to_ask_again_where_any_machi
         );
     }
 }
+
+// What the word to ask again is read by, as it stood: each machine
+// the refusal names, the machine hung from and every room beside,
+// and a why's last words alone, whatever stands before them.
+#[tokio::test(start_paused = true)]
+async fn the_word_to_ask_again_is_read_of_each_machine_named_and_at_a_whys_end_alone() {
+    let beside = ["tern".to_owned(), "wren".to_owned()];
+    let asks = Asks::default();
+    let mut osprey = asks.quests_asked_of("osprey");
+    let mut tern = asks.quests_asked_of("tern");
+    let mut wren = asks.quests_asked_of("wren");
+    let old = "osprey's link here is too old to carry a quest's ask";
+    let busy = "osprey answers skiff 2 quests at a time; ask again";
+    let again = |machine: &str| format!("{machine} answers skiff 2 quests at a time; ask again");
+    let firm = |machine: &str| format!("{machine} answers skiff for no such quest, and {NONE}");
+    let colon = "tern's way here is not proven yet: ask again".to_owned();
+    let before = format!("tern said to ask again, and then that {NONE}");
+    for (what, ospreys_word, terns_word, wrens_word, ends) in [
+        (
+            "the first room alone",
+            old,
+            again("tern"),
+            firm("wren"),
+            "; ask again",
+        ),
+        (
+            "the second room alone",
+            old,
+            firm("tern"),
+            again("wren"),
+            "; ask again",
+        ),
+        (
+            "all three",
+            busy,
+            again("tern"),
+            again("wren"),
+            "; ask again",
+        ),
+        ("none of the three", old, firm("tern"), firm("wren"), ""),
+        (
+            "by other marks before the words",
+            old,
+            colon,
+            firm("wren"),
+            "; ask again",
+        ),
+        ("said before a why's end", old, before, firm("wren"), ""),
+    ] {
+        let reading = far(&asks, ("osprey", &beside), (BOTH, None, BY), AFTER);
+        let mut reading = std::pin::pin!(reading);
+        let (_, ospreys) = asked_of(&mut osprey, &mut reading).await;
+        (ospreys.send(Err(ospreys_word.to_owned()))).expect("the node waits on it");
+        let (_, terns) = asked_of(&mut tern, &mut reading).await;
+        let (_, wrens) = asked_of(&mut wren, &mut reading).await;
+        (terns.send(Err(terns_word.clone()))).expect("the node waits on it");
+        (wrens.send(Err(wrens_word.clone()))).expect("the node waits on it");
+        assert_eq!(
+            reading.await,
+            Err(format!(
+                "{ospreys_word}{NOR_BESIDE}tern ({terns_word}), wren ({wrens_word}){ends}"
+            )),
+            "{what}"
+        );
+    }
+}
+
+// The cut's edge, as it stood: a why is said whole up to two hundred
+// letters, counted as letters and not as bytes, whether or not it
+// says to ask again; and one that says no such word is cut to its
+// first two hundred.
+#[tokio::test(start_paused = true)]
+async fn a_why_is_said_whole_to_two_hundred_letters_and_one_with_no_word_is_cut_there() {
+    let beside = ["tern".to_owned()];
+    let asks = Asks::default();
+    let mut osprey = asks.quests_asked_of("osprey");
+    let mut tern = asks.quests_asked_of("tern");
+    let old = "osprey's link here is too old to carry a quest's ask";
+    // A why of `letters` letters that ends `tail`, filled with `fill`.
+    let why_of = |letters: usize, fill: char, tail: &str| {
+        let head = "tern waits on a way, ";
+        let filling = letters - head.chars().count() - tail.chars().count();
+        format!("{head}{}{tail}", String::from(fill).repeat(filling))
+    };
+    for (letters, fill, tail, ends) in [
+        (200, 'w', " and no more", ""),
+        (201, 'w', " and no more", ""),
+        (201, '\u{e9}', " and no more", ""),
+        (200, 'w', "; ask again", "; ask again"),
+        (161, '\u{e9}', "; ask again", "; ask again"),
+    ] {
+        let why = why_of(letters, fill, tail);
+        assert_eq!(why.chars().count(), letters, "as long as meant");
+        let reading = far(&asks, ("osprey", &beside), (BOTH, None, BY), AFTER);
+        let mut reading = std::pin::pin!(reading);
+        let (_, ospreys) = asked_of(&mut osprey, &mut reading).await;
+        (ospreys.send(Err(old.to_owned()))).expect("the node waits on it");
+        let (_, terns) = asked_of(&mut tern, &mut reading).await;
+        terns.send(Err(why.clone())).expect("the node waits on it");
+        let said: String = why.chars().take(200).collect();
+        assert_eq!(
+            reading.await,
+            Err(format!("{old}{NOR_BESIDE}tern ({said}){ends}")),
+            "{letters} letters of {fill:?} ending {tail:?}"
+        );
+    }
+}
+
+// The same ending as a session reads it at the socket, the node's
+// own words before it: nothing the node adds follows the word.
+#[tokio::test]
+async fn a_session_reads_the_refusal_ending_with_the_word_to_ask_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut room = hanging(dir.path(), "\"fence\"");
+    let places = shares_in(dir.path());
+    maker_said_given(&places, "tern", BOTH);
+    room.shares = Some(Arc::new(places));
+    let (mut tern, mut terns) = dialled(&room, &carry("tern")).await;
+
+    let mut read = asking(&room, json!({"Hyphae": {"quest": BOTH}}));
+    let asked = handed(&mut tern, &mut read).await;
+    assert_eq!(asked["asked"]["Hypha"]["quest"], json!(BOTH), "{asked}");
+    let why = "tern answers skiff 2 quests at a time; ask again";
+    said(&mut terns, &json!({"ask": 0, "reply": {"Err": why}})).await;
+
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        json!({"Err": format!("{}{NOR_BESIDE}tern ({why}); ask again", unlinked(BOTH))}),
+        "the refusal whole, as the session reads it"
+    );
+}
