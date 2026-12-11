@@ -13652,6 +13652,25 @@ never its host's. It says none where it is told of a record another
 account keeps, which it reads no more than its own login's then, or
 where its host's word says no room: it says no room of its own
 there, so nothing of what a session within would lack.
+Its `lacks_unsaid` is why it says none of that, where its node is
+told of a record, or finds one, that says nothing: one line of 160
+characters at most, as `its queue's record isn't there: no queue
+keeps it yet, or this node was told the wrong file` from a room's
+boot until its keeper first writes the record, `its queue's record
+wasn't kept within two minutes` where its keeper stopped, and the
+record's fault where it can't be read as one, the file's path and
+what it holds left out, what would part a line left out too and the
+rest cut at the bound. It holds no age and no time, so one fault says
+one word at every look; where a record stops reading as one is the
+only part that may differ from one bad write to the next. It is left
+out where the room says what it lacks, where a record kept leaves
+that out, as an older harness's does, and where no record is told or
+found; a machine within another says none of its host's. A node
+holds one it hears to the same line: what is no text, is empty, is
+longer or holds a control or a line separator is none said, and the
+rest of that room stands, as it does for a node older than the word,
+which reads the room without it. A machine whose room says it
+carries `room-unsaid`, below.
 Where no queue's record is written at all, as on a room made in the
 cloud, which runs no
 harness, the room is the one its own kernel feels: `memory_available`
@@ -13697,11 +13716,14 @@ Where it is told of one or finds one, the room
 is still its kernel's and only `takes`, `in_hand`, `lent`,
 `store_main_age` and `lacks` are the record's, `takes` of none and
 the rest left
-out where nobody keeps it: the record is a session's
+out where nobody keeps it, when `lacks_unsaid` says why: the record
+is a session's
 word, so its memory, pressure and limits are never read, and of what
 is read only `lacks` places a start, which it can only keep off the
 machine the record is written on: a start, a carry or an eased
-session, and never a run. A start so refused everywhere it could go
+session, and never a run. Where nothing is read `lacks_unsaid` only
+weighs against that machine for the same three, and keeps none off.
+A start so refused everywhere it could go
 is a start refused, so it may have a stopped machine started or, where
 the start may cost, a machine made, as any refusal may. Its `lent`
 places no start: it keeps only
@@ -14383,7 +14405,14 @@ limit), `cpu-saturated` (its `room` `saturated`, or at processor
 pressure 80 or more where its room doesn't say)
 and `disk-filling` (its `disk_band` past `healthy`; work tolerating
 `disk-pressure`, its key before, tolerates it too, and a node older
-than the new key knows only the old one), each
+than the new key knows only the old one), and `room-unsaid` (its
+`room` says a `lacks_unsaid`, its `why` the room's word after
+`its room doesn't say what a session there would lack`: a start, a
+carry or an eased session goes to a room that says what it lacks
+where one will take it and lands there still where none will, so it
+refuses nothing, nothing waits for it and keepers stopped on every
+room at once cost no start; a node older than the key lays none),
+each
 `prefer_not`, and `low-battery` (on its battery below 20%, when it is
 let sleep), `disk-full` (its `disk_band`
 `critically_full`, where what it starts would fail to write) and
@@ -14395,16 +14424,19 @@ each
 a full machine would; tolerating `disk-filling` doesn't lift it. A
 start that needs none of a thing a room lacks may tolerate that taint
 by its key. A run is kept off by no `lacks-` taint a room's word
-laid, tolerating nothing: it starts no session, and a run asked of a
+laid and weighed by no `room-unsaid`, tolerating nothing: it starts
+no session, and a run asked of a
 room beside may name no toleration. What is set aside is the room's
 own word and never the key, so a `lacks-` taint a machine declares,
 or is given, keeps a run off as any taint does; and what a node
-keeps of a run's placement says no room's `lacks`, as the run was
+keeps of a run's placement says no room's `lacks` or
+`lacks_unsaid`, as the run was
 judged, so deciding it again answers as the node did. An ask of
 where is answered as a run only where its work names cores or
 memory, as below; one that names neither is answered as a start is,
 and so is refused a room that lacks a thing. A machine stopped or out of reach
-carries none of them, whatever its room last said: it says nothing of
+carries none of them and no `room-unsaid`, whatever its room last
+said: it says nothing of
 the machine once it is back, so it is no reason beside its being
 away. Where a room lacks several things each taint's `why` says how
 many more, since what shows one refusal of a machine shows the first,
