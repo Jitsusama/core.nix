@@ -127,7 +127,7 @@ fn main() -> ExitCode {
             once,
             follow,
         } => watching(from, branch, once, follow),
-        Asked::Needs { base } => needs::needs(&base),
+        Asked::Needs { base, touched } => needs::needs(&base, touched),
         Asked::Ready { commit } => ready::stands::asked(&commit, &ready),
         Asked::Status => Ok(status()),
         Asked::RunAgain { commit } => rerun::again(&commit),

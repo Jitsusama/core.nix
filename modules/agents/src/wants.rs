@@ -218,10 +218,12 @@ pub fn records(
                 return None;
             }
             let title = one.named().0;
-            let asked = wants["said"]
-                .as_str()
-                .filter(|said| !said.is_empty())
-                .map_or_else(|| title.clone(), str::to_owned);
+            let said = line(wants);
+            let asked = if said.is_empty() {
+                title.clone()
+            } else {
+                said.to_owned()
+            };
             let since = wants["since"].as_str().unwrap_or("").to_owned();
             let known = known(one.address(), wants);
             let held_off = put_off.holds(&known, now_ms);
@@ -235,7 +237,7 @@ pub fn records(
                 // The want's own kind and words, as the bell's notice says
                 // them, since the presence may let them go before this does.
                 "wants": wants["kind"].as_str().unwrap_or(""),
-                "said": wants["said"].as_str().unwrap_or(""),
+                "said": said,
                 "whole": whole,
                 "withheld": withheld,
                 "since": since,
@@ -278,9 +280,26 @@ pub fn whole(wants: &Value) -> &str {
     beside(wants).0
 }
 
+/// A want's short line as its writer gave it, or none where that is a
+/// payload and no words (`a_payload`). The harness's one writer of a
+/// secret ask says a line of its own, but its reading side takes any
+/// string as any kind's line, folded to one line of 120 characters,
+/// and drops a whole ask that says no more than its line. So a
+/// payload another writer raises, or the start of a longer one, comes
+/// as the line alone, and was served unweighed where a row says what
+/// its session asks (a council, 2026-12-11, and the harness's keeper's
+/// reading of its source at 5033d4c8 that day). Every reader of the
+/// line in this daemon's want records and its drawer asks here; the
+/// shell's own readings of a presence are not held by it.
+pub(crate) fn line(wants: &Value) -> &str {
+    let said = wants["said"].as_str().unwrap_or("");
+    if a_payload(said) { "" } else { said }
+}
+
 /// What a want asks beside its short line, as `whole` serves it, and
-/// whether it asks more than that line of which none is served: an ask
-/// past `WHOLE_AT_MOST` or a payload, so where he answers can say
+/// whether something it asks is served nowhere: an ask past
+/// `WHOLE_AT_MOST` or a payload, or a short line that is one (`line`),
+/// so where he answers can say
 /// there is more it can't show rather than nothing. One reading gives
 /// both, so the two can't come apart, and the word means the same
 /// whichever way the ask was dropped: read as a payload alone, an ask
@@ -290,23 +309,21 @@ pub fn whole(wants: &Value) -> &str {
 /// 2026-12-11, by its keeper), but a session's own words may be bare
 /// JSON, and a look said as a want carries whatever its session wrote.
 ///
-/// The short line itself is weighed by nothing here. It is its
-/// writer's own line for the want, which the shell reads from the
-/// presence as well as from this record, so an ask that is its own
-/// short line is served as that line however it reads, and nothing is
-/// said held back.
+/// An ask that is its own short line says no more than that line, so
+/// it is none beside it, and held back only where the line is.
 fn beside(wants: &Value) -> (&str, bool) {
     let said = wants["said"].as_str().unwrap_or("").trim();
+    let held = a_payload(said);
     let Some(asked) = wants["asked"]
         .as_str()
         .filter(|asked| !asked.trim().is_empty() && asked.trim() != said)
     else {
-        return ("", false);
+        return ("", held);
     };
     if asked.chars().count() > WHOLE_AT_MOST || a_payload(asked) {
         ("", true)
     } else {
-        (asked, false)
+        (asked, held)
     }
 }
 
@@ -326,7 +343,7 @@ fn beside(wants: &Value) -> (&str, bool) {
 /// One walk holds every form, where a rule for each let any two
 /// together through: a payload written as a string and cut short, one
 /// written so in a list that never closes, one cut short behind a
-/// number. And nothing is held by its first letter: under a rule that
+/// number. And nothing is held by its first letter alone: under a rule that
 /// a text led by a bracket and anywhere opening an object was a
 /// payload, a question led by a tag in brackets and naming an object
 /// further on lost its whole text, with nothing where he answers
@@ -336,7 +353,10 @@ fn beside(wants: &Value) -> (&str, bool) {
 /// no wall against a session set on showing one: a word ahead of the
 /// brace, or an object written as JSON doesn't, is prose and served.
 /// What it costs is a question that opens with an object and asks
-/// about it after, held back as a payload with more after it is.
+/// about it after, held back as a payload with more after it is, and
+/// one that puts only what JSON writes ahead of an object: a box or a
+/// count in brackets, a bare count, or an object's braces in quotes.
+/// A numbered list's "1." is no number of JSON's, so that is served.
 fn a_payload(asked: &str) -> bool {
     let mut letter = [0; 4];
     let seen: String = terminal_kit::layout::spaced(asked)
@@ -356,14 +376,12 @@ fn a_payload(asked: &str) -> bool {
                 after
             }
             _ => {
-                // A number, true, false or null, read by the reader
-                // whose JSON this is; a word is none of them.
                 let end = rest
                     .find(|one: char| {
                         !(one.is_ascii_alphanumeric() || matches!(one, '.' | '+' | '-'))
                     })
                     .unwrap_or(rest.len());
-                if serde_json::from_str::<Value>(&rest[..end]).is_err() {
+                if !a_scalar(&rest[..end]) {
                     return false;
                 }
                 &rest[end..]
@@ -372,6 +390,40 @@ fn a_payload(asked: &str) -> bool {
         .trim_start();
     }
     false
+}
+
+/// Whether a token is what a writer of JSON puts where no string,
+/// list or object stands: true, false or null, a number as JSON's
+/// grammar writes one, or what JavaScript's and Python's writers put
+/// for a number JSON has none for. A word is none of them. It is
+/// weighed by how it is written and not by the reader whose JSON this
+/// is, which refuses a number too large to hold: a payload behind one
+/// in a list was then prose, and served (a council, 2026-12-11).
+fn a_scalar(token: &str) -> bool {
+    const NAMED: [&str; 7] = [
+        "true",
+        "false",
+        "null",
+        "NaN",
+        "Infinity",
+        "-Infinity",
+        "undefined",
+    ];
+    /// What follows a run of digits, or none where no digit leads.
+    fn digits(text: &str) -> Option<&str> {
+        let end = text
+            .find(|one: char| !one.is_ascii_digit())
+            .unwrap_or(text.len());
+        (end > 0).then(|| &text[end..])
+    }
+    let whole = digits(token.strip_prefix('-').unwrap_or(token));
+    let part = whole.and_then(|rest| rest.strip_prefix('.').map_or(Some(rest), digits));
+    let power = part.and_then(|rest| {
+        rest.strip_prefix(['e', 'E']).map_or(Some(rest), |power| {
+            digits(power.strip_prefix(['+', '-']).unwrap_or(power))
+        })
+    });
+    NAMED.contains(&token) || power == Some("")
 }
 
 /// Whether what follows a brace opens an object as JSON writes one:
@@ -401,10 +453,13 @@ fn string(text: &str) -> (&str, &str) {
 }
 
 /// What a JSON string spells, as far as it was written: each escape
-/// its letter, a blank for one that parts words, and nothing for an
-/// escape cut short or half of a pair, since no letter JSON is
-/// written with needs a pair. Read here and not by the JSON reader,
-/// which reads no string that is cut short.
+/// its letter, a pair of them the one letter they write, a blank for
+/// one that parts words, and nothing for an escape cut short or half
+/// of a pair. A pair once spelt nothing, so an emoji a writer escaped
+/// ahead of an object was dropped and the question read as a payload,
+/// where the same one written raw was served (a council, 2026-12-11).
+/// Read here and not by the JSON reader, which reads no string that
+/// is cut short.
 fn spelt(written: &str) -> String {
     let mut spelt = String::new();
     let mut letters = written.chars();
@@ -415,8 +470,21 @@ fn spelt(written: &str) -> String {
         }
         match letters.next() {
             Some('u') => {
-                let code: String = letters.by_ref().take(4).collect();
-                spelt.extend(u32::from_str_radix(&code, 16).ok().and_then(char::from_u32));
+                let code = hex(&mut letters);
+                let mut ahead = letters.clone();
+                let low = (ahead.next() == Some('\\') && ahead.next() == Some('u'))
+                    .then(|| hex(&mut ahead))
+                    .flatten();
+                let pair = code.zip(low).filter(|(high, low)| {
+                    (0xD800..0xDC00).contains(high) && (0xDC00..0xE000).contains(low)
+                });
+                if let Some((high, low)) = pair {
+                    letters = ahead;
+                    let one = 0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00);
+                    spelt.extend(char::from_u32(one));
+                } else {
+                    spelt.extend(code.and_then(char::from_u32));
+                }
             }
             Some('n' | 't' | 'r' | 'b' | 'f') => spelt.push(' '),
             Some(other) => spelt.push(other),
@@ -424,6 +492,14 @@ fn spelt(written: &str) -> String {
         }
     }
     spelt
+}
+
+/// The four hex digits of a `\u` escape, or none where it was cut
+/// short or is written with anything else.
+fn hex(letters: &mut std::str::Chars) -> Option<u32> {
+    let code: String = letters.by_ref().take(4).collect();
+    let whole = code.len() == 4 && code.bytes().all(|one| one.is_ascii_hexdigit());
+    whole.then(|| u32::from_str_radix(&code, 16).ok()).flatten()
 }
 
 /// Whether a want stops its session on Joel's keys now, a question or a
@@ -439,16 +515,13 @@ fn rings(wants: &Value) -> bool {
 /// Who a want is, whatever its words say as they count up, so one
 /// rewording itself doesn't ring again: its session's address and the
 /// harness's own id for it, else its kind and when it began, and its
-/// words only when it says no start.
+/// words only when it says no start, as `line` serves them.
 fn known(address: &str, wants: &Value) -> String {
     if let Some(id) = wants["id"].as_str().filter(|id| !id.is_empty()) {
         return format!("{address} {id}");
     }
     let kind = wants["kind"].as_str().unwrap_or("");
-    let begun = wants["since"]
-        .as_str()
-        .or_else(|| wants["said"].as_str())
-        .unwrap_or("");
+    let begun = wants["since"].as_str().unwrap_or_else(|| line(wants));
     format!("{address} {kind} {begun}")
 }
 
@@ -685,6 +758,27 @@ mod tests {
             !said.contains("op://") && !said.contains("argv"),
             "a secret's item or its command is somewhere in the want records: {said}"
         );
+    }
+
+    /// Sessions' addresses, for asks that nothing else tells apart.
+    const BERTHS: [&str; 13] = [
+        "SKIFF", "MAST", "BUOY", "KELP", "HULL", "SPAR", "BOOM", "YARD", "STAY", "KNOT", "DECK",
+        "BILGE", "CLEAT",
+    ];
+
+    /// Holds that each of these whole asks, a question of a session of
+    /// its own, is served to no reader (`never_served`).
+    fn none_served(asks: &[String]) {
+        assert!(
+            asks.len() <= BERTHS.len(),
+            "more asks than sessions to ask them"
+        );
+        let held: Vec<(&str, &str, String)> = BERTHS
+            .iter()
+            .zip(asks)
+            .map(|(address, asked)| (*address, "question", asked.clone()))
+            .collect();
+        never_served(&held);
     }
 
     /// Whether each want record says an ask was held back.
@@ -1044,14 +1138,80 @@ mod tests {
         never_served(&held);
     }
 
+    /// Nor is one served that only one step of the walk tells: written
+    /// as a string and in a list there, behind a number there, written
+    /// so twice, whole or cut short, or indented with tabs over lines
+    /// that end as Windows ends them; behind null, true or false,
+    /// behind what JavaScript's and Python's writers put for a number
+    /// JSON has none for, behind a number too large for a reader to
+    /// hold; and after a string that ends in a backslash.
+    #[test]
+    fn a_payload_is_refused_by_each_step_of_the_walk() {
+        let payload = PAYLOAD;
+        let string = |text: &str| Value::from(text).to_string();
+        let twice = string(&string(payload));
+        let tabbed = "{\r\n\t\"kind\": \"secret-ask\",\r\n\t\"item\": \"op://v/i/f\"}";
+        none_served(&[
+            string(&format!("[{payload}]")),
+            string(&format!("7 {payload}")),
+            twice.clone(),
+            twice[..twice.len() - 12].to_owned(),
+            string(tabbed),
+            format!("[null, {payload}]"),
+            format!("true {payload}"),
+            format!("false {payload}"),
+            format!("[NaN, {payload}]"),
+            format!("-Infinity {payload}"),
+            format!("undefined {payload}"),
+            format!("[1e999, -0.5E+3, {payload}]"),
+            format!(r#"["C:\\", {payload}]"#),
+        ]);
+    }
+
+    /// What the refusal costs is held back with them and said so: a
+    /// question that puts only what JSON writes ahead of an object, a
+    /// box or a count in brackets, a bare count, or an object's braces
+    /// in quotes.
+    #[test]
+    fn a_question_led_by_what_json_writes_ahead_of_an_object_is_held_back() {
+        none_served(&[
+            "[ ] {\"retries\": 3}\n[ ] {\"retries\": 5}".to_owned(),
+            "[1] {\"strict\": true} or [2] {\"strict\": false}?".to_owned(),
+            "3 {\"retries\": 3}?".to_owned(),
+            "\"{}\" or \"null\" for the default?".to_owned(),
+        ]);
+    }
+
+    /// A string spells each escape as its letter, a pair of them as
+    /// the one letter they write, one that parts words as a blank, and
+    /// one cut short, or half of a pair, as nothing.
+    #[test]
+    fn a_string_spells_what_its_escapes_write() {
+        for (written, spells) in [
+            (r#"a\"b\\c\/d"#, r#"a"b\c/d"#),
+            (r"a\nb\tc\rd\be\ff", "a b c d e f"),
+            (r"\u007bx\u007D", "{x}"),
+            (r"\ud83d\ude80 up", "\u{1f680} up"),
+            (r"a\ud83db", "ab"),
+            (r"a\ude80b", "ab"),
+            (r"a\ud83d\u0041", "aA"),
+            (r"a\u7", "a"),
+            (r"a\u+07b", "a"),
+            (r"a\", "a"),
+        ] {
+            assert_eq!(spelt(written), spells, "what {written} spells");
+        }
+    }
+
     /// Words that only look like a payload are a session's own, served
     /// whole with nothing said held back: a sentence in quotes, a list
     /// of words, prose led by a brace, and prose that names an object
     /// in passing, whether it leads with a letter, a tag or a box in
-    /// brackets, a count, a name in braces, a word in quotes, a dash
-    /// or a word that starts as JSON's null does. So is a payload a
-    /// session writes behind words of its own, which this refusal is no
-    /// wall against.
+    /// brackets, a count, a name in braces, a word in quotes, a dash,
+    /// a numbered list's count, an emoji written raw or as its pair of
+    /// escapes, or a word that starts as JSON's null does. So is a
+    /// payload a session writes behind words of its own, which this
+    /// refusal is no wall against.
     #[test]
     fn words_that_name_an_object_in_passing_are_served_whole() {
         let behind = format!("Secret for gh: {PAYLOAD}");
@@ -1071,6 +1231,9 @@ mod tests {
             ("SPAR", "- {\"left\": 1}\n- {\"right\": 2}"),
             ("BOOM", "nullable {\"left\": 1}?"),
             ("YARD", behind.as_str()),
+            ("STAY", "1. {\"left\": 1}\n2. {\"right\": 2}"),
+            ("KNOT", "\u{1f680} {\"mode\": \"fast\"}?"),
+            ("DECK", r#""\ud83d\ude80 {\"mode\": \"fast\"}?""#),
         ];
         let wants =
             asked_whole(&words.map(|(address, asked)| (address, "question", asked.to_owned())));
@@ -1086,23 +1249,55 @@ mod tests {
         );
     }
 
-    /// An ask that is its own short line is served as that line however
-    /// it reads, a payload too, and nothing is said held back: the line
-    /// is its writer's own and nothing here weighs it.
+    /// A short line that is a payload is served to no reader either,
+    /// its record saying its session's title in the line's place and
+    /// that something was held back: one that is its own whole ask,
+    /// one the harness dropped the whole ask of for saying no more,
+    /// the start of one cut to a line, one that says no start, and one
+    /// beside words, which are still served. A line of words that is
+    /// its own ask is served as that line, nothing said held back.
     #[test]
-    fn a_short_line_is_served_as_written_and_never_said_held_back() {
-        let payload = "{\"target\": 1}";
-        let want = json!({"kind": "question", "said": payload, "asked": payload,
-            "since": "2026-12-11T05:00:00Z"});
-        let wants = served(&[asking("SKIFF", "running", &want)]);
+    fn a_short_line_that_is_a_payload_is_served_to_no_reader() {
+        let cut = format!("{}\u{2026}", &PAYLOAD[..40]);
+        let over = "{\n  \"kind\": \"secret-ask\",\n  \"item\": \"op://v/i/f\"\n}";
+        let since = Some("2026-12-11T05:00:00Z");
+        let sessions: Vec<Value> = [
+            ("SKIFF", PAYLOAD, Some(PAYLOAD), since),
+            ("MAST", PAYLOAD, None, since),
+            ("BUOY", cut.as_str(), Some(over), since),
+            ("KELP", PAYLOAD, None, None),
+            ("HULL", PAYLOAD, Some("Which way?"), since),
+            ("SPAR", "Which way?", Some("Which way?"), since),
+        ]
+        .iter()
+        .map(|(address, said, asked, since)| {
+            let want = json!({"kind": "secret_ask", "said": said, "asked": asked,
+                "since": since});
+            asking(address, "running", &want)
+        })
+        .collect();
+        let wants = served(&sessions);
+        let fields = ["address", "asked", "said", "whole", "withheld"];
+        let said: Vec<Value> = wants
+            .iter()
+            .map(|one| fields.iter().map(|field| one[*field].clone()).collect())
+            .collect();
         assert_eq!(
-            (
-                &wants[0]["asked"],
-                &wants[0]["whole"],
-                &wants[0]["withheld"]
-            ),
-            (&json!(payload), &json!(""), &json!(false)),
-            "a short line isn't served as written, or is said held back"
+            said,
+            [
+                json!(["KELP", "KELP Quest", "", "", true]),
+                json!(["SKIFF", "SKIFF Quest", "", "", true]),
+                json!(["MAST", "MAST Quest", "", "", true]),
+                json!(["BUOY", "BUOY Quest", "", "", true]),
+                json!(["HULL", "HULL Quest", "", "Which way?", true]),
+                json!(["SPAR", "Which way?", "Which way?", "", false]),
+            ],
+            "each record's line, as it asked and as said, its whole ask and whether held back"
+        );
+        let all = Value::Array(wants).to_string();
+        assert!(
+            !all.contains("op://") && !all.contains("argv"),
+            "a payload written as a short line is somewhere in the want records: {all}"
         );
     }
 
