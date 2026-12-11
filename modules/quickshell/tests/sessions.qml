@@ -307,6 +307,7 @@ ShellRoot {
         live.presence.wants = undefined;
         expect("a call held until he's back rings the want bell while he's marked here",
             JSON.stringify(callsHeard) === "[4,5]", JSON.stringify(callsHeard));
+        bellAsksTheFocus(live, bells, heardAnew);
         // One he puts off stays put off while its session stands on that
         // ask, though the daemon, whose hour for it is over or never began,
         // says nothing of it (this stand-in never does): among those put off,
@@ -653,6 +654,40 @@ ShellRoot {
         root.unjoined = "";
         Sessions.portalWords = null;
         Sessions.attaching = ({});
+    }
+
+    // The want bell asks what the window with the keys shows as a want is
+    // first heard: one he's looking at rings nothing, in its session's own
+    // window or in a portal showing its cell, and rings where the portal
+    // shows another cell, where its line isn't a running portal's, and in
+    // a terminal with no portal. Each row is the bells one hearing adds:
+    // `bells` counts those so far and `heardAnew` tells the ask as new.
+    function bellAsksTheFocus(live, bells, heardAnew) {
+        const kept = { listed: Niri.windows, current: Niri.current, pid: Sessions.kittyPidRead };
+        const p = Quickshell.env("PORTAL_PID");
+        Niri.windows = Object.assign({}, kept.listed,
+            { "90": { id: 90, pid: 900, title: "zsh", opened: "kitty" } });
+        Sessions.kittyPidRead = "4242";
+        const rows = [
+            ["its own window has the keys", live.window.id, "", 0],
+            ["a portal with the keys shows its cell", 90, `LIVE01 ${p}\n`, 0],
+            ["that portal shows another cell", 90, `OUTRCH ${p}\n`, 1],
+            ["the line naming its cell is no running portal's", 90, "LIVE01 1\n", 1],
+            ["a terminal with the keys holds no portal", 90, "", 1],
+            ["no window has the keys", null, `LIVE01 ${p}\n`, 1]
+        ];
+        const got = rows.map(([, current, says]) => {
+            Niri.current = current;
+            shownInKitty.setText(says);
+            const before = bells();
+            return heardAnew() - before;
+        });
+        rows.forEach(([what, , , wanted], at) => expect(`the want bell, where ${what}`,
+            got[at] === wanted, `${got[at]} more, wanted ${wanted}`));
+        Niri.windows = kept.listed;
+        Niri.current = kept.current;
+        Sessions.kittyPidRead = kept.pid;
+        shownInKitty.setText("");
     }
 
     // Whether the window with the keys shows a session (Sessions' focusCell
