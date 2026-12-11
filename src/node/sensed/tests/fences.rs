@@ -141,6 +141,8 @@ async fn a_unit_open_to_a_fence_is_told_to_a_rooms_fenced_or_unfenced_cell() {
     tray.stand(&one(&[OSPREY]), 1_000);
     let ospreys = json!({"unit": format!("{OSPREY}/4"), "fields": {"draft": "no"}});
     assert_eq!(found(tray, &[ospreys], 1).moved, 1, "osprey's is held");
+    // Each ask reads from the start of what is held, so the second
+    // is told the line the first was told.
     for fence in ["fence", "none"] {
         let answer = asks_fenced(&shared, &[OSPREY], &json!({OSPREY: fence}));
 
