@@ -31,7 +31,8 @@ pub(in crate::node::worker) struct Sprouting {
     #[serde(default)]
     pub(super) folder: Option<PathBuf>,
     /// The room beside this one it begins on, where it names one
-    /// ([`super::beside::begins`]); else it begins here.
+    /// ([`super::beside::begins`]); else it begins here, as it does
+    /// where it names this machine itself and no zone.
     #[serde(default)]
     pub(super) on: Option<String>,
     /// The zone that room cuts a tree of its own for, where the lane
