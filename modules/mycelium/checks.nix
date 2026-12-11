@@ -3787,17 +3787,11 @@ onLinux {
       inherit (pkgs.stdenv.hostPlatform) isDarwin;
       bare = if isDarwin then bareDarwin else bareNixos;
       role = if isDarwin then self.darwinModules.workstation else self.nixosModules.workstation;
-      # The kit of the home realm's node where the mycelium it is built
-      # from was made at `dated`, null for one that says no date, and
-      # its machine says `said` of its own inputs.
-      kitOf =
-        dated: said:
+      # The kit of the home realm's node built from the mycelium
+      # `input`, whose machine says `said` of its own inputs.
+      kitFrom =
+        input: said:
         let
-          input =
-            if dated == null then
-              removeAttrs self.inputs.mycelium [ "lastModified" ]
-            else
-              self.inputs.mycelium // { lastModified = dated; };
           home = account (machineFrom bare role input (links // { kitSourcesMade = said; }));
         in
         lib.last (
@@ -3805,6 +3799,17 @@ onLinux {
             home.launchd.agents.mycelium.config.ProgramArguments
           else
             lib.splitString " " (toString home.systemd.user.services.mycelium.Service.ExecStart)
+        );
+      # That kit where the mycelium was made at `dated`, null for one
+      # that says no date. The last case below takes the lock's own
+      # mycelium untouched, so the kit core ships says the lock's date.
+      kitOf =
+        dated:
+        kitFrom (
+          if dated == null then
+            removeAttrs self.inputs.mycelium [ "lastModified" ]
+          else
+            self.inputs.mycelium // { lastModified = dated; }
         );
       refused = !(builtins.tryEval (kitOf null 1800000000000)).success;
       reads = lib.all (line: lib.elem line (lockedLines "facts.rs")) [
@@ -3831,7 +3836,8 @@ onLinux {
         ${kitOf 1800000000 1700000000} 1800000000 \
         ${kitOf 1 null} none \
         ${kitOf null 1577836799} none \
-        ${kitOf null 1577836800} 1577836800
+        ${kitOf null 1577836800} 1577836800 \
+        ${kitFrom self.inputs.mycelium null} ${toString self.inputs.mycelium.lastModified}
       touch "$out"
     '';
 
