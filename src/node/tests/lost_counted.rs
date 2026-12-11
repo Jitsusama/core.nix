@@ -204,3 +204,38 @@ async fn a_lane_shut_out_under_a_name_too_long_to_ask_of_is_told_to_nobody_unask
         "and nobody is told of it"
     );
 }
+
+// The same council: where every lane asked is shut out the line
+// said that each is told as before it was asked and then that all
+// of them are told to nobody. It says the second alone.
+#[tokio::test]
+async fn the_log_says_none_is_told_where_every_lane_a_node_gave_no_answer_of_is_shut_out() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    for (held, id, lane) in [("z1", "0z01", "LANE01"), ("z2", "0z02", "LANE02")] {
+        booked(dir.path(), "tern", held, &json!({}));
+        gone_from_tern(&store, (id, lane), held);
+        names_skiff(&store, (id, lane));
+    }
+
+    let (skiff, (mut lines, mut writing)) = skiff_linked(dir.path(), &store, &terns_end()).await;
+    let asked = heard(&mut lines).await;
+    said(&mut writing, &busy(&asked, "tern")).await;
+    looks_until(&skiff, 1, || !said_nothing().is_empty()).await;
+    looks_in(&skiff, 2);
+    assert_eq!(
+        said_nothing(),
+        [
+            "tern's node said nothing of how the sessions of 2 lanes stand there, and a \
+             presence that names this machine shuts each of them out, so none is told to \
+             anybody: tern is busy"
+        ],
+        "the log says of all of them what is so"
+    );
+    assert_eq!(
+        told_lost(&store),
+        Vec::<String>::new(),
+        "and nobody is told of either"
+    );
+}
