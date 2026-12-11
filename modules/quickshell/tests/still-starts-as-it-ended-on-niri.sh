@@ -67,13 +67,16 @@ two_hours_ago=$((now - 7200000))
 half_an_hour_ago=$((now - 1800000))
 unmarked="nobody is marked at the machine"
 marked="someone is marked at the machine"
+# How each line ends: when it was said, and the lock's word, which no lock
+# here ever puts true.
+ends='"said":[0-9]+,"locked":false\}$'
 
 # The first shell of a session finds no line, and says him here with no
 # stillness seen.
 rm -f "$line" "$someone"
 started first
 says "still check: two seconds with no key"
-reads '^\{"word":"here","since":0,"still_from":0,"said":[0-9]+\}$' "a shell with none before it"
+reads "^\{\"word\":\"here\",\"since\":0,\"still_from\":0,$ends" "a shell with none before it"
 hour "not gone" "a shell with none before it"
 ended
 
@@ -83,7 +86,7 @@ ended
 printf '{"word":"still","since":%s,"said":%s}\n' "$two_hours_ago" "$now" > "$line"
 started long
 says "$unmarked"
-reads "^\{\"word\":\"still\",\"since\":$two_hours_ago,\"said\":[0-9]+\}\$" \
+reads "^\{\"word\":\"still\",\"since\":$two_hours_ago,$ends" \
   "a shell started two hours into a stillness, nobody marked there"
 hour "gone" "a shell started two hours into a stillness, nobody marked there"
 ended
@@ -93,7 +96,7 @@ ended
 printf '{"word":"still","since":%s,"said":%s}\n' "$half_an_hour_ago" "$now" > "$line"
 started short
 says "$unmarked"
-reads "^\{\"word\":\"still\",\"since\":$half_an_hour_ago,\"said\":[0-9]+\}\$" \
+reads "^\{\"word\":\"still\",\"since\":$half_an_hour_ago,$ends" \
   "a shell started half an hour into a stillness, nobody marked there"
 hour "not gone" "a shell started half an hour into a stillness, nobody marked there"
 ended
@@ -105,7 +108,7 @@ printf '{"word":"still","since":%s,"said":%s}\n' "$two_hours_ago" "$now" > "$lin
 touch "$someone"
 started marked
 says "$marked"
-reads "^\{\"word\":\"here\",\"since\":[1-9][0-9]*,\"still_from\":$two_hours_ago,\"said\":[0-9]+\}\$" \
+reads "^\{\"word\":\"here\",\"since\":[1-9][0-9]*,\"still_from\":$two_hours_ago,$ends" \
   "a shell started two hours into a stillness, someone marked there"
 hour "not gone" "a shell started two hours into a stillness, someone marked there"
 ended
@@ -116,7 +119,7 @@ printf '{"word":"here","since":%s,"still_from":%s,"said":%s}\n' \
   "$half_an_hour_ago" "$two_hours_ago" "$now" > "$line"
 started here
 says "still check: two seconds with no key"
-reads "^\{\"word\":\"here\",\"since\":$half_an_hour_ago,\"still_from\":$two_hours_ago,\"said\":[0-9]+\}\$" \
+reads "^\{\"word\":\"here\",\"since\":$half_an_hour_ago,\"still_from\":$two_hours_ago,$ends" \
   "a shell started where the last said him here"
 hour "not gone" "a shell started where the last said him here"
 if grep -qF "the shell before said his keys still" "$said"; then
@@ -131,7 +134,7 @@ ended
 printf 'still\n' > "$line"
 started torn
 says "still check: two seconds with no key"
-reads '^\{"word":"here","since":0,"still_from":0,"said":[0-9]+\}$' "a shell that found a torn line"
+reads "^\{\"word\":\"here\",\"since\":0,\"still_from\":0,$ends" "a shell that found a torn line"
 hour "not gone" "a shell that found a torn line"
 if grep -qF "the shell before said his keys still" "$said"; then
   echo "A shell that found a torn line looked for him as if it had said still:" >&2
