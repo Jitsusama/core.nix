@@ -64,7 +64,10 @@ of its Charge Limit's choices asks the `charge-limit` act. Firmware's
 are made from what fwupd says, asked once a minute while they're
 watched; an act that can't be taken back holds one `sure` row a step
 in that asks it, and while an act goes its row says so, then how it
-ended until the launcher shuts. Machine's
+ended until the launcher shuts; an install the daemon stopped waiting
+for is kept past that for as long as fwupd names an update in
+progress on its device, so the launcher opened next reads it as this
+daemon's own. Machine's
 (`place` `machine`) are made from the processor, the memory and the
 boot: the Processor and each of its parts, from its Cores to its Model
 and caches, the Memory and each of its parts, and the Uptime, which travels as a time the

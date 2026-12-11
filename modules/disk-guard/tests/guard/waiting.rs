@@ -1,9 +1,9 @@
 //! Waiting on what another thread or process does, by what is waited
 //! for and never by a time sized to the machine. The guard's count and
-//! its measure run at idle priority, and the package's own build runs
-//! every case at it: on a builder with more to run than cores such a
-//! thread has waited past thirty seconds for a turn, so a wait that
-//! gives up after ten fails with nothing wrong.
+//! its measure run at idle priority, and the build that runs the
+//! scenarios runs every case at it: on a builder with more to run than
+//! cores such a thread has waited past thirty seconds for a turn, so a
+//! wait that gives up after ten fails with nothing wrong.
 //!
 //! A wait is taken as hung by the processor an idle thread was given
 //! and not by seconds. While any wait is under way a thread of the
