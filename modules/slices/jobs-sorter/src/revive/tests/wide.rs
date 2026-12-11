@@ -334,18 +334,50 @@ fn where_the_groups_cache_covers_the_shortfall_nothing_is_asked_of_the_jobs_slic
     );
 }
 
-#[test]
-fn a_short_answer_from_a_group_leaves_its_cache_alone_as_the_jobs_slices_own_was() {
-    let mut answers: Vec<io::Result<()>> = (0..8).map(|_| Ok(())).collect();
-    // The first ask for cache, and the one a minute on.
-    answers[0] = short();
-    answers[6] = short();
-    let own = service("short");
+/// A reviver whose give-up 285 MiB short has been asked of 0, 1, 6,
+/// 16, 36 and 76 s in, as the spacing doubles, where `agents.slice`
+/// holds 8 GiB of idle cache and the kernel answers short its first
+/// ask and its seventh, the asks for cache at 0 s and at 76 s, and
+/// each of `later` counted from the eighth. So the group is in the
+/// second of a row from 76 s, left alone for two minutes. With the
+/// folder, what the kernel is told, and the moment so many seconds
+/// in.
+fn short_twice(name: &str, later: &[usize]) -> (OwnDir, Reviver, Heard, impl Fn(u64) -> Instant) {
+    let mut answers: Vec<io::Result<()>> = (0..8 + later.len()).map(|_| Ok(())).collect();
+    for at in [0, 6].into_iter().chain(later.iter().map(|at| 8 + at)) {
+        answers[at] = short();
+    }
+    let own = service(name);
     loose(&own.0.join("agents.slice"), 8 * WHOLE);
     let (mut reviver, heard) = asking(&own.0, &[], in_turn(answers));
     let began = Instant::now();
-    let at = |seconds| began + Duration::from_secs(seconds);
-    for seconds in [0, 1, 6, 16, 36, 76, 156, 316] {
+    let at = move |seconds| began + Duration::from_secs(seconds);
+    for seconds in [0, 1, 6, 16, 36, 76] {
+        assert!(
+            reviver.step(&laptop(23_044, 1), at(seconds)),
+            "asked {seconds} s in, as the spacing doubles"
+        );
+    }
+    (own, reviver, heard, at)
+}
+
+/// The lines of a give-up's first two asks, a second apart, where
+/// `agents.slice` answers the first short and is the one group with
+/// a mebibyte.
+const SHORT_THEN_ALONE: [&str; 2] = [
+    "kswapd gave up reclaiming, 285 MiB short of its high marks, and agents.slice gave back \
+     less than 570 MiB of idle cache in 0.0 s, so the jobs slice gave back 570 MiB off cache \
+     and programs alike to bring it back.",
+    "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for 570 MiB, \
+     and agents.slice's idle cache gave less 1 s ago and is left alone for 60 s from then, \
+     and under a mebibyte of each other group's cache reads as surely idle above its floors, \
+     so the jobs slice gave back 453 MiB off cache and programs alike to bring it back.",
+];
+
+#[test]
+fn a_short_answer_from_a_group_leaves_its_cache_alone_as_the_jobs_slices_own_was() {
+    let (_own, mut reviver, heard, at) = short_twice("short", &[]);
+    for seconds in [156, 316] {
         assert!(
             reviver.step(&laptop(23_044, 1), at(seconds)),
             "asked {seconds} s in, as the spacing doubles"
@@ -370,16 +402,7 @@ fn a_short_answer_from_a_group_leaves_its_cache_alone_as_the_jobs_slices_own_was
     );
     assert_eq!(
         reviver.said[..2],
-        [
-            "kswapd gave up reclaiming, 285 MiB short of its high marks, and agents.slice gave \
-             back less than 570 MiB of idle cache in 0.0 s, so the jobs slice gave back \
-             570 MiB off cache and programs alike to bring it back.",
-            "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
-             570 MiB, and agents.slice's idle cache gave less 1 s ago and is left alone for \
-             60 s from then, and under a mebibyte of each other group's cache reads as surely \
-             idle above its floors, so the jobs slice gave back 453 MiB off cache and \
-             programs alike to bring it back.",
-        ],
+        SHORT_THEN_ALONE,
         "the lines name the group whose cache gave less, and say why no other was asked"
     );
     assert!(
@@ -402,6 +425,38 @@ fn a_short_answer_from_a_group_leaves_its_cache_alone_as_the_jobs_slices_own_was
              besides 1594 MiB asked of idle cache that gave less, last 1 s before."
         ),
         "both short asks are counted besides what was asked in all"
+    );
+}
+
+#[test]
+fn other_trouble_ends_a_groups_row_and_asks_it_for_its_cache_first() {
+    // The first ask of the trouble that follows is answered short too.
+    let (_own, mut reviver, heard, at) = short_twice("row-ended", &[0]);
+    assert!(
+        !reviver.step(&laptop(461_199, 0), at(77)),
+        "cleared: no ask"
+    );
+    // A minute and a second after the last came back, with 58 s left
+    // of the two minutes the group was left alone for.
+    assert!(
+        reviver.step(&laptop(23_044, 1), at(138)),
+        "a give-up that begins a minute after the last ended is asked of at once"
+    );
+    // The look after asks for the rest where the plain part was met,
+    // which what the kernel heard shows.
+    reviver.step(&laptop(23_044, 1), at(139));
+    assert_eq!(
+        heard.lock().unwrap()[8..],
+        [cache("agents.slice", ASKED), plain(ASKED), plain(REST)],
+        "other trouble met a group 62 s into two minutes alone and left it alone still: \
+         a give-up that begins a minute or more after the last ended ends every group's \
+         row, and is asked for its cache first"
+    );
+    assert_eq!(
+        reviver.said[reviver.said.len() - 2..],
+        SHORT_THEN_ALONE,
+        "a short answer to other trouble's first ask is the first of a row, which leaves \
+         the group alone for a minute, not the four the third of the old row would"
     );
 }
 
