@@ -17625,6 +17625,50 @@ mod tests {
             refused_at(dir.path(), &socket, this())
         }
 
+        /// The row of a session of skiff at `address`, titled Harbour
+        /// work, that says it is held as `held` and stood in the
+        /// holds `before` before.
+        fn stood(address: &str, held: &str, before: &[&str]) -> Value {
+            json!({
+                "id": format!("0193-{}", address.to_lowercase()),
+                "address": address,
+                "machine": "skiff",
+                "title": "Harbour work",
+                "groups": [],
+                "state": "idle",
+                "at": "2026-12-10T23:20:00Z",
+                "held": held,
+                "held_before": before,
+            })
+        }
+
+        /// What a join by the hold's id is refused with, where the
+        /// node's sessions are `sessions`.
+        fn refused_among(sessions: &Value) -> String {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = node_listing(dir.path(), sessions);
+            refused_at(dir.path(), &socket, this())
+        }
+
+        /// Keeps in `held` that the hold `id` was killed as a boot
+        /// kills one, showing nothing.
+        fn killed(held: &Path, id: &str) {
+            let ended = mycelium::hold::outcome::Outcome {
+                id: id.to_owned(),
+                command: vec!["pi".to_owned()],
+                since: "2026-12-10T19:00:00Z".to_owned(),
+                at: "2026-12-10T23:16:00Z".to_owned(),
+                code: None,
+                signal: Some(15),
+                tail: Vec::new(),
+                asked: false,
+                typed: false,
+                pid: None,
+                counted: None,
+            };
+            mycelium::hold::outcome::write(held, &ended).expect("it is kept");
+        }
+
         #[test]
         fn a_join_of_a_hold_a_boot_ended_says_the_hold_its_session_is_held_as_now() {
             let held = json!({"state": "asked", "was": WAS, "hold": "7bf12940"});
@@ -17841,6 +17885,54 @@ mod tests {
                     "a".repeat(80)
                 ),
                 "and its eighty letters are counted of what is said"
+            );
+        }
+
+        // A row says the holds its session stood in before
+        // (`held_before`), and only a row that names the hold typed,
+        // says a hold shaped as one and is this account's node's word
+        // is anything to a join by that hold's id.
+        #[test]
+        fn a_join_of_a_hold_no_row_leads_on_from_says_only_that_nothing_is_held() {
+            assert_eq!(
+                refused_among(&json!([stood("5E55AB", "7bf12940", &["c0ffee00"])])),
+                UNHELD,
+                "a session that stood in another hold before"
+            );
+            assert_eq!(
+                refused_among(&json!([stood("5E55AB", "a hold", &[WAS])])),
+                UNHELD,
+                "a session held as what is no hold's id"
+            );
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let sessions = json!([stood("5E55AB", "7bf12940", &[WAS])]);
+            let socket = node_listing(dir.path(), &sessions);
+            assert_eq!(
+                refused_at(dir.path(), &socket, this().wrapping_add(1)),
+                UNHELD,
+                "what answers as another account is asked nothing"
+            );
+        }
+
+        // A hold's own word that is not shaped as a hold's id, as a
+        // hold named by hand is, is found on the road of a hold that
+        // says how it ended: no row's word of it is anything to it.
+        #[test]
+        fn a_join_of_a_hold_not_shaped_as_one_is_led_on_by_no_row_that_names_it() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let held = dir.path().join("held");
+            std::fs::create_dir(&held).expect("a folder of holds");
+            killed(&held, "sprout7");
+            let sessions = json!([stood("5E55AB", "7bf12940", &["sprout7"])]);
+            let socket = node_listing(dir.path(), &sessions);
+            let refused = attach_named(&socket, "harbour", &held, "sprout7", this())
+                .expect_err("nothing is held as it")
+                .to_string();
+            assert_eq!(
+                refused,
+                "nothing is held as sprout7: it was killed by signal 15 at \
+                 2026-12-10T23:16:00Z, showing nothing",
+                "how it ended, and no hold in its place"
             );
         }
 
