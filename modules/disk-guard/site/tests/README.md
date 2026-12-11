@@ -46,9 +46,10 @@ key, and the page draws the mount where it says which disk it shows.
 written by hand (`modules/local-sites/disk-fields.nix`): the fields the
 page reads off a record's top, and no other. Beside it there is the list
 of fields the daemon tells there that the feed holds back, each with its
-reason: the swap files' sizes and when the guard last measured what
-holds the disks, which the page draws nothing from, and the record's
-kind. Two checks that need no browser hold the pair:
+reason: the swap files' sizes, when the guard last measured what holds
+the disks and since when it has owed such a measure
+(`holders_owed_since`), which the page draws nothing from, and the
+record's kind. Two checks that need no browser hold the pair:
 `disk-feed-decides-each-field-the-daemon-tells`, that every field the
 daemon's record has at its top is in exactly one of the lists and
 neither names another, and

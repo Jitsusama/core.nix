@@ -7,7 +7,8 @@
   reading that draws that row afresh too, what is written since the count said as not yet
   counted and what is cleared as gone since it with no crate over the water, the moments said
   again as the clock passes midnight and the count turns old with nothing told and nothing
-  shifting, no disk drawn once its record goes, broken while the daemon is away with the
+  shifting, a window narrowed having the hold drawn again for the room left with the page no
+  wider than it, no disk drawn once its record goes, broken while the daemon is away with the
   account kept and live once it's back, stale once the server goes with it kept through its
   next try, a daemon the server never reached said unheard with no disk drawn, as no
   disk-account daemon running on this machine where its socket isn't there, with no reading

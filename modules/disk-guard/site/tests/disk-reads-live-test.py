@@ -11,7 +11,8 @@ as the daemon reads it and a class as it's counted while moving nothing under
 the reader, keep a row's fold and the keys on it through a reading that draws
 it afresh, say what has gone since the count and keep its cargo under the
 water, say its moments again as the clock moves with nothing told and nothing
-shifting, leave no disk drawn once its record goes, say broken when the daemon
+shifting, draw the hold again for the room a narrowed window leaves, leave no
+disk drawn once its record goes, say broken when the daemon
 stops while keeping what it drew and live once it's back, say stale when the
 server goes, say a daemon it never reached as unheard, a machine that runs
 none as that and a socket that refuses as a daemon not answering, with why and

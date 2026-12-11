@@ -227,7 +227,8 @@ onLinux {
   # while the reader's row keeps its place, its fold and the keys, through
   # a reading that draws it afresh too, what has gone since the count said
   # with the cargo kept under the water, its moments said again as the
-  # clock moves with nothing told, no disk drawn once its record goes,
+  # clock moves with nothing told, the hold drawn again for the room a
+  # narrowed window leaves, no disk drawn once its record goes,
   # broken while the daemon is away with the account kept and live once
   # it's back, stale once the server goes, a daemon never reached said
   # unheard with no disk drawn, as none running on this machine where its

@@ -78,11 +78,12 @@ in
     # is written by hand (disk-fields.nix): the fields the page reads off a
     # record's top and no other, with each field the daemon tells there
     # that the feed holds back named beside them, and why. Today it holds
-    # back the swap files' sizes and when the guard last measured what
-    # holds the disks, neither of which the page draws, and whatever a
-    # daemon comes to tell at a record's top that nobody has decided: the
-    # answer's `schema`, the `path` asked of, or a field added there
-    # tomorrow. Two checks hold the lists, to every field the daemon's
+    # back the record's kind, the swap files' sizes, when the guard last
+    # measured what holds the disks and since when it has owed such a
+    # measure (`holders_owed_since`), none of which the page draws, and
+    # whatever a daemon comes to tell at a record's top that nobody has
+    # decided: the answer's `schema`, the `path` asked of, or a field
+    # added there tomorrow. Two checks hold the lists, to every field the daemon's
     # record has at its top and to what the page reads off it there
     # (checks.nix), and neither decides anything nested. Inside a field the
     # feed passes, the daemon's own table is still the only gate
