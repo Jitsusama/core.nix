@@ -24,8 +24,10 @@ terminal says the same account.
   accounts for, each by its mount and how full it is, on one line under
   the head and over the hold, which scrolls sideways where they outrun
   it. They show where there is more than one, where the one shown isn't
-  `/`, and where a record couldn't be read, so no other disk passes for
-  `/`.
+  `/`, where a record couldn't be read, so no other disk passes for `/`,
+  and where the page's address asks for one the daemon doesn't tell,
+  which is said so. The address names a disk as `#disk=` and its mount,
+  which opens on `/`.
 - **The hold, in section,** under the head: the hull's inside is the
   disk, to scale by area. Each class is a crate, stowed from the keel up
   with the largest lowest, over the filesystem's own records as ballast.

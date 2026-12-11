@@ -348,6 +348,31 @@ function sinceSaid(mark: Mark): string {
     : `Past it on each of the ${since.days} days its use is kept for, the oldest ${dayOf(since.oldest)}.`;
 }
 
+/** `names` as a sentence lists them: "a", "a and b", "a, b and c". */
+function listed(names: readonly string[]): string {
+  const last = names.at(-1) ?? "";
+  return names.length < 2 ? last : `${names.slice(0, -1).join(", ")} and ${last}`;
+}
+
+/**
+ * The most characters of a mount the page's address names that the lede says back. The
+ * name is whatever follows `#disk=` in a link from anywhere, of any length, and it is said
+ * at the lede's largest step. Sixty-four say whole any mount a machine is likely to have,
+ * a disk mounted by its filesystem's own name of 36 characters under a folder of an
+ * account's among them, and hold any other words to a few lines.
+ */
+const MOUNT_MOST = 64;
+
+/**
+ * `mount` as the lede says it back: cut to MOUNT_MOST characters, never inside one, with
+ * three stops where it was cut, as the daemons' own client cuts a daemon's words
+ * (modules/daemon-serve/src/watch.rs, `bounded`).
+ */
+function mountSaid(mount: string): string {
+  const characters = [...mount];
+  return characters.length > MOUNT_MOST ? `${characters.slice(0, MOUNT_MOST).join("")}...` : mount;
+}
+
 /**
  * How the sites' server says a daemon it couldn't reach, the one reason it opens with the
  * socket it asks at, by its whole path: "<socket> doesn't answer: <why>", why being the
@@ -426,6 +451,8 @@ export {
   headline,
   inWords,
   lede,
+  listed,
+  mountSaid,
   runsNone,
   setPoint,
   share,

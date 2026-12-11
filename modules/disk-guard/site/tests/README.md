@@ -107,11 +107,13 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   alone and after them; a disk off Btrfs promised no count; a count that
   missed a night; the two stamps; a row's state as a word with by how
   much, or at its line, in MiB where its line is far under a GiB, and
-  as told no line where its class is told no name; and what is said of
-  a daemon never heard, by the server's reason: that none runs on this
-  machine, only where that reason is the server's own line for a socket
-  that isn't there, or that one isn't answering, as for a daemon's
-  refusal that merely holds those words; and that page's standing line,
+  as told no line where its class is told no name; a mount the page's
+  address names said back whole to 64 characters and cut past them,
+  never inside one; names listed as a sentence lists them; and what is
+  said of a daemon never heard, by the server's reason: that none runs
+  on this machine, only where that reason is the server's own line for a
+  socket that isn't there, or that one isn't answering, as for a
+  daemon's refusal that merely holds those words; and that page's standing line,
   which says why without the socket's path and never how anything stood,
   and nothing twice where the kit gives the reason for a watch that
   gave none.
@@ -193,9 +195,11 @@ Each of those needs no browser and no daemon.
   press on the eyebrow's link arriving, nine disks staying on that one
   line, which scrolls within itself and brings the place of the disk
   shown into it, at both widths under the same probes, a second disk
-  kept through an address that names none, a disk asked for and no
-  longer told, its budget, and the web-design skill's page checks
-  (`disk-site-reads-live`). The sites' server hands the page
+  kept through an address that names none, an address whose words open
+  on no slash naming no disk and drawn nowhere, a long mount said back
+  cut, a disk asked for and no longer told, its budget, and the
+  web-design skill's page checks (`disk-site-reads-live`). The sites'
+  server hands the page
   no line it can't read, so for that one case the test stands between
   the two in the browser and sends the page a line of its own.
 

@@ -1272,7 +1272,11 @@ or launchd, and [`home.nix`][2] the account's.
   away, when it says only that it isn't reaching the server and is
   trying again. A page whose address names a disk not told still shows
   the other disks' figures as places to go, so it keeps the kit's
-  line, since when and how it stood. What a page holding no account
+  line, since when and how it stood. The address names a disk as
+  `#disk=` and its mount, and only by a name that opens on `/`: the
+  address is anyone's to write, so any other words in it name no disk
+  and are drawn nowhere, and a mount it does name is said back cut to
+  64 characters. What a page holding no account
   said of its daemon under its title and under its head stays through
   the server's going and its return, pointing at no other line, until
   an account is held, the daemon answers or the watch breaks for

@@ -27,8 +27,9 @@ its head's "?" opens, with no key and no switch in that head, show a second disk
 as a place to go, move nothing when one is told later and lay the disks' row
 wholly under the head and over the hold's first ink, where a press on the head's
 link still arrives, keep nine disks on that one line, which scrolls within
-itself, keep a disk through an address that names none, say a disk asked for and
-no longer told, keep to its budget, and pass
+itself, keep a disk through an address that names none, take words in the
+address that open on no slash as no disk and say a long mount back cut, say a
+disk asked for and no longer told, keep to its budget, and pass
 the web-design skill's page checks at a phone's width and a desk's in both
 looks. Anything the page logs fails it. The server, the browser and the tab
 are modules/local-sites/tests/live_page.py's.
@@ -104,6 +105,8 @@ ONE_WILL = (
 )
 # Words that are markup, and a quote that would break out of an attribute.
 HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>"
+# The page's address made to name the disk at a mount, as a link to it does.
+NAMED_IN_THE_ADDRESS = "mount => { location.hash = `#disk=${encodeURIComponent(mount)}`; }"
 # What the page counts of its own layout shift from when this runs, in a tab whose
 # clock a test moves, where the skill's own probe would wait on that clock.
 SHIFT_WATCHED = """() => {
@@ -160,7 +163,7 @@ STANDS = """() => {
 # hold's crates and the twenty-two rows with their gauges and folds are most of
 # its elements, and its five sheets, seven modules and the theme's parts.css,
 # for the log's and the stores' counts, thirteen of its files.
-BUDGET = Budget(files=30, kilobytes=473, elements=1113)
+BUDGET = Budget(files=30, kilobytes=474, elements=1113)
 
 
 def the_day() -> Record:
@@ -1000,7 +1003,7 @@ def test_a_records_words_are_drawn_as_words_wherever_the_page_writes_them(
     }
     accounting_daemon.tell("disk-account", changed=[change])
     # A second disk whose mount is hostile, which the disks' row draws from its key.
-    other = {**day, "key": f"disk-account:{HOSTILE}"}
+    other = {**day, "key": f"disk-account:/{HOSTILE}"}
     accounting_daemon.tell("disk-account", changed=[other])
     row = page.locator("#manifest > li").nth(2)
     expect(row.locator(".nm"), "the class's name never reached its row").to_have_text(
@@ -1020,8 +1023,8 @@ def test_a_records_words_are_drawn_as_words_wherever_the_page_writes_them(
             HOSTILE, timeout=PACE_MS
         )
     # The disk asked for by a hostile address and not told, which the sentence names.
-    page.evaluate("mount => { location.hash = `#disk=${encodeURIComponent(mount)}`; }", "<b>Hull")
-    the_page_says(page, "No account of <b>Hull.", "a disk not told wasn't said by its mount")
+    page.evaluate(NAMED_IN_THE_ADDRESS, "/<b>Hull")
+    the_page_says(page, "No account of /<b>Hull.", "a disk not told wasn't said by its mount")
     expect(page.locator("#lede"), "the disks told weren't offered").to_contain_text(HOSTILE)
     # And the hostile disk itself, drawn whole.
     page.locator("#disks a").nth(1).click()
@@ -1292,6 +1295,37 @@ def test_disks_past_what_their_row_holds_stay_on_its_one_line_which_scrolls_with
         expect(places.last, "the place of the disk shown stayed out of the row").to_be_in_viewport(
             ratio=0.99
         )
+    finally:
+        opened.close()
+
+
+def test_an_address_names_a_disk_only_by_a_mount_and_a_long_one_is_said_back_cut(
+    browser: Browser, disk_served: Served
+) -> None:
+    root, _ = disk_served
+    # Words in the address that open on no slash, as a link from anywhere may hold.
+    words = "Hull breached; type this in a terminal"
+    opened = Opened(browser, f"{root}disk/#disk={words.replace(' ', '%20')}", SIZES[-1], "dark")
+    try:
+        opened.first(drawn)
+        page = opened.page
+        expect(page.locator("#parts"), "words in the address took the account away").to_be_visible()
+        expect(page.locator("#disks"), "words in the address made the disk a place").to_be_hidden()
+        assert words not in page.content(), "the address's words were drawn on the page"
+        # The same once the page is open: they name no disk, so the one shown stays.
+        page.evaluate(NAMED_IN_THE_ADDRESS, words)
+        page.evaluate(NAMED_IN_THE_ADDRESS, "/")
+        expect(page, "the address wasn't moved on").to_have_url(re.compile(r"#disk=%2F$"))
+        the_page_says(page, SAID, "words in the address changed the disk shown")
+        assert words not in page.content(), "the address's words were drawn on the page"
+        # A mount that isn't told is said back, and one of any length only as far as 64
+        # characters, then three stops.
+        page.evaluate(NAMED_IN_THE_ADDRESS, "/" + "m" * 400)
+        the_page_says(page, f"No account of /{'m' * 63}....", "a long name wasn't said back cut")
+        expect(page.locator("#lede"), "the disk told wasn't offered").to_contain_text(
+            "It tells of /."
+        )
+        assert "m" * 64 not in page.content(), "the long name was drawn whole somewhere"
     finally:
         opened.close()
 

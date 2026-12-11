@@ -24,6 +24,8 @@ import { type Account, accountsOf, type Cargo, overOf, pastALine } from "./model
 import {
   headline,
   lede,
+  listed,
+  mountSaid,
   runsNone,
   share,
   stamps,
@@ -110,13 +112,19 @@ function now(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-/** The mount `hash` names, or nothing where it names no disk or one that can't be read. */
+/**
+ * The mount `hash` names, or nothing where it names no disk or one that can't be read. A
+ * disk is mounted at a path from the root, so only a name that opens on `/` names one:
+ * the address is anyone's to write, and any other words in it name no disk, leaving the
+ * page as it is with none named.
+ */
 function namedBy(hash: string): string | undefined {
   if (!hash.startsWith(DISK)) {
     return undefined;
   }
   try {
-    return decodeURIComponent(hash.slice(DISK.length));
+    const mount = decodeURIComponent(hash.slice(DISK.length));
+    return mount.startsWith(ROOT) ? mount : undefined;
   } catch {
     return undefined;
   }
@@ -152,12 +160,6 @@ function placed(): boolean {
   return accounts.length > 0 && (accounts.length > 1 || other || unread.length > 0 || missing());
 }
 
-/** `names` as a sentence lists them: "a", "a and b", "a, b and c". */
-function listed(names: readonly string[]): string {
-  const last = names.at(-1) ?? "";
-  return names.length < 2 ? last : `${names.slice(0, -1).join(", ")} and ${last}`;
-}
-
 /** The page's address for the disk at `mount`. */
 function addressOf(mount: string): string {
   return `${DISK}${encodeURIComponent(mount)}`;
@@ -165,13 +167,17 @@ function addressOf(mount: string): string {
 
 /**
  * What the page says of a disk asked for that the daemon tells nothing of: that it
- * doesn't, in the sentence's place, and the disks it does tell, each a place to go.
+ * doesn't, in the sentence's place, and the disks it does tell, each a place to go. The
+ * mount is the address's words, so it is said back cut to a bound.
  */
 function unheardOf(mount: string): string {
-  const told = accounts.map(
-    (each) => `<a href="${addressOf(each.mount)}"><code>${escaped(each.mount)}</code></a>`,
+  const told = listed(
+    accounts.map(
+      (each) => `<a href="${addressOf(each.mount)}"><code>${escaped(each.mount)}</code></a>`,
+    ),
   );
-  return `<span id="said">No account of <code>${escaped(mount)}</code>.</span> Its daemon tells nothing of the disk this address names, which may be unmounted. It tells of ${listed(told)}.`;
+  const asked = `<code>${escaped(mountSaid(mount))}</code>`;
+  return `<span id="said">No account of ${asked}.</span> Its daemon tells nothing of the disk this address names, which may be unmounted. It tells of ${told}.`;
 }
 
 /** Writes `markup` into `element` only when it differs from what was last written there. */

@@ -243,7 +243,8 @@ onLinux {
   # or G in the list its head's "?" opens, a second disk as a place to go,
   # one told later moving nothing with the disks' row under the head and
   # over the hold's first ink, nine on that one line, which scrolls within
-  # itself, one no longer told said so, within its budget, and the
+  # itself, an address naming a disk only by a mount and a long one said
+  # back cut, one no longer told said so, within its budget, and the
   # web-design skill's page checks passing
   # at two widths in both looks with nothing logged. The feed is the one
   # disk.nix declares,

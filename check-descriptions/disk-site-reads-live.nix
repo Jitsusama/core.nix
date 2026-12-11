@@ -33,8 +33,10 @@
   a phone's width and a desk's in both looks, held there to the skill's probes and page checks
   with a press on the eyebrow's link arriving, nine disks staying on that one line, which
   scrolls within itself from its first place and brings the place of the disk shown into it, at
-  both widths under the same probes, a second disk kept through the skip link's address, a disk
-  asked for and no longer told said so with no other in its place, the web-design skill's page
+  both widths under the same probes, a second disk kept through the skip link's address, words
+  in the address that open on no slash naming no disk and drawn nowhere with the account left
+  drawn, a mount of any length said back cut to 64 characters and three stops, a disk asked for
+  and no longer told said so with no other in its place, the web-design skill's page
   checks passing at a phone's width and a desk's in both looks, a first visit within its
   budget of files, bytes and elements, both visits reaching only the sites' server and the
   second answered unchanged, and nothing logged
