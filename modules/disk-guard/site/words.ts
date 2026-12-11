@@ -364,23 +364,27 @@ const DISK = "#disk=";
  */
 const NAME_MOST = 4096;
 /**
- * What no name the address gives a disk may hold: a control, a mark of format, the
- * overrides and isolates of direction among them, or a line break. None shows as itself,
- * and an override of direction turns what follows it to the end of the line the name is
- * said on: the rest of the name, and the page's own full stop in among its letters. The
- * sentence after that line is a block apart, and stands as written either way.
+ * What no name the address gives a disk may hold: a control (Cc), a mark of format (Cf),
+ * the overrides and isolates of direction among them, or a line break (Zl, Zp). None
+ * shows as itself, and an override of direction turns what follows it to the end of the
+ * line the name is said on: the rest of the name, and the page's own full stop in among
+ * its letters. The sentence after that line is a block apart, and stands as written
+ * either way.
  */
 const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 
 /**
  * The mount `hash` names, or nothing where it names no disk or one that can't be read. A
  * disk is mounted at a path from the root, so a name names one only where it opens on
- * `/`, is no longer than a path can be and holds nothing a reader can't see. The address
- * is anyone's to write, and these bound what a link can do with it. They refuse no link
- * its words: a name that passes them is a link's choosing all the same, and where the
- * daemon tells no disk of it the page says it back under its title, cut (`mountSaid`),
- * with the account off the page until the reader follows a link to a disk that is told.
- * Any other name leaves the page as it is, with none named.
+ * `/`, is no longer than a path can be and holds no character of UNSEEN's four
+ * categories. Those are not every character a reader can't see: a variation selector
+ * passes, and so does a space at a name's end, so a name that reads letter for letter as
+ * a told disk's may still be none's, and be said back as a disk with no account. The
+ * address is anyone's to write, and these bound what a link can do with it. They refuse
+ * no link its words: a name that passes them is a link's choosing all the same, and
+ * where the daemon tells no disk of it the page says it back under its title, cut
+ * (`mountSaid`), with the account off the page until the reader follows a link to a
+ * disk that is told. Any other name leaves the page as it is, with none named.
  */
 function namedBy(hash: string): string | undefined {
   if (!hash.startsWith(DISK)) {

@@ -252,8 +252,9 @@ onLinux {
   # place the row cuts brought wholly in once Tab reaches it, its ring
   # inside its box, and nothing brought in under a press on such a place,
   # the row clear of the drawing's words however full the disk
-  # shown, as where they stand highest, an address naming no disk by words from no root or by a name
-  # no reader could see whole, a name from the root that no disk has said
+  # shown, as where they stand highest, an address naming no disk by
+  # words on no slash, by a name holding a control or a mark of format
+  # or by one too long, a name from the root that no disk has said
   # back cut with the account off the page, which bounds what a link can
   # do and refuses it nothing, a disk asked for and unread said as that,
   # one no longer told

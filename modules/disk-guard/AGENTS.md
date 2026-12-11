@@ -1296,7 +1296,11 @@ or launchd, and [`home.nix`][2] the account's.
   `#disk=` and its mount, and only by a name that opens on `/`, is no
   longer than a path can be, 4,096 as a script counts a string's
   length, and holds no control, mark of format or line break; any other
-  leaves the page as it is and is drawn nowhere. The address is
+  leaves the page as it is and is drawn nowhere. Those are four
+  categories of character (Cc, Cf, Zl and Zp), and not every character
+  a reader cannot see: a variation selector passes, and so does a space
+  at a name's end, so a name may read letter for letter as a told
+  disk's and name none. The address is
   anyone's to write, and that rule bounds what
   a link can do with it without refusing a link its words: a name that
   passes is a link's choosing all the same, and where the daemon tells
@@ -1343,7 +1347,10 @@ or launchd, and [`home.nix`][2] the account's.
   asked for has no account. A key whose mount opens on no slash, the
   empty mount among them, names no disk, as the address has it: the
   page reads that record into no account and says it unread on its
-  standing line, so no place is offered that no address could open on.
+  standing line. A key is held to that one rule of the address's and
+  no other: a record whose mount holds a control or a mark of format
+  is still read into an account and drawn as a place its address
+  cannot open, so a press on it, or its digit, shows no disk.
   The disks are then a row of places under
   the head, laid out of the flow over room the page already keeps,
   between the standing line and the hold's first ink, so a disk told

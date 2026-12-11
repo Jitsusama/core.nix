@@ -27,8 +27,11 @@ import { count, listed } from "./read.ts";
 const KEYED = "disk-account:";
 /**
  * What the key of a record that names a disk opens with: a mount is a path from the
- * root, as the page's address has it too (`namedBy`, words.ts), so no place is offered
- * for a mount that no address could open on.
+ * root, as the page's address has it too (`namedBy`, words.ts). That is the one rule of
+ * the address's a key is held to. A record whose mount holds a control or a mark of
+ * format, the joiner of no width in a volume's label among them, is still read into an
+ * account and drawn as a place, and its address names no disk: a press on that place,
+ * or its digit, moves the address and leaves the disk shown as it was.
  */
 const MOUNTED = `${KEYED}/`;
 

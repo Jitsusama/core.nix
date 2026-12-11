@@ -38,8 +38,8 @@ nothing in under a press on the part of such a place that shows, whose disk it s
 keep the row's foot over the hold's first ink once the disk shown
 is nearly full, and where a figure beside the hull stands highest and is still written
 over the water or the line, keep a disk through an address that names none, take words in
-the address that open on no slash as no disk, and a name holding what no reader
-sees or longer than a path, say a name from the root that no disk has back, cut
+the address that open on no slash as no disk, and a name holding a control or a mark
+of format or longer than a path, say a name from the root that no disk has back, cut
 and isolated, with the account off the page until a link back is followed,
 say a disk asked for whose record it can't read as unread and never as untold,
 say a disk asked for and no longer told, keep to its budget, and pass
@@ -1704,7 +1704,7 @@ def test_the_disks_row_lies_clear_of_the_drawings_words_however_full_the_disk_sh
         opened.close()
 
 
-def test_an_address_names_no_disk_by_words_from_no_root_or_by_a_name_no_reader_could_see_whole(
+def test_an_address_names_no_disk_on_no_slash_or_holding_a_control_or_a_mark_of_format_or_too_long(
     browser: Browser, disk_served: Served, accounting_daemon: StandIn, day: Record
 ) -> None:
     root, _ = disk_served
