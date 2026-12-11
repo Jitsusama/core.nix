@@ -164,9 +164,15 @@ unless `:Looks` and Return list the page the cell that needs him points at,
 Return on its row hands that page's address, once, to the desktop's opener,
 here a stand-in that keeps what it is handed and opens nothing, the row
 under the line then says that cell is told he saw it, and the list, no key
-pressed, says no look has come, which takes the portal asking the node for
-each session's want, running the opener, answering the want as Joel once it
-ends well, and asking the node for the list again;
+pressed, keeps the one other look alone, a file in his home that a session
+needing nothing of him says in its presence with no want raised, which
+takes the portal asking the node for each session's want, running the
+opener, answering the want as Joel once it ends well, and asking the node
+for the list again; unless Return on that row hands the file's whole path
+to the opener after the page, the row under the line says that session is
+told he saw it, and the list, no key pressed, says no look has come, which
+takes the portal reading a look off a presence, opening a file of a
+session here, and answering by the look's own id;
 and unless Escape, `:q` and Return close that window as well.
 
 Then a third portal is run in a kitty of its own, with no name, and the walk
@@ -342,6 +348,14 @@ POINTED_AT = "The mirror's plan for the hour"
 ITS_PAGE = "https://tern.example/mirror/plan"
 PAGES = "pages-opened"
 SAW_IT = "The Mirror Builds Every Hour is told you saw it"
+# What `:Looks` lists of a session that needs nothing of him and says a look
+# in its presence alone, which is the title of a file in his home; that
+# file's name and what it says, words a desktop opens and runs none of; and
+# what the row under the line says once that session is told he saw it.
+NOTED = "Notes on linking the rooms"
+NOTES = "notes-on-the-rooms.md"
+NOTES_SAY = "The first pair of rooms links. The second waits on its keys.\n"
+SAW_THEM = "Rooms Link to Rooms is told you saw it"
 NO_LOOK = "no look has come from the node"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
@@ -901,9 +915,15 @@ def to_a_cell_chosen(desk: Desk, pictures: Path, left: str) -> None:
 
 
 def through_his_looks(desk: Desk, pictures: Path) -> None:
-    """List what cells point him at, open the one page, and hold its cell to being told."""
+    """List what cells point him at, open the page and the file, and hold each cell to being told.
+
+    The page is a want's and the file a presence's alone, so each is answered
+    by its own name; the page is the newer, so it is the row Return is on first.
+    """
     held, opens, shows = desk.held, desk.opens, desk.shows
     pages = Path(os.environ["HOME"]) / PAGES
+    notes = Path(os.environ["HOME"]) / NOTES
+    notes.write_text(NOTES_SAY)
 
     def handed() -> list[str]:
         return pages.read_text().splitlines() if pages.exists() else []
@@ -911,6 +931,7 @@ def through_his_looks(desk: Desk, pictures: Path) -> None:
     press(":Looks")
     press("-k", "Return")
     held(lambda: shows(POINTED_AT), ":Looks hadn't listed the page the cell that needs him says")
+    held(lambda: shows(NOTED), ":Looks hadn't listed the file a session's presence alone says")
     shot(pictures, "28c1-looks")
     press("-k", "Return")
     held(
@@ -922,11 +943,29 @@ def through_his_looks(desk: Desk, pictures: Path) -> None:
         "the cell wasn't told he saw the page that opened, or the row under the line didn't say so",
     )
     held(
-        lambda: shows(NO_LOOK) and not shows(POINTED_AT),
-        "a look its cell was told he saw was listed still, no key pressed",
+        lambda: shows(NOTED) and not shows(POINTED_AT),
+        "a look its cell was told he saw was listed still, no key pressed, or the other had gone",
     )
     shot(pictures, "28c2-return-on-a-look")
     held(lambda: handed() == [ITS_PAGE], "a page was handed to the opener that he never asked for")
+    press("-k", "Return")
+    held(
+        lambda: handed() == [ITS_PAGE, str(notes)],
+        "Return on a file's look hadn't handed its whole path, once, to the desktop's opener",
+    )
+    held(
+        lambda: SAW_THEM in under(desk.listening),
+        "the session wasn't told he saw the file that opened, or the row under the line didn't say",
+    )
+    held(
+        lambda: shows(NO_LOOK) and not shows(NOTED),
+        "a look a presence alone says was listed still once its session was told he saw it",
+    )
+    shot(pictures, "28c3-return-on-a-file-s-look")
+    held(
+        lambda: handed() == [ITS_PAGE, str(notes)],
+        "something was handed to the opener that he never asked for",
+    )
     press(":q")
     press("-k", "Return")
     held(
