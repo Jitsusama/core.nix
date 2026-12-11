@@ -106,18 +106,20 @@ impl Running {
     /// squares across, as the window runs it.
     fn on_a_terminal(mut asked: Command, wide: u16) -> Self {
         let (mut ours, mut its) = (0, 0);
-        let size = libc::winsize {
+        let mut size = libc::winsize {
             ws_row: 24,
             ws_col: wide,
             ws_xpixel: 0,
             ws_ypixel: 0,
         };
-        let (name, set) = (std::ptr::null_mut(), std::ptr::null());
-        // SAFETY: the two numbers are this function's own to be
-        // written, the size is read and outlives the call, and no
-        // name or settings are asked for.
+        // Each is asked for as one that may be written, which macOS
+        // has them be and Linux takes as well.
+        let (name, set) = (std::ptr::null_mut(), std::ptr::null_mut());
+        // SAFETY: the two numbers and the size are this function's
+        // own and outlive the call, and no name or settings are
+        // asked for.
         let opened =
-            unsafe { libc::openpty(&raw mut ours, &raw mut its, name, set, &raw const size) };
+            unsafe { libc::openpty(&raw mut ours, &raw mut its, name, set, &raw mut size) };
         assert_eq!(opened, 0, "a terminal is opened");
         // SAFETY: each is an open descriptor nothing else holds.
         let (ours, its) = unsafe { (fs::File::from_raw_fd(ours), OwnedFd::from_raw_fd(its)) };
