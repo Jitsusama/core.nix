@@ -1,7 +1,9 @@
 //! A room's ask that says the fence each unit's cell runs in there,
-//! as the end of a link to a room this node made hands it: each unit
-//! is judged at that fence, and one with no fence said at the
-//! strictest, as every unit was before a room said any.
+//! as the end of a link to a room this node made hands it: a unit of
+//! a cell in an agent's fence or none is told where the table names
+//! it, and one of a strict cell, or with no fence said, only where
+//! the table opens it to every cell, as every unit was before a
+//! room said any.
 
 use super::rooms::{OSPREY, SKIFF, asked_by_its_link};
 use super::*;

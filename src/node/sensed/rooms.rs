@@ -43,12 +43,24 @@
 //! how near the others are to the rooms' bound, once they hold
 //! three quarters of it.
 //!
-//! A room's cells run in fences this node can't see, so a unit is
-//! judged at the fence the ask says its cell runs in, and at the
-//! strictest where it says none
-//! ([`Open::opens`](crate::sense::Open::opens) of [`Kind::Strict`]),
-//! and each unit not open at that fence is answered as shut, for
-//! the room to tell its cell so. Only the end of a link this node
+//! A room's cells run in fences this node can't see, and a fence
+//! reaches on a room what the room lends it, which isn't what it
+//! reaches here: a lane in an agent's fence there may hold the
+//! room's sign-in to a forge this machine's fenced cells lack. So
+//! what such a cell may sense is the room's own table's to judge,
+//! as it does before it asks, and a unit asked for a cell the ask
+//! says runs in an agent's fence or none is told where this node's
+//! table names it in any list
+//! ([`Open::names`](crate::sense::Open::names)): what this node
+//! reads at all. The room's word of the fence is taken as it comes,
+//! so judging by it here would guard nothing a room couldn't undo
+//! by saying none. A cell that reads strangers' text is told no
+//! more on a room than here: a unit asked for a cell the ask says
+//! runs strictly fenced, or with no fence said, as an older room
+//! asks, is judged at the strictest
+//! ([`Open::opens`](crate::sense::Open::opens) of [`Kind::Strict`]).
+//! Each unit not open so is answered as shut, for the room to tell
+//! its cell so. Only the end of a link this node
 //! dialled by its own program, to a machine a make of its booked
 //! under that very name, hands a fence on; any other end's ask, and
 //! an older one's, says none, so its room is told only what the
@@ -93,7 +105,7 @@ use tokio::time::Instant;
 use super::source::{Reads, shown};
 use super::{Kept, Shared, Tray};
 use crate::declared::Kind;
-use crate::sense::Unit;
+use crate::sense::{Open, Unit};
 use crate::store::Store;
 use crate::wire::{Reply, Response};
 
@@ -446,14 +458,17 @@ fn told(unit: &Unit, kept: &Kept, ends: bool) -> Value {
     line
 }
 
-/// The fence `unit` is judged at for a room: the one `fences` says
-/// its cell runs in there, by the unit written as a unit writes
-/// itself, and the strictest where it says none.
-fn fenced(fences: &BTreeMap<String, Kind>, unit: &Unit) -> Kind {
-    fences
-        .get(&unit.to_string())
-        .copied()
-        .unwrap_or(Kind::Strict)
+/// Whether `open` tells a room of `unit`, for the fence `fences`
+/// says its cell runs in there, by the unit written as a unit
+/// writes itself: where the table names it, for a cell in an
+/// agent's fence or none, whose reach the room's own table judged;
+/// and where it opens it to the strictest, for a strict cell or one
+/// with no fence said.
+fn opens_to_room(open: &Open, fences: &BTreeMap<String, Kind>, unit: &Unit) -> bool {
+    match fences.get(&unit.to_string()) {
+        Some(Kind::None | Kind::Fence) => open.names(unit),
+        Some(Kind::Strict) | None => open.opens(unit, Kind::Strict),
+    }
 }
 
 /// The answer that tells a room each of `moved`, the units to tell
@@ -545,7 +560,7 @@ impl Tray {
         let ends = matches!(Reads::of(source, Some(open))?, Reads::Changes);
         let (open, shut): (Vec<Unit>, Vec<Unit>) = asked(source, units)?
             .into_iter()
-            .partition(|unit| open.opens(unit, fenced(fences, unit)));
+            .partition(|unit| opens_to_room(open, fences, unit));
         let shut: Vec<String> = shut.iter().map(Unit::to_string).collect();
         let mut held = self.lock();
         if held.lanes {
