@@ -221,21 +221,38 @@ function markedAway(records, machine) {
 
 // What becomes of a want's bell: "rung"; "held" while he's marked away,
 // since it rang twice in his sleep on 2026-12-10 with nobody to hear it;
-// or "" where no sound is set or notices are held, which says nothing.
-// One held is never rung later: For You lists what gathered, and a bell
-// for each as he sits down is the ringing he asked to be rid of.
-function wantBell(sound, quiet, away) {
+// "stilled" while the shell itself says him away, its keys still (`still`,
+// Away.qml's word); or "" where no sound is set or notices are held, which
+// says nothing. The mark alone was asked, and it says only that he told a
+// session of this machine he was leaving: on 2026-12-11 it read "here",
+// unwritten for fifteen hours, and the bell rang at 06:25Z with the shell
+// saying him away, against his "when i am away it should be silenced"
+// (2026-12-10). One held is never rung later: For You lists what gathered,
+// and a bell for each as he sits down is the ringing he asked to be rid of.
+function wantBell(sound, quiet, away, still) {
     if (sound === "" || quiet) {
         return "";
     }
-    return away ? "held" : "rung";
+    if (away) {
+        return "held";
+    }
+    return still ? "stilled" : "rung";
+}
+
+// Why a sound was held, by what became of it (wantBell), as its line ends:
+// the mark's words first, as they were before the shell's own away held
+// one too, so a count of either reads the journal apart.
+function heldSince(bell) {
+    return bell === "stilled" ? "since his desktop's keys have been still"
+        : "since his desktop marks him away";
 }
 
 // The want bell held for a session, said as one rung is, so the journal
-// counts what asked for him while he was gone.
-function wantBellHeld(address, kind, shown) {
+// counts what asked for him while he was gone, and by which away
+// (`bell`, wantBell's word, the mark's where none is given).
+function wantBellHeld(address, kind, shown, bell) {
     return `sessions: held the want bell for ${Viewers.idSaid(address, shown)} `
-        + `(${wantSaid(kind, shown)}), since his desktop marks him away`;
+        + `(${wantSaid(kind, shown)}), ${heldSince(bell)}`;
 }
 
 // Whether a want is an answer Joel didn't wait for: a reply to a line he
@@ -281,13 +298,13 @@ function wantSounded(bell, address, wants, shown) {
     if (bell === "") {
         return "";
     }
+    const held = bell !== "rung";
     if (!answers(wants)) {
-        return bell === "held" ? wantBellHeld(address, wants?.kind, shown)
+        return held ? wantBellHeld(address, wants?.kind, shown, bell)
             : wantBellRung(address, wants?.kind, shown);
     }
     const whose = Viewers.idSaid(address, shown);
-    return bell === "held"
-        ? `sessions: held the answer's sound for ${whose}, since his desktop marks him away`
+    return held ? `sessions: held the answer's sound for ${whose}, ${heldSince(bell)}`
         : `sessions: sounded an answer for ${whose}, in the want bell's place`;
 }
 

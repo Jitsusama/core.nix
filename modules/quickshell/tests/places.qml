@@ -1725,24 +1725,31 @@ QtObject {
                 marked([], "dory")],
             [true, true, true, false, false, false, false, false, false, false, false, false,
                 false, false, false]);
-        // The bell rings unless he's marked away, and is neither rung nor
-        // said held where no sound is set or notices are held, which
-        // outrank the mark, so a line never says a bell held that was
-        // never going to ring.
+        // The bell rings unless he's marked away or the shell itself says
+        // him away, its keys still, the mark's word first where both do,
+        // and is neither rung nor said held where no sound is set or
+        // notices are held, which outrank both, so a line never says a
+        // bell held that was never going to ring.
         expect("the want bell is rung, held while he's away, or never due",
             [SessionLines.wantBell("bell.oga", false, false),
                 SessionLines.wantBell("bell.oga", false, true),
                 SessionLines.wantBell("bell.oga", true, false),
                 SessionLines.wantBell("bell.oga", true, true),
                 SessionLines.wantBell("", false, false),
-                SessionLines.wantBell("", false, true)],
-            ["rung", "held", "", "", "", ""]);
+                SessionLines.wantBell("", false, true),
+                SessionLines.wantBell("bell.oga", false, false, false),
+                SessionLines.wantBell("bell.oga", false, false, true),
+                SessionLines.wantBell("bell.oga", false, true, true),
+                SessionLines.wantBell("bell.oga", true, false, true),
+                SessionLines.wantBell("", false, false, true)],
+            ["rung", "held", "", "", "", "", "rung", "stilled", "held", "", ""]);
         // An answer he didn't wait for makes its own sound, only where the
         // harness marks it exactly so, and the journal says it apart, so
         // the two sounds can be counted.
         const set = { wants: "bell.oga", answered: "answer.oga" };
         const reply = { kind: "question", answer: true };
         const sinceAway = ", since his desktop marks him away";
+        const sinceStill = ", since his desktop's keys have been still";
         expect("an answer he didn't wait for makes its own sound, said apart",
             [SessionLines.wantSound(reply, set),
                 SessionLines.wantSound({ kind: "question" }, set),
@@ -1753,12 +1760,16 @@ QtObject {
                 SessionLines.wantSounded("held", "a/b", reply, 80),
                 SessionLines.wantSounded("rung", "a/b", { kind: "ask" }, 80),
                 SessionLines.wantSounded("held", "a/b", undefined, 80),
+                SessionLines.wantSounded("stilled", "a/b", reply, 80),
+                SessionLines.wantSounded("stilled", "a/b", { kind: "ask" }, 80),
                 SessionLines.wantSounded("", "a/b", reply, 80)],
             ["answer.oga", "bell.oga", "bell.oga", "bell.oga", "",
                 "sessions: sounded an answer for \"a/b\", in the want bell's place",
                 `sessions: held the answer's sound for "a/b"${sinceAway}`,
                 "sessions: rang the want bell for \"a/b\" (ask)",
                 `sessions: held the want bell for "a/b" (a want)${sinceAway}`,
+                `sessions: held the answer's sound for "a/b"${sinceStill}`,
+                `sessions: held the want bell for "a/b" (ask)${sinceStill}`,
                 ""]);
         // And on a question alone: any other kind that carries the mark,
         // or none, rings as an ask does.

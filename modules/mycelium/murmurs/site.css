@@ -100,14 +100,10 @@ code {
   }
 }
 
-/* The keys act only through the page's script, so a page without one keeps
-   the line's room and shows nothing in it. */
-html:not(.js) .page-head .keys {
-  visibility: hidden;
-}
-
-.page-head .keys kbd {
-  cursor: pointer;
+/* The switch acts only through the page's script, so the list of keys of
+   a page without one doesn't offer it. */
+html:not(.js) .keypanel .look {
+  display: none;
 }
 
 /* ---- The flock: the one drawing, leading the first screen. Before the
@@ -241,7 +237,7 @@ html:not(.js) .page-head .keys {
 }
 
 /* A quiet day is said in one line where the rows would start, on the same
-   rule. Only the list's: the head's quiet row is the kit's. */
+   rule. Only the list's, so the class means nothing elsewhere. */
 .whole-list .quiet {
   margin: 0;
   padding: var(--items) var(--mark);

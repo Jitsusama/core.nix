@@ -2,7 +2,7 @@
 // element the markup holds, writing into one, marking where the cursor is,
 // and copying a folder. What the cursor is, and where, stays with site.ts.
 
-import { pressable } from "../../local-sites/kit/steps.ts";
+import { closing, pressable } from "../../local-sites/kit/steps.ts";
 import { outward } from "./address.ts";
 import { ago } from "./draw.ts";
 import type { Repository } from "./model.ts";
@@ -107,10 +107,18 @@ function roving(keys: readonly HTMLElement[]): void {
   }
 }
 
-/** Makes the keys shown at the head press as `taps` name them, one stop for Tab among them. */
-function pressHead(taps: Readonly<Record<string, () => void>>, afterwards: () => void): void {
-  pressable(".head .keys kbd", taps, afterwards);
-  roving([...document.querySelectorAll<HTMLElement>(".head .keys [role=button]")]);
+/**
+ * Makes the keys `help`, the list of keys, names press as `taps` name them, the list closing
+ * first, with one stop for Tab among them. The map's own keys, listed last, act only while the
+ * keys rest on the map, where a tap in the list can't leave them, so they stay words.
+ */
+function pressListed(
+  help: HTMLDialogElement,
+  taps: Readonly<Record<string, () => void>>,
+  afterwards: () => void,
+): void {
+  pressable("#keys dl:not(.on-map) dt kbd", closing(help, taps), afterwards);
+  roving([...help.querySelectorAll<HTMLElement>("dt [role=button]")]);
 }
 
 /** Marks the repository keyed `cursor` in the grove and the list, and brings it into view. */
@@ -349,7 +357,7 @@ export {
   markTree,
   openOutward,
   paced,
-  pressHead,
+  pressListed,
   type Room,
   write,
 };

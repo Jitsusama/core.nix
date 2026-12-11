@@ -6,7 +6,7 @@
 // shows is live and since when.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
-import { hasOwnKeys, listen, toggle } from "../../local-sites/kit/keys.ts";
+import { hasOwnKeys, listen } from "../../local-sites/kit/keys.ts";
 import type { Held } from "../../local-sites/kit/records.ts";
 import { said, tell } from "../../local-sites/kit/status.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
@@ -442,16 +442,6 @@ listen({
 });
 
 map.heedButtons(document.querySelectorAll<HTMLElement>("[data-zoom]"));
-
-for (const key of document.querySelectorAll<HTMLElement>(".keys kbd[data-key]")) {
-  key.addEventListener("click", () => {
-    if (key.dataset["key"] === "?") {
-      toggle(keys);
-    } else {
-      find.focus();
-    }
-  });
-}
 
 themeSwitch();
 

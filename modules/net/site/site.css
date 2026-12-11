@@ -46,12 +46,13 @@ body {
 
 /* The kit's head (head.css), laid as one bar over the map rather than its
    column, so the map keeps the screen: the eyebrow over the title on the
-   left, the lede over the standing line beside them, and the quiet row at
-   the far edge. Where the bar is too narrow, its parts stack again. */
+   left and the lede over the standing line beside them. Where the bar is
+   too narrow, its parts stack again. The "?" stays in the page's corner,
+   where the kit puts it on every page. */
 :root .head .page-head {
   display: grid;
   flex: 1;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0 var(--groups);
   margin: 0;
@@ -73,11 +74,6 @@ body {
 
 .page-head .standing {
   grid-area: 2 / 2;
-}
-
-.page-head .quiet {
-  grid-area: 1 / 3 / 3;
-  flex-direction: row;
 }
 
 @media (max-width: 48rem) {
@@ -109,16 +105,10 @@ body {
   color: color-mix(in oklab, var(--tint) 60%, var(--strong));
 }
 
-/* The key line promises keys only once the script that answers them runs. */
-html:not(.js) .head .keys {
-  visibility: hidden;
-}
-
-/* The line is already the small step, so its keys keep its size rather
-   than the kit's smaller cap, which fell under 10 px on a phone. */
-.head .keys kbd {
-  cursor: pointer;
-  font-size: 1em;
+/* The switch acts only through the page's script, so the list of keys of
+   a page without one doesn't offer it. */
+html:not(.js) .keypanel .look {
+  display: none;
 }
 
 .sr {

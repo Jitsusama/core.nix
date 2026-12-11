@@ -1937,7 +1937,9 @@ def test_the_walk_the_tree_and_the_switch_answer_their_keys(mycelium_opened: Ope
         "aria-current",
         "true",
     )
-    themes = page.locator(".switch button")
+    # The switch is in the list of keys, which the head's "?" opens for a finger.
+    page.locator(".page-head button.help").click()
+    themes = page.locator("#keys .switch button")
     themes.first.focus()
     page.keyboard.press("ArrowLeft")
     expect(themes.last, "the theme switch didn't wrap round").to_be_focused()

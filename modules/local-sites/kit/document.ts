@@ -1,13 +1,13 @@
 // What every document in the sites' home answers, once for all of them, so
 // none carries a copy of its own: j and k step from part to part, g twice
-// and G go to its ends, ? and F1 list its keys, the keys its head names can
+// and G go to its ends, ? and F1 list its keys, the keys that list names can
 // be pressed as well as typed, and the theme switch keeps its look. A
 // document loads it as /local-sites/kit/document.js; its parts are the
 // `.part` sections, each opening with an h2, and its list of keys is the
 // dialog `#keys`.
 
 import { listen, toggle } from "./keys.ts";
-import { answersAt, onTwice, pressable, stepped } from "./steps.ts";
+import { answersAt, closing, onTwice, pressable, stepped } from "./steps.ts";
 import { themeSwitch } from "./theme.ts";
 
 /** How far below the top of the window a part counts as the one being read, past the head. */
@@ -67,16 +67,19 @@ function wire(): void {
   const { step } = parts([...document.querySelectorAll<HTMLElement>(".part")]);
   const top = onTwice(() => scrollTo(0, 0));
   const actions = { j: () => step(1), k: () => step(-1), g: top, G: bottom };
-  // A document's head is its header, whatever the page calls it (head, hero,
-  // threshold), and the keys it shows there can be tapped.
-  const shown = "header .keys kbd";
+  // A document written since 11 December 2026 names its keys only in its
+  // list of them, where they can be tapped; one from before, which nobody
+  // writes again, shows a line of them in its header, whatever the page
+  // calls it (head, hero, threshold), and those can be tapped too.
+  const older = "header .keys kbd";
+  const taps = { j: actions.j, k: actions.k };
   // A document without its list of keys still steps; only ? has nothing to open.
   if (help instanceof HTMLDialogElement) {
     listen({ help, actions, answersAt });
-    pressable(shown, { j: actions.j, k: actions.k, "?": () => toggle(help) });
+    pressable(`${older}, #keys dt kbd`, { ...closing(help, taps), "?": () => toggle(help) });
   } else {
     listen({ actions, answersAt });
-    pressable(shown, { j: actions.j, k: actions.k });
+    pressable(older, taps);
   }
   themeSwitch();
 }

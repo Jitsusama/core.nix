@@ -82,10 +82,10 @@
 
   // The one control showing "?" and nothing more, which opens the Keys list.
   const acting = "button, a[href], [role='button']";
-  const asks = [...page.querySelectorAll(acting)].filter(
+  const controls = [...page.querySelectorAll(acting)].filter(
     (control) => shown(control) && control.textContent.trim() === "?",
   );
-  const asking = (element) => asks.some((ask) => ask.contains(element));
+  const inControl = (element) => controls.some((control) => control.contains(element));
 
   // What only helps a reader move. A run of links is a nav, or a list or a
   // line among what frames the page, of three links or more that hold half
@@ -117,7 +117,7 @@
   // control's own aside.
   for (const cap of page.querySelectorAll("kbd")) {
     const line = cap.closest("p, li, dd, dt") ?? cap.parentElement;
-    if (shown(cap) && !asking(cap) && line !== null && frames(cap) && !within(line)) {
+    if (shown(cap) && !inControl(cap) && line !== null && frames(cap) && !within(line)) {
       moves.push({ element: line, what: `the key help "${quoted(line.textContent)}"` });
     }
   }
@@ -126,8 +126,8 @@
       moves.push({ element: group, what: "the switch" });
     }
   }
-  for (const ask of asks) {
-    const box = ask.getBoundingClientRect();
+  for (const control of controls) {
+    const box = control.getBoundingClientRect();
     if (box.width > quiet || box.height > quiet) {
       const size = `${Math.round(box.width)} by ${Math.round(box.height)} px`;
       missing.push(
@@ -197,7 +197,7 @@
       pastTitle(element) &&
       title?.contains(element) !== true &&
       !within(element) &&
-      !asking(element) &&
+      !inControl(element) &&
       (element.matches(pictures) || (!frames(element) && wordsIn(element) > 0))
     );
   };

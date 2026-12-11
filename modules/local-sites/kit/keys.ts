@@ -3,13 +3,9 @@
 // where Joel types, whose keys are the field's. `?` and F1 open and close the
 // page's list of its keys wherever focus is. The rest are the page's own,
 // looked up in its table, and give way on a control with keys of its own.
-//
-// The first key pressed outside a field marks the page's root data-keyed,
-// which head.css reads: a phone has no keys, so the line saying how to move
-// waits there until something shows a keyboard is at hand. A phone's own
-// keyboard types only into a field, and Android's says no key at all
-// ("Unidentified"), so neither marks it, and nor do the buttons on a
-// phone's side or a remote's (the volume, back).
+// No line on the page says them: the head's one "?" opens the same list by
+// the browser's own command (head.css), which is a finger's way in, and by
+// this script in a browser from before those commands.
 
 /**
  * What a page does for a key, by its `KeyboardEvent.key`. Returning `false`
@@ -63,59 +59,9 @@ function typing(target: Element): boolean {
   return target.closest(TYPED) !== null;
 }
 
-/**
- * Keys that show no keyboard at hand: what a phone's own keyboard says
- * while it composes, and the buttons on a phone's side or a remote. A real
- * keyboard's dead accent key isn't one: it shows a keyboard as much as any
- * other key, so it marks the page on its own press.
- */
-const KEYLESS: ReadonlySet<string> = new Set([
-  "Unidentified",
-  "Process",
-  "AudioVolumeUp",
-  "AudioVolumeDown",
-  "AudioVolumeMute",
-  "GoBack",
-  "BrowserBack",
-  "BrowserForward",
-  "MediaPlayPause",
-  "MediaTrackNext",
-  "MediaTrackPrevious",
-  "Power",
-]);
-
-/** Whether `key`, pressed where `typed` says, shows a keyboard is at hand. */
-function showsKeys(key: string, typed: boolean): boolean {
-  return !(typed || KEYLESS.has(key));
-}
-
 /** The element `event` was pressed at, or the page's body when it names none. */
 function pressedAt(event: KeyboardEvent): Element {
   return event.target instanceof Element ? event.target : document.body;
-}
-
-/**
- * Marks the page's root data-keyed when `event` shows a keyboard is at
- * hand, once: a held j repeats thirty times a second, and each write would
- * wake whatever watches the root.
- */
-function markKeyed(event: KeyboardEvent): void {
-  const root = document.documentElement;
-  if (!("keyed" in root.dataset) && showsKeys(event.key, typing(pressedAt(event)))) {
-    root.dataset["keyed"] = "";
-  }
-}
-
-/**
- * Marks the page keyed at its first key, for a page that answers its keys
- * its own way rather than through `listen`, which does this itself. Returns
- * how to stop; each call listens apart, so one caller stopping leaves
- * another's watch in place.
- */
-function watchForKeys(): () => void {
-  const watch = (event: KeyboardEvent): void => markKeyed(event);
-  addEventListener("keydown", watch);
-  return () => removeEventListener("keydown", watch);
 }
 
 /** Whether `target` is a control whose own keys come before the page's. */
@@ -150,11 +96,52 @@ function toggle(dialog: HTMLDialogElement): void {
   }
 }
 
+/** A press, as far as answering it for a list's control goes. */
+interface Tap {
+  readonly target: EventTarget | null;
+  readonly defaultPrevented: boolean;
+}
+
+/**
+ * Whether the browser opens a dialog from a button's `commandfor` itself.
+ * One from before the invoker commands does nothing with that press.
+ */
+function commands(): boolean {
+  return "commandForElement" in HTMLButtonElement.prototype;
+}
+
+/** Whether `tap` landed in a button whose `commandfor` names `dialog`. */
+function onControlOf(tap: Tap, dialog: HTMLDialogElement): boolean {
+  const button = tap.target instanceof Element ? tap.target.closest("button[commandfor]") : null;
+  return dialog.id !== "" && button?.getAttribute("commandfor") === dialog.id;
+}
+
+/**
+ * Opens and closes `dialog` on a press of the control that names it, where
+ * the browser doesn't: there a phone, with no ? to type, would have no way
+ * to the list or to the switch it holds. A press the page cancelled, as one
+ * that only shows a page still waiting, opens nothing here either. Nothing
+ * is wired where the browser answers, or the press would open the list
+ * and close it again. Ends when the function returned is called.
+ */
+function answerControl(dialog: HTMLDialogElement, commanded: boolean = commands()): () => void {
+  if (commanded) {
+    return () => undefined;
+  }
+  const pressed = (tap: Tap): void => {
+    if (!tap.defaultPrevented && onControlOf(tap, dialog)) {
+      toggle(dialog);
+    }
+  };
+  addEventListener("click", pressed);
+  return () => removeEventListener("click", pressed);
+}
+
 /** Answers the page's keys as `listening` says, until the function returned is called. */
 function listen(listening: Listening): () => void {
+  const unanswer = listening.help ? answerControl(listening.help) : () => undefined;
   const answersAt = listening.answersAt ?? ((target: Element) => !hasOwnKeys(target));
   const pressed = (event: KeyboardEvent): void => {
-    markKeyed(event);
     const target = pressedAt(event);
     const { key, altKey, ctrlKey, metaKey } = event;
     const choice = chosen(
@@ -178,8 +165,11 @@ function listen(listening: Listening): () => void {
     listening.afterwards?.();
   };
   addEventListener("keydown", pressed);
-  return () => removeEventListener("keydown", pressed);
+  return () => {
+    removeEventListener("keydown", pressed);
+    unanswer();
+  };
 }
 
 export type { Action, Actions, Chosen, Listening, Press };
-export { chosen, HELP_KEYS, hasOwnKeys, listen, showsKeys, toggle, watchForKeys };
+export { answerControl, chosen, HELP_KEYS, hasOwnKeys, listen, toggle };

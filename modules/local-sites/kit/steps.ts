@@ -1,7 +1,7 @@
 // What a page that steps through a list of things shares with the others:
 // a step held to the list's ends, g twice to go to the top as in less and
-// vim, the keys its head names made pressable, and where its keys answer. A
-// document steps through its parts and the home through its sites.
+// vim, the keys its list of keys names made pressable, and where its keys
+// answer. A document steps through its parts and the home through its sites.
 
 import { HELP_KEYS } from "./keys.ts";
 
@@ -52,15 +52,12 @@ function answersAt(target: Element): boolean {
  * Return or Space on one does its act alone: the press goes no further,
  * where the page's own Return would open what its cursor is on.
  *
- * Each but the keys that only open the list of keys is marked data-tap, as
- * head.css reads to keep a key line showing on touch: a line whose only
- * tappable key is `?` tells a phone nothing it can do. A page writes
- * data-tap in its markup too, so the line is there at first paint rather
- * than arriving with the script and pushing the switch down; a key it marks
- * there that does nothing when tapped loses the mark here, so no finger is
- * offered a dead target once the script runs. Until it runs, or where it
- * never loads, a key marked there is a target that does nothing, so a page
- * marks only the keys its own script always answers.
+ * The keys are the ones a page's list of keys names, the dialog the head's
+ * "?" opens, since no keycap stands in a head any more: a phone opens the
+ * list and taps the key there. Each but the keys that only open that list
+ * is marked data-tap, which head.css reads to make it a whole target for a
+ * finger; a key marked so in the markup that does nothing when tapped
+ * loses the mark here, so no finger is offered a dead target.
  */
 function pressable(
   selector: string,
@@ -94,4 +91,27 @@ function pressable(
   }
 }
 
-export { answersAt, onTwice, pressable, stepped, twice };
+/**
+ * What tapping each key in `help`, the page's list of keys, does: `taps`,
+ * each after the list is closed. An open list is modal, so the page under
+ * it takes no focus and a step made there would go unseen; closing first
+ * lets the key's act land where typing it would. A list already closed,
+ * as where the key stands outside it, is left as it is.
+ */
+function closing(
+  help: HTMLDialogElement,
+  taps: Readonly<Record<string, () => void>>,
+): Record<string, () => void> {
+  const closed: Record<string, () => void> = {};
+  for (const [key, tap] of Object.entries(taps)) {
+    closed[key] = (): void => {
+      if (help.open) {
+        help.close();
+      }
+      tap();
+    };
+  }
+  return closed;
+}
+
+export { answersAt, closing, onTwice, pressable, stepped, twice };

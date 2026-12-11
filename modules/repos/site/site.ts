@@ -4,7 +4,7 @@
 // Nothing under the reader moves unless they moved it: each repository and the cursor stay put.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
-import { type Actions, listen, toggle } from "../../local-sites/kit/keys.ts";
+import { type Actions, listen } from "../../local-sites/kit/keys.ts";
 import { Held } from "../../local-sites/kit/records.ts";
 import { tell } from "../../local-sites/kit/status.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
@@ -35,7 +35,7 @@ import {
   markTree,
   openOutward,
   paced,
-  pressHead,
+  pressListed,
   write,
 } from "./page.ts";
 
@@ -486,9 +486,11 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>(".places [data-p
   link.addEventListener("click", toPlace);
 }
 
-// A tapped key at the head acts as pressed; the list takes the keys unless the act gave them on.
-pressHead({ ...actions, Return: goIn, "?": () => toggle(keys) }, () => {
-  if (document.activeElement?.closest(".head .keys")) {
+// A key tapped in the list of keys acts as pressed; the repositories' list takes the keys
+// unless the act gave them on, since the list of keys, closing, hands them back to the "?".
+pressListed(keys, { ...actions, Return: goIn }, () => {
+  const on = document.activeElement;
+  if (on === null || on === document.body || on.matches(".page-head .help")) {
     list.focus({ preventScroll: true });
   }
 });
