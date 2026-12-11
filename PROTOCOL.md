@@ -25217,14 +25217,18 @@ connection holds the session's presence from a process in a hold,
 where the node says no fence of the hold, or where what says it could
 be another's writing; the log says which, though not a line it said
 within the minute and still remembers, and the cell is judged as one
-the look leaves out. No hold tells any cell while two presences that
-say a want name one session, as the look tells none then. So it is
-after a node starts again, until a
-process in the lane's hold presents its session once more or the node
-takes up by its mark the presence it kept for a parked hold: the
-lane's senses wait and are refused as those of a cell the look leaves
-out are, and are judged by its hold's word from the gathering after
-its presence is held again, with no clock of this rule's own. On a
+the look leaves out. No hold tells a cell whose session two presences
+that stand on the machine name, whether or not either says a want; a
+cell whose session one alone names is told by its hold all the same.
+After a node starts again the presence the node before it kept of a
+lane reads as of a process that ended once that node's process is
+seen to have, so no sense of the lane is gathered until a process in
+the lane's hold presents its session once more; while that node still
+reads as running the lane is judged as one the look leaves out. Its
+senses are judged by its hold's word from the gathering after it
+presents, with no clock of this rule's own. A presence the node
+takes up by its mark for a parked hold is of a session that runs
+nothing, and no sense of a parked session is gathered. On a
 machine whose sessions run as the node's account a hold tells
 nothing, since such a session could write what says its own hold's
 fence. Where this
@@ -25239,9 +25243,10 @@ what the node kept of fences seen, and the fence its presence names,
 which can so only raise it. Where one of the three can't be told, the
 cell is judged as strictly fenced and a refusal says its
 fence can't be told, and which of the three couldn't: so it is for a
-cell the look leaves out, for every cell while two presences claim one
-session, and for every cell of a machine that can't say when a process
-started, as a Mac. A look leaves a session out for a moment as it
+cell the look leaves out, for every cell no hold tells while two
+presences claim one session, and for every cell of a machine that
+can't say when a process started, as a Mac. A look leaves a session
+out for a moment as it
 starts or loads again, so a sense that only the look's silence shuts,
 one the fence its cell claims and was seen in would open, isn't
 refused at once: it is lowered if it was taken, held by no cell and
