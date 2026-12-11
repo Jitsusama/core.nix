@@ -1656,10 +1656,12 @@ onLinux {
   # way; no module of core tells a machine one. The node told is built
   # from a stand-in whose source names the flag
   # (tests/stale-mycelium/reads-entries), so what is handed is held
-  # whatever the lock's mycelium names; and the locked mycelium's
-  # main.rs names the flag by its own item, as node-readers/told.nix
-  # reads it, so a lock whose mycelium renamed or dropped it fails here
-  # and not as a machine whose node is told nothing with a warning. A
+  # whatever the lock's mycelium names; and a node built from the
+  # locked mycelium is handed the reader too, with no warning, by the
+  # read of its main.rs that home.nix itself makes
+  # (node-readers/entries.nix), so a lock whose mycelium renamed or
+  # dropped the flag fails here and not as a machine whose node is
+  # told nothing with a warning. A
   # reader named by no path is refused, as is a list of no words, and
   # a node built from a source that names no such flag isn't told,
   # with the switch warning of it. A word that names a path outside
@@ -1670,7 +1672,7 @@ onLinux {
   # is handed, not that the reader runs or what it says.
   mycelium-says-entries-only-where-told =
     holds "mycelium-says-entries-only-where-told"
-      "A machine told a reader of a session's entries doesn't hand its home realm's node the reader's words as one JSON list, on Linux or on a Mac, hands them as a search's reader, a further realm's node is handed one, a machine told none hands one, a reader named by no absolute path isn't refused, a list of no words is taken, a node built from a source that names no such flag is told all the same or the switch doesn't warn of it, a reader's path outside the store goes unwarned, or the locked mycelium's src/main.rs no longer names the flag's item, entries_with."
+      "A machine told a reader of a session's entries doesn't hand its home realm's node the reader's words as one JSON list, on Linux or on a Mac, hands them as a search's reader, a further realm's node is handed one, a machine told none hands one, a reader named by no absolute path isn't refused, a list of no words is taken, a node built from a source that names no such flag is told all the same or the switch doesn't warn of it, a reader's path outside the store goes unwarned, or a node built from the locked mycelium isn't handed the reader it is told, or is with a warning."
       (
         let
           reader = [
@@ -1704,6 +1706,8 @@ onLinux {
           at = lib.lists.findFirstIndex (word: word == "--entries-with") null macWords;
           # A node built from a source that names no such flag.
           without = withoutAs (links // told);
+          # A node built from the locked mycelium, told the reader.
+          locked = linux (links // told);
           straying = onLinux (links // { entriesWith = reader ++ [ stray ]; });
           # The node told `said`, forced whole so words the option's
           # type refuses fail here.
@@ -1744,9 +1748,8 @@ onLinux {
           == [ true ]
         && hands (start straying)
         && !refused straying
-        && lib.any (line: builtins.match "[[:space:]]*entries_with: Option<Words>,.*" line != null) (
-          lockedLines "main.rs"
-        )
+        && lib.hasInfix " --entries-with ${lib.escapeShellArg words} " (start locked)
+        && warned locked == [ ]
       );
 
   # A lending machine told tokens to feed hands its home realm's node a
@@ -8603,13 +8606,28 @@ onLinux {
               ]
             )
             # What the refusing arm's words go through from the 1462nd
-            # on, 94bf59d5: read there to take `&self` and give back
-            # the words alone, with what would prove the other end
-            # after them where a ways line's place alone reached it,
-            # so it reaches no lender. Its first line holds that it
-            # can change nothing of the end, and each call that it
-            # stands inside a refusal; a lock that gives it another
-            # caller is read again here.
+            # on, 94bf59d5. These lines hold that it takes `&self`;
+            # that its body is the five lines after its first, which
+            # give back `why` or what `unproved` makes of it; that
+            # `unproved` is the six lines read here, which give back
+            # `why` or `why` with the words `waits_on_a_way` answers
+            # after it; that `waits_on_a_way` takes `&self` and
+            # answers words or none, by its first line, its body
+            # held no further; that each call of `unproved_beside`
+            # stands inside an `Err`, by its own line; and that no
+            # other file of src/link names it. A lock that gives it
+            # another caller or another body fails here and is read
+            # again.
+            # Read at that lock besides, and held by the lines this
+            # check lists only where they are among them:
+            # `lend_beside` and the first 33 lines of `pinned` are
+            # the same line for line as at 11769b2e;
+            # src/link/dial.rs, src/link/hands.rs and src/lend are
+            # unchanged; the body of `hears_a_proven_sibling` is the
+            # same; and `proved` is narrower, an end dialled by a
+            # line proving only where `by_a_ways_line` is `No`. What
+            # else of the 109 files of src that change bears on a
+            # lend was not read.
             && reading (
               codeSays "src/link/mod.rs, above its tests" linkCode "unproved_beside" [
                 "            Lending::NotToIt => Err(self.unproved_beside(format!("
@@ -8618,6 +8636,32 @@ onLinux {
                 "            Err(Unlet::from(self.unproved_beside(format!("
                 "            (false, _) => Err(self.unproved_beside(format!("
               ]
+            )
+            && linkRuns [
+              "    fn unproved_beside(&self, why: String) -> String {"
+              "        if self.worker || !self.homed.keeps_few() {"
+              "            return why;"
+              "        }"
+              "        self.unproved(why)"
+              "    }"
+            ]
+            && linkRuns [
+              "    fn unproved(&self, why: String) -> String {"
+              "        let Some(waits) = self.waits_on_a_way() else {"
+              "            return why;"
+              "        };"
+              "        format!(\"{why}: {waits}\")"
+              "    }"
+            ]
+            && reading (
+              codeSays "src/link/mod.rs, above its tests" linkCode "fn waits_on_a_way" [
+                "    fn waits_on_a_way(&self) -> Option<String> {"
+              ]
+            )
+            && reading (
+              strayScan "which this check reads in src/link/mod.rs alone" (lib.filter (
+                held: held.file != "src/link/mod.rs"
+              ) linkFiles) [ (lineHolding "unproved_beside") ]
             )
             && reading (
               codeSays "src/link/mod.rs, above its tests" linkCode "Lending::By" [
@@ -12153,6 +12197,12 @@ onLinux {
         # writes under that folder by a name a caller
         # holds, without saying `carry_from`, was not
         # read.
+        # At 94bf59d5, the lock core took after 11769b2e,
+        # 104 mains on, neither the callers nor the lines
+        # that say `"siblings"` were read or counted
+        # again: what this record says of `carry_from`
+        # stands as read at the locks before, and no more
+        # than this check's own lists is held at this one.
         # Read once in
         # `carry_back` of src/node/mod.rs and in
         # src/share/asked_back.rs above its tests, and held by
@@ -13702,6 +13752,41 @@ onLinux {
         # say it brings. This check builds for Linux
         # alone, and no Mac had built that lock as
         # it merged.
+        # At 94bf59d5, the lock core took after
+        # 11769b2e, 104 mains on: `Frame` of
+        # src/link/mod.rs, 413 lines, is the same
+        # line for line, and that file names
+        # `Entries` nowhere, so this check passes
+        # with its list as it was and the lock
+        # brings no frame or share more. `Request`
+        # of src/wire.rs, what a node is asked at
+        # its own socket, gains two asks, `Entries`
+        # and `EntriesFor`, and `Response` an
+        # answer, `Entering`, with three types more
+        # and no line lost. A node told no reader of
+        # entries refuses them by its own words
+        # (src/node/entries.rs), and
+        # mycelium-says-entries-only-where-told
+        # holds that core hands a node one only
+        # where a machine is told it; what a node
+        # given one opens to whoever asks at its
+        # socket was not read. The records over
+        # `frame StartsOf`, `frame Secret` and
+        # `frame Senses` each say what was looked at
+        # of theirs at this lock, and the record of
+        # `carry_from` above that it was not read
+        # again; no other record of this list was
+        # looked at, and 109 files of src change.
+        # Run at 8e7a71a6, the lock's head, ahead of
+        # its merge: the gate, which builds each
+        # check the change reaches, passed, with
+        # vm-a-fenced-run-stays-fenced,
+        # vm-a-switch-paces-a-running-node,
+        # vm-the-locked-node-recalls-by-pi-s-reader
+        # and vm-desktop-moves-keep-their-window
+        # whole, once each. No node was started on
+        # that lock by its change, and no Mac had
+        # built it as it merged.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -14363,6 +14448,13 @@ onLinux {
         # is used now, who sends the frame and which
         # machines a stop has to do with were not read at
         # this lock.
+        # At 94bf59d5, the lock core took after 11769b2e:
+        # src/link/starts_of.rs, src/node/starts_of.rs,
+        # src/node/braked.rs, src/starts_of.rs,
+        # src/node/rooms_stopped.rs and
+        # src/node/rooms_made.rs are unchanged. What the
+        # runs named call in files that change was not
+        # read again.
         "frame StartsOf"
         # A room beside this one asking whether the arrival of a
         # carried session would be let here, before its carry tells
@@ -14486,6 +14578,26 @@ onLinux {
         # frame is made nowhere outside tests still and
         # the node's refusal of every secret is as it
         # was, and the command still runs nowhere.
+        # At 94bf59d5, the lock core took after 11769b2e:
+        # src/node/secret.rs and src/hidden.rs are
+        # unchanged; src/link/secret.rs changes in four
+        # lines, where its refusal to an unproved end now
+        # goes through `self.unproved(`, which adds words
+        # to the refusal and nothing else
+        # (mycelium-lends-from-the-store holds its body);
+        # `Frame` of src/link/mod.rs, `secret` of
+        # src/link/starts.rs and `Secret` of src/wire.rs
+        # are the same line for line; the search of src
+        # for `Frame::Secret`, `Request::Secret` and
+        # `Response::Secret` finds fifteen lines at each,
+        # the same words in the same files; and of the
+        # lines of src the two differ in, one says
+        # `secret`, `use super::secret_asks::Group;` of
+        # src/node/entries.rs, read no further than that
+        # line. So the frame is made nowhere outside
+        # tests still, the node's refusal of every secret
+        # is as it was, and the command still runs
+        # nowhere.
         "frame Secret"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
@@ -14851,6 +14963,14 @@ onLinux {
         # too: who may say it at the node's own socket, what the node
         # opens to a fence that is said, and whether a said fence is
         # bounded by anything more, were not read.
+        # At 94bf59d5, the lock core took after 11769b2e, a node's
+        # own ask of senses over a link says `fences` in the frame it
+        # sends, where it sent an empty map: `Asked::Senses` of
+        # src/link/mod.rs gains the field. The hearing side is as it
+        # was, the `releases && name_booked` line among it. Who fills
+        # the field at the asking node, and so what a node of this
+        # lock says of a cell's fence to another machine, was not
+        # read.
         "frame Senses"
         "share Shares"
         "share Holds"
