@@ -3336,6 +3336,46 @@ git -C "${work}/peer" push -q --force origin "${stood}:refs/heads/main"
 rode goes "main is now ${kept:0:12}" \
   "the same tip lands once main is again the one it was made on" land "${kept}"
 
+# Nor is what was taken out put back where main, set back, has since
+# moved on to a commit the tip doesn't hold. The tip's own head was
+# cut before the main taken out and holds none of it; but the heads
+# to lay again are every rider from the tip back to main's line as
+# it is, and the rider of the main taken out is one, so laid again
+# they would carry it back in. The landing lays nothing and pushes
+# no train: it says main was set back and that nothing landed. Until
+# the change after 10 December 2026's eighth it read such a main as
+# one that had only moved, laid those heads again, and landed them.
+taken=$(git ls-remote origin refs/heads/main | cut -f 1)
+before=$(git rev-parse "${taken}^1")
+later=$(adds_more "${before}" set-back-on)
+rode goes "riding ${later:0:12}" \
+  "a train is made on a main that will be set back and then move on" \
+  make "${later}"
+kept=$(made)
+pass "${kept}"
+git -C "${work}/peer" fetch -q origin refs/heads/main
+git -C "${work}/peer" push -q --force origin "${before}:refs/heads/main"
+moves "${before}" > /dev/null
+gone_on=$(git ls-remote origin refs/heads/main | cut -f 1)
+trains_before=$(git ls-remote origin 'refs/heads/train/*' | sort)
+rode refuses "was set back" \
+  "a main set back and then moved on has no head laid onto it again" \
+  land "${kept}"
+if [[ ${said} != *"nothing landed"* || ${said} == *"main is now"* ]]; then
+  echo "FAIL and the landing a main was set back and moved on under says" \
+    "nothing landed: ${said}" >&2
+  failed=1
+fi
+trains_after=$(git ls-remote origin 'refs/heads/train/*' | sort)
+if [[ ${trains_after} != "${trains_before}" ]]; then
+  echo "FAIL and it pushes no train of heads laid onto such a main: the" \
+    "remote's trains were ${trains_before//$'\n'/ }, and are" \
+    "${trains_after//$'\n'/ }" >&2
+  failed=1
+fi
+points refs/heads/main "${gone_on}" \
+  "and main stands where it moved on to, what was taken out still out"
+
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it as itself,
 # and git archives each file of a tip dated as the tip is. Laid so,
