@@ -1,6 +1,9 @@
 //! Each file the account reads moves a field of its answer: the eight
 //! `cli::account_kept_files` names, by which the disk-account daemon
-//! (../../../disk-account) sees when to read a disk again. A file the
+//! (../../../disk-account) sees when to read a disk again, and the
+//! guard's memory, which is saved every five minutes whatever it holds
+//! and so is seen by the one figure read from it
+//! (`cli::owed_at_a_glance`). A file the
 //! account came to read that the list didn't name would leave that
 //! daemon's records as they were until a tenth of a GiB moved. And each
 //! field the answer then says, at every depth, is one a list beside
@@ -10,7 +13,7 @@
 
 use crate::accounting::counted;
 use crate::cli::{Machine, write_file};
-use disk_guard::cli::{account_answer, account_kept_files};
+use disk_guard::cli::{account_answer, account_kept_files, owed_at_a_glance};
 use disk_guard::least::{Least, Place};
 use disk_guard::written::{Count, Reading, Written, note};
 use serde_json::Value;
@@ -171,12 +174,21 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
     ];
     let mut written: Vec<PathBuf> = steps.iter().map(|(file, ..)| file.clone()).collect();
     let mut named = account_kept_files(env);
+    // The memory is none of those: its figure is read at a glance.
+    let memory = env.state.join(disk_guard::state::MEMORY);
+    assert!(
+        !named.contains(&memory),
+        "the memory, saved every five minutes, is watched as a file"
+    );
+    named.push(memory);
     written.sort();
     named.sort();
     assert_eq!(
         named, written,
-        "the files the account says it reads aren't the nine this case moves"
+        "the files the account says it reads, and its guard's memory, aren't the nine \
+         this case moves"
     );
+    assert_eq!(owed_at_a_glance(env), None, "a guard that never ran owes");
     let mut said = account_answer(env, root).unwrap();
     for (file, field, text) in steps {
         write_file(&file, &text);
@@ -195,7 +207,33 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         "the account doesn't say when its guard last measured what holds the disks, or \
          since when it owes a measure of them"
     );
+    assert_eq!(
+        Value::from(owed_at_a_glance(env)),
+        said["holders_owed_since"],
+        "a glance doesn't say since when a measure is owed as the answer does"
+    );
     names_each_field(&said);
+}
+
+// The command and the guard are different builds for the length of a
+// switch: read as the guard's own type, a memory with one field this
+// build didn't know said a guard that owes a measure owes none.
+#[test]
+fn a_memory_this_build_cant_read_whole_still_says_since_when_a_measure_is_owed() {
+    let machine = Machine::new();
+    let env = &machine.env;
+    let memory = env.state.join(disk_guard::state::MEMORY);
+    write_file(
+        &memory,
+        &format!(r#"{{ "frozen": "not a list", "holders_owed": {{ "since": {OWED} }} }}"#),
+    );
+    assert_eq!(
+        owed_at_a_glance(env),
+        Some(OWED),
+        "a memory with a field of another shape says nothing is owed"
+    );
+    write_file(&memory, "not json");
+    assert_eq!(owed_at_a_glance(env), None, "a memory that won't read owes");
 }
 
 /// Holds `said`, the account's answer with every file kept, to the

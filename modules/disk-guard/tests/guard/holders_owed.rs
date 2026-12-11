@@ -140,7 +140,6 @@ fn a_clears_ask_outlasts_a_guard_ended_before_the_measure_begins() {
     home.cold_scratch("build");
     let [_, day] = halves();
     let mut guard = keeping(&home, day);
-    stepped(&mut guard, NIGHT - 60.0);
     clear_asked(&home, NIGHT);
     // One step: the clear's pass ends at it, and the measure it asks
     // for begins at the next, which this guard never takes.
@@ -197,7 +196,6 @@ fn a_clears_ask_outlasts_a_guard_ended_while_the_measure_it_began_reads() {
         std::thread::Builder::new().spawn(|| {})
     });
     guard.measure_started_by(starts);
-    stepped(&mut guard, NIGHT - 60.0);
     clear_asked(&home, NIGHT);
     // The clear's pass ends at the first step, and the measure it
     // asks for begins at the second.
@@ -227,6 +225,67 @@ fn a_clears_ask_outlasts_a_guard_ended_while_the_measure_it_began_reads() {
         stamp(NIGHT + 60.0)
     );
     heard_first(&heard, &[&begins]);
+}
+
+// The measure under way was handed the clears as of its beginning, so
+// it may have sized the folder before the clear took from it: ended
+// whole on disks healthy by then, it took the ask with it, and status
+// said the old size until a disk was next pressed.
+#[test]
+fn a_clear_asked_for_while_a_measure_reads_is_measured_once_that_one_ends_whole() {
+    let home = Home::new();
+    let [night, _] = halves();
+    // Pressed by day, so a measure is owed, and healthy by night.
+    let mut pressed = keeping(&home, night);
+    stepped(&mut pressed, NIGHT - HALF);
+    drop(pressed);
+    let mut guard = healthy(&home, night);
+    let heard = hearing(&mut guard);
+    // The first measure's thread waits for the case's word before it
+    // reads; one begun after the word is given reads at once.
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let held = Arc::new(std::sync::Mutex::new(held));
+    let starts: Starter = Arc::new(move |job| {
+        let held = Arc::clone(&held);
+        std::thread::Builder::new().spawn(move || {
+            // Ended, with the sender gone, is the word too.
+            held.lock().unwrap().recv().unwrap_or_default();
+            job();
+        })
+    });
+    guard.measure_started_by(starts);
+    let step = |guard: &mut Guard, after: f64| {
+        let tick = Tick {
+            wall: NIGHT + after,
+            ..tick_at(after)
+        };
+        guard.step(&tick, &CALM).unwrap();
+    };
+    step(&mut guard, 0.0);
+    assert_eq!(began(&home), Some(NIGHT), "the measure owed didn't begin");
+    clear_asked(&home, NIGHT + 5.0);
+    step(&mut guard, 5.0);
+    drop(release);
+    until(&mut guard, NIGHT + 10.0, &|| {
+        !walks(&home, "holders").is_empty()
+    });
+    stepped(&mut guard, NIGHT + 15.0);
+    let again = began(&home);
+    assert!(
+        again.is_some_and(|again| again > NIGHT),
+        "a clear asked for while a measure read wasn't measured once that one ended          whole on healthy disks: the last began at {again:?}"
+    );
+    let first = format!("begins at {}, the first in its hours", stamp(NIGHT));
+    heard_first(&heard, &[&first]);
+    assert!(
+        heard
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|line| line.contains("a clear having been asked for")),
+        "the second measure didn't say a clear asked for it: {:?}",
+        heard.lock().unwrap()
+    );
 }
 
 // A thread is refused at a limit on tasks, a state that lasts: tried

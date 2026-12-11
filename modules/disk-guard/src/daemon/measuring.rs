@@ -387,9 +387,10 @@ impl Guard {
             if let Some(began) = began {
                 began.took = walked.seconds;
             }
-            // None is owed until a disk is next pressed. Saved at this
-            // step, since how long it took spaces the next.
-            self.memory.holders_owed.ends();
+            // None is owed until a disk is next pressed, but the one a
+            // clear asked for while this read. Saved at this step,
+            // since how long it took spaces the next.
+            self.memory.holders_owed.ends(now);
             self.saved_at = None;
         } else if asked {
             // Cut short, it took no time yet, so a guard started again

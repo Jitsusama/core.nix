@@ -73,13 +73,24 @@ fn share(part: u64, whole: u64) -> String {
     format!("{:.1}%", float(part) / float(whole) * 100.0)
 }
 
-/// Since when the guard whose state folder is `state` owes a measure
-/// of what holds the disks, in wall seconds, as its memory keeps it.
-fn owed_since(state: &Path) -> Option<f64> {
+/// Since when the account's guard owes a measure of what holds the
+/// disks, in wall seconds, as its memory keeps it, in one read of that
+/// file. It's `answer`'s own figure, and for seeing that it moved, as
+/// `used_at_a_glance` is for a disk: the guard saves its memory every
+/// five minutes whatever changed in it, so the file moving says
+/// nothing, and it is none of `kept_files`.
+///
+/// The one figure is taken and nothing else is read as the guard's
+/// own type: the command and the guard are different builds for the
+/// length of a switch, and a field this build can't read would say a
+/// guard that owes a measure owes none.
+#[must_use]
+pub fn owed_at_a_glance(env: &Env) -> Option<f64> {
     // A memory that isn't there or won't read is a guard that owes
     // nothing it can say, as one that never ran is.
-    let memory = crate::state::load::<crate::state::Memory>(&state.join(crate::state::MEMORY));
-    memory.ok().flatten()?.holders_owed.since
+    let memory = std::fs::read(env.state.join(crate::state::MEMORY)).ok()?;
+    let memory: Value = serde_json::from_slice(&memory).ok()?;
+    memory["holders_owed"]["since"].as_f64()
 }
 
 /// Each day's most swap, as the answer's `swap_peaks` holds them.
@@ -310,7 +321,7 @@ impl Read {
             // A ledger that isn't there or won't read is a guard that
             // measured nothing, as the guard itself takes it.
             measured: crate::ledger::load(&env.state).last().map(|last| last.at),
-            owed: owed_since(&env.state),
+            owed: owed_at_a_glance(env),
         })
     }
 
@@ -381,7 +392,6 @@ pub fn kept_files(env: &Env) -> Vec<std::path::PathBuf> {
         env.state.join(crate::swap::FILE),
         env.state.join(crate::least::FILE),
         env.state.join(crate::ledger::FILE),
-        env.state.join(crate::state::MEMORY),
         env.system_config.clone(),
     ]
 }

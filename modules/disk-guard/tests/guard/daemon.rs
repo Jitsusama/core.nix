@@ -3927,7 +3927,6 @@ fn a_beat_rewrites_the_status_last_written_with_a_fresh_heartbeat() {
     );
 }
 
-/// A disk's estimates are remade from its fill's trend at every step, and
 /// A status of no disk that says nothing, written at `heartbeat`: what
 /// a case builds its own on.
 pub(crate) fn blank(heartbeat: f64) -> disk_guard::daemon::Status {
@@ -3951,6 +3950,7 @@ pub(crate) fn blank(heartbeat: f64) -> disk_guard::daemon::Status {
     }
 }
 
+/// A disk's estimates are remade from its fill's trend at every step, and
 /// written each time they woke the desktop 26 times a minute for figures
 /// it showed no differently (2026-10-31). They're news only once they
 /// move far, or come or go.

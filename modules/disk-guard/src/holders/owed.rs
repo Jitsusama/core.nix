@@ -49,8 +49,10 @@ impl Owed {
         match (pressed, self.since) {
             (true, None) => self.since = Some(now),
             // Kept from ahead of now, the clock set back since, it
-            // would wait for the clock to pass it before it aged.
-            (true, Some(since)) if since > now => self.since = Some(now),
+            // would wait for the clock to pass it before it aged, and
+            // be said as owed from a time yet to come, whatever the
+            // disks are by now.
+            (_, Some(since)) if since > now => self.since = Some(now),
             (false, None) if self.asked => self.asked = false,
             _ => return false,
         }
@@ -63,10 +65,14 @@ impl Owed {
         (self.asked, self.waited) = (false, None);
     }
 
-    /// Notes that a measure ended whole: none is owed until a disk is
-    /// next pressed.
-    pub fn ends(&mut self) {
-        self.since = None;
+    /// Notes that a measure ended whole at `now`, in wall seconds:
+    /// none is owed until a disk is next pressed, unless a clear asked
+    /// for one while it read. That one is owed from now, and begins at
+    /// the next step: the measure that ended was handed the clears as
+    /// they stood when it began, and may have sized the folder before
+    /// the clear took from it.
+    pub fn ends(&mut self, now: f64) {
+        self.since = self.asked.then_some(now);
     }
 }
 
@@ -103,8 +109,36 @@ mod tests {
             Some(200.0),
             "one begun, and not ended, is owed no more"
         );
-        owed.ends();
+        owed.ends(500.0);
         assert!(owed.is_nothing(), "one ended whole is owed still");
+    }
+
+    // The measure under way was handed the clears as of its beginning:
+    // ended whole on disks healthy by then, it took the ask with it,
+    // and status said the cleared folder's old size until a disk was
+    // next pressed.
+    #[test]
+    fn a_clear_asked_for_while_a_measure_reads_is_owed_one_as_it_ends_whole() {
+        let mut owed = Owed::default();
+        owed.notes(true, 200.0);
+        owed.begins();
+        owed.asked = true;
+        owed.ends(500.0);
+        assert_eq!(
+            (owed.since, owed.asked),
+            (Some(500.0), true),
+            "the measure that ended whole took with it the ask made while it read"
+        );
+        assert!(
+            !owed.notes(false, 505.0) && owed.asked,
+            "the ask ended on disks healthy by the step after"
+        );
+        owed.begins();
+        owed.ends(900.0);
+        assert!(
+            owed.is_nothing(),
+            "the measure the clear asked for owes another"
+        );
     }
 
     // A clear on a healthy disk left its ask standing for as long as
@@ -147,6 +181,17 @@ mod tests {
             "the clock set back changes nothing"
         );
         assert_eq!(owed.since, Some(500.0), "it waits for the clock to pass it");
+        // Healthy by then, as a disk pressed by day is by night.
+        owed.since = Some(900.0);
+        assert!(
+            owed.notes(false, 500.0),
+            "the clock set back changes nothing on disks healthy since"
+        );
+        assert_eq!(
+            owed.since,
+            Some(500.0),
+            "on healthy disks it waits for the clock to pass it"
+        );
     }
 
     // The memory of a guard that owes nothing says no word of it, and

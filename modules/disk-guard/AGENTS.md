@@ -1775,9 +1775,11 @@ or launchd, and [`home.nix`][2] the account's.
   goes on at once where a hold or the guard's own end cut it short:
   the memory keeps that it was asked for, from the step the clear's
   pass ends, so a guard started again before the measure begins is
-  asked still. On disks that owe no measure the ask ends: kept, it
-  began one by day at the step a disk next filled, days on. A night's
-  measure rests a
+  asked still. One asked for while a measure reads is owed one more as
+  that measure ends whole, since it may have sized the folder before
+  the clear took from it. On disks that owe no measure the ask ends:
+  kept, it began one by day at the step a disk next filled, days on. A
+  night's measure rests a
   costly place only on a walk made since its hours began, and no
   place on a disk nearly full; one at any other hour rests on a walk
   within the day. The night the clocks are set back the hours began

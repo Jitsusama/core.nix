@@ -11,15 +11,20 @@
 //!   whole, as the command does, though no more than once a second, so
 //!   a page asking in a loop makes it no reader of the disk.
 //! - While a watch is open it looks once a minute: one `statvfs` a disk,
-//!   the kernel's list of swap files, and the time, size and identity of
-//!   each file the answer reads. It reads whole again only where one of
-//!   those files moved, what a disk or swap holds moved a tenth of a GiB
-//!   from the last whole read, or a disk that answers the look didn't
-//!   answer that read.
+//!   the kernel's list of swap files, the time, size and identity of
+//!   each file the answer reads, and since when the guard's memory
+//!   says a measure is owed. It reads whole again only where one of
+//!   those files or that figure moved, what a disk or swap holds moved
+//!   a tenth of a GiB from the last whole read, or a disk that answers
+//!   the look didn't answer that read.
 //! - With nobody watching it sleeps on its channel, and reads nothing.
 //!
 //! A file a guard keeps is so seen at the next look rather than as it's
-//! written: they move a few times a day. A look reads no Btrfs chunk
+//! written: they move a few times a day. The guard's memory doesn't:
+//! it is saved every five minutes whatever changed, and at every step
+//! that passed, so watched as a file it brought a whole read of every
+//! disk each time. The one figure the answer takes from it is read at
+//! each look in its place. A look reads no Btrfs chunk
 //! either, so a record's chunk lines are as they were at the last whole
 //! read, which health dates: chunks cut or given back while under a
 //! tenth of a GiB moved show at the next one.
@@ -118,18 +123,22 @@ struct Mark {
 
 /// What one look takes: each kept file's mark, none where it isn't
 /// there; what each disk holds at a glance, none where it won't say;
-/// and how much swapped memory the swap files hold.
+/// how much swapped memory the swap files hold; and since when the
+/// guard's memory says a measure is owed, as the bits of its seconds,
+/// none where none is.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Glance {
     files: Vec<Option<Mark>>,
     used: Vec<Option<u64>>,
     swapped: u64,
+    owed: Option<u64>,
 }
 
 impl Glance {
     /// Whether a whole read made at `self` no longer says what `now`
-    /// shows: a kept file moved, a disk began or stopped answering, or
-    /// a disk or swap holds a tenth of a GiB more or less.
+    /// shows: a kept file moved, a measure came to be owed or no
+    /// longer is, a disk began or stopped answering, or a disk or swap
+    /// holds a tenth of a GiB more or less.
     fn moved_to(&self, now: &Glance) -> bool {
         let moved = |(then, now): (&Option<u64>, &Option<u64>)| match (then, now) {
             (Some(then), Some(now)) => then.abs_diff(*now) >= MOVED,
@@ -137,6 +146,7 @@ impl Glance {
             _ => true,
         };
         self.files != now.files
+            || self.owed != now.owed
             || self.used.iter().zip(&now.used).any(moved)
             || self.swapped.abs_diff(now.swapped) >= MOVED
     }
@@ -216,6 +226,7 @@ impl Holder {
                 .map(|disk| (self.reads.used)(disk).ok())
                 .collect(),
             swapped: cli::swapped_at_a_glance(&self.env),
+            owed: cli::owed_at_a_glance(&self.env).map(f64::to_bits),
         }
     }
 
