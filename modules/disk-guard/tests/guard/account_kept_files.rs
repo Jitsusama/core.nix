@@ -232,6 +232,15 @@ fn a_memory_this_build_cant_read_whole_still_says_since_when_a_measure_is_owed()
         Some(OWED),
         "a memory with a field of another shape says nothing is owed"
     );
+    // One owed for a clear alone is no debt to say, as the guard's
+    // own status has it.
+    let for_clear = format!(r#"{{ "holders_owed": {{ "since": {OWED}, "for_clear": true }} }}"#);
+    write_file(&memory, &for_clear);
+    assert_eq!(
+        owed_at_a_glance(env),
+        None,
+        "a measure owed for a clear alone is said as one a disk short of room is owed"
+    );
     write_file(&memory, "not json");
     assert_eq!(owed_at_a_glance(env), None, "a memory that won't read owes");
 }
