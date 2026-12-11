@@ -354,8 +354,8 @@ pub(crate) const NO_REPOSITORY: &str = "This work was asked for with no reposito
 /// node clones nothing: that takes the session's own credentials and
 /// minutes no start waits.
 ///
-/// The person, 11 December 2026, of where his sprouts begin: "and for
-/// any repos that are not world that I might want to work on."
+/// The person, 11 December 2026, asked that a sprout work in a
+/// repository he names that is checked out nowhere here.
 fn to_clone(said: &str) -> String {
     format!(
         "Its link leads to {said}, and no checkout of that is on the machine it was asked \
@@ -4441,8 +4441,8 @@ pub(crate) mod tests {
         );
     }
 
-    // The person, 11 December 2026, of where his sprouts begin: "and
-    // for any repos that are not world that I might want to work on."
+    // The person, 11 December 2026, asked that a sprout work in a
+    // repository he names that is checked out nowhere here.
     // A link on a repository checked out nowhere here began with none,
     // its session told only that. It is told what its link leads to,
     // to clone where the work needs it: by a link alone, by the one

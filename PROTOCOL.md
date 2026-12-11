@@ -17539,9 +17539,25 @@ word `github` is `github.com`, as the harness spells its keys; any
 other word is refused as `no_such_place` naming it. It begins in
 `~/src/<host>/<owner>/<repo>` where that is a folder, else in
 `~/src/<repo>` or the one place's checkout whose `origin` is
-`<host>/<owner>/<repo>` exactly, and is refused as `no_such_place`
-where none is, or `several_places` naming each checkout where several
-are. A
+`<host>/<owner>/<repo>` exactly, and is refused as `several_places`
+naming each checkout where several are. Where none is it begins with
+none, as one asked `none` does, in a folder of its own on whichever
+machine placement chooses, its session told that it has no
+repository, that it was asked to work in `<host>/<owner>/<repo>`, in
+small letters, which no checkout on the machine it was asked on is
+of, and to clone that into its quest's own folders first and work in
+the clone: said plainly, since its asker named the repository, and
+the node clones nothing. Until 11 December 2026 it was refused as
+`no_such_place` where none is, and a node from before then refuses it
+so still. `mycelium sprout` asks its node for such a spelling as it
+was said, as it does a place's name, where until then it made it a
+folder's whole path and refused it as `not_here`; where no checkout
+on its own disk is of it, it says `no checkout here fetches from
+<host>/<owner>/<repo>, so it is asked to begin with none, in a folder
+of its own, its session told to clone it` before it asks, and where
+the node then refuses it as `no_such_place` it says after the node's
+words to ask `--in none` and name the repository in the words, and
+asks nothing a second time. A
 zone checked out begins in it; one not checked out begins at its
 checkout's top, the session told to work in a tree of its own that has
 the zone, since checking it out there changes the tree for everyone in
@@ -17586,9 +17602,10 @@ checkout on the judging machine is of, a session that begins with none
 is told that too, as `<host>/<owner>/<repo>` in small letters, to
 clone where that is a repository the work needs: said as a condition,
 since such parts name a repository only on a forge, and the node
-clones nothing. `mycelium sprout` then says `no checkout here is of
-<host>/<owner>/<repo>, where its link leads, so it begins with none`
-in place of saying that it names no place.
+clones nothing. `mycelium sprout`, where its asker named no place,
+then says `no checkout here is of <host>/<owner>/<repo>, where its
+link leads, so it begins with none` in place of saying that it names
+no place; asked `--in none` in so many words, it says neither.
 Until 11 December 2026 it was refused as `needs_folder`,
 and a node from before then refuses it so still; `mycelium sprout`
 says that it begins with none and asks its node for it by the word
