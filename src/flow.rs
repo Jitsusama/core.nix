@@ -73,8 +73,9 @@ pub enum Code {
     Unheard,
     /// The other realm's node on this machine doesn't answer.
     Unreached,
-    /// A sprout needs a folder named: it was asked from outside any
-    /// repository, or named home.
+    /// A sprout needs a folder named: the one it named is home. One
+    /// that named none, asked from outside any repository, was
+    /// answered this until it began with none.
     NeedsFolder,
     /// A sprout says no work.
     NoWork,

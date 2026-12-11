@@ -17507,10 +17507,18 @@ as a crossing's refusal is, `why` saying it in words and `code` one of
 `no_work` (`say what the work is: a link or words`), `not_a_cell`
 (`"<from>" isn't a cell: give its address or its quest's id`),
 `not_here` (`<folder> isn't a folder here`), `needs_folder` (named
-home, or asked from no repository with none named: `it needs a
-repository to work in, and <folder> isn't one: say which, ...`, which
-names `--in none` for work with none),
+home: `a session begun in a home folder has none of its repository's
+skills: name the repository's folder`),
 `no_such_place` or `several_places` (naming the first eight). A
+sprout that names no folder or place, asked from no repository, its
+words no link to a repository checked out here, is refused nothing:
+it begins as one asked `--in none` does, in a folder of its own on
+whichever machine placement chooses, its session told it works in no
+repository. Until 11 December 2026 it was refused as `needs_folder`,
+and a node from before then refuses it so still; `mycelium sprout`
+says that it begins with none and asks its node for it by the word
+`none`, which such a node takes, where that word names no folder and
+no place from where it stands. A
 zone's path that names no place begins in the one place that ends in
 the most of its last steps, two at least, as `//system/tools/reef`
 begins in `//areas/tools/reef` where no other place ends in
@@ -17521,7 +17529,8 @@ its last step alone, or several end so, it is refused as
 `nearest` beside `code` and `why`, each place by its whole name, for a
 program to offer without reading words. The list is left out where no
 place ends as the path does, and from every other refusal. A launcher
-offers the places on `needs_folder`. Anything else is an
+that offered the places on `needs_folder` is answered it only for a
+folder named home. Anything else is an
 error saying why, as `an agent's sprout is judged on the disk as it
 sees it, and <why it can't be read>; the person can start it`.
 `mycelium sprout` judges the sprout on its own disk first, so it

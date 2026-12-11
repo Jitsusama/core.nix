@@ -276,3 +276,58 @@ fn a_zone_not_checked_out_that_a_rule_moves_is_asked_as_its_own_folder() {
         "moved by a rule here, it is asked as its folder; unmoved, by its name"
     );
 }
+
+// The person's sprouts of 11 December 2026 named no place and were
+// asked from his home folder: each was refused for want of a folder
+// before any node was asked, and his launcher asked a second time with
+// the word for none. Such a sprout begins with no repository at the
+// first ask. The node is asked by that word, which one from before
+// this judges as it always has, only where the command judged the word
+// to mean none: beside a folder of that name the word names the
+// folder, so there the ask goes with no place named, as it was said.
+#[test]
+fn a_sprout_naming_no_place_from_no_repository_is_asked_as_the_word_for_none() {
+    let (home, _) = checkout_on_tern();
+    let socket = home.path().join("now.sock");
+    let started = || {
+        let held = serde_json::json!({
+            "machine": "tern", "held": "5e55", "folder": home.path(), "attach": ["mycelium"]
+        });
+        always(serde_json::json!({"Ok": {"Started": held}}))
+    };
+    let asked = node_answering(&socket, vec![started(), started()]);
+    let rules = serde_json::json!([]);
+
+    let ran = sprout_said(home.path(), &socket, &rules, &["make", "tea"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        ran.status.success(),
+        "naming no place, from a home that is no repository to work in, it started: {said}"
+    );
+    assert!(
+        said.contains("it names no place and was asked from no repository, so it begins with none"),
+        "its asker is told it begins with none, and why: {said}"
+    );
+    std::fs::create_dir(home.path().join("none")).expect("a folder of that name");
+    let ran = sprout_said(home.path(), &socket, &rules, &["make", "tea"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        ran.status.success(),
+        "beside a folder named none it started too: {said}"
+    );
+
+    let folders: Vec<serde_json::Value> = asked
+        .lock()
+        .expect("the asks kept")
+        .iter()
+        .map(|line| {
+            let ask: serde_json::Value = serde_json::from_str(line).expect("an ask is JSON");
+            ask["Sprout"]["folder"].clone()
+        })
+        .collect();
+    assert_eq!(
+        folders,
+        [serde_json::json!("none"), serde_json::Value::Null],
+        "the node is asked by the word for none, and beside a folder so named by no place"
+    );
+}

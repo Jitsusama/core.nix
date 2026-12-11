@@ -1,7 +1,8 @@
-//! `mycelium sprout` as its own process: asked from a home folder, or
-//! told to begin in one, it refuses before asking the node anything, so
-//! no session is started where it would have none of its repository's
-//! skills. Its home is a checkout here, as a home kept in git is, since
+//! `mycelium sprout` as its own process: told to begin in a home folder,
+//! it refuses before asking the node anything, so no session is started
+//! where it would have none of its repository's skills; asked from one
+//! with no place named, it says it begins with no repository and goes on
+//! to ask. Its home is a checkout here, as a home kept in git is, since
 //! that is when a home could pass for a repository. Asked of a node
 //! standing in, it says what its seed left out only where that node is
 //! from before `"Sprout"`, and only once the session started.
@@ -57,15 +58,26 @@ fn sprout_ran(home: &Path, socket: &Path, cwd: &Path, args: &[&str]) -> std::pro
         .expect("mycelium runs")
 }
 
+// Until 11 December 2026 such a sprout was refused before the node
+// was asked, told to name a folder or a place. No node listens here,
+// so that it went on to ask one is read in what it says of the node.
 #[test]
-fn a_sprout_from_home_or_a_folder_in_it_asks_which_repository() {
+fn a_sprout_from_home_or_a_folder_in_it_says_it_begins_with_none_and_asks_its_node() {
     let home = home_in_git();
     for cwd in [home.path().to_owned(), home.path().join("notes")] {
         let (ran, said) = sprout(home.path(), &cwd, &["make", "tea"]);
-        assert!(!ran, "it refused from {}: {said}", cwd.display());
+        let from = cwd.display();
         assert!(
-            said.contains("--in <folder or place>"),
-            "it says what to name, not that the node is away: {said}"
+            said.contains("asked from no repository, so it begins with none"),
+            "from {from} it says where it begins, having named no place: {said}"
+        );
+        assert!(
+            !said.contains("--in <folder or place>"),
+            "from {from} it is told to name nothing: {said}"
+        );
+        assert!(
+            !ran && said.contains("no node answers"),
+            "from {from} it went on to ask its node, where none listens: {said}"
         );
     }
 }

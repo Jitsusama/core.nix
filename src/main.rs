@@ -931,7 +931,8 @@ enum Action {
     /// It begins in the work's repository: the folder or place named,
     /// as `places` lists them; else the link's repository checked out
     /// here, in the zone the link points into; else this folder where
-    /// it is in one; never a home folder. The session is told to make the
+    /// it is in one; else with no repository, in a folder of its own,
+    /// as `--in none` asks; never a home folder. The session is told to make the
     /// work a quest at the top of the tree and to own all of it. It runs
     /// held, in no window, and this says what opens it in the portal;
     /// the words that join its hold are said only where nothing opens
@@ -9098,6 +9099,7 @@ fn sprout(
         Err(refused) => return refusing(&asked.output, refused),
     };
     taken_as(&mut sprouting, judged.took.as_deref());
+    with_none(&mut sprouting, &judged, (&cwd, &home, &here));
     let (folders, zone) = judged_folders(&judged, &sprouting, &home);
     if let Some(whole) = zones_own_folder(&judged, &sprouting, zone.as_ref(), (&home, &here)) {
         sprouting.folder = Some(whole);
@@ -9328,6 +9330,41 @@ fn taken_as(asked: &mut Sprout, took: Option<&str>) {
              ends as it does",
             said.display()
         );
+    }
+}
+
+/// Says that the sprout `asked`, which names no place, begins with no
+/// repository (`judged` so, in a folder of its own,
+/// [`mycelium::sprout::own_id`]), and asks the node for it by the word
+/// for none ([`mycelium::sprout::NONE`]): the node judges the sprout
+/// again, and one from before such a sprout began with none would
+/// refuse it for want of a folder. The word is said only where, judged
+/// here from `cwd`, it means none too: beside a folder or a place of
+/// that name it names that one, so there the ask goes with no place
+/// named, as it was said.
+fn with_none(
+    asked: &mut Sprout,
+    judged: &mycelium::sprout::Sprouted,
+    (cwd, home, here): (&Path, &Path, &str),
+) {
+    use mycelium::sprout;
+    let own = |sprouted: &sprout::Sprouted| {
+        let folder = sprouted.start.folder.as_deref();
+        folder.and_then(sprout::own_id).is_some()
+    };
+    if asked.folder.is_some() || !own(judged) {
+        return;
+    }
+    tell!(
+        "mycelium sprout: it names no place and was asked from no repository, so it begins \
+         with none, in a folder of its own"
+    );
+    let said = Sprout {
+        folder: Some(PathBuf::from(sprout::NONE)),
+        ..asked.clone()
+    };
+    if sprout::starting(&said, cwd, home, here, &sprout::ThisDisk).is_ok_and(|said| own(&said)) {
+        *asked = said;
     }
 }
 
