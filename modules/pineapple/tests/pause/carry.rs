@@ -133,14 +133,11 @@ fn a_live_stop_heard_here_is_given_once_to_each_machine_running_a_session() {
 }
 
 #[test]
-fn a_stop_in_shadow_on_everything_carried_in_or_oddly_named_is_never_given() {
+fn a_stop_in_shadow_carried_in_or_oddly_named_is_never_given() {
     let state = scratch("carry-shadow");
     let mut shadow = heard("slack:C1:1.000000");
     shadow["shadow"] = json!(true);
     keep(&state, "slack-C1-1.000000", &shadow);
-    let mut all = heard("stop-all-5");
-    all["reaches"] = json!(["everything"]);
-    keep(&state, "stop-all-5", &all);
     let mut copy = heard("slack:C2:2.000000");
     copy["carried_from"] = json!("elsewhere");
     keep(&state, "slack-C2-2.000000", &copy);

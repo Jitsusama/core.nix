@@ -62,8 +62,8 @@ enum Runs {
 }
 
 /// A command the line knows.
-struct Known {
-    whole: &'static str,
+pub(super) struct Known {
+    pub(super) whole: &'static str,
     /// The fewest letters that name it: Vim's own short form, written
     /// here and never worked out, so a command added changes what no
     /// other's letters mean.
@@ -89,6 +89,20 @@ impl Known {
         } else {
             self.whole
         }
+    }
+}
+
+impl Known {
+    /// What a menu says it does. Over the finder's list the one
+    /// that closes says it closes the finder, since the same words
+    /// in normal close the window.
+    pub(super) fn does(&self, over: bool) -> String {
+        let the_finder = if over && self.runs == Runs::Closes {
+            " the finder"
+        } else {
+            ""
+        };
+        format!("{}{the_finder}", self.says)
     }
 }
 
@@ -156,15 +170,27 @@ pub(super) struct Completing {
     /// What was typed before the first was written, which Ctrl+E
     /// puts back.
     typed: String,
-    /// What each writes on the line in its turn, and what the line's
-    /// right says while it's the one written.
-    offered: Vec<(String, Vec<String>)>,
-    at: usize,
+    /// How far into each line written the word being finished
+    /// begins: what the menu over the line lists each by.
+    pub(super) from: usize,
+    pub(super) offered: Vec<Offer>,
+    pub(super) at: usize,
+}
+
+/// One of what could finish the line.
+#[derive(Debug)]
+pub(super) struct Offer {
+    /// What it writes on the line in its turn.
+    pub(super) writes: String,
+    /// What the line's right says while it's the one written.
+    pub(super) says: Vec<String>,
+    /// What the menu over the line says of it, after its word.
+    pub(super) about: String,
 }
 
 /// The commands a name so far could come to be, each thing the line
 /// can do once, by the first of Vim's names for it.
-fn could(name: &str) -> Vec<&'static Known> {
+pub(super) fn could(name: &str) -> Vec<&'static Known> {
     let mut listed: Vec<&'static Known> = Vec::new();
     for known in &COMMANDS {
         let new = listed.iter().all(|other| other.runs != known.runs);
@@ -177,7 +203,7 @@ fn could(name: &str) -> Vec<&'static Known> {
 
 /// A line in its two parts: the command's name, which is its letters,
 /// and whatever follows them.
-fn split(line: &str) -> (&str, &str) {
+pub(super) fn split(line: &str) -> (&str, &str) {
     let named = line
         .find(|letter: char| !letter.is_ascii_alphabetic())
         .unwrap_or(line.len());
@@ -276,12 +302,17 @@ impl Modes {
         if rest.is_empty() {
             // The menu stays as it stood over what he typed, so it
             // holds still while the line goes through it.
-            let says = menu(typed, self.over.is_some());
+            let over = self.over.is_some();
+            let says = menu(typed, over);
             let offered = could(name)
                 .iter()
-                .map(|known| (known.whole.to_owned(), says.clone()))
+                .map(|known| Offer {
+                    writes: known.whole.to_owned(),
+                    says: says.clone(),
+                    about: known.does(over),
+                })
                 .collect();
-            self.offer(offered, back);
+            self.offer(0, offered, back);
             return vec![];
         }
         let named = COMMANDS.iter().find(|known| known.named_by(name));
@@ -298,8 +329,9 @@ impl Modes {
     }
 
     /// Takes what could finish the line and writes the first of it,
-    /// or the last where he went back from the line as typed.
-    pub(super) fn offer(&mut self, offered: Vec<(String, Vec<String>)>, back: bool) {
+    /// or the last where he went back from the line as typed. The
+    /// word each finishes begins `from` letters into what it writes.
+    pub(super) fn offer(&mut self, from: usize, offered: Vec<Offer>, back: bool) {
         let Mode::Command(typed) = &self.mode else {
             return;
         };
@@ -309,6 +341,7 @@ impl Modes {
         let at = if back { offered.len() - 1 } else { 0 };
         self.completing = Some(Completing {
             typed: typed.clone(),
+            from,
             offered,
             at,
         });
@@ -317,7 +350,7 @@ impl Modes {
 
     fn written(&mut self) {
         if let Some(Completing { offered, at, .. }) = &self.completing {
-            let (writes, says) = &offered[*at];
+            let Offer { writes, says, .. } = &offered[*at];
             self.mode = Mode::Command(writes.clone());
             self.note = Some(says.clone());
         }
@@ -339,10 +372,14 @@ impl Modes {
             .enumerate()
             .map(|(nth, (address, called))| {
                 let which = format!("{} of {many}", nth + 1);
-                (format!("{name} {address}"), vec![called, which])
+                Offer {
+                    writes: format!("{name} {address}"),
+                    says: vec![called.clone(), which],
+                    about: called,
+                }
             })
             .collect();
-        self.offer(offered, back);
+        self.offer(name.len() + 1, offered, back);
     }
 
     /// Takes a paste as typed: the menu is over the line as it now
@@ -515,14 +552,7 @@ fn menu(typed: &str, over: bool) -> Vec<String> {
     };
     let offered: Vec<String> = meant
         .iter()
-        .map(|known| {
-            let the_finder = if over && known.runs == Runs::Closes {
-                " the finder"
-            } else {
-                ""
-            };
-            format!("{} {}{the_finder}", known.listed_as(name), known.says)
-        })
+        .map(|known| format!("{} {}", known.listed_as(name), known.does(over)))
         .collect();
     if offered.is_empty() {
         return parts(&["no command starts so"]);

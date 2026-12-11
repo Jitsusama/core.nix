@@ -449,9 +449,9 @@ pub fn round<'a>(cell: &'a Cell, waits: &'a Waits) -> (bool, &'a str, (String, &
 }
 
 /// The cells that need Joel, in the ring's order (`round`). Next goes
-/// through them in this order and the line counts the cell shown's
-/// place and their number from it, so neither can say another order
-/// or another set than the other.
+/// through them in this order and the line names its chord while
+/// one of them is left for it, so neither can say another set than
+/// the other.
 pub fn needing(held: &Held, waits: &Waits) -> Vec<Cell> {
     let mut needing = cells::needing(held);
     needing.sort_by(|one, other| round(one, waits).cmp(&round(other, waits)));
@@ -782,8 +782,8 @@ pub(crate) struct Inks {
     /// The chosen row's ground, under its name and under its address,
     /// which is a hint and so drawn in text there, since muted words
     /// can't be read on the selection.
-    chosen: Style,
-    chosen_name: Style,
+    pub(crate) chosen: Style,
+    pub(crate) chosen_name: Style,
     /// A row just copied, for the moment his editor lights what it
     /// yanked: the chosen row's colours turned about, so the chosen
     /// row flashes too.

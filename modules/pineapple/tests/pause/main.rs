@@ -78,7 +78,7 @@ struct Unit {
 /// `batches`. The realms whose starts its mycelium holds refused are kept in
 /// `held`, its own realm as the empty name, whether the realm `late` takes a
 /// stop of its starts yet in `late_takes`, and what the realm `reads` answers
-/// each act on its starts, where a case says, in `says`.
+/// each act on its starts, or any realm who runs sessions, as a case says, in `says`.
 #[derive(Default)]
 struct Machine {
     asked: Vec<String>,

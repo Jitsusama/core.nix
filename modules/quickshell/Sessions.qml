@@ -6159,14 +6159,14 @@ Singleton {
             rung = known;
             // Never while notices are held, and Arrivals holds its card; nor while his
             // desktop marks him away, when the row stands as ever and only the sound is held.
-            const bell = SessionLines.wantBell(Options.sounds.wants, Quiet.on, markedAway);
-            const kind = session.presence?.wants?.kind;
-            if (bell === "rung") {
-                Niri.spawn([Options.sounds.player, "--volume=0.5", Options.sounds.wants]);
-                console.info(SessionLines.wantBellRung(session.address, kind, wordsShown));
-            } else if (bell === "held") {
-                console.info(SessionLines.wantBellHeld(session.address, kind, wordsShown));
-            }
+            // An answer he didn't wait for makes its own softer sound, held the same way.
+            const wants = session.presence?.wants;
+            const sound = SessionLines.wantSound(wants, Options.sounds);
+            const bell = SessionLines.wantBell(sound, Quiet.on, markedAway);
+            if (bell === "rung")
+                Niri.spawn([Options.sounds.player, "--volume=0.5", sound]);
+            if (bell !== "")
+                console.info(SessionLines.wantSounded(bell, session.address, wants, wordsShown));
         }
     }
     // Whether his desktop marks him away from it, as the node says of this machine's own

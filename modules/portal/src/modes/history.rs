@@ -19,13 +19,27 @@
 //! reads it once, as it opens: what another runs meanwhile is there
 //! in the next, as with his editor. A window with no realm or state
 //! folder keeps them while it lives, as every one did.
+//!
+//! What he sought on the search line is kept the same way, in a file
+//! of its own beside that one, and gone back through by the same
+//! keys on `/` and `?`, which seek what they write as typing does.
+//!
+//! The folder is one a command of his in a fence may write too, and
+//! the window writes it as him outside any: so a link laid where the
+//! file goes, or where it's written beside, is never written
+//! through nor read through, which would copy a file the fence
+//! hides to where it reads; a pipe laid there is neither waited on
+//! nor read, and a line that holds what steers a terminal is no
+//! line he ran.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
-use super::Modes;
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+use super::{Does, Mode, Modes};
 
 /// How many lines are kept, the oldest let go first: more than he
 /// goes back through by hand, and few enough to hold no count of.
@@ -55,6 +69,9 @@ pub(super) struct History {
     /// Whether the file couldn't be read or written, and whether
     /// that's been told yet.
     trouble: Trouble,
+    /// The line they were typed on, as a failure of the file names
+    /// it.
+    line: &'static str,
 }
 
 /// What's known of the file failing. The first failure is told once
@@ -80,15 +97,22 @@ struct Recalling {
 }
 
 impl History {
+    /// The lines run on the command line that `file` holds.
+    fn kept(file: Option<PathBuf>) -> Self {
+        Self::of("command", file)
+    }
+
     /// The lines `file` holds, the newest of them kept, and the file
-    /// each line run from now is written to. The file only grows as
+    /// each run from now on the `line` named is written to. The file
+    /// only grows as
     /// lines are run, so it's cut back here to the lines kept once
     /// it holds over twice as many, or more than is read: seldom,
     /// since a line another window writes while this one cuts is
     /// lost to the file.
-    fn kept(file: Option<PathBuf>) -> Self {
+    fn of(line: &'static str, file: Option<PathBuf>) -> Self {
         let mut history = Self {
             file,
+            line,
             ..Self::default()
         };
         let Some(file) = history.file.clone() else {
@@ -138,13 +162,21 @@ impl History {
 
     /// Writes the lines held as all `file` holds, beside it and then
     /// over it, so a window that reads it meanwhile reads the old
-    /// lines or these, whole.
+    /// lines or these, whole. Beside it is under this window's own
+    /// number, which no other living window has: what is there by
+    /// that name is one a window that died left or something laid
+    /// there, so it's taken away, and the file is made only where
+    /// there is then none, which follows no link.
     fn cut_back(&mut self, file: &Path) {
-        let beside = file.with_extension(std::process::id().to_string());
+        let mut beside = file.as_os_str().to_owned();
+        beside.push(format!(".{}", std::process::id()));
+        let beside = PathBuf::from(beside);
+        let _ = fs::remove_file(&beside);
         let lines = self.ran.join("\n") + "\n";
-        let wrote = his_alone()
+        let wrote = OpenOptions::new()
             .write(true)
-            .truncate(true)
+            .create_new(true)
+            .mode(HIS_ALONE)
             .open(&beside)
             .and_then(|mut beside| beside.write_all(lines.as_bytes()))
             .and_then(|()| fs::rename(&beside, file));
@@ -161,7 +193,8 @@ impl History {
     fn fails(&mut self, done: &str, error: &io::Error) {
         if let (Trouble::No, Some(file)) = (&self.trouble, &self.file) {
             let file = file.display();
-            let why = format!("the command line's history at {file} wasn't {done}: {error}");
+            let line = self.line;
+            let why = format!("the {line} line's history at {file} wasn't {done}: {error}");
             self.trouble = Trouble::Unsaid(why);
         }
     }
@@ -213,35 +246,81 @@ impl History {
 }
 
 impl Modes {
-    /// Takes up the lines the realm's windows ran before this one,
-    /// from `file`, where each line run in this one is written too.
-    pub fn takes_up_lines(&mut self, file: Option<PathBuf>) {
-        self.history = History::kept(file);
+    /// Takes up the lines the realm's windows ran before this one
+    /// and what they sought, from the file of each, where each line
+    /// run and each pattern sought in this one is written too.
+    pub fn takes_up_lines(&mut self, ran: Option<PathBuf>, sought: Option<PathBuf>) {
+        self.history = History::kept(ran);
+        self.sought = History::of("search", sought);
     }
 
-    /// Why the lines run couldn't be read from their file or written
-    /// to it, the once that's asked after it failed: no line showed
-    /// him so, and the journal is where it's looked for.
+    /// Why the lines run, or what was sought, couldn't be read from
+    /// their file or written to it, the once that's asked after it
+    /// failed: no line showed him so, and the journal is where it's
+    /// looked for.
     pub fn unkept(&mut self) -> Option<String> {
-        self.history.untold()
+        self.history.untold().or_else(|| self.sought.untold())
+    }
+
+    /// What a key on the search line does with what he sought
+    /// before, or none where the key is the line's own. Up writes
+    /// the pattern before that begins as the line does and Down the
+    /// one after, Ctrl+P and Ctrl+N the same through every one, as
+    /// on his editor's search line, and what's written is sought as
+    /// what's typed is. Return keeps the pattern as the newest and
+    /// is the line's still.
+    pub(super) fn sought_before(&mut self, key: &KeyEvent) -> Option<Vec<Does>> {
+        let Mode::Search { typed, back } = &mut self.mode else {
+            return None;
+        };
+        let control = key.modifiers == KeyModifiers::CONTROL;
+        let (before, every) = match key.code {
+            KeyCode::Up => (true, false),
+            KeyCode::Down => (false, false),
+            KeyCode::Char('p') if control => (true, true),
+            KeyCode::Char('n') if control => (false, true),
+            KeyCode::Enter => {
+                self.sought.keep(typed);
+                return None;
+            }
+            _ => {
+                self.sought.ends();
+                return None;
+            }
+        };
+        // Where there's none that way the line is left be.
+        let said = self.sought.recall(typed, before, every)?;
+        typed.clone_from(&said);
+        let back = *back;
+        Some(vec![Does::Seek(super::Seek::Tries { said, back })])
     }
 }
 
-/// How a file of the lines is opened to be written: made where there
-/// is none, for the account alone.
-fn his_alone() -> OpenOptions {
-    let mut opens = OpenOptions::new();
-    opens.create(true).mode(HIS_ALONE);
-    opens
+/// The file of the lines at `path`, opened as `opens` says, only
+/// where it is a plain file: a link laid there is not followed, a
+/// pipe is not waited on, and neither it nor a folder is read or
+/// written.
+fn plain(opens: &mut OpenOptions, path: &Path) -> io::Result<File> {
+    let asked = libc::O_NOFOLLOW | libc::O_NONBLOCK;
+    let file = opens.custom_flags(asked).open(path)?;
+    if file.metadata()?.is_file() {
+        return Ok(file);
+    }
+    Err(io::Error::new(io::ErrorKind::InvalidData, "no plain file"))
 }
 
 /// Writes `line` after what `file` holds, in one write, so a line
 /// another window runs meanwhile lands before it or after it, whole.
+/// The file is made where there is none, for the account alone, and
+/// a link there is not followed: what he typed goes to no file
+/// something else chose.
 fn append(file: &Path, line: &str) -> io::Result<()> {
     if let Some(folder) = file.parent() {
         fs::create_dir_all(folder)?;
     }
-    let mut file = his_alone().append(true).open(file)?;
+    let mut opens = OpenOptions::new();
+    opens.append(true).create(true).mode(HIS_ALONE);
+    let mut file = plain(&mut opens, file)?;
     file.write_all(format!("{line}\n").as_bytes())
 }
 
@@ -249,9 +328,10 @@ fn append(file: &Path, line: &str) -> io::Result<()> {
 /// all of it: no more than its last [`LONGEST`] bytes are read. A
 /// line the reading starts within isn't one he ran, nor is a last
 /// one that doesn't end, which another window is still writing: only
-/// whole lines are taken.
+/// whole lines are taken. Nor is one that holds what steers a
+/// terminal, which no window writes and so something else did.
 fn read(file: &Path) -> io::Result<(Vec<String>, bool)> {
-    let mut file = match File::open(file) {
+    let mut file = match plain(OpenOptions::new().read(true), file) {
         Ok(file) => file,
         // No window of the realm's has run a line yet.
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok((Vec::new(), true)),
@@ -268,15 +348,21 @@ fn read(file: &Path) -> io::Result<(Vec<String>, bool)> {
     } else {
         ended.split_once('\n').map_or("", |(_, begun)| begun)
     };
-    Ok((begun.lines().map(str::to_owned).collect(), from == 0))
+    let ran = begun
+        .lines()
+        .filter(|line| !line.contains(char::is_control));
+    Ok((ran.map(str::to_owned).collect(), from == 0))
 }
 
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::PermissionsExt;
 
+    use super::super::tests::{letter, normal};
     use super::*;
     use crate::last::State;
+    use crate::modes::Seek;
+    use crate::pressed::{CONTROL, NONE, key, pressed};
 
     /// The file a window of the realm `home` keeps its lines in,
     /// under `state`.
@@ -460,16 +546,13 @@ mod tests {
 
     #[test]
     fn a_file_that_can_t_be_read_or_written_says_why_once_and_the_lines_are_still_his() {
-        // It is a link into a folder that isn't there: nothing is
-        // read, for there is no file, and none can be made for the
-        // first line run.
+        // There is no file as the window opens, which is nothing
+        // run yet, and a folder where it goes by the first line run.
         let state = State::of("history-barred");
         let file = home(&state).expect("a file named");
-        fs::create_dir_all(file.parent().expect("its folder")).expect("the folder");
-        let nowhere = state.0.join("no folder/home");
-        std::os::unix::fs::symlink(nowhere, &file).expect("a link that leads nowhere");
         let mut history = History::kept(Some(file.clone()));
         assert_eq!(history.untold(), None, "a file never written failed");
+        fs::create_dir_all(&file).expect("a folder where the file goes");
         history.keep("b 2");
         let why = history.untold().expect("why it wasn't written");
         let begins = format!(
@@ -489,6 +572,197 @@ mod tests {
         assert!(why.contains(" wasn't read: "), "{why:?} doesn't say so");
         history.keep("b 2");
         assert_eq!(history.untold(), None, "a second failure was said");
+    }
+
+    #[test]
+    fn what_is_laid_where_the_lines_are_written_is_written_through_by_nothing() {
+        let state = State::of("history-laid");
+        let file = home(&state).expect("a file named");
+        let folder = file.parent().expect("its folder").to_owned();
+        fs::create_dir_all(&folder).expect("the folder");
+        // A link where the file goes, to a file of something else's
+        // choosing with more lines than are left be: it's neither
+        // read, which would cut it back to a file anything reads in
+        // the link's place, nor written by a line he runs.
+        let chosen = state.0.join("chosen");
+        let hidden = "as it was\n".repeat(2 * KEPT + 1);
+        fs::write(&chosen, &hidden).expect("the file chosen");
+        std::os::unix::fs::symlink(&chosen, &file).expect("a link to it");
+        let mut history = History::kept(Some(file.clone()));
+        let why = history.untold().expect("why it wasn't read");
+        assert!(why.contains(" wasn't read: "), "{why:?} doesn't say so");
+        assert_eq!(gone(&mut history, "", "<"), [None], "it read a link");
+        history.keep("b 2");
+        let read = |path: &Path| fs::read_to_string(path).expect("a file there");
+        assert_eq!(read(&chosen), hidden, "his line went through a link");
+        let link = fs::symlink_metadata(&file).expect("what's at the file");
+        assert!(link.is_symlink(), "what the link names was copied there");
+        fs::write(&chosen, "as it was\n").expect("the file chosen");
+        // A file with more lines than are left be, some of them no
+        // window's: one that steers a terminal, and one with a tab.
+        fs::remove_file(&file).expect("the link");
+        let laid: Vec<_> = (0..=2 * KEPT).map(|nth| format!("b {nth}")).collect();
+        let laid = format!("{}\n\u{1b}[2Jq\nb\t9\n", laid.join("\n"));
+        fs::write(&file, laid).expect("the file");
+        // And a link under the name it's written beside by, as
+        // something that guessed the window's number would lay.
+        let beside = folder.join(format!("home.{}", std::process::id()));
+        std::os::unix::fs::symlink(&chosen, &beside).expect("a link beside it");
+        let mut history = History::kept(Some(file.clone()));
+        assert_eq!(history.untold(), None, "cutting it back failed");
+        assert_eq!(
+            read(&chosen),
+            "as it was\n",
+            "the lines went through a link"
+        );
+        let newest = format!("b {}", 2 * KEPT);
+        assert_eq!(gone(&mut history, "", "<"), [Some(newest)]);
+        let kept = read(&file);
+        assert_eq!(kept.lines().count(), KEPT, "it wasn't cut back");
+        let steers = kept.lines().any(|line| line.contains(char::is_control));
+        assert!(!steers, "a line that steers is kept");
+        let left: Vec<_> = fs::read_dir(&folder)
+            .expect("the folder kept in")
+            .map(|entry| entry.expect("an entry").file_name())
+            .collect();
+        assert_eq!(left, ["home"], "the link beside the file is left");
+    }
+
+    #[test]
+    fn a_pipe_laid_where_the_file_goes_is_neither_waited_on_nor_read() {
+        let state = State::of("history-pipe");
+        let file = home(&state).expect("a file named");
+        fs::create_dir_all(file.parent().expect("its folder")).expect("the folder");
+        let made = std::process::Command::new("mkfifo").arg(&file).status();
+        assert!(made.is_ok_and(|made| made.success()), "no pipe was made");
+        // Opened as a file is, either would wait for the pipe's
+        // other end, and no window would open.
+        let mut history = History::kept(Some(file));
+        let why = history.untold().expect("why it wasn't read");
+        assert!(why.ends_with(" wasn't read: no plain file"), "{why:?}");
+        history.keep("b 2");
+        assert_eq!(gone(&mut history, "", "<"), lines(&["b 2"]));
+    }
+
+    /// Seeks each pattern in turn on a search line that `opens`, and
+    /// keeps it with Return.
+    fn seeks(modes: &mut Modes, opens: char, patterns: &[&str]) {
+        for pattern in patterns {
+            let typed: Vec<_> = pattern.chars().map(letter).collect();
+            pressed(modes, &[letter(opens)]);
+            pressed(modes, &typed);
+            pressed(modes, &[key(KeyCode::Enter, NONE)]);
+        }
+    }
+
+    /// What each key in turn sought on the search line, and what
+    /// the line then reads: none where the key sought nothing.
+    fn tried(modes: &mut Modes, keys: &[(KeyCode, KeyModifiers)]) -> Vec<Option<String>> {
+        let tried = |(code, held): &(KeyCode, KeyModifiers)| {
+            let did = pressed(modes, &[key(*code, *held)]);
+            let Mode::Search { typed, back } = &modes.mode else {
+                panic!("the key left the search line");
+            };
+            let (said, back) = (typed.clone(), *back);
+            match did.as_slice() {
+                [] => None,
+                [Does::Seek(Seek::Tries { .. })] => {
+                    assert_eq!(did, [Does::Seek(Seek::Tries { said, back })]);
+                    Some(typed.clone())
+                }
+                other => panic!("a key that recalls did {other:?}"),
+            }
+        };
+        keys.iter().map(tried).collect()
+    }
+
+    #[test]
+    fn what_he_sought_is_gone_back_through_on_the_search_line_and_sought_as_it_s_written() {
+        const UP: (KeyCode, KeyModifiers) = (KeyCode::Up, NONE);
+        const DOWN: (KeyCode, KeyModifiers) = (KeyCode::Down, NONE);
+        const BEFORE: (KeyCode, KeyModifiers) = (KeyCode::Char('p'), CONTROL);
+        const AFTER: (KeyCode, KeyModifiers) = (KeyCode::Char('n'), CONTROL);
+        let mut modes = normal();
+        // Sought either way, a pattern is one he sought: `/` and `?`
+        // go back through the same ones, as his editor's do.
+        seeks(&mut modes, '/', &["gate", "mend"]);
+        seeks(&mut modes, '?', &["gone", "gate"]);
+        // A line he ran is none he sought, nor the other way.
+        pressed(&mut modes, &[letter(':'), letter('q'), letter('x')]);
+        pressed(&mut modes, &[key(KeyCode::Enter, NONE)]);
+        pressed(&mut modes, &[letter(':'), key(KeyCode::Up, NONE)]);
+        assert_eq!(modes.mode, Mode::Command("qx".to_owned()));
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE), letter('?')]);
+        assert_eq!(
+            tried(&mut modes, &[UP, UP, UP, UP, DOWN]),
+            [
+                lines(&["gate", "gone", "mend"]),
+                vec![None],
+                lines(&["gone"])
+            ]
+            .concat(),
+            "sought again, a pattern is the newest, once"
+        );
+        // Up and Down keep to those that begin as what he typed.
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE), letter('/')]);
+        pressed(&mut modes, &[letter('g')]);
+        assert_eq!(
+            tried(&mut modes, &[UP, UP, UP, DOWN, DOWN]),
+            [lines(&["gate", "gone"]), vec![None], lines(&["gate", "g"])].concat()
+        );
+        // Ctrl+P and Ctrl+N go through every one.
+        assert_eq!(
+            tried(&mut modes, &[BEFORE, BEFORE, BEFORE, AFTER]),
+            lines(&["gate", "gone", "mend", "gone"])
+        );
+        // A key typed takes the line as it reads: the next goes
+        // from there, and Return keeps what it reads.
+        pressed(&mut modes, &[letter('s')]);
+        assert_eq!(tried(&mut modes, &[UP]), [None], "none begins so");
+        let kept = pressed(&mut modes, &[key(KeyCode::Enter, NONE)]);
+        let (said, back) = ("gones".to_owned(), false);
+        assert_eq!(kept, [Does::Seek(Seek::Keeps { said, back })]);
+        pressed(&mut modes, &[letter('/')]);
+        assert_eq!(tried(&mut modes, &[UP]), lines(&["gones"]));
+    }
+
+    #[test]
+    fn what_he_sought_is_kept_for_the_realm_s_next_window_in_a_file_of_its_own() {
+        let state = State::of("history-sought");
+        let files = || (home(&state), state.last("home").beside("searches"));
+        let mut modes = normal();
+        let (ran, sought) = files();
+        modes.takes_up_lines(ran, sought);
+        seeks(&mut modes, '/', &["the gate", ""]);
+        pressed(&mut modes, &[letter(':'), letter('l'), letter('s')]);
+        pressed(&mut modes, &[key(KeyCode::Enter, NONE)]);
+        let (ran, sought) = files();
+        let held = |file: Option<PathBuf>| fs::read_to_string(file.expect("a file named"));
+        assert_eq!(held(sought).expect("what he sought"), "the gate\n");
+        assert_eq!(held(ran).expect("what he ran"), "ls\n");
+        let mut next = normal();
+        let (ran, sought) = files();
+        next.takes_up_lines(ran, sought);
+        pressed(&mut next, &[letter('?')]);
+        assert_eq!(
+            tried(&mut next, &[(KeyCode::Up, NONE), (KeyCode::Up, NONE)]),
+            [Some("the gate".to_owned()), None]
+        );
+        assert_eq!(next.unkept(), None, "a file read and written failed");
+        // Its file failing is said of the search line, after any
+        // failing of the command line's.
+        let state = State::of("history-unsought");
+        let sought = state.last("home").beside("searches").expect("a file");
+        fs::create_dir_all(&sought).expect("a folder where the file goes");
+        let mut modes = normal();
+        modes.takes_up_lines(home(&state), Some(sought.clone()));
+        let why = modes.unkept().expect("why it wasn't read");
+        let begins = format!(
+            "the search line's history at {} wasn't read: ",
+            sought.display()
+        );
+        assert!(why.starts_with(&begins), "{why:?} doesn't say which");
+        assert_eq!(modes.unkept(), None, "it was said twice");
     }
 
     #[test]

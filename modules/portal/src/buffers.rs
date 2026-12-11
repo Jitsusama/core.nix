@@ -76,11 +76,11 @@
 //! beside it, a file written and read back for each test.
 
 use std::fmt::Write as _;
-use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::last;
+use crate::wrote;
 
 /// The most of the file that is read, in bytes: far past what the
 /// cells he is on at once could fill, each with what it was.
@@ -221,8 +221,10 @@ fn buffer(line: &str) -> Option<(String, Option<Was>)> {
 /// passed over.
 fn read(file: &Path) -> Vec<(String, Option<Was>)> {
     let mut kept = String::new();
-    // What can't be read, or isn't text, leaves nothing read.
-    let _ = File::open(file).and_then(|file| file.take(LONGEST).read_to_string(&mut kept));
+    // What can't be read, or isn't text, leaves nothing read, and a
+    // link there is no file of the portal's: what it names is never
+    // read, so never written back where another could read it.
+    let _ = wrote::opened(file).and_then(|file| file.take(LONGEST).read_to_string(&mut kept));
     kept.lines().filter_map(buffer).collect()
 }
 
@@ -639,6 +641,14 @@ mod tests {
         let buffers = Buffers::kept(Some(file.clone()));
         let listed: Vec<&str> = buffers.addresses().collect();
         assert_eq!(listed, ["GATE01", "MIRROR"], "each address once");
+        // A link where the file goes is not read through: a file of
+        // his that holds bare words names no buffers.
+        let his = state.0.join("his-own");
+        fs::rename(&file, &his).expect("the file, as one of his");
+        std::os::unix::fs::symlink(&his, &file).expect("a link");
+        let through = Buffers::kept(Some(file.clone()));
+        assert_eq!(through.addresses().count(), 0, "a link was read through");
+        fs::remove_file(&file).expect("the link");
         // No more is read than the cells he is on could fill.
         let many = usize::try_from(LONGEST).expect("it fits") / 8;
         // Each line is seven figures and its end.

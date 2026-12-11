@@ -48,11 +48,13 @@ mod placing;
 mod registered;
 mod rows;
 mod selecting;
+mod suggests;
 mod wheel;
 mod yanking;
 
 pub use jumping::Jump;
 pub use selecting::{Object, Of, Span};
+pub use suggests::{Row, Suggested};
 pub use yanking::Taken;
 
 /// How soon after the Return that gave a cell the keys another is the
@@ -578,6 +580,8 @@ pub struct Modes {
     /// The lines he ran on the command line, which its keys go
     /// back through (modes/history.rs).
     history: history::History,
+    /// What he sought on the search line, gone back through there.
+    sought: history::History,
     /// The work whose place the command line is asking for, while
     /// it asks (modes/placing.rs).
     placing: Option<String>,
@@ -624,6 +628,7 @@ impl Default for Modes {
             over: None,
             completing: None,
             history: history::History::default(),
+            sought: history::History::default(),
             placing: None,
             selects: None,
             rows: false,
@@ -1359,6 +1364,9 @@ impl Modes {
     /// sought anew at each key as his editor's `incsearch` seeks it,
     /// keeps it at Return, or gives the search up.
     fn search(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
+        if let Some(does) = self.sought_before(key) {
+            return does;
+        }
         let Mode::Search { typed, back } = &mut self.mode else {
             return vec![];
         };
@@ -2413,6 +2421,16 @@ mod tests {
             );
             assert_eq!(modes.mode, Mode::Normal);
         }
+        // Both read while the cell opened are typed ahead and no
+        // more: what's typed on from them is nobody's, as from any.
+        let mut modes = chose(now);
+        for ahead in [&first, &second] {
+            modes.waited(ahead, answered);
+        }
+        modes.answered(answered);
+        modes.keep();
+        assert_eq!(modes.mode, Mode::Normal);
+        assert!(modes.still_held(&letter('x'), soon), "x typed on was a key");
         // Ctrl+\ typed on from what was typed ahead is nobody's as
         // the rest is, and is sent to no cell once one has the keys.
         let mut modes = typed_ahead_of(now, answered);

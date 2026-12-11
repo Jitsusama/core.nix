@@ -117,15 +117,16 @@
 //! keeping both apart here keeps them apart there. Each copy names the
 //! machine whose reader heard it in `carried_from`, and a copy is never
 //! carried on, so only the machine whose reader heard a stop carries it.
-//! A stop in shadow refuses nothing, so it isn't carried, and Joel's stop
+//! A stop in shadow refuses nothing, so it isn't carried. Joel's stop
 //! on everything reaches the other machines through its own steps, with
-//! its starts.
+//! its starts, once, at its press; a machine the press didn't reach is
+//! given it here, by its node's act alone (`every.rs`).
 //!
 //! A machine whose agents can't write its stops folder is given a stop
 //! by its own node, which each machine not known to take a run is
 //! asked first (`node.rs`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
@@ -134,18 +135,24 @@ use serde_json::{Value, json};
 use super::reach::{self, Reached};
 use super::{Plan, Runs, quoted};
 
+mod every;
 mod kept;
+mod left;
 mod look;
 pub(super) mod node;
 mod note;
+mod passed;
 mod waits;
 
+use every::Put;
 use kept::{gone, kept_no_longer, live, stands};
+pub use left::LeftOut;
 pub use look::Looking;
 use node::Act;
 pub use node::copy;
 use note::Note;
 pub use note::unreached;
+pub use passed::PassedOver;
 pub use waits::WAITS;
 use waits::Waiting;
 
@@ -232,6 +239,19 @@ pub struct Carrier {
     /// The machines known to take a run rather than an act of their
     /// node, each asked its run at once (`node.rs`).
     takers: node::Takers,
+    /// Each machine, beside the name of one of Joel's stops on
+    /// everything kept here still, whose node was asked to keep that
+    /// stop and answered that the act isn't for it, and when: it is
+    /// asked nothing more of the stop, which is run nowhere, for the
+    /// hour after (`every.rs`). Kept in memory only, since a restart
+    /// asking each once more costs an ask a machine.
+    unasked: BTreeMap<(String, String), u64>,
+    /// Each machine left out so since the journal was last told
+    /// ([`Carrier::take_left_out`]).
+    left_out: Vec<LeftOut>,
+    /// Each stop on everything that look after look leaves alone, the
+    /// pause folder's lock being held (`passed.rs`).
+    passed: passed::Passed,
 }
 
 /// Why a machine couldn't take what it was given: said plainly, whether
@@ -284,6 +304,10 @@ impl Carrier {
         runs: &mut dyn Runs,
     ) -> (Vec<Carried>, Vec<String>) {
         let stops = live(&state.join("stops"));
+        // Before anything ends the look, so a stop kept here no longer
+        // is forgotten though it was the last.
+        self.ask_again(&stops, at);
+        self.passed_still(&stops);
         let mut gone = gone(state);
         // A stop whose note couldn't be written is taken away as one
         // noted is, once it is kept here no longer.
@@ -322,6 +346,11 @@ impl Carrier {
             .retain(|_, failed_at| at < failed_at.saturating_add(AGAIN_MS));
         let mut carried = Vec::new();
         for (name, record) in &stops {
+            // A stop on everything whose press or resume is under way
+            // is left to it this look (`every.rs`).
+            if self.leaves(here, runs, (name, record), &machines, listing.is_empty()) {
+                continue;
+            }
             carried.extend(self.give_each(here, runs, name, record, &machines));
         }
         for name in &gone {
@@ -330,91 +359,18 @@ impl Carrier {
         (carried, listing)
     }
 
-    /// When `machine`, which couldn't take what it was given, may be tried
-    /// again with `gift` of the stop kept under `name`, in milliseconds: a
-    /// minute after it last failed anything for a standing stop, or for a
-    /// resume or an end it has never failed there, and for one it has
-    /// failed that minute or the shared wait, whichever ends later, and
-    /// at least a minute after the stop last couldn't start here for it
-    /// or was refused by its node;
-    /// none once it has taken one, or before it ever failed.
-    #[must_use]
-    pub fn again_at(&self, machine: &str, gift: Gift, name: &str) -> Option<u64> {
-        let waits = self.again.get(machine).map(|waiting| {
-            let minute = waiting.failed_at.saturating_add(AGAIN_MS);
-            if gift == Gift::Stop || !waiting.tried.contains(name) {
-                return minute;
-            }
-            minute.max(waiting.backed_from.saturating_add(waiting.wait))
-        });
-        let alone = self
-            .alone_at(machine, name)
-            .map(|failed_at| failed_at.saturating_add(AGAIN_MS));
-        waits.max(alone)
-    }
-
-    /// How long after its last failure `machine` is tried again with
-    /// `gift` of the stop kept under `name`, in milliseconds, as a journal
-    /// line says it; none as [`Carrier::again_at`] gives none.
-    #[must_use]
-    pub fn again_in(&self, machine: &str, gift: Gift, name: &str) -> Option<u64> {
-        let until = self.again_at(machine, gift, name)?;
-        let failed_at = self
-            .again
-            .get(machine)
-            .map(|waiting| waiting.failed_at)
-            .max(self.alone_at(machine, name))?;
-        Some(until.saturating_sub(failed_at))
-    }
-
-    /// When the stop kept under `name` last failed alone for `machine`,
-    /// one that couldn't start here for it or that its node refused, in
-    /// milliseconds; none where it never did.
-    fn alone_at(&self, machine: &str, name: &str) -> Option<u64> {
-        self.alone
-            .get(&(machine.to_owned(), name.to_owned()))
-            .copied()
-    }
-
-    /// Whether `machine` couldn't take what it was given and is still
-    /// waiting out how long it waits for `gift` of `name`. Every gift
-    /// waits at least the minute after its last failure, so a machine
-    /// that failed in this look is given nothing more in it, but for a
-    /// failure that was one stop's alone, which holds back that stop.
-    fn waits(&self, machine: &str, at: u64, gift: Gift, name: &str) -> bool {
-        self.again_at(machine, gift, name)
-            .is_some_and(|until| at < until)
-    }
-
-    /// Reads each failure stamped later than `at`, as after the clock was
-    /// stepped back, as failing at `at`, so the step costs each wait at
-    /// most its own length from now rather than the step, and a wait keeps
-    /// how long it had grown.
-    fn read_as_now(&mut self, at: u64) {
-        for waiting in self.again.values_mut() {
-            waiting.failed_at = waiting.failed_at.min(at);
-            waiting.backed_from = waiting.backed_from.min(at);
-        }
-        for failed_at in self.alone.values_mut() {
-            *failed_at = (*failed_at).min(at);
-        }
-    }
-
-    /// Holds the stop kept under `name` back from `machine` alone for the
-    /// minute after `at`, leaving every other stop free to reach it. A
-    /// stop is tried only once its hold is let go, so none stands here to
-    /// keep.
-    fn hold_alone(&mut self, machine: &str, name: &str, at: u64) {
-        self.alone.insert((machine.to_owned(), name.to_owned()), at);
-    }
-
     /// What is noted of the stop kept under `name`: under `state`, or
-    /// as it would have been where that couldn't be written.
+    /// as it would have been where that couldn't be written. Its
+    /// latest copy is read as sent no sooner than the latest its press
+    /// put, where it is Joel's stop on everything (`every.rs`).
     fn given(&self, state: &Path, name: &str) -> Note {
-        self.unwritten
+        let mut note = self
+            .unwritten
             .get(name)
             .cloned()
-            .unwrap_or_else(|| Note::read(state, name))
+            .unwrap_or_else(|| Note::read(state, name));
+        note.sent = note.sent.max(every::floor(state, name));
+        note
     }
 
     /// Notes, before the stop kept under `name`, or its end, is put to
@@ -459,75 +415,6 @@ impl Carrier {
         }
     }
 
-    /// Notes whether `machine` took `gift` of the stop kept under `name`,
-    /// the give it was in answering at `at`. One that didn't waits a
-    /// minute for a stop. For a resume or an end the machine's resumes and
-    /// ends wait a minute too, from `at`, or, where the run never ran
-    /// there or the act never reached it, twice as long as they waited
-    /// last when this one had failed before, and as long as they did
-    /// when it hadn't, up to an hour; a stop its machine failed leaves
-    /// the wait as it was, since a stop is tried each minute and would
-    /// double it sixty times an hour. One
-    /// that took anything is in reach, so it waits on nothing, and one
-    /// that couldn't start here, or that the machine's node refused,
-    /// holds back only this stop from it, for the minute; a refusal,
-    /// its node's own answer, shows the machine in reach besides, so
-    /// whatever was refused, a stop as much as a resume or an end, it
-    /// cuts a wait the machine's resumes and ends had grown back to the
-    /// minute, counted as before from when one of them last failed, so
-    /// one owed since longer goes at once. `at` is never
-    /// earlier than the look began, and
-    /// [`Carrier::read_as_now`] leaves no stamp from an earlier look later
-    /// than that, while a machine that failed earlier in this look waits
-    /// out the minute from then, so it isn't tried again before the next
-    /// look reads its stamp as now: a failure never moves a stamp back.
-    /// The later of the two is kept all the same, so that holds should a
-    /// stamp ever come from elsewhere.
-    fn took(&mut self, machine: &str, at: u64, gift: Gift, name: &str, failed: Option<&Failed>) {
-        let Some(failed) = failed else {
-            self.again.remove(machine);
-            return;
-        };
-        if failed.alone {
-            self.hold_alone(machine, name, at);
-            if failed.refused
-                && let Some(waiting) = self.again.get_mut(machine)
-            {
-                waiting.wait = AGAIN_MS;
-            }
-            return;
-        }
-        let waiting = self.held(machine, at);
-        if gift == Gift::Stop {
-            return;
-        }
-        waiting.wait = if !failed.never_ran || waiting.tried.is_empty() {
-            AGAIN_MS
-        } else if waiting.tried.contains(name) {
-            waiting.wait.saturating_mul(2).min(AGAIN_MOST_MS)
-        } else {
-            waiting.wait
-        };
-        waiting.backed_from = waiting.backed_from.max(at);
-        waiting.tried.insert(name.to_owned());
-    }
-
-    /// Holds `machine` the minute after `at`, as after any failure there,
-    /// and answers how it waits.
-    fn held(&mut self, machine: &str, at: u64) -> &mut Waiting {
-        let waiting = self
-            .again
-            .entry(machine.to_owned())
-            .or_insert_with(|| Waiting {
-                failed_at: at,
-                backed_from: at,
-                wait: AGAIN_MS,
-                tried: BTreeSet::new(),
-            });
-        waiting.failed_at = waiting.failed_at.max(at);
-        waiting
-    }
-
     /// Gives the stop `record`, kept here under `name`, to each machine
     /// lacking it as it stands: each of `machines` while it stands, and
     /// each that may hold it already, whatever it has become.
@@ -543,7 +430,7 @@ impl Carrier {
         let held = note.machines.iter();
         let mut targets: Vec<Reached> = held.map(|(reached, _)| reached.clone()).collect();
         if stands(record) {
-            targets.extend(machines.iter().cloned());
+            targets.extend(self.reached(here.state, name, machines));
         }
         let gift = if stands(record) {
             Gift::Stop
@@ -558,11 +445,11 @@ impl Carrier {
             })
             .collect();
         Self::owed(here, runs, name, &mut note, &lacking);
-        let kept = Act::Keep(record);
-        let sent = &mut note.sent;
-        let answers = node::give(here, runs, &lacking, name, kept, &mut self.takers, sent);
+        let kept = (name, Act::Keep(record));
+        let answers = self.put(here, runs, &lacking, kept, &mut note.sent);
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
+        // Whether the note changed with no line to say so.
         let mut waiting = false;
         let asked = note::asking();
         for target in one_each(&targets) {
@@ -584,16 +471,21 @@ impl Carrier {
             waiting = true;
         }
         for (target, answer) in lacking.into_iter().zip(answers) {
-            let failed = answer.err();
+            let failed = match answer {
+                Ok(Put::Kept) => None,
+                Ok(Put::NotForIt(said)) => {
+                    self.left_out((here, &mut note), &target, (name, gift), said);
+                    waiting = true;
+                    continue;
+                }
+                Err(failed) => Some(failed),
+            };
             self.took(&target.machine, answered, gift, name, failed.as_ref());
             let failed = failed.map(|failed| failed.why);
-            // One that answered it couldn't may still have written it, so it
-            // is noted as holding something no record equals, given again
-            // and given whatever follows.
             let holds = if failed.is_none() {
                 record.clone()
             } else {
-                Value::Null
+                note::after_failing(note.holds(&target.machine))
             };
             note.machines
                 .retain(|(reached, _)| reached.machine != target.machine);
@@ -606,7 +498,13 @@ impl Carrier {
             });
         }
         if waiting || !carried.is_empty() || self.unwritten.contains_key(name) {
-            let noted = note.keep(here.state, name);
+            // With no machine left to name, as where each asked said
+            // the act isn't for it, there is nothing to note.
+            let noted = if note.machines.is_empty() {
+                note::forget(here.state, name)
+            } else {
+                note.keep(here.state, name)
+            };
             carried.extend(self.noted(name, gift, note, &noted));
         }
         carried
@@ -638,13 +536,24 @@ impl Carrier {
         // after it, whatever the clock reads, where the note took its write.
         Self::owed(here, runs, name, &mut note, &targets);
         let mut sent = note.sent;
-        let takers = &mut self.takers;
-        let act = Act::End(here.host, here.at);
-        let answers = node::give(here, runs, &targets, name, act, takers, &mut sent);
+        let ended = (name, Act::End(here.host, here.at));
+        let answers = self.put(here, runs, &targets, ended, &mut sent);
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
+        // Whether a machine is forgotten with no line here to say so,
+        // its node having said the act isn't for it.
+        let mut unsaid = false;
         for ((target, holds), answer) in taking.into_iter().zip(answers) {
-            let failed = answer.err();
+            let failed = match answer {
+                Ok(Put::Kept) => None,
+                Ok(Put::NotForIt(said)) => {
+                    let ended = (name, Gift::Removal);
+                    self.leave_out(here.at, &target, ended, said, holds.is_object());
+                    unsaid = true;
+                    continue;
+                }
+                Err(failed) => Some(failed),
+            };
             self.took(
                 &target.machine,
                 answered,
@@ -658,7 +567,7 @@ impl Carrier {
                 // there, which the note can't say (the stop, a later copy or
                 // none); one never sent leaves what it held.
                 let held = if failed.may_have_landed() || failed.refused {
-                    Value::Null
+                    note::after_failing(Some(&holds))
                 } else {
                     holds
                 };
@@ -672,7 +581,7 @@ impl Carrier {
                 failed,
             });
         }
-        if carried.is_empty() && !self.unwritten.contains_key(name) {
+        if carried.is_empty() && !unsaid && !self.unwritten.contains_key(name) {
             return carried;
         }
         let kept = Note {

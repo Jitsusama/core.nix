@@ -96,8 +96,8 @@
 //! is noted before a give's first lot is put, and once the give has
 //! answered for each lot after it, so a clock stepped back misorders
 //! nothing by itself; `note.rs` says what more it takes. Joel's stop
-//! on everything, which isn't carried from here, notes its stamp so
-//! in its pause's record before any machine is asked
+//! on everything, whose press asks each machine before the carrier
+//! does, notes its stamp so in its pause's record before any is asked
 //! (src/pause/beyond.rs), and each try of its resume's once the try
 //! has answered (src/pause/undoing.rs).
 //! Where the note is lost, as with a state folder
@@ -203,7 +203,9 @@ const ENDER: &str = "pineapple, which keeps it no longer on ";
 /// reads, and no sooner than the moment its look, stop or try began,
 /// than one past the stamp noted for its stop before its give, or
 /// kept in mind where the note took no write, or than the lot before
-/// it in its give says.
+/// it in its give says; and the carrier's of Joel's stop on everything
+/// no sooner than one past the latest its press's record says
+/// (`every.rs`).
 const SENT: &str = "sent";
 
 /// The most characters of a stop's words a copy holds as they were
@@ -584,7 +586,11 @@ pub(in crate::pause) fn run_failed(why: &str, said: Option<String>, unstarted: &
 
 /// Runs `mycelium` with each of `asked` together, or nothing where none
 /// is asked.
-fn all(runs: &mut dyn Runs, mycelium: &Path, asked: &[Vec<String>]) -> Vec<Result<String, String>> {
+pub(super) fn all(
+    runs: &mut dyn Runs,
+    mycelium: &Path,
+    asked: &[Vec<String>],
+) -> Vec<Result<String, String>> {
     if asked.is_empty() {
         return Vec::new();
     }
