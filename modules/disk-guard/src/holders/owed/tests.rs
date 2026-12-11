@@ -299,31 +299,40 @@ fn a_folder_left_cleared_with_nothing_owed_is_asked_for_at_a_guards_first_step()
 // made the debt its own, and the clear counted as movement no
 // more.
 #[test]
-fn with_no_hours_a_clear_is_unread_until_a_measure_begins_whatever_is_owed_since() {
+fn a_clear_is_kept_by_when_it_was_made_whatever_is_owed_since() {
     let mut owed = Owed::default();
     owed.clears(Path::new("/a"), 100.0);
     owed.notes(false, 110.0);
     assert_eq!(
-        (owed.clear_unread(true), owed.clear_unread(false)),
-        (Some(110.0), Some(110.0)),
-        "a clear on healthy disks isn't unread since its measure was owed"
+        (owed.clear_unread(), owed.clear_kept()),
+        (Some(110.0), Some(100.0)),
+        "a clear on healthy disks isn't owed a measure for it alone, or isn't kept as made"
     );
     owed.notes(true, 120.0);
     assert_eq!(
-        (owed.clear_unread(true), owed.clear_unread(false)),
+        (owed.clear_unread(), owed.clear_kept()),
         (None, Some(100.0)),
-        "a disk pressed since: in hours the clear's debt isn't the disk's own, or with \
-         none the clear is read as made"
+        "a disk pressed since: the clear's debt isn't the disk's own, or the clear is \
+         kept as made no more"
     );
+    // One made in the second a measure begins: before it began, it
+    // is dated before it, and after, as the measure is, which a
+    // guard reads as unread (`Asks::why`).
+    owed.clears(Path::new("/b"), 130.0);
     owed.begins(130.0);
     assert!(
-        owed.clear_unread(false)
-            .is_some_and(|unread| unread < 130.0),
-        "a clear made before a measure began is unread since after it"
+        owed.clear_kept().is_some_and(|made| made < 130.0),
+        "a clear made before a measure began isn't dated before it"
+    );
+    owed.clears(Path::new("/c"), 130.0);
+    assert_eq!(
+        owed.clear_kept(),
+        Some(130.0),
+        "a clear made in the step a measure began, after it, isn't the newest kept"
     );
     assert_eq!(
-        Owed::default().clear_unread(false),
-        None,
+        (Owed::default().clear_unread(), Owed::default().clear_kept()),
+        (None, None),
         "nothing cleared is unread"
     );
 }

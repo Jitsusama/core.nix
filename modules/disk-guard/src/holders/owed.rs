@@ -272,23 +272,31 @@ impl Owed {
         stale || unasked
     }
 
-    /// Since when a clear someone asked for is unread, in wall
-    /// seconds, for a guard that keeps its measures to hours, as
-    /// `hours` says, or to none. In hours it is since a measure is
-    /// owed for a clear alone: a disk pressed since owes its own, in
-    /// the same hours. With none it is the newest clear kept, whatever
-    /// is owed since: a clear waiting on the spacing between measures
-    /// counts as the disks having moved, and taken from what is owed
-    /// for a clear alone, it counted no more once a disk was pressed,
-    /// which then kept the cleared folder's old size up to six hours,
-    /// longer than had it stayed healthy.
-    pub fn clear_unread(&self, hours: bool) -> Option<f64> {
-        let alone = self.since.filter(|_| self.for_clear);
-        if hours {
-            return alone;
-        }
-        let newest = self.cleared.iter().map(|cleared| cleared.at);
-        newest.chain(alone).reduce(f64::max)
+    /// Since when a measure is owed for a clear alone, in wall
+    /// seconds, where one is: a measure begun before then hasn't read
+    /// the clear, and one begun as it was owed, or since, has. A disk
+    /// pressed since owes its own.
+    pub fn clear_unread(&self) -> Option<f64> {
+        self.since.filter(|_| self.for_clear)
+    }
+
+    /// When the newest clear kept was made, in wall seconds. A guard
+    /// that keeps its measures to no hours goes by it: the clear is
+    /// unread until a measure begins after it, whatever is owed
+    /// since. Unread only while a measure was owed for it alone, a
+    /// clear waiting on the spacing between measures counted as the
+    /// disks having moved no more once a disk was pressed, which then
+    /// kept the cleared folder's old size up to six hours, longer
+    /// than had it stayed healthy. A measure begun at this very
+    /// second hasn't read it:
+    /// one cleared in the step a measure begins is cleared after it
+    /// began (`ends` keeps it), and each made before is dated before
+    /// it as it begins.
+    pub fn clear_kept(&self) -> Option<f64> {
+        self.cleared
+            .iter()
+            .map(|cleared| cleared.at)
+            .reduce(f64::max)
     }
 }
 

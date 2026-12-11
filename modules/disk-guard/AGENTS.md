@@ -1990,9 +1990,13 @@ or launchd, and [`home.nix`][2] the account's.
   says once, as the clear's ask ends, from when it is measured; a disk
   short of room since the last whole measure still has it read at
   once. The clear stays unread, and so counted, until a measure
-  begins, whatever is owed since (`Owed::clear_unread`): counted only
-  while a measure was owed for it alone, a disk pressed inside the
-  spacing kept the folder's old size for up to six hours. At
+  begins after it, whatever is owed since (`Owed::clear_kept`):
+  counted only while a measure was owed for it alone, a disk pressed
+  inside the spacing kept the folder's old size for up to six hours.
+  One made in the step a measure began is made after it, and dated
+  as it is, so it is unread by that measure. The measure that reads
+  it says a clear nothing had read asked for it, and nothing of the
+  disks, one of which may owe its own by then. At
   twenty times, a laptop's guard read 98 GB
   for it in 19.5 hours on 8 December, and a cheaper measure only came
   round sooner.

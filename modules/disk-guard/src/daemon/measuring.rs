@@ -317,7 +317,8 @@ impl Guard {
         let owed = &self.memory.holders_owed;
         let asks = Asks {
             asked: owed.asked,
-            cleared: owed.clear_unread(hours.is_some()),
+            cleared: owed.clear_unread(),
+            kept: owed.clear_kept(),
             // One the last guard left unfinished is cut short too.
             cut_short: self.remeasure.cut_short || self.left.unfinished.is_some(),
             // A source the last measure didn't size shows unsized until

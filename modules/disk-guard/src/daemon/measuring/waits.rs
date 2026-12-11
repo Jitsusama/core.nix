@@ -195,7 +195,10 @@ mod tests {
             "a measure owed for a clear alone warns once one began for it or failed"
         );
         // Past two days with no whole measure it is silent too: the
-        // plain line is for one that waits as it is meant to.
+        // plain line is for one that waits as it is meant to. It
+        // takes the path the case above does today, and holds the
+        // order: what is owed for a clear alone is asked before
+        // whether any measure was ever whole.
         assert_eq!(
             waits(&cleared, None),
             None,
