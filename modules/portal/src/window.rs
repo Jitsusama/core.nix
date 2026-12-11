@@ -1689,6 +1689,16 @@ mod tests {
         !NAMED.iter().any(|mode| line.starts_with(mode))
     }
 
+    /// Whether the keys are the window's in Normal and its line says
+    /// so by naming no mode. The line alone reads the same over a
+    /// screen not drawn and over a command being typed, so the window
+    /// is asked its mode too.
+    fn in_normal(opened: &Opened) -> bool {
+        let rows = opened.rows();
+        let line = rows.len().checked_sub(2).and_then(|at| rows.get(at));
+        opened.window.modes.mode == Mode::Normal && line.is_some_and(|line| names_normal(line))
+    }
+
     /// What a line says at its right.
     fn at_right(line: &str) -> &str {
         parted(line).1
@@ -1731,7 +1741,7 @@ mod tests {
     /// joined.
     fn shows_in_normal(opened: &Opened, address: &str) {
         let line = &opened.rows()[13];
-        assert!(names_normal(line), "{line:?} doesn't name Normal");
+        assert!(in_normal(opened), "{line:?} doesn't name Normal");
         assert_eq!(
             opened.window.cell.address, address,
             "another cell is the one shown"
@@ -2182,7 +2192,7 @@ mod tests {
         }
         let rows = opened.rows();
         assert_eq!(rows[2], "", "a finder floats that had no room");
-        assert!(names_normal(&rows[13]), "{:?}", rows[13]);
+        assert!(in_normal(&opened), "{:?}", rows[13]);
         // The finder is gone, so this :q is the window's.
         opened.type_in(":q");
         assert_eq!(
@@ -3395,7 +3405,7 @@ mod tests {
         let rows = opened.rows();
         let floats = rows.iter().any(|row| row.contains("Outline"));
         assert!(!floats, "the finder still floats: {rows:#?}");
-        assert!(names_normal(&rows[23]), "{:?}", rows[23]);
+        assert!(in_normal(&opened), "{:?}", rows[23]);
         let caret = opened.window.frame().caret.expect("a caret");
         assert_eq!((caret.column, caret.row), (1, 3), "the line that holds it");
         // The outline floats again on the part he is in now. `-` goes
@@ -3519,7 +3529,7 @@ mod tests {
         let rows = opened.rows();
         let floats = rows.iter().any(|row| row.contains("Portal"));
         assert!(!floats, "the finder still floats: {rows:#?}");
-        assert!(names_normal(&rows[23]), "{:?}", rows[23]);
+        assert!(in_normal(&opened), "{:?}", rows[23]);
     }
 
     #[test]
@@ -3551,7 +3561,7 @@ mod tests {
         opened.type_in("G");
         assert_eq!(stands(&opened), past, "past the last part");
         let rows = opened.rows();
-        assert!(names_normal(&rows[23]), "{:?}", rows[23]);
+        assert!(in_normal(&opened), "{:?}", rows[23]);
     }
 
     #[test]
@@ -5411,6 +5421,7 @@ mod tests {
         // for one, with a prompt of its own and the work beside it.
         hears_unplaced(&mut opened, None);
         assert_eq!(opened.window.modes.mode, Mode::Command(String::new()));
+        assert!(!in_normal(&opened), "a place being typed reads as Normal");
         let asks = [
             "it needs a repository: a folder, a place or none",
             "for: mend the gate's hinge",
@@ -8703,7 +8714,7 @@ mod tests {
         opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
         opened.until("at MIRROR");
         let line = &opened.rows()[13];
-        assert!(names_normal(line), "the keys aren't the window's: {line:?}");
+        assert!(in_normal(&opened), "the keys aren't the window's: {line:?}");
         assert_eq!(at_right(line), "W 1 more needs you");
     }
 
@@ -11144,10 +11155,7 @@ mod tests {
             .window
             .hear(Told::Terminal(narrower, Instant::now()))
             .expect("it hears");
-        assert!(
-            names_normal(&opened.rows()[7]),
-            "it's named selecting still"
-        );
+        assert!(in_normal(&opened), "it's named selecting still");
         assert_eq!(under(&opened), changed);
         assert!(!opened.window.joined.selects(), "the screen holds it still");
     }
