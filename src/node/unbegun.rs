@@ -499,7 +499,9 @@ impl<S: Store> Shared<S> {
         let now = jiff::Timestamp::now();
         let asked = kept::asked_of(&self.carries, &carry.id).ok().flatten();
         let failed = (crate::carry::START_UNSENT, why.as_str());
-        let failure = kept::failure(&carry.id, failed, asked.clone(), now);
+        // The machine it went to said so itself: it arose there.
+        let there = Some(crate::carry::Arose::There);
+        let failure = kept::arisen(kept::failure(&carry.id, failed, asked.clone(), now), there);
         self.own_failed(&carry.id);
         if let Err(error) = ordered::keep(&self.carries, &failure) {
             self.unbegun.waits(&carry.id, tokio::time::Instant::now());
