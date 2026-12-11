@@ -212,11 +212,12 @@ Programs run beside the repository rather than built into the command:
   says main was set back and that nothing landed, where until the
   change after 10 December 2026's seventh the tip put back what had
   been taken out of main. A main set back and then moved on is
-  refused the same, none of the tip's heads laid onto it again, where
-  until the change after that day's eighth they were laid and landed.
+  refused the same and no head is laid onto it again, where until
+  the change after that day's eighth the riders of each main taken
+  out were laid with the tip's own, and landed.
   A tip the checkout has no record of making is held to main as the
   landing last read it where the tip holds that, and to nothing where
-  it doesn't, and a main set back under it is not seen. Run
+  it doesn't, and a main set back before that read is not seen. Run
   main's copy, as the gate is run. No train waits to fill and nobody's
   go is asked; heads ready in the same minute may be named together
   and ride one tip, on one run of the checks.
