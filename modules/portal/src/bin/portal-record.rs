@@ -32,6 +32,7 @@ use std::time::Duration;
 use portal::record::{Far, Inks, Log, Page, Shown};
 use portal::theme::Theme;
 use signal_hook::consts::SIGWINCH;
+use terminal_kit::layout::cut;
 use terminal_kit::{Context, Exit, Failure, Help, flags, ink};
 
 /// How often the log is read for what it gained: as often as the
@@ -44,6 +45,11 @@ const EVERY: Duration = Duration::from_millis(250);
 /// file's length isn't, so it's asked every other second: until the
 /// node follows a log itself and says each entry as it lands.
 const ASKED_EVERY: Duration = Duration::from_secs(2);
+
+/// The most squares of why a node gave no record that are written:
+/// more than any refusal of a node's own, and no more than the few
+/// rows of a narrow window that its line reads the why from.
+const REFUSED: usize = 240;
 
 /// The options it takes, for the refusal of one it doesn't.
 const OPTIONS: [&str; 1] = ["--socket"];
@@ -96,8 +102,12 @@ impl Source {
             (Ok(log), _) => return Ok(Self::Here(log)),
             (Err(why), Some(socket)) if why.kind() == io::ErrorKind::NotFound => {
                 let far = Far::of(socket, session).map_err(|why| {
+                    // The node may be passing on another machine's
+                    // words: they are written as a line of a page
+                    // is, printable and of one line.
+                    let why = cut(&why.to_string(), REFUSED);
                     eprintln!("{why}");
-                    Failure::new(Exit::NotFound, why.to_string()).said_already()
+                    Failure::new(Exit::NotFound, why).said_already()
                 });
                 return far.map(Self::Afar);
             }

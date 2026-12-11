@@ -24,13 +24,11 @@
 //! not said, so a log that names one starts the page later than the
 //! talk did, and the page says so first.
 
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use terminal_kit::layout::cut;
 
@@ -46,6 +44,16 @@ const QUIET: Duration = Duration::from_secs(30);
 
 /// The most squares of an answer that is none which the error says.
 const SAID: usize = 120;
+
+/// The longest line of the node's own that is read: a piece is at
+/// most 65536 of the reader's bytes, some 88,000 letters as it's
+/// said, so a line past a mebibyte is none a node says.
+const LINE: u64 = 1024 * 1024;
+
+/// The most of the reader's bytes held with no line break in them:
+/// the node itself holds a reader's line to 65 MiB and fails the
+/// ask past it, so more than that is none a node passes on.
+const HELD: usize = 66 * 1024 * 1024;
 
 /// One session's record as the node says its entries: asked whole
 /// once, and after the last entry read from then on.
@@ -140,9 +148,11 @@ impl Far {
             ask["after"] = json!(after);
         }
         writeln!(node, "{}", json!({ "Entries": ask })).map_err(unasked)?;
-        let mut said = BufReader::new(node).lines();
-        let first = said.next().transpose().map_err(stopped)?;
-        let first = first.unwrap_or_default();
+        let mut node = BufReader::new(node);
+        let Some(first) = line(&mut node).map_err(stopped)? else {
+            let hung = format!("the node at {at} hung up on an ask for a session's entries");
+            return Err(io::Error::other(hung));
+        };
         let answer: Value = serde_json::from_str(&first).unwrap_or_default();
         if let Some(refused) = answer["Err"].as_str() {
             return Err(io::Error::other(refused.to_owned()));
@@ -155,14 +165,20 @@ impl Far {
             return Err(io::Error::other(unanswered));
         }
         let (mut held, mut asked) = (Vec::new(), Asked::default());
-        for line in said {
-            let entered: Value = serde_json::from_str(&line.map_err(stopped)?).unwrap_or_default();
+        while let Some(said) = line(&mut node).map_err(stopped)? {
+            let entered: Value = serde_json::from_str(&said).unwrap_or_default();
             if let Some(piece) = entered["Out"].as_str() {
-                let piece = STANDARD.decode(piece).map_err(|why| {
-                    io::Error::other(format!("the node said bytes that are no base64: {why}"))
-                })?;
+                let Some(piece) = bytes(piece) else {
+                    let odd = "the node said a piece of the entries that is no base64";
+                    return Err(io::Error::other(odd));
+                };
                 held.extend(piece);
                 asked.changed |= self.takes(&mut held);
+                if held.len() > HELD {
+                    let endless = "the node said more than a line of a session's log holds \
+                        with no line break";
+                    return Err(io::Error::other(endless));
+                }
             } else if entered == "Ended" {
                 asked.whole = true;
                 break;
@@ -208,6 +224,60 @@ impl Far {
         }
         changed
     }
+}
+
+/// The node's next line, without its break. None once it has hung
+/// up, and for what it said last with no break after it, which is
+/// no line.
+///
+/// # Errors
+///
+/// The node couldn't be read, or said a line longer than any it
+/// says or one that is no text.
+fn line(node: &mut impl BufRead) -> io::Result<Option<String>> {
+    let mut line = Vec::new();
+    node.by_ref().take(LINE + 1).read_until(b'\n', &mut line)?;
+    if line.pop() != Some(b'\n') {
+        let whole = u64::try_from(line.len()).is_ok_and(|read| read < LINE);
+        let endless = "the node said a line longer than any of its own";
+        return if whole {
+            Ok(None)
+        } else {
+            Err(io::Error::other(endless))
+        };
+    }
+    let text = String::from_utf8(line);
+    text.map(Some)
+        .map_err(|_| io::Error::other("the node said a line that is no text"))
+}
+
+/// The bytes `said` is the base64 of, in the alphabet the node says
+/// a piece in, padded or not. None where it is no base64. Written
+/// here since it's a dozen lines, and a crate for it would be one
+/// more of another's to vouch for.
+fn bytes(said: &str) -> Option<Vec<u8>> {
+    let said = said.trim_end_matches('=').as_bytes();
+    let mut bytes = Vec::with_capacity(said.len() / 4 * 3 + 3);
+    let (mut held, mut bits) = (0_u32, 0_u32);
+    for letter in said {
+        let six = match letter {
+            b'A'..=b'Z' => letter - b'A',
+            b'a'..=b'z' => letter - b'a' + 26,
+            b'0'..=b'9' => letter - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        // Only the bits not yet given as a byte are kept, so the
+        // shift never loses one that is.
+        held = (held << 6 | u32::from(six)) & 0x3fff;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            bytes.push((held >> bits).to_le_bytes()[0]);
+        }
+    }
+    Some(bytes)
 }
 
 #[cfg(test)]
@@ -268,9 +338,51 @@ mod tests {
         json!({"Ok": {"Entering": {"machine": "kestrel"}}}).to_string()
     }
 
-    /// A piece of the reader's output, as the node says one.
+    /// A piece of the reader's output, as the node says one: in
+    /// base64, three bytes as four letters and the last padded.
     fn out(piece: &str) -> String {
-        json!({"Out": STANDARD.encode(piece)}).to_string()
+        const LETTERS: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut said = String::new();
+        for three in piece.as_bytes().chunks(3) {
+            let held = three
+                .iter()
+                .fold(0_usize, |held, byte| held << 8 | usize::from(*byte));
+            let held = held << (8 * (3 - three.len()));
+            for at in 0..4 {
+                let letter = LETTERS[held >> (18 - 6 * at) & 63];
+                said.push(if at <= three.len() {
+                    char::from(letter)
+                } else {
+                    '='
+                });
+            }
+        }
+        json!({ "Out": said }).to_string()
+    }
+
+    #[test]
+    fn a_piece_is_read_from_base64_as_the_node_says_it_and_from_nothing_else() {
+        let read = |said: &str| bytes(said);
+        assert_eq!(read("").as_deref(), Some(&b""[..]), "an empty piece");
+        assert_eq!(read("Zg==").as_deref(), Some(&b"f"[..]), "one byte");
+        assert_eq!(read("Zm8=").as_deref(), Some(&b"fo"[..]), "two bytes");
+        assert_eq!(
+            read("Zm9vYmFy").as_deref(),
+            Some(&b"foobar"[..]),
+            "six bytes"
+        );
+        assert_eq!(read("/+8=").as_deref(), Some(&[0xff, 0xef][..]), "no text");
+        assert_eq!(read("Zm9*"), None, "a letter of no base64");
+        // The pieces the cases here say read back as they were said.
+        let said = out("a line\nand a half");
+        let said: Value = serde_json::from_str(&said).expect("a piece is JSON");
+        let read = read(said["Out"].as_str().expect("a piece's letters"));
+        assert_eq!(
+            read.as_deref(),
+            Some(&b"a line\nand a half"[..]),
+            "there and back"
+        );
     }
 
     /// An entry as the harness's reader says it, a line.
@@ -349,6 +461,8 @@ mod tests {
             vec![entering(), json!({ "Failed": failed }).to_string()],
             vec![entering()],
             vec!["{\"id\":1,\"ok\":true}".to_owned()],
+            vec![],
+            vec![entering(), json!({"Out": "no base64!"}).to_string()],
         ];
         let node = Node::of("record-far-refused", answers);
         let why = |socket: &Path| {
@@ -366,6 +480,13 @@ mod tests {
         let unanswered = why(&node.socket());
         let other = "\\\"ok\\\":true";
         assert!(unanswered.contains(other), "no answer to it: {unanswered}");
+        let hung = why(&node.socket());
+        assert!(
+            hung.ends_with("hung up on an ask for a session's entries"),
+            "{hung}"
+        );
+        let odd = "the node said a piece of the entries that is no base64";
+        assert_eq!(why(&node.socket()), odd, "a piece that is none");
         let nowhere = node.folder.0.join("nowhere");
         let unasked = why(&nowhere);
         let at = format!("the node at {} couldn't be asked", nowhere.display());

@@ -18,8 +18,6 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::Duration;
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 use serde_json::json;
 use test_pace::Timed;
 
@@ -180,18 +178,21 @@ fn a_session_with_no_log_on_this_machine_ends_it_as_not_found() {
 fn a_session_with_no_log_here_is_asked_of_the_node_and_written_on_as_it_says_more() {
     let folder = Folder::of("afar");
     let entering = json!({"Ok": {"Entering": {"machine": "kestrel"}}}).to_string();
-    // An entry as the harness's reader says one, a line, and that
-    // line as the node says a piece of the reader's output.
-    let typed = json!({"type": "entry", "entry": {"type": "message", "id": "e1",
-        "message": {"role": "user", "content": "Run the gate"}}});
-    let replied = json!({"type": "entry", "entry": {"type": "message", "id": "e2",
-        "parentId": "e1", "message": {"role": "assistant",
-        "content": [{"type": "text", "text": "It passed."}]}}});
-    let out = |said: &serde_json::Value| json!({"Out": STANDARD.encode(format!("{said}\n"))});
+    // A piece of the reader's output as the node says one, in
+    // base64: each of these is one entry as the harness's reader
+    // says it, a line, `{"type":"entry","entry":{…}}`. The first
+    // is e1, a message of the user's that reads «Run the gate»;
+    // the second e2, the assistant's after it, «It passed.».
+    let typed = "eyJ0eXBlIjoiZW50cnkiLCJlbnRyeSI6eyJ0eXBlIjoibWVzc2FnZSIsImlkIjoiZTEiLCJtZXNzYWdl\
+        Ijp7InJvbGUiOiJ1c2VyIiwiY29udGVudCI6IlJ1biB0aGUgZ2F0ZSJ9fX0K";
+    let replied = "eyJ0eXBlIjoiZW50cnkiLCJlbnRyeSI6eyJ0eXBlIjoibWVzc2FnZSIsImlkIjoiZTIiLCJwYXJlbnRJ\
+        ZCI6ImUxIiwibWVzc2FnZSI6eyJyb2xlIjoiYXNzaXN0YW50IiwiY29udGVudCI6W3sidHlwZSI6InRl\
+        eHQiLCJ0ZXh0IjoiSXQgcGFzc2VkLiJ9XX19fQo=";
+    let out = |piece: &str| json!({ "Out": piece }).to_string();
     let ended = "\"Ended\"".to_owned();
     let answers = vec![
-        vec![entering.clone(), out(&typed).to_string(), ended.clone()],
-        vec![entering, out(&replied).to_string(), ended],
+        vec![entering.clone(), out(typed), ended.clone()],
+        vec![entering, out(replied), ended],
     ];
     let socket = node(&folder, answers);
     let mut asked = asked(&folder, "s1");
