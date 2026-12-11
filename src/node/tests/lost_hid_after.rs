@@ -6,11 +6,11 @@
 //! among them, whatever its machine's node said of it and whether
 //! it was told under the presence or before it stood.
 
-use super::carried::{heard, said};
+use super::carried::{carried, heard, said};
 use super::lost_asked::{
     gone_from_tern, handed_nothing, looks_until, names_skiff, skiff_linked, terns_end,
 };
-use super::told_lost::{booked, looks_in, runs_here, told_lost};
+use super::told_lost::{booked, looks_in, runs_here, started, told_lost};
 use super::*;
 
 // Our councils on the goings such a presence hides (000276 and
@@ -140,5 +140,58 @@ async fn a_second_cell_is_told_on_a_fresh_answer_once_a_word_of_here_came_and_we
     assert!(
         handed_nothing(&mut lines).await,
         "and tern is asked nothing more"
+    );
+}
+
+// Our council on that mend (000285, 11 December 2026): nothing
+// held the wait. A lane left to be asked once more, a cell yet to
+// be told of it, is told on nothing while no link reaches its
+// machine: what was known of it is from before the presence, so
+// the cell waits for the ask, and is told on its answer once a
+// link comes.
+#[tokio::test]
+async fn a_second_cell_waits_for_a_link_to_be_asked_over_once_a_word_of_here_came_and_went() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "s1", &json!({"owner": "OAR002"}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    gone_from_tern(&store, ("0s01", "LANE01"), "s1");
+
+    let skiff = started(dir.path(), &store);
+    looks_in(&skiff, 0);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "no link, it is told at once: {told:?}");
+
+    names_skiff(&store, ("0s01", "LANE01"));
+    runs_here(&store, "OAR002");
+    looks_in(&skiff, 2);
+    store.remove_presence("0s01", "skiff").expect("let go");
+    for minutes in [3, 14] {
+        looks_in(&skiff, minutes);
+        let told = told_lost(&store);
+        assert_eq!(
+            told.len(),
+            1,
+            "{minutes} minutes on, no link to ask over, nobody more is told: {told:?}"
+        );
+    }
+
+    let (mut lines, mut writing) = carried(&skiff, &terns_end()).await;
+    looks_in(&skiff, 15);
+    let asked = heard(&mut lines).await;
+    assert_eq!(
+        asked["asked"],
+        json!({"Stands": {"sessions": ["0s01"]}}),
+        "the first look with a link asks tern"
+    );
+    let ended = json!({"0s01": {"is": "ended", "since": "2026-12-10T07:00:00Z"}});
+    let fresh = json!({"ask": asked["ask"], "reply": {"Ok": {"Stands": ended}}});
+    said(&mut writing, &fresh).await;
+    looks_until(&skiff, 16, || told_lost(&store).len() > 1).await;
+    let told = told_lost(&store);
+    assert!(
+        told.iter()
+            .any(|one| one.contains("as tern's node confirms")),
+        "and the second cell is told on its answer: {told:?}"
     );
 }
