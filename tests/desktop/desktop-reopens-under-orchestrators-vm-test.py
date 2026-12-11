@@ -902,15 +902,7 @@ def test_new_work_from_a_link_opens_its_session_focused(desktop: Desktop) -> Non
         while time.monotonic() < deadline:
             desktop.as_account(f"test ! -e {opened}")
             time.sleep(0.5)
-        desktop.as_account("qs ipc call launcher toggle")
-        desktop.launcher_ready()
-        desktop.type_in("new work", selecting="Start New Work")
-        machine.send_key("ret")
-        desktop.launcher_until(lambda shown: shown["rows"][:1] == ["From a Link"])
-        desktop.step_in("ret")
-        desktop.launcher_until(lambda shown: shown["mode"] == "insert")
-        machine.send_chars(link)
-        machine.send_key("ret")
+        link_given(desktop, link)
         machine.wait_until_succeeds(
             desktop.in_session(f"grep -qx '{folder} ' {opened}"),
             timeout=dt.timedelta(seconds=120),
@@ -990,32 +982,34 @@ def test_a_link_no_checkout_is_of_begins_in_a_folder_of_its_own(
     him where: pi begins under the node's own root, told the link and that it works in none.
     """
     machine = desktop.machine
-    link = "https://github.com/harbour/nowhere/issues/9"
+    # A link no other case gives: the launcher starts the same words on one act only once.
+    link = "https://github.com/harbour/nowhere/issues/12"
     own = "/home/jitsusama/.local/state/mycelium-sprouts/"
     opened = "$XDG_RUNTIME_DIR/pi-opened"
     first = "$XDG_RUNTIME_DIR/pi-first-text"
     desktop.as_account(f"rm -f {opened} {first} && touch $XDG_RUNTIME_DIR/pi-stays")
     before = {window["id"] for window in desktop.windows()}
     try:
-        desktop.as_account("qs ipc call launcher toggle")
-        desktop.launcher_ready()
-        desktop.type_in("new work", selecting="Start New Work")
-        machine.send_key("ret")
-        desktop.launcher_until(lambda shown: shown["rows"][:1] == ["From a Link"])
-        desktop.step_in("ret")
-        desktop.launcher_until(lambda shown: shown["mode"] == "insert")
-        machine.send_chars(link)
-        machine.send_key("ret")
+        link_given(desktop, link)
+        # This link's own start, not one a case before left its node to begin late.
         machine.wait_until_succeeds(
-            desktop.in_session(f"grep -q '^{own}' {opened}"),
+            desktop.in_session(f"grep -q '^{own}' {opened} && grep -qF {link} {first}"),
             timeout=dt.timedelta(seconds=120),
         )
-        # The stand-in writes the first words before pi-opened, so they're there by now.
         told = desktop.as_account(f"cat {first} 2>/dev/null; true")
         assert f"sprouted this session from {link}" in told, f"pi wasn't told the link: {told!r}"
         assert "asked for with no repository" in told, (
             f"pi wasn't told it works in no repository: {told!r}"
         )
+        # Seen through to its window, as the link's walk is, so the shell waits on no
+        # opening of this start into the cases after it.
+        machine.wait_until_succeeds(
+            desktop.in_session("test -s $XDG_RUNTIME_DIR/pi-owner-sprouted"),
+            timeout=dt.timedelta(seconds=30),
+        )
+        began = desktop.as_account(f"cut -d' ' -f1 {opened}").strip()
+        presents(desktop, "sprouted", "SPROUT", {"cwd": began})
+        opened_focused(desktop, before)
     finally:
         desktop.launcher_left_closed()
         # Its window too, opened or not by the time a failure came, so the next walk has none.
@@ -1259,8 +1253,8 @@ def test_a_start_a_switch_cut_off_is_told_once(desktop: Desktop) -> None:
         desktop.launcher_left_closed()
 
 
-def asked_from_a_link(desktop: Desktop, link: str) -> None:
-    """Start New Work on `link` from the launcher with Joel's own Return, then shut it."""
+def link_given(desktop: Desktop, link: str) -> None:
+    """Open the launcher, step into Start New Work's From a Link, and give it `link`."""
     machine = desktop.machine
     desktop.as_account("qs ipc call launcher toggle")
     desktop.launcher_ready()
@@ -1271,6 +1265,11 @@ def asked_from_a_link(desktop: Desktop, link: str) -> None:
     desktop.launcher_until(lambda shown: shown["mode"] == "insert")
     machine.send_chars(link)
     machine.send_key("ret")
+
+
+def asked_from_a_link(desktop: Desktop, link: str) -> None:
+    """Start New Work on `link` from the launcher with Joel's own Return, then shut it."""
+    link_given(desktop, link)
     # Return keeps the words, taken, and says the start under them, and then he leaves. Its
     # wait is counted only while it's under way, which each caller's silent node keeps it, so
     # an earlier walk's words left on the link's act can't pass for this one's.
