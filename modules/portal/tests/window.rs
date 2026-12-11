@@ -668,9 +668,13 @@ fn its_terminal_is_titled_by_the_theme_s_mark_and_the_cell_and_gets_its_own_titl
 }
 
 /// The kitty the portal runs in, standing in at the socket `started`
-/// names in `home`: it gives each thing it is asked, whole, and answers
-/// as kitty does each that wants an answer.
+/// names in `home`, its files there saying the padding that leaves a
+/// window a row more: it gives each thing it is asked, whole, and
+/// answers as kitty does each that wants an answer.
 fn kitty_in(home: &Folder) -> Receiver<String> {
+    let files = home.0.join(".config/kitty");
+    std::fs::create_dir_all(&files).expect("a folder for kitty's files");
+    std::fs::write(files.join("portal-band"), "2.25").expect("the padding, written");
     let listener = UnixListener::bind(home.0.join("run").join(KITTY)).expect("kitty's socket");
     let (tell, told) = mpsc::channel();
     std::thread::spawn(move || {
