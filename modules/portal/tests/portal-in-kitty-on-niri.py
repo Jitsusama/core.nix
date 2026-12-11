@@ -546,6 +546,12 @@ def line(listening: str) -> str:
     return rows[-1] if rows else ""
 
 
+def over_typed(listening: str) -> str:
+    """Give the row over the last that holds anything: the line, while a command is typed."""
+    rows = [row.strip() for row in screen(listening).splitlines() if row.strip()]
+    return rows[-2] if len(rows) > 1 else ""
+
+
 def until(
     holds: Callable[[], bool],
     wrong: Callable[[], str],
@@ -736,9 +742,9 @@ def by_what_fits(desk: Desk, pictures: Path) -> None:
     # in Normal, and names no command.
     of_cells = line(desk.listening).split()[1:]
     press(":")
-    held(lambda: desk.opens(COMMANDING), ": hadn't opened the command line")
+    held(lambda: line(desk.listening) == ":", ": hadn't opened the command line")
     said = "the line said otherwise of the cells while a command was typed than in Normal"
-    held(lambda: line(desk.listening).split()[1:] == of_cells, said)
+    held(lambda: over_typed(desk.listening).split() == [COMMANDING, *of_cells], said)
     shot(pictures, "29c5-nothing-typed")
     press("-k", "Escape")
     held(lambda: desk.opens(NORMAL), "Escape on an empty command line hadn't given Normal")
