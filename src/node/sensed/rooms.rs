@@ -61,10 +61,13 @@
 //! ([`Open::opens`](crate::sense::Open::opens) of [`Kind::Strict`]).
 //! Each unit not open so is answered as shut, for the room to tell
 //! its cell so. Only the end of a link this node
-//! dialled by its own program, to a machine a make of its booked
-//! under that very name, hands a fence on; any other end's ask, and
-//! an older one's, says none, so its room is told only what the
-//! table opens to every cell. What is told is each held unit beneath one
+//! dialled by its own program, which releases the machine, and knew
+//! its name before its hello, hands a fence on: a make of its booked
+//! that very name, or the place the program was given, as by a line
+//! of its links file, is that name, or a link over that way said it
+//! before. Any other end's ask, and an older one's, says none, so
+//! its room is told only what the table opens to every cell. What
+//! is told is each held unit beneath one
 //! asked that moved after the count the room read to, lowest first,
 //! cut to what one answer holds, with the count to ask after next:
 //! the last line's where the answer was cut, and the node's own
