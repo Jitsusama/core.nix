@@ -25,17 +25,24 @@ terminal says the same account.
   before midnight is yesterday's by morning. When the daemon or the
   sites' server can't be reached, it says since when and why, and keeps
   showing how things stood then.
+- **Which disk, where it could be mistaken:** the disks the guard
+  accounts for, each by its mount and how full it is, over the hold. They
+  show where there is more than one, where the one shown isn't `/`, and
+  where a record couldn't be read, so no other disk passes for `/`.
 - **The manifest,** a row a class, the one holding most first: what it
   holds of its own, a gauge of that against what it may hold, and
   whether it is within that or over it, and by how much. A row opens on
   what the class is for, who makes it, what it shares with others and
   how its folders stand, never their names. The filesystem's own
   records, what classes share and what none has counted are rows too,
-  so the rows sum to what the disk has in use. The classes are as last
-  counted and the disk as read now, so once more is cleared than
-  written after a count the rows sum to more: the sum under them then
-  says when the classes were counted and how much has gone since, and
-  the hold draws its crates only as far as the water.
+  so the rows sum to what the disk has in use. A class whose name holds
+  a slash is told with no name: it is a row called a class not named,
+  judged against no line, and a sentence over the rows says how many
+  there are. The classes are as last counted and the disk as read now,
+  so once more is cleared than written after a count the rows sum to
+  more: the sum under them then says when the classes were counted and
+  how much has gone since, and the hold draws its crates only as far as
+  the water.
 - **The log:** what each drive was written a day over the days kept, and
   how much of its rated life it says is used, a drive said by the
   kernel's name for it where there is more than one; then what memory
@@ -58,8 +65,9 @@ terminal says the same account.
 
 The daemon serves one `disk-account` record for each disk the guard
 accounts for, keyed `disk-account:<its mount>`, in the shape of
-`disk-guard account --json` less every path, every class's roots and each
-folder's and root's own name. Each has `size_bytes`, `free_bytes` and
+`disk-guard account --json` less every path but the mount its key names,
+every class's roots and each folder's and root's own name, with any word
+that holds a slash told as nothing. Each has `size_bytes`, `free_bytes` and
 `used_bytes`; `lines`, the disk's own lines; `btrfs`, what each kind of
 chunk stores and holds empty, or null off Btrfs, which the guard never
 counts by class; `classes`, each with its name, the bytes only it holds

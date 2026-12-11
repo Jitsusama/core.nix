@@ -1,7 +1,10 @@
 // What a record may never put on the disk's page, tried over everything
 // the page draws of an account, every fold open: words as markup, something
 // that is no size reckoned with as one, and a path or a folder's name, which
-// the daemon leaves out and an older one might tell.
+// the daemon leaves out and an older one might tell. The sentence, the lede
+// and the stamps are read here as the words words.ts gives, which site.ts
+// escapes as it writes them: that they reach the page as words is the live
+// test's to hold, with a hostile class leading the lede.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -12,11 +15,16 @@ import { headline, lede, stamps } from "../words.ts";
 import { GIB, laced, read, theDay, told } from "./day.ts";
 import { NOW, row, withDrive, written } from "./drawn.ts";
 
-/** Markup a record's hostile words would make, were they drawn as markup. */
-const MARKUP = /<b>|<img|onmouseover='x'/u;
+/**
+ * Markup a record's hostile words would make, were they drawn as markup: a tag, or an
+ * attribute of their own once their double quote had closed the one they were written
+ * in. Every attribute the page writes a record's word into is double-quoted, a crate's
+ * data-key among them, so that is the quote that would break out of one.
+ */
+const MARKUP = /<b>|<img|onmouseover="x"/u;
 
 /** Words that are markup, and a quote that would break out of an attribute. */
-const HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>";
+const HOSTILE = 'Mend the <b>Hull</b> & "oars" onmouseover="x" \' <img src=x>';
 
 /** Everything the page draws of `account`, every fold's words among it. */
 function everything(account: Account): string {
@@ -63,7 +71,11 @@ it("every word a record gave is drawn as words, never as markup", () => {
       lines: [{ name: HOSTILE, bytes: GIB }],
     }),
   );
-  assert.equal(row(account, HOSTILE).over > 0, true, "the hostile class should be over, and led");
+  assert.equal(row(account, HOSTILE).over > 0, true, "the hostile class should be over");
+  assert.ok(
+    holdOf(account, 960, null).includes('data-key="class:Mend the &lt;b&gt;Hull&lt;/b&gt; &amp; '),
+    "and a crate, which keeps its name in an attribute, where its quote comes next",
+  );
   assert.ok(!MARKUP.test(everything(account)), "no word of a record should be drawn as markup");
   for (const [where, said] of [
     ["its row", rowOf(row(account, HOSTILE), account, true)],

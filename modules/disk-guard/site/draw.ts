@@ -208,14 +208,18 @@ function factsOf(row: Cargo, account: Account): string {
   return facts.join("");
 }
 
-/** One row of the manifest, as the markup inside its list item; `open` keeps its fold open. */
+/**
+ * One row of the manifest, as the markup inside its list item; `open` keeps its fold open.
+ * Its summary says what it does, so the keys stay on a row a reading draws afresh: the
+ * kit knows a control again by its act, where its words are the very thing that moved.
+ */
 function rowOf(row: Cargo, account: Account, open: boolean): string {
   const may =
     row.may === null
       ? ""
       : `<span class="may">may hold <span class="figure">${gib(row.may)}</span></span>`;
   return `<details${open ? " open" : ""}>
-<summary>${markOf(row)}<span class="nm" translate="no">${escaped(row.name)}</span><span class="holds"><span class="figure">${gib(row.holds)}</span> <span class="unit">GiB</span></span>${gaugeOf(row)}<span class="against">${may}<span class="says">${escaped(standingSaid(row))}</span></span><svg class="turn" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></summary>
+<summary data-act="open">${markOf(row)}<span class="nm" translate="no">${escaped(row.name)}</span><span class="holds"><span class="figure">${gib(row.holds)}</span> <span class="unit">GiB</span></span>${gaugeOf(row)}<span class="against">${may}<span class="says">${escaped(standingSaid(row))}</span></span><svg class="turn" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></summary>
 <dl class="facts">${factsOf(row, account)}</dl>
 </details>`;
 }
@@ -287,11 +291,11 @@ function linesOf(account: Account): string {
 }
 
 /**
- * What stands over the rows when the classes can't be judged or aren't counted, or
- * nothing. Why budgets went unread is the command's to say: it opens on a file's path,
- * which the feed never carries.
+ * That the classes can't be judged or aren't counted, or nothing. Why budgets went
+ * unread is the command's to say: it opens on a file's path, which the feed never
+ * carries.
  */
-function caveatOf(account: Account): string {
+function unjudgedSaid(account: Account): string {
   if (account.unjudged) {
     return `What this machine holds the disk to couldn't be read, so nothing here is judged against it. ${COMMAND} says why.`;
   }
@@ -302,6 +306,39 @@ function caveatOf(account: Account): string {
   return account.btrfs
     ? "The guard hasn't counted this disk's classes yet. It counts a Btrfs disk by night, once its machine declares classes."
     : "The guard counts the classes of a Btrfs disk, and this disk isn't one, so its use isn't divided by class.";
+}
+
+/**
+ * That classes are told with no name, and budgets with them, said once for them all, or
+ * nothing where each has its name. The daemon tells a word holding a slash as nothing,
+ * lest a path stand under a word's name, so a class named with one is a row called by
+ * the page's words, the budget on it is matched to no row, and the command names both.
+ */
+function unnamedSaid(account: Account): string {
+  const { classes, budgets } = account.unnamed;
+  if (classes === 0 && budgets === 0) {
+    return "";
+  }
+  const lines = `${inWords(budgets)} budget${budgets === 1 ? "" : "s"}`;
+  const one = classes === 1;
+  if (classes === 0) {
+    // A budget alone, where its class says no size and so is no row.
+    return `${capital(lines)} ${budgets === 1 ? "is" : "are"} told with no class, because the class's name holds a slash. ${COMMAND} names ${budgets === 1 ? "it" : "them"}.`;
+  }
+  const told = `${capital(inWords(classes))} ${one ? "class is" : "classes are"} told with no name, because ${one ? "its name holds" : "their names hold"} a slash`;
+  const held =
+    budgets === 0
+      ? ""
+      : `, and ${lines} with ${one ? "it" : "them"}, so ${one ? "it is" : "they are"} judged against no line`;
+  return `${told}${held}. ${COMMAND} names ${one ? "it" : "them"}.`;
+}
+
+/**
+ * What stands over the rows, or nothing: that the classes can't be judged or aren't
+ * counted, then that some are told with no name.
+ */
+function caveatOf(account: Account): string {
+  return [unjudgedSaid(account), unnamedSaid(account)].filter((said) => said !== "").join(" ");
 }
 
 /**

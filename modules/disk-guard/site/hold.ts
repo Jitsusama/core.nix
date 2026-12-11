@@ -385,10 +385,10 @@ function oldLine(account: Account, frame: Frame, level: number): string {
 /**
  * What has gone since the count, said in the open hold where a line of words stands
  * clear: between Joel's line and the water, over the cargo it is said of, else under
- * what's open, else over it. Clear is under the deck, over the water, and off Joel's line and, in a narrow
- * hold, off the line's own words, which stand over it inside the hull. Where nowhere
- * is, the hold says nothing of it, and the manifest's sum says it at any width. Nothing
- * while the count fits, to the tenth the page says sizes to.
+ * what's open, else over it. Clear is under the deck, over the water, and off Joel's
+ * line and, in a narrow hold, off the line's own words, which stand over it inside the
+ * hull. Where nowhere is, the hold says nothing of it, and the manifest's sum says it
+ * at any width. Nothing while the count fits, to the tenth the page says sizes to.
  */
 function gone(account: Account, frame: Frame, level: number, open: number): string {
   if (account.cleared < TWENTIETH) {

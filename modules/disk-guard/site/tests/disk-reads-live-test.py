@@ -7,18 +7,22 @@ read a minute ago and counted three hours before, through the disk feed exactly
 as modules/local-sites/disk.nix declares it (DISK_KINDS). The page must say
 it's live with the disk's sentence and every class listed, take the disk's use
 as the daemon reads it and a class as it's counted while moving nothing under
-the reader, say what has gone since the count and keep its cargo under the
+the reader, keep a row's fold and the keys on it through a reading that draws
+it afresh, say what has gone since the count and keep its cargo under the
 water, say its moments again as the clock moves with nothing told and nothing
 shifting, leave no disk drawn once its record goes, say broken when the daemon
 stops while keeping what it drew and live once it's back, say stale when the
 server goes, say a daemon it never reached as unheard, say a record it can't
-read, draw a record's words as words and never as markup, draw no path and no
-folder's name an older daemon tells, step its rows by the keys and by a tap on
-the keys its head shows, show a second disk as a place to go and keep it
-through an address that names no disk, say a disk asked for and no longer
-told, keep to its budget, and pass the web-design skill's page checks at a
-phone's width and a desk's in both looks. Anything the page logs fails it. The
-server, the browser and the tab are modules/local-sites/tests/live_page.py's.
+read and name the disk it shows beside one, name a disk that stands where the
+root's would, say a line of the feed it couldn't take until the records come
+whole again, draw a record's words as words and never as markup, draw no path
+and no folder's name an older daemon tells, step its rows by the keys, from
+either end with no row stepped to, and by a tap on the keys its head shows,
+show a second disk as a place to go and keep it through an address that names
+no disk, say a disk asked for and no longer told, keep to its budget, and pass
+the web-design skill's page checks at a phone's width and a desk's in both
+looks. Anything the page logs fails it. The server, the browser and the tab
+are modules/local-sites/tests/live_page.py's.
 """
 
 import copy
@@ -32,7 +36,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from live_page import LOOKS, SIZES, Budget, Opened, Served, serving
-from playwright.sync_api import Browser, Page, WebSocket, expect
+from playwright.sync_api import Browser, Page, WebSocket, WebSocketRoute, expect
 from stand_in_daemon import StandIn
 
 if TYPE_CHECKING:
@@ -368,13 +372,18 @@ def test_the_moments_are_said_again_as_the_clock_moves_with_nothing_told_and_not
             opened.close()
 
 
-def test_a_class_counted_anew_changes_its_own_row(
+def test_a_class_counted_anew_changes_its_own_row_which_keeps_its_fold_and_the_keys(
     disk_opened: Opened, accounting_daemon: StandIn, day: Record
 ) -> None:
     page = disk_opened.page
     the_page_says(page, SAID, "the page missaid the day's disk")
     other = page.locator('#manifest > li[data-key="class:Nix store"]')
     other.evaluate("row => { row.dataset.seen = 'before'; }")
+    # The reader opens the row the count is about to move, and stays on it.
+    caches = page.locator('#manifest > li[data-key="class:caches"]')
+    caches.locator("summary").click()
+    expect(caches.locator("details"), "the row didn't open").to_have_attribute("open", "")
+    caches.evaluate("row => { row.dataset.seen = 'before'; }")
     accounting_daemon.tell(
         "disk-account",
         changed=[
@@ -386,12 +395,19 @@ def test_a_class_counted_anew_changes_its_own_row(
         ],
     )
     the_page_says(page, "69.2% full, five over.", "the count's change wasn't heard")
-    caches = page.locator('#manifest > li[data-key="class:caches"]')
     expect(caches.locator(".says"), "the row didn't say it's over").to_have_text("over by 5.0")
     expect(caches, "the row wasn't marked as over").to_have_attribute("data-standing", "over")
     expect(other, "a row the count didn't move was drawn afresh").to_have_attribute(
         "data-seen", "before"
     )
+    # The row is another element now, so its fold and the keys were the page's to keep.
+    expect(
+        caches, "the row the count moved wasn't drawn afresh, so nothing was kept"
+    ).not_to_have_attribute("data-seen", "before")
+    expect(
+        caches.locator("details"), "a reading that drew the row afresh shut it"
+    ).to_have_attribute("open", "")
+    the_keys_are_on(page, "class:caches", "a reading that drew the row afresh took the keys off it")
 
 
 def test_a_daemon_that_stops_is_said_broken_with_the_account_kept_then_live(
@@ -580,13 +596,111 @@ def test_a_record_the_page_cant_read_is_said_so_while_the_rest_stays_drawn(
     the_page_stands(page, "live")
     the_page_says(page, SAID, "a record the page couldn't read took the disk's place")
     expect(page.locator("#manifest > li"), "the disk it could read lost rows").to_have_count(ROWS)
-    expect(page.locator("#disks"), "a disk it couldn't read was a place to go").to_be_hidden()
+    # With a record unread, the page names the disk its figures are of, and no other.
+    expect(
+        page.locator("#disks"), "the disk shown beside an unread record went unnamed"
+    ).to_be_visible()
+    expect(page.locator("#disks a"), "a disk it couldn't read was a place to go").to_have_text(
+        ["1 / 69.2%"]
+    )
     # Told whole, it is read, and nothing is left said of it.
     accounting_daemon.tell("disk-account", changed=[{**day, "key": "disk-account:/home"}])
     expect(page.locator("#disks a"), "the disk told whole wasn't a place").to_have_count(2)
     expect(standing, "a record told whole was still said as unread").not_to_contain_text(
         "Couldn't read"
     )
+
+
+def test_a_disk_standing_where_the_roots_would_is_named(
+    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    the_page_says(page, SAID, "the page missaid the day's disk")
+    disks, places = page.locator("#disks"), page.locator("#disks a")
+    expect(disks, "the root's disk, alone and read whole, was named").to_be_hidden()
+    home = copy.deepcopy(day)
+    home["key"] = "disk-account:/home"
+    home["used_bytes"] = bytes_of(day, "used_bytes") - 200 * GIB
+    home["free_bytes"] = bytes_of(day, "free_bytes") + 200 * GIB
+    accounting_daemon.tell("disk-account", changed=[home])
+    expect(places, "the second disk wasn't shown as a place").to_have_count(2, timeout=PACE_MS)
+    # The root's disk told with no size, as a daemon half started tells one: the page has
+    # only /home to show, with no disk asked for.
+    accounting_daemon.tell("disk-account", changed=[{"key": day["key"], "size_bytes": None}])
+    the_page_says(page, "48.2% full, four over.", "the disk that still reads wasn't shown")
+    expect(disks, "another disk stood where the root's would, unnamed").to_be_visible()
+    expect(places, "the disk shown wasn't named as /home, alone").to_have_text(["1 /home 48.2%"])
+    expect(places.first, "the disk named wasn't marked as the one shown").to_have_attribute(
+        "aria-current", "page"
+    )
+    expect(page.locator("#standing"), "the root's record wasn't said as unread").to_contain_text(
+        "Couldn't read: disk-account:/, which names no disk or says no size and room."
+    )
+    # The root's record gone, nothing is unread, and the disk shown is still not the root's.
+    accounting_daemon.tell("disk-account", gone=[str(day["key"])])
+    expect(
+        page.locator("#standing"), "a record that went was still said as unread"
+    ).not_to_contain_text("Couldn't read", timeout=PACE_MS)
+    expect(disks, "a disk other than the root's, alone, went unnamed").to_be_visible()
+    expect(places, "the one disk told wasn't named as /home").to_have_text(["1 /home 48.2%"])
+    # Its key shows it, as the row says, and what the address then names is still told.
+    page.keyboard.press("1")
+    expect(page, "1 didn't name the disk shown in the address").to_have_url(
+        re.compile(r"#disk=%2Fhome$")
+    )
+    the_page_says(page, "48.2% full, four over.", "the disk named by its key wasn't shown")
+
+
+def test_a_line_the_page_couldnt_take_is_said_until_the_records_come_whole(
+    browser: Browser, disk_served: Served, accounting_daemon: StandIn, day: Record
+) -> None:
+    # The sites' server passes the page no line it can't read, so the test stands between
+    # them, handing on what each says, to send the page one line of its own.
+    between: list[WebSocketRoute] = []
+
+    def joined(route: WebSocketRoute) -> None:
+        route.connect_to_server()
+        between.append(route)
+
+    def standing_between(page: Page) -> None:
+        page.route_web_socket(re.compile(r"/feed/disk$"), joined)
+
+    root, _ = disk_served
+    opened = Opened(browser, f"{root}disk/", SIZES[-1], "dark", standing_between)
+    try:
+        opened.first(drawn)
+        page = opened.page
+        standing = page.locator("#standing")
+        unread = "Couldn't read: the feed sent a line that isn't JSON"
+        expect(standing, "a whole answer was said as unread").not_to_contain_text("Couldn't read")
+        between[-1].send("{ a line that is no JSON")
+        expect(standing, "a line the page couldn't take wasn't said").to_contain_text(
+            unread, timeout=PACE_MS
+        )
+        the_page_stands(page, "live")
+        the_page_says(page, SAID, "a line the page couldn't take cost it its disk")
+        # A reading after it tells only what moved, and the lost line may have been a
+        # change nothing tells again, so what was drawn may still be short of it.
+        change = {
+            "key": day["key"],
+            "used_bytes": bytes_of(day, "used_bytes") - 20 * GIB,
+            "free_bytes": bytes_of(day, "free_bytes") + 20 * GIB,
+        }
+        accounting_daemon.tell("disk-account", changed=[change])
+        the_page_says(page, "67.1% full, four over.", "the reading after it wasn't heard")
+        expect(standing, "a reading of what moved cleared the lost line").to_contain_text(unread)
+        # The daemon gone and back, the server tells every record whole again.
+        accounting_daemon.leave()
+        the_page_stands(page, "broken")
+        expect(standing, "the daemon's going cleared the lost line").to_contain_text(unread)
+        accounting_daemon.start()
+        the_page_stands(page, "live", BACK_MS)
+        expect(standing, "the records told whole left the lost line said").not_to_contain_text(
+            "Couldn't read", timeout=BACK_MS
+        )
+        the_page_says(page, "67.1% full, four over.", "the page back live lost its disk")
+    finally:
+        opened.close()
 
 
 def test_a_records_words_are_drawn_as_words_wherever_the_page_writes_them(
@@ -682,6 +796,28 @@ def test_the_keys_step_the_rows_go_to_what_is_over_and_open_one(disk_opened: Ope
     expect(page.locator("#keys"), "? didn't show the keys").to_be_visible()
     page.keyboard.press("Escape")
     expect(page.locator("#keys"), "Escape didn't hide the keys").to_be_hidden()
+
+
+def test_with_no_row_stepped_to_each_key_starts_from_its_own_end(
+    browser: Browser, disk_served: Served
+) -> None:
+    first, last = "class:the yard's git store", "uncounted"
+    root, _ = disk_served
+    # Each on a page opened afresh, where the keys are on no row yet.
+    for presses in (
+        [("G", last, "G went to the first row"), ("g", first, "g went to the last row")],
+        [("End", last, "End went to the first row"), ("Home", first, "Home went to the last")],
+        [("g", first, "g went to the last row")],
+        [("k", last, "k didn't start at the last row")],
+    ):
+        opened = Opened(browser, f"{root}disk/", SIZES[-1], "dark")
+        try:
+            opened.first(drawn)
+            for key, row, why in presses:
+                opened.page.keyboard.press(key)
+                the_keys_are_on(opened.page, row, f"with no row stepped to, {why}")
+        finally:
+            opened.close()
 
 
 def test_a_tap_on_a_key_the_head_shows_does_what_typing_it_does(disk_opened: Opened) -> None:

@@ -17,7 +17,7 @@ import {
   standingSaid,
   when,
 } from "../words.ts";
-import { at, GIB, read, theDay, told } from "./day.ts";
+import { at, GIB, nameless, read, since, theDay, told } from "./day.ts";
 
 /** The afternoon of the day the account was read on, on this machine's clock. */
 const NOW = at("2026-12-10T14:05");
@@ -256,6 +256,58 @@ it("the lede names the one class over where only one is", () => {
   );
 });
 
+it("the lede says a row beside the classes past its line by its own name, never as a class", () => {
+  // Every class and folder within its line, and what none has counted held to nothing.
+  const alone = { budgets: allWithin() };
+  assert.equal(
+    lede(day({ ...since(5 * GIB), ...alone }), NOW),
+    "The disk holds 664.4 GiB, 2.6 under your 70% line. " +
+      "Every class is within what it may hold. Past its own line: not yet counted, by 5.0 GiB.",
+    "the one row over is no class, so no class is said as over and it is named as itself",
+  );
+  assert.equal(
+    lede(day({ ...since(14 * GIB), ...alone }), NOW),
+    "The disk holds 673.4 GiB, 6.4 past your 70% line. " +
+      "Every class is within what it may hold. Past its own line too: not yet counted, by 14.0 GiB.",
+    "with the disk past its line too, it is still no class",
+  );
+  assert.equal(headline(day({ ...since(5 * GIB), ...alone })).turn, "one over.", "and it counts");
+});
+
+it("the lede counts the classes past their lines apart from the rows beside them", () => {
+  // The day's budgets hold what none has counted to 1 GiB, and what classes share to 3.
+  const written = day(since(14 * GIB));
+  assert.equal(
+    lede(written, NOW),
+    "The disk holds 673.4 GiB, 6.4 past your 70% line. " +
+      "Four classes are past their own too, rest of home furthest, by 79.2 GiB. " +
+      "Past its own line too: not yet counted, by 13.0 GiB.",
+    "four classes are over and a fifth row that is no class, said after them by its name",
+  );
+  assert.ok(lede(written, NOW).split(" ").length <= 40, "and the lede stays under forty words");
+  assert.equal(
+    lede(day(since(5 * GIB)), NOW),
+    "The disk holds 664.4 GiB, 2.6 under your 70% line. " +
+      "Furthest past its own: rest of home, by 79.2 GiB. " +
+      "Past its own line too: not yet counted, by 4.0 GiB.",
+    "under your line, the class furthest past is a class, and the row beside them follows",
+  );
+  assert.equal(headline(day(since(5 * GIB))).turn, "five over.", "the sentence counts all five");
+  const both = day({ ...since(14 * GIB), shared_between_classes_bytes: 5 * GIB });
+  assert.ok(
+    lede(both, NOW).endsWith(
+      "Past their own lines too: not yet counted and shared between classes.",
+    ),
+    "both rows beside the classes are named and no more, the one furthest past first",
+  );
+  assert.ok(lede(both, NOW).split(" ").length <= 40, "which keeps the lede under forty words");
+  const old = day({ ...since(14 * GIB), counted_at: at("2026-12-07T06:32") });
+  assert.ok(
+    lede(old, NOW).endsWith("Past its own line too: not yet counted, by 13.0 GiB."),
+    "it is the one thing more the lede says, before a count's age, which the stamps say too",
+  );
+});
+
 it("the lede says a count that has missed a night is old, in place of its folders", () => {
   const stale = day({ counted_at: at("2026-12-07T06:32") });
   assert.equal(
@@ -317,6 +369,27 @@ it("a row nearer its line than a tenth can say is at it, never over or within by
   assert.equal(headline(one).turn, "four over.", "and the sentence counts it as over no more");
 });
 
+it("a row on a line far under a GiB says by how much in a unit that can", () => {
+  const said = (own: number): string | undefined => {
+    const classes = (theDay()["classes"] as { name: string }[]).map((each) =>
+      each.name === "caches" ? { ...each, own_bytes: own } : each,
+    );
+    const account = day({ classes, budgets: allowing("caches", (64 * MIB) / GIB) });
+    const row = account.cargo.find((each) => each.name === "caches");
+    return row && standingSaid(row);
+  };
+  assert.deepEqual(
+    [110 * MIB, 66 * MIB, 30 * MIB].map(said),
+    ["over by 46.0 MiB", "at its line", "within, 34.0 MiB to spare"],
+    "a class held to 64 MiB is over, at its line or within it, never by under 0.1",
+  );
+});
+
+it("a class told with no name says no line is told, whether or not one is set", () => {
+  const row = day(nameless(["rest of home"])).cargo.find((each) => !each.named);
+  assert.equal(row && standingSaid(row), "no line told", "its budget names no class to match");
+});
+
 it("a line passed says since when, as far as the days kept say", () => {
   const { budget } = day();
   assert.equal(
@@ -335,9 +408,9 @@ it("a line passed says since when, as far as the days kept say", () => {
         }
       : held,
   );
-  const since = day({ budgets: within }).budget;
+  const last = day({ budgets: within }).budget;
   assert.equal(
-    since && sinceSaid(since),
+    last && sinceSaid(last),
     "Last within it on 2 Dec, and past it on each of the 7 days kept since.",
     "a line last kept says the day, and the days kept since",
   );

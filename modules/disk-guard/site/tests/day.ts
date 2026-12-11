@@ -105,6 +105,24 @@ function laced(): { readonly [field: string]: unknown } {
   };
 }
 
+/**
+ * The day's classes and budgets as the daemon tells them once its machine has named each
+ * of `names` with a slash: the daemon tells a word holding one as nothing, so each such
+ * class comes with its sizes and no name, and each budget on it or on a folder of it
+ * with no class.
+ */
+function nameless(names: readonly string[]): { readonly [field: string]: unknown } {
+  const day = theDay();
+  return {
+    classes: (day["classes"] as { name: string }[]).map((each) =>
+      names.includes(each.name) ? { ...each, name: null } : each,
+    ),
+    budgets: (day["budgets"] as { class: string | null }[]).map((held) =>
+      held.class !== null && names.includes(held.class) ? { ...held, class: null } : held,
+    ),
+  };
+}
+
 /** The day's record with `more` over its fields. */
 function told(more: { readonly [field: string]: unknown } = {}): Told {
   return { ...theDay(), ...more };
@@ -126,10 +144,13 @@ function read(record: Told = theDay()): Account {
   return account;
 }
 
-/** The moment `stamp` names on this machine's clock, as "2026-12-10T06:32", in seconds since 1970. */
+/**
+ * The moment `stamp` names on this machine's clock, as "2026-12-10T06:32", in seconds
+ * since 1970.
+ */
 function at(stamp: string): number {
   return new Date(stamp).getTime() / 1000;
 }
 
 export type { Told };
-export { at, GIB, holding, laced, read, STRAY, since, theDay, told };
+export { at, GIB, holding, laced, nameless, read, STRAY, since, theDay, told };

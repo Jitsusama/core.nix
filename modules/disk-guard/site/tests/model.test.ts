@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { accountsOf, foldersPast, judged, overOf } from "../model.ts";
-import { GIB, holding, laced, read, STRAY, since, theDay, told } from "./day.ts";
+import { GIB, holding, laced, nameless, read, STRAY, since, theDay, told } from "./day.ts";
 
 /** A size in MiB, for an amount too small for the page's tenths of a GiB to say. */
 const MIB = 2 ** 20;
@@ -100,6 +100,74 @@ it("what is cleared by day is said as gone since the count, the rows left as cou
   assert.equal(uncounted?.holds, 0, "and nothing is left uncounted, never less than nothing");
 });
 
+it("a class told with no name is a row all the same, its bytes in the sums and nothing unread", () => {
+  const record = told(nameless(["rest of home"]));
+  const { accounts, unread } = accountsOf(holding([record]));
+  assert.deepEqual(unread, [], "a class that has its sizes was said as unread");
+  const [account] = accounts;
+  assert.ok(account !== undefined, "the record should read as an account");
+  assert.equal(rowsOf(account), account.used, "every byte in use should still be in one row");
+  assert.equal(account.cleared, 0, "and nothing has gone since the count");
+  const row = account.cargo.find((each) => each.key === "class:#1");
+  assert.deepEqual(
+    [row?.name, row?.named, inGib(row?.holds ?? 0), row?.may, row?.over],
+    ["a class not named", false, 91.2, null, 0],
+    "the class is a row by the page's words for it, with its bytes, judged against no line",
+  );
+  assert.deepEqual(
+    overOf(account).map((each) => each.name),
+    ["cargo's builds", "the yard's git store", "quests' scratch"],
+    "so it is among nothing over, where its own name had it furthest past",
+  );
+  assert.deepEqual(
+    account.unnamed,
+    { classes: 1, budgets: 1 },
+    "the class and the budget on it, told with no class, are each counted",
+  );
+  assert.deepEqual(read().unnamed, { classes: 0, budgets: 0 }, "and the day has neither");
+});
+
+it("classes told with no name are told apart, and a folder's budget with no class is counted", () => {
+  const account = read(told(nameless(["rest of home", "the yard's trees"])));
+  assert.deepEqual(
+    account.cargo.filter((row) => !row.named).map((row) => [row.key, row.name, inGib(row.holds)]),
+    [
+      ["class:#1", "a class not named", 91.2],
+      ["class:#2", "a class not named, the second", 7.6],
+    ],
+    "each is a row of its own, by its place among those told with no name",
+  );
+  assert.equal(rowsOf(account), account.used, "and the rows still sum to what is in use");
+  assert.deepEqual(
+    account.unnamed,
+    { classes: 2, budgets: 3 },
+    "a budget on each class and one on a folder of the second come with no class",
+  );
+  const trees = account.cargo.find((row) => row.key === "class:#2");
+  assert.deepEqual(
+    [trees?.folders.length, trees?.each, foldersPast(account)],
+    [11, null, 0],
+    "its folders keep their sizes, and none is judged against a line that names no class",
+  );
+});
+
+it("only a class that says no size is unread", () => {
+  const classes = (nameless(["rest of home"])["classes"] as { name: string | null }[]).map(
+    (each) => (each.name === "caches" ? { ...each, own_bytes: null } : each),
+  );
+  const { accounts, unread } = accountsOf(holding([told({ classes })]));
+  assert.deepEqual(
+    unread,
+    ["one of disk-account:/'s classes, which says no size"],
+    "the one class with no size is said as unread, and the one with no name is not",
+  );
+  assert.deepEqual(
+    [accounts[0]?.cargo.some((row) => row.name === "caches"), accounts[0]?.cargo.length],
+    [false, 21],
+    "a class with no size is no row, and every other still is",
+  );
+});
+
 it("a class is held to what its machine says it may hold, and says how far past it is", () => {
   const over = overOf(read()).map((row) => [row.name, inGib(row.over)]);
   assert.deepEqual(
@@ -135,6 +203,36 @@ it("a class or a disk nearer its line than the page's tenths can say is at it, n
   const disk = (used: number) => read(told({ used_bytes: used })).line?.over;
   assert.equal(disk(line + 10 * MIB), 0, "the disk ten MiB past your line is at it");
   assert.equal(disk(line + 60 * MIB), 60 * MIB, "and sixty MiB past it is past it");
+});
+
+it("a class or a folder on a line far under a GiB is at it only within a twentieth of that line", () => {
+  const day = theDay();
+  // A class held to 64 MiB, and each folder of another to 100 MiB.
+  const budgets = (day["budgets"] as { class: string | null; on: string }[]).map((held) => {
+    if (held.class === "caches" && held.on === "class") {
+      return { ...held, budget_bytes: 64 * MIB };
+    }
+    return held.on === "item" ? { ...held, budget_bytes: 100 * MIB } : held;
+  });
+  const dayWith = (own: number, folder: number) =>
+    read(
+      told({
+        classes: (day["classes"] as { name: string }[]).map((each) =>
+          each.name === "caches" ? { ...each, own_bytes: own } : each,
+        ),
+        budgets: budgets.map((held) => (held.on === "item" ? { ...held, bytes: folder } : held)),
+      }),
+    );
+  const over = (own: number): number | undefined =>
+    dayWith(own, 0).cargo.find((row) => row.name === "caches")?.over;
+  assert.equal(over(110 * MIB), 46 * MIB, "110 MiB on a 64 MiB line is 46 MiB past it, not at it");
+  assert.equal(over(68 * MIB), 4 * MIB, "and 4 MiB past it is past it, more than its twentieth");
+  assert.equal(over(66 * MIB), 0, "while 2 MiB past it, under a twentieth of the line, is at it");
+  assert.equal(over(0), 0, "and what holds nothing is within it");
+  const past = (folder: number): readonly number[] | undefined =>
+    dayWith(64 * MIB, folder).cargo.find((row) => row.name === "the yard's trees")?.each?.past;
+  assert.deepEqual(past(140 * MIB), [140 * MIB], "a folder 40 MiB past 100 MiB is past it");
+  assert.deepEqual(past(103 * MIB), [], "and one 3 MiB past it, under its twentieth, is at it");
 });
 
 it("a folder past what each of its class may hold is counted by its size, never named", () => {

@@ -2,14 +2,20 @@
   the disk's page typechecks on the kit at its strictest and builds, its tests passing: a
   disk-account record, in the shape its daemon tells, read as a disk's account, its rows the
   largest first and summing to what the disk has in use straight after a count and once more
-  is written, with what has gone since the count reckoned once more is cleared; each class
-  against what it may hold and at its line within what a tenth can say, a folder past its
-  line counted and never named, a path or a folder's name an older daemon tells read into no
-  account and drawn nowhere, a disk off Btrfs promised no count, one not yet counted or held
-  to no line, a record it can't read said; its sizes as the guard's command writes them to
-  the digit, the moments it was read and counted, the sentence's turns; every crate of the
-  hold to scale and never over the water, a name drawn only where it fits, each figure clear
-  of the lines; and the rows, the sum, the log with each drive followed by its name, swap-out
-  said once and no day after today, and the stores, with every word of a record drawn as
-  words and nothing that is no size drawn as one
+  is written, with what has gone since the count reckoned once more is cleared; a class told
+  with no name, as one its machine named with a slash is, a row all the same with its bytes
+  in the sums, judged against no line and said once over the rows with each budget told with
+  no class, and only a class that says no size unread; each class against what it may hold
+  and at its line within what a tenth can say or a twentieth of the line, whichever is less,
+  a folder past its line counted and never named, a path or a folder's name an older daemon
+  tells read into no account and drawn nowhere, a disk off Btrfs promised no count, one not
+  yet counted or held to no line, a record it can't read said; its sizes as the guard's
+  command writes them to the digit, the moments it was read and counted, the sentence's
+  turns, the lede counting classes alone as classes and naming a row beside them past its
+  line by its own name; every crate of the hold to scale and never over the water, a name
+  drawn as words where it fits, each figure clear of the lines, and what has gone since the
+  count said only where it stands clear of the water, the line and the line's words; and the
+  rows, the sum, the log with each drive followed by its name, swap-out said once and no day
+  after today, and the stores, with every word of a record drawn as words, none closing the
+  attribute it is written in, and nothing that is no size drawn as one
 ''

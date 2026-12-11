@@ -5,6 +5,10 @@
 // a folder: the daemon leaves those out, with the count's notes told as how
 // many they are and unread budgets as a yes or no. Nothing here reads a
 // field that would hold one, so a daemon that told them still draws none. A
+// word holding a slash it tells as nothing, lest a path stand under a word's
+// name, so a class its machine named with one comes with its sizes and no
+// name: it is a row all the same, called a class not named and judged
+// against no line, since the budget on it comes with no class either. A
 // disk's own figures are as the daemon last read them, its classes as the
 // guard last counted them by night, and both moments are kept, so the page
 // never passes a count off as now. Nothing here touches the page, so every
@@ -25,6 +29,10 @@ const KEYED = "disk-account:";
  * it rather than as over or under by a figure that rounds to nothing.
  */
 const TWENTIETH = 2 ** 30 / 20;
+
+/** What a class told with no name is called, and how each after the first is told apart. */
+const UNNAMED = "a class not named";
+const NEXT = "second third fourth fifth sixth seventh eighth ninth tenth".split(" ");
 
 /** One kind of chunk on a Btrfs disk: what's cut for it, stored in it and held empty. */
 interface Chunks {
@@ -60,10 +68,15 @@ interface Each {
 
 /** One row of the manifest, and one crate in the hold. */
 interface Cargo {
-  /** Steady across readings: a class by its name, the rest by their kind. */
+  /**
+   * Steady across readings: a class by its name, one told with no name by its place
+   * among those, and the rest by their kind.
+   */
   readonly key: string;
   readonly kind: Kind;
   readonly name: string;
+  /** Whether the daemon told its name: a class told with none is called by the page's words. */
+  readonly named: boolean;
   /** The bytes only it holds: what deleting it gives back. */
   readonly holds: number;
   /** The most its machine says it may hold, where it says. */
@@ -118,6 +131,11 @@ interface Account {
   readonly cleared: number;
   /** How many notes the count had on the machine's declaration; the command says them. */
   readonly notes: number;
+  /**
+   * How many classes the daemon told with their sizes and no name, and how many budgets
+   * on a class or a folder with no class: those its machine named with a slash.
+   */
+  readonly unnamed: { readonly classes: number; readonly budgets: number };
   /** The line the disk stays under to stay healthy: Joel's. */
   readonly line: Mark | null;
   /** The guard's own budget for the disk's use. */
@@ -188,11 +206,17 @@ interface Budgets {
   readonly each: ReadonlyMap<string, Each>;
   readonly between: number | null;
   readonly uncounted: number | null;
+  /** How many of those on a class or a folder name no class, and so are matched to none. */
+  readonly unnamed: number;
 }
 
-/** Whether `holds` is so near `may` that the page's tenths say them alike. */
+/**
+ * Whether `holds` is so near `may` that it is said as at it: nearer than a twentieth of
+ * a GiB, where the page's tenths say them alike, and nearer than a twentieth of the line
+ * itself, so a line far under a GiB isn't read as met by something well past it.
+ */
 function atLine(holds: number, may: number): boolean {
-  return Math.abs(holds - may) < TWENTIETH;
+  return holds === may || Math.abs(holds - may) < Math.min(TWENTIETH, may / 20);
 }
 
 /** How far `holds` is past `may`: nothing while it's within it, or at it. */
@@ -210,6 +234,7 @@ function budgetsOf(record: Fields, used: number): Budgets {
   let budget: Mark | null = null;
   let between: number | null = null;
   let uncounted: number | null = null;
+  let unnamed = 0;
   const classes = new Map<string, number>();
   const each = new Map<string, { may: number; past: number[] }>();
   for (const held of listed(record, "budgets")) {
@@ -220,7 +245,11 @@ function budgetsOf(record: Fields, used: number): Budgets {
     if (may === undefined) {
       continue;
     }
-    if (on === "healthy") {
+    // A budget on a class or on a folder of one names its class, or is matched to none.
+    const ofAClass = on === "class" || on === "largest" || on === "item";
+    if (ofAClass && named === undefined) {
+      unnamed += 1;
+    } else if (on === "healthy") {
       line = markOf(held, used);
     } else if (on === "used") {
       budget = markOf(held, used);
@@ -241,7 +270,16 @@ function budgetsOf(record: Fields, used: number): Budgets {
   for (const folders of each.values()) {
     folders.past.sort((one, other) => other - one);
   }
-  return { line, budget, classes, each, between, uncounted };
+  return { line, budget, classes, each, between, uncounted, unnamed };
+}
+
+/** What the `nth` class told with no name is called, counted from one. */
+function unnamedCalled(nth: number): string {
+  if (nth === 1) {
+    return UNNAMED;
+  }
+  const next = NEXT[nth - 2];
+  return next === undefined ? `${UNNAMED}, number ${nth}` : `${UNNAMED}, the ${next}`;
 }
 
 /** A row that is no class: the filesystem's own, what classes share, what none has counted. */
@@ -250,6 +288,7 @@ function beside(kind: Kind, name: string, holds: number, may: number | null): Ca
     key: kind,
     kind,
     name,
+    named: true,
     holds,
     may,
     over: may === null ? 0 : pastBy(holds, may),
@@ -261,25 +300,33 @@ function beside(kind: Kind, name: string, holds: number, may: number | null): Ca
   };
 }
 
-/** The classes as the manifest's rows, each against what it may hold. */
+/**
+ * The classes as the manifest's rows, each against what it may hold. One told with no
+ * name is a row too, its bytes among the rest, held to no line since no budget names
+ * it; only one that says no size is unread.
+ */
 function classesOf(record: Fields, budgets: Budgets, unread: string[], key: string): Cargo[] {
   const rows: Cargo[] = [];
+  let nameless = 0;
   for (const said of listed(record, "classes")) {
-    const name = text(said, "name");
+    const told = text(said, "name");
     const holds = count(said, "own_bytes");
-    if (name === undefined || holds === undefined) {
-      unread.push(`one of ${key}'s classes, which names no class or says no size`);
+    if (holds === undefined) {
+      unread.push(`one of ${key}'s classes, which says no size`);
       continue;
     }
-    const may = budgets.classes.get(name) ?? null;
+    nameless += told === undefined ? 1 : 0;
+    const name = told ?? unnamedCalled(nameless);
+    const may = told === undefined ? null : (budgets.classes.get(told) ?? null);
     const folders = listed(said, "items")
       .map((item) => count(item, "own_bytes"))
       .filter((own) => own !== undefined)
       .sort((one, other) => other - one);
     rows.push({
-      key: `class:${name}`,
+      key: told === undefined ? `class:#${nameless}` : `class:${told}`,
       kind: "class",
       name,
+      named: told !== undefined,
       holds,
       may,
       over: may === null ? 0 : pastBy(holds, may),
@@ -287,7 +334,7 @@ function classesOf(record: Fields, budgets: Budgets, unread: string[], key: stri
       madeBy: text(said, "made_by") ?? "",
       whatFor: text(said, "for") ?? "",
       folders,
-      each: budgets.each.get(name) ?? null,
+      each: told === undefined ? null : (budgets.each.get(told) ?? null),
     });
   }
   return rows;
@@ -356,6 +403,7 @@ function accountOf(record: Told, unread: string[]): Account | undefined {
     // since the count they hold more than is stored.
     cleared: Math.max(0, counted - divided),
     notes: notesOf(record),
+    unnamed: { classes: cargo.filter((row) => !row.named).length, budgets: budgets.unnamed },
     line: budgets.line,
     budget: budgets.budget,
     unjudged: unjudgedBy(record),

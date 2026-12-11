@@ -14,6 +14,7 @@ import {
   judged,
   type Mark,
   overOf,
+  TWENTIETH,
 } from "./model.ts";
 
 const GIB = 2 ** 30;
@@ -80,14 +81,23 @@ function size(bytes: number): string {
 /**
  * A number of bytes in GiB alone, for a column of them: "143.3", "1,907.3", "0" for
  * nothing, and "under 0.1" for what a tenth would round away. A sentence takes it only
- * for an amount of a twentieth of a GiB or more, which those two never are: nearer its
- * line than that, a thing is said as at it.
+ * for an amount of a twentieth of a GiB or more, which those two never are, through `margin`.
  */
 function gib(bytes: number): string {
   if (bytes === 0) {
     return "0";
   }
   return bytes / GIB < 0.05 ? "under 0.1" : parted(bytes / GIB);
+}
+
+/**
+ * How far over or under its line a sentence says a thing is: in GiB alone from a
+ * twentieth of one up, as the columns beside it are, and as a size with its unit under
+ * that, where a tenth of a GiB would round it away. Only a line far under a GiB leaves
+ * room for so little: nearer a larger line than that, a thing is said as at it.
+ */
+function margin(bytes: number): string {
+  return bytes < TWENTIETH ? size(bytes) : gib(bytes);
 }
 
 /** A measured share of a whole, to a tenth of a percent, as the guard says one. */
@@ -206,11 +216,14 @@ function againstTheLine(account: Account): string {
     return `The disk holds ${size(used)}, at your ${set} line.`;
   }
   return line.over > 0
-    ? `The disk holds ${size(used)}, ${gib(line.over)} past your ${set} line.`
-    : `The disk holds ${size(used)}, ${gib(line.may - used)} under your ${set} line.`;
+    ? `The disk holds ${size(used)}, ${margin(line.over)} past your ${set} line.`
+    : `The disk holds ${size(used)}, ${margin(line.may - used)} under your ${set} line.`;
 }
 
-/** How the classes stand against what each may hold, in a sentence, or nothing to say. */
+/**
+ * How the classes stand against what each may hold, in a sentence, or nothing to say.
+ * It counts and names classes alone: the rows beside them are `besideTheirs` to say.
+ */
 function againstTheirOwn(account: Account): string {
   if (account.unjudged) {
     return "What its machine holds it to couldn't be read, so no class is judged.";
@@ -220,10 +233,12 @@ function againstTheirOwn(account: Account): string {
       ? "Its classes aren't counted yet: the guard counts them by night, once its machine declares some."
       : "Its classes aren't counted: the guard counts a Btrfs disk's, and this isn't one.";
   }
-  const over = overOf(account);
+  const classes = account.cargo.filter((row) => row.kind === "class");
+  const over = overOf(account).filter((row) => row.kind === "class");
   const [worst] = over;
   if (worst === undefined) {
-    return judged(account) ? "Every class is within what it may hold." : "";
+    const held = classes.some((row) => row.may !== null);
+    return held ? "Every class is within what it may hold." : "";
   }
   const by = `by ${size(worst.over)}`;
   // The sentence over this one counts them, but for a disk past its own line, which leads.
@@ -238,14 +253,40 @@ function againstTheirOwn(account: Account): string {
 }
 
 /**
+ * The rows beside the classes that are past what they may hold, what none has counted
+ * and what classes share, each by its own name, or nothing to say. They are no classes,
+ * so they have a sentence of their own, which says "too" where the disk or a class was
+ * said as past a line before it. One alone is said with by how much; both are named and
+ * no more, the furthest past first, so the lede keeps to the lines its box holds and
+ * their rows say by how much.
+ */
+function besideTheirs(account: Account): string {
+  const over = overOf(account);
+  const [one, other] = over.filter((row) => row.kind !== "class");
+  if (one === undefined) {
+    return "";
+  }
+  const classes = over.some((row) => row.kind === "class");
+  const too = classes || (account.line !== null && account.line.over > 0) ? " too" : "";
+  return other === undefined
+    ? `Past its own line${too}: ${one.name}, by ${size(one.over)}.`
+    : `Past their own lines${too}: ${one.name} and ${other.name}.`;
+}
+
+/**
  * The line under the sentence: the disk against Joel's line, its classes against theirs,
- * then one thing more at most, so the lede keeps to the lines its box holds: that the count
- * has missed a night, or else that folders are past their own lines too.
+ * then one thing more at most, so the lede keeps to the lines its box holds: the rows
+ * beside the classes that are past their own lines, which nothing else in it counts, or
+ * else that the count has missed a night, which the stamps say too, or else that folders
+ * are past their own lines.
  */
 function lede(account: Account, now: number): string {
   const folders = foldersPast(account);
+  const beside = besideTheirs(account);
   const said = [againstTheLine(account), againstTheirOwn(account)];
-  if (account.countedAt !== null && stale(account, now)) {
+  if (beside !== "") {
+    said.push(beside);
+  } else if (account.countedAt !== null && stale(account, now)) {
     said.push(`The count is ${nightsOld(account.countedAt, now)} old.`);
   } else if (folders > 0 && overOf(account).length > 0) {
     said.push(
@@ -269,14 +310,15 @@ function standingOf(row: Cargo): Standing {
 
 /**
  * A row's state in words, with by how much: never a colour alone. A class within its line
- * with folders past theirs says the folders, which the fold then counts.
+ * with folders past theirs says the folders, which the fold then counts. A class told
+ * with no name is told no line either, whether or not its machine set one.
  */
 function standingSaid(row: Cargo): string {
   if (row.may === null) {
-    return "no line set";
+    return row.named ? "no line set" : "no line told";
   }
   if (row.over > 0) {
-    return `over by ${gib(row.over)}`;
+    return `over by ${margin(row.over)}`;
   }
   const past = row.each?.past.length ?? 0;
   if (past > 0) {
@@ -285,7 +327,7 @@ function standingSaid(row: Cargo): string {
   // Nearer its line than a tenth can say, to either side, is at it: never "under 0.1".
   return atLine(row.holds, row.may)
     ? "at its line"
-    : `within, ${gib(row.may - row.holds)} to spare`;
+    : `within, ${margin(row.may - row.holds)} to spare`;
 }
 
 /** Since when the disk's use has been past `mark`, as far as the days kept say. */

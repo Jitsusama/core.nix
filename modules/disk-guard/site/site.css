@@ -59,9 +59,11 @@ html:not([data-theme="light"]) body {
   }
 }
 
-/* ---- The disks, as places: shown only where the guard accounts for more
-   than one, a quiet row of mounts laid over the room the hold keeps above its
-   deck, so a second disk told later moves nothing. ---- */
+/* ---- The disks, as places: shown only where the page must say which disk
+   it is of, where the guard accounts for more than one, where the one shown
+   isn't the root's, or where a record went unread; a quiet row of mounts laid
+   over the room the hold keeps above its deck, so a second disk told later
+   moves nothing. ---- */
 
 .disks {
   position: absolute;

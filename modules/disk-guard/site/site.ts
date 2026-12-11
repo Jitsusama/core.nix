@@ -36,6 +36,8 @@ const UNHEARD =
   "<span id=\"said\">Not hearing the disk's account.</span> Its daemon didn't say how the disk stands; the line below says why.";
 /** The part of the page's address that names a disk, before its mount. */
 const DISK = "#disk=";
+/** Where the disk the page is of by default is mounted: the one it needn't name. */
+const ROOT = "/";
 /** A minute, in milliseconds: how often what's said against the clock is said again. */
 const MINUTE = 60_000;
 
@@ -105,6 +107,18 @@ function chosen(): Account | undefined {
 /** Whether the reader asked for a disk the daemon tells nothing of, while it tells others. */
 function missing(): boolean {
   return wanted !== undefined && accounts.length > 0 && chosen() === undefined;
+}
+
+/**
+ * Whether the disks are shown as places, which is where the page says which disk its
+ * figures are of: where the daemon tells more than one, where the one shown isn't `/`,
+ * where any record went unread, so another may stand where the reader expects `/`, and
+ * where the one asked for isn't told. With `/` alone told, and whole, the page is of `/`
+ * and needn't say so.
+ */
+function placed(): boolean {
+  const other = (chosen()?.mount ?? ROOT) !== ROOT;
+  return accounts.length > 0 && (accounts.length > 1 || other || unread.length > 0 || missing());
 }
 
 /** `names` as a sentence lists them: "a", "a and b", "a, b and c". */
@@ -197,11 +211,11 @@ function drawManifest(account: Account): void {
 }
 
 /**
- * The disks, as places to go, shown where the daemon tells more than one, or tells any
- * while the one asked for isn't among them; `account` is the one shown, if one is.
+ * The disks, as places to go, shown where `placed` says the page must name the disk it
+ * is of; `account` is the one shown, if one is.
  */
 function drawDisks(account: Account | undefined): void {
-  disks.hidden = accounts.length < 2 && !missing();
+  disks.hidden = !placed();
   const places = accounts.map((each, at) => {
     const here = each === account ? ' aria-current="page"' : "";
     const full = share(each.used, each.size);
@@ -297,7 +311,10 @@ function go(key: string | undefined): void {
 function move(by: number): void {
   const all = rows();
   const at = all.findIndex((row) => row.closest("li")?.getAttribute("data-key") === cursor);
-  const next = at < 0 ? (by > 0 ? 0 : all.length - 1) : stepped(at, by, all.length);
+  // With no row stepped to, the keys start from just outside the list: a step down lands
+  // on the first row and a step up on the last, and a jump goes to its own end as ever.
+  const outside = by > 0 ? -1 : all.length;
+  const next = stepped(at < 0 ? outside : at, by, all.length);
   go(all[next]?.closest("li")?.getAttribute("data-key") ?? undefined);
 }
 
@@ -309,10 +326,10 @@ function toOver(): void {
   go(next?.key);
 }
 
-/** Shows the `nth` disk the daemon tells, counted from one, where there is another to show. */
+/** Shows the `nth` disk the daemon tells, counted from one, where the disks are places to go. */
 function toDisk(nth: number): void {
   const account = accounts[nth - 1];
-  if (account !== undefined && (accounts.length > 1 || missing())) {
+  if (account !== undefined && placed()) {
     location.hash = addressOf(account.mount);
   }
 }

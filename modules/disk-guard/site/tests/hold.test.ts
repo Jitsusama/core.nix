@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { frameFor, HOLD, holdOf, stowed } from "../hold.ts";
-import { GIB, read, since, theDay, told } from "./day.ts";
+import { GIB, nameless, read, since, theDay, told } from "./day.ts";
 
 /** A hold as wide and as tall as the wide drawing's. */
 const WIDE = 624;
@@ -33,6 +33,30 @@ function labelAt(drawn: string, name: string): number {
     "u",
   );
   return Number(label.exec(drawn)?.[2]);
+}
+
+/** What the open hold says of `what`, as the drawing writes it: where, then how much. */
+function saidOf(what: string): RegExp {
+  return new RegExp(
+    `<text class="note" x="[\\d.]+" y="([\\d.]+)" text-anchor="middle">[^<]* <tspan class="name">${what}`,
+    "u",
+  );
+}
+
+/** The line the words for what has gone stand on in a drawing, or nothing where it says none. */
+function goneAt(drawn: string): number | undefined {
+  const y = saidOf("gone").exec(drawn)?.[1];
+  return y === undefined ? undefined : Number(y);
+}
+
+/** The line the words for what's open stand on in a drawing that says them. */
+function openAt(drawn: string): number {
+  return Number(saidOf("open").exec(drawn)?.[1]);
+}
+
+/** Where the water stands in a drawing of `account`: the top of what the disk has in use. */
+function waterOf(account: { readonly used: number; readonly size: number }): number {
+  return HOLD.over + HOLD.tall * (1 - account.used / account.size);
 }
 
 /** Whether two measures agree to within a hundredth of a pixel. */
@@ -158,15 +182,36 @@ it("the narrow drawing keeps Joel's line inside the hull and lets the other figu
 });
 
 it("a crate's name is drawn only where it fits, and always as words", () => {
-  const hostile = '<b onmouseover="x">Hull</b> & "oars"';
+  // Short enough to fit the crate it names, so it is drawn, and as an attribute's value too.
+  const hostile = '<b id="x">&</b>';
   const day = theDay();
   const classes = (day["classes"] as { name: string }[]).map((each) =>
     each.name === "swap files" ? { ...each, name: hostile } : each,
   );
   const drawn = holdOf(read(told({ classes })), 960, null);
+  // A name as the words of a text element, which a crate's data-key is not.
+  const named = (name: string): boolean => drawn.includes(`>${name}</text>`);
+  assert.ok(named("the yard&#39;s git store"), "a name that fits its crate is drawn in it");
+  assert.ok(drawn.includes('<text class="note"') && named("143.3"), "with what it holds");
+  assert.ok(
+    named("&lt;b id=&quot;x&quot;&gt;&amp;&lt;/b&gt;"),
+    "a name that is markup is drawn too, as the words it is",
+  );
   assert.ok(!drawn.includes("<b"), "a class's name should never be drawn as markup");
-  assert.ok(drawn.includes("the yard&#39;s git store"), "a name that fits its crate is drawn");
-  assert.ok(!drawn.includes(">package stores<"), "a crate too small for its name has none");
+  assert.ok(
+    !drawn.includes('id="x"'),
+    "nor should its quote close the attribute a crate keeps its key in",
+  );
+  assert.ok(!named("package stores"), "a crate too small for its name has none");
+  assert.ok(
+    drawn.includes('data-key="class:package stores"'),
+    "though it is still a crate, by its key",
+  );
+  const unnamed = holdOf(read(told(nameless(["rest of home"]))), 960, null);
+  assert.ok(
+    unnamed.includes(">a class</text>") && unnamed.includes(">not named</text>"),
+    "a class told with no name is a crate under the page's words for it",
+  );
 });
 
 it("the crate of the row the keys are on is marked, and only it", () => {
@@ -213,6 +258,52 @@ it("the guard's budget gives its words up to the water's where they would meet",
   const close = holdOf(using(240 * GIB), 960, null);
   assert.ok(!close.includes("the guard&#39;s budget"), "near the water, its words give way");
   assert.ok(close.includes('class="old-line"'), "while its mark is still drawn");
+});
+
+it("what has gone since the count is said only where its words stand clear", () => {
+  const day = theDay();
+  const size = day["size_bytes"] as number;
+  /** The day's disk with `share` of it in use, twenty GiB gone since the count. */
+  const cleared = (share: number, more: { readonly [field: string]: unknown } = {}) =>
+    read(
+      told({
+        used_bytes: share * size,
+        free_bytes: (1 - share) * size,
+        divided_bytes: (day["divided_bytes"] as number) - 20 * GIB,
+        ...more,
+      }),
+    );
+  // A hundred GiB gone leaves the water well under the line: the words stand between them.
+  const far = holdOf(read(told(since(-100 * GIB))), 960, null);
+  assert.ok((goneAt(far) ?? 0) - 12 > lineAt(far), "the first place is under your line");
+  // Twenty GiB gone leaves it seven pixels under the line, where no line of words fits.
+  const close = read(told(since(-20 * GIB)));
+  const tight = holdOf(close, 960, null);
+  const at = goneAt(tight) ?? Number.NaN;
+  assert.ok(
+    at + 4 < lineAt(tight) && at + 4 < waterOf(close),
+    `with no room under the line, the words should stand over it and the water, not at ${at}`,
+  );
+  assert.ok(at > openAt(tight), "which is under what's open");
+  // At 84% full the open hold has room for what's open and for nothing under or over it.
+  const full = holdOf(cleared(0.84), 960, null);
+  assert.ok(full.includes(">open<"), "a hold with thirty-seven pixels open says so");
+  assert.equal(goneAt(full), undefined, "and says nothing of what has gone, with nowhere clear");
+  // A line at 75% with the water sixteen pixels under it: under what's open would cross the
+  // line, so the words stand over what's open; in a narrow hold the line's own words stand
+  // there, and the hold says nothing.
+  const budgets = (day["budgets"] as { on: string }[]).map((held) =>
+    held.on === "healthy" ? { ...held, budget_bytes: 0.75 * size } : held,
+  );
+  const crossed = cleared(0.68, { budgets });
+  const wide = holdOf(crossed, 960, null);
+  assert.ok(
+    (goneAt(wide) ?? Number.NaN) < openAt(wide),
+    `where under what's open would cross the line, the words stand over it at ${openAt(wide)}`,
+  );
+  const narrow = holdOf(crossed, 358, null);
+  assert.ok(narrow.includes(">open<") && narrow.includes("your line"), "a narrow hold says both");
+  assert.equal(goneAt(narrow), undefined, "and never sets what has gone across the line's words");
 });
 
 it("what's open is said in the open hold only while the hold has room for the words", () => {

@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { caveatOf, linesOf, notesOf, rowOf, sumOf } from "../draw.ts";
-import { at, GIB, read, since, theDay, told } from "./day.ts";
+import { at, GIB, nameless, read, since, theDay, told } from "./day.ts";
 import { MIB, NOW, row, words } from "./drawn.ts";
 
 /** Words that would promise a disk a count to come. */
@@ -174,6 +174,45 @@ it("what stands over the rows says a disk not judged or not counted, and nothing
     "What this machine holds the disk to couldn't be read, so nothing here is judged against it. " +
       "disk-guard account in a terminal says why.",
     "budgets that went unread say so in one sentence, and where why is said",
+  );
+});
+
+it("classes told with no name are said once over the rows, with the budgets told with no class", () => {
+  const one = read(told(nameless(["rest of home"])));
+  assert.equal(
+    words(caveatOf(one)),
+    "One class is told with no name, because its name holds a slash, and one budget with it, " +
+      "so it is judged against no line. disk-guard account in a terminal names it.",
+    "a class told with no name is said so, with the budget on it and where its name is said",
+  );
+  assert.ok(
+    words(rowOf(row(one, "a class not named"), one, false)).startsWith(
+      "a class not named 91.2 GiB no line told",
+    ),
+    "and its row says what it holds, and that no line is told for it",
+  );
+  assert.equal(
+    words(caveatOf(read(told(nameless(["rest of home", "the yard's trees"]))))),
+    "Two classes are told with no name, because their names hold a slash, and three budgets " +
+      "with them, so they are judged against no line. disk-guard account in a terminal names them.",
+    "two are counted, with the budget on each and the one on a folder of the second",
+  );
+  const unheld = { ...nameless(["rest of home"]), budgets: null, budgets_unread: true };
+  assert.equal(
+    words(caveatOf(read(told(unheld)))),
+    "What this machine holds the disk to couldn't be read, so nothing here is judged against it. " +
+      "disk-guard account in a terminal says why. One class is told with no name, because its " +
+      "name holds a slash. disk-guard account in a terminal names it.",
+    "with no budget told it says the class alone, after what stands over every row",
+  );
+  const classes = (nameless(["rest of home"])["classes"] as { name: string | null }[]).map(
+    (each) => (each.name === null ? { ...each, own_bytes: null } : each),
+  );
+  assert.equal(
+    words(caveatOf(read(told({ ...nameless(["rest of home"]), classes })))),
+    "One budget is told with no class, because the class's name holds a slash. " +
+      "disk-guard account in a terminal names it.",
+    "a budget whose class is no row, having no size, is still said",
   );
 });
 
