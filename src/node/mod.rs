@@ -118,6 +118,7 @@ mod business;
 mod link_end;
 mod maker_reads;
 mod network;
+mod no_repository;
 mod nowhere;
 mod once;
 mod recall;
@@ -28785,7 +28786,14 @@ impl<S: Store> Shared<S> {
         let named = self.tree_named(&asked.command, cuts, &machine)?;
         let needs = needs_its_folder(asked.strict, fences, fence, (&asked.command, &agent));
         let needs = needs_here(needs, (cuts, held), &asked.command);
-        let folder = start::begins_strictly(asked.folder.as_deref(), needs, &home, &machine)?;
+        // A sprout asked for no repository names a folder of its own,
+        // which this node makes before anything stands in it; where a
+        // launcher runs it as another account, whose home this node
+        // can't write, it names none and begins in that home
+        // ([`no_repository`]).
+        let theirs = (home.as_path(), self.launches_as.filter(|_| launched));
+        let begins = no_repository::named(asked.folder.as_deref(), asked.strict, theirs, &machine)?;
+        let folder = start::begins_strictly(begins, needs, &home, &machine)?;
         self.holdable(&machine, &folder, launched)?;
         if !cuts {
             says_it_fell_home(&machine, asked.folder.as_deref(), (&folder, &home), agents);
@@ -32517,6 +32525,8 @@ mod tests {
     mod woken_claims;
     // And an arrival that began no session, asked after and answered.
     mod unbegun;
+    // And a sprout asked for no repository, begun in a folder it makes.
+    mod no_repository;
     // And a secret's value handed to a node.
     mod secret;
     // And the holds a node keeps word of past a boot.

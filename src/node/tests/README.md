@@ -1007,3 +1007,14 @@ areas sharing one would hide one from a reader:
   of its refusal and a count on its line, is asked again when its
   doubling wait is over, and at once when what the machine declares
   changes.
+- `no_repository.rs`: a sprout asked for no repository, as the node
+  it lands on begins it. It names a folder of its own, by its id,
+  beside mycelium's state in its sessions' home: the node makes it,
+  each part it makes closed to other accounts, begins the start
+  there, and finds it again where the same sprout is begun again. A
+  link on the way, or a file, refuses the start, naming the part,
+  with nothing made where the link leads. Where the launcher runs
+  the start as another account than the node's, as a room's does,
+  nothing is made and it begins in that account's home. Any other
+  folder the machine hasn't is refused as ever, and a start that
+  isn't strict begins at home, each with nothing made.

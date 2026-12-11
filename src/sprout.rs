@@ -240,7 +240,11 @@ pub(crate) fn lexical(path: &Path) -> PathBuf {
 /// repositories at the same places. Where they don't, its start is
 /// strict, so that machine's node refuses it; a node or link end too old
 /// to know strict begins it in home, and the command's guard ends it
-/// there.
+/// there. Named the word for no repository ([`NONE`]), where that is
+/// no folder there and no place, it is the root its own folder is made
+/// under ([`OWN_ROOT`]) in the asker's home, since the folder itself
+/// is named by an id the sprout has only once it starts
+/// ([`starting`]).
 ///
 /// # Errors
 ///
@@ -257,12 +261,79 @@ struct Begins {
     /// Said to the session after its first words, where it begins other
     /// than where it was asked to.
     note: Option<String>,
+    /// Whether it was asked for no repository ([`NONE`]), so `folder`
+    /// is the root its own folder is made under ([`OWN_ROOT`]) in the
+    /// asker's home, and the folder it begins in is named by its id
+    /// once it has one ([`own_folder`]).
+    own: bool,
 }
 
 impl Begins {
     fn at(folder: PathBuf) -> Self {
-        Self { folder, note: None }
+        Self {
+            folder,
+            note: None,
+            own: false,
+        }
     }
+
+    /// Where one asked for no repository begins, under `home`.
+    fn of_its_own(home: &Path) -> Self {
+        Self {
+            folder: home.join(OWN_ROOT),
+            note: Some(NO_REPOSITORY.to_owned()),
+            own: true,
+        }
+    }
+}
+
+/// The word that, named as the folder a sprout begins in, asks for no
+/// repository, in any case: `mycelium sprout --in none ...`. A folder
+/// so named in the folder asked from, or a place so named, is meant
+/// before it, so nothing that began before the word begins elsewhere.
+///
+/// The person, 10 December 2026: "it is possible that I will something
+/// need to sprout something with no repo associated with it". Until
+/// then such work began only where its asker remembered a folder
+/// outside every checkout and named it, and only on the machine it
+/// was asked on, since a folder in no checkout is that machine's
+/// alone ([`stays`]).
+pub const NONE: &str = "none";
+
+/// Where, within the home of the account a session runs as, the folder
+/// of a sprout asked for no repository is made, named by the sprout's
+/// id ([`own_folder`]). Beside mycelium's own state there, so no
+/// harness's folders are known here, and never within it: that state
+/// holds the records a node trusts, which a harness keeps closed to
+/// its sessions' commands, so a folder within it is one a fenced
+/// session can't work in, and no session's folder belongs among them.
+/// Each such sprout has a folder no other session begins in: one
+/// shared by all would be opened for writing by each one's fence.
+pub const OWN_ROOT: &str = ".local/state/mycelium-sprouts";
+
+/// What the session of a sprout asked for no repository is told after
+/// its first words.
+const NO_REPOSITORY: &str = "This work was asked for with no repository: it begins in a folder \
+     of its own, or in its account's home on a machine that makes none, and nothing here is \
+     a checkout. Keep what it makes in its quest's own folders, and tell the person in your \
+     first line that you work in no repository.";
+
+/// The folder, within its session account's home, that the sprout `id`
+/// asked for no repository begins in.
+#[must_use]
+pub fn own_folder(id: &str) -> PathBuf {
+    Path::new(OWN_ROOT).join(id)
+}
+
+/// The id of the sprout whose own folder `folder` is, where it is one
+/// as [`own_folder`] names it: within home, directly under
+/// [`OWN_ROOT`], spelled by those parts alone, its name a sprout's id
+/// ([`is_sprout_id`]). A node that makes such a folder builds its path
+/// from this id and never from what a start said.
+#[must_use]
+pub fn own_id(folder: &Path) -> Option<&str> {
+    let id = folder.file_name()?.to_str()?;
+    (is_sprout_id(id) && folder == own_folder(id)).then_some(id)
 }
 
 fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Refusal> {
@@ -274,7 +345,16 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
             Err(_) => named.to_owned(),
         };
         if let Some(name) = place_named(named, asked.cwd, disk) {
-            return named_place(name, asked.home, disk);
+            return match named_place(name, asked.home, disk) {
+                // The word for no repository, where no place is so
+                // named, as no folder is ([`place_named`]).
+                Err(refused)
+                    if refused.code == Code::NoSuchPlace && name.eq_ignore_ascii_case(NONE) =>
+                {
+                    Ok(Begins::of_its_own(asked.home))
+                }
+                found => found,
+            };
         }
         if asked.here
             && let Some(spelled) = spelled_repository(named, asked.cwd, disk)
@@ -315,7 +395,8 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
         Code::NeedsFolder,
         format!(
             "it needs a repository to work in, and {} isn't one: say which, as `mycelium \
-             sprout --in <folder or place> ...`; `mycelium places` lists the places",
+             sprout --in <folder or place> ...`, or `--in none` for work with none; \
+             `mycelium places` lists the places",
             asked.cwd.display()
         ),
     ))
@@ -372,6 +453,7 @@ fn begun_in(place: &Place, all: &[Place]) -> Begins {
                 checkout.folder.display(),
                 place.name
             )),
+            own: false,
         },
         _ => Begins::at(place.folder.clone()),
     }
@@ -1105,7 +1187,9 @@ pub fn is_a_sprouts(asked: &[String]) -> bool {
 /// so what starts is what was judged rather than what its words would
 /// point at by then, and named within home, where only the
 /// machine it starts on knows where home is; with what its seed leaves
-/// out.
+/// out. Work asked for with no repository ([`NONE`]) starts in a folder
+/// of its own, named by its id ([`own_folder`]), which the node it
+/// lands on makes, so it is never kept here for its folder's sake.
 ///
 /// # Errors
 ///
@@ -1137,6 +1221,7 @@ pub fn starting(
     let Begins {
         folder: found,
         note,
+        own,
     } = begins(
         Asked {
             folder: asked.folder.as_deref(),
@@ -1147,27 +1232,34 @@ pub fn starting(
         &seed,
         disk,
     )?;
-    let found = if on_here {
+    let found = if on_here && !own {
         disk.resolved(&found)
     } else {
         found
     };
     // Work that needs what this machine may not be, such as the cloud, is
-    // placed by its needs, wherever its folder is.
-    let kept_here =
-        asked.on.is_none() && asked.needs.is_empty() && stays(&found, &disk.resolved(home), disk);
+    // placed by its needs, wherever its folder is. Work asked for with
+    // no repository is no machine's alone: the node it lands on makes
+    // its folder, so it goes where placement chooses.
+    let kept_here = !own
+        && asked.on.is_none()
+        && asked.needs.is_empty()
+        && stays(&found, &disk.resolved(home), disk);
     let machine = match asked.on.as_deref() {
         Some(on) => Some(on),
         None if kept_here => Some(here),
         None => None,
     };
-    let mut sprouted = start(
-        machine,
-        Some(within_home(found, home)),
-        &seed,
-        (from, note.as_deref()),
-        &sprout_id(),
-    );
+    let id = sprout_id();
+    // Named by its id from home, never as this machine's disk spells
+    // the way there, so the node it lands on reads its own by its
+    // shape ([`own_id`]).
+    let begun = if own {
+        own_folder(&id)
+    } else {
+        within_home(found, home)
+    };
+    let mut sprouted = start(machine, Some(begun), &seed, (from, note.as_deref()), &id);
     sprouted.kept_here = kept_here;
     here.clone_into(&mut sprouted.here);
     placed_by_needs(&mut sprouted.start.work, asked);
@@ -3721,6 +3813,154 @@ pub(crate) mod tests {
         .start;
         assert_eq!(start.folder, Some(PathBuf::from("src/rows")));
         assert_eq!(start.work.needs, [Need::Machine("tern".to_owned())]);
+    }
+
+    /// The id the seed of `start`'s command carries.
+    fn seeds_id(start: &Start) -> Option<String> {
+        let seed = start
+            .command
+            .iter()
+            .find_map(|word| word.strip_prefix(SEED_VARIABLE)?.strip_prefix('='))?;
+        let data: serde_json::Value = serde_json::from_str(seed).ok()?;
+        data.get("id")?.as_str().map(str::to_owned)
+    }
+
+    // The person, 10 December 2026: "it is possible that I will
+    // something need to sprout something with no repo associated with
+    // it". A sprout asked `--in none` was refused as naming a place
+    // there is none of, and one named a folder in no checkout began on
+    // the machine it was asked on and no other. Asked for none, it
+    // begins in a folder of its own, named by its id under the home of
+    // the account its session runs as, on whichever machine placement
+    // chooses, from wherever it was asked.
+    #[test]
+    fn a_sprout_asked_for_no_repository_begins_in_a_folder_of_its_own_where_placed() {
+        let disk = Held::of(&["/home/kestrel/notes"], &[]);
+        let home = Path::new("/home/kestrel");
+        for (named, cwd) in [
+            ("none", "/home/kestrel"),
+            ("None", "/home/kestrel/notes"),
+            ("NONE", "/srv"),
+        ] {
+            let asked = sprouting("plan the trip", Some(named), None);
+            let sprouted = starting(&asked, Path::new(cwd), home, "osprey", &disk)
+                .unwrap_or_else(|why| panic!("{named} from {cwd} starts: {why:?}"));
+            let folder = sprouted.start.folder.clone().expect("a folder");
+            assert_eq!(
+                folder.parent(),
+                Some(Path::new(".local/state/mycelium-sprouts")),
+                "{named} from {cwd}: under the one root, named from home"
+            );
+            let name = folder.file_name().and_then(|name| name.to_str());
+            assert!(
+                name.is_some_and(is_sprout_id),
+                "{named} from {cwd}: named as a sprout's id is, {folder:?}"
+            );
+            assert_eq!(
+                seeds_id(&sprouted.start).as_deref(),
+                name,
+                "{named} from {cwd}: by the id its seed carries"
+            );
+            assert!(
+                sprouted.start.work.needs.is_empty() && !sprouted.kept_here,
+                "{named} from {cwd}: it goes where placement chooses"
+            );
+            assert!(
+                sprouted.start.strict,
+                "{named} from {cwd}: and never begins in a home for want of it"
+            );
+            assert!(
+                is_a_sprouts(&sprouted.start.command),
+                "{named} from {cwd}: a sprout's own command still"
+            );
+        }
+        let on = sprouting("plan the trip", Some("none"), Some("tern"));
+        let start = starting(&on, home, home, "osprey", &disk)
+            .expect("one naming a machine starts")
+            .start;
+        assert_eq!(
+            start.work.needs,
+            [Need::Machine("tern".to_owned())],
+            "naming a machine sends it there"
+        );
+        assert_eq!(
+            start.folder.as_deref().and_then(Path::parent),
+            Some(Path::new(".local/state/mycelium-sprouts")),
+            "in a folder of its own there too"
+        );
+    }
+
+    // A folder named none where a sprout is asked from, and a place so
+    // named, were begun in before the word meant no repository, and
+    // each is meant before it still.
+    #[test]
+    fn a_folder_or_a_place_named_none_is_begun_in_as_ever() {
+        let home = Path::new("/home/kestrel");
+        let folder = Held::of(&["/home/kestrel/notes", "/home/kestrel/notes/none"], &[]);
+        let start = starting(
+            &sprouting("plan the trip", Some("none"), None),
+            Path::new("/home/kestrel/notes"),
+            home,
+            "osprey",
+            &folder,
+        )
+        .expect("a folder so named is begun in")
+        .start;
+        assert_eq!(start.folder, Some(PathBuf::from("notes/none")));
+        let place = Held::of(&["/home/kestrel/src"], &[])
+            .fetching("/home/kestrel/src/none", "https://example.com/kestrel/none");
+        let start = starting(
+            &sprouting("plan the trip", Some("none"), None),
+            home,
+            home,
+            "osprey",
+            &place,
+        )
+        .expect("a place so named is begun in")
+        .start;
+        assert_eq!(start.folder, Some(PathBuf::from("src/none")));
+    }
+
+    // Its session is told it has no repository, so it looks for none
+    // and says so to the person rather than working in a tree.
+    #[test]
+    fn a_sprout_asked_for_no_repository_tells_its_session_it_has_none() {
+        let home = Path::new("/home/kestrel");
+        let asked = sprouting("plan the trip", Some("none"), None);
+        let start = starting(&asked, home, home, "osprey", &Held::of(&[], &[]))
+            .expect("it starts")
+            .start;
+        let first = start
+            .command
+            .iter()
+            .find_map(|word| word.strip_prefix(FIRST_TEXT))
+            .expect("its first words");
+        assert!(
+            first.contains("no repository"),
+            "its first words say it has none: {first}"
+        );
+    }
+
+    // Asked from where no repository is, with no folder named, the
+    // refusal names the word that means none beside the folder and the
+    // place, so nobody has to remember it.
+    #[test]
+    fn a_sprout_refused_for_want_of_a_repository_is_told_the_word_for_none() {
+        let home = Path::new("/home/kestrel");
+        let refused = starting(
+            &sprouting("plan the trip", None, None),
+            home,
+            home,
+            "osprey",
+            &Held::of(&[], &[]),
+        )
+        .expect_err("asked from home, naming nothing");
+        assert_eq!(refused.code, Code::NeedsFolder);
+        assert!(
+            refused.why.contains("`--in none`"),
+            "it names the word: {}",
+            refused.why
+        );
     }
 
     // The person's new work, asked of a machine over its room, goes to

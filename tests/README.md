@@ -335,8 +335,11 @@ reader.
   where it didn't; no words to type of an address that isn't letters
   and digits alone, 32 at most, and a long one shown by its first
   characters; what it waits on, said before the node answers;
-  the address as the node said it with `-o json`; and an answer
-  saying a key it doesn't know, read all the same
+  the address as the node said it with `-o json`; an answer
+  saying a key it doesn't know, read all the same; and, asked
+  `--in none` for work with no repository, the same last line, the
+  folder of its own it began in said the line before, and where a
+  room began it in its sessions' home, that said as what it is
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below

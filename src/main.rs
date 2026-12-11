@@ -2887,7 +2887,9 @@ struct Sprouting {
     #[arg(long, value_parser = model)]
     model: Option<mycelium::wire::Model>,
     /// The folder it works in, or a place by name, such as
-    /// `//system/reef` or `reef`.
+    /// `//system/reef` or `reef`; or `none`, for work with no
+    /// repository, which begins in a folder of its own on whichever
+    /// machine placement chooses, where no folder or place is so named.
     #[arg(long = "in")]
     folder: Option<PathBuf>,
     /// The cell it comes from, by its address or its quest's id, which
@@ -9083,15 +9085,8 @@ fn sprout(
             return Err(io::Error::other(why));
         }
     };
-    if !folders
-        .iter()
-        .any(|judged| started.folder.ends_with(judged))
-    {
-        tell!(
-            "mycelium sprout: {} began it in {}, not the folder asked; if that is its home, its guard ends it",
-            started.machine,
-            started.folder.display()
-        );
+    if let Some(elsewhere) = began_elsewhere(&folders, &started) {
+        tell!("mycelium sprout: {elsewhere}");
     }
     if let Some(told) = sprout::begins_told(&started.folder, zone) {
         tell!("mycelium sprout: {told}");
@@ -9109,6 +9104,40 @@ fn sprout(
     } else {
         Ok(())
     }
+}
+
+/// What `mycelium sprout` says where `started` began in none of the
+/// `folders` judged here, and nothing where it began in one. A sprout
+/// asked for no repository names a folder by an id made here, and the
+/// node that judged it by one of its own making
+/// ([`mycelium::sprout::own_folder`]): begun in any such folder, it
+/// began as asked. Begun elsewhere, it is on a machine that makes no
+/// such folder, as a room, whose launcher begins each session with no
+/// tree in its sessions' home and passes over the guard: said as that,
+/// since the folder asked is none that machine lacked.
+fn began_elsewhere(folders: &[PathBuf], started: &mycelium::wire::Started) -> Option<String> {
+    use mycelium::sprout::{is_sprout_id, own_folder, own_id};
+    let began = &started.folder;
+    if folders.iter().any(|judged| began.ends_with(judged)) {
+        return None;
+    }
+    if !folders.iter().any(|judged| own_id(judged).is_some()) {
+        return Some(format!(
+            "{} began it in {}, not the folder asked; if that is its home, its guard ends it",
+            started.machine,
+            began.display()
+        ));
+    }
+    let id = began.file_name().and_then(|name| name.to_str());
+    if id.is_some_and(|id| is_sprout_id(id) && began.ends_with(own_folder(id))) {
+        return None;
+    }
+    Some(format!(
+        "{} makes no folder for work with no repository, so it began in {}, as its sessions \
+         with no tree do",
+        started.machine,
+        began.display()
+    ))
 }
 
 /// The most characters `mycelium sprout` shows of an address that is

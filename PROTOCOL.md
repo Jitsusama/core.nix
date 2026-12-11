@@ -14900,6 +14900,36 @@ isn't said and isn't written when false, so a node, or a link's end,
 from before it reads the start as ever, dropping `strict`, and it
 begins in that machine's home; a sprout's command then ends itself
 there ten seconds on, saying that machine has no such folder.
+
+One folder a strict start names is made by the node it lands on: a
+sprout's own, for work with no repository (`"Sprout"`, below), which
+is `.local/state/mycelium-sprouts/<id>` within home, said by those
+parts alone, `<id>` shaped as a sprout's id is. That root lies beside
+mycelium's own state and never within it: the records a node trusts
+are there, which a harness keeps closed to its sessions' commands, so
+a session begun within them could run none. The node builds the
+path itself from that id under that one root, and takes nothing else
+a start says for what it makes. From its sessions' home down it
+makes each part that isn't there closed to every other account (mode
+0700), and enters each only as a folder, no link, that its own
+account owns, by the folder before it and never by a path, so nothing
+is made through a link or in another account's folder. A folder that
+stands is begun in as it is. Where it can't, the start is refused,
+nothing begun, as `tern can't begin this in
+/home/kestrel/.local/state/mycelium-sprouts/<id>, which it makes for
+work with no repository: <the part that stopped it, and why>`; it
+never begins in that home instead, where a session's fence would open
+all of it. Where that machine's launcher runs the start as another
+account than the node's (`--worker-uid`, below), the node can't write
+that account's home and makes nothing: the start begins in that home,
+unless the folder stands there, as a start with no tree does on a
+room, whose launcher begins it there whatever folder it names, and
+the log says the line above of a folder that machine hasn't. A room
+and the person's machine so differ in where such work begins, and
+the cure is the room's launcher's. Nothing takes the folder away when
+its session ends. A node from before this refuses the start as
+naming a folder it hasn't, and a strict start naming no machine is
+then placed again on the asking node's machine, which makes it.
 Where that machine's node is given a worker account other than its
 own (`--worker-uid`, The Worker Socket), the launcher of a start's
 fence runs it as that account. So a folder such a start names from
@@ -16950,6 +16980,16 @@ disk from `cwd`, where the asker says it is, and an agent's is refused.
 its path, `//<path>`, a checkout from `~`, as `~/src/skiff`, or one
 plain name that isn't a folder where the asker is, which is the last
 step of exactly one place's name, as `reef` names `//system/reef`.
+`folder` may be the word `none`, in any case, for work with no
+repository, where it is no folder where the asker is and names no
+place, either of which it means first. Such a sprout begins in a
+folder of its own, `.local/state/mycelium-sprouts/<its id>` within
+the home of the account its session runs as, which the node it lands
+on makes (`"Start"`, above); its session is told it has no
+repository. That folder is no machine's before it lands, so the
+sprout goes where placement chooses, or to the machine it names,
+and is never kept on the machine it was asked on for its folder's
+sake. A node from before the word refuses it as `no_such_place`.
 `folder` may also name a repository as a tree's record spells it,
 `<host>:<owner>/<repo>`, owner and name each a plain name, where that
 isn't a folder where the asker is: the part before the colon is a host
@@ -16984,7 +17024,8 @@ as a crossing's refusal is, `why` saying it in words and `code` one of
 (`"<from>" isn't a cell: give its address or its quest's id`),
 `not_here` (`<folder> isn't a folder here`), `needs_folder` (named
 home, or asked from no repository with none named: `it needs a
-repository to work in, and <folder> isn't one: say which, ...`),
+repository to work in, and <folder> isn't one: say which, ...`, which
+names `--in none` for work with none),
 `no_such_place` or `several_places` (naming the first eight). A
 launcher offers the places on `needs_folder`. Anything else is an
 error saying why, as `an agent's sprout is judged on the disk as it
