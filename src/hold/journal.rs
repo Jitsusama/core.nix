@@ -619,11 +619,23 @@ mod tests {
         );
     }
 
+    /// A stand-in journal listening at `socket`, read for five
+    /// seconds at most: an entry its socket didn't take is dropped
+    /// or said elsewhere, so a case that waited on it without end
+    /// would hang where it should fail saying none came.
+    fn listening(socket: &Path) -> UnixDatagram {
+        let journal = UnixDatagram::bind(socket).expect("a journal listening");
+        journal
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .expect("a journal read within a bound");
+        journal
+    }
+
     #[test]
     fn an_end_reaches_the_journal_as_one_entry() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("journal");
-        let journal = UnixDatagram::bind(&socket).expect("a journal listening");
+        let journal = listening(&socket);
         SystemJournal::at(&socket).ended(&ended(How::Exited(3)));
         let mut said = vec![0; 4096];
         let read = journal.recv(&mut said).expect("an entry");
@@ -704,7 +716,7 @@ mod tests {
     fn a_broken_attach_reaches_the_journal_as_one_entry() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("journal");
-        let journal = UnixDatagram::bind(&socket).expect("a journal listening");
+        let journal = listening(&socket);
         let broke = broke("tern", "Connection reset by peer (os error 104)");
         SystemJournal::at(&socket).broke(&broke);
         let mut said = vec![0; 4096];
@@ -813,11 +825,16 @@ mod tests {
     // by a reader and sent by no case, and one a datagram won't take is
     // dropped unsaid. Each word here is as long as is kept, of a
     // character that escapes to the most bytes any does, nine.
+    // Linux's alone: the journal's path and the room one of its
+    // datagrams has are Linux's. A Mac has neither: every send there
+    // falls to standard error in words, and its kernel takes no
+    // datagram this long on a socket of the case's own.
+    #[cfg(target_os = "linux")]
     #[test]
     fn the_longest_broken_attach_reaches_the_journal_in_one_datagram() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("journal");
-        let journal = UnixDatagram::bind(&socket).expect("a journal listening");
+        let journal = listening(&socket);
         let longest = "\u{e0001}".repeat(WORDS_AT_MOST + 1_000_000);
         let broke = Broke {
             realm: longest.clone(),
