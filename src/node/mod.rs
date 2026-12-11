@@ -6271,12 +6271,12 @@ struct StartsCame {
     /// Those that began nowhere by the doing of the machine it
     /// goes to, or of the way there: no link took the ask, the
     /// link's end refused it, or that machine's node declined it
-    /// ([`Shared::start_went`]). One refused or placed nowhere by
-    /// this node alone says nothing of that machine.
+    /// ([`Shared::start_went`]). One this node refused as it
+    /// admitted it says nothing of that machine.
     there: u32,
     /// Those that began nowhere because placement here answered
-    /// nowhere for them, and nothing else refused them: placement
-    /// answers for the one machine a carry's start names.
+    /// nowhere for them, the quest's own trees left alone after
+    /// only such among them ([`CarryStarts::left_alone`]).
     unplaced: u32,
     /// Where the carry's own failed line said its failure arose
     /// ([`crate::carry::Arose::said`]), as a share the other
@@ -6296,6 +6296,17 @@ impl Default for StartsCame {
 }
 
 impl StartsCame {
+    /// What the starts that began nowhere say where no machine
+    /// refused any: unplaced where placement here answered nowhere
+    /// for each of them, and else arisen here.
+    fn arose_here(&self) -> crate::carry::Arose {
+        if self.unplaced > 0 && self.unplaced == self.nowhere {
+            crate::carry::Arose::Unplaced
+        } else {
+            crate::carry::Arose::Here
+        }
+    }
+
     /// Those of a carry that began at `began`, none asked yet.
     fn begun(began: jiff::Timestamp) -> Self {
         Self {
@@ -6377,19 +6388,10 @@ impl CarryStarts {
     /// no machine because no start the carry asked before it began
     /// anywhere ([`TREES_ALONE`]): it began nowhere for what
     /// refused those and says nothing of its own, so it is counted
-    /// as they were, unplaced where placement here answered nowhere
-    /// for each of them and else as arisen here. Counted as arisen
-    /// here whatever came before, as it was, the trees of a carry
-    /// whose session placement had no machine for made the carry
-    /// one this node refused, which holds every carry
-    /// ([`crate::carry::ease`]).
+    /// as they were ([`StartsCame::arose_here`]).
     fn left_alone(&self) {
         let mut came = self.came();
-        let as_before = if came.unplaced > 0 && came.unplaced == came.nowhere {
-            crate::carry::Arose::Unplaced
-        } else {
-            crate::carry::Arose::Here
-        };
+        let as_before = came.arose_here();
         came.nowhere_yet.get_or_insert(as_before);
     }
 
@@ -6425,10 +6427,8 @@ impl CarryStarts {
         }
         Some(if came.there > 0 {
             crate::carry::Arose::There
-        } else if came.unplaced > 0 && came.unplaced == came.nowhere {
-            crate::carry::Arose::Unplaced
         } else {
-            crate::carry::Arose::Here
+            came.arose_here()
         })
     }
 
