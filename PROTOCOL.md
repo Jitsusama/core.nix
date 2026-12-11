@@ -1138,9 +1138,11 @@ weigh, the same ending `while it stands, since it opened with no name
 for that line that a way HERE keeps could bear out`, as what else its
 far end is so refused may say. A quest refused in the first of the
 two ends `; ask again` after those words, so the room that asked
-counts this one among those that can't answer now (The Worker
-Socket, below), and one refused in the second ends as said, since
-no ask again changes it. What this node would ask of it, a build
+counts this one among those that can't answer now, and a node that
+hangs from this one waits on the machines beside it, as where this
+one answers nothing (The Worker Socket, below). One refused in the
+second ends as said, since no ask again changes it. What this node
+would ask of it, a build
 passed on, a lend, a quest or a take by name, its own node is refused
 in the words this page gives, unchanged. The log says as the link
 opens, or once no way kept speaks against its name, `ROOM, which a
