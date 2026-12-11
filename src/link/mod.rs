@@ -17098,7 +17098,10 @@ struct LeftToTheirs {
     names: Option<BTreeSet<String>>,
     /// How many lines were left.
     many: usize,
-    /// The first left, by its id, and the name it was said under.
+    /// The first left, by its id, and the name it was said under:
+    /// the least id among them, the oldest by its stamp, whatever
+    /// order they were left in, since lines held back until an end
+    /// says what it declares are sent in no order a link keeps.
     first: Option<(String, String)>,
 }
 
@@ -17107,8 +17110,9 @@ impl LeftToTheirs {
     fn leave(&mut self, id: &str, body: &Value) {
         let from = body.get("from").and_then(Value::as_str);
         self.many += 1;
-        self.first
-            .get_or_insert_with(|| (id.to_owned(), from.unwrap_or_default().to_owned()));
+        if (self.first.as_ref()).is_none_or(|(first, _)| id < first.as_str()) {
+            self.first = Some((id.to_owned(), from.unwrap_or_default().to_owned()));
+        }
     }
 }
 
@@ -61899,6 +61903,33 @@ mod tests {
             went,
             [1, 3],
             "each that waited goes, once, to an end that says it is no worker"
+        );
+    }
+
+    // 20JEF4's finding (db25afb9), 11 December 2026: a gate went red
+    // by the case of what a catch-up leaves to another machine's
+    // session, on a room under load, where both lines were left
+    // and counted and the log named the other of them. The line named was the first a sending came
+    // to; and lines held back until an end says what it declares
+    // are sent in the order a map of them gives, which is its
+    // hasher's. So the one named is the least by id, the oldest by
+    // its stamp, whatever order they were left in.
+    #[test]
+    fn the_line_named_of_those_left_is_the_least_by_id_whatever_order_they_were_left_in() {
+        let lines = [
+            ("1796964521857-her0n7-1-3", "her0n7"),
+            ("1796964519857-HER0N7-1-1", "HER0N7"),
+            ("1796964520857-QUEST1-1-2", "QUEST1"),
+        ];
+        let mut left = LeftToTheirs::default();
+        for (id, from) in lines {
+            left.leave(id, &json!({"from": from}));
+        }
+        assert_eq!(left.many, 3, "each left is counted");
+        assert_eq!(
+            left.first,
+            Some(("1796964519857-HER0N7-1-1".to_owned(), "HER0N7".to_owned())),
+            "the least by id, left second, and the name it was said under"
         );
     }
 
