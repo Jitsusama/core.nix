@@ -6992,4 +6992,194 @@ mod tests {
             "but its maker is asked of it again, at the fence it shut it at"
         );
     }
+
+    // A maker that says a unit is shut again as it is asked of it
+    // again begins its ten to fifteen minutes again, drawn once, and
+    // wakes what asks it, so the unit is asked of so often while it
+    // stays shut and no faster.
+    #[tokio::test(start_paused = true)]
+    async fn a_unit_its_maker_shuts_again_is_asked_of_ten_minutes_after_the_last_word() {
+        let sensing = Sensing::at(None);
+        let twelve = format!("{TERN}/12");
+        let one = || {
+            let cell = taken("AAAAAA", &[&twelve], Kind::Strict);
+            BTreeMap::from([("aaaaaa".to_owned(), cell)])
+        };
+        let gather = |at: i64| sensing.keep(refused_by(&sensing, one()), at);
+        let woken = || async {
+            let woke = sensing.shut_said_again();
+            tokio::time::timeout(Duration::ZERO, woke).await.is_ok()
+        };
+        gather(1_000);
+        assert_eq!(
+            sensing.shut_asked_again_at(),
+            None,
+            "nothing kept, none due"
+        );
+        let fences = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
+        let shut = std::slice::from_ref(&twelve);
+        let drawn = |said| said + SHUT_ASKED_AGAIN..said + Duration::from_secs(15 * 60);
+        let first = tokio::time::Instant::now();
+        assert!(
+            sensing.shut_by_maker("osprey", shut, &fences),
+            "the first word keeps it"
+        );
+        let due = sensing.shut_asked_again_at().expect("one kept is due");
+        assert!(drawn(first).contains(&due), "due ten to fifteen minutes on");
+        assert!(
+            !woken().await,
+            "a unit newly kept wakes the gathering, not this"
+        );
+        gather(2_000);
+        tokio::time::advance(Duration::from_secs(6 * 60)).await;
+        let second = tokio::time::Instant::now();
+        assert!(
+            !sensing.shut_by_maker("osprey", shut, &fences),
+            "said again, what is kept is as it was"
+        );
+        assert!(woken().await, "but what asks the maker is woken");
+        let due = sensing.shut_asked_again_at().expect("one kept is due");
+        assert!(
+            drawn(second).contains(&due),
+            "to read that it is due ten to fifteen minutes after the last word"
+        );
+        tokio::time::advance(Duration::from_secs(5 * 60)).await;
+        gather(3_000);
+        assert_eq!(
+            sensing.asked_of_maker(),
+            BTreeMap::new(),
+            "eleven minutes after the first word, five after the last, it isn't asked"
+        );
+        let tick = Duration::from_millis(1);
+        tokio::time::advance(due - tick - tokio::time::Instant::now()).await;
+        gather(4_000);
+        assert_eq!(
+            sensing.asked_of_maker(),
+            BTreeMap::new(),
+            "a moment before the time drawn at the last word, it isn't"
+        );
+        tokio::time::advance(tick).await;
+        gather(5_000);
+        assert_eq!(
+            sensing.asked_of_maker()["changes"].units,
+            shut,
+            "at it, it is, as it was drawn once"
+        );
+        assert_eq!(
+            sensing.shut_asked_again_at(),
+            None,
+            "and one due already wakes nothing, so nothing spins on it"
+        );
+    }
+
+    // Only the maker's own answer, at the fence it shut a unit at or
+    // stricter, lets the unit go: an answer to a looser cell's ask
+    // says nothing of what a stricter cell may sense.
+    #[test]
+    fn a_shut_unit_is_opened_by_its_maker_answering_at_its_fence_or_stricter() {
+        let sensing = Sensing::at(None);
+        let twelve = format!("{TERN}/12");
+        let one = || {
+            let cell = taken("AAAAAA", &[&twelve], Kind::Strict);
+            BTreeMap::from([("aaaaaa".to_owned(), cell)])
+        };
+        sensing.keep(refused_by(&sensing, one()), 1_000);
+        let strict = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
+        let loose = BTreeMap::from([(twelve.clone(), Kind::None)]);
+        let asked = std::slice::from_ref(&twelve);
+        assert!(
+            sensing.shut_by_maker("osprey", asked, &strict),
+            "the word keeps it"
+        );
+        assert_eq!(
+            units(&refused_by(&sensing, one())["aaaaaa"]),
+            [""; 0],
+            "so its cell is refused it"
+        );
+        assert_eq!(
+            sensing.opened_by_maker("heron", asked, &strict),
+            0,
+            "another machine's answer opens nothing"
+        );
+        assert_eq!(
+            sensing.opened_by_maker("osprey", asked, &loose),
+            0,
+            "nor does its answer to a looser cell's ask"
+        );
+        assert_eq!(
+            units(&refused_by(&sensing, one())["aaaaaa"]),
+            [""; 0],
+            "so its cell is refused still"
+        );
+        assert_eq!(
+            sensing.opened_by_maker("osprey", asked, &strict),
+            1,
+            "its answer at the fence it shut it at opens it"
+        );
+        assert_eq!(
+            units(&refused_by(&sensing, one())["aaaaaa"]),
+            [twelve.as_str()],
+            "and its cell senses it once more"
+        );
+        assert_eq!(
+            sensing.opened_by_maker("osprey", asked, &strict),
+            0,
+            "and its next answer opens nothing more, none being kept"
+        );
+    }
+
+    // Where two cells are refused a unit, the maker is asked of it
+    // again at the stricter one's fence, so its answer tells both;
+    // and what was refused is forgotten once nothing is kept shut, so
+    // a later word is asked of again only as a gathering refuses it.
+    #[tokio::test(start_paused = true)]
+    async fn a_shut_unit_is_asked_again_at_the_strictest_fence_of_the_cells_refused_it() {
+        let sensing = Sensing::at(None);
+        let twelve = format!("{TERN}/12");
+        let two = || {
+            BTreeMap::from([
+                (
+                    "aaaaaa".to_owned(),
+                    taken("AAAAAA", &[&twelve], Kind::Strict),
+                ),
+                (
+                    "bbbbbb".to_owned(),
+                    taken("BBBBBB", &[&twelve], Kind::Fence),
+                ),
+            ])
+        };
+        sensing.keep(refused_by(&sensing, two()), 1_000);
+        let loose = BTreeMap::from([(twelve.clone(), Kind::None)]);
+        let strict = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
+        let shut = std::slice::from_ref(&twelve);
+        assert!(
+            sensing.shut_by_maker("osprey", shut, &loose),
+            "shut at the loosest fence, it is kept"
+        );
+        let judged = refused_by(&sensing, two());
+        assert_eq!(
+            judged.values().map(units).collect::<Vec<_>>(),
+            [Vec::<String>::new(), Vec::new()],
+            "and both cells are refused it"
+        );
+        sensing.keep(judged, 2_000);
+        tokio::time::advance(SHUT_ASKED_AGAIN).await;
+        assert_eq!(
+            sensing.asked_of_maker()["changes"].fences,
+            strict,
+            "its maker is asked of it again at the stricter cell's fence"
+        );
+        assert_eq!(sensing.opened_by_maker("osprey", shut, &strict), 1);
+        sensing.keep(refused_by(&sensing, BTreeMap::new()), 3_000);
+        assert!(
+            sensing.shut_by_maker("osprey", shut, &strict),
+            "said shut again with no cell left, it is kept"
+        );
+        tokio::time::advance(SHUT_ASKED_AGAIN).await;
+        assert_eq!(
+            sensing.asked_of_maker(),
+            BTreeMap::new(),
+            "but no gathering refused it since, so nothing is asked of again"
+        );
+    }
 }
