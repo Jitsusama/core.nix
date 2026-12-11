@@ -181,10 +181,12 @@ async fn a_run_saying_an_act_and_a_command_too_runs_neither() {
         refused.map(|came| String::from_utf8_lossy(&came.out).into_owned()),
         Err(
             "an act runs the words its machine declares and no others: this ask names a \
-             command too, so nothing is run"
+             command too, so nothing is run; ask the act by its name alone, as `mycelium \
+             act NAME --on MACHINE`"
                 .to_owned()
         ),
-        "which was meant is not the node's to choose, so the whole ask is refused"
+        "which was meant is not the node's to choose, so the whole ask is refused, \
+         ending with the ask that works"
     );
 }
 
@@ -346,7 +348,12 @@ async fn an_agent_saying_its_act_came_from_another_machine_has_nothing_run() {
         ),
         "the refusal says who alone may say where an ask came from: {refused}"
     );
-    let kept = fs::read_to_string(socket.with_file_name("runs.jsonl")).unwrap_or_default();
+    let record = socket.with_file_name("runs.jsonl");
+    let kept = if record.exists() {
+        fs::read_to_string(&record).expect("the record of runs reads")
+    } else {
+        String::new()
+    };
     assert_eq!(kept, "", "and nothing is kept as run, since nothing ran");
 }
 
@@ -376,8 +383,13 @@ async fn an_act_no_declaration_names_is_refused_saying_those_it_does() {
     let unnamed = asked_through(socket.clone(), act_of("Says So", "skiff")).await;
     assert_eq!(
         unnamed.err(),
-        Some("an act's name is one to 64 small letters, digits and dashes".to_owned()),
-        "a name that is none an act goes by is refused as that, declared or not"
+        Some(
+            "an act's name is one to 64 small letters, digits and dashes: ask one its \
+             machine declares, as `mycelium act NAME --on MACHINE`"
+                .to_owned()
+        ),
+        "a name that is none an act goes by is refused as that, declared or not, ending \
+         with the ask that works"
     );
     let empty = asked_through(socket, act_of("runs-nothing", "skiff")).await;
     assert_eq!(
@@ -428,9 +440,12 @@ async fn an_act_runs_a_program_outside_the_store_and_none_named_by_no_whole_path
         assert_eq!(
             refused.err(),
             Some(format!(
-                "skiff's act {name} runs {program}, which is no whole path, so it isn't run"
+                "skiff's act {name} runs {program}, which is no whole path, so it isn't \
+                 run. Its declaration is at fault: a session that meets this tells its \
+                 orchestrator, as a finding"
             )),
-            "a program named by no whole path is never looked for"
+            "a program named by no whole path is never looked for, and the refusal says \
+             whose fault it is and who is told"
         );
     }
 }
@@ -456,8 +471,13 @@ async fn one_act_of_a_name_runs_on_a_machine_at_a_time_and_again_once_it_ended()
     let second = asked_through(socket.clone(), act_of("waits", "skiff")).await;
     assert_eq!(
         second.err(),
-        Some("skiff runs waits now, asked by the person".to_owned()),
-        "a second of its name is refused while the first runs, saying who asked that one"
+        Some(
+            "skiff runs waits now, asked by the person: nothing is queued, so ask it again \
+             once that one ends"
+                .to_owned()
+        ),
+        "a second of its name is refused while the first runs, saying who asked that one \
+         and the ask that works"
     );
     let other = asked_through(socket.clone(), act_of("says-so", "skiff")).await;
     assert_eq!(
@@ -510,8 +530,12 @@ async fn an_act_asked_by_a_session_is_kept_and_refused_by_that_sessions_address(
     let second = asked_through(socket.clone(), act_of("waits", "skiff")).await;
     assert_eq!(
         second.err(),
-        Some("skiff runs waits now, asked by WCJQSG".to_owned()),
-        "and whoever asks the name meanwhile is told that address"
+        Some(
+            "skiff runs waits now, asked by WCJQSG: nothing is queued, so ask it again \
+             once that one ends"
+                .to_owned()
+        ),
+        "and whoever asks the name meanwhile is told that address, and the ask that works"
     );
     drop(first);
 }
@@ -564,4 +588,203 @@ async fn an_act_asked_of_another_machine_runs_what_that_machine_declares_and_eac
         "what the machine named refuses comes back in its own words"
     );
     stop(nodes).await;
+}
+
+/// A node of skiff's reaching no machine, which keeps its runs and
+/// reads its declaration under `dir`, asked as the node asks itself,
+/// vouching that the person does: no client is there to judge.
+fn skiff_asked_by_the_person(dir: &Path) -> Shared<Memory> {
+    let mut shared = skiff_alone_keeping(dir);
+    shared.runs = Arc::new(runs_of(&dir.join("node.sock")));
+    shared.declared = dir.join("declared.json");
+    shared.vouched = Some(Arc::new(Vouched {
+        by: By::Person,
+        charged: None,
+        unfenced: None,
+        sprouted_from: None,
+    }));
+    shared
+}
+
+/// The act `name` on `machine` as the run it is between nodes.
+fn act_as_a_run(name: &str, machine: &str) -> Run {
+    let act = crate::wire::Act {
+        name: name.to_owned(),
+        on: machine.to_owned(),
+    };
+    act.run()
+}
+
+/// Asks `shared` the act `name` of `machine`, another's, answering
+/// what it says as it goes.
+async fn act_asked_of(shared: &Shared<Memory>, name: &str, machine: &str) -> mpsc::Receiver<Ran> {
+    let asked = shared.run(act_as_a_run(name, machine)).await;
+    asked.expect("the act is asked of its machine").1
+}
+
+/// What an act that was asked says next, from `says`.
+async fn next_said(says: &mut mpsc::Receiver<Ran>) -> Option<Ran> {
+    tokio::time::timeout(PATIENCE, says.recv())
+        .await
+        .expect("the act says how it went in time")
+}
+
+// Council, 11 December 2026: what crosses a link for an act was said
+// to be made of its name and its machine alone, and no case held it.
+// A run saying its act beside a folder, a quest, who it was asked by,
+// what it would rather have and an asker of its own choosing crosses
+// as the act's name and machine with who the node judged asks, and
+// with nothing else it said.
+#[tokio::test]
+async fn an_act_crosses_a_link_as_its_name_and_its_machine_and_nothing_else_its_run_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = skiff_asked_by_the_person(dir.path());
+    let kestrel = shared.asks.running_as("kestrel", vec![Ran::Exited(0)]);
+    let mut said = run_of("kestrel", "true");
+    said.command = Vec::new();
+    said.act = Some(crate::wire::Acting {
+        name: "says-so".to_owned(),
+        asker: Some("T3RN22".to_owned()),
+    });
+    said.quest = Some("QEST-20261115-HARBOR".to_owned());
+    said.asked_by = Some(By::Person);
+    (said.proven, said.made, said.made_alike) = (true, true, true);
+    said.work.prefers = vec![Need::Machine("tern".to_owned())];
+    said.work.tolerates = vec!["disk-filling".to_owned()];
+    said.work.may_wait = true;
+    let (on, mut says) = shared.run(said).await.expect("skiff asks it of kestrel");
+    assert_eq!(on, "kestrel", "it runs on the machine it names");
+    assert_eq!(
+        next_said(&mut says).await,
+        Some(Ran::Exited(0)),
+        "what kestrel says of it comes back"
+    );
+    let crossed = kestrel.lock().expect("what kestrel was asked");
+    let [(crossed, _)] = crossed.as_slice() else {
+        panic!("kestrel is asked one run: {}", crossed.len());
+    };
+    let mut only = act_as_a_run("says-so", "kestrel");
+    only.by = Some(By::Person);
+    assert_eq!(
+        crossed, &only,
+        "what crosses is the act's name and machine with who the node judged asks: no \
+         folder, quest, preference or mark its run said, and no asker it named itself"
+    );
+}
+
+// A node from before named acts reads past the word and refuses the
+// run that is left, which names no command, in words that say
+// nothing of acts. Its asker hears what that means and who is told;
+// any other failure comes as the machine said it.
+#[tokio::test]
+async fn an_older_nodes_refusal_of_an_act_is_heard_as_what_it_means_and_any_other_as_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = skiff_asked_by_the_person(dir.path());
+    let unread = "kestrel refused the run: nothing to run: name a command";
+    let full = "tern refused the run: its disk is full";
+    let _kestrel = shared
+        .asks
+        .running_as("kestrel", vec![Ran::Failed(unread.to_owned())]);
+    let _tern = shared
+        .asks
+        .running_as("tern", vec![Ran::Failed(full.to_owned())]);
+    let mut says = act_asked_of(&shared, "says-so", "kestrel").await;
+    assert_eq!(
+        next_said(&mut says).await,
+        Some(Ran::Failed(
+            "kestrel's node is from before named acts, so nothing ran there, and nothing \
+             asked runs one there until it takes a newer node: a session that meets this \
+             tells its orchestrator, as a finding"
+                .to_owned()
+        )),
+        "an older node's refusal of a run with no command is said as what it means, \
+         with who is told"
+    );
+    let mut says = act_asked_of(&shared, "says-so", "tern").await;
+    assert_eq!(
+        next_said(&mut says).await,
+        Some(Ran::Failed(full.to_owned())),
+        "any other failure is heard as the machine said it"
+    );
+}
+
+// Council, 11 December 2026: three of an act's refusals left no line
+// in the node's log, so whoever keeps the machine read nothing there
+// of an act asked and refused. Each leaves one, as a run's does, and
+// ends with the ask that works.
+#[tokio::test]
+async fn each_refusal_of_an_act_leaves_one_line_in_the_nodes_log_and_names_the_ask_that_works() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = skiff_asked_by_the_person(dir.path());
+    declares_acts(
+        &dir.path().join("node.sock"),
+        &json!({"waits": {"runs": [stored("sleep"), "600"]}}),
+    );
+    let running = shared.acts.begin("waits", "K3STR1", "skiff");
+    let _running = running.expect("nothing of the name runs yet");
+    let mut several = act_as_a_run("waits", "skiff");
+    several.work.needs.push(Need::Machine("kestrel".to_owned()));
+    let mut nowhere = act_as_a_run("waits", "skiff");
+    nowhere.work.needs.clear();
+    let unnamed = act_as_a_run("Says So", "skiff");
+    let again = "nothing is queued, so ask it again once that one ends";
+    let named = "as `mycelium act NAME --on MACHINE`";
+    for (asked, ends, how) in [
+        (act_as_a_run("waits", "skiff"), again, "a name running now"),
+        (unnamed, named, "a name none goes by"),
+        (several, named, "one naming two machines"),
+        (nowhere, named, "one naming no machine"),
+    ] {
+        let before = crate::lines::said().len();
+        let Err(why) = shared.run(asked).await else {
+            panic!("{how} is refused, and it was begun");
+        };
+        assert!(
+            why.ends_with(ends),
+            "{how} is refused ending with the ask that works: {why}"
+        );
+        let said = crate::lines::said();
+        let logged: Vec<&String> = said[before..]
+            .iter()
+            .filter(|line| line.starts_with("a run is refused"))
+            .collect();
+        assert_eq!(
+            logged,
+            [&format!("a run is refused: {}", why.escape_debug())],
+            "{how} leaves its refusal in the node's log, once"
+        );
+    }
+}
+
+// Council, 11 December 2026: an act handed on to another machine was
+// counted nowhere, so the room it ran on could be let go, or its link
+// rested, under it. It counts as a run handed on does, from before
+// its machine answers until it says how it ended.
+#[tokio::test]
+async fn an_act_handed_on_counts_as_a_run_on_its_machine_until_it_says_how_it_ended() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = skiff_asked_by_the_person(dir.path());
+    let kestrel = shared.asks.running_as("kestrel", Vec::new());
+    let mut says = act_asked_of(&shared, "says-so", "kestrel").await;
+    assert_eq!(
+        shared.demand.runs_on("kestrel"),
+        1,
+        "while it runs there it is one run handed on to kestrel, which holds its room"
+    );
+    let ends = {
+        let asked = kestrel.lock().expect("what kestrel was asked");
+        let (_, ends) = asked.first().expect("kestrel was asked the act");
+        ends.clone()
+    };
+    (ends.send(Ran::Exited(0)).await).expect("kestrel says how it ended");
+    assert_eq!(
+        next_said(&mut says).await,
+        Some(Ran::Exited(0)),
+        "how it ended comes back"
+    );
+    assert_eq!(
+        shared.demand.runs_on("kestrel"),
+        0,
+        "once it said how it ended it counts no more"
+    );
 }

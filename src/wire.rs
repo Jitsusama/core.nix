@@ -4561,12 +4561,12 @@ mod tests {
 
     // Between nodes an act is a run that names no command and says
     // its act, with who asked it where a node proved a session asks.
-    // A run that is none says nothing of it, so a node from before the
-    // word reads every run as it did; and that node reads past the
-    // word in one that says it, and is left a run with no command,
-    // which it refuses.
+    // A run that is none writes no such key, so a node from before the
+    // word is sent every run as it was. What that node makes of a run
+    // that says its act is shown where a node hears it
+    // (`src/node/tests/acted.rs`), not here.
     #[test]
-    fn a_run_says_the_act_it_is_only_where_it_is_one_so_an_older_node_reads_it() {
+    fn a_run_says_the_act_it_is_only_where_it_is_one_and_any_other_writes_no_such_key() {
         let act = r#""act":{"name":"wake-watcher","asker":"K3STR1"}"#;
         let said = format!(r#"{{"Run":{{"work":{{}},"command":[],"from":"tern",{act}}}}}"#);
         let request = serde_json::from_str::<Request>(&said).expect("a run saying its act reads");
@@ -4577,7 +4577,8 @@ mod tests {
         );
         assert_eq!(
             serde_json::from_str::<Request>(&written).expect("it reads back"),
-            request
+            request,
+            "what it writes reads back as the run it was, its act and asker among it"
         );
         let unasked = r#"{"Run":{"work":{},"command":[],"act":{"name":"wake-watcher"}}}"#;
         let request = serde_json::from_str::<Request>(unasked).expect("an act of no asker reads");
@@ -4588,11 +4589,12 @@ mod tests {
         );
         let plain = r#"{"Run":{"work":{},"command":["true"]}}"#;
         let request = serde_json::from_str::<Request>(plain).expect("a run reads");
-        assert!(
-            !serde_json::to_string(&request)
-                .expect("a run writes")
-                .contains("act"),
-            "a run that is no act says nothing of one, as nodes before the word wrote runs"
+        let written = serde_json::to_value(&request).expect("a run writes");
+        assert_eq!(
+            written["Run"].get("act"),
+            None,
+            "a run that is no act writes no such key, as nodes before the word wrote \
+             runs: {written}"
         );
     }
 }

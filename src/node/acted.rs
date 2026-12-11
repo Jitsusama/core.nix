@@ -19,7 +19,7 @@
 
 use tokio::sync::mpsc;
 
-use super::{Shared, refused};
+use super::{Shared, demand, refused};
 use crate::placement::Need;
 use crate::store::Store;
 use crate::wire::{Act, Acting, By, Ran, Request, Run};
@@ -32,10 +32,21 @@ pub(super) const NAMES_NO_COMMAND: &str = "nothing to run: name a command";
 
 /// What an asker reads in place of `machine`'s refusal of a run with
 /// no command, where what it asked was an act: that machine's node,
-/// or a link's end on the way to it, is from before the word.
+/// or a link's end on the way to it, is from before the word. No ask
+/// mends that, so it says who is told.
 fn older(machine: &str) -> String {
-    format!("{machine}'s node is from before named acts, so nothing ran there")
+    format!(
+        "{machine}'s node is from before named acts, so nothing ran there, and nothing \
+         asked runs one there until it takes a newer node: {}",
+        acts::TELLS
+    )
 }
+
+/// What refuses an act whose run names no machine, or several: an act
+/// is never placed, so it ends with the ask that names one.
+const NAMES_NO_ONE_MACHINE: &str = "an act names the one machine it runs on, and this names \
+                                    none or several: ask it as `mycelium act NAME --on \
+                                    MACHINE`";
 
 /// Who asks an act, as a refusal and the record say it: the cell's
 /// address the asking node proved, else the person where that node
@@ -52,10 +63,17 @@ fn who(asker: Option<&str>, by: By) -> String {
 /// asker hears it: all of it as it comes, but for the one refusal a
 /// node from before named acts makes of it ([`NAMES_NO_COMMAND`]),
 /// said as what it is ([`older`]). Dropping what this answers lets
-/// the act go there.
-fn heard_from(mut said: mpsc::Receiver<Ran>, machine: String) -> mpsc::Receiver<Ran> {
+/// the act go there. It holds `handed`, the act's count as a run
+/// handed on to that machine, until the act says how it ended, says
+/// no more, or its asker lets go.
+fn heard_from(
+    mut said: mpsc::Receiver<Ran>,
+    machine: String,
+    handed: demand::Running,
+) -> mpsc::Receiver<Ran> {
     let (ran, heard) = mpsc::channel(run::BACKLOG);
     tokio::spawn(async move {
+        let _handed = handed;
         let unread = format!("{machine} refused the run: {NAMES_NO_COMMAND}");
         loop {
             let next = tokio::select! {
@@ -67,7 +85,8 @@ fn heard_from(mut said: mpsc::Receiver<Ran>, machine: String) -> mpsc::Receiver<
                 Some(next) => next,
                 None => return,
             };
-            if ran.send(next).await.is_err() {
+            let ends = next.ends();
+            if ran.send(next).await.is_err() || ends {
                 return;
             }
         }
@@ -105,6 +124,7 @@ impl<S: Store> Shared<S> {
             return Err(acts::NAMES_A_COMMAND.to_owned());
         }
         if !acts::named(&name) {
+            refused(acts::UNNAMED);
             return Err(acts::UNNAMED.to_owned());
         }
         let (judged, sessions) = self.judged().await?;
@@ -132,7 +152,7 @@ impl<S: Store> Shared<S> {
                 self.address_of(&listed, &session).to_owned()
             }),
         };
-        let on = self.act_runs_on(&asked)?;
+        let on = self.act_runs_on(&asked).inspect_err(|why| refused(why))?;
         let from = asked.from.clone().unwrap_or_else(|| self.machine.clone());
         let id = format!(
             "{}.{}",
@@ -153,9 +173,9 @@ impl<S: Store> Shared<S> {
             let declarers = &self.runs.declarers;
             let words = acts::words(&self.declared, &name, declarers, &self.machine)
                 .inspect_err(|why| refused(why))?;
-            let held = self
-                .acts
-                .begin(&name, &who(cell.as_deref(), by), &self.machine)?;
+            let held = (self.acts)
+                .begin(&name, &who(cell.as_deref(), by), &self.machine)
+                .inspect_err(|why| refused(why))?;
             started["command"] = serde_json::json!(run::kept_command(&words));
             let (ran, said) = mpsc::channel(run::BACKLOG);
             tokio::spawn(async move {
@@ -177,7 +197,10 @@ impl<S: Store> Shared<S> {
                 name: name.clone(),
                 asker: cell.clone(),
             });
-            heard_from(self.asks.run(&on, sent).await?, on.clone())
+            // Counted as handed on before its machine answers, as a
+            // run is, so a room it is on its way to isn't let go.
+            let handed = self.demand.running_on(&on);
+            heard_from(self.asks.run(&on, sent).await?, on.clone(), handed)
         };
         run::journal(&self.runs.journal, &started);
         Ok((on, run::journaled(self.runs.journal.clone(), id, said)))
@@ -196,10 +219,7 @@ impl<S: Store> Shared<S> {
         });
         match (named.next(), named.next()) {
             (Some(one), None) => Ok(one.clone()),
-            _ => Err(
-                "an act names the one machine it runs on, and this names none or several"
-                    .to_owned(),
-            ),
+            _ => Err(NAMES_NO_ONE_MACHINE.to_owned()),
         }
     }
 }

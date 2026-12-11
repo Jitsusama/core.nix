@@ -37,13 +37,23 @@ pub const NAME_MOST: usize = 64;
 /// The most names a refusal says of the acts a machine declares.
 const SAID_MOST: usize = 16;
 
-/// What refuses a name that is none an act goes by ([`named`]).
-pub const UNNAMED: &str = "an act's name is one to 64 small letters, digits and dashes";
+/// What a refusal no ask mends ends with. What is wrong there is the
+/// machine's configuration or its node's age, which is no asker's to
+/// mend and nothing the person is asked for by default: a session
+/// says it where its work is ordered.
+pub const TELLS: &str = "a session that meets this tells its orchestrator, as a finding";
+
+/// What refuses a name that is none an act goes by ([`named`]),
+/// ending with the ask that works.
+pub const UNNAMED: &str = "an act's name is one to 64 small letters, digits and dashes: ask \
+                           one its machine declares, as `mycelium act NAME --on MACHINE`";
 
 /// What refuses a run that says it is an act and names a command too:
 /// neither is run, since which was meant is not the node's to choose.
+/// It ends with the ask that works.
 pub const NAMES_A_COMMAND: &str = "an act runs the words its machine declares and no others: \
-                                   this ask names a command too, so nothing is run";
+                                   this ask names a command too, so nothing is run; ask the \
+                                   act by its name alone, as `mycelium act NAME --on MACHINE`";
 
 /// Whether `name` is one an act goes by: one to [`NAME_MOST`] small
 /// letters, digits and dashes. It is said in refusals and kept in
@@ -94,9 +104,16 @@ struct Said {
 ///
 /// # Errors
 ///
-/// When the file isn't sealed so, or can't be read.
+/// When the file isn't sealed so, or can't be read, which only the
+/// machine's configuration mends, so it says who is told ([`TELLS`]).
 pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>, String> {
-    let unfit = |why: String| format!("what {} declares can't name an act: {why}", file.display());
+    let unfit = |why: String| {
+        format!(
+            "what {} declares can't name an act: {why}. The machine's own configuration \
+             mends that: {TELLS}",
+            file.display()
+        )
+    };
     crate::declared::sealed(file, declarers).map_err(unfit)?;
     let text = fs::read(file).map_err(|error| unfit(format!("it can't be read: {error}")))?;
     let said =
@@ -118,7 +135,8 @@ pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>,
 /// When the name is none an act goes by, the file isn't sealed, it
 /// declares no act of that name, saying those it does, or the act's
 /// first word is no whole path, which would be found by where the
-/// node happens to stand.
+/// node happens to stand. Each that no ask mends says who is told
+/// ([`TELLS`]).
 pub fn words(
     file: &Path,
     name: &str,
@@ -135,7 +153,8 @@ pub fn words(
     let program = act.runs.first().map_or("", String::as_str);
     if !Path::new(program).is_absolute() {
         return Err(format!(
-            "{machine}'s act {name} runs {program}, which is no whole path, so it isn't run"
+            "{machine}'s act {name} runs {program}, which is no whole path, so it isn't \
+             run. Its declaration is at fault: {TELLS}"
         ));
     }
     Ok(act.runs.clone())
@@ -143,10 +162,15 @@ pub fn words(
 
 /// What refuses the act `name` on `machine`, which declares `all` and
 /// none of that name: the names it does declare, the first
-/// [`SAID_MOST`] as they sort, so whoever asked reads what to ask.
+/// [`SAID_MOST`] as they sort, so whoever asked reads what to ask;
+/// where it declares none no ask works, so it says who is told
+/// ([`TELLS`]).
 fn undeclared(machine: &str, name: &str, all: &BTreeMap<String, Act>) -> String {
     if all.is_empty() {
-        return format!("{machine} declares no act named {name}; it declares none");
+        return format!(
+            "{machine} declares no act named {name}; it declares none, and declaring one \
+             is its configuration's: {TELLS}"
+        );
     }
     let names: Vec<&str> = all.keys().take(SAID_MOST).map(String::as_str).collect();
     let more = match all.len() - names.len() {
@@ -172,11 +196,15 @@ impl Going {
     /// # Errors
     ///
     /// When an act of that name runs here now, saying who asked that
-    /// one: it is never queued and never begun twice.
+    /// one and the ask that works: it is never queued and never begun
+    /// twice.
     pub fn begin(self: &Arc<Self>, name: &str, asker: &str, machine: &str) -> Result<Held, String> {
         let mut going = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(first) = going.get(name) {
-            return Err(format!("{machine} runs {name} now, asked by {first}"));
+            return Err(format!(
+                "{machine} runs {name} now, asked by {first}: nothing is queued, so ask it \
+                 again once that one ends"
+            ));
         }
         going.insert(name.to_owned(), asker.to_owned());
         Ok(Held {
@@ -197,5 +225,291 @@ impl Drop for Held {
     fn drop(&mut self) {
         let mut going = self.going.0.lock().unwrap_or_else(PoisonError::into_inner);
         going.remove(&self.name);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::path::PathBuf;
+
+    use serde_json::json;
+
+    use super::*;
+
+    /// What a refusal no asker can mend ends with.
+    const TELLS: &str = "a session that meets this tells its orchestrator, as a finding";
+
+    /// The accounts a test's declaration is sealed by: root, the account a
+    /// build's sandbox shows root as, and the test's own, which wrote it.
+    fn declarers() -> Vec<u32> {
+        vec![0, 65534, rustix::process::getuid().as_raw()]
+    }
+
+    /// A machine's declaration in `folder` whose `acts` are `acts`,
+    /// beside what a declaration says of its machine already.
+    fn declaring(folder: &Path, acts: &serde_json::Value) -> PathBuf {
+        let file = folder.join("declared.json");
+        let said = json!({
+            "reach": [], "outlives": [], "costs_money": false, "taints": [],
+            "acts": acts,
+        });
+        fs::write(&file, said.to_string()).expect("the declaration is written");
+        file
+    }
+
+    #[test]
+    fn a_declared_act_gives_the_words_its_machine_declares_and_no_others() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        // The words a system's module and a Mac's write for an act.
+        let unit = [
+            "/run/current-system/sw/bin/systemctl",
+            "start",
+            "--wait",
+            "--no-ask-password",
+            "mycelium-act-wake-watcher.service",
+        ];
+        let file = declaring(
+            folder.path(),
+            &json!({
+                "wake-watcher": {"runs": unit, "does": "wakes the watcher"},
+                "mend-clock": {"runs": ["/run/current-system/sw/bin/mycelium-acts-mend-clock"]},
+            }),
+        );
+        assert_eq!(
+            words(&file, "wake-watcher", &declarers(), "kestrel"),
+            Ok(unit.map(str::to_owned).to_vec()),
+            "an act runs exactly the words declared for its name, a program in the \
+             system's profile among them, which the node looks for nowhere"
+        );
+        assert_eq!(
+            words(&file, "mend-clock", &declarers(), "kestrel"),
+            Ok(vec![
+                "/run/current-system/sw/bin/mycelium-acts-mend-clock".to_owned()
+            ]),
+            "an act that says no `does` is one all the same, of one word"
+        );
+    }
+
+    #[test]
+    fn an_act_no_declaration_names_is_refused_saying_those_it_does() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = declaring(
+            folder.path(),
+            &json!({
+                "wake-watcher": {"runs": ["/bin/true"]},
+                "mend-clock": {"runs": ["/bin/true"], "does": "sets the clock"},
+            }),
+        );
+        assert_eq!(
+            words(&file, "wake", &declarers(), "kestrel"),
+            Err(
+                "kestrel declares no act named wake; it declares: mend-clock, wake-watcher"
+                    .to_owned()
+            ),
+            "a name no act goes by here is refused with the names that are, as they sort"
+        );
+        let none = format!(
+            "kestrel declares no act named wake; it declares none, and declaring one is \
+             its configuration's: {TELLS}"
+        );
+        let empty = declaring(folder.path(), &json!({}));
+        assert_eq!(
+            words(&empty, "wake", &declarers(), "kestrel"),
+            Err(none.clone()),
+            "a machine declaring no act says so, and who is told"
+        );
+        for unread in [
+            json!({"reach": [], "costs_money": false}).to_string(),
+            json!({"acts": ["wake"]}).to_string(),
+            "not JSON at all".to_owned(),
+        ] {
+            fs::write(&empty, &unread).expect("the declaration is written");
+            assert_eq!(
+                words(&empty, "wake", &declarers(), "kestrel"),
+                Err(none.clone()),
+                "a declaration that says no acts by name declares none: {unread}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_refusal_says_the_first_sixteen_names_and_how_many_more() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let rows = |count: usize| {
+            let acts: serde_json::Map<String, serde_json::Value> = (0..count)
+                .map(|at| (format!("act-{at:02}"), json!({"runs": ["/bin/true"]})))
+                .collect();
+            let file = declaring(folder.path(), &serde_json::Value::Object(acts));
+            words(&file, "wake", &declarers(), "kestrel").expect_err("it declares no wake")
+        };
+        let sixteen = rows(16);
+        assert!(
+            sixteen.ends_with("act-14, act-15"),
+            "sixteen names are all said, and no more counted: {sixteen}"
+        );
+        let seventeen = rows(17);
+        assert!(
+            seventeen.ends_with("act-14, act-15, and 1 more"),
+            "of seventeen, sixteen are said and the one left is counted: {seventeen}"
+        );
+    }
+
+    #[test]
+    fn a_row_out_of_shape_is_left_out_and_never_the_others() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let long = "a".repeat(NAME_MOST + 1);
+        let file = declaring(
+            folder.path(),
+            &json!({
+                "Wake": {"runs": ["/bin/true"]},
+                "wake watcher": {"runs": ["/bin/true"]},
+                "wake_watcher": {"runs": ["/bin/true"]},
+                long: {"runs": ["/bin/true"]},
+                "runs-nothing": {"runs": []},
+                "runs-a-line": {"runs": "/bin/true now"},
+                "says-no-runs": {"does": "nothing"},
+                "is-a-number": 7,
+                "mend-clock": {"runs": ["/bin/true"]},
+            }),
+        );
+        let all = declared(&file, &declarers()).expect("the file is sealed");
+        assert_eq!(
+            all.keys().collect::<Vec<_>>(),
+            ["mend-clock"],
+            "only the row in shape is an act: a name that is none, no words, words that \
+             are no list, a row with none and one that is no row are each left out"
+        );
+    }
+
+    #[test]
+    fn a_name_that_is_none_is_refused_before_any_file_is_read() {
+        let nowhere = Path::new("/no-such-folder/of-mycelium/declared.json");
+        for name in ["", "Wake", "wake watcher", "wake;true", "wake\n", "../wake"] {
+            assert_eq!(
+                words(nowhere, name, &declarers(), "kestrel"),
+                Err(UNNAMED.to_owned()),
+                "{name:?} is no name an act goes by, and is refused as that"
+            );
+        }
+        assert!(
+            UNNAMED.ends_with("as `mycelium act NAME --on MACHINE`"),
+            "the refusal ends with the ask that works: {UNNAMED}"
+        );
+        assert!(named(&"a".repeat(NAME_MOST)), "a name of 64 letters is one");
+        assert!(!named(&"a".repeat(NAME_MOST + 1)), "one of 65 is none");
+        assert!(
+            named("wake-watcher-2"),
+            "small letters, digits and dashes are a name"
+        );
+    }
+
+    #[test]
+    fn an_asker_carried_is_one_only_in_the_shape_of_an_address_or_an_id() {
+        for said in ["K3STR1", "k3str1", "01a1-b2c3", &"A".repeat(NAME_MOST)] {
+            assert!(
+                asker_said(said),
+                "{said:?} could be a cell's address or a session's id"
+            );
+        }
+        let long = "A".repeat(NAME_MOST + 1);
+        for said in [
+            "",
+            "the person",
+            "K3STR1\n",
+            "K3STR1.",
+            "K\u{e9}STR1",
+            &long,
+        ] {
+            assert!(
+                !asker_said(said),
+                "{said:?} is no address and no id, so it is kept as no asker"
+            );
+        }
+    }
+
+    #[test]
+    fn an_act_whose_first_word_is_no_whole_path_is_refused_and_any_whole_one_is_taken() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = declaring(
+            folder.path(),
+            &json!({
+                "mend-clock": {"runs": ["mend", "now"]},
+                "wake-watcher": {"runs": ["/no-such-folder/of-mycelium/wake"]},
+            }),
+        );
+        assert_eq!(
+            words(&file, "mend-clock", &declarers(), "kestrel"),
+            Err(format!(
+                "kestrel's act mend-clock runs mend, which is no whole path, so it isn't \
+                 run. Its declaration is at fault: {TELLS}"
+            )),
+            "a program found by where the node stands is never run as an act"
+        );
+        assert_eq!(
+            words(&file, "wake-watcher", &declarers(), "kestrel"),
+            Ok(vec!["/no-such-folder/of-mycelium/wake".to_owned()]),
+            "a whole path is taken as declared, there or not: the node looks at no \
+             program, and one that is gone fails as it starts"
+        );
+    }
+
+    #[test]
+    fn a_declaration_another_account_may_change_names_no_act() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = declaring(
+            folder.path(),
+            &json!({"wake-watcher": {"runs": ["/bin/true"]}}),
+        );
+        let refused = |said: Result<Vec<String>, String>, how: &str| {
+            let said = said.expect_err("an unsealed declaration names no act");
+            assert!(
+                said.starts_with(&format!(
+                    "what {} declares can't name an act: ",
+                    file.display()
+                )) && said.ends_with(TELLS),
+                "{how}: the refusal names the file, why it is unfit and who is told: {said}"
+            );
+        };
+        // Sealed by root alone, the file this test's account wrote is one
+        // an account that is no declarer can change.
+        refused(
+            words(&file, "wake-watcher", &[0], "kestrel"),
+            "owned by an account that is no declarer",
+        );
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).expect("it is opened");
+        refused(
+            words(&file, "wake-watcher", &declarers(), "kestrel"),
+            "written by any account",
+        );
+    }
+
+    #[test]
+    fn one_act_of_a_name_runs_at_a_time_and_another_name_beside_it() {
+        let going = Arc::new(Going::default());
+        let first = going
+            .begin("wake-watcher", "K3STR1", "kestrel")
+            .expect("nothing of that name runs yet");
+        assert_eq!(
+            going.begin("wake-watcher", "T3RN22", "kestrel").err(),
+            Some(
+                "kestrel runs wake-watcher now, asked by K3STR1: nothing is queued, so \
+                 ask it again once that one ends"
+                    .to_owned()
+            ),
+            "a second of the name is refused, saying who asked the one that runs and \
+             the ask that works"
+        );
+        let other = going.begin("mend-clock", "T3RN22", "kestrel");
+        assert!(
+            other.is_ok(),
+            "an act of another name runs beside it: {other:?}"
+        );
+        drop(first);
+        let again = going.begin("wake-watcher", "T3RN22", "kestrel");
+        assert!(
+            again.is_ok(),
+            "once the first ended the name runs again: {again:?}"
+        );
     }
 }

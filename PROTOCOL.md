@@ -20373,6 +20373,10 @@ looks at no program they name, in the Nix store or out of it: the
 words are believed as the rest of that file is, so one in a system's
 profile, which root alone writes, stays the same word across builds
 and a switch that changes nothing of an act starts no node again. A
+declared program in a folder an account other than root may write is
+its machine's configuration's fault, and no node looks for it:
+whoever may write there has words of theirs run as the node's own
+account, which holds more than a fenced asker's does. A
 row whose name is none, that isn't in that shape or that runs no
 words is left out, and the others stand. How an act's words reach
 root is theirs to hold, as the machine's configuration writes them
@@ -20399,7 +20403,9 @@ the person, as a link's end is: there it is kept where it is one to
 64 letters, digits and dashes, and left out in any other shape. It
 changes nothing that runs. An act is never placed: it runs on the
 machine named or nowhere, counts for no cores, and no machine is
-made for it.
+made for it. One handed on to another machine counts as a run handed
+on to it does, from before that machine answers until the act says
+how it ended, so its room isn't let go under it.
 
 The machine named runs the words it declares, as its node's own
 account, through no launcher, no fence and no shell, in `/`, with
@@ -20416,27 +20422,41 @@ node's to stop and runs on. One act of a name runs on a machine at
 a time, the name held until the act ends for the node, so not while
 work it left to another account runs on: a second asked meanwhile is
 refused, never queued, as `<machine> runs <name> now, asked by
-<asker>`, the asker a cell's address, `the person`, or `an agent no
-session was proved for`. Nothing asks an act again, here or on the
+<asker>: nothing is queued, so ask it again once that one ends`, the
+asker a cell's address, `the person`, or `an agent no session was
+proved for`. Nothing asks an act again, here or on the
 way: an act refused or failed ran at most once.
 
-It is refused, with nothing run: as `an act's name is one to 64
-small letters, digits and dashes`; as `an act runs the words its
+It is refused, with nothing run, and each refusal ends with the ask
+that works from where its asker stands or, where no ask does, says
+whose it is to mend and ends `a session that meets this tells its
+orchestrator, as a finding`, the telling: it is no asker's to mend
+and nothing the person is asked for. As ``an act's name is one to 64
+small letters, digits and dashes: ask one its machine declares, as
+`mycelium act NAME --on MACHINE` ``; as ``an act runs the words its
 machine declares and no others: this ask names a command too, so
-nothing is run`, for a `Run` that says `act` beside any command; as
-`<machine> declares no act named <name>; it declares: <names>`, the
-first 16 as they sort then `, and <n> more`, or `it declares none`;
-as `what <file> declares can't name an act: <why>` where the
-declaration isn't sealed; as `<machine>'s act <name> runs
-<program>, which is no whole path, so it isn't run`; and as a run
-is where its asker or its machine is. A program that isn't there
-fails as a run's does, `{"Failed": "it didn't start: <why>"}`. A
-node from before the word reads past `act` and is
-left a run that names no command, which every node refuses before
-anything runs, and a link's end from before it drops the word
-likewise: the asker reads `<machine>'s node is from before named
-acts, so nothing ran there`. One whose own node is older has the
-ask refused as no request.
+nothing is run; ask the act by its name alone, as `mycelium act NAME
+--on MACHINE` ``, for a `Run` that says `act` beside any command; as
+``an act names the one machine it runs on, and this names none or
+several: ask it as `mycelium act NAME --on MACHINE` ``, for one
+needing no machine or more than one; as `<machine> declares no act
+named <name>; it declares: <names>`, the first 16 as they sort then
+`, and <n> more`, or `it declares none, and declaring one is its
+configuration's:` then the telling; as `what <file> declares can't
+name an act: <why>. The machine's own configuration mends that:`
+then the telling, where the declaration isn't sealed; as
+`<machine>'s act <name> runs <program>, which is no whole path, so
+it isn't run. Its declaration is at fault:` then the telling; and as
+a run is where its asker or its machine is. A program that isn't
+there fails as a run's does, `{"Failed": "it didn't start: <why>"}`.
+A node from before the word reads past `act` and is left a run that
+names no command, which every node refuses before anything runs, and
+a link's end from before it drops the word likewise: the asker reads
+`<machine>'s node is from before named acts, so nothing ran there,
+and nothing asked runs one there until it takes a newer node:` then
+the telling. One whose own node is older has the ask refused as no
+request. A node keeps each refusal it makes of an act in its log, as
+`a run is refused: <why>`.
 
 Each machine an act crosses keeps it in `runs.jsonl` as a run, as
 `{"run", "at", "by", "sessions", "from", "on", "act", "asker"}` and
@@ -20445,7 +20465,10 @@ end as a run's. `mycelium act NAME --on MACHINE` asks it once,
 prints what it writes as it comes and exits with its code, or 255
 where it didn't run or its end was never heard, saying which: once
 a node answered `Running` the act may have run. Of a node here from
-before the word it says so in place of that node's words.
+before the word it says so in place of that node's words, as `this
+machine's node is from before named acts, so nothing ran, and
+nothing asked from here runs one until it is started on a build
+that has them:` then the telling.
 
 A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`
