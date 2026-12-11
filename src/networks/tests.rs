@@ -3982,3 +3982,156 @@ fn a_record_cut_for_another_lane_is_found_by_its_name_and_title_alone() {
         );
     }
 }
+
+/// Whether `found` says `asked` could be each of `names`, and picks
+/// none.
+fn could_be(found: &Result<&str, String>, asked: &str, names: &[&str]) -> bool {
+    found.as_ref().is_err_and(|why| {
+        why.starts_with(&format!("{asked} could be "))
+            && names.iter().all(|name| why.contains(name))
+    })
+}
+
+// The owner, 10 and 11 December 2026: a sprout hands back nothing
+// that points a portal at the cell it made. Seen on a room on 11
+// December: a sprout said the address its session was present as,
+// its row then read its new quest's address, and the first found no
+// cell, since a cell was found by its row's address alone.
+#[test]
+fn a_cell_is_found_by_another_address_its_session_goes_by_in_either_case() {
+    let mycelium = harbour_with(vec![saying("KELP02", 5, &["EF5B865E"])]);
+
+    for asked in ["EF5B865E", "ef5b865e"] {
+        assert_eq!(
+            named(&mycelium, asked),
+            Ok("KELP02"),
+            "{asked} missed the cell that goes by it"
+        );
+    }
+}
+
+#[test]
+fn a_cell_is_found_by_the_last_eight_of_its_sessions_id_in_either_case() {
+    let mycelium = harbour_with(vec![ending_in("SPRT01", 5, "eba482f1")]);
+
+    for asked in ["eba482f1", "EBA482F1"] {
+        assert_eq!(
+            named(&mycelium, asked),
+            Ok("SPRT01"),
+            "{asked} missed the cell whose id ends in it"
+        );
+    }
+    // The last eight whole: no more of its id names it, and no less.
+    for asked in ["0000eba482f1", "ba482f1"] {
+        assert_eq!(
+            named(&mycelium, asked),
+            Err(format!("no cell is named {asked}")),
+            "{asked} found a cell by another part of its id"
+        );
+    }
+}
+
+#[test]
+fn a_cell_that_goes_by_the_last_eight_of_its_id_as_an_address_too_is_one() {
+    let mut both = ending_in("BOTH01", 5, "eba482f1");
+    both["presence"] = json!({"addresses": ["BOTH01", "EBA482F1"]});
+    let mycelium = harbour_with(vec![both]);
+
+    assert_eq!(
+        named(&mycelium, "eba482f1"),
+        Ok("BOTH01"),
+        "one cell that goes by it twice was said as several, or missed"
+    );
+}
+
+#[test]
+fn a_cell_is_found_by_each_of_the_sixty_four_addresses_its_session_said_last() {
+    let mycelium = harbour_with(vec![saying_seventy("MANY01")]);
+
+    for asked in ["PAST0006", "past0069"] {
+        assert_eq!(
+            named(&mycelium, asked),
+            Ok("MANY01"),
+            "{asked} is among the sixty-four it said last"
+        );
+    }
+}
+
+// A session says its own addresses, so one that says another's takes
+// nothing from it: the two are several, and neither is picked.
+#[test]
+fn two_cells_that_go_by_one_address_are_several_and_neither_is_picked() {
+    let mycelium = harbour_with(vec![
+        saying("KELP02", 5, &["EF5B865E"]),
+        ending_in("SPRT01", 6, "ef5b865e"),
+        saying("KELP03", 7, &["ef5b865e"]),
+    ]);
+
+    let found = named(&mycelium, "EF5B865E");
+
+    assert!(
+        could_be(&found, "EF5B865E", &["KELP02", "SPRT01", "KELP03"]),
+        "each cell that goes by it is named, for one to be picked: {found:?}"
+    );
+}
+
+// The words his terminal prints where two go by one address: each
+// by its name, for him to type the one he meant.
+#[test]
+fn two_cells_that_go_by_one_address_are_said_by_name_as_either() {
+    let mycelium = harbour_with(vec![
+        saying("KELP02", 5, &["EF5B865E"]),
+        saying("KELP03", 6, &["EF5B865E"]),
+    ]);
+
+    assert_eq!(
+        named(&mycelium, "ef5b865e"),
+        Err("ef5b865e could be KELP02 or KELP03".to_owned()),
+        "the words say what was typed and each cell it could be"
+    );
+}
+
+// A title is a session's own text too. HBZALA, 11 December 2026: a
+// session that says a word of another's title as an address would be
+// found before that title was read, and joined in its place.
+#[test]
+fn a_word_one_cell_says_and_anothers_title_holds_picks_neither() {
+    let mut mycelium = harbour_with(vec![saying("KELP02", 5, &["EF5B865E"])]);
+    let titled = mycelium
+        .cells
+        .iter()
+        .position(|each| each.name == "NAPS01")
+        .expect("the napping cell");
+    mycelium.cells[titled].title = Some("ef5b865e notes".to_owned());
+
+    let found = named(&mycelium, "ef5b865e");
+
+    assert!(
+        could_be(&found, "ef5b865e", &["KELP02", "NAPS01"]),
+        "the cell that says it and the one titled by it are both named: {found:?}"
+    );
+    assert_eq!(
+        named(&mycelium, "notes"),
+        Ok("NAPS01"),
+        "a title's words still find its cell"
+    );
+}
+
+// The end of an id is what a sprout prints of the session it began.
+// A session names itself, so one named as another's id ends would
+// be joined in that one's place: the two are several.
+#[test]
+fn a_name_that_ends_another_cells_id_picks_neither() {
+    let mycelium = harbour_with(vec![
+        session("5EA5ED01", 5, "Named as an id ends", "idle", &[]),
+        ending_in("ENDS01", 6, "5ea5ed01"),
+    ]);
+
+    for asked in ["5EA5ED01", "5ea5ed01"] {
+        let found = named(&mycelium, asked);
+        assert!(
+            could_be(&found, asked, &["5EA5ED01", "ENDS01"]),
+            "{asked} is one cell's name and the end of another's id: {found:?}"
+        );
+    }
+}
