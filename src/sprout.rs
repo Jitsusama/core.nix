@@ -2053,6 +2053,12 @@ pub(crate) mod tests {
         }
     }
 
+    /// Where work that begins with no repository does, asked by the
+    /// one [`asked`] is of: the root its own folder is made under.
+    fn with_none() -> Result<PathBuf, Refusal> {
+        Ok(PathBuf::from("/home/kestrel/.local/state/mycelium-sprouts"))
+    }
+
     fn words(said: &str) -> Seed {
         Seed::Words(said.to_owned())
     }
@@ -2198,13 +2204,18 @@ pub(crate) mod tests {
             "https://elsewhere.org/owner/skiff",
         ] {
             let disk = Held::default().fetching("/home/kestrel/src/skiff", origin);
-            assert!(
-                folder(asked(None, Path::new("/home/kestrel")), &pull, &disk).is_err(),
-                "{origin} isn't the link's"
+            assert_eq!(
+                folder(asked(None, Path::new("/home/kestrel")), &pull, &disk),
+                with_none(),
+                "{origin} isn't the link's, so it begins in no checkout"
             );
         }
         let unknown = Held::of(&["/home/kestrel/src/skiff"], &[]);
-        assert!(folder(asked(None, Path::new("/tmp")), &pull, &unknown).is_err());
+        assert_eq!(
+            folder(asked(None, Path::new("/tmp")), &pull, &unknown),
+            with_none(),
+            "a folder of the repository's name that fetches from nowhere isn't its checkout"
+        );
     }
 
     // A checkout was taken as the link's by its origin holding the
@@ -2225,7 +2236,7 @@ pub(crate) mod tests {
             "https://mirror/example.org/owner/skiff",
             "example.org/owner/skiff",
         ] {
-            assert!(begun(other).is_err(), "{other} isn't the link's");
+            assert_eq!(begun(other), with_none(), "{other} isn't the link's");
         }
         for same in [
             "ssh://git@example.org:22/owner/skiff.git",
@@ -2256,8 +2267,9 @@ pub(crate) mod tests {
             "https://exa_mple.org/owner/skiff",
         ] {
             let disk = Held::default().fetching("/home/kestrel/src/skiff", other);
-            assert!(
-                folder(asked(None, Path::new("/home/kestrel")), &pull, &disk).is_err(),
+            assert_eq!(
+                folder(asked(None, Path::new("/home/kestrel")), &pull, &disk),
+                with_none(),
                 "{other} isn't the link's"
             );
         }
@@ -2397,7 +2409,11 @@ pub(crate) mod tests {
             "https://example.org/owner/sk$iff",
         ] {
             assert_eq!(repository(walking), None, "{walking}");
-            assert!(folder(asked(None, Path::new("/tmp")), &link(walking), &disk).is_err());
+            assert_eq!(
+                folder(asked(None, Path::new("/tmp")), &link(walking), &disk),
+                with_none(),
+                "{walking} leads to no checkout, so it begins in none"
+            );
         }
     }
 
@@ -2413,11 +2429,10 @@ pub(crate) mod tests {
             ),
             Ok(PathBuf::from("/home/kestrel/src/tern/src"))
         );
-        assert!(
-            folder(asked(None, Path::new("/tmp")), &pull, &disk)
-                .unwrap_err()
-                .why
-                .contains("--in")
+        assert_eq!(
+            folder(asked(None, Path::new("/tmp")), &pull, &disk),
+            with_none(),
+            "asked from no repository, its link's checked out nowhere here, it begins with none"
         );
     }
 
@@ -2700,8 +2715,9 @@ pub(crate) mod tests {
             Ok(PathBuf::from(BASIN)),
             "one to no path begins at the checkout's top"
         );
-        assert!(
-            begun("https://elsewhere.org/owner/basin/pull/7").is_err(),
+        assert_eq!(
+            begun("https://elsewhere.org/owner/basin/pull/7"),
+            with_none(),
             "another host's repository of that name isn't it"
         );
     }
