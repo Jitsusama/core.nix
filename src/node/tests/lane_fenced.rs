@@ -157,6 +157,49 @@ async fn a_hold_tells_no_fence_while_two_presences_name_one_session() {
     );
 }
 
+// Council 000044 (F1, F10, F14), 11 December 2026: the two were
+// counted among the presences that say a want, so one that named a
+// lane which said none was told that lane's hold's fence, and sensed
+// what the hold's own seat may.
+#[tokio::test]
+async fn a_presence_naming_a_lane_that_says_no_want_is_told_no_fence_by_that_lanes_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, open) = skiff(dir.path(), Kind::None, true);
+    let mut quiet = lane("none");
+    quiet["wanting"] = json!([]);
+    let _seat = presented_as(&skiff, quiet).await;
+    let mut second = lane("none");
+    second["addresses"] = json!(["8SCND1"]);
+    skiff.store.start_here("02c3", second, true);
+    assert_eq!(
+        sensed(&skiff, &open).await,
+        [format!("wanted:{TERN}")],
+        "the second senses what is open to every cell alone"
+    );
+}
+
+// A session two presences name is told by no hold, and that holds no
+// other back: a lane one presence names is told by its own hold all
+// the same, where until the change after 11 December 2026 one
+// session named twice left every lane of the machine untold.
+#[tokio::test]
+async fn a_lane_one_presence_names_is_told_by_its_hold_while_another_is_named_twice() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, open) = skiff(dir.path(), Kind::None, true);
+    let _seat = presented(&skiff, "none").await;
+    for (file, address) in [("03d4", "9THRD1"), ("04e5", "9FRTH1")] {
+        let mut says = lane("none");
+        says["session"] = json!("03d4");
+        says["addresses"] = json!([address]);
+        skiff.store.start_here(file, says, true);
+    }
+    assert_eq!(
+        sensed(&skiff, &open).await,
+        [format!("wanted:{OSPREY}"), format!("wanted:{TERN}")],
+        "the lane senses what its hold's fence opens"
+    );
+}
+
 // A node that starts again finds each lane's presence as the node
 // before it kept it, of a process that ended, so it reads as a
 // session that runs nothing: none of its senses is gathered until
