@@ -77,10 +77,15 @@ fn lane(fence: &str) -> Value {
 /// socket, by a process the kernel names in `5e551011`, and the
 /// connection that holds its presence for as long as it is kept.
 async fn presented(skiff: &Shared<Memory>, fence: &'static str) -> Client {
+    presented_as(skiff, lane(fence)).await
+}
+
+/// As [`presented`], the lane saying `says` of itself.
+async fn presented_as(skiff: &Shared<Memory>, says: Value) -> Client {
     let (room, lanes) = (skiff.clone(), lanes_of(skiff));
     tokio::task::spawn_blocking(move || {
         let mut seat = client_with(&room, &lanes);
-        let said = seat.ask(&json!({"Presence": {"presence": lane(fence)}}));
+        let said = seat.ask(&json!({"Presence": {"presence": says}}));
         assert_eq!(
             said,
             json!({"Ok": "Present"}),
@@ -149,6 +154,46 @@ async fn a_hold_tells_no_fence_while_two_presences_name_one_session() {
         sensed(&skiff, &open).await,
         [format!("wanted:{TERN}")],
         "neither senses what is open to the unfenced alone"
+    );
+}
+
+// A node that starts again finds each lane's presence as the node
+// before it kept it, of a process that ended, so it reads as a
+// session that runs nothing: none of its senses is gathered until
+// a process in its hold presents it anew, and from the gathering
+// after that its hold tells its fence.
+#[tokio::test]
+async fn a_lane_kept_by_a_node_that_ended_senses_nothing_until_its_process_presents_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, open) = skiff(dir.path(), Kind::None, true);
+    skiff.store.start_here("01b2", lane("none"), false);
+    assert_eq!(
+        sensed(&skiff, &open).await,
+        Vec::<String>::new(),
+        "no sense of a presence whose process ended is taken or refused"
+    );
+    let _seat = presented(&skiff, "none").await;
+    assert_eq!(
+        sensed(&skiff, &open).await,
+        [format!("wanted:{OSPREY}"), format!("wanted:{TERN}")],
+        "and what its hold's fence opens once its presence is held again"
+    );
+}
+
+// A parked lane's presence stands, and a node takes one up again by
+// its own mark, but a parked session runs nothing, so none of its
+// senses is gathered whatever holds its presence.
+#[tokio::test]
+async fn a_parked_lane_senses_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, open) = skiff(dir.path(), Kind::None, true);
+    let mut parked = lane("none");
+    parked["state"] = json!("parked");
+    skiff.store.start_here("01b2", parked, true);
+    assert_eq!(
+        sensed(&skiff, &open).await,
+        Vec::<String>::new(),
+        "no sense of a session that runs nothing is taken or refused"
     );
 }
 

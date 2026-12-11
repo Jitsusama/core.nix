@@ -315,7 +315,9 @@ areas sharing one would hide one from a reader:
   hold tells none where starts are not kept apart, nor a hold the
   presence names where the node took that presence from no process
   the kernel named in it, and a lane that says it runs strict is
-  judged so.
+  judged so. A lane whose presence reads as of a process that
+  ended, as one a node before this kept, senses nothing until its
+  process presents it, and no sense of a parked lane is gathered.
 - `carried_beside.rs`: the person's carry of a room's seat to a room
   beside it, said by the room's own end of its maker's link. The
   node carries it on itself and keeps it as the person's, in the
