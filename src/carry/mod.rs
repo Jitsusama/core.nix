@@ -7821,6 +7821,32 @@ mod tests {
         );
     }
 
+    // Our council on the hold of a machine a carry failed at (000295,
+    // 11 December 2026): a carry whose share failed because the
+    // machine it went to never came to hold the handover left a line
+    // that said `share` and no more, as one whose own mark or gift
+    // failed here does. A node easing its machine could not tell a
+    // room that takes no handover from a fault of its own, so it held
+    // neither and handed that room its next session five minutes on.
+    // The carry now says where that failure arose, in a word of its
+    // own on its failed line, never in the prose beside it.
+    #[test]
+    fn a_share_the_machine_it_goes_to_never_held_says_its_failure_arose_there() {
+        let mut realm = realm_owing_one();
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Share }), "{lines:?}");
+        let (last, before) = lines.split_last().expect("its failed line");
+        assert_eq!(
+            (&last["state"], &last["where"]),
+            (&json!("failed"), &json!("there")),
+            "its failed line says the failure arose where it went: {last}"
+        );
+        assert!(
+            before.iter().all(|line| line.get("where").is_none()),
+            "and no line before it says where: {lines:?}"
+        );
+    }
+
     // The same round: what a machine asked each start first is said
     // to lack named no done file of the quest's own work, whose start
     // is never seen to run; and nothing ran its words where what the
