@@ -10142,6 +10142,33 @@ mod tests {
     }
 
     #[test]
+    fn what_star_sought_of_a_selection_is_recalled_on_the_search_line_and_sought_as_written() {
+        let mut opened = opened("printf 'a.b axb\\na.b end'; sleep 30");
+        opened.until("end");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let stands = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a cursor is shown");
+            (caret.column, caret.row)
+        };
+        // The last line's a.b selected: `*` goes round to the first
+        // line's, and what it sought is kept as Neovim 0.12.6 writes
+        // it, after its mark for letter for letter.
+        opened.type_in("0v2l*");
+        assert_eq!(stands(&opened), (0, 0));
+        opened.type_in("/");
+        opened.press(KeyCode::Up, KeyModifiers::NONE);
+        assert_eq!(opened.rows()[8], r"/\Va.b");
+        // Sought from the line its dot is a dot: axb is passed over.
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!((stands(&opened), under(&opened)), ((0, 1), String::new()));
+        // More than one line sought nothing, so nothing newer is
+        // kept.
+        opened.type_in("Vk*?");
+        opened.press(KeyCode::Up, KeyModifiers::NONE);
+        assert_eq!(opened.rows()[8], r"?\Va.b");
+    }
+
+    #[test]
     fn star_while_selecting_seeks_what_s_selected_and_ends_the_selection() {
         let mut opened = opened("printf 'one two\\ntones one\\n\\none end'; sleep 30");
         opened.until("end");

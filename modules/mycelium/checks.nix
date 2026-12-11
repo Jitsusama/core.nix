@@ -7029,15 +7029,21 @@ onLinux {
           # a305ba31. Of that reading these lines hold its last
           # step as it is written: the word a link tells the lender
           # is one value, `name_booked`, which src/link/mod.rs says
-          # in the twelve lines of `toldBooked` and no other, the
+          # in the sixteen lines of `toldBooked` and no other, the
           # first of them the one that sets it, from a name a make
           # booked that the way's pin held ahead. Ten of them carry
-          # it to the lender. The third as the file has them, which
-          # the lock at 11769b2e brought, hands it to no lender:
-          # where the link's end also releases, what a room says of
-          # the fence each of its units' cells runs in is handed on
-          # to this machine's node, and otherwise dropped, so the
-          # node judges every unit at the strictest. The fourth,
+          # it to the lender. Five hand it to no lender, since the
+          # lock at 5e529f18, in place of the one `if` line the
+          # lock at 11769b2e brought: the second as the file has
+          # them hands it to `fences_of`, and four are of that
+          # function, two of its comment, the word among what it
+          # is handed and its `if`. There what a room says of the
+          # fence each of its units' cells runs in is handed on to
+          # this machine's node where the link's end releases and
+          # the word is true, or one of two things more is, which
+          # the record over `frame Senses` says; and otherwise
+          # dropped, so the node judges every unit at the
+          # strictest. The fourth as the file has them,
           # which the lock at 18b1dd1a brought, hands it to none
           # either: it keeps the word in what a link's end holds
           # of carries back, `carrying_back`, a `CarryingBack`, as
@@ -7048,11 +7054,12 @@ onLinux {
           # one that takes the holder under another name is a line
           # more; the four that say `CarryingBack`, so a second
           # make of one by that name is; the three that say
-          # `.booked`, so a read of it more is; and the ten that
+          # `.booked`, so a read of it more is; and the eleven that
           # say `booked` as a word of its own: the field's line,
           # its one fill and three reads, the name the first read
           # sets with its two uses, the dial's word taken and
-          # weighed, and a text that says it. So a line more that
+          # weighed, and two texts that say it, the second of
+          # `fences_of` since the lock at 5e529f18. So a line more that
           # says it, by shorthand as `Self { booked, .. }` makes
           # or takes one apart among them, is refused. No other
           # file of src/link says either name in a line no `//`
@@ -8408,14 +8415,18 @@ onLinux {
             }) (lib.filter (lib.hasSuffix ".rs") (map toString (lib.filesystem.listFilesRecursive folder)));
           toldBooked = [
             "    let name_booked = booked.is_some() && pinned_ahead == booked;"
+            "        name_booked,"
             "        lender: lends_to(starting.as_ref(), lent || releases, name_booked),"
-            "            if releases && name_booked {"
             "            booked: name_booked,"
             "    let _handing = handing_through(&end.lender, &end.said).map(|(lender, name_booked)| {"
             "            (end.other.clone(), name_booked),"
             "        Lending::By(lender, name_booked) if said.hands => Some((lender, *name_booked)),"
             "fn lends_to(starting: Option<&Starting>, borrows: bool, name_booked: bool) -> Lending {"
             "        Some(lender) => Lending::By(lender, name_booked),"
+            "/// whether a make of this node's booked that name (`name_booked`),"
+            "/// by it. `name_booked` itself, which a lend follows, is left as it"
+            "    name_booked: bool,"
+            "    if name_booked || dialled == Dialled::Placed {"
             "            Lending::By(lender, name_booked) => Ok((lender.clone(), *name_booked)),"
             "        let (lender, name_booked) = match lender {"
             "        let answers = lender::answer_named(&lender, (&self.other, name_booked), lend);"
@@ -8679,13 +8690,15 @@ onLinux {
             && reading (saysScan "src/link/mod.rs" linked "name_booked" toldBooked)
             # The ask for a session's entries, whose frame the lock at
             # 71f90dc9 brought. src/link says the frame, comments
-            # apart, in these seven lines and no other: five of
+            # apart, in these eight lines and no other: six of
             # src/link/mod.rs and one each of src/link/copies.rs and
-            # src/link/tally.rs, each whole. Each takes a frame heard
-            # or passes it by and none makes one, so no end of the
-            # lock sends the ask. One that starts to fails here, to be
-            # read before its line is added: what the far node then
-            # opens is in the record over `frame Entries`. Not held: a
+            # src/link/tally.rs, each whole. Seven take a frame heard
+            # or pass it by. The last of src/link/mod.rs's makes one,
+            # in `ask_followed`, since the lock at 5e529f18: an end
+            # of this lock sends the ask, and what the far node then
+            # opens is in the record over `frame Entries`. A second
+            # line that makes one fails here, to be read before it
+            # is added. Not held: a
             # line of src outside src/link that made the frame, and
             # one that made it under another spelling, an arm named
             # by `Self` or brought in by a `use` of the frame's arms,
@@ -8697,6 +8710,7 @@ onLinux {
                 "            | Frame::Entries { .. }"
                 "            Frame::Entries { ask, asked } => self.entries_here(ask, asked),"
                 "            Frame::Entries { ask, .. } => Some(self.entries_refused(*ask)),"
+                "                let asks = Frame::Entries {"
               ]
             )
             && reading (
@@ -8993,6 +9007,7 @@ onLinux {
                 "        booked,"
                 "    let name_booked = booked.is_some() && pinned_ahead == booked;"
                 "            booked: name_booked,"
+                "    let unbooked = format!(\"no make of this node's booked {said} and no place dialled is it\");"
                 "    booked: bool,"
                 "        let booked = self.carrying_back.booked;"
                 "        if self.worker && !booked {"
@@ -15315,6 +15330,38 @@ onLinux {
         # holds, each unit its table names at all. Not read:
         # `Open::names`, the 177 lines src/node/sensing.rs changes
         # in, and the tests.
+        # At 5e529f18, the lock core took after 71f90dc9, which
+        # end hands a fence on is wider. Read in src/link/mod.rs:
+        # `Fences` and `fences_of` whole, the lines that fill what
+        # `fences_of` is handed where a link is made
+        # (`reached_before`, `dialled`), `dialled_over`, and
+        # `places` of src/link/dial.rs. The `releases &&
+        # name_booked` line is gone. What a room says of its
+        # fences is handed to the node where the link's end
+        # releases and one of three holds: a make of this node
+        # booked its name, as before; the place this node's
+        # program dialled is the name the far end said, letter for
+        # letter (`Dialled::Placed`); or the names the way reached
+        # before this link, read before its hello, hold that name.
+        # Every other end's is put down for an empty map, and
+        # where the room said any the link says why, once a link
+        # by the comment of `Fences::Dropped`. So a node of this
+        # lock hands on the fences of a room no make of its own
+        # booked, where its own program reached the room at its
+        # name or reached that name over the same way before; what
+        # the node then tells such a room is in the record of
+        # 71f90dc9 above. By the comment of `Fences` a way keeps
+        # the names any machine said over it, so the third is no
+        # more than that some machine this program reached at that
+        # place said the name. mycelium-lends-from-the-store holds
+        # the `if name_booked || dialled == Dialled::Placed {`
+        # line to be there, among those that tell of a booked
+        # name, and nothing of core's holds the arm that reads the
+        # way's names. Not read: `Store::reached_over` and what
+        # writes the names a way reached, whether a way's names
+        # are ever dropped, the 181 lines src/node/sensing.rs
+        # changes in, the 11 of src/node/sensed/rooms.rs, and the
+        # tests.
         "frame Senses"
         # Another machine asking this node for the entries of one
         # session's log on this machine, what that session wrote,
@@ -15370,6 +15417,36 @@ onLinux {
         # node's side, `entries_for` among it, stood at 94bf59d5
         # already, and src/node/entries.rs changes in five lines
         # since.
+        # At 5e529f18, the lock core took after 71f90dc9, an end
+        # sends the ask. Read in src/link/mod.rs: `ask_followed`
+        # whole, which makes the frame in the one line
+        # mycelium-lends-from-the-store now holds with the rest;
+        # `Runs::entered`; and the arm that hands an `Entered`
+        # heard to its asker, where it was dropped. Read in
+        # src/link/starts.rs: `entries`, which sends the ask to
+        # the link reaching a machine named. Read in
+        # src/node/entries.rs, its header, `entries` and
+        # `entries_for`: the node's answer at its own socket still
+        # answers the person's own login alone
+        # (`persons_own_alone`) and now, of a session its record
+        # shows on another machine, asks that machine over the
+        # link reaching it, where it refused; the hearing side
+        # judges its asker as before, `makers_alone` among it.
+        # src/link/entries.rs is unchanged. An end says in its
+        # hello whether it takes the ask (`entries`), and one that
+        # doesn't is sent none (`cannot_carry`). An ask may follow
+        # (`Entries::follow`, read in src/wire.rs): the reader is
+        # handed the word, the node says `Quiet` each 15 seconds
+        # it sent nothing, and follows take turns of their own, 8
+        # at once here and 8 over links. So the person's login on
+        # a machine of this lock reads, by a session's id, what a
+        # session wrote on any machine a link reaches whose node
+        # judges this one its maker and was told a reader; no
+        # module of core sets `entriesWith` still. Not read:
+        # `Asks::send` and how it picks the link, `follow` of
+        # src/link/mod.rs, the rest of the 330 lines
+        # src/node/entries.rs changes in, the reader itself, and
+        # the tests.
         "frame Entries"
         "frame Entered"
         "frame Unentries"

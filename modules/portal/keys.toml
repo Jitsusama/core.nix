@@ -1878,14 +1878,14 @@ group = "commands"
 
 [[key]]
 chord = "Ctrl+W"
-does = "Delete the word before"
+does = "Delete the word before the caret"
 when = "typing in the finder, or on the command or search line"
 act = "delete-word"
 group = "commands"
 
 [[key]]
 chord = "Ctrl+U"
-does = "Delete everything typed"
+does = "Delete what's typed before the caret"
 when = "typing in the finder, or on the command or search line"
 act = "delete-to-start"
 group = "commands"
