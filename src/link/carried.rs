@@ -214,6 +214,11 @@ enum Carried {
         units: Vec<String>,
         #[serde(default)]
         after: u64,
+        /// The fence each unit's cell runs in on the room. A link
+        /// built before 11 December 2026 drops it unread, so its
+        /// room is told only what the table opens to every cell.
+        #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+        fences: std::collections::BTreeMap<String, crate::declared::Kind>,
     },
     Run(Run),
     Take {
@@ -276,10 +281,12 @@ impl Carried {
                 source,
                 units,
                 after,
+                fences,
             } => Self::Senses {
                 source,
                 units,
                 after,
+                fences,
             },
             Asked::Take(take) => Self::Take {
                 take,
@@ -340,10 +347,12 @@ impl Carried {
                 source,
                 units,
                 after,
+                fences,
             } => Asked::Senses {
                 source,
                 units,
                 after,
+                fences,
             },
             Self::Take {
                 take,
@@ -2941,7 +2950,13 @@ mod tests {
         let mut link = Link::carried_by(&asks).await;
         let (handed, answer) = senses_handed();
         let units = vec!["threads/harbour/rooms/1".to_owned()];
-        let mut asking = std::pin::pin!(asks.senses("tern", "threads", units, 7));
+        let mut asking = std::pin::pin!(asks.senses(
+            "tern",
+            "threads",
+            units,
+            7,
+            std::collections::BTreeMap::new()
+        ));
         let crossed = tokio::select! {
             biased;
             crossed = link.heard() => crossed,
@@ -3010,7 +3025,7 @@ mod tests {
         assert!(
             matches!(
                 &asked,
-                Asked::Senses { source, units, after: 7 }
+                Asked::Senses { source, units, after: 7, .. }
                     if source == "threads" && units == &["threads/harbour/rooms/1"]
             ),
             "the link is asked what its node handed it, word for word"
@@ -3090,7 +3105,13 @@ mod tests {
             link.next_line().await.is_ok_and(|said| said.is_some()),
             "the link is told it carries"
         );
-        let asking = asks.senses("kestrel", "threads", Vec::new(), 0);
+        let asking = asks.senses(
+            "kestrel",
+            "threads",
+            Vec::new(),
+            0,
+            std::collections::BTreeMap::new(),
+        );
         assert_eq!(
             tokio::time::timeout(PATIENCE, asking).await,
             Ok(Err(
