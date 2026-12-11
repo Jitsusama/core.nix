@@ -61,6 +61,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::comes_back::{Again, Kept, Line};
+use super::line_kept::taker_of;
 use super::tree_again::{self, TreeKept};
 use super::{
     BroughtBack, Shared, Vouched, answered, begun_memory, ended, shown_since, stands, starts,
@@ -576,16 +577,16 @@ impl<S: Store> Shared<S> {
     /// saying one id are one session and one that took its name, and
     /// nothing here tells which: neither is begun until one line
     /// stands alone, which the log says once for the session. But
-    /// where one names the other as the line it took over, that
-    /// tells which: the named one goes ([`Self::taken_by_newer`])
-    /// and counts for nothing against the one that took it.
+    /// where one took the other over ([`taker_of`]), that tells
+    /// which: the one taken goes ([`Self::taken_by_newer`]) and
+    /// counts for nothing against any.
     fn kept_twice(&self, kept: &Kept, line: &Line, ended: &[Line]) -> bool {
         if self.taken_by_newer(kept, line, ended) {
             return true;
         }
         let mut holds: Vec<&str> = (ended.iter())
             .filter(|other| other.session == line.session)
-            .filter(|other| line.took.as_deref() != Some(other.id.as_str()))
+            .filter(|other| taker_of(kept, other, ended).is_none())
             .map(|other| other.id.as_str())
             .collect();
         holds.sort_unstable();

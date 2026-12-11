@@ -79,6 +79,24 @@ use crate::store::Store;
 #[derive(Debug)]
 pub(super) struct Unkept;
 
+/// The line among `ended` that took `line` over, by what it says:
+/// it keeps the same session, names `line` as the one it took
+/// ([`Shared::taken_over`]) and isn't named back by it, and it is
+/// this node's account's alone to write ([`Kept::own`]). Two that
+/// each name the other tell nothing of which is the session's.
+///
+/// What it gives: a line another account could have written takes
+/// no line of the node's away by naming it, and begins no session
+/// in that line's place.
+pub(super) fn taker_of<'a>(kept: &Kept, line: &Line, ended: &'a [Line]) -> Option<&'a Line> {
+    ended.iter().find(|other| {
+        other.session == line.session
+            && other.took.as_deref() == Some(line.id.as_str())
+            && line.took.as_deref() != Some(other.id.as_str())
+            && kept.own(&other.id)
+    })
+}
+
 /// What a judgement found that a line is kept by: each session of
 /// this machine that stands and no host runs, with the hold it
 /// stands in, and each hold lying here.
@@ -175,7 +193,10 @@ impl<S: Store> Shared<S> {
     /// # Errors
     ///
     /// When the hold's line can't be kept, which the log says once:
-    /// `line` stands, and the look after tries again.
+    /// `line` stands, and the look after tries again. And when the
+    /// kept lines can't be listed, which each look says for itself:
+    /// whether that hold has a line can't be told, so none is
+    /// written over what may stand there, and `line` stands.
     pub(super) fn taken_over(
         &self,
         kept: &Kept,
@@ -193,7 +214,9 @@ impl<S: Store> Shared<S> {
             return Ok(None);
         };
         let _keeping = self.kept_seats.keeping();
-        let lines = kept.lines().unwrap_or_default();
+        let Ok(lines) = kept.lines() else {
+            return Err(Unkept);
+        };
         if !kept.own(&line.id) || lines.iter().any(|one| one.id == held.id) {
             return Ok(Some(held.id));
         }
@@ -258,22 +281,16 @@ impl<S: Store> Shared<S> {
     }
 
     /// Whether another line among `ended`, those an earlier boot
-    /// left, took the line `line` over ([`Self::taken_over`]) and
-    /// keeps the same session: a boot fell between the laying of
-    /// that one and the taking of this. This one is then taken away
-    /// here, what its hold held kept first, and the log says so.
-    /// Two that each name the other tell nothing, and neither goes.
+    /// left, took the line `line` over ([`taker_of`]): a boot fell
+    /// between the laying of that one and the taking of this. This
+    /// one is then taken away here, what its hold held kept first,
+    /// and the log says so.
     ///
     /// What it gives: the session is begun once, by the newer
     /// line, where two lines that name no other begin it by
     /// neither.
     pub(super) fn taken_by_newer(&self, kept: &Kept, line: &Line, ended: &[Line]) -> bool {
-        let took = |other: &&Line| {
-            other.session == line.session
-                && other.took.as_deref() == Some(line.id.as_str())
-                && line.took.as_deref() != Some(other.id.as_str())
-        };
-        let Some(newer) = ended.iter().find(took) else {
+        let Some(newer) = taker_of(kept, line, ended) else {
             return false;
         };
         self.held_here_before(kept, line);

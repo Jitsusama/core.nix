@@ -28679,12 +28679,15 @@ session begun by hand since the boot says no presence until its pi
 has read its log, and is begun by nothing beside it. That hold's
 own line is laid first, where it has none: of this boot, with the
 hold's id, start and folder, the old line's session, address and
-quest, the stricter of the fences the two say, and the model's
-words the hold's command names or else the old line's; it names
-the old hold as `took`. Then the old line is taken away. Where the
-new line can't be kept the old one stands, which the log says once,
-and the look after tries again; nothing is laid from a line another
-account could have written, which goes as before. Until 11 December
+quest, the strictest of the fences the two say and the one the
+session was seen in, and the model's words the hold's command
+names or else the old line's; it names the old hold as `took`.
+Then the old line is taken away. Where the new line can't be kept
+the old one stands, which the log says once, and the look after
+tries again; it stands too where the kept lines can't be listed,
+since whether that hold has a line can't then be told; nothing is
+laid from a line another account could have written, which goes
+as before. Until 11 December
 2026 the old line went and none was laid, so until that pi said a
 presence no line named the session, and a second boot in those
 seconds lost it with no word: where a shell begins each session
@@ -28696,7 +28699,10 @@ which the log says once. But where one of the two names the other
 as the line it took over, a boot fell between the laying of the one
 and the taking of the other: the named line is taken away, what its
 hold held kept first, and the session is begun by the one that took
-it. Before each start the node reads the
+it. A line is believed in that only where it is the node's
+account's alone to write, and two that each name the other tell
+nothing: such a pair is begun by neither, as two that name no
+other are. Before each start the node reads the
 machine's memory, and where under a fifth of it is free it begins
 none at that look and says so once (RETRIES.md §14). A session
 begun takes its memory only as its pi reads its log, after its
