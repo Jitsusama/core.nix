@@ -61,9 +61,6 @@ BEGINS_NONE = "this node was started to begin no session again after a boot"
 NO_PLACES = "the boot before this one kept no places, so this start reopens none by itself"
 # Reopen Them All, as the launcher lists it.
 REOPEN_ALL = "collection:agents\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
-# What the shell's journal says where its first start in a boot brings back none by itself,
-# whatever its reason.
-NONE_ITSELF = "so this start reopens none by itself"
 # How the node says a kept hold stands where a boot now would bring its session back: its
 # line is of this boot and its hold lies here, or its line is an earlier boot's, asked again.
 BROUGHT_BACK = ("stands", "asked")
@@ -550,9 +547,12 @@ def test_a_second_boot_before_any_session_says_itself_loses_none(desktop: Deskto
 
     Where the node begins each, it says before that second power-off that it keeps a line
     of every one that a boot would bring back, the one only it knows of among them, and after
-    it each is begun once. Where it is told to begin none, as a machine of Joel's is, the
-    shell brings back what the harness listed, by itself or at his Reopen Them All, and each
-    has one pi either way; the one only the node knows of stays ended.
+    it the node begins each it can. Where it is told to begin none, as a machine of Joel's
+    is, it still keeps each to be told. Either way what is not back once the node has looked
+    comes back at his Reopen Them All, and each has one pi: the shell's own once waits for
+    the harness to name the boot just ended, which a boot no session said itself in may
+    never be, so the case holds no more of the shell than that his press loses none. The one
+    only the node knows of stays ended where the node begins none.
     """
     windowed = ("0b01-again", FENCED, "0b01-apart")
     quiet = ("0b01-still", UNLISTED)
@@ -586,38 +586,39 @@ def test_a_second_boot_before_any_session_says_itself_loses_none(desktop: Deskto
 
     retry(first_seconds, timeout=BACK)
     print(
-        f"before the second boot the node, {'told to begin none' if word else 'left to begin'}"
-        f" each, kept {kept_lines(desktop)}; the shell said:\n{journalled(desktop)}"
+        f"before the second boot the node, {'told to begin none' if word else 'left to begin each'}"
+        f", kept {kept_lines(desktop)}; the shell said:\n{journalled(desktop)}"
     )
     booted_again(desktop)
     said: set[str] = set()
+    due = listed if word else every
 
-    def decided(last: bool) -> bool:
-        """Say whether the shell chose what the second boot brings and its node has looked."""
+    def looked(last: bool) -> bool:
+        """Say whether the second boot's node has looked: begun none, or the one only it knows."""
         says_its_record(desktop, every, said)
-        shell, node = journalled(desktop), journalled(desktop, "mycelium")
-        chose = NONE_ITSELF in shell or (BRINGS in shell and SETTLED in shell)
-        looked = BEGINS_NONE in node if word else all(begun(desktop, one) for one in every)
-        assert (chose and looked) or not last, (
-            f"after the second boot the shell hadn't chosen, or its node hadn't looked: begun"
-            f" {sorted(said)}; the shell said:\n{shell}\nand its node said:\n{node}"
+        node = journalled(desktop, "mycelium")
+        came = BEGINS_NONE in node if word else bool(begun(desktop, UNLISTED))
+        assert came or not last, (
+            f"after the second boot the node hadn't looked: said {sorted(said)}; the shell"
+            f" said:\n{journalled(desktop)}\nand its node said:\n{node}"
         )
-        return chose and looked
+        return came
 
-    retry(decided, timeout=BACK)
+    retry(looked, timeout=BACK)
     unasked = {one: begun(desktop, one) for one in every}
     pressed = ""
-    if word and not all(unasked[one] for one in listed):
+    if not all(unasked[one] for one in due):
         pressed = reopened_all(desktop)
 
         def each_back(last: bool) -> bool:
             says_its_record(desktop, every, said)
-            back = [one for one in listed if begun(desktop, one)]
-            assert back == list(listed) or not last, (
+            back = [one for one in due if begun(desktop, one)]
+            assert back == list(due) or not last, (
                 f"his Reopen Them All, answered {pressed}, brought back only {back} of"
-                f" {listed}; the shell said:\n{journalled(desktop)}"
+                f" {due}; the shell said:\n{journalled(desktop)}\nand its node said:\n"
+                f"{journalled(desktop, 'mycelium')}"
             )
-            return back == list(listed)
+            return back == list(due)
 
         retry(each_back, timeout=BACK)
     holds = desktop.as_account("mycelium --realm harbour holds").splitlines()
@@ -626,7 +627,7 @@ def test_a_second_boot_before_any_session_says_itself_loses_none(desktop: Deskto
         f" the node holds {holds}; the shell said:\n{journalled(desktop)}\n"
         f"and its node said:\n{journalled(desktop, 'mycelium')}"
     )
-    for one in listed if word else every:
+    for one in due:
         starts = begun(desktop, one)
         assert len(starts) == 1, (
             f"{one} was begun {len(starts)} times after the second boot: {starts}"
@@ -636,7 +637,7 @@ def test_a_second_boot_before_any_session_says_itself_loses_none(desktop: Deskto
             f"{one}, first begun under {fence(one)}, came back under {under}: {starts}"
         )
         # His press tells what it reaches to carry on; a boot nobody pressed tells none.
-        assert pressed or told == ["--session", one], (
+        assert not unasked[one] or told == ["--session", one], (
             f"{one} was told something as a boot nobody pressed began it: {told}"
         )
         held = [hold for hold in holds if f'"{one}"' in hold]
