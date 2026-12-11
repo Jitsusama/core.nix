@@ -379,6 +379,12 @@ mod tests {
         let said = "a line whole\r\n\r\nthe ne";
         let on = "new\r\na line whole\r\n\r\nthe next one on";
         assert_eq!(written_on(said, 1, on), Some(2));
+        // On the cell's own screen too, by its rows as they read.
+        let mut was = screen("a line whole\r\n\r\nthe next");
+        was.vi_mode_cursor.point.line = Line(1);
+        let read = taken(&was).expect("a blank row under a row told");
+        let on = screen("new\r\na line whole\r\n\r\nthe next");
+        assert_eq!(super::found(&on, &read, 1), Some(2));
         // Under a row of few letters it keeps no rows, as it did.
         let mut was = screen("a line\r\n\r\nthe ne");
         was.vi_mode_cursor.point.line = Line(1);
