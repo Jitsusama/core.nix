@@ -386,8 +386,21 @@ fn take_away(path: &Path) -> io::Result<()> {
 
 /// Whether `name` is gone from `keeps`, taken away if it was there
 /// ([`take_away`]). Where it can't be, the log says so, once by `faults`.
+/// Only one name in `keeps` is taken away, an id's or not: a path,
+/// which would lead out of that folder, is refused as what can't be.
 fn taken(faults: &mut Faults, keeps: &Path, name: &std::ffi::OsStr) -> bool {
-    match take_away(&keeps.join(name)) {
+    let one = Path::new(name)
+        .components()
+        .eq([std::path::Component::Normal(name)]);
+    let away = if one {
+        take_away(&keeps.join(name))
+    } else {
+        Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "it is a path, and only a name kept there is taken away",
+        ))
+    };
+    match away {
         Ok(()) => true,
         Err(error) => {
             let name = name.to_string_lossy();
@@ -721,9 +734,11 @@ fn forget(keeps: &Path, ended: &[String]) {
 /// Whether the hold `id` left neither its record nor its socket in `dir`,
 /// so nothing of it is there for a file kept of it to speak of. Where
 /// either can't be looked for, it isn't known to have left nothing.
+/// What is no id names no hold, so nothing of one is there, and no
+/// path is made of it to look.
 fn left_nothing(dir: &Path, id: &str) -> bool {
     let gone = |path: PathBuf| matches!(path.try_exists(), Ok(false));
-    gone(dir.join(format!("{id}.json"))) && gone(crate::hold::socket(dir, id))
+    !is_an_id(id) || gone(dir.join(format!("{id}.json"))) && gone(crate::hold::socket(dir, id))
 }
 
 /// Each hold in `held` that ends as one whose sprout it was is gone, by

@@ -48,27 +48,30 @@ fn meant_by(held: &Path) -> PathBuf {
 /// and taken back where the end failed and left the hold's record or
 /// its socket there, since a hold that didn't end takes nothing with
 /// it. Where it can't be kept the hold ends all the same and what it
-/// sprouted lives, the log saying so. A hold that is no id sprouted
-/// nothing, so nothing is kept of one.
+/// sprouted lives, the log saying so. A name that is no id is no
+/// hold's and may be a path, so it is ended as asked and nothing
+/// else: nothing is kept under it and nothing taken back, which would
+/// reach whatever it names beside the held sessions.
 ///
 /// # Errors
 ///
 /// As [`end`] fails.
 pub(crate) fn end_with_its_sprouts(folder: &Path, id: &str) -> io::Result<Ending> {
+    if !is_an_id(id) {
+        return end(folder, id, GRACE);
+    }
     let meant = meant_by(folder);
-    if is_an_id(id) {
-        let kept = {
-            // Held as a sprout's parent is kept, so no sweep takes
-            // away what is half written.
-            let _keeping = keeping();
-            keep(&meant, id, id)
-        };
-        if let Err(error) = kept {
-            said!(
-                "what {id} sprouted isn't ended with it: that its end was asked couldn't be \
-                 kept beside the held sessions: {error}"
-            );
-        }
+    let kept = {
+        // Held as a sprout's parent is kept, so no sweep takes
+        // away what is half written.
+        let _keeping = keeping();
+        keep(&meant, id, id)
+    };
+    if let Err(error) = kept {
+        said!(
+            "what {id} sprouted isn't ended with it: that its end was asked couldn't be \
+             kept beside the held sessions: {error}"
+        );
     }
     let ended = end(folder, id, GRACE);
     if ended.is_err() && !left_nothing(folder, id) {
@@ -161,6 +164,8 @@ fn meant(keeps: &Path, holds: &[Held]) -> BTreeSet<String> {
     let mut meant = BTreeSet::new();
     for entry in entries.filter_map(Result::ok) {
         let name = entry.file_name();
+        // Only an id is read as an end asked, so nothing this sweep
+        // ends or takes away by what it reads here is named by a path.
         let id = name.to_str().filter(|id| is_an_id(id));
         let plain = entry.file_type().is_ok_and(|kind| kind.is_file());
         let again = holds
