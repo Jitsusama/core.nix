@@ -229,6 +229,15 @@ pub struct Window<Out: Write> {
     /// How that end is said to the shell, where it wasn't a good one
     /// (shell.rs, `cut`).
     cut: Option<i32>,
+    /// How the join shown ended by itself, kept while another buffer
+    /// is asked for in its place, with what the line says of it once
+    /// that one is shown: the window ends so only where none opens.
+    gone: Option<(Ended, Vec<String>)>,
+    /// The buffers whose joins ended so under this window. None is
+    /// turned to as another ends, or two that the node still lists
+    /// would be opened in turn for ever; one he opens himself is
+    /// as any other again.
+    lapsed: Vec<String>,
     /// Where what the window shows him is said to the login's journal,
     /// which is nowhere until the window is held on a terminal.
     journal: Journal,
@@ -446,6 +455,8 @@ impl<Out: Write> Window<Out> {
             pointer: mouse::Asked::Nothing,
             went: None,
             cut: None,
+            gone: None,
+            lapsed: Vec::new(),
             journal: Journal::default(),
             join: 0,
             tell,
@@ -552,6 +563,13 @@ impl<Out: Write> Window<Out> {
             _ => {}
         }
         let ended = self.heard(told);
+        // A join that ended with its session ends the window after
+        // all where the buffer asked for in its place didn't open:
+        // the node refused it, its join failed or Escape left it.
+        let ended = match ended {
+            Ok(None) if self.opening.is_none() => Ok(self.gone.take().map(|(went, _)| went)),
+            ended => ended,
+        };
         // The cell shown is said for as long as he looks at a window
         // still open on one, and whichever cell that has come to be.
         if self.looked_at && matches!(ended, Ok(None)) {
@@ -785,10 +803,11 @@ impl<Out: Write> Window<Out> {
                 self.cut = shell::cut(status);
             }
             Said::Exit => {
-                return Ok(Some(Ended::Went {
+                let went = Ended::Went {
                     code: self.went,
                     said: self.last_said(),
-                }));
+                };
+                return Ok(self.outlives(went));
             }
             // The clipboard is never read out to a cell: what Joel
             // copied is his until he pastes it.
@@ -4203,15 +4222,18 @@ mod tests {
         // It answers, and one has come to need him: that's the news.
         hears(&mut opened, "NEARBY", "needs-you");
         said_in_normal(&opened, "1 needs you");
-        // A note that says nothing of the counts stays whatever they
-        // do: the command line's menu, and no cell to go back to.
+        // While a command is typed the line says who needs him as
+        // it does in Normal, and no command (Joel, 2026-12-11: "i
+        // don't like how the needs you part of the bar changes
+        // wheter i am in insert, normal or ex mode").
         opened.type_in(":");
+        let line = &opened.rows()[13];
+        assert!(line.ends_with("1 needs you"), "{line:?}");
         hears(&mut opened, "LISTS1", "needs-you");
         let line = &opened.rows()[13];
-        assert!(
-            line.contains("  q closes \u{b7} noh unlights \u{b7} "),
-            "{line:?}"
-        );
+        assert!(line.ends_with("2 need you"), "{line:?}");
+        // A note that says nothing of the counts stays whatever they
+        // do: no cell to go back to.
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in(" b");
         hears(&mut opened, "LISTS1", "quiet");
@@ -5099,6 +5121,107 @@ mod tests {
     }
 
     #[test]
+    fn a_buffer_whose_session_a_boot_ended_says_whether_the_node_brings_it_back() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 15));
+        opened.until("ready");
+        let lanes = says("NEARBY", "lanes Are Woven", "quiet");
+        let rooms = says("ROOMS1", "Rooms Link", "quiet");
+        let mirror = says("MIRROR", "The Mirror Builds", "quiet");
+        node_says(&mut opened, &[lanes.clone(), rooms, mirror]);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        buffered(&mut opened, &["NEARBY", "ROOMS1", "MIRROR"]);
+        // The node holds none of the three, and was never silent
+        // under this window: no five minutes are given them.
+        let gone = json!({"gone": ["cell:NEARBY", "cell:ROOMS1", "cell:MIRROR"]});
+        let heard = Told::Node(Heard::Answer(gone));
+        opened.window.hear(heard).expect("it hears");
+        node_says(&mut opened, &[]);
+        assert_eq!(opened.states(), 1, "asked once as their cells went");
+        let says_states = |opened: &mut Opened, returning: [Value; 3]| {
+            let ended = |address: &str, returning: &Value| {
+                json!({"key": format!("session:{address}"), "kind": "session",
+                    "state": "ended", "machine": "kestrel",
+                    "at": "2026-12-08T11:48:00.000Z", "returning": returning})
+            };
+            let [lanes, rooms, mirror] = &returning;
+            let states = vec![
+                ended("NEARBY", lanes),
+                ended("ROOMS1", rooms),
+                ended("MIRROR", mirror),
+            ];
+            let heard = Told::Reach(Answered::States(Some(states)));
+            opened.window.hear(heard).expect("it hears");
+        };
+        // The node says which it brings back: one waits, one was
+        // refused until the machine next boots, one is let go.
+        let later = "its start was refused for now, and it is asked again";
+        let never = "its start was refused, and it isn't asked again until \
+                     this machine restarts";
+        let waits = json!({"state": "waits", "was": "h1", "why": later});
+        let failed = json!({"state": "failed", "was": "h2", "why": never});
+        let steers = "it runs\u{1b}[2J already";
+        let let_go = json!({"state": "let-go", "was": "h3", "why": steers});
+        says_states(&mut opened, [waits.clone(), failed.clone(), let_go]);
+        runs(&mut opened, "ls");
+        for row in [
+            "waits to start  NEARBY",
+            "not brought back  ROOMS1",
+            "let go  MIRROR",
+        ] {
+            assert!(opened.rows().iter().any(|is| is.contains(row)), "{row}");
+        }
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // One that's coming is waited for, with the node's why; one
+        // that isn't says so, and is no wait.
+        runs(&mut opened, "b 2");
+        let coming = ["lanes Are Woven isn't up yet", later];
+        notes(&opened, &coming);
+        let wanted = Some(("NEARBY", "GATE01"));
+        assert_eq!(opened.window.buffers.wanted(), wanted);
+        runs(&mut opened, "b 3");
+        let refused = format!("not brought back: {never}");
+        notes(&opened, &["no cell: Rooms Link", &refused]);
+        runs(&mut opened, "b 4");
+        let ran = "let go: it runs [2J already";
+        notes(&opened, &["no cell: The Mirror Builds", ran]);
+        assert_eq!(opened.window.buffers.wanted(), wanted, "another's refusal");
+        // It's waited for as long as the node says it's coming,
+        // past any five minutes, and the node is asked by the
+        // minute while it says so.
+        opened.states();
+        opened.window.clock = || NOW + 360;
+        node_says(&mut opened, &[]);
+        assert_eq!(opened.window.buffers.wanted(), wanted, "given up");
+        notes(&opened, &["no cell: The Mirror Builds", ran]);
+        assert_eq!(opened.states(), 1, "what it says of a return is old");
+        // The node gives it up: so does the window, and says why.
+        says_states(&mut opened, [failed.clone(), failed.clone(), Value::Null]);
+        notes(&opened, &["no cell: lanes Are Woven", &refused]);
+        assert_eq!(opened.window.buffers.wanted(), None, "waited for still");
+        // Asked of the machine and not here yet, it's coming still;
+        // once held it's said by its number, so nothing moves
+        // under his hands this long after he asked.
+        let asked = json!({"state": "asked", "was": "h1"});
+        says_states(&mut opened, [asked, failed, Value::Null]);
+        runs(&mut opened, "ls");
+        let row = "starting again  NEARBY";
+        assert!(opened.rows().iter().any(|is| is.contains(row)), "{row}");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "b 2");
+        let begun = ["lanes Are Woven isn't up yet", "it is being started again"];
+        notes(&opened, &begun);
+        opened.asked();
+        node_says(&mut opened, &[lanes]);
+        notes(&opened, &["lanes Are Woven is up", ":b 2 opens it"]);
+        assert_eq!(opened.asked(), [""; 0], "it was opened under him");
+        // A silent node's last word is no word on what it does now.
+        let silent = Told::Node(Heard::Silent);
+        opened.window.hear(silent).expect("it hears");
+        runs(&mut opened, "b 3");
+        notes(&opened, &["Rooms Link isn't up yet", "opens when it is"]);
+    }
+
+    #[test]
     fn from_a_buffer_the_node_let_go_bn_is_the_next_by_number_and_bp_the_one_before() {
         // The node lets the gate go while it is the cell shown: it is
         // the first buffer still, and the others are gone round from
@@ -5705,6 +5828,89 @@ mod tests {
         asked_for_and_shown(&mut opened, "ROOM07");
     }
 
+    /// A window on the rooms, the second of its two buffers, whose
+    /// join ends with `code` once it's told to go on.
+    fn on_rooms_that_end_with(code: u8) -> Opened {
+        let mut opened = among_turns();
+        buffered(&mut opened, &["ROOMS1"]);
+        runs(&mut opened, "b 2");
+        assert_eq!(opened.asked(), ["join ROOMS1"]);
+        let script = format!("echo rooms again; read -r go; exit {code}");
+        opened.hears_joined("ROOMS1", &script);
+        opened.until("rooms again");
+        opened
+    }
+
+    #[test]
+    fn a_session_that_ends_leaves_the_window_on_another_buffer_and_stays_listed() {
+        // As a session that ended ends its join, and as one let go.
+        for code in [0, 3] {
+            let mut opened = on_rooms_that_end_with(code);
+            opened.window.joined.write(b"\n".to_vec());
+            let (_, ended) = opened.until("opening Gate on a Room");
+            assert_eq!(
+                ended, None,
+                "a session's end closed a window of two buffers"
+            );
+            assert!(
+                opened.asked().contains(&"join GATE01".to_owned()),
+                "the buffer shown before wasn't asked for"
+            );
+            opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+            opened.until("the gate again");
+            assert_eq!(opened.window.cell.address, "GATE01");
+            assert!(names_normal(&opened.rows()[13]), "{:?}", opened.rows()[13]);
+            notes(&opened, &["Rooms Link to Rooms ended", ":bd 2 unlists it"]);
+            // The one that ended is a buffer still, so its row says
+            // what it was until he unlists it.
+            assert_eq!(opened.window.buffers.number("ROOMS1"), Some(2));
+        }
+    }
+
+    #[test]
+    fn a_window_ends_as_its_join_did_where_no_other_buffer_opens_or_the_join_failed() {
+        let went_with = |ended: Option<Ended>, code: i32| {
+            assert!(
+                matches!(ended, Some(Ended::Went { code: Some(ended), .. }) if ended == code),
+                "the window didn't end as its join did: {ended:?}"
+            );
+        };
+        // The node has nothing to join the other buffer by.
+        let mut opened = on_rooms_that_end_with(0);
+        opened.window.joined.write(b"\n".to_vec());
+        opened.until("opening Gate on a Room");
+        let refused = refuses(&opened, "GATE01");
+        went_with(opened.window.hear(refused).expect("it hears"), 0);
+        // The other buffer's session ends too: the one that ended
+        // first is listed still, and isn't gone back to.
+        let mut opened = on_rooms_that_end_with(0);
+        opened.window.joined.write(b"\n".to_vec());
+        opened.until("opening Gate on a Room");
+        opened.asked();
+        opened.hears_joined("GATE01", "echo the gate again; read -r go; exit 0");
+        opened.until("the gate again");
+        opened.window.joined.write(b"\n".to_vec());
+        let (_, ended) = opened.until("what no cell says");
+        went_with(ended, 0);
+        assert_eq!(opened.asked(), [""; 0], "a buffer that ended was asked for");
+        // Escape leaves the other buffer unopened.
+        let mut opened = on_rooms_that_end_with(3);
+        opened.window.joined.write(b"\n".to_vec());
+        opened.until("opening Gate on a Room");
+        went_with(opened.press(KeyCode::Esc, KeyModifiers::NONE), 3);
+        // A join that failed says why on its screen, which the end
+        // carries: no other buffer is shown over it.
+        let mut opened = on_rooms_that_end_with(1);
+        opened.window.joined.write(b"\n".to_vec());
+        let (_, ended) = opened.until("what no cell says");
+        went_with(ended, 1);
+        assert_eq!(
+            opened.asked(),
+            [""; 0],
+            "a failed join asked for another buffer"
+        );
+    }
+
     #[test]
     fn bd_takes_a_buffer_off_the_list_and_asks_the_node_nothing_of_its_cell() {
         let mut opened = among_turns();
@@ -5924,13 +6130,13 @@ mod tests {
     fn what_could_finish_a_command_is_listed_over_the_line_which_says_what_normal_says() {
         let mut opened = among_lanes();
         let cell = opened.rows()[9..13].to_vec();
-        // Nothing typed lists nothing, as his editor's line doesn't:
-        // the line's right names the commands there, as it did.
+        // Nothing typed lists nothing, as his editor's line doesn't,
+        // and the line's right names no command: it says what it
+        // says in Normal.
         opened.type_in(":");
         let rows = opened.rows();
         assert_eq!(rows[9..13], cell[..], "an empty line listed something");
-        let said = at_right(&rows[13]);
-        assert!(said.starts_with("q closes \u{b7} "), "{said:?}");
+        assert_eq!(sides(&rows[13]), ("CMD", "W 1 needs you"));
         // A name being typed lists what it could be over the line,
         // a step of shade round the words, and the line under them
         // says what it says in Normal.
@@ -6029,8 +6235,10 @@ mod tests {
         opened.type_in(":e zebra");
         opened.press(KeyCode::Tab, KeyModifiers::NONE);
         written_and_said(&opened, "e zebra", "no cell matches zebra");
+        // A letter more and that's said no longer: the line's right
+        // is the counts' again, as in Normal.
         opened.type_in("s");
-        written_and_said(&opened, "e zebras", "e opens any");
+        written_and_said(&opened, "e zebras", "1 needs you");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         // An address is begun from its start: letters from inside one
         // are no part of a name.

@@ -250,6 +250,20 @@ function answers(wants) {
     return wants?.answer === true && wants?.kind === "question";
 }
 
+// The want a bell is for, as its session's presence says it, its mark
+// believed only where the presence speaks of the very want that rang,
+// by its stamp (`since`, the daemon's record's): what rings is the
+// daemon's record and the mark is the presence's, two feeds read apart,
+// and an answer's mark still standing as the ask raised over it rings
+// would sound that ask softer. Where the two differ it rings as an ask
+// does, the side to err on.
+function wantRung(wants, since) {
+    if ((wants ?? null) === null || wants.since === since) {
+        return wants;
+    }
+    return Object.assign({}, wants, { answer: false });
+}
+
 // The sound a new want makes, of those the machine sets (`sounds`): the
 // bell, or for an answer he didn't wait for its own softer one, since it
 // asks only to be read and rang as a call does (Joel, 2026-12-11: "softer
@@ -261,7 +275,8 @@ function wantSound(wants, sounds) {
 
 // What the journal says of a new want's sound, `bell` being what became
 // of it (wantBell): an answer's by its own words, so the two sounds are
-// counted apart, and "" where nothing became of it.
+// counted apart, and "" where nothing became of it. It says whose place
+// the sound took and not how it sounds, which is the machine's to set.
 function wantSounded(bell, address, wants, shown) {
     if (bell === "") {
         return "";
@@ -273,7 +288,7 @@ function wantSounded(bell, address, wants, shown) {
     const whose = Viewers.idSaid(address, shown);
     return bell === "held"
         ? `sessions: held the answer's sound for ${whose}, since his desktop marks him away`
-        : `sessions: sounded an answer for ${whose}, softer than the want bell`;
+        : `sessions: sounded an answer for ${whose}, in the want bell's place`;
 }
 
 // One begun held with no window, and whose word that was: its

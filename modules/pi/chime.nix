@@ -32,7 +32,7 @@ let
   struck =
     name: script: how:
     pkgs.runCommand name { nativeBuildInputs = [ pkgs.sox ]; } ''
-      ${lib.getExe pkgs.bash} ${script} $out ${how}
+      ${lib.getExe pkgs.bash} ${script} $out ${lib.escapeShellArg how}
     '';
 in
 {

@@ -81,23 +81,31 @@ fn finished(ran: Ran) -> disk_guard::commands::Output {
 
 /// Runs `job` until `stop` is asked after `after`, with `grace` to end.
 fn stopped_after(job: &Job, after: Duration, grace: Duration) -> (Ran, Duration) {
-    stopped_when(job, || std::thread::sleep(after), grace)
+    stopped_when(job, |_| std::thread::sleep(after), grace)
 }
 
 /// Runs `job` and asks it to stop once `ready` returns, as
 /// `stopped_after` does after a while, and how long it took from then.
-fn stopped_when(job: &Job, ready: impl FnOnce() + Send, grace: Duration) -> (Ran, Duration) {
+/// `ready` is handed whether the job is over, so one that waits on the
+/// job needn't wait on once it has ended by itself.
+fn stopped_when(
+    job: &Job,
+    ready: impl FnOnce(&AtomicBool) + Send,
+    grace: Duration,
+) -> (Ran, Duration) {
     let stop = AtomicBool::new(false);
+    let over = AtomicBool::new(false);
     let asked = std::sync::OnceLock::new();
     std::thread::scope(|scope| {
         scope.spawn(|| {
-            ready();
+            ready(&over);
             asked.get_or_init(Instant::now);
             stop.store(true, Ordering::Relaxed);
         });
-        let ran = stoppable(job, &stop, grace).unwrap();
+        let ran = stoppable(job, &stop, grace);
+        over.store(true, Ordering::Relaxed);
         let took = asked.get().map_or(Duration::ZERO, Instant::elapsed);
-        (ran, took)
+        (ran.unwrap(), took)
     })
 }
 
@@ -115,11 +123,12 @@ fn a_stopped_command_is_asked_to_end_and_given_its_grace() {
     );
     let (ran, took) = stopped_when(
         &job(&["sh", "-c", &script]),
-        || {
-            let began = test_pace::Timed::start();
-            while !trapped.exists() && began.within(Duration::from_secs(10)) {
-                std::thread::sleep(Duration::from_millis(10));
-            }
+        |over| {
+            // Or the shell to have ended with none set, which the
+            // asserts below then say.
+            crate::waiting::until("the shell to have set its trap", || {
+                trapped.exists() || over.load(Ordering::Relaxed)
+            });
         },
         Duration::from_secs(5),
     );

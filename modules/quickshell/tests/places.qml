@@ -1725,11 +1725,27 @@ QtObject {
                 SessionLines.wantSounded("held", "a/b", undefined, 80),
                 SessionLines.wantSounded("", "a/b", reply, 80)],
             ["answer.oga", "bell.oga", "bell.oga", "bell.oga", "",
-                "sessions: sounded an answer for \"a/b\", softer than the want bell",
+                "sessions: sounded an answer for \"a/b\", in the want bell's place",
                 `sessions: held the answer's sound for "a/b"${sinceAway}`,
                 "sessions: rang the want bell for \"a/b\" (ask)",
                 `sessions: held the want bell for "a/b" (a want)${sinceAway}`,
                 ""]);
+        // And on a question alone: any other kind that carries the mark,
+        // or none, rings as an ask does.
+        expect("an answer's mark is believed on a question alone",
+            ["approval", "action", "blocked", undefined].map(kind =>
+                SessionLines.wantSound({ kind: kind, answer: true }, set)),
+            ["bell.oga", "bell.oga", "bell.oga", "bell.oga"]);
+        // Its mark is believed only of the want that rang, by its stamp:
+        // the presence's own where they agree, and its mark put out
+        // where they differ or it says no stamp, the rest as it was.
+        const stamped = Object.assign({ since: "2026-12-11T04:00:00.000Z" }, reply);
+        expect("an answer's mark is believed only of the want that rang",
+            [SessionLines.wantRung(stamped, stamped.since) === stamped,
+                SessionLines.wantRung(stamped, "2026-12-11T04:00:01.000Z"),
+                SessionLines.wantSound(SessionLines.wantRung(reply, stamped.since), set),
+                SessionLines.wantRung(undefined, stamped.since) === undefined],
+            [true, { since: stamped.since, kind: "question", answer: false }, "bell.oga", true]);
         // Every address is said, twenty to a line, so none past the
         // twentieth is only a count; one line says no part.
         const offLine = "sessions: left off what waits on Joel, out of his reach: ";
