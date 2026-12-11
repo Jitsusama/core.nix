@@ -93,18 +93,8 @@ impl Members {
     /// everywhere else, so no spelling folds by Unicode into another
     /// session's address.
     fn add(&mut self, body: &Value) {
-        let names = |field: &str| {
-            body.get(field)
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .collect::<Vec<_>>()
-        };
-        self.addresses
-            .extend(names("addresses").into_iter().map(str::to_ascii_uppercase));
-        self.groups
-            .extend(names("groups").into_iter().map(group_written));
+        self.addresses.extend(addresses_of(body));
+        self.groups.extend(names(body, "groups").map(group_written));
     }
 
     /// Whether `target`, a message's, names one of these.
@@ -114,6 +104,21 @@ impl Members {
             Target::Group(group) => self.groups.iter().any(|member| within(member, group)),
         }
     }
+}
+
+/// The words `body`, a presence's, lists as its `field`.
+fn names<'a>(body: &'a Value, field: &str) -> impl Iterator<Item = &'a str> {
+    body.get(field)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+}
+
+/// The addresses `body`, a presence's, names, upper case as they are
+/// matched ([`Members::add`]).
+fn addresses_of(body: &Value) -> impl Iterator<Item = String> + '_ {
+    names(body, "addresses").map(str::to_ascii_uppercase)
 }
 
 /// A group `said` in a presence or as a message's target, as it is
@@ -329,6 +334,15 @@ pub struct Known {
     sent_by: HashMap<String, Members>,
     /// Those of a machine that sent none.
     nobody: Members,
+    /// The addresses of this machine's own sessions that live. One
+    /// that has ended shows its address nowhere: a cell that ran here
+    /// and runs on another machine now left such a row behind.
+    here: HashSet<String>,
+    /// The addresses of the sessions of each other machine out of
+    /// reach too long to count above, by its name: a message goes by
+    /// none of them, and each is still a session of that machine's
+    /// and of no other ([`Self::shown_off`]).
+    beyond: HashMap<String, HashSet<String>>,
     /// When it was built.
     from: i64,
     /// When the first presence it counts, of a machine out of reach,
@@ -357,6 +371,10 @@ impl Known {
         for presence in presences {
             if let Some(since) = presence.unreachable_since {
                 if now.saturating_sub(since) >= UNREACHED_STILL_COUNTS {
+                    if let Some(machine) = &presence.elsewhere {
+                        let shown = known.beyond.entry(machine.clone()).or_default();
+                        shown.extend(addresses_of(&presence.body));
+                    }
                     continue;
                 }
                 known.until = (known.until).min(since.saturating_add(UNREACHED_STILL_COUNTS));
@@ -364,10 +382,30 @@ impl Known {
             if let Some(machine) = &presence.elsewhere {
                 let sent = known.sent_by.entry(machine.clone()).or_default();
                 sent.add(&presence.body);
+            } else if presence.lives {
+                known.here.extend(addresses_of(&presence.body));
             }
             known.anywhere.add(&presence.body);
         }
         known
+    }
+
+    /// Whether a session going by `address` is shown on a machine
+    /// other than `there`: this one, where it lives, or another whose
+    /// presences this machine holds, however long that machine has
+    /// been out of reach. It is what a lent machine's word of who
+    /// started a hold of its own is judged by ([`super`]): `there`
+    /// may speak for its own sessions, and for an address shown
+    /// nowhere, and for no other machine's. An address is compared as
+    /// every address is, upper case by ASCII alone.
+    #[must_use]
+    pub fn shown_off(&self, address: &str, there: &str) -> bool {
+        let address = address.to_ascii_uppercase();
+        let off = |machine: &String| machine != there;
+        self.here.contains(&address)
+            || (self.sent_by.iter())
+                .any(|(machine, sent)| off(machine) && sent.addresses.contains(&address))
+            || (self.beyond.iter()).any(|(machine, shown)| off(machine) && shown.contains(&address))
     }
 
     /// Whether one built of the same presences at `now` would hold what

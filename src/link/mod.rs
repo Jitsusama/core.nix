@@ -2311,6 +2311,7 @@ async fn run_paced(
         routes: HashMap::new(),
         spoken: HashMap::new(),
         uncounted: listed::Said::default(),
+        starters_unkept: 0,
         sent: BTreeMap::new(),
         joined: HashMap::new(),
         heard_bodies: patch::Heard::default(),
@@ -5853,6 +5854,10 @@ struct End<S: Store> {
     /// so where more sessions than that list such groups each is
     /// said again in its turn, and begins with the link.
     uncounted: listed::Said,
+    /// How many times this link kept no starter a worker named
+    /// ([`Self::starter_kept`]): the first is said and the rest are
+    /// counted alone, so the link says it once.
+    starters_unkept: u32,
     /// Each living session's presence and leases, as last sent.
     sent: BTreeMap<String, Sent>,
     /// What each holder here counts of the terminals joined to it, by
@@ -11501,20 +11506,62 @@ impl<S: Store> End<S> {
         frame
     }
 
+    /// The starter `by` the other end said of its hold `held`, where
+    /// this end keeps it. A worker's node is whoever runs on the
+    /// machine lent, so its word is no book's: it is kept only of an
+    /// address this machine's rows show on no machine but that one
+    /// ([`usable::Known::shown_off`]). So a worker speaks for its own
+    /// sessions, and for a cell nothing here has heard of yet, and
+    /// never names a session of this machine's or of another's, which
+    /// would be told of a lane it never started. Until 11 December
+    /// 2026 none of a worker's word was kept, and a lane one of its
+    /// sessions sprouted read here as started by nobody. One not kept
+    /// is said once while the link stands, with the address. It is
+    /// judged as the presence is heard and not again until the other
+    /// end says that presence anew, so a starter kept while no row
+    /// showed its address stays after another machine comes to show
+    /// it. The rows are read only for a worker's word of a hold that
+    /// is an address, since each presence kept moves them and the
+    /// next ask reads them anew.
+    fn starter_kept(&mut self, by: String, held: &str) -> Option<String> {
+        if !self.hears_a_worker() {
+            return Some(by);
+        }
+        let known = usable::known(&self.store.reading(), now());
+        if !known.shown_off(&by, &self.other) {
+            return Some(by);
+        }
+        let before = self.starters_unkept;
+        self.starters_unkept = before.saturating_add(1);
+        if before == 0 {
+            said!(
+                "{other} says {by} started {} there, and this machine's rows show that \
+                 address on another machine than {other}, so its word of who started it \
+                 is not kept: a lent machine's node speaks for its own sessions alone; \
+                 said once while this link stands",
+                id_said(held),
+                other = self.other,
+            );
+        }
+        None
+    }
+
     /// `body`, a presence the other end sent, with the held id, the
     /// starter and what `before` holds, as the link heard them of it,
     /// in place of any it says of itself.
     fn stamped(
-        &self,
+        &mut self,
         mut body: Value,
         held: Option<String>,
         started_by: Option<String>,
         before: Before,
     ) -> Value {
-        // A starter means something only for a hold, and a worker's node is
-        // whoever runs on the machine lent, so its word is no book's.
-        let started_by = started_by
-            .filter(|by| held.is_some() && !self.hears_a_worker() && forage::is_address(by));
+        // A starter means something only for a hold, and only an
+        // address is a cell's.
+        let started_by = match (started_by, held.as_deref()) {
+            (Some(by), Some(held)) if forage::is_address(&by) => self.starter_kept(by, held),
+            _ => None,
+        };
         // The held id and the starter are the link's to say, never the
         // presence's.
         if let Some(fields) = body.as_object_mut() {
