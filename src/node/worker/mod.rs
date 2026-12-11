@@ -198,11 +198,10 @@ pub(super) async fn serve<S: Store>(
     // later takes its number isn't read as it ([`reads`]).
     let client = (pid, super::start_taken(pid, &shared.processes, "worker"));
     let mut lines = BufReader::new(reading).lines();
-    let Ok(Some(line)) = lines.next_line().await else {
+    let before = &super::before_read::WORKER;
+    let Some(line) = shared.at_start.next(&mut lines, before).await else {
         return;
     };
-    let before = &super::before_read::WORKER;
-    shared.at_start.unless(&line, before).await;
     if let Some(read) = reads::First::of(&line) {
         return reads::keep(read, &shared, client, lines, writing).await;
     }
@@ -311,9 +310,8 @@ impl<S: Store> Present<'_, S> {
         let first = self.be(presence);
         let held = first.is_ok();
         if write(&mut writing, &first).await.is_ok() && held {
-            while let Ok(Some(line)) = lines.next_line().await {
-                let before = &super::before_read::WORKER;
-                self.shared.at_start.unless(&line, before).await;
+            let before = &super::before_read::WORKER;
+            while let Some(line) = self.shared.at_start.next(&mut lines, before).await {
                 let mut ending = None;
                 let reply = match serde_json::from_str::<Asked>(&line) {
                     Ok(Asked::Presence { presence }) => self.be(presence),

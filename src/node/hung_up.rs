@@ -22,9 +22,18 @@
 //! reading is asked for (a keeper's read of 10 December 2026), which
 //! an asker's own words answer as well, so a start there is begun as
 //! it was until its asker's hang-up is told another way.
+//!
+//! An ask that waits for a node's read of its store as it starts is
+//! let go by the same word of the socket (`before_read`), which
+//! waits for it where a start looks once: so it also asks whether
+//! anything is to be read at all ([`to_be_read`]), to tell a word
+//! of the socket's that an earlier read left standing from one that
+//! says something now.
 
 use std::future::Future;
 use std::os::fd::{AsFd, OwnedFd};
+
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
 tokio::task_local! {
     /// The node's end of the connection a client asked for the start
@@ -79,21 +88,30 @@ pub(super) fn refused(why: &str, machine: &str, and_here: &str) -> bool {
 /// Whether the other end of the socket `end` is closed whole, asked
 /// for nothing that can be read or written there, so only a hang-up
 /// answers.
-fn closed_whole(end: &OwnedFd) -> bool {
-    use rustix::event::{PollFd, PollFlags, Timespec, poll};
-    if !cfg!(target_os = "linux") {
-        return false;
-    }
+pub(super) fn closed_whole(end: &impl AsFd) -> bool {
+    cfg!(target_os = "linux") && told(end, PollFlags::empty()).contains(PollFlags::HUP)
+}
+
+/// Whether anything is to be read at the socket `end` now: more of
+/// what its other end says, the end of its saying, or its hang-up.
+pub(super) fn to_be_read(end: &impl AsFd) -> bool {
+    !told(end, PollFlags::IN).is_empty()
+}
+
+/// What the socket `end` says now of `asked`, and of a hang-up and a
+/// fault, which it says unasked: waiting for nothing, and nothing
+/// where it can't be asked.
+fn told(end: &impl AsFd, asked: PollFlags) -> PollFlags {
     let at_once = Timespec {
         tv_sec: 0,
         tv_nsec: 0,
     };
-    let mut asked = [PollFd::new(end, PollFlags::empty())];
+    let mut asked = [PollFd::new(end, asked)];
     match poll(&mut asked, Some(&at_once)) {
         Ok(_) => {
             let [answered] = &asked;
-            answered.revents().contains(PollFlags::HUP)
+            answered.revents()
         }
-        Err(_) => false,
+        Err(_) => PollFlags::empty(),
     }
 }
