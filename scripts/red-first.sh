@@ -783,6 +783,108 @@ named() {
     either != "" && $1 == "A" { print $3 }
   '
 }
+# The tests that stood and a patch changes, a file and a name a line
+# with a tab between: a function under a test attribute that both
+# sides of the patch hold under one name in one file, where the
+# lines of the two differ. A test is read from its test attribute
+# to the line that closes it, the first that is a `}` as far in as
+# its function's line, or to that line where it ends in one; an
+# empty line and one that is all comment are no lines of it. So a
+# test given a new name, added whole or cut whole is none of these,
+# and one moved within its file is one only where its lines
+# changed. Read by layout alone, as rustfmt lays a function: a
+# line of a string that reads as the closing one ends the test
+# there on both sides, and what changed under it goes unsaid. Until
+# the change after 11 December 2026's fifteenth nothing said such
+# a test, added tests alone being named: a head changed an assert
+# each in two tests that stood, both red on main's code, and the
+# count said one red.
+stood_by() {
+  awk '
+  function of(line) {
+    sub(/^[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
+    sub(/[^A-Za-z0-9_].*$/, "", line)
+    return line
+  }
+  function spans(line,  opened) {
+    opened = gsub(/\[/, "", line)
+    return opened - gsub(/\]/, "", line)
+  }
+  function ends(s) {
+    held[s, named[s]] = held[s, named[s]] text[s]
+    if (s == "h" && !(named[s] in seen)) {
+      seen[named[s]] = 1
+      order[++count] = named[s]
+    }
+    text[s] = ""
+  }
+  # One line of a side, `b` as BASE held it and `h` as the head does.
+  function reads(s, line,    probe) {
+    if (line ~ /^[[:space:]]*(\/\/.*)?$/) return
+    if (body[s]) {
+      text[s] = text[s] line "\n"
+      if (line == shut[s]) {
+        body[s] = 0
+        ends(s)
+      }
+      return
+    }
+    if (line ~ /^[[:space:]]*#\[(tokio::)?test([](]|$)/) {
+      armed[s] = 1
+      deep[s] = spans(line)
+      text[s] = line "\n"
+      return
+    }
+    if (!armed[s]) return
+    if (deep[s] > 0 || line ~ /^[[:space:]]*#/) {
+      deep[s] += spans(line)
+      text[s] = text[s] line "\n"
+      return
+    }
+    armed[s] = 0
+    if (line !~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) return
+    named[s] = of(line)
+    text[s] = text[s] line "\n"
+    probe = line
+    sub(/[[:space:]]*\/\/.*$/, "", probe)
+    if (probe ~ /\}$/) {
+      ends(s)
+      return
+    }
+    shut[s] = line
+    sub(/[^[:space:]].*$/, "", shut[s])
+    shut[s] = shut[s] "}"
+    body[s] = 1
+  }
+  function told(  at, name) {
+    for (at = 1; at <= count; at++) {
+      name = order[at]
+      if (("b", name) in held && held["b", name] != held["h", name]) print file "\t" name
+    }
+    count = 0
+    split("", held)
+    split("", seen)
+    split("", armed)
+    split("", body)
+    split("", text)
+    lines = 0
+  }
+  /^diff / {
+    told()
+    file = $0
+    sub(/^diff --git .* b\//, "", file)
+    next
+  }
+  /^@@/ {
+    lines = 1
+    next
+  }
+  !lines { next }
+  /^[ -]/ { reads("b", substr($0, 2)) }
+  /^[ +]/ { reads("h", substr($0, 2)) }
+  END { told() }
+'
+}
 # How git is asked for a patch: its own, of a file's lines, whatever
 # a writer's settings, the shell or an attribute in the tree would
 # have it hand to a tool, read another way or call no text. Until
@@ -855,6 +957,61 @@ if [[ -n ${lone} ]]; then
 fi
 lone_said="Named by the plain reading alone: ${lone_count}."
 names=$(sort -u <<< "${found}" | sed '/^$/d')
+# The tests that stood and the head changes, by name: those a `test`
+# commit of its own changed, each such commit read by itself, which
+# main's code below holds as changed and so are asked of the run
+# with the tests added; and those only a commit of another kind
+# changed, which main's code holds as BASE did, so no run here says
+# anything of their new words. Each is said and counted in the line
+# the run ends on, and nothing is refused by any: a test that stood
+# and fails on main's code was made red by the change as an added
+# one is, and one that passes there may be one weakened, which is
+# its reader's to say. Where nothing is built none is run, and the
+# line says so.
+stood_shown=$(stood_by <<< "${shown}")
+stood_whole=$(cut -f 2 <<< "${stood_shown}" | sort -u | sed '/^$/d')
+stood_tested=""
+stood_commits=$(git rev-list --format='%H %s' --no-commit-header --no-merges \
+  "${base}..${head}") || unlisted "${base}" "${head}"
+while read -r sha subject; do
+  [[ ${subject} == test\(* || ${subject} == test:* ]] || continue
+  stood_shown=$(git diff "${names_patch[@]}" "${sha}^" "${sha}" -- '*.rs') ||
+    unlisted "${sha}^" "${sha}"
+  stood_shown=$(stood_by <<< "${stood_shown}")
+  stood_tested+=${stood_shown}$'\n'
+done <<< "${stood_commits}"
+stood_tested=$(cut -f 2 <<< "${stood_tested}" | sort -u | sed '/^$/d')
+stood_tested=$(comm -23 <(printf '%s\n' "${stood_tested}") <(printf '%s\n' "${names}") |
+  sed '/^$/d')
+stood_loose=$(comm -23 <(printf '%s\n' "${stood_whole}") <(printf '%s\n' "${names}") |
+  sed '/^$/d')
+stood_loose=$(comm -23 <(printf '%s\n' "${stood_loose}") <(printf '%s\n' "${stood_tested}") |
+  sed '/^$/d')
+stood_said="Tests that stood, changed: 0."
+# Those of them no run here says anything of, each on a line, and
+# `stood_unrun` their count.
+stood_unrun=0
+stood_apart() {
+  local name
+  while read -r name; do
+    [[ -n ${name} ]] || continue
+    echo "stood, changed by no \`test\` commit, so not run in its new words: ${name}"
+    stood_unrun=$((stood_unrun + 1))
+  done <<< "${stood_loose}"
+}
+# And all of them, where nothing is built, which the line that
+# ends such a run says before their count: the count says no more,
+# since the gate's log keeps that line's first 300 characters.
+stood_unbuilt() {
+  local name
+  while read -r name; do
+    [[ -n ${name} ]] || continue
+    echo "stood, changed, not run here: ${name}"
+    stood_unrun=$((stood_unrun + 1))
+  done <<< "${stood_tested}"
+  stood_apart
+  stood_said="Tests that stood, changed: ${stood_unrun}."
+}
 if [[ -z ${names} && -z ${reads} ]]; then
   # A commit that says it pins is said all the same: until the change
   # after 7 December 2026 a range of such commits alone ended here
@@ -866,7 +1023,9 @@ if [[ -z ${names} && -z ${reads} ]]; then
           "nothing of it is counted here."
       fi
     done
-  echo "HEAD adds no test over BASE, so there's nothing to judge. ${lone_said}"
+  stood_unbuilt
+  echo "HEAD adds no test over BASE, so there's nothing to judge. ${lone_said}" \
+    "${stood_said}"
   exit 0
 fi
 
@@ -1692,10 +1851,11 @@ if ((reverted == 0)) && [[ -n ${pins} && ${pins} == "${names}" ]]; then
     done <<< "${pins}"
     plural=pins
     ((count != 1)) || plural=pin
+    stood_unbuilt
     echo "Nothing judged: no commit of BASE..HEAD is other than a \`test\` commit, and the" \
       "change, ${count} ${plural}, touches tests alone, so main's code here is HEAD's own tree," \
       "which the suite at HEAD builds and runs; it isn't built here a second time." \
-      "${lone_said}"
+      "${lone_said} ${stood_said}"
     exit 0
   fi
   echo "Every commit of BASE..HEAD is a \`test\` commit, so main's code here is HEAD's own" \
@@ -1706,6 +1866,12 @@ fi
 # filter matches more than its own test, so only a result whose last
 # part is the name counts.
 mapfile -t asked <<< "${names}"
+# And each test that stood and a `test` commit changed, asked of the
+# same run and judged apart from those: none is a test added, so
+# none is looked for among the tests main's code no longer holds or
+# has a target built for it that the tests added don't.
+stood_asked=()
+[[ -z ${stood_tested} ]] || mapfile -t stood_asked <<< "${stood_tested}"
 
 # The tests main's code here no longer holds: one added by a commit
 # reverted here went with it, so no build names it. Until the change
@@ -1820,7 +1986,7 @@ died='^ *process didn.t exit successfully: .*\(signal: '
 run() {
   anothers
   ran=$(CARGO_TERM_QUIET=false CARGO_TERM_COLOR=never "${cargo}" test --no-fail-fast "$@" \
-    -- "${asked[@]}" 2>&1) || true
+    -- "${asked[@]}" ${stood_asked[@]+"${stood_asked[@]}"} 2>&1) || true
   # A compiler that broke on its threads, or wouldn't take them, has
   # said nothing of the code: it is run once more as it comes. What
   # it says of code it can't compile never opens as these lines do.
@@ -1837,7 +2003,7 @@ run() {
     through=""
     unset RUSTC_WORKSPACE_WRAPPER
     ran=$(CARGO_TERM_QUIET=false CARGO_TERM_COLOR=never "${cargo}" test --no-fail-fast "$@" \
-      -- "${asked[@]}" 2>&1) || true
+      -- "${asked[@]}" ${stood_asked[@]+"${stood_asked[@]}"} 2>&1) || true
   fi
   if [[ ${ran} == *"error: could not compile"* || ${ran} == *$'\nerror['* ]]; then
     echo "Can't judge: main's code with HEAD's tests doesn't compile:"
@@ -1862,17 +2028,20 @@ run() {
 
 # Each result whose last part is the name, as libtest says it: `ok`,
 # `FAILED` or `ignored`, after a `- should panic` where the test has one.
+verdicts_of() {
+  awk -v name="$1" '
+    $1 == "test" {
+      for (i = 3; i < NF; i++) if ($i == "...") break
+      if (i == NF) next
+      n = split($2, part, "::")
+      if (part[n] == name) { v = $(i + 1); sub(/,$/, "", v); print v }
+    }
+  ' <<< "${ran}" | sort -u
+}
 judge() {
   green=() unheld=() unnamed=() skipped=() unclear=() reds=0 held_pins=0 said=""
   for name in "${asked[@]}"; do
-    verdicts=$(awk -v name="${name}" '
-      $1 == "test" {
-        for (i = 3; i < NF; i++) if ($i == "...") break
-        if (i == NF) next
-        n = split($2, part, "::")
-        if (part[n] == name) { v = $(i + 1); sub(/,$/, "", v); print v }
-      }
-    ' <<< "${ran}" | sort -u)
+    verdicts=$(verdicts_of "${name}")
     case ${verdicts} in
       '') unnamed+=("${name}") ;;
       ok)
@@ -1922,6 +2091,33 @@ if ! grep -qE '^test .* \.\.\. ' <<< "${ran}"; then
   exit 2
 fi
 printf '%s' "${said}"
+# How each test that stood and a `test` commit changed ended on
+# main's code, said and counted and nothing more: no end of one
+# changes how this run ends.
+stood_fail=0 stood_pass=0
+for name in ${stood_asked[@]+"${stood_asked[@]}"}; do
+  verdicts=$(verdicts_of "${name}")
+  case ${verdicts} in
+    ok)
+      echo "stood, changed, passes on main's code: ${name}"
+      stood_pass=$((stood_pass + 1))
+      ;;
+    FAILED)
+      echo "stood, changed, fails on main's code: ${name}"
+      stood_fail=$((stood_fail + 1))
+      ;;
+    *)
+      echo "stood, changed, no one result on main's code: ${name}"
+      stood_unrun=$((stood_unrun + 1))
+      ;;
+  esac
+done
+stood_apart
+stood_count=$((stood_fail + stood_pass + stood_unrun))
+if ((stood_count)); then
+  stood_said="Tests that stood, changed: ${stood_count}. On main's code ${stood_fail} fail,"
+  stood_said+=" ${stood_pass} pass, ${stood_unrun} not run."
+fi
 if ((${#unnamed[@]})); then
   echo "Can't judge: the run named no result for ${unnamed[*]}, so it may not be built."
 fi
@@ -1995,4 +2191,4 @@ if ((${#unnamed[@]} + ${#skipped[@]} + ${#unclear[@]})); then
 fi
 plural=pins
 ((held_pins != 1)) || plural=pin
-echo "${reds} red first, ${held_pins} ${plural} that passed before. ${lone_said}"
+echo "${reds} red first, ${held_pins} ${plural} that passed before. ${lone_said} ${stood_said}"
