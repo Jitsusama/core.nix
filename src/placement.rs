@@ -533,13 +533,14 @@ pub const KEPT_LIVELY: &str = "kept-lively";
 /// The key of the taint a machine being emptied carries, as `prefer_not`.
 /// Besides weighing as any such taint, it orders machines ahead of
 /// headroom: of machines ranked alike, meeting the same preferences and
-/// with kits as new, one cordoned goes after every one that isn't,
+/// with kits weighed as new, one cordoned goes after every one that isn't,
 /// however idle it is and however loaded they are within their room.
 /// It yields to all that is ordered before headroom, so emptying a
 /// machine leaves no work worse placed by any of it: a cordoned machine
 /// heard with room still goes before one kept lively, over, saturated
 /// or unheard, takes a run whose cores are free only there, work that
-/// prefers what only it has, and cloud work where its kit is newest.
+/// prefers what only it has, and work that weighs kits where its kit is
+/// newest.
 /// It refuses nothing placement places, so no machine is made for it;
 /// only a look easing a machine carries no session to one cordoned
 /// (`carry::ease`). Said as `never`, the key refuses as any taint does.
@@ -1200,8 +1201,17 @@ pub fn decide(work: &Work, machines: &[Machine], loads: &Loads) -> Decision {
 
 /// When this node first heard each machine's kit, by the kit's path,
 /// which names its version: a kit first heard later is newer, so work
-/// needing a cloud machine goes first to one carrying it. Kept in a file,
-/// where it has one, so a restart ties none of the kits it had heard.
+/// that weighs kits ([`kits_weighed`]) goes first to one carrying it.
+/// Kept in a file, where it has one, so a restart ties none of the kits
+/// it had heard.
+///
+/// First heard is this node's word and never the kit's. A machine made
+/// again from older sources carries their kit, heard before the newer
+/// one, and stays as old as it was. A kit of older sources that this
+/// node first hears after a newer one, as where its file was taken away
+/// or those sources were never run here before, is weighed as the
+/// newer, wrongly, and nothing a machine says of itself tells the two
+/// apart: only a kit that said when it was made would.
 #[derive(Debug, Default)]
 pub struct Kits {
     file: Option<std::path::PathBuf>,
@@ -1296,11 +1306,9 @@ impl Kits {
         heard.filter(|_| kit.refused.is_none())
     }
 
-    /// How new the kit `machine` carries is, as `work` weighs it.
-    fn newness(&self, work: &Work, machine: &Machine) -> Newness {
-        if !work.needs.contains(&Need::Cloud) {
-            return Newness::Unheard;
-        }
+    /// How new the kit `machine` carries is, before any work weighs it
+    /// ([`kits_weighed`]).
+    fn newness(&self, machine: &Machine) -> Newness {
         match &machine.kit {
             Some(kit) if kit.refused.is_some() => Newness::Refused,
             Some(kit) => self
@@ -1340,8 +1348,7 @@ impl Unkept {
 }
 
 /// How new a machine's kit is, least first: refused, never heard, then
-/// heard, first heard latest last. Work needing no cloud machine weighs
-/// no kit, so each machine is alike to it.
+/// heard, first heard latest last.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Newness {
     Refused,
@@ -1363,8 +1370,9 @@ pub fn decide_refusing(
     decide_newest(work, machines, loads, refused, &Kits::default())
 }
 
-/// As [`decide_refusing`], work needing a cloud machine going first to
-/// one whose kit `kits` heard latest, as the newest.
+/// As [`decide_refusing`], work that weighs kits ([`kits_weighed`])
+/// going first to a machine whose kit `kits` heard latest, as the
+/// newest.
 #[must_use]
 pub fn decide_newest(
     work: &Work,
@@ -1521,9 +1529,10 @@ pub fn decide_as(
 }
 
 /// Decides where `work` goes among `machines` as of `now`, weighed by
-/// `weights`, each named in `refused` refused besides and work needing a
-/// cloud machine weighing the `kits` heard, with `pick` choosing which of
-/// the machines near the best, given how many, takes it.
+/// `weights`, each named in `refused` refused besides and the `kits`
+/// heard weighed as the work weighs them ([`kits_weighed`]), with `pick`
+/// choosing which of the machines near the best, given how many, takes
+/// it.
 fn decide_at(
     work: &Work,
     machines: &[Machine],
@@ -1557,11 +1566,11 @@ fn decide_at(
             judged
         })
         .collect();
-    let newness: Vec<Newness> = machines.iter().map(|one| kits.newness(work, one)).collect();
+    let newness = kits_weighed(work, machines, &judged, kits, weights.keeps.is_some());
     // Machines that qualify, by their tier first, then by how many
-    // preferences each meets, earliest most, then, for work needing a
-    // cloud machine, by how new its kit is, then those not cordoned, then
-    // by the headroom it has, then by name. Of the best and those as good
+    // preferences each meets, earliest most, then by how new its kit is
+    // as the work weighs it, then those not cordoned, then by the
+    // headroom it has, then by name. Of the best and those as good
     // but for headroom within the band, one at random, so asks alike
     // spread rather than herd.
     let mut ranked: Vec<usize> = (0..judged.len())
@@ -1639,6 +1648,54 @@ fn decide_at(
         judged: judgements,
         weights: *weights,
     }
+}
+
+/// How new the kit of each of `machines` is as `work` weighs it, in
+/// their order. Work needing a cloud machine weighs every machine's
+/// own. Other work weighs a kit only where its placing fills rooms
+/// (`filling`, as a start's does and a run's never, which goes where
+/// the most room is whatever kit is there), and only among the rooms to
+/// fill ([`fills`]): a room's kit says which image it was made from, so
+/// a start that says nothing goes to the newest kit's rooms before an
+/// older one's, as cloud work does, and lands on no image left behind
+/// while a newer has room. A machine that is no room to fill was made
+/// from no such image. It is weighed as the newest of the rooms to
+/// fill that qualify and are ranked alike with it, meeting the same
+/// preferences, so it stands among those rooms as it stood among all,
+/// and each machine keeps one place in the order.
+fn kits_weighed(
+    work: &Work,
+    machines: &[Machine],
+    judged: &[Judged],
+    kits: &Kits,
+    filling: bool,
+) -> Vec<Newness> {
+    let own: Vec<Newness> = machines.iter().map(|one| kits.newness(one)).collect();
+    if work.needs.contains(&Need::Cloud) {
+        return own;
+    }
+    if !filling {
+        return vec![Newness::Unheard; machines.len()];
+    }
+    let alike =
+        |one: &Judged, other: &Judged| rank(one) == rank(other) && one.preferred == other.preferred;
+    let newest_beside = |at: usize| {
+        (0..machines.len())
+            .filter(|&room| fills(&machines[room]) && judged[room].hard.is_empty())
+            .filter(|&room| alike(&judged[room], &judged[at]))
+            .map(|room| own[room])
+            .max()
+            .unwrap_or(Newness::Unheard)
+    };
+    (0..machines.len())
+        .map(|at| {
+            if fills(&machines[at]) {
+                own[at]
+            } else {
+                newest_beside(at)
+            }
+        })
+        .collect()
 }
 
 /// Whether `machine` is a room to fill: one held for agents to share
@@ -6534,6 +6591,183 @@ pub(crate) mod tests {
             among_kits(&needing(vec![Need::Cloud]), &realm, &Kits::default()),
             ["osprey"],
             "a kit never heard alone, ahead of one refused with more room"
+        );
+    }
+
+    /// A room to fill with `free` room carrying the kit at `path`.
+    fn room_carrying(name: &str, free: u64, path: &str) -> Machine {
+        let mut one = carrying(name, free, path);
+        one.held_for = HeldFor::Agents;
+        one
+    }
+
+    /// The kits heard where those of `older` were heard on the first of
+    /// December and those of `all` not heard by then two days on.
+    fn heard_in_turn(older: &[Machine], all: &[Machine]) -> Kits {
+        let at = |when: &str| when.parse::<jiff::Timestamp>().expect("a time");
+        let mut kits = Kits::default();
+        let kept = (
+            kits.hear(older, at("2026-12-01T00:00:00Z")),
+            kits.hear(all, at("2026-12-03T00:00:00Z")),
+        );
+        assert!(
+            kept.0.is_none() && kept.1.is_none(),
+            "kits with no file keep none"
+        );
+        kits
+    }
+
+    // A room lost and made again on an older image carries that image's
+    // kit, which this node heard before the newer one: the kit is as old
+    // as it was, though its machine was first seen today.
+    #[test]
+    fn a_room_made_again_on_an_older_kit_is_no_newer_for_it() {
+        let (older, newer) = ("/nix/store/aaaa-kit-1", "/nix/store/bbbb-kit-2");
+        let before = [
+            room_carrying("osprey", 30, older),
+            room_carrying("tern", 20, newer),
+        ];
+        let mut kits = heard_in_turn(&before[..1], &before);
+        let realm = [room_carrying("wren", 40, older), before[1].clone()];
+        let kept = kits.hear(&realm, "2026-12-05T00:00:00Z".parse().expect("a time"));
+        assert!(kept.is_none(), "a kit heard before is not heard anew");
+        assert_eq!(
+            drawn(
+                &needing(vec![Need::Cloud]),
+                &realm,
+                &kits,
+                &Weights::STARTING
+            ),
+            ["tern"],
+            "the newer kit's room, though wren was made after it and has more room"
+        );
+    }
+
+    // A lent build says its cores and no more, and the rooms kept for
+    // builds are made on whichever image they were: a run goes where the
+    // most room is, whatever kit is there.
+    #[test]
+    fn a_run_that_needs_no_cloud_machine_weighs_no_kit() {
+        let realm = [
+            room_carrying("osprey", 48, "/nix/store/aaaa-kit-1"),
+            room_carrying("tern", 30, "/nix/store/bbbb-kit-2"),
+        ];
+        let kits = heard_in_turn(&realm[..1], &realm);
+        assert_eq!(
+            drawn(&needing(Vec::new()), &realm, &kits, &Weights::for_a_run()),
+            ["osprey"],
+            "the room with the most, though its kit is the older"
+        );
+    }
+
+    // The person's sprout that named no machine landed on a room of an
+    // older image and failed there (10 December): only work needing a
+    // cloud machine weighed a kit, and a start that says nothing needs
+    // none.
+    #[test]
+    fn a_start_that_needs_nothing_fills_the_newest_kits_rooms_alone() {
+        let realm = [
+            room_carrying("osprey", 20, "/nix/store/aaaa-kit-1"),
+            room_carrying("tern", 30, "/nix/store/bbbb-kit-2"),
+            room_carrying("kestrel", 40, "/nix/store/bbbb-kit-2"),
+        ];
+        let plain = needing(Vec::new());
+        assert_eq!(
+            drawn(&plain, &realm, &Kits::default(), &Weights::STARTING),
+            ["osprey"],
+            "with no kit heard, the tightest room"
+        );
+        let kits = heard_in_turn(&realm[..1], &realm);
+        assert_eq!(
+            drawn(&plain, &realm, &kits, &Weights::STARTING),
+            ["tern"],
+            "the tightest of the newest kit's rooms, though osprey, on an older kit, \
+             is tighter still"
+        );
+        assert_eq!(
+            drawn(&plain, &realm[..1], &kits, &Weights::STARTING),
+            ["osprey"],
+            "and an older kit's room where no newer one is, so a start is never \
+             refused for its kit"
+        );
+    }
+
+    // A machine that is no room to fill carries no kit a room's is
+    // weighed against: it stands among the newest kit's rooms as it
+    // stood among all, and an older kit's room, however roomy, moves
+    // nothing between them.
+    #[test]
+    fn an_older_kits_room_moves_nothing_among_the_rest() {
+        let own = machine("skiff", "linux", 30, &[]);
+        let newest = room_carrying("tern", 28, "/nix/store/bbbb-kit-2");
+        let older = room_carrying("osprey", 48, "/nix/store/aaaa-kit-1");
+        let kits = heard_in_turn(
+            std::slice::from_ref(&older),
+            &[older.clone(), newest.clone()],
+        );
+        let plain = needing(Vec::new());
+        let without = drawn(
+            &plain,
+            &[own.clone(), newest.clone()],
+            &kits,
+            &Weights::STARTING,
+        );
+        assert!(
+            without.contains(&"skiff".to_owned()),
+            "the person's own machine, with the most room, has its share: {without:?}"
+        );
+        assert_eq!(
+            drawn(&plain, &[own, newest, older], &kits, &Weights::STARTING),
+            without,
+            "as it does beside an older kit's room with more room than both"
+        );
+    }
+
+    // What a machine that is no room to fill is weighed as is the
+    // newest of the rooms that could take the work beside it: a newer
+    // kit's room that takes none of it lifts that machine over no room
+    // that does.
+    #[test]
+    fn a_newer_kits_room_that_takes_no_such_work_lifts_no_machine() {
+        let own = machine("skiff", "linux", 30, &[]);
+        let older = room_carrying("osprey", 28, "/nix/store/aaaa-kit-1");
+        let mut newest = room_carrying("tern", 29, "/nix/store/bbbb-kit-2");
+        newest.system = Some("darwin".to_owned());
+        let kits = heard_in_turn(
+            std::slice::from_ref(&older),
+            &[older.clone(), newest.clone()],
+        );
+        assert_eq!(
+            drawn(
+                &needing(vec![Need::System("linux".to_owned())]),
+                &[own, older, newest],
+                &kits,
+                &Weights::STARTING,
+            ),
+            ["skiff", "osprey"],
+            "the person's own machine and the older kit's room, as with no \
+             newer kit's room there"
+        );
+    }
+
+    // Nor does a newer kit's room that meets fewer of the work's
+    // preferences, which ranks after both whatever its kit.
+    #[test]
+    fn a_newer_kits_room_less_preferred_lifts_no_machine() {
+        let own = machine("skiff", "linux", 30, &["home"]);
+        let mut older = room_carrying("osprey", 28, "/nix/store/aaaa-kit-1");
+        older.declared.as_mut().expect("declared").reach = vec!["home".to_owned()];
+        let newest = room_carrying("tern", 29, "/nix/store/bbbb-kit-2");
+        let kits = heard_in_turn(
+            std::slice::from_ref(&older),
+            &[older.clone(), newest.clone()],
+        );
+        let mut work = needing(Vec::new());
+        work.prefers = vec![Need::Reach("home".to_owned())];
+        assert_eq!(
+            drawn(&work, &[own, older, newest], &kits, &Weights::STARTING),
+            ["skiff", "osprey"],
+            "the two that reach home, as with no newer kit's room there"
         );
     }
 
