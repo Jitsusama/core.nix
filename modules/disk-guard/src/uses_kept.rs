@@ -26,7 +26,8 @@ pub const CHANGED: &str = "uses.changed.jsonl";
 /// A guard from before the changes were kept reads the whole alone, so
 /// a machine rolled back to one forgets no more than this of what was
 /// opened. What stops a build being dated by what was heard waits for
-/// no line: see `Changed::distrusts`.
+/// no line, and is in the whole at the next save: see
+/// `Changed::distrusts`.
 pub const WHOLE_EVERY: f64 = 6.0 * 3600.0;
 
 /// The whole is written once the changes pass one part in this many of
@@ -66,6 +67,26 @@ struct Of {
 /// Each path whose moment changed, and nothing for one forgotten.
 type Moments = BTreeMap<PathBuf, Option<f64>>;
 
+/// Who is told what the keeping says: standard error, and in a case
+/// whatever listens, so a line said once is held to the once.
+struct Tells(Box<dyn Fn(&str) + Send>);
+
+impl Tells {
+    fn aloud() -> Self {
+        Self(Box::new(|line| say!("disk-guard: {line}")))
+    }
+
+    fn say(&self, line: std::fmt::Arguments<'_>) {
+        (self.0)(&line.to_string());
+    }
+}
+
+impl std::fmt::Debug for Tells {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Tells")
+    }
+}
+
 /// What changed between two saves, a line of the changes' file.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 struct Changed {
@@ -95,9 +116,16 @@ impl Changed {
     /// changes, so nothing that changes what's kept can be left out of
     /// what's saved.
     fn between(saved: &Uses, now: &Uses) -> Self {
+        let mut watched = moved(&saved.watched, &now.watched);
+        // A folder watched since what is no number was heard from
+        // never. Skipped as an open is, the earlier date would stand
+        // on disk, the trusting side: it is kept as forgotten.
+        let never = now.watched.iter().filter(|(_, at)| !at.is_finite());
+        let never = never.filter(|(dir, _)| saved.watched.contains_key(*dir));
+        watched.extend(never.map(|(dir, _)| (dir.clone(), None)));
         Self {
             opened: moved(&saved.opened, &now.opened),
-            watched: moved(&saved.watched, &now.watched),
+            watched,
             scratch: moved(&saved.scratch, &now.scratch),
         }
     }
@@ -113,7 +141,10 @@ impl Changed {
     /// whole alone, one from before the changes were kept or one whose
     /// lines won't read, would trust the earlier date for as long as the
     /// line waited, and take as unused a build opened unheard. So such a
-    /// change is written into the whole at once, as every change was.
+    /// change is written into the whole by the save that finds it, as
+    /// every change was: the next, five minutes on at most while saves
+    /// land. A line that says one, as a guard from before this rule
+    /// could leave, owes the whole as it is read.
     fn distrusts(&self, saved: &Uses) -> bool {
         self.watched.iter().any(|(dir, at)| {
             saved
@@ -205,6 +236,7 @@ pub struct Kept {
     /// whole, which is said once: each change is written whole until it
     /// can be.
     refused: bool,
+    tells: Tells,
     whole_bytes: u64,
     /// The bytes of the lines of changes, less the first that names the
     /// whole.
@@ -215,7 +247,8 @@ pub struct Kept {
 
 /// What the changes' file gave as it was read.
 struct Read {
-    /// Whether every line read, of the whole beside it.
+    /// Whether every line read, of the whole beside it, and none was a
+    /// change no line may wait with (`Changed::distrusts`).
     sound: bool,
     /// The whole it names, or zero where it names none.
     of: u64,
@@ -236,15 +269,25 @@ struct Read {
 /// it naming another.
 #[must_use]
 pub fn read(state: &Path) -> (Uses, Kept) {
+    read_between(state, Tells::aloud(), || ())
+}
+
+/// As `read`, telling `tells`, with `between` run after the changes
+/// are read and before the whole is: where a running guard's whole
+/// may land.
+fn read_between(state: &Path, tells: Tells, between: impl FnOnce()) -> (Uses, Kept) {
     let whole = state.join(WHOLE);
     let changed = state.join(CHANGED);
-    let lines = changes_kept(&changed);
+    let lines = changes_kept(&changed, &tells);
+    between();
     let kept: Option<NumberedKept> = match state::load(&whole) {
         Ok(kept) => kept,
         // One that can't be read starts afresh, as every head start
         // does, and the first save writes it anew.
         Err(error) => {
-            say!("disk-guard: reading what uses each source, which starts afresh: {error}");
+            tells.say(format_args!(
+                "reading what uses each source, which starts afresh: {error}"
+            ));
             None
         }
     };
@@ -259,7 +302,7 @@ pub fn read(state: &Path) -> (Uses, Kept) {
         of: 0,
         bytes: 0,
     };
-    let read = lines.map_or(none, |text| changes(&text, kept.whole, &mut uses));
+    let read = lines.map_or(none, |text| changes(&text, kept.whole, &mut uses, &tells));
     let kept = Kept {
         whole,
         changed,
@@ -267,6 +310,7 @@ pub fn read(state: &Path) -> (Uses, Kept) {
         count: kept.whole.max(read.of),
         owed: !found || !read.sound,
         refused: false,
+        tells,
         whole_bytes,
         changed_bytes: read.bytes,
         whole_at: kept.written,
@@ -276,14 +320,16 @@ pub fn read(state: &Path) -> (Uses, Kept) {
 
 /// The changes' file at `path` as it stands, or none where there is
 /// none or it can't be read, which is said.
-fn changes_kept(path: &Path) -> Option<Vec<u8>> {
+fn changes_kept(path: &Path, tells: &Tells) -> Option<Vec<u8>> {
     match fs::read(path) {
         Ok(text) => Some(text),
         // None yet: a first start, or the whole is a guard's from
         // before the changes were kept. The first save begins one.
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
         Err(error) => {
-            say!("disk-guard: reading what changed of what uses each source: {error}");
+            tells.say(format_args!(
+                "reading what changed of what uses each source: {error}"
+            ));
             None
         }
     }
@@ -291,7 +337,7 @@ fn changes_kept(path: &Path) -> Option<Vec<u8>> {
 
 /// Brings `uses` up to what the changes in `text` say, where they were
 /// made since the whole numbered `whole`.
-fn changes(text: &[u8], whole: u64, uses: &mut Uses) -> Read {
+fn changes(text: &[u8], whole: u64, uses: &mut Uses, tells: &Tells) -> Read {
     let unsound = |of| Read {
         sound: false,
         of,
@@ -305,27 +351,29 @@ fn changes(text: &[u8], whole: u64, uses: &mut Uses) -> Read {
         .and_then(|line| serde_json::from_slice::<Of>(line).ok())
         .map_or(0, |of| of.of);
     if of != whole || of == 0 {
-        say!(
-            "disk-guard: what changed of what uses each source names whole {of} and the \
-             whole kept is {whole}, zero being none that reads or names itself, so the \
-             changes are left unread"
-        );
+        tells.say(format_args!(
+            "what changed of what uses each source names whole {of} and the whole kept \
+             is {whole}, zero being none that reads or names itself, so the changes are \
+             left unread"
+        ));
         return unsound(of);
     }
     let lines: Vec<&[u8]> = lines.filter(|line| !line.is_empty()).collect();
     let mut bytes = 0;
+    let mut distrusts = false;
     for (index, line) in lines.iter().enumerate() {
         let Ok(changed) = serde_json::from_slice::<Changed>(line) else {
             // A line torn as the guard or the machine stopped is the
             // last, and whatever follows one that won't read was made
             // from it, so none after it is taken.
-            say!(
-                "disk-guard: a line of what changed of what uses each source won't read, as \
-                 one torn while it was written doesn't, so it and the {} after it are dropped",
+            tells.say(format_args!(
+                "a line of what changed of what uses each source won't read, as one torn \
+                 while it was written doesn't, so it and the {} after it are dropped",
                 lines.len() - index - 1
-            );
+            ));
             return unsound(of);
         };
+        distrusts |= changed.distrusts(uses);
         changed.onto(uses);
         bytes += line.len() as u64 + 1;
     }
@@ -335,13 +383,13 @@ fn changes(text: &[u8], whole: u64, uses: &mut Uses) -> Read {
     // owed, which begins the file again.
     let ended = text.last() == Some(&b'\n');
     if !ended {
-        say!(
-            "disk-guard: what changed of what uses each source ends without its newline, as \
-             a file cut while it was written does, so the whole is written next"
-        );
+        tells.say(format_args!(
+            "what changed of what uses each source ends without its newline, as a file \
+             cut while it was written does, so the whole is written next"
+        ));
     }
     Read {
-        sound: ended,
+        sound: ended && !distrusts,
         of,
         bytes,
     }
@@ -402,9 +450,14 @@ impl Kept {
     /// whole, as every save was before the changes were kept. A whole
     /// that doesn't land is owed plainly, the changes' file refused or
     /// not: taken as refused still, the step after wrote nothing, as
-    /// if the whole before held what this one was to.
+    /// if the whole before held what this one was to. The refusal's
+    /// end is said once too, or nothing would say when megabytes
+    /// stopped being written at each change.
     fn writes_whole(&mut self, wall: f64) -> io::Result<()> {
-        self.count += 1;
+        // A count at its last number, as only a file written by hand
+        // names, begins again at one: zero is the number that means
+        // none, and lines naming it are left unread.
+        self.count = self.count.checked_add(1).unwrap_or(1);
         let whole = Numbered {
             uses: &self.saved,
             whole: self.count,
@@ -418,13 +471,16 @@ impl Kept {
         self.changed_bytes = 0;
         self.whole_at = wall;
         let begun = self.begins();
-        if let Err(error) = &begun
-            && !refused
-        {
-            say!(
-                "disk-guard: beginning what changed of what uses each source again: {error}; \
-                 each change is written whole until it can be"
-            );
+        match (&begun, refused) {
+            (Err(error), false) => self.tells.say(format_args!(
+                "beginning what changed of what uses each source again: {error}; each \
+                 change is written whole until it can be"
+            )),
+            (Ok(()), true) => self.tells.say(format_args!(
+                "what changed of what uses each source is begun again, and each change \
+                 is kept as a line once more"
+            )),
+            _ => {}
         }
         self.refused = begun.is_err();
         self.owed = self.refused;
