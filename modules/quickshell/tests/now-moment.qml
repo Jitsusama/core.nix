@@ -3773,10 +3773,31 @@ ShellRoot {
             JSON.stringify(expiringDrawer.facts));
         const plainRow = looked().find(row => row.key === "on:look:a");
         const steeredBefore = Sessions.steered.length;
-        expect("Return on a look's row opens it, as on one asking nothing, and answers nothing",
-            asked !== undefined && asked.verb === plainRow?.verb && asked.later === true
-                && asked.stays !== true,
-            JSON.stringify([asked?.verb, plainRow?.verb, asked?.later]));
+        // He pressed Return on one four times in a day, each opening it and answering nothing,
+        // the row standing still (Joel, 2026-12-11: "i visit this, 20 times, and it doesn't
+        // go away").
+        const enteredBefore = theLauncher.entered.length;
+        const spawnedBefore = Niri.spawned.length;
+        asked?.run();
+        expect("Return on a look that waits on his pick steps in to its answers and stays",
+            asked !== undefined && asked.verb === "more" && asked.stays === true
+                && asked.later !== true
+                && JSON.stringify(theLauncher.entered.slice(enteredBefore))
+                    === JSON.stringify(["on:look:q"]),
+            JSON.stringify([asked?.verb, asked?.stays, asked?.later,
+                theLauncher.entered.slice(enteredBefore)]));
+        expect("that Return opens nothing and answers nothing",
+            Niri.spawned.length === spawnedBefore && Sessions.steered.length === steeredBefore,
+            JSON.stringify([Niri.spawned.slice(spawnedBefore),
+                Sessions.steered.slice(steeredBefore)]));
+        expect("Return on a look asking nothing still opens it, once the launcher is gone",
+            plainRow !== undefined && plainRow.verb === "open" && plainRow.later === true
+                && plainRow.stays !== true,
+            JSON.stringify([plainRow?.verb, plainRow?.later, plainRow?.stays]));
+        const openInside = (asked?.verbs() ?? []).find(act => act.key === "verb:on:look:open:q");
+        expect("Open, the row after its answers, opens it as Return did",
+            openInside?.verb === "open" && openInside?.later === true,
+            JSON.stringify([openInside?.verb, openInside?.later]));
         (asked?.verbs() ?? [])[0]?.run();
         // The node took it, so it leaves what waits at once (Looks.js's taken).
         expect("its step's first act answers with its first choice",
@@ -4150,12 +4171,14 @@ ShellRoot {
         const secondActs = seconds?.verbs() ?? [];
         const plain = looked().find(row => row.key === "on:look:a");
         const firstOpen = (plain?.verbs() ?? []).find(act => act.key === "verb:on:look:open:a");
+        // Both wait on a pick, so Return steps in to each (lookRow), whatever act it names.
+        const firstRow = looked().find(row => row.key === "on:look:f");
         expect("its row's Return the launcher's own, as a first form's is",
-            seconds?.verb === plain?.verb && seconds?.later === plain?.later
-                && seconds?.stays === plain?.stays,
+            seconds?.verb === "more" && seconds?.verb === firstRow?.verb
+                && seconds?.later === firstRow?.later && seconds?.stays === firstRow?.stays,
             JSON.stringify([[seconds?.verb, seconds?.later, seconds?.stays],
-                [plain?.verb, plain?.later, plain?.stays]]));
-        const firstActs = looked().find(row => row.key === "on:look:f")?.verbs() ?? [];
+                [firstRow?.verb, firstRow?.later, firstRow?.stays]]));
+        const firstActs = firstRow?.verbs() ?? [];
         expect("a first form's choices have no drawer, though they say what follows",
             firstActs[0]?.key === "verb:on:look:answer:f:Keep It"
                 && firstActs[0]?.drawer === undefined,

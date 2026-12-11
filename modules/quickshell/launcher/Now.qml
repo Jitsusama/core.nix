@@ -2459,7 +2459,12 @@ Provider {
     // for the next (lookOpens), and never answers: an answer is one Return only
     // once Joel has stepped into what asks (modules/keys/language.toml's
     // answer), and nothing holds a look's writer to putting the safe choice
-    // first. Its acts, stepped into with Tab as any row holding rows is
+    // first. One that waits on a pick of his is stepped into at Return, as
+    // what a session asks is (answerRow), landing on its choices with Open
+    // the row after them: Return there opened what it points at time after
+    // time, answered nothing, and nothing said the row leaves only at a pick
+    // (Joel, 2026-12-11: "i visit this, 20 times, and it doesn't go away").
+    // Its acts, stepped into with Tab as any row holding rows is
     // (QueryKeys.js's into), hold its choices first, then Open, then Talk
     // and Go To on the cell behind it (cellActs), then Clear It, an ending
     // act d does and Return never does (attachments/what-needs-me-table.md's
@@ -2482,7 +2487,14 @@ Provider {
         const wanted = one.want !== undefined;
         // A read opens nothing, so it runs at once with the launcher up, as Clear It does.
         const when = reads ? { stays: true } : { later: !wanted, now: wanted };
-        const returns = Object.assign({
+        // One that waits on a pick he can make now steps in (Launcher.qml's enter); one that
+        // only shows him something, its one choice that he saw it, is answered as it opens.
+        // Only one that waits offers any (lookOffers).
+        const returns = !Looks.asksNothing(one) && choices.length > 0 ? {
+            verb: "more",
+            stays: true,
+            run: () => provider.launcher?.enter(row)
+        } : Object.assign({
             verb: Words.verb(opens),
             run: () => provider.openLook(one)
         }, when);
@@ -2526,7 +2538,7 @@ Provider {
         }, Words.ending("verb:on:look:clear")))] : [],
             waits && one.want !== undefined && one.asks ? [putOffWant(one.want.address,
                 `on:look:${one.id}`, Sessions.wantKnown(one.want.address))] : []);
-        return member(Object.assign({
+        const row = member(Object.assign({
             thing: true,
             key: `on:look:${one.id}`,
             forYou: { kind: "look", source: "looks" },
@@ -2539,6 +2551,7 @@ Provider {
             verbs: inside,
             targets: inside
         }, returns));
+        return row;
     }
 
     // What a look's row says at its side: the answer given, while it may

@@ -140,5 +140,7 @@
   window, tells its session he saw it and takes it off his list, the launcher staying,
   where it stays out while its session says it still, a walk's Open of one taking
   nothing off, and a page of this machine's own sites a room's look points at is opened
-  and leaves the same way
+  and leaves the same way; and his Return on a look that waits on his pick steps in to its
+  answers, the launcher staying, opening nothing and answering nothing, its Open the row
+  after them, where a look asking nothing still opens at Return
 ''

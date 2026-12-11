@@ -24,7 +24,8 @@
   over two looks that open once the launcher is gone opens each; Return on a look that
   only shows him its session's terminal is the reading of it, no window gone to, its
   session told once, its row gone from To Read at that press and kept out while its
-  session wants him still, the launcher up; two reopens asked from
+  session wants him still, the launcher up, where Return on one that waits on his pick
+  rests on its first answer with its Open after them and answers nothing; two reopens asked from
   outside while a case holds the rows that wait for the launcher to be gone wait together,
   neither run though their moment is over, and both run as walked once let go;
   and a look link followed before For You has heard its looks walks to the look once they're
