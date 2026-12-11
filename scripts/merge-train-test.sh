@@ -4245,45 +4245,67 @@ git push -q origin --delete "refs/heads/landing/${late}"
 # The wait that dates a train past its main ends two more ways, and
 # no case ran either until the change after 11 December 2026's
 # tenth. Where `sleep` takes no fraction it waits a whole second a
-# turn: here main is dated four seconds ahead and `sleep` refuses one.
-real_sleep=$(command -v sleep)
+# turn: here `sleep` refuses a fraction, and the clock the making
+# reads stands at main's own second until a whole second is slept
+# and a second past it after. No real clock is read: as first
+# written main was dated four seconds ahead of the real one, and
+# over four passing before the making read it reached no `sleep`,
+# so the case could fail by a room's load alone.
 real_date=$(command -v date)
+soon=$(git ls-remote origin refs/heads/main | cut -f 1)
+soon_at=$(git log -1 --format=%ct "${soon}")
 mkdir "${work}/whole-sleep"
 printf '#!%s\n' "${BASH}" > "${work}/whole-sleep/sleep"
 cat >> "${work}/whole-sleep/sleep" << WHOLE
 if [[ \$1 == *.* ]]; then
+  : > "${work}/whole-sleep/refused"
   echo "sleep: invalid time interval" >&2
   exit 1
 fi
 : > "${work}/whole-sleep/played"
-exec "${real_sleep}" "\$@"
+: > "${work}/whole-sleep/slept"
 WHOLE
-chmod +x "${work}/whole-sleep/sleep"
-soon=$(git ls-remote origin refs/heads/main | cut -f 1)
-soon_at=$(date +%s)
-GIT_COMMITTER_DATE="$((soon_at + 4)) +0000" moves "${soon}" > /dev/null
-soon=$(git ls-remote origin refs/heads/main | cut -f 1)
-soon_at=$(git log -1 --format=%ct "${soon}")
+printf '#!%s\n' "${BASH}" > "${work}/whole-sleep/date"
+cat >> "${work}/whole-sleep/date" << CLOCK
+if [[ \$* == +%s ]]; then
+  if [[ -e "${work}/whole-sleep/slept" ]]; then
+    echo "$((soon_at + 1))"
+  else
+    echo "${soon_at}"
+  fi
+  exit 0
+fi
+exec "${real_date}" "\$@"
+CLOCK
+chmod +x "${work}/whole-sleep/sleep" "${work}/whole-sleep/date"
 slept=$(adds "${soon}" slept-whole)
 PATH="${work}/whole-sleep:${PATH}" rode goes "riding ${slept:0:12}" \
   "a train is made where sleep takes no fraction" make "${slept}"
 played whole-sleep "a train is made where sleep takes no fraction"
 whole_tip=$(made)
 whole_at=$(git log -1 --format=%ct "${whole_tip}")
-if ((whole_at <= soon_at)); then
-  echo "FAIL and it is dated past its main by the clock, whole seconds" \
-    "waited: main ${soon_at}, the train ${whole_at}" >&2
+if [[ ! -e ${work}/whole-sleep/refused ]] || ((whole_at != soon_at + 1)); then
+  echo "FAIL and a fraction is asked first, and the train is dated by" \
+    "the clock once a whole second is slept: main ${soon_at}, the" \
+    "train ${whole_at}" >&2
   failed=1
 fi
 # Where the clock doesn't pass main the wait ends after a hundred
 # turns and the train is dated a second past main: here the clock
-# stands at main's own second and `sleep` returns at once.
+# stands at main's own second and `sleep` returns at once. Past
+# three hundred reads the clock leaps on, so a wait that lost its
+# bound ends and fails here, where it would never have ended.
 mkdir "${work}/stood-still"
 printf '#!%s\n' "${BASH}" > "${work}/stood-still/date"
 cat >> "${work}/stood-still/date" << STOOD
 if [[ \$* == +%s ]]; then
   echo x >> "${work}/stood-still/played"
-  echo "${soon_at}"
+  reads=\$(wc -l < "${work}/stood-still/played")
+  if ((reads > 300)); then
+    echo "$((soon_at + 1000))"
+  else
+    echo "${soon_at}"
+  fi
   exit 0
 fi
 exec "${real_date}" "\$@"
