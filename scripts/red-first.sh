@@ -840,8 +840,43 @@ named() {
 # line, so a `test` commit that asked less of it, laying the line
 # or finding it there, was said to change no test that stood, and
 # it never ran on main's code.
+#
+# Asked as `stood_by texts` it says none of that. It says each test
+# only one side of a file holds, a line each: the file, `-` where
+# BASE alone holds it there and `+` where the head alone does, its
+# name, and its lines from its test attribute to its end as one
+# word, every blank out and a comma before what closes a bracket
+# out too, since rustfmt lays a line again, and drops such a comma,
+# where the margin moves. What stands between two double quotes on
+# one line is kept as written, since a blank a string holds is the
+# test's own: the quotes are paired as they come, with no reading
+# of Rust, so a quote in a character's or a raw string's keeps the
+# wrong half of a line as written, on both sides alike; a line's
+# end or a tab kept so is told as a byte no source holds, since a
+# line of this is one test and a tab parts its fields. A file
+# whose tests are read less surely says none, and a name a side
+# holds twice there is said once, its tests' lines one after
+# another.
 stood_by() {
-  awk '
+  awk -v texts="${1:-}" '
+  function bare(words) {
+    gsub(/[[:space:]]+/, "", words)
+    gsub(/,\)/, ")", words)
+    gsub(/,\]/, "]", words)
+    gsub(/,\}/, "}", words)
+    return words
+  }
+  function squeezed(words,  out, kept) {
+    out = ""
+    while (match(words, /"([^"\\\n]|\\.)*"/)) {
+      kept = substr(words, RSTART, RLENGTH)
+      gsub(/\n/, "\034", kept)
+      gsub(/\t/, "\035", kept)
+      out = out bare(substr(words, 1, RSTART - 1)) kept
+      words = substr(words, RSTART + RLENGTH)
+    }
+    return out bare(words)
+  }
   function of(line) {
     sub(/^[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
     sub(/[^A-Za-z0-9_].*$/, "", line)
@@ -981,6 +1016,22 @@ stood_by() {
   function told(  at, name) {
     left("b")
     left("h")
+    if (texts) {
+      for (at = 1; !astray && at <= count["b"]; at++) {
+        name = order["b", at]
+        if (!(("h", name) in seen)) {
+          print file "\t-\t" name "\t" squeezed(held["b", name])
+        }
+      }
+      for (at = 1; !astray && at <= count["h"]; at++) {
+        name = order["h", at]
+        if (!(("b", name) in seen)) {
+          print file "\t+\t" name "\t" squeezed(held["h", name])
+        }
+      }
+      astray = 0
+      split("", count)
+    }
     for (at = 1; at <= count["h"]; at++) {
       name = order["h", at]
       if (("b", name) in seen) {
@@ -1134,6 +1185,67 @@ shared() {
   awk 'NR == FNR { held[$0] = 1; next } $0 != "" && ($0 in held)' \
     <(printf '%s\n' "$2") <(printf '%s\n' "$1")
 }
+# The cases that only changed file: a name the head adds, each
+# time one file of the change holds it on the head's side alone,
+# in the words a file of the change holds it in on BASE's side
+# alone, as `stood_by texts` says both, one that left for each
+# that arrives. Such a test is moved, not added: it is said,
+# counted on the line a run ends on, and asked of no run, since
+# on main's code it passes as it always did. A name that arrives
+# anywhere in other words, or more often than it left, is a test
+# added, as before. A test that left a file and arrives in none,
+# under that name, or left more files than take it, is said and
+# counted too, and nothing more: a case that lost its attribute
+# as it moved is one. Until the
+# change after the one of 11 December 2026 that read a test under
+# a comment's line, a case moved to another file read as added
+# there, so a `refactor` commit that moved one was refused for a
+# test that proves nothing, and a test that left was said nowhere.
+moved_read=$(stood_by texts <<< "${shown}" | awk -F '\t' '
+  {
+    side[NR] = $2
+    name[NR] = $3
+    text[NR] = $4
+    if ($2 == "-") {
+      left[$3, $4]++
+      leaves[$3]++
+    } else {
+      arrives[$3]++
+    }
+  }
+  END {
+    for (at = 1; at <= NR; at++) {
+      if (side[at] != "+") continue
+      if (left[name[at], text[at]] > 0) {
+        left[name[at], text[at]]--
+        same[name[at]] = 1
+      } else if (name[at] in leaves) {
+        other[name[at]] = 1
+      }
+    }
+    for (one in same) if (!(one in other)) print "M\t" one
+    for (one in other) print "O\t" one
+    for (one in leaves) if (leaves[one] > arrives[one]) print "G\t" one
+  }
+')
+moved=$(awk -F '\t' '$1 == "M" { print $2 }' <<< "${moved_read}" | sort -u)
+moved_other=$(awk -F '\t' '$1 == "O" { print $2 }' <<< "${moved_read}" | sort -u)
+gone=$(awk -F '\t' '$1 == "G" { print $2 }' <<< "${moved_read}" | sort -u)
+moved=$(shared "${moved}" "${names}")
+moved_said=""
+if [[ -n ${moved} ]]; then
+  while read -r name; do
+    echo "moved, the same words in another file: ${name}"
+  done <<< "${moved}"
+  moved_said=" Cases that only changed file: $(grep -c '' <<< "${moved}")."
+  names=$(lacked "${names}" "${moved}")
+fi
+if [[ -n ${gone} ]]; then
+  while read -r name; do
+    echo "left its file, and no file of the change takes it: ${name}"
+  done <<< "${gone}"
+  moved_said+=" Tests that left: $(grep -c '' <<< "${gone}")."
+fi
 # A file told with `?` for a name is one a test's end wasn't found
 # in, or an attribute's over one, over the whole range or in a
 # `test` commit of it: a test a
@@ -1233,7 +1345,7 @@ if [[ -z ${names} && -z ${reads} && -z ${stood_alone} ]]; then
     done
   stood_unbuilt
   echo "HEAD adds no test over BASE, so there's nothing to judge. ${lone_said}" \
-    "${stood_said}"
+    "${stood_said}${moved_said}"
   exit 0
 fi
 
@@ -1984,6 +2096,18 @@ if [[ -n ${pins} && -n ${stands} ]]; then
   printf '%s' "${stands}"
   pins=""
 fi
+# A pin is taken on its commit's word that it passed before. One
+# whose name left another file of the change in other words has no
+# such word to give: it may be that case, asked less of as it
+# moved, which no run here would tell from one that pins.
+unkept=$(shared "${pins}" "${moved_other}")
+if [[ -n ${unkept} ]]; then
+  echo "These leave one file and arrive in another file in other words:" \
+    "${unkept//$'\n'/ }. A commit that says it pins brings them, so nothing here" \
+    "shows what they asked before: move a case in its own words, and give a" \
+    "new one a name of its own."
+  exit 1
+fi
 declare -A pin=()
 while read -r name; do
   [[ -n ${name} ]] || continue
@@ -2063,7 +2187,7 @@ if ((reverted == 0)) && [[ -n ${pins} && ${pins} == "${names}" ]]; then
     echo "Nothing judged: no commit of BASE..HEAD is other than a \`test\` commit, and the" \
       "change, ${count} ${plural}, touches tests alone, so main's code here is HEAD's own tree," \
       "which the suite at HEAD builds and runs; it isn't built here a second time." \
-      "${lone_said} ${stood_said}"
+      "${lone_said} ${stood_said}${moved_said}"
     exit 0
   fi
   echo "Every commit of BASE..HEAD is a \`test\` commit, so main's code here is HEAD's own" \
@@ -2428,9 +2552,9 @@ if [[ -n ${stood_alone} ]]; then
       stood_ran="were asked of main's code, and none said one result."
   fi
   echo "HEAD adds no test over BASE, so none is judged red first: those that stood" \
-    "and a \`test\` commit changed ${stood_ran} ${lone_said} ${stood_said}"
+    "and a \`test\` commit changed ${stood_ran} ${lone_said} ${stood_said}${moved_said}"
   exit 0
 fi
 plural=pins
 ((held_pins != 1)) || plural=pin
-echo "${reds} red first, ${held_pins} ${plural} that passed before. ${lone_said} ${stood_said}"
+echo "${reds} red first, ${held_pins} ${plural} that passed before. ${lone_said} ${stood_said}${moved_said}"
