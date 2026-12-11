@@ -21,10 +21,12 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant, SystemTime};
 
 use super::aside::{Keeping, Went};
 use super::ledger::{Seen, seen};
+use super::lock::QuestLock;
+#[cfg(test)]
+use super::lock::{LOCK, LOCK_RETRY};
 use super::pieces::{PIECE, piece_of};
 use super::settle::theirs_beside;
 use super::tree::{Content, Place, Quest, Shared, content};
@@ -32,19 +34,6 @@ use super::tree::{Content, Place, Quest, Shared, content};
 /// What stands for the account's home folder in a record's text as it
 /// crosses: a mark no person writes.
 pub(super) const HOME: &[u8] = b"\x01home\x01";
-
-/// The harness's lock on a quest, in the quest's folder.
-const LOCK: &str = ".quest.lock";
-
-/// How long to wait for a session holding a quest's lock.
-const LOCK_WITHIN: Duration = Duration::from_secs(5);
-
-/// How long between tries for a held lock.
-const LOCK_RETRY: Duration = Duration::from_millis(25);
-
-/// How old a lock is before it is taken as left by a holder that died,
-/// as the harness takes it.
-const LOCK_STALE: Duration = Duration::from_secs(30);
 
 /// How many copies from one machine stand beside one file, each under a
 /// name of its own. One more is written over the last of them.
@@ -523,63 +512,6 @@ fn staged_write(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<Opti
 
 /// The bits of a mode that say who may read, write and run a file.
 const PERMISSIONS: u32 = 0o777;
-
-/// The harness's lock on a quest, held until dropped.
-struct QuestLock(PathBuf);
-
-impl QuestLock {
-    /// Takes the lock in `folder` as the harness takes it, waiting for a
-    /// session that holds it and taking one left by a holder that died.
-    fn take(folder: &Path) -> io::Result<Self> {
-        let path = folder.join(LOCK);
-        let until = Instant::now() + LOCK_WITHIN;
-        loop {
-            match fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)
-            {
-                Ok(file) => {
-                    let holder = serde_json::json!({
-                        "pid": std::process::id(),
-                        "startedAt": jiff::Timestamp::now().as_millisecond(),
-                    });
-                    serde_json::to_writer(file, &holder).map_err(io::Error::other)?;
-                    return Ok(Self(path));
-                }
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-                Err(error) => return Err(error),
-            }
-            if stale(&path) {
-                // Another may take it first, which the next try finds.
-                let _ = fs::remove_file(&path);
-                continue;
-            }
-            if Instant::now() >= until {
-                return Err(io::Error::new(
-                    io::ErrorKind::TimedOut,
-                    format!("{} was held past {LOCK_WITHIN:?}", path.display()),
-                ));
-            }
-            std::thread::sleep(LOCK_RETRY);
-        }
-    }
-}
-
-impl Drop for QuestLock {
-    fn drop(&mut self) {
-        // A lock already gone was taken as stale; nothing is left to free.
-        let _ = fs::remove_file(&self.0);
-    }
-}
-
-fn stale(path: &Path) -> bool {
-    fs::metadata(path)
-        .and_then(|metadata| metadata.modified())
-        .ok()
-        .and_then(|modified| SystemTime::now().duration_since(modified).ok())
-        .is_some_and(|age| age > LOCK_STALE)
-}
 
 #[cfg(test)]
 mod tests {

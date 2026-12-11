@@ -22,6 +22,7 @@ pub mod forget;
 pub mod journey;
 pub mod landed;
 pub mod ledger;
+mod lock;
 pub mod log;
 pub mod pieces;
 pub mod reached;
