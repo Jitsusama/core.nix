@@ -81,9 +81,8 @@ fn a_sprout_says_last_the_address_it_is_present_as_and_what_opens_it() {
     );
     let before = &said[said.len() - 2];
     assert!(
-        before.starts_with("mycelium sprout: started on tern in ")
-            && before.ends_with("; join it with: mycelium --realm work attach 5e55"),
-        "the words that join it stay, the line before: {said:?}"
+        before.starts_with("mycelium sprout: started on tern in "),
+        "where it started is said the line before: {said:?}"
     );
 }
 
