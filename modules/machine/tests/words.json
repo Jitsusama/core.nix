@@ -1128,6 +1128,21 @@
       }
     },
     {
+      "id": "firmware:none",
+      "in": "firmware",
+      "name": "Nothing Offered"
+    },
+    {
+      "id": "firmware:answered",
+      "in": "firmware",
+      "name": "Last Answered"
+    },
+    {
+      "id": "firmware:unanswered",
+      "in": "firmware",
+      "name": "Ask Failed"
+    },
+    {
       "id": "firmware:serial",
       "in": "firmware",
       "name": "Serial"
@@ -1228,6 +1243,7 @@
         "waits": "restart to finish",
         "installed": "installed",
         "failed": "didn't install",
+        "unanswered": "fwupd isn't answering",
         "stopped": "stopped waiting after {count} min"
       }
     },

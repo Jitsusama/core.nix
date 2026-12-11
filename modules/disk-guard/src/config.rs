@@ -901,7 +901,10 @@ pub struct Holders {
     /// by how far the disks moved. It tells what holds a disk and takes
     /// nothing, so no state of a disk asks it by day: it read 7 GB in
     /// three minutes beside the person at the machine, twice on 10
-    /// December. One a clear asked for begins at once, at any hour.
+    /// December. One a clear asked for begins at once, at any hour,
+    /// where a disk was short of room since the last whole measure
+    /// began; on disks that owed none it waits for these hours, or
+    /// with none for the least spacing between measures.
     #[serde(default = "Holders::hours")]
     pub hours: Option<Hours>,
 }

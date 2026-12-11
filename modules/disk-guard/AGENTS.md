@@ -1961,7 +1961,11 @@ or launchd, and [`home.nix`][2] the account's.
   the ledger holds whole that the last guard hadn't noted as ended,
   stopped between its thread's end and the next step, is made no
   second time, which the guard's first step says in its log: a disk
-  that filled and eased as that one read is owed nothing for it. A
+  that filled and eased as that one read is owed nothing for it, and
+  one a clear asked for asks for no other. A folder that first step
+  finds kept as cleared with nothing owed or asked for it is asked for
+  then (`Owed::settles`): a guard from before a staying ask was a
+  clear made could leave one so, marked with no measure to come. A
   night's measure rests a
   costly place only on a walk made since its hours began, and no
   place on a disk nearly full; one at any other hour rests on a walk
@@ -1982,8 +1986,17 @@ or launchd, and [`home.nix`][2] the account's.
   took, a hundredth of the day, or twelve hours if that is sooner, and
   while the disks' use has moved less than a gibibyte since the last,
   only every six hours. A clear by hand on healthy disks waits on that
-  spacing as any does, counted as the disks having moved; a disk short
-  of room since the last whole measure still has it read at once. At
+  spacing as any does, counted as the disks having moved, and the log
+  says once, as the clear's ask ends, from when it is measured; a disk
+  short of room since the last whole measure still has it read at
+  once. The clear stays unread, and so counted, until a measure
+  begins after it, whatever is owed since (`Owed::clear_kept`):
+  counted only while a measure was owed for it alone, a disk pressed
+  inside the spacing kept the folder's old size for up to six hours.
+  One made in the step a measure began is made after it, and dated
+  as it is, so it is unread by that measure. The measure that reads
+  it says a clear nothing had read asked for it, and nothing of the
+  disks, one of which may owe its own by then. At
   twenty times, a laptop's guard read 98 GB
   for it in 19.5 hours on 8 December, and a cheaper measure only came
   round sooner.
@@ -2423,6 +2436,8 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
 | `src/holders/walks.rs`    | what each place's last walk cost, and whether it rests   |
 | `src/holders/owed.rs`     | what a guard owes of a measure, as its memory keeps it   |
+| `src/holders/owed/tests.rs` | the cases of what a guard owes                         |
+| `src/holders/spaced.rs`   | how far apart measures are where they keep to no hours   |
 | `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
 | `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |

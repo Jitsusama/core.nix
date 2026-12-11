@@ -220,6 +220,10 @@ Provider {
                 provider.openedAt = Number.POSITIVE_INFINITY;
                 if (neverOpened)
                     provider.replaceLately();
+                // One open across an hour's turn held the looks' hour still;
+                // it turns as it shuts, so an opening within the minute
+                // finds it turned (hourTurnedShut).
+                provider.hourTurnedShut(Date.now());
                 return;
             }
             provider.openingAt = Date.now();
@@ -365,14 +369,38 @@ Provider {
     // Time's and Today's rows again within the minute as Now's rows were
     // come to (the-launcher-places-the-time-only-when-now-is-wanted,
     // "said 1, meant 0", 2026-11-12).
-    function minuteTurned() {
+    function minuteTurned(said = clock.date.getTime()) {
         Report.say("the clock turned a minute");
+        hourTurnedShut(said);
         if (timedMinute === minuteNow())
             return;
         if (wanted)
             Qt.callLater(retime);
         else
             timeStale = true;
+    }
+
+    // The looks' hour turned as the clock turns a minute, while the
+    // launcher is shut: the first opening of an hour turned it inside what
+    // he feels, the looks split again and what's given judged again as he
+    // typed (at home 2026-12-11, 37 s past an hour: "on opening's hour 12"
+    // in a stall of 38 ms, 12 of a turn of 25). An opening still sets it,
+    // which changes nothing once a turn heard shut has. The hour is that
+    // of the minute the clock said (`at`), not of the moment its turn is
+    // heard: the clock's timer may fire up to half a second early and says
+    // the minute it was set for all the same (Quickshell's clock.cpp,
+    // "timer skew"), so a turn to an hour heard a few ms before it would
+    // have left the old hour till the minute after. Open, or drawing its
+    // first frame from what it kept (Launcher.qml's opening), a minute's
+    // turn leaves the hour, so no look goes quiet under his cursor on a
+    // minute and none is split inside a kept opening; it turns as the
+    // launcher shuts. The looks' stream telling them turns it open or
+    // shut, as before. Still inside an opening: the first after a resume,
+    // where it comes before the clock's late turn is heard.
+    function hourTurnedShut(at) {
+        const launcher = provider.launcher;
+        if (!(launcher?.open || launcher?.opening))
+            looksHour = Math.floor(at / 3600000);
     }
 
     // The looks the stream already holds, as a launcher made after the
@@ -1222,9 +1250,10 @@ Provider {
     readonly property var looksParsed: ({})
     // The hour the looks were last listed in, which a look that has waited
     // three days goes quiet by (Looks.js's quieted): set as the launcher
-    // opens and as the stream tells the looks again, it changes at most once an
-    // hour, so the looks are split again then and never on each opening or
-    // minute.
+    // opens or shuts, as the stream tells the looks again and as the clock
+    // turns a minute while the launcher is shut (hourTurnedShut), it changes
+    // at most once an hour, so the looks are split again then and never on
+    // each opening or minute.
     property int looksHour: Math.floor(Date.now() / 3600000)
 
     // The stream's looks are taken a turn after it tells them, so a burst
@@ -3158,10 +3187,11 @@ Provider {
     // its window and how it stands are (wantsKept).
     function wantRow(made, session) {
         // What it asked, as the agents daemon weighed it for its row (Agents.qml's
-        // askedOf), or the session by its name where the daemon serves no ask of it,
-        // a line it holds back among them. Read here from its presence as written,
-        // a line the daemon holds back on every row of its own, a secret's payload or
-        // one past what it reads, was drawn on this one (Y2YBTS, 2026-12-11).
+        // askedOf), its whole ask cut as a line is where only its line is held back,
+        // or the session by its name where the daemon serves nothing of the ask.
+        // Read here from its presence as written, a line the daemon holds back on
+        // every row of its own, a secret's payload or one past what it reads, was
+        // drawn on this one (Y2YBTS, 2026-12-11).
         const asked = String(source("agents")?.askedOf?.(session.address) || session.title);
         const resting = Sessions.parkedAs(session.address);
         // Its answers as the agents daemon serves them (wants.rs), the one

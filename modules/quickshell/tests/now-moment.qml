@@ -2758,6 +2758,54 @@ ShellRoot {
                 === JSON.stringify(["on placing the time"]) && !now.timeStale,
             JSON.stringify([theLauncher.felt.map(span => span.name), now.timeStale]));
         theLauncher.wanting = true;
+        // The looks' hour turns as the clock says a minute while the launcher
+        // is shut, to the hour of the minute said, so the first opening of an
+        // hour finds it turned and splits no look again inside what he feels.
+        // The minute said here is this hour's first, and the time is said
+        // placed this minute, so the turn asks no placing. An opening reads
+        // the moment itself, so its split is held only where this hour stands
+        // yet as it opens.
+        const hourTold = Math.floor(Date.now() / 3600000);
+        const minuteTold = hourTold * 3600000;
+        now.timedMinute = now.minuteNow();
+        now.looksHour = hourTold - 1;
+        now.minuteTurned(minuteTold);
+        const hourShut = now.looksHour;
+        const splitShut = now.looksSplit;
+        theLauncher.open = true;
+        const splitOpened = now.looksSplit;
+        const hourOpened = now.looksHour;
+        expect("a minute said shut turns the looks' hour to its own, so the opening after "
+            + "splits none again",
+            hourShut === hourTold && (hourOpened !== hourTold || splitOpened === splitShut),
+            JSON.stringify([hourTold, hourShut, hourOpened, splitOpened === splitShut]));
+        // Open, a minute's turn leaves the hour, so no row moves under his
+        // cursor on a minute; it turns as the launcher shuts, so an opening
+        // within the minute finds it turned.
+        now.looksHour = hourTold - 1;
+        now.minuteTurned(minuteTold);
+        const hourOpen = now.looksHour;
+        theLauncher.open = false;
+        expect("open, a minute's turn leaves the looks' hour, and the shut turns it",
+            hourOpen === hourTold - 1 && now.looksHour >= hourTold,
+            JSON.stringify([hourTold, hourOpen, now.looksHour]));
+        // Drawing its first frame from what it kept, the launcher isn't open
+        // yet and is shut no more: a minute's turn leaves the hour then too.
+        now.looksHour = hourTold - 1;
+        theLauncher.opening = true;
+        now.minuteTurned(minuteTold);
+        const hourKept = now.looksHour;
+        theLauncher.opening = false;
+        expect("a minute's turn inside a kept opening leaves the looks' hour",
+            hourKept === hourTold - 1, JSON.stringify([hourTold, hourKept]));
+        // The clock's timer may fire before its minute and says that minute
+        // all the same: the hour is the said minute's, not the moment's.
+        now.minuteTurned(minuteTold + 3600000);
+        const hourEarly = now.looksHour;
+        now.hourTurnedShut(Date.now());
+        expect("a turn heard before its hour turns the looks' hour to the one it says",
+            hourEarly === hourTold + 1 && now.looksHour >= hourTold,
+            JSON.stringify([hourTold, hourEarly, now.looksHour]));
         // An opening and its shut with no notice read since hold the notices
         // as the very list they were, so nothing that reads them (their
         // join to the cells, what's held of each source) runs again for an
