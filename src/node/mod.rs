@@ -3943,9 +3943,13 @@ fn dialled_as(dial: &impl Dial, store: &impl Store) -> String {
 /// nothing for [`refused::SILENT_WITHIN`], so one that hangs holds a
 /// turn that long and no longer, while its link is looked at for
 /// its hello on: until then the dial counts as one out unheard
-/// ([`link::budget::ALIVE_MOST`]), for as long as a named machine
-/// has to say hello ([`link::dial::NAMED_HELLO_WITHIN`]), whether
-/// or not a link has said its name yet ([`Dial::names`]), and, of
+/// ([`link::budget::ALIVE_MOST`]), for as long as a machine heard
+/// over its way has to say hello
+/// ([`link::dial::HEARD_HELLO_WITHIN`]) where the way keeps a name
+/// ([`Dial::names`]), whether or not a link has said the name or
+/// the way was heard over yet, so the link of one not yet heard
+/// over waits on past the count
+/// ([`link::dial::UNHEARD_HELLO_WITHIN`]), and, of
 /// a way that keeps no name, whose link can't be seen to stand
 /// here, for [`refused::BROUGHT_UP_WITHIN`] as before. Until the
 /// change after that one a way was counted so long only once it
@@ -3986,7 +3990,7 @@ async fn taking_a_turn(
         // says hello, read anew at each look. On a node just started
         // every such way has none yet but the one the node dials a
         // machine it made by, which is named from its book.
-        let named = dial.names().then_some(link::dial::NAMED_HELLO_WITHIN);
+        let named = dial.names().then_some(link::dial::HEARD_HELLO_WITHIN);
         let until = began + named.unwrap_or(refused::BROUGHT_UP_WITHIN);
         while !said_hello() && tokio::time::Instant::now() < until {
             if tokio::time::Instant::now() >= silent {
@@ -33120,8 +33124,9 @@ mod tests {
         let mut wait = REDIAL_FIRST;
         let mut waits = Vec::new();
         for _ in 0..12 {
-            // Each dial takes as long as a named room has to say hello.
-            let (now, next) = redial_waits(wait, link::dial::NAMED_HELLO_WITHIN, false, false);
+            // Each dial takes as long as a room heard over its way
+            // has to say hello.
+            let (now, next) = redial_waits(wait, link::dial::HEARD_HELLO_WITHIN, false, false);
             waits.push(now.as_secs());
             wait = next;
         }
@@ -33148,7 +33153,7 @@ mod tests {
             "one that came up doubles only to a minute"
         );
         assert_eq!(
-            redial_waits(wait, link::dial::NAMED_HELLO_WITHIN, false, true),
+            redial_waits(wait, link::dial::HEARD_HELLO_WITHIN, false, true),
             (REDIAL_MOST, REDIAL_MOST),
             "one asleep or cut off after it came up waits no more than a minute, \
              nor is its long silent dial taken for a link that stood"
@@ -68826,6 +68831,19 @@ exec sleep 30 >/dev/null 2>&1
             (way.named.get().map(String::as_str), way.booked.as_deref()),
             (Some("tern"), Some("tern")),
             "the dial holds the name before the machine links, and says a make booked it"
+        );
+    }
+
+    // Our council 000155 (F3, F7), 11 December 2026: the case that
+    // holds a way named ahead to the longer first hello builds its
+    // way by hand, so the node's own way to a machine it made could
+    // have begun as heard over and nothing here said so.
+    #[test]
+    fn a_made_machine_is_dialled_by_a_way_nothing_is_heard_over_yet() {
+        let way = dialled(&made_by("/nowhere/lend", "tern", a_day_out()));
+        assert!(
+            way.heard.get().is_none(),
+            "nothing has come over the way yet, so its first hello has the longer bound"
         );
     }
 

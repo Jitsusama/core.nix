@@ -23,9 +23,9 @@
 //! machine, and only where the hold a boot ended it in is an id a
 //! hold could have; the hold that resumes it is left out where it
 //! is none, and its reason is kept as one line of the length a
-//! row reads ([`one_line`]), or as none where that line holds
-//! nothing. Anything else is read as none said: it costs the word
-//! and never the presence.
+//! row reads ([`one_line`]) without the blanks at its ends, or as
+//! none where nothing but blanks is left of it. Anything else is
+//! read as none said: it costs the word and never the presence.
 //!
 //! What it grants: nothing. A machine names only holds of its own,
 //! and a join of the hold a row names meets that machine's judge as
@@ -111,16 +111,21 @@ impl Before {
 /// `returning` as it is kept: without its node's own sentence, and
 /// none where the hold a boot ended it in is no id a hold could
 /// have. The hold that resumes it is left out where it is no such
-/// id, and its reason is kept as one line ([`one_line`]), or as none
-/// where that line holds nothing: an empty reason is drawn as a
-/// colon and nothing after.
+/// id, and its reason is kept as one line ([`one_line`]) without
+/// the blanks at its ends, or as none where nothing but blanks is
+/// left of it: a join draws a reason after a colon, and would draw
+/// a colon and nothing for one that is empty or shows as nothing.
+/// A letter that shows as nothing and is no blank, as a braille
+/// blank is, is kept as any letter.
 fn kept(returning: Returning) -> Option<Returning> {
     if !hold::is_an_id(&returning.was) {
         return None;
     }
+    let why = returning.why.as_deref().map(one_line);
+    let why = why.map(|line| line.trim().to_owned());
     Some(Returning {
         hold: returning.hold.filter(|id| hold::is_an_id(id)),
-        why: (returning.why.as_deref().map(one_line)).filter(|line| !line.is_empty()),
+        why: why.filter(|line| !line.is_empty()),
         said: None,
         ..returning
     })
@@ -136,9 +141,10 @@ fn kept(returning: Returning) -> Option<Returning> {
 /// alone as it reads ([`crate::mesh`]). A node says its own reason
 /// in one line of that length with each control escaped, and no
 /// reason a node says today holds a letter this takes out, so its
-/// word comes through whole: by what a node says, and by nothing
-/// here. The row's reading stands as it was: a body this fn never
-/// laid is cleaned by the row's rule alone.
+/// word comes through whole but for blanks at its ends, which what
+/// keeps it takes off ([`kept`]): by what a node says, and by
+/// nothing here. The row's reading stands as it was: a body this fn
+/// never laid is cleaned by the row's rule alone.
 fn one_line(why: &str) -> String {
     let mut line = String::new();
     for letter in why.chars().filter(|letter| !declared::escaped(*letter)) {

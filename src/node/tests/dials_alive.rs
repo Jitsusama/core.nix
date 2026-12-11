@@ -158,10 +158,12 @@ async fn a_dial_of_a_way_that_keeps_no_name_is_counted_thirty_seconds() {
     );
 }
 
-// A named machine has five minutes to say hello, and a dial of it
-// that hangs past that is given up by its link: counted on, one
-// whose program outlived its link would hold one of the 32 for
-// good.
+// A dial of a way that keeps a name is counted five minutes and
+// no longer, whenever its link gives it up: at five where the way
+// was heard over in this run, at fifteen where it was not, its
+// program living the ten between uncounted (RETRIES.md). Counted
+// on, one whose program outlived its link would hold one of the 32
+// for good.
 #[tokio::test(start_paused = true)]
 async fn a_named_dial_that_hangs_is_counted_five_minutes_and_no_longer() {
     let began = tokio::time::Instant::now();
