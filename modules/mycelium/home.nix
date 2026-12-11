@@ -781,7 +781,10 @@ in
         before the flag reads past it, where a flag would end that build
         as it starts, so a node its link starts as an older build is
         told safely. Such a build leaves the word in the environment of
-        what it starts, where a newer one takes it out. On Linux, where
+        what it starts, where a newer one takes it out. Where the
+        option is unset the variable is said empty, which a node reads
+        as unsaid, rather than left out, so a value the service
+        manager's environment holds tells no node the word. On Linux, where
         no switch restarts a node, it takes hold at each node's next
         start; on a Mac the switch that sets or unsets it restarts each
         node. It comes off a Mac only together with that agent.
