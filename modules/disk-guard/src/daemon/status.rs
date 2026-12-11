@@ -1,6 +1,7 @@
 //! The status the guard writes for `disk-guard status`, the bar and the
 //! shell, with its heartbeat, and the previews it answers.
 
+use super::asked::mark;
 use super::{Guard, WRITING_WINDOW, Why, ending, held_off, wall_now};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
@@ -333,16 +334,6 @@ pub fn news(written: &Status, status: &Status, now: f64) -> bool {
     steady != *written
 }
 
-/// Marks a status's holders with the keeps and clears in `state` as they
-/// are now, since `disk-guard keeps` and `clear` change them between
-/// steps. Keeps that won't read leave the holders as they were.
-pub(super) fn mark(status: &mut Status, state: &Path, home: Option<&Path>) {
-    if let Ok(keeps) = crate::keeps::load(state) {
-        let clearing = crate::clears::clearing(state);
-        crate::holders::mark(&mut status.holders, &keeps, &clearing, home);
-    }
-}
-
 /// Writes the status file a guard left again with a fresh heartbeat and
 /// all else as it said, or nothing when there's none or none that reads.
 pub(super) fn restamp(path: &Path, now: f64) -> io::Result<()> {
@@ -649,7 +640,7 @@ impl Guard {
         };
         status.notice = crate::notices::standing(&status);
         self.tell_holders(&mut status, home);
-        mark(&mut status, self.state(), home);
+        mark(&mut status, self.state(), &self.remeasure.stayed(), home);
         // After the keeps and asks, which say each holder anew.
         self.memory.holders_owed.marks(&mut status.holders, home);
         status
@@ -675,6 +666,7 @@ impl Guard {
         let bands = self.config.bands.clone();
         let home = self.home.clone();
         let state = self.state().to_owned();
+        let stayed = Arc::clone(&self.remeasure.stayed);
         Box::new(move || {
             let now = wall_now();
             let mut beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
@@ -701,7 +693,8 @@ impl Guard {
                         .map(|filesystem| filesystem.told(now))
                         .collect();
                     status.says = crate::words::machine(&rooms, home.as_deref());
-                    mark(status, &state, home.as_deref());
+                    let made = stayed.lock().unwrap_or_else(PoisonError::into_inner);
+                    mark(status, &state, &made, home.as_deref());
                     state::share(&path, status)
                 }
             };

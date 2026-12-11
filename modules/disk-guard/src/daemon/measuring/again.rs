@@ -1,11 +1,15 @@
 //! What the next measure of what holds the disks goes by, beside what
 //! the guard's memory keeps of one owed: whether the last was cut
 //! short, each clear within the day, when a thread that wouldn't start
-//! is tried again, and what hears and starts one.
+//! is tried again, and what hears and starts one. The clears asked
+//! for that ask for one keep here which of their files stayed, and
+//! what lets go of one.
 
 use super::says;
 use crate::holders::{Clears, Taken};
-use std::sync::Arc;
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 
 /// What hears each line the guard says of a measure.
@@ -20,6 +24,10 @@ pub(super) type Pressed = Arc<dyn Fn() -> bool + Send + Sync>;
 /// What lets go of the file of a clear's ask, in place of the guard's
 /// own removal of it.
 pub(super) type LetsGo = Arc<dyn Fn(&std::path::Path) -> std::io::Result<()> + Send + Sync>;
+
+/// The file of each clear's ask that stayed as it was let go, which
+/// the heartbeat reads too: it marks the holders between steps.
+pub(in crate::daemon) type Stayed = Arc<Mutex<BTreeSet<PathBuf>>>;
 
 /// What starts a measure's thread on its job. The guard's own names
 /// the thread `holders`; a case hands a guard another, to prove what
@@ -54,11 +62,11 @@ pub(in crate::daemon) struct Again {
     pub(super) pressed: Option<Pressed>,
     /// What lets go of the file of a clear's ask in place of the
     /// guard's own removal.
-    pub(in crate::daemon) lets_go: Option<LetsGo>,
+    pub(super) lets_go: Option<LetsGo>,
     /// The file of each clear's ask that stayed as it was let go,
-    /// until it goes: the ask is noted the once, and not at each step
-    /// that takes its file again.
-    pub(in crate::daemon) stayed: std::collections::BTreeSet<std::path::PathBuf>,
+    /// until it goes: this guard made its clear, and makes it no
+    /// second time.
+    pub(in crate::daemon) stayed: Stayed,
     /// Each path a clear took from within the day, with when. A place
     /// one lies in, or under, is sized whatever rest its last walk
     /// earned where the clear is no older than the walk, so no holder
@@ -67,6 +75,22 @@ pub(in crate::daemon) struct Again {
     /// never ran, loses none; a guard started again reads them from
     /// its journal.
     cleared: Clears,
+}
+
+impl Again {
+    /// The files of the clears' asks that stayed, as they are now.
+    pub(in crate::daemon) fn stayed(&self) -> MutexGuard<'_, BTreeSet<PathBuf>> {
+        self.stayed.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Lets go of `file`, a clear's ask, by the guard's own removal
+    /// or by what a case handed it in its place.
+    pub(in crate::daemon) fn let_go(&self, file: &std::path::Path) -> std::io::Result<()> {
+        match &self.lets_go {
+            Some(lets_go) => lets_go(file),
+            None => crate::clears::done(file),
+        }
+    }
 }
 
 /// How many of the folders a fold left standing its line names, the

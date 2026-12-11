@@ -1913,13 +1913,13 @@ or launchd, and [`home.nix`][2] the account's.
   before. A clear dated ahead of now, the clock set back since, is
   held to the clock at the next step, and to before the next measure
   as that begins, so the measure ends its mark. An ask whose file
-  can't be let go is taken again at each step, which ends there for
-  as long as the file stays: before its passes, its save and its
-  status. Each guard notes it the once, at its first step with the
-  file, dated as the clear it made then: it owes the measure's hours
-  their one where none is owed, asks for none by day until the file
-  goes, and taken as a measure reads it is asked for again as that
-  one ends whole, as any clear made then is. A guard's
+  can't be let go, as in a state folder gone read-only, is a clear
+  made and asks for its measure as any does: the step goes on to its
+  passes, its save and its status, the guard says the once which
+  file to remove, makes the clear no second time, marks its folder
+  as clearing no longer, and tries the file again at each step. The
+  file is the ask by itself, so each guard started while it stands
+  makes the clear once more. A guard's
   first step lets go of a measure owed since before the last whole
   one began, which a guard from before this was kept carries through
   its own nights untouched; a clear's ask as old stands. It is the

@@ -16,6 +16,23 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
+/// Marks a status's holders with the keeps and clears in `state` as they
+/// are now, since `disk-guard keeps` and `clear` change them between
+/// steps, but the clears whose asks are the files `made`: this guard
+/// made them, and the files stayed. Keeps that won't read leave the
+/// holders as they were.
+pub(super) fn mark(
+    status: &mut super::status::Status,
+    state: &Path,
+    made: &BTreeSet<PathBuf>,
+    home: Option<&Path>,
+) {
+    if let Ok(keeps) = crate::keeps::load(state) {
+        let clearing = crate::clears::clearing_but(state, made);
+        crate::holders::mark(&mut status.holders, &keeps, &clearing, home);
+    }
+}
+
 impl Guard {
     /// What a user daemon offers of the system daemon's garbage: on each
     /// filesystem it collects on, a collect asked of it, in garbage's turn
@@ -66,11 +83,7 @@ impl Guard {
     /// An ask ends once its pass has, so until then the status says the
     /// folder is clearing.
     pub(super) fn clear_asked(&mut self, tick: &Tick) -> io::Result<bool> {
-        let asks = crate::clears::asked(self.state())?;
-        // One whose file stayed and has since gone by another hand
-        // is an ask no more.
-        let stayed = &mut self.remeasure.stayed;
-        stayed.retain(|stayed| asks.iter().any(|(file, _)| file == stayed));
+        let asks = self.asks_unmade()?;
         if asks.is_empty() {
             return Ok(false);
         }
@@ -103,8 +116,10 @@ impl Guard {
                 })
                 .cloned()
                 .collect();
-            let cleared = self.clear_on(tick, &inside, &mut scan, surveyed);
-            ended = self.ask_ended(&file, &ask.path, tick.wall).and(cleared);
+            // Ended whatever the pass did, since one that failed would
+            // fail again, each step surveying everything to.
+            ended = self.clear_on(tick, &inside, &mut scan, surveyed);
+            self.ask_ended(&file, &ask.path, tick.wall);
             if ended.is_err() {
                 break;
             }
@@ -116,9 +131,40 @@ impl Guard {
         Ok(true)
     }
 
+    /// The asks waiting whose clear this guard hasn't made, oldest
+    /// first, each with its file. One made whose file stayed, as in a
+    /// state folder gone read-only, is made no second time: its file
+    /// is let go of again here, at each step, and nothing else of the
+    /// step waits on it. Made again at each step the file stood, the
+    /// step ended there, before its passes, its save and its status,
+    /// and took no ask after it: a guard with one such file cleared
+    /// nothing from a filling disk, surveyed for the clear every few
+    /// seconds, and said one error a step that named neither.
+    fn asks_unmade(&mut self) -> io::Result<Vec<(PathBuf, crate::clears::Ask)>> {
+        let asks = crate::clears::asked(self.state())?;
+        let made = self.remeasure.stayed().clone();
+        let (stayed, asks): (Vec<_>, Vec<_>) =
+            asks.into_iter().partition(|(file, _)| made.contains(file));
+        // One gone by another hand is in neither: an ask no more.
+        let mut stays = std::collections::BTreeSet::new();
+        for (file, ask) in stayed {
+            if self.remeasure.let_go(&file).is_err() {
+                stays.insert(file);
+            } else {
+                say!(
+                    "disk-guard: the ask to clear {}, whose file stayed, is let go",
+                    ask.path.display()
+                );
+            }
+        }
+        // Set whole, so no beat between reads a file as an ask unmade.
+        *self.remeasure.stayed() = stays;
+        Ok(asks)
+    }
+
     /// Notes in the memory the clear the ask in `file` had made of
     /// `folder`, at `now` in wall seconds, and lets go of the file.
-    fn ask_ended(&mut self, file: &Path, folder: &Path, now: f64) -> io::Result<()> {
+    fn ask_ended(&mut self, file: &Path, folder: &Path, now: f64) {
         // Kept in the memory, and saved before the ask's file is let
         // go: a guard started again before the measure begins, a
         // writers' hold or one under way keeping it, is asked for it
@@ -129,46 +175,24 @@ impl Guard {
         // the step's end tries the save again: kept, the clear would
         // run again at every step until one landed. Its folder is
         // kept with the ask, as sized before the clear.
-        let asked = self.memory.holders_owed.asked;
-        let stayed = self.remeasure.stayed.contains(file);
-        if !stayed {
-            self.memory.holders_owed.clears(folder, now);
-            self.saved_or_told(now);
+        self.memory.holders_owed.clears(folder, now);
+        self.saved_or_told(now);
+        // Its file staying, the clear is made and asks for its
+        // measure as any does: this guard makes it no more, and what
+        // stands is said the once, by its file, since only another
+        // hand can end it. The file is the ask by itself, so a guard
+        // started while it stands makes the clear once more.
+        if let Err(error) = self.remeasure.let_go(file) {
+            say!(
+                "disk-guard: the clear asked of {} is made, and its ask's file {} can't be \
+                 removed ({error}): this guard clears it no more and tries the file at each \
+                 step, the status says the folder clears no longer, and a guard started \
+                 while the file stands makes the clear again, so remove it to end the ask",
+                folder.display(),
+                file.display()
+            );
+            self.remeasure.stayed().insert(file.to_owned());
         }
-        // Ended whatever the pass did, since one that failed would
-        // fail again, each step surveying everything to.
-        let done = match &self.remeasure.lets_go {
-            Some(lets_go) => lets_go(file),
-            None => crate::clears::done(file),
-        };
-        match (&done, stayed) {
-            // Its file staying, as in a state folder gone read-only,
-            // it is the ask by itself and is taken again at the next
-            // step. It is noted the once by each guard, which made
-            // the clear again at its first step with the file, as a
-            // clear the night is owed its measure for, and saved
-            // again as it stands: kept as asked, each step asked for
-            // a measure, made back to back by day on a disk that owes
-            // one, and the memory on disk asked for one of each guard
-            // started while the file stood. A guard stopped between
-            // this save and the one before leaves that memory, and
-            // the guard started next reads by day for it on a disk
-            // that owes one: as many as the guards so stopped, and
-            // not one a step.
-            (Err(_), false) => {
-                self.memory.holders_owed.stays(asked, now);
-                self.remeasure.stayed.insert(file.to_owned());
-                self.saved_or_told(now);
-            }
-            // Gone at last, it asks the once, as any does.
-            (Ok(()), true) => {
-                self.remeasure.stayed.remove(file);
-                self.memory.holders_owed.clears(folder, now);
-                self.saved_or_told(now);
-            }
-            (Err(_), true) | (Ok(()), false) => {}
-        }
-        done
     }
 
     /// Runs each producer whose watched files said something new, an hour
