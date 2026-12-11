@@ -74,3 +74,7 @@ grow no further:
   machine holds, living or parked here. One refused past the while a
   link waits on a moving word is said to the node, as a set, as it
   changes.
+- `ways_counted.rs`: which machine a way is counted to among those
+  that may yet bring a link dialled out of its rest: by the name the
+  way itself gives, by the kept one only until then and for its
+  machine alone, and by the kept one never as a rest is forgotten.

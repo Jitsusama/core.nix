@@ -18285,6 +18285,7 @@ mod tests {
     mod stops_kept;
     mod twice_kept;
     mod twice_said;
+    mod ways_counted;
     mod weighed;
 
     use serde_json::json;
