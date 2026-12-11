@@ -71,6 +71,23 @@
     "other_roots": [{ "roots": 1, "alone_bytes": 2, "shared_bytes": 1 }],
     "more_roots": 1,
     "more_alone_bytes": 1,
+    "owners": [
+      {
+        "shape": "quest",
+        "roots": 3,
+        "alone_bytes": 2,
+        "shared_bytes": 1,
+        "ended": "yes"
+      },
+      {
+        "shape": "folder",
+        "roots": 1,
+        "alone_bytes": 1,
+        "shared_bytes": 0,
+        "ended": "not said"
+      }
+    ],
+    "gone_links": 4,
     "unrooted_paths": 2,
     "unrooted_bytes": 3,
     "shared_bytes": 5,

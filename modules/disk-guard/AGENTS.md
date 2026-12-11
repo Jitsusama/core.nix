@@ -1806,7 +1806,19 @@ or launchd, and [`home.nix`][2] the account's.
   is `running programs`, and one no kind names is `other roots`, the
   forty of those that keep most alone said by their own links in a
   table of their own, each with what no other root at all keeps; roots
-  of one path are walked once. Each kind's closure is said as what it
+  of one path are walked once. Those roots are said by their owners
+  too, every one, each told by its link's path alone: the quest whose
+  id the path names (the end of an id counts straight under a
+  `quest-workspace` folder), else the tree it lies under, a folder
+  straight under one named `trees`, else the link's own folder, at five
+  parts of its path at the most. An owner's roots are one holder, so
+  links that share their paths among themselves are said by what they
+  keep together: alone is what no kind and no other owner keeps. The
+  account says whether each has ended as its own guard's quests say,
+  the machine's guard knowing none: a quest once concluded or retired,
+  a tree once every quest listing it is, and `not said` of any other.
+  Nix's links to roots made anywhere that name a link gone are counted
+  beside them, as `gone_links`. Each kind's closure is said as what it
   alone keeps and what it keeps with another. Sizes are Nix's own, of
   each path unpacked, so they say which kind to look at, not what
   letting one go would free. The
@@ -1820,6 +1832,7 @@ or launchd, and [`home.nix`][2] the account's.
   drops the reading an earlier one kept, and drops one kind by setting
   it to null. The guard clears no root: this is said, never
   acted on. `src/store_holders.rs` holds the sorting,
+  `src/store_holders/owners.rs` the owners,
   `src/store_kept.rs` the read and the file,
   `src/daemon/counting/store.rs` the night's read and
   `src/cli/store.rs` its words.
@@ -2442,6 +2455,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/survey/`             | what builds and every other kind of source offer, what a survey read, and one narrowed to some folders |
 | `src/store_roots.rs`      | the links a tool keeps its builds by, found through Nix  |
 | `src/store_holders.rs`    | what keeps the Nix store, its roots sorted into declared kinds |
+| `src/store_holders/owners.rs` | who owns each root no kind names, by its link's shape |
 | `src/store_kept.rs`       | the store's holders as read of Nix, kept for every account |
 | `src/surveyed.rs`         | the last pass's survey, kept a boot long for `disk-guard plan` |
 | `src/state.rs`            | what the guard keeps between runs, each file written whole |

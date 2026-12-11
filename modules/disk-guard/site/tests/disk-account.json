@@ -720,6 +720,30 @@
           ],
           "more_roots": 0,
           "more_alone_bytes": 0,
+          "owners": [
+            {
+              "shape": "quest",
+              "roots": 3,
+              "alone_bytes": 644245095,
+              "shared_bytes": 858993459,
+              "ended": "no"
+            },
+            {
+              "shape": "tree",
+              "roots": 2,
+              "alone_bytes": 214748364,
+              "shared_bytes": 322122547,
+              "ended": "yes"
+            },
+            {
+              "shape": "folder",
+              "roots": 1,
+              "alone_bytes": 107374182,
+              "shared_bytes": 107374182,
+              "ended": "not said"
+            }
+          ],
+          "gone_links": 12,
           "unrooted_paths": 6512,
           "unrooted_bytes": 10522669875,
           "shared_bytes": 59762536346,

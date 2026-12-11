@@ -494,6 +494,7 @@ mod by_night {
                 let asked = super::store::Asked {
                     nix: nix.bin.clone(),
                     store: nix.store.clone(),
+                    roots: nix.roots.clone(),
                     declared: account.store.clone(),
                 };
                 (asked, state)

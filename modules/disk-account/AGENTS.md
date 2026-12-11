@@ -39,9 +39,10 @@ nothing and clears nothing.
   field, by name ([`src/serve/told.rs`][told]), and leaves out the
   disk's `path` (the key says the mount), a class's `roots`, each
   item's `name` (its sizes stay, largest first), a swap file's `path`,
-  the store's `store`, the `name` of each of its `other_roots` and the
-  `item` of a budget. `count_notes` is how many notes the count left and
-  `budgets_unread` is true or false, where the command says sentences.
+  the store's `store`, the `name` of each of its `other_roots` and of
+  each of its `owners`, and the `item` of a budget. `count_notes` is
+  how many notes the count left and `budgets_unread` is true or false,
+  where the command says sentences.
   Class names, `made_by`, `for`, the store's kinds and the drives' names
   stay: they're the machine's declared words and the kernel's. A word
   that holds a `/` is told as nothing, as is text under a size's name.

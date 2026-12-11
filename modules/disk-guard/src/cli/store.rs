@@ -2,9 +2,12 @@
 //! what the machine's guard kept of it at its last count
 //! (`crate::store_kept`).
 
-use crate::store_holders::{NO_ROOT, OTHER};
-use crate::store_kept::{Kept, Said};
+use crate::config::{Config, Source};
+use crate::store_holders::{NO_ROOT, OTHER, Shape};
+use crate::store_kept::{Kept, Owned, Said};
 use crate::units::shown as size;
+use serde_json::Value;
+use std::path::PathBuf;
 use terminal_kit::Context;
 use terminal_kit::layout::{self, Align};
 
@@ -28,6 +31,101 @@ const ROOTS: [(&str, Align); 3] = [
     ("ALONE", Align::Right),
     ("WITH ANOTHER ROOT", Align::Right),
 ];
+
+/// The owners of the roots no kind names, each told by its links'
+/// paths: what no kind and no other owner keeps, what another keeps
+/// too, and whether it has ended. A table of their own, since they
+/// say again, owner by owner, what the kinds' table says of those
+/// roots together.
+const OWNERS: [(&str, Align); 6] = [
+    ("OWNER OF OTHER ROOTS", Align::Left),
+    ("BY ITS", Align::Left),
+    ("ROOTS", Align::Right),
+    ("ALONE", Align::Right),
+    ("WITH OTHERS", Align::Right),
+    ("ENDED", Align::Left),
+];
+
+/// An owner that has ended, one that hasn't, and one nothing this
+/// account reads says either of.
+const ENDED: &str = "yes";
+const GOING: &str = "no";
+const NOT_SAID: &str = "not said";
+
+/// The quests this account's guard reads, each by its id with whether
+/// it's over and the trees it lists: what says an owner has ended.
+pub(super) type Quests = Vec<(String, bool, Vec<PathBuf>)>;
+
+/// The quests the guard's `config` names the folders of.
+pub(super) fn quests(config: &Config) -> Quests {
+    let folders = config.sources.values().filter_map(|source| match source {
+        Source::Workspaces { quests, .. } => Some(quests),
+        _ => None,
+    });
+    folders
+        .flat_map(|quests| crate::workspaces::standing(quests))
+        .collect()
+}
+
+/// Whether `owner` has ended, as `quests` say: a quest once it is
+/// concluded or retired, and a tree once every quest that lists it, or
+/// a folder under it, is.
+/// One no quest read here names is not said, as a folder never is: it
+/// may be another account's, or nobody's to end.
+fn ended(owner: &Owned, quests: &Quests) -> &'static str {
+    // A quest's id is told by its last part, since a folder may be
+    // named by that alone.
+    let short = |id: &str| id.rsplit('-').next().map(str::to_owned);
+    let mut named = quests.iter().filter(|(id, _, trees)| match owner.shape {
+        Shape::Quest => short(id) == short(&owner.name),
+        Shape::Tree => trees.iter().any(|tree| tree.starts_with(&owner.name)),
+        Shape::Folder => false,
+    });
+    let Some((_, first, _)) = named.next() else {
+        return NOT_SAID;
+    };
+    if *first && named.all(|(_, over, _)| *over) {
+        ENDED
+    } else {
+        GOING
+    }
+}
+
+/// What an owner is told by, as a word.
+fn shape(owner: &Owned) -> &'static str {
+    match owner.shape {
+        Shape::Quest => "quest",
+        Shape::Tree => "tree",
+        Shape::Folder => "folder",
+    }
+}
+
+/// The owners' rows.
+fn owners(kept: &Kept, quests: &Quests) -> Vec<Vec<String>> {
+    let said = |owner: &Owned| {
+        vec![
+            owner.name.clone(),
+            shape(owner).to_owned(),
+            owner.roots.to_string(),
+            size(owner.alone_bytes),
+            size(owner.shared_bytes),
+            ended(owner, quests).to_owned(),
+        ]
+    };
+    kept.owners.iter().map(said).collect()
+}
+
+/// Says in `store`, the account's answer of what keeps the store,
+/// whether each owner of `kept` has ended: the kept file carries none
+/// of it, since only an account knows its quests.
+pub(super) fn say_ended(store: &mut Value, kept: &Kept, quests: &Quests) {
+    let Some(said) = store.get_mut("owners").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for (said, owner) in said.iter_mut().zip(&kept.owners) {
+        said["ended"] = ended(owner, quests).into();
+    }
+}
 
 /// What more than one kind keeps, as the kinds' table names it.
 const BY_MANY: &str = "more than one kind";
@@ -90,9 +188,10 @@ fn roots(kept: &Kept) -> Vec<Vec<String>> {
 
 /// What `kept` holds, as the account's blocks: when the store was read
 /// and what it holds, the kinds that keep it, the roots no kind names,
-/// and what the sizes are; none where the machine's guard kept nothing
+/// their owners with whether `quests` say each has ended, and what
+/// the sizes are; none where the machine's guard kept nothing
 /// of the store, as where the machine declares no kinds.
-pub(super) fn blocks(kept: Option<&Kept>, context: &Context) -> Vec<Vec<String>> {
+pub(super) fn blocks(kept: Option<&Kept>, quests: &Quests, context: &Context) -> Vec<Vec<String>> {
     let Some(kept) = kept else {
         return Vec::new();
     };
@@ -122,6 +221,23 @@ pub(super) fn blocks(kept: Option<&Kept>, context: &Context) -> Vec<Vec<String>>
         layout::table_in(columns, rows, &context.out, context.room, gives_way)
     };
     let mut blocks = vec![prose(&read), table(&HOLDERS, &kinds(kept), &[4, 3])];
+    if !kept.owners.is_empty() {
+        let owned = format!(
+            "Of the {OTHER}, each owner as its links' paths alone tell it: the quest one \
+             names, else the tree it lies under, else its folder. Alone is what no kind and \
+             no other owner keeps, and an owner has ended where this account's quests say so:"
+        );
+        blocks.push(prose(&owned));
+        blocks.push(table(&OWNERS, &owners(kept, quests), &[0]));
+    }
+    if kept.gone_links > 0 {
+        let gone = format!(
+            "{} of Nix's links to roots made anywhere name a link that is gone: they keep \
+             nothing, and a collection takes them.",
+            kept.gone_links
+        );
+        blocks.push(prose(&gone));
+    }
     if !kept.other_roots.is_empty() {
         let which = if kept.more_roots > 0 {
             "those that keep most alone, each"

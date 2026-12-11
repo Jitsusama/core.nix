@@ -110,11 +110,9 @@ fn measured() -> String {
     serde_json::to_string(&[entry(DECEMBER_9 - 86_400.0), entry(DECEMBER_9)]).unwrap()
 }
 
-#[test]
-fn each_file_the_account_reads_moves_a_field_of_its_answer() {
-    let machine = Machine::new();
-    let (env, root) = (&machine.env, &machine.root);
-    let disk = disk_guard::pool::pool(root).unwrap();
+/// The file a store read keeps: a kind, a root of no kind, its owner
+/// and a link gone.
+fn store_read() -> String {
     let holder = |name: &str, made_by: &str| disk_guard::store_kept::Said {
         name: name.to_owned(),
         roots: 1,
@@ -127,9 +125,25 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         store: PathBuf::from("/nix/store"),
         kinds: vec![holder("generations", "a switch")],
         other_roots: vec![holder("/home/someone/result", "")],
+        owners: vec![disk_guard::store_kept::Owned {
+            shape: disk_guard::store_holders::Shape::Folder,
+            name: "/home/someone".to_owned(),
+            roots: 1,
+            alone_bytes: 0,
+            shared_bytes: 0,
+        }],
+        gone_links: 1,
         keeps_outputs: true,
         ..Default::default()
     };
+    serde_json::to_string(&store).unwrap()
+}
+
+#[test]
+fn each_file_the_account_reads_moves_a_field_of_its_answer() {
+    let machine = Machine::new();
+    let (env, root) = (&machine.env, &machine.root);
+    let disk = disk_guard::pool::pool(root).unwrap();
     let machines = |file: &str| env.system_state.join(file);
     // The config comes first: the days a guard kept are said beside a
     // budget, and a machine that declares none says none.
@@ -144,7 +158,7 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         (
             machines(disk_guard::store_kept::FILE),
             "store",
-            serde_json::to_string(&store).unwrap(),
+            store_read(),
         ),
         (
             machines(disk_guard::least::FILE),

@@ -79,9 +79,10 @@ const DAY: Told = Fields(&[
     ),
 ]);
 
-/// What keeps the store: a kind by its declared name, and a root no
-/// kind names, which is a link's path, by what it keeps alone. Where
-/// the store is goes untold.
+/// What keeps the store: a kind by its declared name, a root no kind
+/// names, which is a link's path, by what it keeps alone, and an owner
+/// of such roots, which is a quest's id or a folder's path, by its
+/// shape and whether it has ended. Where the store is goes untold.
 const STORE: Told = Fields(&[
     ("at", Figure),
     ("paths", Figure),
@@ -107,6 +108,17 @@ const STORE: Told = Fields(&[
     ),
     ("more_roots", Figure),
     ("more_alone_bytes", Figure),
+    (
+        "owners",
+        Each(&Fields(&[
+            ("shape", Word),
+            ("roots", Figure),
+            ("alone_bytes", Figure),
+            ("shared_bytes", Figure),
+            ("ended", Word),
+        ])),
+    ),
+    ("gone_links", Figure),
     ("unrooted_paths", Figure),
     ("unrooted_bytes", Figure),
     ("shared_bytes", Figure),

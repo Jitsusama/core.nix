@@ -638,6 +638,16 @@ pub fn finished(quests: &Path) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Each quest, by its id, with whether it's over and the trees its
+/// README lists: what says whether the owner of a store's roots has
+/// ended (`crate::cli::store`).
+pub fn standing(quests: &Path) -> Vec<(String, bool, Vec<PathBuf>)> {
+    quest_frontmatters(quests)
+        .into_iter()
+        .map(|(id, frontmatter, over)| (id, over, listed(&frontmatter)))
+        .collect()
+}
+
 /// Each quest, by its id, with its README's frontmatter and whether it's
 /// over: concluded or retired.
 fn quest_frontmatters(quests: &Path) -> Vec<(String, String, bool)> {

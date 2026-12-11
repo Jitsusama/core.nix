@@ -14,11 +14,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 
 /// What a reading of the store's holders is asked with: the `nix`
-/// whose `nix-store` lists the store, where the store lies, and the
-/// kinds of holder the machine declares.
+/// whose `nix-store` lists the store, where the store and Nix's own
+/// links to its roots lie, and the kinds of holder the machine
+/// declares.
 pub(super) struct Asked {
     pub nix: PathBuf,
     pub store: PathBuf,
+    pub roots: PathBuf,
     pub declared: Declared,
 }
 
@@ -136,6 +138,10 @@ fn read(asked: &Asked, state: &Path, stop: &AtomicBool, hears: Option<&Hears>) -
     let listing = (true, stop);
     let kept = crate::store_kept::read(&asked.nix, &asked.store, &asked.declared, listing, at)
         .and_then(|kept| {
+            let kept = crate::store_kept::Kept {
+                gone_links: crate::store_holders::gone(&asked.roots.join("auto")),
+                ..kept
+            };
             let unkept = |error| format!("keeping it: {error}");
             crate::store_kept::keep(state, &kept).map_err(unkept)
         });

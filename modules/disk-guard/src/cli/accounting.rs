@@ -304,6 +304,9 @@ struct Read {
     /// What the machine's guard kept of what keeps the store, if it
     /// read it.
     store: Option<crate::store_kept::Kept>,
+    /// The quests this account's guard reads, which say whether an
+    /// owner of the store's roots has ended.
+    quests: super::store::Quests,
     /// When the account's guard began its last measure of what holds
     /// the disks that ended whole, if one has: how old the sizes its
     /// status says are.
@@ -323,6 +326,11 @@ impl Read {
             peaks: crate::swap::load(&env.state),
             written: crate::written::load(&env.system_state),
             store: crate::store_kept::load(&env.system_state),
+            // An account with no config its guard reads names no
+            // quest, so no owner is said to have ended or not.
+            quests: super::read_config(&env.config)
+                .map(|config| super::store::quests(&config))
+                .unwrap_or_default(),
             // A ledger that isn't there or won't read is a guard that
             // measured nothing, as the guard itself takes it.
             measured: crate::ledger::load(&env.state).last().map(|last| last.at),
@@ -337,6 +345,9 @@ impl Read {
         answer["written"] = super::written::json(&self.written).into();
         // None kept is said as null, as one that won't be said is.
         answer["store"] = serde_json::to_value(&self.store).unwrap_or_default();
+        if let Some(kept) = &self.store {
+            super::store::say_ended(&mut answer["store"], kept, &self.quests);
+        }
         answer["holders_measured_at"] = self.measured.into();
         answer["holders_owed_since"] = self.owed.into();
         super::budgets::json(env, &self.account, &mut answer);
@@ -423,6 +434,7 @@ pub(super) fn account(
         peaks,
         written,
         store,
+        quests,
         ..
     } = read;
     let whole = account.lines().iter().map(|(_, bytes)| bytes).sum();
@@ -497,7 +509,7 @@ pub(super) fn account(
         blocks.push(layout::paragraph(&most, 0, context.room.for_prose()));
     }
     blocks.extend(super::written::blocks(&written, context));
-    blocks.extend(super::store::blocks(store.as_ref(), context));
+    blocks.extend(super::store::blocks(store.as_ref(), &quests, context));
     out.write_all(layout::joined(blocks).as_bytes())
         .map_err(failed)
 }
