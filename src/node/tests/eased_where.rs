@@ -8,7 +8,8 @@
 //! record of carries as each look reads it, so a node started again
 //! holds the same; a share holds its machine only where the line
 //! kept of it says the failure arose there, and a start this node
-//! refused itself, kept as arisen here, holds none.
+//! refused itself, kept as arisen here, holds no machine by name
+//! and every carry of the look for a half hour of its own.
 
 use std::collections::BTreeSet;
 
@@ -312,9 +313,19 @@ async fn looks_after_one_where(
     socket: &Path,
     (step, arose): (&str, &str),
 ) -> (Vec<Value>, jiff::Timestamp) {
+    looks_after_one_to(socket, ("tern", 8), (step, arose)).await
+}
+
+/// The same ([`looks_after_one_where`]), the carry gone to `to` and
+/// its one failed line said `ago` minutes ago.
+async fn looks_after_one_to(
+    socket: &Path,
+    (to, ago): (&str, i64),
+    (step, arose): (&str, &str),
+) -> (Vec<Value>, jiff::Timestamp) {
     let own = ease::by("skiff");
-    let (shared, carries, id, now) = after_a_carry(socket, (&own, "tern"), 20).await;
-    let said = now - jiff::SignedDuration::from_mins(8);
+    let (shared, carries, id, now) = after_a_carry(socket, (&own, to), ago + 12).await;
+    let said = now - jiff::SignedDuration::from_mins(ago);
     fails_where(&carries, &id, (step, arose), said);
     let mut easing = begun_from(&carries, now);
     let began = now - jiff::SignedDuration::from_mins(12);
@@ -353,17 +364,74 @@ async fn a_share_the_room_never_held_holds_that_room() {
 // hour, and the look said a carry «failed at its start» at a room
 // that was asked nothing: a stop of the person's own, laid to the
 // room. Where the writer says the failure arose here, no machine
-// is held.
+// is held by name. Until this case such a failure held nothing at
+// all (our council, 000296, 11 December 2026, and a term of the
+// mover's turn-on): what refused the start is this node's own, the limits
+// pacing agents' starts or its placement finding a room gone, so
+// the next session's start would be refused the same, and the look
+// chose one each five minutes, each closed here and begun here
+// again for nothing. So it holds every carry of the look, wherever
+// the failed one was going, and says so of this machine.
 #[tokio::test]
-async fn a_start_this_node_refused_itself_holds_no_machine() {
+async fn a_start_this_node_refused_itself_holds_every_carry_and_blames_no_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let socket = dir.path().join("skiff").join("work.sock");
-    let (lines, _) = looks_after_one_where(&socket, ("start-unsent", "here")).await;
-    let last = lines.last().expect("a line");
+    for to in ["tern", "osprey"] {
+        let socket = dir.path().join(to).join("work.sock");
+        let (lines, said) = looks_after_one_to(&socket, (to, 8), ("start-unsent", "here")).await;
+        assert!(
+            lines.iter().all(|line| line["choice"] != "carry"),
+            "to {to}: a start was refused here minutes ago, and none is carried: {lines:?}"
+        );
+        let why = lines.last().and_then(|line| line["why"].as_str());
+        assert!(
+            why.is_some_and(|why| why.contains(&held_here(said))),
+            "to {to}: and its last line says what holds every carry: {lines:?}"
+        );
+        assert!(
+            why.is_some_and(|why| !why.contains(&format!("to {to} failed"))),
+            "to {to}: which says nothing against the machine it was going to: {lines:?}"
+        );
+    }
+}
+
+/// What a look says while a start skiff's node refused itself, kept
+/// at `said`, holds every carry.
+fn held_here(said: jiff::Timestamp) -> String {
+    format!(
+        "a carry from here failed at its start on this machine at {said}, before any \
+         machine was asked, so none is carried within 30 minutes of that"
+    )
+}
+
+// That hold's own half hour, to its look: a start refused here
+// twenty-nine minutes before the last look holds at every look, and
+// one refused thirty minutes before it is held at the look a minute
+// short and lets the last look carry.
+#[tokio::test]
+async fn a_start_refused_here_holds_every_carry_for_thirty_minutes_and_no_longer() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let refused = ("start-unsent", "here");
+    let held_still = dir.path().join("held").join("work.sock");
+    let (lines, said) = looks_after_one_to(&held_still, ("tern", 29), refused).await;
+    assert!(
+        lines.iter().all(|line| line["choice"] != "carry")
+            && (lines.last().and_then(|line| line["why"].as_str()))
+                .is_some_and(|why| why.contains(&held_here(said))),
+        "twenty-nine minutes on, every carry is held still: {lines:?}"
+    );
+    let lifted = dir.path().join("lifted").join("work.sock");
+    let (lines, said) = looks_after_one_to(&lifted, ("tern", 30), refused).await;
+    let [.., before, last] = &lines[..] else {
+        panic!("two looks or more: {lines:?}");
+    };
+    assert!(
+        (before["why"].as_str()).is_some_and(|why| why.contains(&held_here(said))),
+        "a minute short of the half hour, every carry is held: {lines:?}"
+    );
     assert_eq!(
         (&last["choice"], &last["to"]),
         (&json!("carry"), &json!("tern")),
-        "tern was asked nothing, so it takes the next: {lines:?}"
+        "and the look at the half hour carries: {lines:?}"
     );
 }
 
