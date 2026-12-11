@@ -114,8 +114,8 @@ struct Of {
 
 /// What names the machine a way reaches, at each look: never run
 /// while the record is held, since it is a dial's own code. With
-/// it, the name a link said over the way in a run of the node
-/// before this one, where one is kept ([`Counted::named_before`]).
+/// it, the name the node kept over the way as the way was first
+/// kept, where it kept one ([`Counted::named_before`]).
 #[derive(Clone)]
 struct Reaches(
     Arc<dyn Fn() -> Option<String> + Send + Sync>,
@@ -152,8 +152,8 @@ impl Counted {
 
     /// Counts the way among those that may yet bring `machine`'s
     /// link ([`AtRest::may_bring`]) until a link over it names one
-    /// in this run of the node: `machine` is the name kept over it
-    /// from a run before, read once as the way is first kept. A
+    /// in this run of the node: `machine` is the name the node
+    /// keeps over it, read once as the way is first kept. A
     /// forgetting counts such a way to no machine still
     /// ([`AtRest::forget`]), as this did: with the machine's other
     /// way aside an ask was answered at once though this way
@@ -378,12 +378,13 @@ impl AtRest {
     /// before the other heard of it, and that way going forgot the
     /// hour and the dial though the other linked the machine still
     /// (council 000032: F19). A way that names no machine yet, or
-    /// another, holds nothing of this one standing: one that never
-    /// linked in this run of the node is such a way until its first
-    /// hello. `machine` is run with the record let go, so it may be
+    /// another, holds none of this one's hour or dial standing: one
+    /// that never linked in this run of the node is such a way
+    /// until its first hello, whatever [`Self::may_bring`] counts
+    /// it to. `machine` is run with the record let go, so it may be
     /// any dial's, but it is run at each forgetting and at each
-    /// look of an ask that waits for a link dialled out of a rest
-    /// ([`Self::may_bring`]), so it must be cheap.
+    /// look of a wait for a link dialled out of a rest while a way
+    /// stands aside ([`Self::may_bring`]), so it must be cheap.
     #[must_use]
     pub fn kept(&self, machine: impl Fn() -> Option<String> + Send + Sync + 'static) -> Counted {
         let mut of = self.of();
