@@ -734,7 +734,9 @@ areas sharing one would hide one from a reader:
   own reader and as the person's own ask is; every other asker is
   refused in a recall's one fixed line before a reader hears of
   it. Four are answered at once, apart from the person's own four,
-  and a fifth refused at once, saying the count; an ask is held to
+  and a fifth refused at once, saying the count; eight follows
+  are answered at once beside those four reads, and a ninth is
+  refused in words of its own; an ask is held to
   ids and to this machine's sessions, no machine asked on.
 - `entries_asked.rs`: a session's entries asked of the machine
   that runs it. Three cases join two real nodes by a link the
@@ -749,9 +751,18 @@ areas sharing one would hide one from a reader:
   machine's end of the link refuses it in, as a worker where its
   maker reached it as a room, and as an end no key proved where a
   lasting machine reached it by a way that makes no worker of it.
+  A last joins the two and follows a session tern runs: tern's
+  reader is handed the word, and the beat tern's node says comes
+  back over the link.
 - `entries_followed.rs`: a session's entries followed. An ask
   that doesn't say `follow` is said no quiet while its reader says
-  nothing.
+  nothing. A follow is handed to the reader as the ask said it,
+  and a read is handed no such word; a follow that is sent nothing
+  is said `Quiet` each 15 seconds; one past its time that sent no
+  entry is cut after the entry it named, or naming none where it
+  named none, and the log says no failure; eight are answered at
+  once beside four reads and a ninth is refused in words of its
+  own. Each time passes on a clock the case holds.
 - `recall_start.rs`: a recall on a connection whose asker's start
   the node read none of as it took it up. It is refused in words of
   its own, told to connect again, and a connection made again is

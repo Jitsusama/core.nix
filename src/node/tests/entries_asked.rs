@@ -10,11 +10,11 @@
 //!
 //! Two cases ask the other way, tern's node asking skiff's through
 //! the link skiff dialled, in one of them as a room asks its maker:
-//! what tern's person is told crossed both ends too, and was refused
-//! by skiff's end.
+//! skiff's end refuses each, and its refusal alone crosses back to
+//! what tern's person is told.
 
 use super::carried::{carried, heard, said as says};
-use super::entries_said::{Said, asks, entries_of, entry, next, rest};
+use super::entries_said::{Said, as_far_as, asks, entries_of, entry, next, passes, rest};
 use super::recalled::{Node, began, socket_in};
 use super::rooms_stopped::{persons, works_here};
 use super::*;
@@ -77,7 +77,8 @@ fn handed(dir: &Path, machine: &str) -> Option<Value> {
 }
 
 /// Skiff's node and tern's in `dir`, skiff's dialling tern's over a
-/// pipe whose key proves each end, tern keeping `maker` as the
+/// pipe by which tern's end knows skiff as a pinned key proves it
+/// and skiff's end knows tern by no key, tern keeping `maker` as the
 /// machine that made it where one is given. Tern runs the session
 /// [`FAR`], which skiff's node lists before this answers, and this
 /// process asks each node as the person's own login.
@@ -213,7 +214,8 @@ async fn asks_tern_once_carried(dir: &Path, ask: &Value) -> (Value, Said) {
         .expect("tern's link takes up what its node asks of skiff")
 }
 
-/// The line that says skiff's node is asked for the entries.
+/// The line by which tern's node says it asks skiff for the
+/// entries.
 fn entering_on_skiff() -> Value {
     json!({"Ok": {"Entering": {"machine": "skiff"}}})
 }
@@ -253,6 +255,35 @@ async fn the_entries_of_a_session_a_room_runs_are_said_by_the_rooms_reader() {
         handed(dir.path(), "skiff"),
         None,
         "and skiff's own hears nothing of it"
+    );
+}
+
+// A follow of a session another machine runs is that machine's
+// reader's to stay for: the word crosses the link in the ask as it
+// was said, and the beat tern's node says while it sends nothing
+// crosses back, so the person's page is told the same of a session
+// on a room as of one here.
+#[tokio::test]
+async fn a_follow_of_a_session_a_room_runs_is_the_rooms_readers_and_its_quiet_crosses_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let lines = entry("e1", 5);
+    tern_reads(dir.path(), &lines, "sleep 30");
+    let _nodes = linked(dir.path(), Some("skiff")).await;
+
+    let ask = json!({"Entries": {"session": FAR, "follow": true}});
+    let mut said = asks(dir.path(), &ask).await;
+    assert_eq!(next(&mut said).await, entering_on_tern(), "tern is asked");
+    assert_eq!(as_far_as(&mut said, &lines).await, lines, "tern's entry");
+    assert_eq!(
+        handed(dir.path(), "tern"),
+        Some(json!({"session": FAR, "follow": true})),
+        "tern's reader is handed the word"
+    );
+    passes(Duration::from_secs(15)).await;
+    assert_eq!(
+        next(&mut said).await,
+        json!("Quiet"),
+        "and the beat tern's node says comes back over the link"
     );
 }
 
