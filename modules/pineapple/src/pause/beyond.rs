@@ -268,10 +268,13 @@ pub(super) fn elsewhere(
     let node = match node::read(runs.run(mycelium, &args), &unstarted(mycelium)) {
         Answer::Done => return took(Vec::new(), true),
         Answer::Failed(failed) => {
-            // A machine no link reached says so in words of this
+            // An act that never ran was put nowhere that could take
+            // it: a machine no link reached, said so in words of this
             // machine's own, ahead of what mycelium said, so what waits
             // on it can be told apart from a machine that answered.
-            let what = if failed.out_of_reach() {
+            // The run's failure below is never asked this, since one
+            // that never ran may be mended within a minute.
+            let what = if failed.never_ran() {
                 format!("{REACH_TO}{there}")
             } else {
                 there

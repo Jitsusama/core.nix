@@ -117,6 +117,22 @@ pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held:
     }
 }
 
+/// What is said after a machine's steps that wait on nothing of
+/// their own, for `act`: of a resume, that they are tried again each
+/// minute, or, where a step of `took` says a typed resume's record
+/// couldn't be written beside a try it notes, that no look tries
+/// before that ([`undoing::UNTIL_NOTED`]), which holds for each.
+fn after(act: &str, took: &[Took]) -> &'static str {
+    let noted = |one: &Took| one.failed.iter().any(|step| undoing::waits_noted(step));
+    if act != "resuming" {
+        ""
+    } else if took.iter().any(noted) {
+        undoing::UNTIL_NOTED
+    } else {
+        ", tried again each minute"
+    }
+}
+
 /// As [`said_held`], and whether the line holds its steps whole,
 /// which a cut among them says it doesn't. With `once`, the plan a
 /// try must read is said whole of the first machine that waits on it
@@ -139,11 +155,7 @@ fn said_as(
     } else {
         format!("{act} {count} on {}", and(&reached))
     };
-    let after = if act == "resuming" {
-        ", tried again each minute"
-    } else {
-        ""
-    };
+    let after = after(act, took);
     // A look undoes nothing while one stop's record is unread or
     // reads as standing, so no step of another stop is tried either.
     let held = held

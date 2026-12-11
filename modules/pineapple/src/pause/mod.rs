@@ -329,15 +329,19 @@ fn tend_minding(
             continue;
         }
         if standing.contains(&id) {
-            // Frozen first, so nothing asked of mycelium holds that up
-            // in this look. A node that never answers still holds up the
-            // look after it, and a resume waiting on the pause folder,
-            // by up to three asks' wait once a minute, as it does a stop,
-            // and twice in a minute where a record's note fails at one
-            // look and takes at the next; and a systemd that gives one show of the running units no
-            // answer, by each part's wait at every look and its own hourly,
-            // or at every look where so few run that a part would be that
-            // show, systemd refuses each part, or the record can't be written.
+            // The try an undo noted is struck before anything is held,
+            // so that write is of the record as read. Then frozen, so
+            // nothing asked of mycelium holds that up in this look. A
+            // node that never answers still holds up the look after it,
+            // and a resume waiting on the pause folder, by up to three
+            // asks' wait once a minute, as it does a stop, and twice in
+            // a minute where a record's note fails at one look and takes
+            // at the next; and a systemd that gives one show of the
+            // running units no answer, by each part's wait at every look
+            // and its own hourly, or at every look where so few run that
+            // a part would be that show, systemd refuses each part, or
+            // the record can't be written.
+            undoing::rested(state, paused, at);
             let again = standing::hold(plan, state, paused, beside, (at, kept.as_deref()), runs);
             for unit in again.paused {
                 if !tended.froze.contains(&unit) {
@@ -360,10 +364,8 @@ fn tend_minding(
             {
                 starts.gather(&mut tended, asked);
             }
-            // Held again here, it is owed its undo whole once resumed,
-            // at the first look after and waiting from the minute.
+            // Held again here, it is owed its undo whole once resumed.
             minded.undone.forget(&id);
-            undoing::rested(state, paused);
             tended.stood.push(id);
         } else if let Some(missed) = unread_of(paused) {
             tended.unheld.push(standing::unread(&id, missed));

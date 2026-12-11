@@ -76,24 +76,17 @@ fn a_resume_left_to_a_room_out_of_reach_waits_twice_as_long_each_try_and_an_hour
     let mut at = 6 + MINUTE;
     for _ in 0..8 {
         let asked = looked(&named, &state, at, &mut here);
-        let due = again(&state).0.expect("a try to come");
-        tries.push((asked, (due - at) / MINUTE));
+        let (due, noted) = again(&state);
+        let due = due.expect("a try to come");
+        tries.push((asked, due - at, noted));
         at = due;
     }
     assert_eq!(
         tries,
-        [
-            (1, 2),
-            (1, 4),
-            (1, 8),
-            (1, 16),
-            (1, 32),
-            (1, 60),
-            (1, 60),
-            (1, 60)
-        ],
+        [2, 4, 8, 16, 32, 60, 60, 60].map(|minutes| (1, minutes * MINUTE, Some(minutes * MINUTE))),
         "each try asks the room once and, nothing else being left, the next waits \
-         twice as long, an hour at most: a room gone for good costs an ask an hour"
+         twice as long to the millisecond, an hour at most, and notes that wait: a \
+         room gone for good costs an ask an hour"
     );
     assert_eq!(
         looked(&named, &state, at - 1, &mut here),

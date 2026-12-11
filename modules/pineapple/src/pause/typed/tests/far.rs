@@ -34,3 +34,21 @@ fn what_a_look_left_with_no_machine_among_it_is_said_tried_each_minute() {
          is said only where a machine is left"
     );
 }
+
+#[test]
+fn what_is_left_with_a_machine_beside_a_unit_is_said_as_a_machine_out_of_reach_waits() {
+    let ids = ["stop-all-1".to_owned()];
+    let left = [
+        "work-1.scope frozen".to_owned(),
+        "room not yet resumed".to_owned(),
+    ];
+    assert_eq!(
+        line(&typed(&ids, &[], &left)),
+        "resumed stop-all-1; still work-1.scope frozen, room not yet resumed, tried again \
+         each minute, or, once only machines out of reach are left, after twice as long \
+         each time, an hour at most; other agents carry on within a minute\n",
+        "a machine among what is left may be out of reach, so its wait is said \
+         though a unit is left beside it: the minute holds while that is, and the \
+         longer wait once the machine alone is left"
+    );
+}
