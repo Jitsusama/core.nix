@@ -70,6 +70,14 @@ pub struct Stamp {
 }
 
 impl Stamp {
+    /// Whether `other` is a stamp of the very file this is one of,
+    /// in one folder: a file keeps its inode whatever name it is
+    /// asked for by, and whatever is written into it where it lies.
+    #[must_use]
+    pub fn same_file(&self, other: &Self) -> bool {
+        self.inode == other.inode
+    }
+
     /// When the file was last written, in milliseconds since the epoch.
     #[must_use]
     pub fn modified_millis(&self) -> i64 {
