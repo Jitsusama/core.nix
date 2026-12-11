@@ -36,10 +36,13 @@ impl<Out: Write> Window<Out> {
         let sent = self.browses.send(open).is_ok();
         let said = if sent { said } else { looks::said(look) };
         self.modes.note = Some(vec![said]);
-        // What tells its session he saw it waits on the opener.
-        if let Some(answer) = look.answer.clone().filter(|_| sent) {
+        // What tells its session he saw it waits on the opener: each
+        // page handed over waits its own turn, answer or none, since
+        // the opener ends them in the order they were handed.
+        if sent {
             let by = look.by.clone();
-            self.lowering.push((target, Tell { answer, by }));
+            let tell = look.answer.clone().map(|answer| Tell { answer, by });
+            self.lowering.push((target, tell));
         }
     }
 
@@ -59,16 +62,19 @@ impl<Out: Write> Window<Out> {
                 return;
             }
         };
-        let waiting = std::mem::take(&mut self.lowering);
-        let (seen, rest) = waiting
-            .into_iter()
-            .partition(|(target, _)| *target == opened.target);
-        self.lowering = rest;
+        // The first handed over of that address is the one that ended.
+        let ended = self
+            .lowering
+            .iter()
+            .position(|(target, _)| *target == opened.target);
+        let seen = ended.and_then(|at| self.lowering.remove(at).1);
         match opened.went {
             // A thread that has gone tells nobody: the look stays.
-            Ok(()) => seen.into_iter().for_each(|(_, tell): (String, Tell)| {
-                let _ = self.lowers.send(tell);
-            }),
+            Ok(()) => {
+                if let Some(tell) = seen {
+                    let _ = self.lowers.send(tell);
+                }
+            }
             Err(why) => {
                 let failed = format!("couldn't open it: {why}");
                 self.modes.note = Some(vec![failed, opened.target]);

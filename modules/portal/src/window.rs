@@ -366,9 +366,10 @@ pub struct Window<Out: Write> {
     /// Where what tells a session he saw its look is sent, on a
     /// thread that waits on the node in the window's place.
     lowers: Sender<Tell>,
-    /// What waits to be sent there, each by the address whose
-    /// opening it waits on (`opened`).
-    lowering: Vec<(String, Tell)>,
+    /// Each page handed to the opener that hasn't ended, by its
+    /// address and in the order handed, with what waits on its
+    /// ending well to be sent there (`opened`).
+    lowering: Vec<(String, Option<Tell>)>,
 }
 
 /// What asked for a cell to be opened.
@@ -2811,10 +2812,24 @@ mod tests {
             "its page wasn't opened"
         );
         assert_eq!(told(&opened), [], "a look with choices was answered");
-        // And where nothing here opens a page, nothing is told.
-        opened.window.opener = None;
+        // Two presses of one row are two openings, each answered by
+        // its own end: the first's failing tells nothing, though the
+        // second's page has yet to open, and the second's is told.
         opened.type_in("k");
         opened.returns(went + Duration::from_secs(6));
+        opened.returns(went + Duration::from_secs(8));
+        let failed = Err("opens-it ended with 3".to_owned());
+        opened.window.hear(ended(page, failed)).expect("it hears");
+        assert_eq!(told(&opened), [], "one opening's end told of another's");
+        opened.window.hear(ended(page, Ok(()))).expect("it hears");
+        assert_eq!(
+            told(&opened).len(),
+            1,
+            "the page that opened wasn't told of"
+        );
+        // And where nothing here opens a page, nothing is told.
+        opened.window.opener = None;
+        opened.returns(went + Duration::from_secs(10));
         opened.window.hear(ended(page, Ok(()))).expect("it hears");
         assert_eq!(told(&opened), [], "told of a page only said");
     }
