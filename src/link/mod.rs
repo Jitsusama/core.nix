@@ -14339,6 +14339,7 @@ impl<S: Store> End<S> {
         let mut lives = None;
         let mut linked = None;
         let mut answered = None;
+        let mut left = LeftToTheirs::default();
         // What is held moves the record as it moves, so a send that fails
         // after it still leaves it to be kept as the link ends.
         for id in self.lines_that_cross(ids) {
@@ -14373,9 +14374,17 @@ impl<S: Store> End<S> {
                 self.has.insert(id);
                 continue;
             }
-            match self.passing() {
+            // A line kept with no word of a link, said under a name
+            // only sessions of other machines answer to, is no line
+            // of this machine's own sessions: it is judged as one
+            // heard over a link is ([`Self::said_by_anothers`]).
+            let passing = self.passing();
+            let heard = heard_over_a_link(&body);
+            let theirs =
+                !heard && passing != Passing::EachOn && self.said_by_anothers(&body, &mut left);
+            match passing {
                 Passing::EachOn => {}
-                _ if !heard_over_a_link(&body) => {}
+                _ if !(heard || theirs) => {}
                 Passing::NoneOn => {
                     // Never this end's to send, so it is held back no
                     // more and judged no more. It is the far end's by
@@ -14398,6 +14407,9 @@ impl<S: Store> End<S> {
                     }
                     self.fared(&id, if stops { Fare::Held } else { Fare::There });
                     self.held_back.let_go(&id);
+                    if theirs {
+                        left.leave(&id, &body);
+                    }
                     self.has.insert(id);
                     continue;
                 }
@@ -14440,7 +14452,64 @@ impl<S: Store> End<S> {
             let path = self.path_of(own, &body, &mut linked);
             send(writing, &Frame::Message { id, body, path }).await?;
         }
+        self.says_left(&left);
         Ok(())
+    }
+
+    /// Whether `body`, kept here with no word of a link it was heard
+    /// over, was said under a name only sessions of other machines
+    /// answer to, as the presences held here say
+    /// ([`said_elsewhere_alone`]), read once for the lines sent
+    /// together and kept in `left`. On 11 December 2026 a room
+    /// refused about 110 lines in one burst that a room beside it
+    /// said as its own, each as one a session living elsewhere
+    /// answers to, and wrote nothing back; the one read on the
+    /// sayer was kept there with no word of a link, as rooms of an
+    /// older build kept such lines on 8 December, and each opening
+    /// of the two rooms' link said it again. Such a line
+    /// is its sender's machine's to say, as a day's reading leaves it
+    /// ([`Self::its_own_between`]), so an end that passes on no word
+    /// it heard is said none of them, and one yet to settle what it
+    /// passes on holds each back until it has. A line that names no
+    /// sender is this machine's own, and so is one whose sender a
+    /// session here answers to as well, or no presence held at all.
+    /// A reading that came up short tells no more of a sender than
+    /// one that failed, so it judges none and each goes as before.
+    fn said_by_anothers(&self, body: &Value, left: &mut LeftToTheirs) -> bool {
+        let Some(from) = body.get("from").and_then(Value::as_str) else {
+            return false;
+        };
+        let names = left.names.get_or_insert_with(|| {
+            let reading = self.store.reading();
+            if reading.whole && !reading.left_out {
+                said_elsewhere_alone(&reading, BTreeSet::new())
+            } else {
+                BTreeSet::new()
+            }
+        });
+        names.contains(&from.to_ascii_lowercase())
+    }
+
+    /// Says how many lines one sending left to the machines their
+    /// senders live on ([`Self::said_by_anothers`]), and the first of
+    /// them, where it left any. Each is left once a link, so a link
+    /// says of each once; a sending whose write fails says none, and
+    /// the link after it says of them.
+    fn says_left(&self, left: &LeftToTheirs) {
+        let Some((id, from)) = &left.first else {
+            return;
+        };
+        said!(
+            "{} said {} none of {} lines kept here with no word of a link they were heard \
+             over: only sessions of other machines answer to the names they were said under, \
+             as the presences held here say, so each is its sender's machine's to say; the \
+             first is {} as {}",
+            self.here,
+            self.other,
+            left.many,
+            id_said(id),
+            cut(from)
+        );
     }
 
     /// Remembers the line `id`, which says `body` and is this
@@ -16977,6 +17046,30 @@ fn linked_sessions(mut presences: Vec<store::Presence>, there: &str) -> Vec<stor
             && one.elsewhere.as_deref().is_some_and(|on| on != there)
     });
     presences
+}
+
+/// What one sending left to other machines of the lines kept here
+/// with no word of a link ([`End::said_by_anothers`]).
+#[derive(Debug, Default)]
+struct LeftToTheirs {
+    /// The names only sessions of other machines answer to, each in
+    /// lower case, once a line of the sending was judged by them:
+    /// none where the reading of presence came up short.
+    names: Option<BTreeSet<String>>,
+    /// How many lines were left.
+    many: usize,
+    /// The first left, by its id, and the name it was said under.
+    first: Option<(String, String)>,
+}
+
+impl LeftToTheirs {
+    /// Counts the line `id`, which says `body`, as one left.
+    fn leave(&mut self, id: &str, body: &Value) {
+        let from = body.get("from").and_then(Value::as_str);
+        self.many += 1;
+        self.first
+            .get_or_insert_with(|| (id.to_owned(), from.unwrap_or_default().to_owned()));
+    }
 }
 
 /// The names only sessions of other machines answer to, as `reading`
