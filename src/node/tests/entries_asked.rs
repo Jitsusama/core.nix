@@ -8,7 +8,7 @@
 //! link's two ends and was judged by tern's node as it judges any
 //! ask a link's end makes for another machine.
 
-use super::carried::carried;
+use super::carried::{carried, heard, said as says};
 use super::entries_said::{asks, entries_of, entry, next, rest};
 use super::recalled::{Node, began, socket_in};
 use super::rooms_stopped::{persons, works_here};
@@ -220,10 +220,12 @@ async fn an_asker_that_hangs_up_ends_the_far_reader_and_all_it_started() {
 
 // Only one link joins two machines, and whichever dialled first
 // holds it. One the other machine dialled runs apart from this
-// node and carries no entries yet, so the node says so in place of
-// handing that link a line it can't read.
+// node, which hands that link the ask on its connection and sends
+// on what the link says of it as it comes. Until the change after
+// 11 December 2026 the node refused such a session, saying that a
+// link the other machine dialled carried no entries yet.
 #[tokio::test]
-async fn a_session_reached_by_a_link_its_machine_dialled_is_refused_saying_so() {
+async fn a_session_reached_by_a_link_its_machine_dialled_is_asked_through_that_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let at = jiff::Timestamp::now().to_string();
@@ -235,8 +237,9 @@ async fn a_session_reached_by_a_link_its_machine_dialled_is_refused_saying_so() 
     shared.read_sessions();
     let carry = json!({"Carry": {
         "machine": "wren", "reopens": true, "hyphae": true, "senses": true, "runs": true,
+        "entries": true,
     }});
-    let (mut lines, _writing) = carried(&shared, &carry).await;
+    let (mut lines, mut writing) = carried(&shared, &carry).await;
 
     // The person's own login, begun when the kernel says it did.
     let mut person = persons(&shared);
@@ -254,15 +257,32 @@ async fn a_session_reached_by_a_link_its_machine_dialled_is_refused_saying_so() 
         .await
         .expect("the ask is written whole");
     let mut said = BufReader::new(asking).lines();
-    let answered = tokio::select! {
+    let handed = tokio::select! {
         biased;
-        line = lines.next_line() => panic!("the link was handed {line:?}"),
-        answered = next(&mut said) => answered,
+        handed = heard(&mut lines) => handed,
+        answered = next(&mut said) => panic!("the link was handed nothing: {answered}"),
     };
     assert_eq!(
-        answered,
-        json!({"Err": "that session runs on wren: wren dialled the link that reaches it, and \
-                       a link the other machine dialled carries no session's entries yet"}),
-        "the node answers it itself"
+        handed["asked"],
+        json!({"Entries": {"session": FAR}}),
+        "wren's link is handed the ask as it was made: {handed}"
     );
+    let ask = &handed["ask"];
+    let entering = json!({"Ok": {"Entering": {"machine": "wren"}}});
+    says(&mut writing, &json!({"ask": ask, "reply": entering})).await;
+    assert_eq!(
+        next(&mut said).await,
+        entering,
+        "the node says first which machine's reader reads them"
+    );
+    // What wren's reader said, `one` and a line's end, and its end.
+    says(
+        &mut writing,
+        &json!({"ask": ask, "entered": {"Out": "b25lCg=="}}),
+    )
+    .await;
+    says(&mut writing, &json!({"ask": ask, "entered": "Ended"})).await;
+    let (text, ended) = rest(&mut said).await;
+    assert_eq!(text, "one\n", "each line the link said, unchanged");
+    assert_eq!(ended, json!("Ended"), "and then that it ended well");
 }
