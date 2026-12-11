@@ -9652,9 +9652,10 @@ in order and says each step:
 
 Each step prints `{"step", "state", "said"}` on a line as it begins
 (`doing`) and ends (`done`, `skipped` or `failed`); a `share` that
-failed because the machine it goes to never came to hold the handover
-says `"where": "there"` on that line besides, the word the node keeps
-of such a failure, as below. The last line is
+failed because its wait for the machine it goes to ran out says where
+that arose on that line besides, `"where": "there"` or `"where":
+"here"`, the word the node keeps of such a failure, as below. The
+last line is
 `{"step": "carried", "state": "done", "machine", "sessions"}`, each
 session `{"address", "held", "attach"}`, with `skipped`, the addresses
 of the sessions left where they are, where any were: the parked ones an
@@ -9788,10 +9789,16 @@ and never read out of what the step said: `"here"` for a start
 this node refused or placed nowhere before it said it to any
 machine, and `"there"` for a start refused where it went or on the
 way there, for an arrival that machine's node answered began no
-session, and for a share that machine never came to hold. The
-carry's own failed line says the same word of such a share, and of
-nothing else. Any other failure keeps none. Only the node's look to
-ease its machine reads the word, as below. The kept line's word
+session, and for a share that machine never came to hold. A share
+is that machine's only where its word alone is lacking: this
+machine read each done file still owed and its own ledger holds
+each as read. Where it read nothing of one, or its ledger last
+looked before the file was written again, the file is owed
+whatever that machine holds, and the share arose `"here"`. The
+carry's own failed line says the same word of a share whose wait
+ran out, and of nothing else. Any other failure keeps none. Only
+the node's look to ease its machine reads the word, as below. The
+kept line's word
 goes no further: no word left in a handover holds it, nothing told
 to a cell does, and no carry the node shows a client. The carry's
 own failed share line does go further: it is printed, its word
@@ -11381,7 +11388,9 @@ closes a session here only to begin it here again. The look says so
 of this machine, and of no other. A `share` holds that machine only
 where its line says the failure arose `"there"`: the machine never
 came to hold the handover, so the next would wait as long and
-start here again; the look says the carry failed at its share.
+start here again; the look says the carry failed at its share. A
+share that arose `"here"` holds nothing, as one that says nothing
+of where.
 Its look says so of that machine where it carries nothing,
 and carries to another that takes one. The carries kept are read
 at each look, so a node started again holds the same from its

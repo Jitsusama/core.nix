@@ -601,6 +601,12 @@ pub trait Hands {
     /// When what `to` holds can't be told, as where the quest's
     /// ledger can't be read, with why.
     fn done_owed(&mut self, quest: &str, to: &str, done: &[Done]) -> Result<Vec<String>, String>;
+    /// Whether this machine's own part of each of `done` stands: it
+    /// read the done file here and its ledger holds the file as
+    /// read, so that one the other machine hasn't said it holds
+    /// ([`Self::done_owed`]) lacks that machine's word alone. Not
+    /// so where that can't be told.
+    fn done_stands(&mut self, quest: &str, done: &[Done]) -> bool;
     /// Says `line` as a log line of the process that carries too,
     /// the node's where the node carries, where these hands say any.
     fn note(&mut self, _line: &str) {}
@@ -1602,7 +1608,15 @@ fn held_there(
                 ),
                 None => (
                     format!("{to} hasn't said it holds the done file of {names} as it stands here"),
-                    Some(Arose::There),
+                    // A done file is owed too where this machine
+                    // read nothing of it, or its own ledger has yet
+                    // to look at it as it stands, whatever `to`
+                    // holds: that is no failure of the other's.
+                    Some(if hands.done_stands(quest, done) {
+                        Arose::There
+                    } else {
+                        Arose::Here
+                    }),
                 ),
             };
             // A carry made again shares again, which is what lets a
@@ -4057,6 +4071,9 @@ mod tests {
             } else {
                 Ok(self.done_owed.first().cloned().unwrap_or_default())
             }
+        }
+        fn done_stands(&mut self, _quest: &str, _done: &[Done]) -> bool {
+            true
         }
         fn note(&mut self, line: &str) {
             self.noted.push(line.to_owned());

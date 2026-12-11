@@ -984,6 +984,24 @@ fn seatable(shares: &Places, quest: &str) -> Result<crate::share::ledger::Held, 
     }
 }
 
+impl Through {
+    /// Each of `done` with the hash of its done file in the handover
+    /// here, read as a carry reads one to start from ([`plain`],
+    /// [`Plain::whole`]), so nothing left at a done file's name
+    /// holds a look or floods it; none for one that can't be read
+    /// so.
+    fn done_read<'a>(&self, done: &'a [Done]) -> Vec<(&'a str, Option<String>)> {
+        let hash = |one: &Done| {
+            let path = self.handover.join(format!("{}{DONE}", one.session));
+            let read = plain(&path).ok()?.whole().ok()?;
+            Some(content(&read).hash)
+        };
+        done.iter()
+            .map(|one| (one.session.as_str(), hash(one)))
+            .collect()
+    }
+}
+
 impl Hands for Through {
     fn machines(&mut self) -> Result<Vec<String>, String> {
         match self.ask(&Request::Machines)? {
@@ -1442,15 +1460,7 @@ impl Hands for Through {
     fn done_owed(&mut self, quest: &str, to: &str, done: &[Done]) -> Result<Vec<String>, String> {
         let here = self.handover.file_name().and_then(OsStr::to_str);
         let here = here.ok_or_else(|| format!("{quest}'s handover here has no name"))?;
-        let hash = |one: &Done| {
-            let path = self.handover.join(format!("{}{DONE}", one.session));
-            let read = plain(&path).ok()?.whole().ok()?;
-            Some(content(&read).hash)
-        };
-        let read: Vec<(&str, Option<String>)> = done
-            .iter()
-            .map(|one| (one.session.as_str(), hash(one)))
-            .collect();
+        let read = self.done_read(done);
         let read: Vec<(&str, Option<&str>)> = read
             .iter()
             .map(|(session, hash)| (*session, hash.as_deref()))
@@ -1461,6 +1471,22 @@ impl Hands for Through {
             Ok(None) => Ok(done.iter().map(|one| one.session.clone()).collect()),
             Err(error) => Err(format!("{quest}'s ledger can't be read: {error}")),
         }
+    }
+
+    /// Read as [`Self::done_owed`] reads: each done file from this
+    /// disk, and the quest's ledger as last kept. Not so where the
+    /// handover here has no name or the ledger can't be read, since
+    /// nothing then proves this machine's part.
+    fn done_stands(&mut self, quest: &str, done: &[Done]) -> bool {
+        let Some(here) = self.handover.file_name().and_then(OsStr::to_str) else {
+            return false;
+        };
+        let read = self.done_read(done);
+        let read: Vec<(&str, Option<&str>)> = read
+            .iter()
+            .map(|(session, hash)| (*session, hash.as_deref()))
+            .collect();
+        crate::share::crossing::done_looked(&self.shares, quest, here, &read).unwrap_or(false)
     }
 
     fn note(&mut self, line: &str) {
@@ -8394,6 +8420,142 @@ mod tests {
             owed,
             Ok(vec!["s-pipe".to_owned()]),
             "and what can't be read as a done file is owed"
+        );
+    }
+
+    /// A quest shared from places of its own, one done file written in
+    /// its handover here for `session`: the places, the handover, this
+    /// machine's name there, and the hands of a carry of it.
+    fn shared_with_one_done(
+        quest: &str,
+        session: &str,
+    ) -> (
+        tempfile::TempDir,
+        super::Places,
+        std::path::PathBuf,
+        String,
+        super::Through,
+    ) {
+        let (dir, at, hands) = hands_at(quest);
+        let host = at.file_name().and_then(|name| name.to_str());
+        let host = host.expect("the handover's folder").to_owned();
+        let places = super::Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        fs::write(places.record(quest).join("README.md"), "# Held\n").expect("a README");
+        write_done(&at, session);
+        places.offer(quest, &[]).expect("shared");
+        (dir, places, at, host, hands)
+    }
+
+    /// Has this machine's ledger of `quest` look at what it shares,
+    /// as `host`, and gives what it holds of each file then.
+    fn ledger_looks(
+        places: &super::Places,
+        quest: &str,
+        host: &str,
+    ) -> std::collections::BTreeMap<String, crate::share::settle::State> {
+        let mut held = places.ledgers().hold(quest).expect("held");
+        let shared = places.quest(quest, &held.ledger);
+        held.ledger.scan(&shared, host).expect("scanned");
+        held.keep().expect("kept");
+        held.ledger.states()
+    }
+
+    /// Has this machine's ledger of `quest` hold that tern said it
+    /// holds `files`.
+    fn tern_says_it_holds(
+        places: &super::Places,
+        quest: &str,
+        files: std::collections::BTreeMap<String, crate::share::settle::State>,
+    ) {
+        let mut held = places.ledgers().hold(quest).expect("held");
+        held.ledger.theirs.insert("tern".to_owned(), files);
+        held.keep().expect("kept");
+    }
+
+    /// Where the share step's wait for tern to hold the done file of
+    /// `session` says its failure arose, as `hands` find it once the
+    /// wait has no time left, with why it says it failed.
+    fn waited_out(
+        hands: &mut super::Through,
+        quest: &str,
+        session: &str,
+    ) -> (Option<crate::carry::Arose>, String) {
+        let now = std::time::Instant::now();
+        held_set(hands, now, now);
+        let done = [super::Done {
+            session: session.to_owned(),
+            started_before: None,
+        }];
+        let unheld = crate::carry::held_there(hands, (quest, "tern"), (&done, &[]), &mut |_| {})
+            .expect_err("tern hasn't said it holds it");
+        (unheld.arose, unheld.why)
+    }
+
+    // Our council on the word of where a carry's failure arose
+    // (000296, 11 December 2026): the share step said its wait ran
+    // out «there» whenever a done file was still owed, and one is
+    // owed too where this machine read nothing of it, or its own
+    // ledger last looked at it before it was written again, whatever
+    // the other machine holds. A node easing its machine then rested
+    // a healthy room half an hour for a fault of its own. Each is
+    // laid here over a real share, tern holding all this machine's
+    // ledger ever saw: the wait must say it arose here.
+    #[test]
+    fn a_wait_run_out_on_this_machines_own_read_or_look_is_not_laid_to_the_other() {
+        let quest = "QEST-20261211-LOOK01";
+        let (_dir, places, at, host, mut hands) = shared_with_one_done(quest, "s-first");
+        let seen = ledger_looks(&places, quest, &host);
+        tern_says_it_holds(&places, quest, seen);
+        fs::write(at.join("s-first.done.json"), "{\"session\": \"s-first\"}")
+            .expect("written again");
+        let (arose, why) = waited_out(&mut hands, quest, "s-first");
+        assert_eq!(
+            arose,
+            Some(crate::carry::Arose::Here),
+            "written again since this machine's ledger looked, which tern can't hold: {why}"
+        );
+        let made = std::process::Command::new("mkfifo")
+            .arg(at.join("s-pipe.done.json"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "a pipe");
+        let (arose, why) = waited_out(&mut hands, quest, "s-pipe");
+        assert_eq!(
+            arose,
+            Some(crate::carry::Arose::Here),
+            "a done file this machine can't read, which tern was never sent: {why}"
+        );
+    }
+
+    // What that must leave be: where this machine read the done file
+    // and its ledger holds it as read, only the other machine's word
+    // is lacking, whether it has said nothing of the quest at all or
+    // holds other files of it and not this one, and the wait says it
+    // arose there.
+    #[test]
+    fn a_wait_run_out_on_the_other_machines_word_alone_is_laid_to_it() {
+        let quest = "QEST-20261211-LOOK02";
+        let (_dir, places, _at, host, mut hands) = shared_with_one_done(quest, "s-first");
+        let mut seen = ledger_looks(&places, quest, &host);
+        let (arose, why) = waited_out(&mut hands, quest, "s-first");
+        assert_eq!(
+            arose,
+            Some(crate::carry::Arose::There),
+            "tern has said nothing of the quest: {why}"
+        );
+        seen.retain(|key, _| !key.ends_with("s-first.done.json"));
+        tern_says_it_holds(&places, quest, seen);
+        let (arose, why) = waited_out(&mut hands, quest, "s-first");
+        assert_eq!(
+            arose,
+            Some(crate::carry::Arose::There),
+            "tern holds the rest of the quest and not the done file: {why}"
         );
     }
 
