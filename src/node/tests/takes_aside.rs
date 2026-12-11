@@ -150,3 +150,40 @@ async fn a_passing_dials_no_machine_standing_aside() {
         .expect("the link is kept");
     keeping.abort();
 }
+
+// Council 000135 (F46) on the head that lets only a take dial a
+// machine standing aside: with two ways to one name, one whose link
+// the node let rest and one that stands aside, a take's wait was
+// held by the record of the ways aside alone. It ended as the
+// second way's way in said stopped again, with the rested link's
+// dial still on its way, and the take was told no link reaches a
+// machine that was linking.
+#[tokio::test(start_paused = true)]
+async fn a_take_waits_for_a_link_let_rest_though_another_way_to_it_says_stopped_again() {
+    let at_rest = link::at_rest::AtRest::default();
+    at_rest.ask("wren", "nothing is on it");
+    at_rest.taken("wren", 7).expect("wren is at rest");
+    let aside = at_rest.aside().stands("wren");
+    let asks = Asks::default().resting(at_rest.clone());
+
+    let began = tokio::time::Instant::now();
+    let taking = {
+        let asks = asks.clone();
+        tokio::spawn(async move { asks.take("wren", take()).await })
+    };
+    // The take has the way aside dialled once more, and its way in
+    // says the machine is stopped again at once.
+    aside.named().await;
+    let _again = at_rest.aside().stands("wren");
+
+    assert_eq!(
+        taking.await.expect("the take is answered"),
+        unreached(),
+        "no link came, so it is answered as of any machine none reaches"
+    );
+    assert!(
+        began.elapsed() >= link::starts::DIALLED_WITHIN,
+        "it waits for the link let rest as long as any ask of it does: {:?}",
+        began.elapsed()
+    );
+}

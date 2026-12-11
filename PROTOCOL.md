@@ -5127,13 +5127,17 @@ Three seams shape a link:
   however many takes name the machine its ways are dialled so no more
   than once a minute. The take waits for the link until the way in
   says the machine is stopped again, 25 seconds at most, and is then
-  answered as of any machine no link reaches. A take the node passes
-  on by itself is no such take, and dials none. While its way in goes
-  on saying stopped, such a machine is dialled by no ask but a take of
-  it, and by no clock but the one wait after a node's start, below. A
-  way whose dial for a take ends any other way stands aside no
-  longer, and is from then what any way given is whose dial ended
-  so, its machine reading stopped no more. One whose way in said
+  answered as of any machine no link reaches; where the machine's
+  link was let rest as well, by another way to it, the take waits
+  for that link as any ask of a machine at rest does. A take the node
+  passes on by itself is no such take, and dials none. While its way
+  in goes on saying stopped, such a machine is dialled by no ask but
+  a take of it, and by no clock but the one wait after a node's
+  start, below, which a way waits again where a rest of its machine's
+  link ends with the way's word of it kept. A way whose dial for a
+  take ends any other way stands aside no longer, and is from then
+  what any way given is whose dial ended so, its machine reading
+  stopped no more. One whose way in said
   nothing the node heeds, as where its provider erred or the machine
   is starting, is dialled as any way whose link dropped, 2 seconds
   doubling to 60, or to 600 where no link over it has come up, which

@@ -633,7 +633,8 @@ areas sharing one would hide one from a reader:
   dialled once more, waits no longer than that way takes to say the
   machine is stopped still, and dials it no more within the minute;
   no clock dials it after. A passing, which the node asks by itself,
-  dials none.
+  dials none. A take of a machine whose link was let rest waits for
+  that link though another way to it says stopped again.
 - `says_its_maker.rs`: which machine a node says made its own. The
   one it reads for itself from the record laid as the machine was
   made, whoever works there; none where the record was kept on an

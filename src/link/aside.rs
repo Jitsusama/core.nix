@@ -12,8 +12,9 @@
 //! ways are dialled so no more than once in
 //! [`DIALLED_FOR`](super::at_rest::DIALLED_FOR). While its way in
 //! goes on saying stopped no clock dials one but the one wait after
-//! a node's start, below, and no ask but a take does, a take the
-//! node passes on by itself no more than a lend.
+//! a node's start, below, which a way waits again where a rest of
+//! its machine's link ends with its word kept, and no ask but a take
+//! does, a take the node passes on by itself no more than a lend.
 //!
 //! A way whose dial for a take ends any other way stands aside no
 //! longer: its way in says the machine stopped no more, so it is
