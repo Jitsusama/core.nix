@@ -3825,9 +3825,9 @@ mod tests {
     }
 
     /// What a window says as it closes on a join that ended with 3.
-    const RELEASED: &str = "The join on skiff ended with 3, which says its pi host let the \
-                            conversation go back to plain pi, so this window isn't kept to join \
-                            it again.";
+    const RELEASED: &str = "The pi host on skiff let the conversation go back to plain pi, so \
+                            this window isn't kept to join it again: its join ended with 3, \
+                            which is how the host says so.";
 
     // What runs in a window next reads a release by a join's ending
     // with 3 alone, and a window that stayed on such a join kept the

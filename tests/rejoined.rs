@@ -1321,14 +1321,16 @@ fn a_window_closes_at_once_on_a_join_that_ended_as_a_release_does_and_says_so() 
 
     let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
 
-    // Each line it may say first ends so: the one that says it
-    // closes, and the one that says what Return does at one that
-    // stays.
-    let first = window.said_before("again.\r\n").unwrap_or_default();
+    // The line says what happened first, for its person, and the
+    // code last, which alone says it (the lead's word of 11 December
+    // 2026). It is read to its end; a window that says other words
+    // closes before it comes.
+    let first = window.said_before("says so.\r\n").unwrap_or_default();
     assert!(
         first.ends_with(
-            "\r\u{1b}[KThe join on skiff ended with 3, which says its pi host let the \
-             conversation go back to plain pi, so this window isn't kept to join it "
+            "\r\u{1b}[KThe pi host on skiff let the conversation go back to plain pi, so \
+             this window isn't kept to join it again: its join ended with 3, which is how \
+             the host "
         ),
         "it says why it closes, a line of its own, and offers no join again: {first:?}"
     );
