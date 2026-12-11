@@ -621,10 +621,16 @@ impl<Out: Write> Window<Out> {
         // The cell shown is said for as long as he looks at a window
         // still open on one, and whichever cell that has come to be.
         // A record over it is what he looks at, and its cell isn't.
-        if self.focus.has && matches!(ended, Ok(None)) && !self.reads_a_record() {
-            self.shows.keep(&self.cell.address);
+        let changed = if self.focus.has && matches!(ended, Ok(None)) && !self.reads_a_record() {
+            self.shows.keep(&self.cell.address)
         } else {
-            self.shows.gone();
+            self.shows.gone()
+        };
+        // And the journal says each change, so a bell rung for a cell
+        // can be judged by what the shell had been told by then.
+        if changed {
+            let (looks, keys) = (self.shows.looked(), self.focus.has);
+            self.journal.looked(&self.cell, looks, keys);
         }
         if matches!(ended, Ok(Some(Ended::Went { .. }))) {
             self.where_he_was.forget(&self.cell.address);
@@ -8624,6 +8630,41 @@ mod tests {
     }
 
     #[test]
+    fn the_journal_says_each_time_what_the_shell_is_told_of_where_he_looks_changes() {
+        let (heard, journal, folder) = journal::tests::listening("looks");
+        let (opens, _state) = showing("shows-journalled", "echo ready; sleep 30", Came::Named);
+        let mut opened = window_on(opens, (60, 9));
+        opened.window.journal = journal;
+        opened.until("ready");
+        let next = || journal::tests::next(&heard);
+        // What the window hears with the keys its terminal's all
+        // along changes nothing told, and nothing is said.
+        let silent = Told::Node(Heard::Silent);
+        opened.window.hear(silent).expect("it hears");
+        assert_eq!(next(), None, "said with nothing changed");
+        let lost = Told::Terminal(Event::FocusLost, Instant::now());
+        opened.window.hear(lost).expect("it hears");
+        let left = next().expect("the keys leaving");
+        assert!(
+            left.starts_with("MESSAGE=says he looks at no cell, the keys gone: GATE01 (")
+                && left.ends_with("\nPORTAL_LOOKS=no\nPORTAL_KEYS=no\n"),
+            "the keys leaving was said as {left:?}"
+        );
+        let lost = Told::Terminal(Event::FocusLost, Instant::now());
+        opened.window.hear(lost).expect("it hears");
+        assert_eq!(next(), None, "the keys gone still was said again");
+        let gained = Told::Terminal(Event::FocusGained, Instant::now());
+        opened.window.hear(gained).expect("it hears");
+        let back = next().expect("the keys coming back");
+        assert!(
+            back.starts_with("MESSAGE=says he looks at GATE01 (")
+                && back.ends_with("\nPORTAL_LOOKS=yes\nPORTAL_KEYS=yes\n"),
+            "the keys coming back was said as {back:?}"
+        );
+        journal::tests::gone(&folder);
+    }
+
+    #[test]
     fn a_cell_that_asks_is_told_where_the_focus_is_as_it_asks_and_once_as_it_changes() {
         let hears = |opened: &mut Opened, event: Event| {
             let told = Told::Terminal(event, Instant::now());
@@ -12735,7 +12776,10 @@ mod tests {
             opened.window.draw().expect("it draws");
         }
         runs(&mut opened, "messages");
-        let (rows, ended) = opened.until("--notes of 9");
+        opened.until("--notes of 9");
+        // The page is whole once its last note is on it: the script
+        // says how many it was given before it says the first.
+        let (rows, ended) = opened.until("Gate on a Room: invalid argument");
         assert_eq!(ended, None, "the page ended the window");
         for said in ["no command nonsense", "no ! allowed", "invalid argument"] {
             let told = format!("Gate on a Room: {said}");
@@ -12760,9 +12804,8 @@ mod tests {
         // one more, and what the row said of the page itself was
         // never one.
         runs(&mut opened, "mes");
-        let (rows, _) = opened.until("--notes of 12");
-        let cancelled = "Gate on a Room: nothing cancelled";
-        assert!(rows.iter().any(|row| row.contains(cancelled)), "{rows:?}");
+        opened.until("--notes of 12");
+        opened.until("Gate on a Room: nothing cancelled");
         // What closes the window closes the page, and the cell is
         // there unnamed: the line named it all the while.
         opened.window.named = None;

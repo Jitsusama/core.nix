@@ -263,7 +263,11 @@
 # standing through it, and each session back once after it,
 # then raised by 5 that day to the 48196 counted, for the ask Deal With
 # It names: only the agents daemon serving its row to the shell that
-# reads it shows the field one writes being the field the other reads.
+# reads it shows the field one writes being the field the other reads,
+# then raised by 1 that day to the 48197 counted, for the disk guard's
+# survey being in its account's runtime folder: only an account's own
+# manager gives the guard that folder, where the survey is kept for
+# the boot and no longer written to the disk it watches.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -280,7 +284,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 48196;
+    vm-test-lines = 48197;
   };
   setOn = {
     duplicated-lines = "2026-12-10";
