@@ -5139,6 +5139,7 @@ mod tests {
                 format!("start [{}] in [{within}] from {}", new.words, from.address)
             }
             Sprouting::Find(started) => format!("find {}", started.held),
+            Sprouting::Places(typed, back) => format!("places [{typed}] back {back}"),
         };
         opened.sprouted.try_iter().map(said).collect()
     }
@@ -5216,6 +5217,41 @@ mod tests {
         opened.type_in(":");
         let line = opened.rows()[13].clone();
         assert!(line.starts_with("CMD :"), "the line after: {line}");
+    }
+
+    #[test]
+    fn tab_on_the_ask_finishes_the_place_from_those_the_node_lists() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "Sprout mend the gate's hinge");
+        hears_unplaced(&mut opened, None);
+        assert_eq!(sprouts_asked(&opened).len(), 1, "the work was asked for");
+        opened.type_in("co");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(sprouts_asked(&opened), ["places [co] back false"]);
+        // The places come from the thread that asked the node, and
+        // the first is written on the line with which of them it is.
+        let places = ["~/src/core", "~/src/core.nix"].map(str::to_owned).to_vec();
+        let found = Answered::Places("co".to_owned(), false, Ok(places));
+        opened.window.hear(Told::Reach(found)).expect("it hears");
+        notes(&opened, &["1 of 2", "for: mend the gate's hinge"]);
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        let line = opened.rows()[13].clone();
+        assert!(
+            line.starts_with("CMD in: ~/src/core.nix "),
+            "the line: {line}"
+        );
+        assert_eq!(sprouts_asked(&opened), [""; 0], "it asked the node again");
+        // Return starts the work in the one written.
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        let begun = "start [mend the gate's hinge] in [~/src/core.nix] from GATE01";
+        assert_eq!(sprouts_asked(&opened), [begun]);
+        // Places that come once the ask is over are nobody's.
+        let late = Answered::Places(String::new(), false, Ok(vec!["//system".to_owned()]));
+        opened.window.hear(Told::Reach(late)).expect("it hears");
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
+        notes(&opened, &["sprouting", "its cell opens once it's here"]);
     }
 
     #[test]

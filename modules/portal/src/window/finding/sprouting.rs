@@ -22,7 +22,9 @@
 //! kept as he typed it, and starts it there at Return
 //! (modes/placing.rs). It asks only while the keys are the window's
 //! and nothing else is under way; else the line says what names a
-//! place, as it did, and the command's history has his words.
+//! place, as it did, and the command's history has his words. Tab
+//! on that line finishes the place from those the node lists
+//! (places.rs), asked for on the same thread.
 
 use std::io::Write;
 
@@ -72,6 +74,16 @@ impl<Out: Write> Window<Out> {
         if self.sprouting.send(start).is_ok() {
             self.notes(&["sprouting", "its cell opens once it's here"]);
         } else {
+            self.notes(&["nothing is left to ask the node"]);
+        }
+    }
+
+    /// Has the places that could finish what he typed of one asked
+    /// for, on the thread that starts work: the node lists them the
+    /// first time, which no key waits on, and the line that asks
+    /// takes them as they come (modes/placing.rs).
+    pub(super) fn places(&mut self, typed: String, back: bool) {
+        if self.sprouting.send(Sprouting::Places(typed, back)).is_err() {
             self.notes(&["nothing is left to ask the node"]);
         }
     }
