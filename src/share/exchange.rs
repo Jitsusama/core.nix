@@ -12927,6 +12927,11 @@ impl Exchange {
     /// stands where the other's only begins it ([`Whole::Stands`]), and
     /// the other's is taken where it is the longer. Anything else
     /// settles as it did.
+    ///
+    /// A worker's copy of a record's file that holds nothing is never
+    /// taken over one here that holds something
+    /// ([`Self::cut_to_nothing`]): it goes beside, as one written
+    /// apart does.
     fn read_settled(
         &self,
         settled: Settled,
@@ -12934,6 +12939,9 @@ impl Exchange {
         body: Option<&[u8]>,
         base: Option<&str>,
     ) -> io::Result<Whole> {
+        if matches!(settled, Settled::Take) && self.cut_to_nothing(quest, shared, body)? {
+            return Ok(Whole::As(Settled::Beside));
+        }
         let merge = match settled {
             Settled::Merge(merge) if self.settles() => merge,
             Settled::Beside if self.settles() => return Ok(appended(quest, shared, body)),
@@ -12970,6 +12978,30 @@ impl Exchange {
         } else {
             Whole::Merged(merge, merged)
         })
+    }
+
+    /// Whether `body`, a worker's copy of the record's file `shared`
+    /// that would be taken whole, holds nothing where this end's
+    /// holds something. A file cut to nothing loses what a deleted
+    /// one does, and a worker's deletion is never taken
+    /// ([`Self::may_write`]): on 10 December 2026 a room's 62 empty
+    /// copies, cut to nothing there after it had said it held this
+    /// end's, came home as its writing once it was given the quest
+    /// to write. It
+    /// goes beside, so this end's stands and is said newer, the
+    /// worker takes it back, and the quest's sessions are told of
+    /// the copy. One a worker hands over for a carry is its own to
+    /// write as it likes, and a file this end holds empty or not at
+    /// all loses nothing to an empty one.
+    fn cut_to_nothing(
+        &self,
+        quest: &Quest,
+        shared: &Shared,
+        body: Option<&[u8]>,
+    ) -> io::Result<bool> {
+        let empty =
+            self.worker && shared.place == Place::Record && body.is_some_and(<[u8]>::is_empty);
+        Ok(empty && quest.seen_of(shared)?.is_some_and(|seen| seen.len > 0))
     }
 
     /// Keeps the journey of quest `id` taken whole from the other end,
@@ -41310,6 +41342,61 @@ mod tests {
                     "and no copy beside on either end"
                 );
             }
+        }
+    }
+
+    // 10 December 2026: a room held 62 files of a quest at no bytes,
+    // cut to nothing there after it had said it held home's copies of
+    // them. Given the quest to write, so that what it said it changed
+    // would come home, its empties were taken over the 58 that home
+    // had not changed since, and each machine sharing the quest cut
+    // its own at home's word. A worker's deletion is never taken, and
+    // a file cut to nothing loses what a deleted one does.
+    #[test]
+    fn a_workers_copy_cut_to_nothing_is_never_taken_over_one_that_holds_something() {
+        const NOTES: &str = "attachments/notes.md";
+        for path in [NOTES, "README.md", "JOURNEY.md"] {
+            let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+            skiff.write(NOTES, "one\ntwo\n");
+            talk(&mut near, &mut far);
+            let held = skiff.read(path).expect("skiff holds it");
+            assert_eq!(
+                tern.read(path),
+                Some(held.clone()),
+                "tern holds skiff's {path}"
+            );
+
+            // The control: what tern writes on skiff's copy is taken.
+            let grown = format!("{held}and more\n");
+            tern.write(path, &grown);
+            talk(&mut near, &mut far);
+            assert_eq!(
+                skiff.read(path),
+                Some(grown.clone()),
+                "tern's {path} is taken"
+            );
+            assert!(none_beside(&skiff, path, "tern"), "with no copy beside");
+
+            // The same file, cut to nothing on tern and nothing else.
+            tern.write(path, "");
+            for _ in 0..4 {
+                talk(&mut near, &mut far);
+            }
+            assert_eq!(
+                skiff.read(path),
+                Some(grown.clone()),
+                "skiff's {path} stands, tern's holding nothing"
+            );
+            assert_eq!(
+                skiff.read(&theirs_beside(path, "tern")).as_deref(),
+                Some(""),
+                "tern's is kept beside it, as any written apart is"
+            );
+            assert_eq!(
+                tern.read(path),
+                Some(grown),
+                "and tern takes skiff's {path} back"
+            );
         }
     }
 
