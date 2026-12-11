@@ -16457,6 +16457,8 @@ mod tests {
     use super::super::watch::HEARD_WITHIN;
     use rustix::io::Errno;
 
+    mod readme_refused;
+
     // #664's look (F1, F3, F4, F8): each line a worker's words reach is
     // said with them escaped, so a newline in a quest id, a gate's key or
     // a file can't start a line that reads as the node's own.
@@ -33840,6 +33842,11 @@ mod tests {
             }
         }
         assert!(to_near.is_empty(), "the two ends stopped talking");
+        assert_eq!(
+            near.waiting(),
+            1,
+            "the control: this link refused the README, and looked at nothing"
+        );
         let before = crate::lines::said().len();
         skiff
             .places
