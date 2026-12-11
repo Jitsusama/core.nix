@@ -23,23 +23,17 @@ fn unread() -> String {
 }
 
 /// A reviver whose give-up 90 MiB short, its 180 MiB met by idle cache,
-/// came back at `ended`, a second after it began, the kernel's answers
-/// after that one being `answers`; with its folder, and what the kernel
-/// is told.
-fn came_back(name: &str, ended: Instant, answers: Vec<io::Result<()>>) -> (OwnDir, Reviver, Told) {
+/// came back a second after it began, the kernel's answers after that
+/// one being `answers`; with its folder, and what the kernel is told.
+fn came_back(name: &str, answers: Vec<io::Result<()>>) -> (OwnDir, Reviver, Told) {
     let mut first = vec![Ok(())];
     first.extend(answers);
     let (own, mut reviver, told) = telling(name, first);
     holds(&own.0, 8 * WHOLE);
+    let began = Instant::now();
+    assert!(reviver.step(&short_by(90), began), "asked as it began");
     assert!(
-        reviver.step(
-            &short_by(90),
-            ended.checked_sub(Duration::from_secs(1)).unwrap()
-        ),
-        "asked as it began"
-    );
-    assert!(
-        !reviver.step(&laptop(461_199, 0), ended),
+        !reviver.step(&laptop(461_199, 0), began + Duration::from_secs(1)),
         "come back: no ask"
     );
     assert_eq!(
@@ -51,14 +45,36 @@ fn came_back(name: &str, ended: Instant, answers: Vec<io::Result<()>>) -> (OwnDi
     (own, reviver, told)
 }
 
+/// The moment so many `seconds` after `reviver`'s last give-up came
+/// back.
+fn after(reviver: &Reviver, seconds: u64) -> Instant {
+    let (came_back, _) = reviver
+        .came_back
+        .expect("a give-up of the reviver's came back");
+    came_back + Duration::from_secs(seconds)
+}
+
+/// Has `reviver` see a give-up 90 MiB short, 4 s after its last came
+/// back, and see it come back a second on.
+fn again(reviver: &mut Reviver) {
+    let began = after(reviver, 4);
+    assert!(
+        reviver.step(&short_by(90), began),
+        "asked as it began again"
+    );
+    assert!(
+        !reviver.step(&laptop(461_199, 0), began + Duration::from_secs(1)),
+        "come back: no ask"
+    );
+}
+
 #[test]
 fn a_give_up_come_straight_back_keeps_its_gibibyte_for_idle_cache() {
-    let ended = Instant::now() + Duration::from_secs(1);
-    let after = |seconds| ended + Duration::from_secs(seconds);
-    let (_own, mut reviver, told) = came_back("held-gibibyte", ended, Vec::new());
+    let (_own, mut reviver, told) = came_back("held-gibibyte", Vec::new());
+    let began = after(&reviver, 4);
     assert!(
-        reviver.step(&short_by(90), after(4)),
-        "asked as it began again"
+        reviver.step(&short_by(90), began),
+        "asked 4 s after the last came back"
     );
     assert_eq!(
         told.lock().unwrap()[1..],
@@ -78,18 +94,9 @@ fn a_give_up_come_straight_back_keeps_its_gibibyte_for_idle_cache() {
 
 #[test]
 fn idle_cache_that_gave_what_the_shortfall_is_sized_to_leaves_nothing_asked_of_programs() {
-    let ended = Instant::now() + Duration::from_secs(1);
-    let after = |seconds| ended + Duration::from_secs(seconds);
-    let (own, mut reviver, told) = came_back("held-nothing", ended, Vec::new());
+    let (own, mut reviver, told) = came_back("held-nothing", Vec::new());
     holds(&own.0, 602 * MIB);
-    assert!(
-        reviver.step(&short_by(90), after(4)),
-        "asked as it began again"
-    );
-    assert!(
-        !reviver.step(&laptop(461_199, 0), after(5)),
-        "come back: no ask"
-    );
+    again(&mut reviver);
     assert_eq!(
         told.lock().unwrap()[1..],
         [format!("{} swappiness=0", 602 * MIB)],
@@ -120,29 +127,29 @@ fn idle_cache_that_gave_less_leaves_the_rest_of_the_shortfall_and_the_third_ask_
             "these steps are timed for a 5 s SPACED"
         );
     };
-    let ended = Instant::now() + Duration::from_secs(1);
-    let after = |seconds| ended + Duration::from_secs(seconds);
-    let (own, mut reviver, told) = came_back("held-rest", ended, Vec::new());
+    let (own, mut reviver, told) = came_back("held-rest", Vec::new());
     holds(&own.0, 100 * MIB);
+    let began = after(&reviver, 4);
+    let at = |seconds| began + Duration::from_secs(seconds);
     assert!(
-        reviver.step(&short_by(90), after(4)),
-        "asked as it began again"
+        reviver.step(&short_by(90), at(0)),
+        "asked 4 s after the last came back"
     );
     assert!(
-        !reviver.step(&short_by(40), after(5)),
+        !reviver.step(&short_by(40), at(1)),
         "no rest at the next look: the give-up was sized to the whole gibibyte"
     );
     assert!(
-        reviver.step(&short_by(40), after(9)),
+        reviver.step(&short_by(40), at(5)),
         "asked a second time SPACED after the first"
     );
     assert!(
-        reviver.step(&short_by(40), after(19)),
+        reviver.step(&short_by(40), at(15)),
         "asked a third time once the doubled wait was out"
     );
     assert!(
-        !reviver.step(&laptop(461_199, 0), after(20)),
-        "come back: no ask"
+        !reviver.step(&laptop(461_199, 0), at(16)),
+        "kswapd came back: no ask"
     );
     assert_eq!(
         told.lock().unwrap()[1..],
@@ -282,18 +289,9 @@ fn a_shortfall_that_cannot_be_read_holds_no_ask() {
 
 #[test]
 fn with_no_cache_surely_idle_a_give_up_come_back_is_asked_its_shortfall_not_a_gibibyte() {
-    let ended = Instant::now() + Duration::from_secs(1);
-    let after = |seconds| ended + Duration::from_secs(seconds);
-    let (own, mut reviver, told) = came_back("held-little", ended, vec![short()]);
+    let (own, mut reviver, told) = came_back("held-little", vec![short()]);
     holds(&own.0, MIB - 4096);
-    assert!(
-        reviver.step(&short_by(90), after(4)),
-        "asked as it began again"
-    );
-    assert!(
-        !reviver.step(&laptop(461_199, 0), after(5)),
-        "come back: no ask"
-    );
+    again(&mut reviver);
     assert_eq!(
         told.lock().unwrap()[1..],
         [SIZED.to_string()],
@@ -320,17 +318,8 @@ fn with_no_cache_surely_idle_a_give_up_come_back_is_asked_its_shortfall_not_a_gi
 
 #[test]
 fn idle_cache_that_gave_less_of_a_gibibyte_leaves_programs_asked_their_shortfall() {
-    let ended = Instant::now() + Duration::from_secs(1);
-    let after = |seconds| ended + Duration::from_secs(seconds);
-    let (_own, mut reviver, told) = came_back("held-short", ended, vec![short()]);
-    assert!(
-        reviver.step(&short_by(90), after(4)),
-        "asked as it began again"
-    );
-    assert!(
-        !reviver.step(&laptop(461_199, 0), after(5)),
-        "come back: no ask"
-    );
+    let (_own, mut reviver, told) = came_back("held-short", vec![short()]);
+    again(&mut reviver);
     assert_eq!(
         told.lock().unwrap()[1..],
         [format!("{WHOLE} swappiness=0"), SIZED.to_string()],
