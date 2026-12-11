@@ -17,7 +17,8 @@ repositories built on core, through `core.lib` in `flake.nix`.
 | `every-hardware-address-is-made-up.sh`      | no hardware address is a real device's       |
 | `every-hardware-address-is-made-up-test.sh` | that check refuses a copied address          |
 | `stands-alone-waits.{nix,sh}`               | no file names more of what builds on core    |
-| `stands-alone-waiting.txt`                  | the files that still do, each with its count |
+| `stands-alone-waits-test.sh`                | that check refuses more, new and fewer       |
+| `stands-alone-waiting/`                     | the files that still do, each with its count |
 | `nothing-names-its-own-look.sh`             | nothing but the theme names a colour or face |
 | `nothing-spells-a-mark.sh`                  | nothing but the theme spells a mark          |
 | `the-desktop-speaks-its-javascript.sh`      | the shell calls no method its engine lacks   |
