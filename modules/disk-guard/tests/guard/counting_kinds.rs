@@ -98,6 +98,7 @@ pub(crate) fn answering(
 
 /// Steps `guard` until the count that ended is taken up, which begins
 /// no other this night.
+#[track_caller]
 pub(crate) fn taken_up(guard: &mut Guard) {
     taken_up_at(guard, NIGHT);
 }

@@ -27,7 +27,7 @@ evidence.
   and how it divides without opening a menu ("two tiers, every place always
   shown", his pick of four).
 - **A hero split, words beside a working replay.** From a 1040 px head the
-  title, the lede and the contents take the left column and the replay takes
+  title and the lede take the left column and the replay takes
   1.2 times as much on the right, aligned to the bottom. The first screen
   makes the claim and proves it in the same glance.
 - **A teal tint taken from the kit's glyph hues.** The kit's `--tint` is
@@ -41,9 +41,12 @@ evidence.
 - **A standing line.** A count of what works today, what works in part and
   what doesn't yet, in small mono, links down to the board, so a returning
   reader knows where things stand before reading a word of prose.
-- **An italic contents list.** The page's five parts appear as lowercase
-  italic links, on one line where they fit and as a short column where they
-  don't. That is done with a `--fits` width and no breakpoint.
+- **One line of places, and no second list.** The masthead is the site's
+  whole navigation. As shipped, the front page also listed its own five
+  parts as italic links between the lede and the replay; that list is the
+  part no longer copied, since a page's headings are its contents and a
+  row of stops between a title and its proof was turned down on 11
+  December 2026 (`rulings.md`, The First Screen).
 - **A title set in its designed lines.** Inline `--fw` and `--fp` give the
   longest line's width in em, and the size is `97cqi / --fw`. The title fills
   its container and never breaks anywhere but where it was designed to.
@@ -60,7 +63,9 @@ evidence.
 
 At 1440 px: a two-tier bar, then the head as two columns over a wave band. At
 390 px the second tier scrolls sideways under edge fades, and the eyebrow
-drops the site's name, which the bar already gives. Trimmed:
+drops the site's name, which the bar already gives. The bar is the one run
+of links a first screen may hold, on two lines at most at every width, and
+the "?" that opens the Keys list ends it. Trimmed:
 
 ```html
 <nav class="places" aria-label="Pages"><ul class="pl" role="list">
@@ -70,6 +75,9 @@ drops the site's name, which the bar already gives. Trimmed:
     <li><a href="sandbox.html">how a sandbox works</a></li> ...</ul></li>
   <li class="g"><span class="gw" aria-hidden="true">The record</span> ...</li>
   <li class="g g-desk"><a href="desk.html" aria-label="The desk">...</a></li>
+  <li class="g g-ask"><button type="button" class="ask"
+    aria-label="? Keys and look" aria-haspopup="dialog" commandfor="keys"
+    command="show-modal">?</button></li>
 </ul></nav>
 ...
 <p class="label"><span class="seg">The Spring</span><wbr><span class="seg">
@@ -81,8 +89,6 @@ drops the site's name, which the bar already gives. Trimmed:
   <a href="...">well under a second</a>, measured and linked.</p>
 <p class="lede">The Spring gives you a sandbox: a Linux machine made from a
   Nix closure, that you pause, resume and throw away.</p>
-<ol class="contents" aria-label="This page" style="--fits: 35.9em">
-  <li><a href="#problem"><em>the problem</em></a></li> ...</ol>
 <figure class="cast" id="rec-cli" style="--cols: 74"
   data-src="casts/hero.cast" aria-labelledby="rec-cli-cap"> ...
 ```
@@ -101,9 +107,6 @@ The CSS that sets it, trimmed:
 .head h1.fit { white-space: nowrap; line-height: 1.04;
   font-size: min(var(--hmax, 112px), var(--hone, 112px),
     calc(97cqi / var(--fw))); }
-.head .contents > li {
-  flex: 0 1 max(0px, calc((var(--fits, 0em) - 100%) * 999));
-  min-width: max-content; }
 @container head (width >= 1040px) {
   .head.front .head-in { display: grid; column-gap: var(--screen);
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: end; }
@@ -188,7 +191,7 @@ ends on a line, a ring and a line.
 
 ## How It Moves the Reader
 
-The front page is a walk of five stops, listed in the head: the problem,
+The front page is a walk of five stops: the problem,
 what you get, try it, where it stands, go deeper. `j` and `k` step between
 them, and `?` opens a key panel. Each stop links on to its chapter. The last
 stop is a table of seven chapters with one line saying what each answers.

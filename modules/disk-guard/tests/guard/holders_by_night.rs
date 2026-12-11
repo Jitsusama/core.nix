@@ -83,6 +83,7 @@ fn heard_first(heard: &Mutex<Vec<String>>, said: &[&str]) {
 /// which ends once the journal holds the measure's walk.
 /// A measure reads the sizes the last kept before it sizes a place, so
 /// a pipe in their place holds its thread until the hold has begun.
+#[track_caller]
 fn cut_short(home: &Home, guard: &mut Guard, mark: &Path, wall: f64) {
     let kept = home.root.join("state/sized.json");
     crate::collecting::silent_pipe(&kept);

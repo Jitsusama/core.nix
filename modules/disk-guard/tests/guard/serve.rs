@@ -438,6 +438,7 @@ fn holds_measured(status: &serde_json::Value) -> bool {
 }
 
 /// The status file once its holders are measured.
+#[track_caller]
 fn measured(guard: &mut Guard, dir: &Path) -> serde_json::Value {
     status_once(guard, dir, "a measure", holds_measured)
 }
@@ -447,6 +448,7 @@ fn measured(guard: &mut Guard, dir: &Path) -> serde_json::Value {
 /// just before the first pass can carry a measure with no survey yet: on
 /// a builder with a core to spare, the measuring thread finished first,
 /// and every holder said nothing in it clears.
+#[track_caller]
 fn surveyed(guard: &mut Guard, dir: &Path) -> serde_json::Value {
     // A pass can end, and its status carry a measure, before any survey
     // has offered a thing: then every holder says the guard hasn't looked.

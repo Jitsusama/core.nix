@@ -526,6 +526,13 @@ impl Modes {
                 }
                 asked.into_iter().collect()
             }
+            // A command of the window's own that loses nothing takes
+            // no `!`, as one his editor is given with no `-bang`
+            // takes none. Vim's own words for it, E477.
+            Some(Runs::Records) if rest.starts_with('!') => {
+                self.note = Some(parts(&["no ! allowed"]));
+                vec![]
+            }
             Some(_) if !after.is_empty() => {
                 // Vim's own words for it, E488.
                 self.note = Some(vec![format!("trailing characters: {after}")]);
@@ -717,7 +724,7 @@ mod tests {
 
     #[test]
     fn record_asks_for_the_record_of_the_session_shown_and_takes_nothing_after_it() {
-        for line in ["Rec", "Reco", "Record", "Record!"] {
+        for line in ["Rec", "Reco", "Record"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [Does::Record], ":{line}");
             assert_eq!(modes.mode, Mode::Normal, ":{line}");
@@ -728,6 +735,13 @@ mod tests {
         let mut modes = listing();
         assert_eq!(ran(&mut modes, "Rec"), [Does::Record]);
         assert_eq!(modes.mode, Mode::Normal);
+        // Nothing is forced by it, so it takes no `!`, with words
+        // after it or none.
+        for line in ["Record!", "Rec!", "Record! GATE01"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
+            assert_eq!(noted(&modes), ["no ! allowed"], "what :{line} says");
+        }
         // It's of the cell shown and no other, so it names none.
         let mut modes = normal();
         assert_eq!(ran(&mut modes, "Record GATE01"), []);

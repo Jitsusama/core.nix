@@ -31,10 +31,15 @@ contrast of the tint, not the tint into the kit's default.
 3. **The parts.** The mark, the favicon, a figure for each part that
    explains, the head's names and the twin
    ([Every Page Has Its Parts](#every-page-has-its-parts)).
-4. **The ways to move.** A key line, a Keys list and the three-way switch,
-   set into the page's own composition as the Crossing sets them (under the
-   contents, centred, quiet), never as a bar of chrome; a keyboard
-   reaching everything, and nothing moving that the reader didn't move.
+4. **The ways to move, and the room they take.** A keyboard reaching
+   everything, the keys answering unannounced, and one quiet "?" that
+   opens a Keys list holding the keys and the three-way switch, which
+   Escape closes; nothing moving that the reader didn't move. None of it
+   takes the page's room: no row of stops on a page read in one scroll, no
+   line of key help, no switch drawn on the page, and the first thing that
+   explains inside the first screen. A page built to the older rule, which
+   asked for a key line and the switch in every head, was turned down for
+   them on 11 December 2026 (`rulings.md`, The First Screen).
 5. **The style.** The theme's colours and a space ladder, never a value retyped,
    and the layout's measure and edges. The faces and the tint are the
    site's own choice within `language.md`.
@@ -81,10 +86,17 @@ and `gate.js` finds each one missing before it's published (`checks.md`).
   Without Him](#judging-without-him)).
 - **The twin for agents**: `index.md` linked as the page's Markdown
   alternate, and `llms.txt` at the root.
-- **The key line, the Keys list and the switch**, as `sites.md` says, with
+- **The Keys list, with the switch in it, and one quiet "?" that opens
+  it** (`ask.js`), as `craft.md` draws them, with
   a skip link the first thing focus reaches and one `<h1>`,
   the title. The skip link is the kit's, `<a class="skip" href="#main">`
-  from `base.css`, a whole target tall; a site never draws its own.
+  from `base.css`, a whole target tall; a site never draws its own. An
+  interface on the live sites' head keeps the kit's quiet row until the
+  kit moves it (`sites.md`).
+- **A first screen that reaches the point.** The drawing or the first of
+  the page's own words starts inside it at a desk's window and a phone's,
+  and what only helps a reader move is one run of links there at most,
+  of two lines at most, with no key help and no switch (`first.js`).
 
 An interface keeps every part but the figures, which its rows and charts
 replace.
@@ -99,7 +111,13 @@ replace.
   aesthetic skill's questions.
 - **Turn each complaint into a measurement** before saying it's fixed, and
   keep the measurement as a check, so the fault can't come back: the short-line
-  count, the overlap probe, the still-water sweep (`checks.md`).
+  count, the overlap probe, the still-water sweep, the first screen's
+  measure (`checks.md`).
+- **A gate that asks for a thing can be the fault.** The page of 11
+  December carried its key line and switch because this file failed a page
+  without them, and nothing measured the room they took. When a verdict of
+  his falls on something a gate required, change the gate with the rule,
+  and its examples with both.
 - **Fix the concept before the pixels.** When two rounds of polish don't
   register, the fault is structural: the focal point, the pacing, the type's
   roles. "having a hard time recognizing any improvements" (2026-10-21).
