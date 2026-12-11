@@ -1441,6 +1441,8 @@ def a_press_on_a_place_the_row_cuts_shows_its_disk_and_brings_nothing_in(
     assert at == before, (
         f"the disks' row moved from {before} to {at} px under a press on a place it cuts {where}"
     )
+    # Focus goes back to the page after, where the keys answer, however the row is redrawn.
+    page.evaluate("() => { document.activeElement.blur(); }")
 
 
 def the_last_disk_gone_and_told_again_is_brought_in(
