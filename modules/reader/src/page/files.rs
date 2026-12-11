@@ -19,9 +19,12 @@ pub const NO_FILE: &str = "it is no regular file";
 
 /// Opens `path` without waiting: a pipe with no writer opens at once,
 /// where an open that waits for one never came back. What it opened is
-/// for its caller to judge before it reads.
+/// for its caller to judge before it reads. A terminal's device is
+/// opened before it is judged too, so it is opened as no terminal of
+/// the reader's own: a reader that leads a session with none would
+/// otherwise take the one a name led to.
 pub fn unwaiting(path: &Path) -> std::io::Result<File> {
-    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC | OFlags::NOCTTY;
     Ok(File::from(rustix::fs::open(path, flags, Mode::empty())?))
 }
 
@@ -31,9 +34,19 @@ pub fn unwaiting(path: &Path) -> std::io::Result<File> {
 /// to nothing holds it for nothing. It is how a case keeps an ask
 /// standing until he leaves, however slow its keys, now no file a page
 /// names can hold the reloader. This one open waits, by its case's word.
+/// It ships, so a reader started with it set says so once, in the
+/// journal: nothing else would tell why its sets wait.
 pub fn held_for_a_case() {
     static AFTER: OnceLock<Option<OsString>> = OnceLock::new();
-    if let Some(pipe) = AFTER.get_or_init(|| std::env::var_os("READER_SET_AFTER")) {
+    let after = AFTER.get_or_init(|| {
+        let named = std::env::var_os("READER_SET_AFTER");
+        if let Some(pipe) = &named {
+            let pipe = Path::new(pipe).display();
+            eprintln!("reader: each set first reads {pipe} (READER_SET_AFTER)");
+        }
+        named
+    });
+    if let Some(pipe) = after {
         let _ = std::fs::read(pipe);
     }
 }

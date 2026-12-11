@@ -17,7 +17,8 @@
   words changed, the first width from the window kept, the first screen setting the block
   after a long one, and a page in the runtime folder or beneath it, by name or by where a link
   leads, asking for none of the pictures on the web it names where a page anywhere else asks,
-  one others write, or one such a page or a copy led to by a name however it leads since,
+  one others write, one whose name passes a link in their folder on its way out of it, or
+  one such a page or a copy led to by a name however it leads since,
   asking only once he asks and only for those in the words it shows, each once, an ask a set
   of other words ended, or one of a page whose file is gone, opened by a link, ended by a set
   that read none, kept with why to be said once, one ended as told keeping nothing, what
