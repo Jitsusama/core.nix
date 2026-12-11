@@ -2485,7 +2485,7 @@ over to-ignored-ending "and so is one a lone shutting mark follows" \
 over to-ignored-strung "an attribute over one whose string over lines holds a mark is the test's" \
   '#[ignore]' '#[doc = "the mark */ shuts' ' a comment"]'
 over to-ignored-strung-under "and so is one over an attribute whose later line holds the mark" \
-  '#[ignore]' '#[doc = "a' ' ( */ )' ' b"]'
+  '#[ignore]' '#[doc = "a' ' [ */ ]' ' b"]'
 # An attribute runs as far as its own brackets do: one a string or
 # a comment of its lines holds ends none, so what is laid under it
 # is the attribute's still.
