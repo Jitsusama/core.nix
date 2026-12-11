@@ -39,6 +39,17 @@ const HIDDEN: &str = "updatable-hidden";
 /// The problems fwupd names of a device for its own update: one staged,
 /// and one going in.
 const OWN: [&str; 2] = ["update-pending", "update-in-progress"];
+/// The problems fwupd names that stand for as long as the device is as
+/// it is, where the rest come and go with the charger, the lid or an
+/// update: a device hidden for one of these with nothing offered is one
+/// fwupd keeps from people, as a flash region locked against writing is.
+const STANDING: [&str; 5] = [
+    "is-emulated",
+    "missing-license",
+    "lower-priority",
+    "insecure-platform",
+    "firmware-locked",
+];
 /// An update that finishes only at a restart, as the BIOS's does.
 const AT_RESTART: &str = "needs-reboot";
 /// What fwupd names a vendor it doesn't know.
@@ -207,15 +218,22 @@ fn unnamed(record: &Value) -> String {
 /// - fwupd names a problem. On battery every device that wants the
 ///   charger is hidden, so one with nothing offered left the list each
 ///   time the charger came out, and one with an update read as up to
-///   date (a council, 2026-12-11).
+///   date (a council, 2026-12-11). With nothing offered, though, a
+///   problem that stands (`STANDING`) lists nothing, whatever else is
+///   named beside it: the BIOS's flash region, hidden for being locked,
+///   was a row of its own beside the BIOS for good (a council and a
+///   read of the laptop, 2026-12-11).
 /// - It has an update offered and fwupd says in its own words why it
 ///   won't go in. One offered with no word of why stays out: listed, it
 ///   read "ready" with an Install that asked, for a device fwupd would
 ///   refuse (the same council).
 fn shown_though_hidden(device: &Device) -> bool {
+    let offered = device.offered.is_some();
+    let named = problems_of(device.record).next().is_some();
+    let stands = problems_of(device.record).any(|problem| STANDING.contains(&problem));
     device.waits.is_some()
-        || problems_of(device.record).next().is_some()
-        || (device.offered.is_some() && !unnamed(device.record).is_empty())
+        || (named && (offered || !stands))
+        || (offered && !unnamed(device.record).is_empty())
 }
 
 /// Each device worth listing: a named device with a version that fwupd
@@ -1643,32 +1661,81 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_device_fwupd_hides_is_listed_where_something_says_why() {
-        let said = |record: Value| {
-            let ready = read_of(&[record, dock(1)]);
-            let listed = ready
+    /// What a listed BIOS says: its side, its drawer's Blocked By, and
+    /// its Install's note and acts where it has one.
+    type Listed = (Value, Option<Value>, Option<(Value, Value)>);
+
+    /// What the list says of a BIOS read beside a dock: its row where
+    /// it is listed, and the headline.
+    fn bios_said(record: Value) -> (Option<Listed>, Option<Value>) {
+        let ready = read_of(&[record, dock(1)]);
+        let listed = ready
+            .rows
+            .iter()
+            .any(|row| row["key"] == "row:firmware:b10");
+        let head = ready.head.as_ref().map(|head| head["said"].clone());
+        let one = listed.then(|| {
+            let install = ready
                 .rows
                 .iter()
-                .any(|row| row["key"] == "row:firmware:b10");
-            let head = ready.head.as_ref().map(|head| head["said"].clone());
-            let one = listed.then(|| {
-                let install = ready
-                    .rows
-                    .iter()
-                    .find(|row| row["key"] == "row:firmware:b10:install");
+                .find(|row| row["key"] == "row:firmware:b10:install");
+            (
+                row(&ready, "row:firmware:b10")["side"].clone(),
+                blocked(&ready, "row:firmware:b10"),
+                install.map(|install| (install["note"].clone(), install["acts"].clone())),
+            )
+        });
+        (one, head)
+    }
+
+    /// A record with no update offered.
+    fn nothing_offered(mut record: Value) -> Value {
+        record["update"] = Value::Null;
+        record
+    }
+
+    #[test]
+    fn a_problem_that_stands_lists_no_hidden_device_but_one_offered_an_update() {
+        // As fwupd says the BIOS's flash region, which it hides for good.
+        for problems in [
+            &["firmware-locked"][..],
+            &["system-power-too-low", "firmware-locked"],
+            &["lower-priority"],
+        ] {
+            assert_eq!(
+                bios_said(nothing_offered(hidden(problems, ""))),
+                (None, Some(json!("up to date"))),
+                "one with nothing offered that fwupd hides for a problem that stands \
+                 stays out, as {problems:?} names one"
+            );
+        }
+        // A problem that stands still says why an update won't go in, as
+        // one newer than the daemon's table does by its bit.
+        for (problem, why) in [
+            ("firmware-locked", "firmware locked"),
+            ("problem-15", "problem-15"),
+        ] {
+            let why = json!(why);
+            assert_eq!(
+                bios_said(hidden(&[problem], "")),
                 (
-                    row(&ready, "row:firmware:b10")["side"].clone(),
-                    blocked(&ready, "row:firmware:b10"),
-                    install.map(|install| (install["note"].clone(), install["acts"].clone())),
-                )
-            });
-            (one, head)
-        };
-        let nothing_offered = |mut record: Value| {
-            record["update"] = Value::Null;
-            record
-        };
+                    Some((
+                        json!([{ "said": "1.13.0 ready \u{b7} from 1.12.0", "keep": 2 },
+                            { "said": why.clone(), "keep": 1 }]),
+                        Some(why.clone()),
+                        Some((why, json!([])))
+                    )),
+                    Some(json!("1 update ready"))
+                ),
+                "one offered an update and hidden for {problem} is listed and says so, \
+                 its Install asking nothing"
+            );
+        }
+    }
+
+    #[test]
+    fn a_device_fwupd_hides_is_listed_where_something_says_why() {
+        let said = bios_said;
         // As fwupd says a BIOS that is up to date once the charger is out.
         assert_eq!(
             said(nothing_offered(hidden(&["require-ac-power"], ""))),

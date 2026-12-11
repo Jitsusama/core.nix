@@ -149,6 +149,23 @@ fn named(mask: Option<u64>, table: &[(u32, &'static str)]) -> Vec<&'static str> 
         .collect()
 }
 
+/// What keeps fwupd from updating a device, by its mask: each bit by
+/// its name, and one the table doesn't know as `problem-<bit>`, which
+/// the launcher says as it stands where it has no words for it. Left
+/// out, a device held back for a problem newer than this table read as
+/// held back by nothing, and one with an update offered left the list
+/// as up to date (a council, 2026-12-11).
+fn problems(mask: Option<u64>) -> Vec<String> {
+    let mask = mask.unwrap_or(0);
+    (0..u64::BITS)
+        .filter(|bit| mask & (1u64 << bit) != 0)
+        .map(|bit| {
+            let known = PROBLEMS.iter().find(|(known, _)| *known == bit);
+            known.map_or_else(|| format!("problem-{bit}"), |(_, name)| (*name).to_owned())
+        })
+        .collect()
+}
+
 /// What fwupd said of a release, as a record's update says it.
 fn release(said: &Value) -> Value {
     let text = |field: &str| said[field].as_str().map(str::to_owned);
@@ -266,7 +283,7 @@ pub fn records(
                 "protocols": device["Protocols"].clone(),
                 "parent": text("ParentDeviceId"),
                 "flags": named(device["Flags"].as_u64(), &FLAGS),
-                "problems": named(device["Problems"].as_u64(), &PROBLEMS),
+                "problems": problems(device["Problems"].as_u64()),
                 "update_error": text("UpdateError"),
                 "flashes_left": device["FlashesLeft"].as_u64(),
                 "battery_pct": device["BatteryLevel"].as_u64().filter(|level| *level <= 100),
@@ -388,7 +405,12 @@ mod tests {
             named(Some(0b11 | (1 << 25)), &FLAGS),
             ["internal", "updatable", "can-verify"]
         );
-        assert_eq!(named(Some(1 << 4), &PROBLEMS), ["require-ac-power"]);
+        assert_eq!(
+            problems(Some(1 << 4 | 1 << 15 | 1 << 3)),
+            ["update-pending", "require-ac-power", "problem-15"],
+            "each problem by its bit's order, one the table doesn't know by its bit"
+        );
+        assert!(problems(None).is_empty(), "no mask names no problem");
         assert!(named(Some(1 << 2), &FLAGS).is_empty(), "an unnamed bit");
     }
 
@@ -481,7 +503,8 @@ mod tests {
     fn a_device_says_its_update_or_why_none() {
         let devices = [
             json!({"DeviceId": "a1", "Name": "System Firmware", "Version": "1.2.0", "Flags": 3}),
-            json!({"DeviceId": "b2", "Name": "Touchpad", "Version": "0.9"}),
+            json!({"DeviceId": "b2", "Name": "Touchpad", "Version": "0.9",
+                "Problems": 1u64 << 15, "UpdateError": "Device is busy."}),
             json!({"DeviceId": "c3", "Flags": 1u64 << 52}),
         ];
         let offered = BTreeMap::from([
@@ -515,5 +538,16 @@ mod tests {
         assert_eq!(found[0]["update"]["urgency"], "high");
         assert_eq!(found[0]["flags"], json!(["internal", "updatable"]));
         assert_eq!(found[1]["no_update"], "No releases found");
+        assert_eq!(
+            (&found[1]["problems"], &found[1]["update_error"]),
+            (&json!(["problem-15"]), &json!("Device is busy.")),
+            "what holds it back, a problem this table doesn't know included, and fwupd's \
+             own words for why"
+        );
+        assert_eq!(
+            (&found[0]["problems"], &found[0]["update_error"]),
+            (&json!([]), &Value::Null),
+            "neither where fwupd says neither"
+        );
     }
 }
