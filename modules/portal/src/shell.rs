@@ -31,7 +31,7 @@
 //! (Sessions.qml, `joinUncut`); the portal says every end that wasn't
 //! a good one, of a cell the node doesn't say this machine runs.
 
-use std::io;
+use std::io::{self, Read};
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Command, ExitStatus, Output, Stdio};
 use std::thread;
@@ -183,12 +183,26 @@ pub(crate) enum Unanswered {
 /// Runs a command with nothing to read, the shell's or the node's
 /// (sprout.rs), and gives what it wrote and how it ended, where it
 /// ended `within` its time.
+///
+/// What it writes is read as it writes it. A pipe holds only so
+/// much, and a command that had written more waited on a reader
+/// that was waiting on it to end: home's `mycelium places` writes
+/// 724 KB, so it was ended as late every time it was asked, five
+/// seconds each, the place prompt listed nothing, and a sprout
+/// asked on the same thread waited minutes behind them (Joel, 11
+/// December 2026: "there was no completion help of any sort", "it
+/// also took forever to get feedback").
 pub(crate) fn answered(mut shell: Command, within: Duration) -> Result<Output, Unanswered> {
     shell.stdin(Stdio::null());
     shell.stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut asked = shell.spawn().map_err(Unanswered::Unrun)?;
+    let wrote = read_whole(asked.stdout.take());
+    let erred = read_whole(asked.stderr.take());
     let since = Instant::now();
-    while !matches!(asked.try_wait(), Ok(Some(_))) {
+    let status = loop {
+        if let Ok(Some(status)) = asked.try_wait() {
+            break status;
+        }
         if since.elapsed() >= within {
             // One that never answers is ended, so none is left behind.
             let _ = asked.kill();
@@ -196,8 +210,26 @@ pub(crate) fn answered(mut shell: Command, within: Duration) -> Result<Output, U
             return Err(Unanswered::Late);
         }
         thread::sleep(LOOKS);
-    }
-    asked.wait_with_output().map_err(Unanswered::Unrun)
+    };
+    // A reader that broke read what it read: the rest is lost with
+    // it, as it was to a wait that read once the command had ended.
+    Ok(Output {
+        status,
+        stdout: wrote.join().unwrap_or_default(),
+        stderr: erred.join().unwrap_or_default(),
+    })
+}
+
+/// Reads all a command writes to one of its pipes, on a thread of
+/// its own, until the command closes it: nothing for no pipe.
+fn read_whole<Pipe: Read + Send + 'static>(pipe: Option<Pipe>) -> thread::JoinHandle<Vec<u8>> {
+    thread::spawn(move || {
+        let mut read = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let _ = pipe.read_to_end(&mut read);
+        }
+        read
+    })
 }
 
 /// How a join's end is said to the shell, as a shell says any end:
@@ -682,6 +714,37 @@ pub(crate) mod tests {
         assert!(
             started.within(soon),
             "a shell that heard was waited on: it {}",
+            started.said(soon)
+        );
+    }
+
+    #[test]
+    fn a_command_that_writes_more_than_a_pipe_holds_is_read_whole_in_its_time() {
+        // Three hundred thousand letters each way, as home's node
+        // lists its places in more than seven hundred thousand: a
+        // pipe holds some sixty-four thousand, and the command ends
+        // only once all it wrote is read.
+        let much = "head -c 300000 /dev/zero | tr '\\0'";
+        let long = format!("{much} x; {much} y >&2");
+        let never = Duration::from_secs(20);
+        let Ok(said) = answered(stand_in(&long), never) else {
+            panic!("a long answer wasn't read: the command was ended as late");
+        };
+        assert!(said.status.success(), "it ended {:?}", said.status);
+        let (wrote, erred) = (said.stdout, said.stderr);
+        assert_eq!((wrote.len(), erred.len()), (300_000, 300_000), "cut short");
+        let whole = wrote.iter().all(|x| *x == b'x') && erred.iter().all(|y| *y == b'y');
+        assert!(whole, "what it wrote to one pipe was read from the other");
+        // One that writes as much and never ends is ended in its
+        // time all the same, its readers left to end with it.
+        let hung = format!("{long}; sleep 30");
+        let started = Timed::start().short_of(never);
+        let late = answered(stand_in(&hung), Duration::from_millis(300));
+        assert!(matches!(late, Err(Unanswered::Late)), "it answered");
+        let soon = Duration::from_secs(10);
+        assert!(
+            started.within(soon),
+            "a command ended as late was waited on: it {}",
             started.said(soon)
         );
     }

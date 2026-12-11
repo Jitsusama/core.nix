@@ -257,7 +257,11 @@
 # stopped by itself: only an account's own manager shows the
 # clipboard's unit having it started again, and what is copied after
 # that stop gone with the session,
-# then raised by 1 that day to the 48071 counted, for the disk guard's
+# then raised by 121 that day to the 48191 counted, for a second boot
+# inside the first's minute: only a machine powered off again before any
+# session of the boot before said itself shows the node's kept lines
+# standing through it, and each session back once after it,
+# then raised by 1 that day to the 48192 counted, for the disk guard's
 # survey being in its account's runtime folder: only an account's own
 # manager gives the guard that folder, where the survey is kept for
 # the boot and no longer written to the disk it watches.
@@ -277,7 +281,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 48071;
+    vm-test-lines = 48192;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

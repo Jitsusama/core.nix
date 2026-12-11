@@ -120,7 +120,9 @@
 //! A stop in shadow refuses nothing, so it isn't carried. Joel's stop
 //! on everything reaches the other machines through its own steps, with
 //! its starts, once, at its press; a machine the press didn't reach is
-//! given it here, by its node's act alone (`every.rs`).
+//! given it here by its node's act, and one that takes it by a run
+//! alone is asked by the press's own road until it holds it
+//! (`every.rs`).
 //!
 //! A machine whose agents can't write its stops folder is given a stop
 //! by its own node, which each machine not known to take a run is
@@ -145,16 +147,31 @@ mod passed;
 mod waits;
 
 use every::Put;
-use kept::{gone, kept_no_longer, live, stands};
+pub(super) use kept::stands;
+use kept::{gone, kept_no_longer, live};
 pub use left::LeftOut;
 pub use look::Looking;
 use node::Act;
 pub use node::copy;
 use note::Note;
-pub use note::unreached;
 pub use passed::PassedOver;
 pub use waits::WAITS;
 use waits::Waiting;
+
+/// Each machine that lacks the stop kept under `name` beneath `state`,
+/// by name, so Joel's row can say his agents there may not have
+/// stopped: each that couldn't take it when last given it
+/// (`note.rs`), and, of his stop on everything, each its press asked
+/// that doesn't hold it and that no give here has reached since
+/// (`every.rs`).
+#[must_use]
+pub fn unreached(state: &Path, name: &str) -> Vec<String> {
+    let mut machines = note::unreached(state, name);
+    machines.extend(every::lacking(state, name));
+    machines.sort();
+    machines.dedup();
+    machines
+}
 
 /// The folder under the state folder where what each machine was given
 /// is kept.
@@ -241,14 +258,23 @@ pub struct Carrier {
     takers: node::Takers,
     /// Each machine, beside the name of one of Joel's stops on
     /// everything kept here still, whose node was asked to keep that
-    /// stop and answered that the act isn't for it, and when: it is
-    /// asked nothing more of the stop, which is run nowhere, for the
-    /// hour after (`every.rs`). Kept in memory only, since a restart
-    /// asking each once more costs an ask a machine.
+    /// stop and answered that the act isn't for it, and when: the
+    /// carrier asks its node for no copy of the stop for the hour
+    /// after, and the stop's press, where it was pressed here, is had
+    /// to ask it by its own road instead, its node first at each ask
+    /// (`every.rs`). Kept in memory only,
+    /// since a restart asking each once more costs an ask a machine.
     unasked: BTreeMap<(String, String), u64>,
     /// Each machine left out so since the journal was last told
     /// ([`Carrier::take_left_out`]).
     left_out: Vec<LeftOut>,
+    /// Each machine, beside the name of one of Joel's stops on
+    /// everything, whose run of it failed once its node had answered
+    /// that the act isn't for it, and how long the press's road waits
+    /// to ask it again (`every.rs`). Kept in memory only, since a
+    /// restart asking each a minute apart again costs a run a machine
+    /// for a few minutes.
+    slow: BTreeMap<(String, String), every::Slow>,
     /// Each stop on everything that look after look leaves alone, the
     /// pause folder's lock being held (`passed.rs`).
     passed: passed::Passed,
@@ -284,7 +310,10 @@ impl Failed {
     /// is back, so an undo waits longer on it (src/pause/beyond.rs).
     /// Of a run it is also a mycelium too old to run one and a link
     /// not yet proven, which a minute may mend: whoever lengthens a
-    /// wait by this asks it of an act's answer only.
+    /// wait by this asks it of an act's answer only, but for the
+    /// press's later road, which can't tell such a run from one on a
+    /// room another machine made and says what that costs
+    /// (`Carrier::slowed`).
     pub(super) fn never_ran(&self) -> bool {
         self.never_ran
     }
@@ -363,6 +392,7 @@ impl Carrier {
                 continue;
             }
             carried.extend(self.give_each(here, runs, name, record, &machines));
+            carried.extend(self.press_later(here, runs, name, &machines));
         }
         for name in &gone {
             carried.extend(self.take_away(here, runs, name));
@@ -559,7 +589,8 @@ impl Carrier {
                 Ok(Put::Kept) => None,
                 Ok(Put::NotForIt(said)) => {
                     let ended = (name, Gift::Removal);
-                    self.leave_out(here.at, &target, ended, said, holds.is_object());
+                    let held = holds.is_object();
+                    self.leave_out(here.at, &target, ended, said, (held, false));
                     unsaid = true;
                     continue;
                 }

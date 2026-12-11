@@ -133,7 +133,14 @@ const STEP: Duration = Duration::from_secs(6);
 /// sixteen: four lots, sixty-four machines, are inside the five
 /// minutes a stop has to land in, and a fifth lot is at their edge.
 /// Only a resume or an end waits longer, up to an hour, for a machine
-/// mycelium keeps saying it never ran on (src/pause/carry.rs).
+/// mycelium keeps saying it never ran on (src/pause/carry.rs). The
+/// press's later road is outside that count: it asks each machine it
+/// owes Joel's stop on everything one after another, in each realm,
+/// a node and then a run, before the look goes on to the stops after
+/// it, so each such machine that hangs at both holds the rest of the
+/// look back a minute (src/pause/carry/every.rs). Those are the few
+/// of his own that take a stop by a run and don't hold it yet, and
+/// one whose run failed is asked less often after.
 const CARRY_EVERY: Duration = Duration::from_secs(5);
 
 /// How long each machine is given to take a stop, longer than a pause's

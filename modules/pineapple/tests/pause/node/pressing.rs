@@ -28,7 +28,8 @@ const AGAIN: &str = "stop-all-2";
 
 /// What mycelium answers of who runs sessions where only this machine
 /// does.
-const ONLY_HERE: &str = r#"{"Ok":{"Sessions":[{"id":"a","machine":"here","state":"busy"}]}}"#;
+pub(super) const ONLY_HERE: &str =
+    r#"{"Ok":{"Sessions":[{"id":"a","machine":"here","state":"busy"}]}}"#;
 
 /// What a case does to the machine, or beside it, as it is asked.
 type Then<'a> = Box<dyn FnOnce(&mut Machine) + 'a>;
@@ -76,6 +77,7 @@ pub(super) fn pressed_so_far(state: &Path, sent: u64) {
     keep(state, ALL, &pause::record(ALL, "here", 1));
     fs::create_dir_all(state.join("paused")).expect("the pause folder");
     let noted = json!({
+        "id": ALL,
         "machines": [{"machine": "room", "realm": null, "asked": true}],
         "sent": sent,
     });
@@ -114,10 +116,14 @@ fn a_stop_on_everything_is_left_to_its_press_until_the_pause_folder_is_let_go() 
 
     assert_eq!(
         (gives, at_room(&here)),
-        (vec![gave(ALL, "room", Gift::Stop)], Some((true, 5_001))),
+        (
+            vec![gave(ALL, "room", Gift::Stop), gave(ALL, "mac", Gift::Stop)],
+            Some((true, 5_001))
+        ),
         "once it is let go, a press cut off before it noted whom it reached leaves \
          the room, which it names only as asked, to the carrier, whose copy is sent \
-         after the press's own"
+         after the press's own, and the Mac, which it names as holding nothing, to \
+         its own road"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -245,8 +251,8 @@ fn a_stop_on_everything_whose_press_couldnt_note_it_found_no_machine_waits_on_a_
     assert!(
         failed.last().is_some_and(|last| last.starts_with(
             "couldn't note that it asked no other machine, so one listed after this \
-             whose own node keeps its stops is given the stop only by a look that \
-             finds no stop or resume under way: "
+             is given the stop only by a look that finds no stop or resume under \
+             way, one that takes the stop by a run only once that can be noted: "
         )),
         "a press that couldn't note it reached no machine says what that leaves, \
          after what it says of the starts it couldn't note: {failed:?}"

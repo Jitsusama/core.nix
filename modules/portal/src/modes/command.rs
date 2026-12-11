@@ -149,16 +149,31 @@ fn numbered(after: &str) -> Option<u32> {
     after.parse().ok().filter(|_| digits)
 }
 
+/// The zone the words of new work open with, where they do: two
+/// slashes and a path of plain letters, as a checkout's manifest
+/// names one and the node's `--in` takes one. He says the zone as
+/// he says the work (Joel, 11 December 2026, typed a zone first
+/// after `:Sprout` and was asked for a place), so it is where the
+/// work begins and the words stay whole.
+fn zone(words: &str) -> Option<&str> {
+    let first = words.split(' ').next()?;
+    let path = first.strip_prefix("//")?;
+    let plain = |letter: char| letter.is_ascii_alphanumeric() || "-_./".contains(letter);
+    let named = !path.is_empty() && !path.starts_with('/') && path.chars().all(plain);
+    named.then_some(first)
+}
+
 /// New work as typed after the command: the folder or place named
-/// first by `++in=`, where one is, and the words, whole. None where
-/// no words say the work, or what names the place names nothing.
+/// first by `++in=`, where one is, or the zone the words open
+/// with, and the words, whole. None where no words say the work,
+/// or what names the place names nothing.
 fn sprout(after: &str) -> Option<Does> {
     let (place, words) = match after.strip_prefix(IN) {
         Some(named) => {
             let (place, words) = named.split_once(' ')?;
             (Some(place).filter(|place| !place.is_empty()), words.trim())
         }
-        None => (None, after),
+        None => (zone(after), after),
     };
     // What names a place names one, or the line is none of his.
     let unplaced = after.starts_with(IN) && place.is_none();
@@ -732,6 +747,29 @@ mod tests {
         let placed = "Sprout ++in=//system/reef  mend it";
         let within = sprouts("mend it", Some("//system/reef"));
         assert_eq!(ran(&mut normal(), placed), within);
+        // A zone said first is where the work begins, and the words
+        // are the work whole, the zone among them.
+        let zoned = "//system/reef review the hinge";
+        let within = sprouts(zoned, Some("//system/reef"));
+        assert_eq!(ran(&mut normal(), &format!("Sprout {zoned}")), within);
+        let alone = sprouts("//system/reef", Some("//system/reef"));
+        assert_eq!(ran(&mut normal(), "Sprout //system/reef"), alone);
+        // Two slashes before nothing, before a third or before what
+        // no path holds name no zone, and neither does one said
+        // after the first word.
+        for unzoned in [
+            "// mend it",
+            "///reef mend it",
+            "//reef?x=1 mend it",
+            "mend //system/reef",
+        ] {
+            let asked = format!("Sprout {unzoned}");
+            assert_eq!(
+                ran(&mut normal(), &asked),
+                sprouts(unzoned, None),
+                ":{asked}"
+            );
+        }
         // Over the finder's list it leaves him in the list.
         let mut modes = listing();
         assert_eq!(ran(&mut modes, "Sp mend it"), sprouts("mend it", None));

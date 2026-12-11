@@ -62,10 +62,25 @@ impl Modes {
         let words = self.placing.as_ref()?;
         let work = format!("for: {words}");
         Some(parts(&[
-            "it needs a repository: a folder, a place or none",
+            "it needs a place: a zone as //PATH, or none",
             &work,
             "Esc leaves it",
         ]))
+    }
+
+    /// What the line says where no place can be offered for what he
+    /// `typed`: `why` none could be read, or with none that none
+    /// matches it. Tab and each letter typed say the same, so a list
+    /// that doesn't come is never his to puzzle out (2026-12-11:
+    /// "there was no completion help of any sort").
+    pub(super) fn unoffered(&self, typed: &str, why: Option<&str>) -> Option<Vec<String>> {
+        let work = format!("for: {}", self.placing.as_ref()?);
+        let none = match (why, typed.trim()) {
+            (Some(why), _) => return Some(parts(&["no places to offer", why, "Esc leaves it"])),
+            (None, "") => "the node lists no places".to_owned(),
+            (None, typed) => format!("no place matches {typed}"),
+        };
+        Some(parts(&[&none, &work, "Esc leaves it"]))
     }
 
     /// Takes the places that could finish what he had `typed` as he
@@ -83,20 +98,12 @@ impl Modes {
         }
         let work = format!("for: {words}");
         let places = match found {
-            Ok(places) => places,
-            Err(why) => {
-                self.note = Some(parts(&["no places to offer", &why, "Esc leaves it"]));
+            Ok(places) if !places.is_empty() => places,
+            none => {
+                self.note = self.unoffered(typed, none.err().as_deref());
                 return;
             }
         };
-        if places.is_empty() {
-            let none = match typed.trim() {
-                "" => "the node lists no places".to_owned(),
-                typed => format!("no place matches {typed}"),
-            };
-            self.note = Some(parts(&[&none, &work, "Esc leaves it"]));
-            return;
-        }
         let many = places.len();
         let said = |nth: usize| parts(&[&format!("{} of {many}", nth + 1), &work]);
         let offered = places.into_iter().enumerate();
@@ -237,7 +244,7 @@ mod tests {
 
     const WORK: &str = "mend the gate's hinge";
     const ASKS: [&str; 3] = [
-        "it needs a repository: a folder, a place or none",
+        "it needs a place: a zone as //PATH, or none",
         "for: mend the gate's hinge",
         "Esc leaves it",
     ];
