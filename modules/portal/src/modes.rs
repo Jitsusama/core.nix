@@ -498,8 +498,8 @@ pub enum Does {
         back: bool,
     },
     /// What could finish the place being typed for new work is
-    /// listed over the line that asks for it, none of it written:
-    /// what's typed so far.
+    /// listed over the line that asks for it, or over the `:Sprout`
+    /// line that names it, none of it written: what's typed so far.
     Fit {
         typed: String,
     },

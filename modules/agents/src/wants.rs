@@ -263,27 +263,6 @@ pub fn records(
 /// for the short line (85PKB2, 2026-11-24).
 const WHOLE_AT_MOST: usize = 4000;
 
-/// What a want asks in full, as the harness keeps it beside its short
-/// line (`asked`: paragraphs, list lines and indentation kept), so Talk and
-/// For You show the whole question with its choices (Joel's bar of
-/// 2026-11-24, that any surface he is in answers a question in full), and
-/// its session's drawer reads it under what it needs him for; none
-/// where it says no more than its short line, trimmed, or past
-/// `WHOLE_AT_MOST`.
-///
-/// None too where it is a payload and no words (`a_payload`), whatever
-/// kind its want says. The drawer alone refused one, so a secret's
-/// payload under a kind spelt another way, which `joels::asks_joel`
-/// takes for a want of his, was still served here as the want's whole
-/// question, the item it names and the command it's for drawn where he
-/// answers (a council, 2026-12-11). Every reader in this daemon asks
-/// here, the want record and the drawer, so the refusal is here. The
-/// shell's reading of a look (launcher/LookWants.js) takes the
-/// presence's own `asked` and is not held by it.
-pub fn whole(wants: &Value) -> &str {
-    weighed(wants).whole
-}
-
 /// A want's short line as its writer gave it, or none where that is a
 /// payload and no words (`a_payload`). The harness's one writer of a
 /// secret ask says a line of its own, but its reading side takes any
@@ -292,12 +271,13 @@ pub fn whole(wants: &Value) -> &str {
 /// payload another writer raises, or the start of a longer one, comes
 /// as the line alone, and was served unweighed where a row says what
 /// its session asks (a council, 2026-12-11, and the harness's keeper's
-/// reading of its source at 5033d4c8 that day). Every reader of the
-/// line in this daemon asks here: its want records, its drawer and
-/// the Agents row's note (`row.rs`), which took the presence's line
-/// as it is written and so served, one file over, the very letters
-/// held back here (a second council that day). The shell's own
-/// readings of a presence are not held by it.
+/// reading of its source at 5033d4c8 that day). What a want is known
+/// by asks here (`known`); its want records, its drawer and the
+/// Agents row's note (`row.rs`) are served the same line by
+/// `weighed`. The row took the presence's line as it is written and
+/// so served, one file over, the very letters held back here (a
+/// second council that day). The shell's own readings of a presence
+/// are not held by it.
 pub(crate) fn line(wants: &Value) -> &str {
     let said = wants["said"].as_str().unwrap_or("");
     if unserved(said) { "" } else { said }
@@ -317,8 +297,23 @@ pub(crate) struct Weighed<'a> {
     /// nothing on the row said a line was held (three readers of a
     /// council, 2026-12-11). A want that says no line holds none back.
     pub held: bool,
-    /// What it asks beside its short line, as `whole` serves it: ""
-    /// where it asks no more than the line, or the ask is held back.
+    /// What it asks beside its short line, as the harness keeps it
+    /// (`asked`: paragraphs, list lines and indentation kept), so
+    /// Talk and For You show the whole question with its choices
+    /// (Joel's bar of 2026-11-24, that any surface he is in answers a
+    /// question in full), and its session's drawer reads it under
+    /// what it needs him for. "" where it asks no more than the line,
+    /// trimmed, or the ask is held back: one past `WHOLE_AT_MOST`, or
+    /// a payload and no words (`a_payload`), whatever kind its want
+    /// says. The drawer alone refused a payload, so a secret's under
+    /// a kind spelt another way, which `joels::asks_joel` takes for a
+    /// want of his, was still served as the want's whole question,
+    /// the item it names and the command it's for drawn where he
+    /// answers (a council, 2026-12-11). Every reader in this daemon
+    /// reads it here, the want record, the drawer and the row, so the
+    /// refusal is here. The shell's reading of a look
+    /// (launcher/LookWants.js) takes the presence's own `asked` and
+    /// is not held by it.
     pub whole: &'a str,
     /// Whether something it asks is served nowhere, its line or its
     /// whole ask.

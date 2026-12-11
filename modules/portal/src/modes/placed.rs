@@ -13,8 +13,15 @@
 //! is written after `++in=`, which is what has the line take it for
 //! a place, so he needn't remember it. A word he opened with
 //! `++in=` keeps it.
+//!
+//! The places that fit are listed over the word as he types it
+//! too, none written, as the prompt lists them and as his editor's
+//! line lists what fits an argument: each as Tab would write it.
+//! That none fits is said by Tab alone, since a line he is typing
+//! has nothing said of it.
 
 use super::command::{self, IN, Offer};
+use super::suggests::{Listed, Row, Suggested};
 use super::{Mode, Modes, parts};
 
 /// The place being typed on a `:Sprout` line as far as `before`
@@ -29,6 +36,18 @@ fn word(before: &str) -> Option<(usize, &str, bool)> {
         return Some((from, said, false));
     }
     first.starts_with(['/', '~']).then_some((from, first, true))
+}
+
+/// Whether a line ends on the place a `:Sprout` line names.
+pub(super) fn names(line: &str) -> bool {
+    word(line).is_some()
+}
+
+/// A place as the line has it written where he typed the word
+/// `bare`: a zone as it is, any other after `++in=`.
+fn written(place: String, bare: bool) -> String {
+    let zoned = bare && command::zone(&place) == Some(place.as_str());
+    if zoned { place } else { format!("{IN}{place}") }
 }
 
 impl Modes {
@@ -84,20 +103,70 @@ impl Modes {
         let lead = &before[..from];
         let many = places.len();
         let offered = places.into_iter().enumerate();
-        let offered = offered.map(|(nth, place)| {
-            let zoned = bare && command::zone(&place) == Some(place.as_str());
-            let named = if zoned { place } else { format!("{IN}{place}") };
-            Offer {
-                writes: format!("{lead}{named}{after}"),
-                says: parts(&[&format!("{} of {many}", nth + 1)]),
-                about: String::new(),
-            }
+        let offered = offered.map(|(nth, place)| Offer {
+            writes: format!("{lead}{}{after}", written(place, bare)),
+            says: parts(&[&format!("{} of {many}", nth + 1)]),
+            about: String::new(),
         });
         let offered = offered.collect();
         // A word he opened with `++in=` has it on every one written,
         // so the menu lists the places alone, over where his begins.
         let listed = if bare { from } else { from + IN.len() };
         self.offer(listed, offered, back);
+    }
+
+    /// Takes the places that fit what he had `typed` of one on a
+    /// `:Sprout` line, to list over the word. None is written: Tab
+    /// asks for them again and writes its first. Those that come
+    /// once the word reads otherwise, or the caret has left the
+    /// line's end, are of something he no longer asks. None that
+    /// fit, and none that could be read, list nothing and say
+    /// nothing: Tab says why.
+    pub(super) fn placed_fit(&mut self, typed: &str, found: Result<Vec<String>, String>) {
+        let Mode::Command(line) = &self.mode else {
+            return;
+        };
+        let asked = word(line).is_some_and(|(_, said, _)| said == typed);
+        if !asked || self.caret.behind() > 0 {
+            return;
+        }
+        let mut places = found.unwrap_or_default();
+        places.retain(|place| !place.contains(' '));
+        let row = |word| Row {
+            word,
+            about: String::new(),
+        };
+        self.listed = Some(Listed {
+            typed: line.clone(),
+            rows: places.into_iter().map(row).collect(),
+        });
+    }
+
+    /// The places listed for the word a `:Sprout` line ends on,
+    /// each as Tab would write it, over where the place begins.
+    /// Those listed for the word as it read a key ago stay until
+    /// the window says what fits it now, so the menu doesn't leave
+    /// and come back under each letter; what was listed for another
+    /// command's line is none of this one's, and nothing typed of a
+    /// place yet lists none.
+    pub(super) fn placed_listed(&self, line: &str) -> Option<Suggested> {
+        let (from, sought, bare) = word(line).filter(|(_, said, _)| !said.is_empty())?;
+        let listed = self.listed.as_ref();
+        let listed = listed.filter(|listed| names(&listed.typed) && !listed.rows.is_empty())?;
+        let row = |row: &Row| Row {
+            word: if bare {
+                written(row.word.clone(), bare)
+            } else {
+                row.word.clone()
+            },
+            about: String::new(),
+        };
+        Some(Suggested {
+            rows: listed.rows.iter().map(row).collect(),
+            chosen: None,
+            from: if bare { from } else { from + IN.len() },
+            sought: sought.to_owned(),
+        })
     }
 }
 
@@ -245,6 +314,87 @@ mod tests {
         pressed(&mut modes, &typed("/"));
         let typed = "//system/reef/".to_owned();
         assert_eq!(tab(&mut modes), [Does::Places { typed, back: false }]);
+    }
+
+    /// What `listed` gives for `words` standing `from` letters in,
+    /// found by `sought`.
+    fn over(words: &[&str], from: usize, sought: &str) -> (Vec<String>, usize, String) {
+        let words = words.iter().map(|word| (*word).to_owned());
+        (words.collect(), from, sought.to_owned())
+    }
+
+    #[test]
+    fn places_are_listed_as_he_types_one_on_a_sprout_line_and_none_is_written() {
+        // Each letter of the place asks what fits it.
+        let mut modes = typing("Sprout //r", 0);
+        let typed = "//re".to_owned();
+        assert_eq!(pressed(&mut modes, &[letter('e')]), [Does::Fit { typed }]);
+        assert_eq!(modes.suggested(), None, "listed before any were said");
+        // Each is listed as Tab would write it, and one whose name
+        // holds a space, which Tab wouldn't write, isn't.
+        let places = ["//system/reef", "~/src/reef", "~/src/reef two"];
+        modes.places_fit("//re", found(&places));
+        let both = ["//system/reef", "++in=~/src/reef"];
+        assert_eq!(listed(&modes), over(&both, 7, "//re"));
+        assert_eq!(line(&modes), "Sprout //re", "listing them wrote one");
+        assert_eq!(noted(&modes), [""; 0]);
+        // Those listed stay under the next letter until the window
+        // says what fits it, and what comes for the word as it read
+        // a key ago is of something he no longer asks.
+        pressed(&mut modes, &[letter('e')]);
+        assert_eq!(listed(&modes), over(&both, 7, "//ree"));
+        modes.places_fit("//re", found(&["//late"]));
+        assert_eq!(listed(&modes), over(&both, 7, "//ree"));
+        modes.places_fit("//ree", found(&places[..1]));
+        assert_eq!(listed(&modes), over(&both[..1], 7, "//ree"));
+        // None that fit, and none that could be read, list nothing
+        // and say nothing: Tab says why.
+        modes.places_fit("//ree", found(&[]));
+        assert_eq!(modes.suggested(), None, "none fitting listed something");
+        modes.places_fit("//ree", Err("the node didn't answer".to_owned()));
+        assert_eq!(modes.suggested(), None, "none read listed something");
+        assert_eq!(noted(&modes), [""; 0]);
+    }
+
+    #[test]
+    fn after_in_the_places_are_listed_alone_and_only_while_a_place_is_typed() {
+        let mut modes = typing("Sprout! ++in=r", 0);
+        let asked = [Does::Fit {
+            typed: "re".to_owned(),
+        }];
+        assert_eq!(pressed(&mut modes, &[letter('e')]), asked);
+        let places = ["//system/reef", "~/src/reef"];
+        modes.places_fit("re", found(&places));
+        assert_eq!(listed(&modes), over(&places, 13, "re"));
+        // Tab asks for them again and writes the first; once the
+        // work's words follow, nothing is asked for or listed.
+        tab(&mut modes);
+        modes.places_found("re", false, found(&places));
+        assert_eq!(line(&modes), "Sprout! ++in=//system/reef");
+        assert_eq!(pressed(&mut modes, &typed(" mend")), []);
+        assert_eq!(modes.suggested(), None, "listed over the work's words");
+        // Nothing typed of a place asks for none and lists none,
+        // though some were listed a key ago.
+        let mut modes = typing("Sprout ++in=r", 0);
+        modes.places_fit("r", found(&places));
+        assert_eq!(listed(&modes), over(&places, 12, "r"));
+        let erased = pressed(&mut modes, &[key(KeyCode::Backspace, NONE)]);
+        assert_eq!(erased, []);
+        assert_eq!(modes.suggested(), None, "listed for nothing typed");
+        // A caret inside the line asks for none, and those that
+        // come for it list none.
+        let mut modes = typing("Sprout //re", 0);
+        assert_eq!(pressed(&mut modes, &[key(KeyCode::Left, NONE)]), []);
+        modes.places_fit("//re", found(&places));
+        pressed(&mut modes, &[key(KeyCode::Right, NONE)]);
+        assert_eq!(modes.suggested(), None, "listed with the caret inside");
+        // Cells listed for another command's line are none of a
+        // place's: the line he goes on to lists nothing of them.
+        let mut modes = typing("b re", 0);
+        modes.fitted(vec![("REEF01".to_owned(), "The Reef".to_owned())]);
+        pressed(&mut modes, &[key(KeyCode::Char('u'), CONTROL)]);
+        pressed(&mut modes, &typed("Sprout //re"));
+        assert_eq!(modes.suggested(), None, "a buffer listed as a place");
     }
 
     #[test]

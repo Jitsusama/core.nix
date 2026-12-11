@@ -326,8 +326,13 @@ pub fn history(entries: &[Value]) -> BTreeMap<String, Value> {
 /// Each device fwupd names, a device with no name (a GPIO pin it keeps
 /// for its own checks) left out, with what's offered for it. Where the
 /// ask of what's offered went unanswered the record says so
-/// (`unanswered`), with what was said in an answer's place where
-/// fwupd's words for offering none go.
+/// (`unanswered`), with what was said in an answer's place in a field
+/// of its own (`unanswered_why`). Those words went where fwupd's for
+/// offering none go, so a drawer read a failed ask as fwupd's answer,
+/// and the answer carried into the record took their place, the
+/// failure's words then nowhere in it (two councils, 2026-12-11).
+/// `answered_at_s` is none here: only an answer carried from an
+/// earlier ask says when it was given (`answers::Answers`).
 pub fn records(
     devices: &[Value],
     offered: &BTreeMap<String, Offered>,
@@ -339,11 +344,11 @@ pub fn records(
             let id = device["DeviceId"].as_str()?;
             let name = device["Name"].as_str()?;
             let text = |field: &str| device[field].as_str().map(str::to_owned);
-            let (update, reason, unanswered) = match offered.get(id) {
-                Some(Ok(Some(said))) => (release(said), None, false),
-                Some(Ok(None)) | None => (Value::Null, None, false),
-                Some(Err(Declined::Nothing(why))) => (Value::Null, Some(why.clone()), false),
-                Some(Err(Declined::Unanswered(why))) => (Value::Null, Some(why.clone()), true),
+            let (update, none, unanswered) = match offered.get(id) {
+                Some(Ok(Some(said))) => (release(said), None, None),
+                Some(Ok(None)) | None => (Value::Null, None, None),
+                Some(Err(Declined::Nothing(why))) => (Value::Null, Some(why.clone()), None),
+                Some(Err(Declined::Unanswered(why))) => (Value::Null, None, Some(why.clone())),
             };
             Some(json!({
                 "key": format!("firmware:{id}"),
@@ -369,8 +374,10 @@ pub fn records(
                 "created_at_s": device["Created"].as_u64(),
                 "modified_at_s": device["Modified"].as_u64(),
                 "update": update,
-                "no_update": reason,
-                "unanswered": unanswered,
+                "no_update": none,
+                "unanswered": unanswered.is_some(),
+                "unanswered_why": unanswered,
+                "answered_at_s": Value::Null,
                 "last_update": history.get(id).cloned(),
             }))
         })
@@ -726,18 +733,32 @@ mod tests {
         assert_eq!(found[0]["update"]["urgency"], "high");
         assert_eq!(found[0]["flags"], json!(["internal", "updatable"]));
         assert_eq!(
-            (&found[1]["no_update"], &found[1]["unanswered"]),
-            (&json!("No releases found"), &json!(false)),
-            "fwupd's words for offering none"
+            ["no_update", "unanswered", "unanswered_why", "answered_at_s"]
+                .map(|field| found[1][field].clone()),
+            [
+                json!("No releases found"),
+                json!(false),
+                Value::Null,
+                Value::Null
+            ],
+            "fwupd's words for offering none, which is an answer"
         );
         assert_eq!(
-            (
-                &found[2]["no_update"],
-                &found[2]["unanswered"],
-                &found[0]["unanswered"]
-            ),
-            (&json!("no reply in time"), &json!(true), &json!(false)),
-            "an ask that went unanswered says so, with what was said in an answer's place"
+            ["no_update", "unanswered", "unanswered_why", "answered_at_s"]
+                .map(|field| found[2][field].clone()),
+            [
+                Value::Null,
+                json!(true),
+                json!("no reply in time"),
+                Value::Null
+            ],
+            "an ask that went unanswered says so, with what was said in an answer's place \
+             apart from fwupd's words for offering none, and no time of an answer"
+        );
+        assert_eq!(
+            (&found[0]["unanswered"], &found[0]["unanswered_why"]),
+            (&json!(false), &Value::Null),
+            "one offered an update was answered"
         );
         assert_eq!(
             (&found[2]["flags"], &found[2]["problems"]),
