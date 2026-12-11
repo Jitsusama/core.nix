@@ -130,12 +130,20 @@ Programs run beside the repository rather than built into the command:
   would land a tip that doesn't compile. The lander's `RUSTFLAGS`,
   `CARGO_ENCODED_RUSTFLAGS` and `CARGO_BUILD_RUSTFLAGS` are taken
   out of what cargo is given, since flags there can quiet every
-  lint; a compiler or a wrapper that a cargo config of the
-  lander's names is still trusted, as it was when cargo was asked
-  to type-check. With a build kept it took 62 to 236 seconds in
+  lint, and so is the lander's `CARGO`, which clippy asked by its
+  own name would run in cargo's place. `RUSTC_WRAPPER` is given
+  empty, which names no wrapper for the compiler whatever the
+  lander or a cargo config says, the tip's own among them: one
+  that ended well would land a tip that doesn't compile. A
+  compiler, an alias for another command or compiler flags that
+  a cargo config names are still trusted, as they were when
+  cargo was asked to type-check, and a tip whose own tree holds
+  such a config can quiet a lint so. With a build kept it
+  took 62 to 253 seconds in
   the measures of 11 December 2026: 230 to 236 where the
-  type-check it replaced took 206 to 221 over the same copy, and
-  62 and 63 in the two askings after the last of those; what
+  type-check it replaced took 206 to 221 over the same copy, 62
+  to 67 in the askings after those of a tree that passed, and
+  231 to 253 in those of a tree a lint refused; what
   parts the long ones from the short was not found. With no build kept it
   wasn't measured: the type-check took three and a half to five
   minutes so. A tip that doesn't
@@ -210,9 +218,12 @@ Programs run beside the repository rather than built into the command:
   another hand holds the folder, and only where it didn't, `rm -rf
   "$d/tree"`, `mkdir -p "$d/tree" "$d/target"`, `git archive
   origin/main | tar -xm -C "$d/tree"`, then in `$d/tree`,
-  `CARGO_TARGET_DIR="$d/target" nix develop "path:$d/tree" -c
-  cargo-clippy clippy --color never --locked --all-targets -- -D
-  warnings < /dev/null`, and last
+  `CARGO_TARGET_DIR="$d/target" env -u RUSTFLAGS -u
+  CARGO_ENCODED_RUSTFLAGS -u CARGO_BUILD_RUSTFLAGS -u CARGO
+  RUSTC_WRAPPER= nix
+  develop "path:$d/tree" -c cargo-clippy clippy --color never
+  --locked --all-targets -- -D warnings < /dev/null`, as the land
+  asks it, and last
   `rm "$d/held"`. A hand that leaves its `held` has every landing of
   the checkout wait for as long as its shell lives.
   Where
