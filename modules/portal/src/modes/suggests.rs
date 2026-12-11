@@ -102,9 +102,11 @@ impl Modes {
                 sought: before.get(*from..).unwrap_or_default().to_owned(),
             });
         }
-        if self.places() {
+        if self.places() || self.caret.behind() > 0 {
             // A place has nothing listed until Tab asks the window
-            // for those that could finish it.
+            // for those that could finish it, and a line the caret
+            // stands inside has none either: what's listed finishes
+            // the line's end.
             return None;
         }
         let line = typed.trim_start();
@@ -252,6 +254,25 @@ mod tests {
         assert_eq!(listed(&modes), (rows.to_vec(), None));
         let mut modes = after(":q");
         assert_eq!(pressed(&mut modes, &[letter(' ')]), []);
+    }
+
+    #[test]
+    fn a_line_the_caret_stands_inside_lists_nothing_until_it_s_at_its_end_again() {
+        let both = ["buffer opens", "buffers lists"].map(str::to_owned);
+        let mut modes = after(":bu");
+        pressed(&mut modes, &[key(KeyCode::Left, NONE)]);
+        assert_eq!(modes.suggested(), None, "listed for a line's middle");
+        pressed(&mut modes, &[key(KeyCode::End, NONE)]);
+        assert_eq!(listed(&modes), (both.to_vec(), None));
+        // A cell's name is asked for at the line's end alone.
+        let mut modes = after(":b ga");
+        assert_eq!(pressed(&mut modes, &[key(KeyCode::Left, NONE)]), []);
+        assert_eq!(pressed(&mut modes, &[letter('x')]), []);
+        let (said, every) = ("gxa".to_owned(), false);
+        assert_eq!(
+            pressed(&mut modes, &[key(KeyCode::Right, NONE)]),
+            [Does::Lists { said, every }]
+        );
     }
 
     #[test]
