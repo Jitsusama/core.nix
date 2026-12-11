@@ -1858,6 +1858,7 @@ mod tests {
         given.processes = crate::node::Processes::Folder(dir.join("proc"));
         given.logs = dir.join("logs");
         given.hosts = dir.join("hosts");
+        given.parked = dir.join("parked");
         let membership = Realm {
             name: "work".to_owned(),
             machine: "skiff".to_owned(),
@@ -4953,6 +4954,91 @@ mod tests {
             crate::lines::said().contains(&untold),
             "and the one that named it is taken nothing of while the look doesn't tell: {:?}",
             crate::lines::said()
+        );
+    }
+
+    /// The presence of the cell `address` parked by the pi host keyed
+    /// `key`, as the harness rewrites one at its park: its process,
+    /// `owner`, gone, its senses `said` kept, and its wake file the
+    /// one the host keeps for it under `dir`, as the park's marker
+    /// in the node's folder of them says. The wake file.
+    fn parked_by_host(dir: &Path, address: &str, key: &str, said: &[&str]) -> (Value, PathBuf) {
+        let session = address.to_ascii_lowercase();
+        let mut folder = dir.to_owned();
+        for part in ["host-engine", key, &session] {
+            folder.push(part);
+            fs::create_dir_all(&folder).expect("its folder is made");
+            fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).expect("its own");
+        }
+        let wake = folder.join("wake");
+        let parked = dir.join("parked");
+        fs::create_dir_all(&parked).expect("the parks' folder is made");
+        fs::set_permissions(&parked, fs::Permissions::from_mode(0o700)).expect("its own");
+        let marker = json!({"session": session, "addresses": [address], "wake": wake});
+        fs::write(parked.join(format!("{session}.json")), marker.to_string())
+            .expect("its marker is written");
+        let mut body = presence(address, Some((73, 730)), said);
+        body["owner"]["host"] = json!(key);
+        body["fence"] = json!("none");
+        body["state"] = json!("parked");
+        body["wake"] = json!(wake);
+        (body, wake)
+    }
+
+    // A cell a pi host parked between its turns let go of every sense
+    // as its process ended, and took them again as it woke, so no
+    // record could wake it and it polled by its timer instead.
+    #[tokio::test]
+    async fn a_parked_cell_keeps_its_senses_at_its_fence_while_its_host_runs() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let dir = fs::canonicalize(dir.path()).expect("its real path");
+        let dir = dir.as_path();
+        let shared = sensing_node(dir);
+        let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        assert_eq!(why, None, "the node's table is taken");
+        let both = [&format!("{TERN}/12")[..], &format!("{SKIFF}/3")];
+        let host = (70, 700);
+        hosts_above_a_bubblewrap(dir, host, "work-background", "cccccc", 71);
+        let mut running = presence("CCCCCC", Some(host), &both);
+        running["owner"]["host"] = json!("work-background");
+        running["fence"] = json!("none");
+        shared.store.start_here("cccccc", running, true);
+        shared.gather_senses_once(&open).await;
+        let fenced = [format!("wanted:{TERN}/12")];
+        assert_eq!(
+            covered(&shared.sensing),
+            fenced,
+            "running, it is seen fenced"
+        );
+
+        let (parked, _) = parked_by_host(dir, "CCCCCC", "work-background", &both);
+        shared.store.start_here("cccccc", parked, false);
+        // Parked under the same host, but never seen running here.
+        let (unseen, _) = parked_by_host(dir, "DDDDDD", "work-background", &[TERN]);
+        shared.store.start_here("dddddd", unseen, false);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared.sensing),
+            fenced,
+            "parked while its host runs, it senses what it did at the fence it was seen \
+             in, and one never seen running senses nothing"
+        );
+        let untold = "mycelium: the look at this machine's processes didn't tell the fence of \
+                      CCCCCC";
+        assert!(
+            !crate::lines::said()
+                .iter()
+                .any(|line| line.starts_with(untold)),
+            "no look is waited on for a cell with no process: {:?}",
+            crate::lines::said()
+        );
+
+        fs::remove_dir_all(dir.join("proc").join("70")).expect("its host ends");
+        shared.gather_senses_once(&open).await;
+        assert_eq!(
+            covered(&shared.sensing),
+            [""; 0],
+            "once its host is gone, nothing it said stands"
         );
     }
 
