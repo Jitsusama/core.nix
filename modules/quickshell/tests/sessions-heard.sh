@@ -12,7 +12,9 @@
 # file that says something and isn't
 # believed is said once for each kind of reason until it is read believed or empty, by its
 # own name, eight lines a file at most, its line's own words never repeated; and a window
-# opened as a portal's, unread for want of the sessions terminal's pid, is said so once.
+# opened as a portal's, unread for want of the sessions terminal's pid, is said so once;
+# and each sound that sounded, and none that was held, says under its own line which window
+# had the keys and what its portal's file gave, with why where its line wasn't believed.
 # Every count that's off is said before the log, and
 # a log that can't be read fails as that, not as an empty count.
 set -euo pipefail
@@ -113,6 +115,14 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
+# Under the fourteen bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 15 "sessions: as it rang "
+heard "no window having the keys as it rang" 12 "sessions: as it rang no window had the keys"
+rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
+heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
+heard "a portal's line not believed as it rang, and why" 1 \
+  "${rang}not believed, its pid running no portal"
+heard "a terminal of his own holding no portal as it rang" 1 "${rang}saying nothing"
 
 if [ "$off" != 0 ]; then
   echo "what the shell said:"
