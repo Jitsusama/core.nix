@@ -437,6 +437,34 @@ mod tests {
     }
 
     #[test]
+    fn a_page_is_told_from_a_whole_log_where_the_answer_ends_and_by_no_first_line() {
+        let line = |said: Value| format!("{said}\n");
+        let header = line(json!({"type": "header", "header": {"type": "session"}}));
+        let paged = line(json!({"type": "page", "last": NEWEST, "lean": true}));
+        let ended = line(json!({"type": "caught-up", "last": "e2"}));
+        let two = entry(&typed("e2", "Two"));
+        // A reader says its log's header first whether it gives a
+        // page or the whole log, and only a later one says before
+        // it that a page follows: where it is caught up to says
+        // which it gave, at every reader's age.
+        let answers = [
+            (vec![header.clone(), two.clone(), caught("e2", true)], true),
+            (
+                vec![paged, header.clone(), two.clone(), caught("e2", true)],
+                true,
+            ),
+            (vec![header, two, ended], false),
+        ];
+        for (at, (lines, owed)) in answers.into_iter().enumerate() {
+            let node = Node::of(&format!("record-far-told-{at}"), vec![answer(&lines)]);
+            let far = read(&node.socket()).expect("the node says the record");
+            assert_eq!(far.owed(), owed, "answer {at}: the talk before is owed");
+            let coming = said(far.page())[0] == format!("Missing : {COMING}");
+            assert_eq!(coming, owed, "answer {at}: and the page says so first");
+        }
+    }
+
+    #[test]
     fn a_reader_from_before_the_words_is_asked_again_without_them() {
         // Such a reader ends on a word it doesn't know, and its node
         // says how it ended.
