@@ -441,27 +441,38 @@ pub fn addresses(said: &Value) -> Vec<String> {
 
 /// The addresses a presence of `session` that lists `said` is judged
 /// by, in the order it lists them, passing over each entry that isn't
-/// one and keeping at most [`LISTED_MOST`]: the first it lists, which
-/// its harness signs its words with; the address it always has
-/// ([`crate::record::own_address`]) where it lists it, once, wherever
-/// that stands; and of the rest those said last. A harness lists the
-/// address it signs with first, then each older one in the order it
-/// took them up, and its own last (the harness's `addressesOf`, read
-/// 11 December 2026), so the ones let go past the most are the oldest,
-/// never the one a session is named by. What a worker may not take,
-/// what a session is reached by and what a cell is found by
-/// ([`crate::networks`]) are all read of this one list.
+/// one and keeping at most [`LISTED_MOST`] ([`kept_of`]). What a
+/// worker may not take, what a session is reached by and what a cell
+/// is found by ([`crate::networks`]) are all read of this one list.
 #[must_use]
 pub fn judged_by(session: &str, said: &Value) -> Vec<String> {
-    let own = crate::record::own_address(session);
     let all: Vec<&str> = (said.as_array().into_iter().flatten())
         .filter_map(Value::as_str)
         .filter(|address| is_address(address))
         .collect();
+    (kept_of(session, &all, LISTED_MOST).into_iter())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Those of `all`, the addresses `session` lists in the order it lists
+/// them, that are kept where `most` may be: the first it lists, which
+/// its harness signs its words with; the address it always has
+/// ([`crate::record::own_address`]) where it lists it, once, wherever
+/// that stands, both kept whatever `most` is; and of the rest those
+/// said last. A harness lists the address it signs with first, then
+/// each older one in the order it took them up, and its own last (the
+/// harness's `addressesOf`, read 11 December 2026), so the ones let go
+/// past the most are the oldest, never the one a session is named by.
+/// One rule for each count: the sixty-four a presence is judged by,
+/// and the fewer a room's word to its maker says (the link's `shown`).
+#[must_use]
+pub fn kept_of<'a>(session: &str, all: &[&'a str], most: usize) -> Vec<&'a str> {
+    let own = crate::record::own_address(session);
     let its_own = all.iter().position(|one| one.eq_ignore_ascii_case(&own));
     let always = |at: usize| at == 0 || Some(at) == its_own;
     let fixed = (0..all.len()).filter(|at| always(*at)).count();
-    let older = (all.len() - fixed).saturating_sub(LISTED_MOST - fixed);
+    let older = (all.len() - fixed).saturating_sub(most.saturating_sub(fixed));
     let mut passed = 0;
     let kept = |at: usize| {
         always(at) || {
@@ -472,7 +483,7 @@ pub fn judged_by(session: &str, said: &Value) -> Vec<String> {
     let kept: Vec<bool> = (0..all.len()).map(kept).collect();
     (all.iter().zip(kept))
         .filter(|(_, kept)| *kept)
-        .map(|(one, _)| (*one).to_owned())
+        .map(|(one, _)| *one)
         .collect()
 }
 

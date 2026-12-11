@@ -71,6 +71,20 @@ pub const OF_ONE_MOST: usize = 1024;
 const ADDRESSES_MOST: usize = 8;
 const NAME_LONGEST: usize = 128;
 
+/// Those of `addresses`, what a room would tell its maker `session`
+/// goes by in the order its session lists them, that one row may say
+/// ([`ADDRESSES_MOST`]): the first, its own and the newest of the
+/// rest, as a presence is judged by more ([`crate::forage::kept_of`]).
+/// A maker refuses a row that says more ([`told`]), so a room that
+/// told all a session is judged by told its maker of no session that
+/// had taken a ninth name.
+pub(super) fn row_says(session: &str, addresses: &[String]) -> Vec<String> {
+    let all: Vec<&str> = addresses.iter().map(String::as_str).collect();
+    (crate::forage::kept_of(session, &all, ADDRESSES_MOST).into_iter())
+        .map(str::to_owned)
+        .collect()
+}
+
 /// The fields a word of who a session is may say.
 const SAYS: [&str; 6] = [
     "session",

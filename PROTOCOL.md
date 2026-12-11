@@ -6588,8 +6588,13 @@ Three seams shape a link:
   session living in reach, by its own machine's word, on a machine
   the worker links itself that the maker's `links` doesn't name, 64
   of one machine at most, the first by their ids, the rest counted
-  in its log. It ends one as any session it told, and tells them
-  anew at once as the maker's `links` move. Where a
+  in its log. Such a stub lists eight addresses at most, as the
+  word may say: of more, the first its session lists, its own and
+  those said last, so a session that has taken a ninth name is told
+  still. A worker from before that lists all its session is judged
+  by, and its maker drops the word whole. It ends one as any session
+  it told, and tells them anew at once as the maker's `links` move.
+  Where a
   machine is told a stub of a session and links that session's own
   machine too, that machine's own word is the one kept, whichever
   came first. It takes the place of a stub that names it, and the
