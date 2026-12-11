@@ -8,6 +8,9 @@
   look has begun the one session only it knows of; after a boot whose agents daemon kept no
   places the node's look begins each with no window, each is a row of Agents, and Go To on it
   opens its window and begins none again; and where the node is stopped as one session's
-  start is asked, that session has one pi; pi, its presence and the harness's restore.json
-  are stood in for, and pi's host isn't there
+  start is asked, that session has one pi; and where a second boot comes before any session
+  of the first has said itself, the node keeps a line of each before that power-off and
+  none is lost after it: what its look hasn't begun again comes back at Reopen Them All,
+  each begun once, the fenced one under the fence; pi, its presence and the harness's
+  restore.json are stood in for, and pi's host isn't there
 ''

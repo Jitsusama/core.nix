@@ -10,7 +10,8 @@ after a restart: "I thought the reboot was supposed to auto-restart sessions? i 
 reopen all shit." The shell's own cases prove the walk on stand-ins for the node and the daemon
 (modules/quickshell/tests/sessions-boot-reopens.qml); only a machine booted twice shows the
 kernel's id for the boot moving, the node's kept holds, the daemon's kept places and the shell's
-note of the boot it last started in meeting after one.
+note of the boot it last started in meeting after one. The last case boots once more inside
+its own, before any session of the boot before has said itself, and none is lost.
 
 tests/desktop/desktop.nix runs it on two machines: one as a machine of Joel's is, its node told
 to begin none after a boot, so the shell alone brings them back; and one with that word off
