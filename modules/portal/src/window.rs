@@ -6807,7 +6807,9 @@ mod tests {
         runs(&mut opened, "e o");
         said_in_normal(&opened, "more than one cell matches o");
         runs(&mut opened, "e zebra");
-        said_in_normal(&opened, "no cell matches zebra");
+        // Which ends, as the other does, by the command that lists
+        // the cells there are.
+        said_in_normal(&opened, "no cell matches zebra \u{b7} :Ex lists them");
         assert_eq!(
             opened.asked(),
             [""; 0],
@@ -6840,7 +6842,7 @@ mod tests {
         runs(&mut opened, "e GATE01");
         asked_for_and_shown(&mut opened, "GATE01");
         runs(&mut opened, "e b4a7ded");
-        said_in_normal(&opened, "no cell matches b4a7ded");
+        said_in_normal(&opened, "no cell matches b4a7ded \u{b7} :Ex lists them");
         // A cell that goes by that address now is the one it names.
         let twin = says("B4A7DED3", "A Quest So Called", "quiet");
         node_says(&mut opened, std::slice::from_ref(&twin));
