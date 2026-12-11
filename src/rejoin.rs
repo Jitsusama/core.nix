@@ -4783,7 +4783,7 @@ mod tests {
             words(&["-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3"]),
             "words after the destination are the command's, not SSH's"
         );
-        let program = words(&["aquifer-link", "run", "sandbox-1", "--", "ssh"]);
+        let program = words(&["moorage-link", "run", "sandbox-1", "--", "ssh"]);
         assert_eq!(
             kept_alive(program.clone()),
             program,
@@ -4839,7 +4839,7 @@ mod tests {
             bound,
             "words after the destination are the command's, not SSH's"
         );
-        let program = words(&["aquifer-link", "run", "sandbox-1", "--", "ssh"]);
+        let program = words(&["moorage-link", "run", "sandbox-1", "--", "ssh"]);
         assert_eq!(
             kept_alive(program.clone()),
             program,
