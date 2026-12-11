@@ -10,6 +10,17 @@
 //! types then are the ones it is there for. Under a float it isn't
 //! drawn, which would leave its ends showing at either side: the keys
 //! are the finder's there, whose list names each cell, or the leader's.
+//!
+//! A cell that needs him says what it asks on the line as it comes to
+//! be shown, too. What it asked may be an hour of its own output up
+//! its screen by the time he comes, and he had to ask it what it
+//! wanted (Joel, 2026-12-11, typed into a session that had waited on
+//! him 55 minutes: "You needed me for somtehing?"). It is said once,
+//! as a note, in the cell's own words alone: the name is over the
+//! screen and the mark of what waits on him is the counts', and the
+//! ask's words lead since a long one is cut at a whole word. As any
+//! note it is gone at his next key, which every cell opens with the
+//! window having, so the key that gives the cell the keys has read it.
 
 use std::io::Write;
 use std::time::{Duration, Instant};
@@ -17,6 +28,7 @@ use std::time::{Duration, Instant};
 use terminal_kit::layout::{cut, one_line, width};
 
 use super::{UNDER, Window};
+use crate::cells;
 use crate::frame::{Frame, Looks};
 
 /// How long the name stands over a cell the window has just come to
@@ -39,6 +51,25 @@ impl<Out: Write> Window<Out> {
     /// Has the name of the cell shown stand over it from `now`.
     pub(super) fn names_the_cell(&mut self, now: Instant) {
         self.named = Some(now + NAMED_FOR);
+    }
+
+    /// Says on the line what the cell shown asks of Joel, where it
+    /// needs him and the node holds words for it, as the window comes
+    /// to show it. A note that stands already is what a key of his
+    /// wrote since, and stays, and under the finder the line says
+    /// nothing of the cell beneath, which he hasn't chosen.
+    pub(super) fn says_its_ask(&mut self) {
+        if self.modes.note.is_some() || self.sought().is_some() {
+            return;
+        }
+        let asks = cells::wants(&self.held)
+            .into_iter()
+            .find(|want| want.address == self.cell.address)
+            .map(|want| want.asks)
+            .filter(|asks| !asks.trim().is_empty());
+        if let Some(asks) = asks {
+            self.modes.note = Some(vec![asks]);
+        }
     }
 
     /// When the window is to be woken with nothing else heard: when

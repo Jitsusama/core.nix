@@ -750,6 +750,8 @@ impl<Out: Write> Window<Out> {
         if self.unread && matches!(said, Said::Wakeup) && self.joined.shows() {
             self.unread = false;
             self.modes.opened_unnamed(Instant::now());
+            // Until now the line said that nothing typed was kept.
+            self.says_its_ask();
         }
     }
 
@@ -1374,6 +1376,11 @@ impl Frames {
     ) -> io::Result<Ended> {
         // A window just opened shows a cell he may not have named.
         window.names_the_cell(Instant::now());
+        // One that has yet to draw says first that it has, and what
+        // it asks once it shows.
+        if !window.unread {
+            window.says_its_ask();
+        }
         let mut frames = Self::first(window)?;
         loop {
             if let Some(ended) = frames.turn(window, told, shown)? {
@@ -8241,6 +8248,40 @@ mod tests {
                 "the others said over {next}, which next went on to"
             );
         }
+    }
+
+    #[test]
+    fn a_cell_that_needs_him_says_what_it_asks_as_it_is_opened_until_his_next_key() {
+        let chord = (KeyCode::Char('n'), KeyModifiers::ALT);
+        let mut opened = opened_in(ONCE, (80, 15));
+        opened.until("ready");
+        opened.gives();
+        // Two others need him: the lanes ask in words, over two lines,
+        // and the mirror says nothing of what it asks.
+        let mut lanes = says("NEARBY", "lanes Are Woven", "needs-you");
+        lanes["asks"] = json!("Weave them now,\nor after the gate?");
+        node_says(&mut opened, &[lanes]);
+        opened.waits(&[]);
+        let mut at = Instant::now() + Duration::from_secs(60);
+        opened.struck_at(chord.0, chord.1, at);
+        assert_eq!(opened.asked(), ["join NEARBY"]);
+        opened.hears_joined("NEARBY", "echo at NEARBY; sleep 30");
+        opened.until("at NEARBY");
+        said_in_normal(&opened, "Weave them now, or after the gate?");
+        // It's a note: his next key has read it, and the line says
+        // what it says of the cells again.
+        at += Duration::from_secs(60);
+        opened.pressed_at(KeyCode::Char('i'), at);
+        assert_eq!(at_rest(&opened), "W 1 more needs you \u{b7} Alt+n next");
+        // A cell whose ask the node holds no words for says none.
+        at += Duration::from_secs(60);
+        opened.struck_at(chord.0, chord.1, at);
+        assert_eq!(opened.asked(), ["join MIRROR"]);
+        opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+        opened.until("at MIRROR");
+        let line = &opened.rows()[13];
+        assert!(names_normal(line), "the keys aren't the window's: {line:?}");
+        assert_eq!(at_right(line), "W 1 more needs you");
     }
 
     #[test]
