@@ -42,6 +42,14 @@ fn stand_ins(dir: &Path, drops: u32) {
     );
 }
 
+/// The stand-ins of [`stand_ins_ending`], whose `mycelium` joins by
+/// saying so and ending 9: a join that failed, where 3 says its pi
+/// host let the conversation go.
+fn stand_ins_failing(dir: &Path, times: u32, ends: &str) {
+    stand_ins_ending(dir, times, ends);
+    program(dir, "mycelium", "echo \"joined by $*\"\nexit 9\n");
+}
+
 /// The stand-ins of [`stand_ins`], whose `ssh` ends as the shell's
 /// words `ends` say the first `times` times it runs.
 fn stand_ins_ending(dir: &Path, times: u32, ends: &str) {
@@ -1243,7 +1251,7 @@ impl Window {
 #[test]
 fn a_window_stays_on_a_session_still_running_whose_join_ended_and_return_joins_it_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    stand_ins_ending(dir.path(), 1, "exit 7");
+    stand_ins_failing(dir.path(), 1, "exit 7");
     let node = dir.path().join("work.sock");
     node_listing(
         &node,
@@ -1282,7 +1290,7 @@ fn a_window_stays_on_a_session_still_running_whose_join_ended_and_return_joins_i
         window.said
     );
     assert!(
-        window.says("\"Harbour work\" is still listed on skiff, and its join ended with 3."),
+        window.says("\"Harbour work\" is still listed on skiff, and its join ended with 9."),
         "it stays again as that join ends, the session running still: {:?}",
         window.said
     );
@@ -1627,7 +1635,7 @@ fn a_window_whose_terminal_goes_as_it_stays_is_ended_by_the_hang_up_signal_it_he
 #[test]
 fn a_window_stays_on_a_terminal_left_answering_nothing_where_nothing_is_typed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    stand_ins_ending(dir.path(), 1, "stty -icanon min 0 time 0\nexit 7");
+    stand_ins_failing(dir.path(), 1, "stty -icanon min 0 time 0\nexit 7");
     let node = dir.path().join("work.sock");
     node_listing(
         &node,
@@ -1659,7 +1667,7 @@ fn a_window_stays_on_a_terminal_left_answering_nothing_where_nothing_is_typed() 
         window.said
     );
     assert!(
-        window.says("\"Harbour work\" is still listed on skiff, and its join ended with 3."),
+        window.says("\"Harbour work\" is still listed on skiff, and its join ended with 9."),
         "it stays again as that join ends: {:?}",
         window.said
     );
@@ -1847,7 +1855,7 @@ fn a_return_typed_before_a_window_says_it_stays_joins_nothing() {
 #[test]
 fn ctrl_c_spelt_out_as_let_go_closes_no_window_that_stays() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    stand_ins_failing(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
     let node = dir.path().join("work.sock");
     node_listing_harbour_work(&node);
 
@@ -2082,7 +2090,7 @@ fn a_spelling_too_long_closes_nothing_and_ctrl_c_as_a_key_inside_one_closes() {
 #[test]
 fn ctrl_c_spelt_out_with_hyper_or_meta_held_closes_no_window_that_stays() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    stand_ins_failing(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
     let node = dir.path().join("work.sock");
     node_listing_harbour_work(&node);
 
@@ -2335,7 +2343,7 @@ fn ctrl_d_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
 #[test]
 fn a_control_byte_that_says_nothing_closes_no_window_that_stays() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    stand_ins_failing(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
     let node = dir.path().join("work.sock");
     node_listing_harbour_work(&node);
 

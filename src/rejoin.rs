@@ -3783,6 +3783,23 @@ mod tests {
         assert_eq!(joining.keys, Some(VecDeque::new()), "Return was read once");
     }
 
+    // A join nobody is at ends with 3 as with any code, saying
+    // nothing and asking its node nothing: the code alone tells what
+    // started it that its pi host let the conversation go.
+    #[tokio::test(start_paused = true)]
+    async fn a_join_nobody_is_at_that_ended_as_a_release_does_ends_so_saying_nothing() {
+        let mut joining = Scripted::ending(&[(3, 0)]);
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(ended.expect("it ends"), 3, "as its join ended");
+        assert_eq!(
+            joining.told, [""; 0],
+            "nothing is said where nobody reads it"
+        );
+        assert_eq!(joining.asked, 0, "and its node is asked nothing");
+    }
+
     // A join that ended otherwise than as a drop, its window staying
     // until Return joined it again, lost no link: a drop after it is
     // a link lost anew, counted from one.

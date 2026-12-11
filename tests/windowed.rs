@@ -272,14 +272,16 @@ impl Drop for Swept {
     }
 }
 
-/// An `ssh` in `home` that says each run in `asked` and ends 3, as a
-/// join there that ended so.
+/// An `ssh` in `home` that says each run in `asked` and ends 7, as a
+/// join there that ended so: no code a join ends with that says
+/// more than that it failed, as 3 says its pi host let the
+/// conversation go.
 fn ssh_that_ends(home: &Path) {
     program(
         home,
         "ssh",
         &format!(
-            "echo run >> '{asked}'\nexit 3\n",
+            "echo run >> '{asked}'\nexit 7\n",
             asked = home.join("asked").display()
         ),
     );
@@ -479,7 +481,7 @@ fn a_join_whose_holds_record_says_no_count_joins_at_once_whatever_marks_lie_besi
     let mut join = join_of(home.path(), &held, "old1");
     let ended = until("the join ends", || join.0.try_wait().ok().flatten());
 
-    assert_eq!(ended.code(), Some(3), "ending as its join did");
+    assert_eq!(ended.code(), Some(7), "ending as its join did");
     assert_eq!(
         lines_of(&home.path().join("asked"), "run"),
         1,
@@ -1003,7 +1005,7 @@ fn a_join_waiting_for_a_window_joins_once_its_holds_record_says_one_is_joined() 
     record(&held, "counted1", Some(1));
 
     let ended = until("the join ends", || join.0.try_wait().ok().flatten());
-    assert_eq!(ended.code(), Some(3), "ending as its join did");
+    assert_eq!(ended.code(), Some(7), "ending as its join did");
     assert_eq!(
         lines_of(&home.path().join("asked"), "run"),
         1,
@@ -2327,13 +2329,13 @@ fn each_set(modes: &str, asked: &[&str]) -> bool {
 
 /// An `ssh` in `home` that says each run in `asked` and the modes
 /// of the terminal it reads in `modes`, a line `--` after each, and
-/// ends 3, as a join there that ended so.
+/// ends 7, as a join there that ended so.
 fn ssh_that_says_its_terminal(home: &Path) {
     program(
         home,
         "ssh",
         &format!(
-            "stty -a >> '{modes}' 2>&1\necho -- >> '{modes}'\necho run >> '{asked}'\nexit 3\n",
+            "stty -a >> '{modes}' 2>&1\necho -- >> '{modes}'\necho run >> '{asked}'\nexit 7\n",
             modes = home.join("modes").display(),
             asked = home.join("asked").display()
         ),
@@ -2391,7 +2393,7 @@ fn ssh_that_leaves_its_terminal_raw(home: &Path) {
         "ssh",
         &format!(
             "stty -a >> '{modes}' 2>&1\necho -- >> '{modes}'\necho run >> '{asked}'\n\
-             stty raw -echo\nexit 3\n",
+             stty raw -echo\nexit 7\n",
             modes = home.join("modes").display(),
             asked = home.join("asked").display()
         ),
@@ -2449,7 +2451,7 @@ fn ssh_that_drops_leaving_its_terminal_raw(home: &Path) {
         &format!(
             "stty -a >> '{modes}' 2>&1\necho -- >> '{modes}'\necho run >> '{asked}'\n\
              if [ \"$(($(wc -l < '{asked}')))\" -le 1 ]; then\n\
-             stty raw -echo\nexit 255\nfi\nexit 3\n",
+             stty raw -echo\nexit 255\nfi\nexit 7\n",
             modes = home.join("modes").display(),
             asked = home.join("asked").display()
         ),
@@ -2576,14 +2578,14 @@ fn a_join_that_follows_from_a_wait_on_a_carry_starts_on_the_terminal_as_it_was()
 /// An `ssh` in `home` that says each run in `asked` and the modes
 /// of the terminal it reads in `modes`, a line `--` after each, and
 /// ends its first run 79, as a join there whose far program quit
-/// unasked, and each run after 3.
+/// unasked, and each run after 7.
 fn ssh_that_quits_unasked_once(home: &Path) {
     program(
         home,
         "ssh",
         &format!(
             "stty -a >> '{modes}' 2>&1\necho -- >> '{modes}'\necho run >> '{asked}'\n\
-             if [ \"$(wc -l < '{asked}')\" -eq 1 ]; then exit 79; fi\nexit 3\n",
+             if [ \"$(wc -l < '{asked}')\" -eq 1 ]; then exit 79; fi\nexit 7\n",
             modes = home.join("modes").display(),
             asked = home.join("asked").display()
         ),
