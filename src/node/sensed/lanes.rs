@@ -107,14 +107,30 @@ impl<S: Store> Shared<S> {
     /// `wake`: the session standing here whose presence the node
     /// stamped with that wake and that goes by that address, told only
     /// as its hold names it; or why that hold holds no such cell,
-    /// which says nothing of the cell.
+    /// which says nothing of the cell, and what it reads instead: the
+    /// cell of the first presence standing here that the node stamped
+    /// with that wake, by the address that presence gives.
     fn lane(&self, wake: &str, cell: &str) -> Result<Reader, String> {
         let stamped = |presence: &Value| presence.get("wake").and_then(Value::as_str) == Some(wake);
-        standing_here(&self.standing(), &self.machine)
+        let held: Vec<_> = standing_here(&self.standing(), &self.machine)
             .into_iter()
-            .find(|here| here.address == cell && stamped(&here.presence))
-            .map(|here| Reader::Session(here.id, Proof::Named))
-            .ok_or_else(|| "the hold that asks runs no cell that senses by that address".to_owned())
+            .filter(|here| stamped(&here.presence))
+            .collect();
+        if let Some(here) = held.iter().find(|here| here.address == cell) {
+            return Ok(Reader::Session(here.id.clone(), Proof::Named));
+        }
+        Err(match held.first() {
+            Some(own) => format!(
+                "the hold that asks runs no cell that senses by that address: the same ask \
+                 naming a cell it runs, `mycelium sensed --cell {}`, reads what that cell senses",
+                own.address
+            ),
+            None => "the hold that asks runs no cell that senses by that address, and it runs \
+                     none that senses here, so no read through it works, nor is it the person's \
+                     to do by hand: tell your orchestrator, as a finding, that this hold runs no \
+                     cell that senses"
+                .to_owned(),
+        })
     }
 
     /// Whether a session standing here that senses goes by `cell`,

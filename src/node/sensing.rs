@@ -505,7 +505,10 @@ fn shut_to(unit: &Unit, open: &Open, fence: Fence) -> (String, Option<String>) {
                 )
             }
             Err(untold) => format!(
-                "{unit} isn't open on this machine to a cell whose fence can't be told: {untold}"
+                "{unit} isn't open on this machine to a cell whose fence can't be told: \
+                 {untold}; it is held to what is open to every cell, and no ask of such a cell \
+                 tells its fence, nor is it the person's to do by hand: tell your orchestrator, \
+                 as a finding, that a cell whose fence can't be told wants {unit}"
             ),
         };
         return (why, None);
@@ -1121,7 +1124,9 @@ impl Sensing {
                 let maker = &held.maker;
                 let why = format!(
                     "{unit} isn't open on {maker}, the machine that made this room and \
-                     reads it for it, to {judged}"
+                     reads it for it, to {judged}: no ask of a cell here opens it, nor is it \
+                     the person's to do by hand: tell your orchestrator, as a finding, that \
+                     {judged} on this room wants {unit}"
                 );
                 Some((unit, why))
             };

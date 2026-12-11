@@ -605,11 +605,16 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             None if holds(&standing, &self.machine, None, cell) => {
                 Ok(Reader::Person(cell.to_owned()))
             }
-            None => Err("no cell of this machine senses by that address".to_owned()),
+            None => Err(format!(
+                "no cell of this machine senses by that address: `mycelium --realm {} cells \
+                 --all` lists each cell by its address, and the same ask naming one of this \
+                 machine's reads what it senses",
+                self.realm
+            )),
             Some((session, proof)) if holds(&standing, &self.machine, Some(&session), cell) => {
                 Ok(Reader::Session(session, proof))
             }
-            Some(_) => Err("the session that asks isn't the cell it names".to_owned()),
+            Some((session, _)) => Err(not_its_cell(&standing, &self.machine, &session)),
         }))
     }
 
@@ -633,6 +638,27 @@ fn holds(standing: &[store::Presence], machine: &str, session: Option<&str>, cel
     standing_here(standing, machine)
         .iter()
         .any(|here| here.address == cell && session.is_none_or(|session| here.id == session))
+}
+
+/// Why `session`, proved to ask, reads nothing of the cell it named,
+/// and what it reads instead: its own cell's, by the address the
+/// presences `standing` on `machine` give the first presence of it
+/// that senses here, the one its records are kept by. Never one the
+/// asker said.
+fn not_its_cell(standing: &[store::Presence], machine: &str, session: &str) -> String {
+    let standing = standing_here(standing, machine);
+    match standing.iter().find(|here| here.id == session) {
+        Some(own) => format!(
+            "the session that asks isn't the cell it names: a session reads what its own cell \
+             senses, and the same ask naming its own, `mycelium sensed --cell {}`, reads it",
+            own.address
+        ),
+        None => "the session that asks isn't the cell it names, and no cell of this machine that \
+                 senses is that session, so no read here works for it, nor is it the person's to \
+                 do by hand: tell your orchestrator, as a finding, that this session stands as \
+                 no cell here that senses"
+            .to_owned(),
+    }
 }
 
 mod again;
