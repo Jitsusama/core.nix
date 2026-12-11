@@ -397,8 +397,11 @@ Programs run beside the repository rather than built into the command:
   commit of another kind changed as not run in its new words. A
   head that adds no test is built for those a `test` commit changed
   and for them alone, where it holds a commit of another kind and
-  no merge: it ends 0 however each of them ends, and 2 wherever a
-  head that adds a test would for a tree that can't be built. No
+  no merge: it ends 0 however each of them ends, its last line
+  saying they ran on main's code, and 2 where a head that adds a
+  test would before any is judged: a commit that can't be laid
+  back, main's code that doesn't compile with the test as changed,
+  a cargo that ran no test at all. No
   result of one changes how a run ends, but they ride the one run:
   one that kills its test program takes the results of the tests
   added in it with it, and the run then ends 2, and one that never
