@@ -233,6 +233,25 @@ impl Tray {
         held.unrested |= held.units.len() != known + rested;
     }
 
+    /// Lets go of what each unit `shut` holds is held to hold, as the
+    /// machine that made this room says it is shut to cells here: it
+    /// is no newer than that word, so a cell that comes to sense one
+    /// is told nothing of it until that machine tells it again.
+    pub(super) fn let_go_of_shut(&self, shut: &[Unit]) {
+        let mut held = self.lock();
+        let Held {
+            units,
+            unjudged,
+            unrested,
+            ..
+        } = &mut *held;
+        let known = units.len() + unjudged.len();
+        let open = |unit: &Unit, _: &mut Kept| !shut.iter().any(|by| by.holds(unit));
+        units.retain(open);
+        unjudged.retain(open);
+        *unrested |= units.len() + unjudged.len() != known;
+    }
+
     /// The count the newest record or unit moved at.
     pub(super) fn seq(&self) -> u64 {
         self.lock().seq

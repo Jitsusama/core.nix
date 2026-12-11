@@ -950,7 +950,8 @@ impl Sensing {
     /// after asks of it failed or a new link reaches it
     /// ([`Self::let_go_of_maker`]); at most
     /// [`SHUT_BY_MAKER_MOST`] are, and one past them is asked of again
-    /// as cells sense it.
+    /// as cells sense it. What the tray held of one newly kept is let
+    /// go of ([`Tray::let_go_of_shut`]): it is no newer than the word.
     pub(super) fn shut_by_maker(
         &self,
         maker: &str,
@@ -960,7 +961,7 @@ impl Sensing {
         let mut kept = (self.shut_by_maker)
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        let mut moved = false;
+        let (mut moved, mut newly) = (false, Vec::new());
         for unit in shut {
             let Some(&fence) = fences.get(unit) else {
                 continue;
@@ -974,8 +975,11 @@ impl Sensing {
                 }
                 None => continue,
             }
+            newly.extend(Unit::parse(unit));
             moved = true;
         }
+        drop(kept);
+        self.tray.let_go_of_shut(&newly);
         moved
     }
 

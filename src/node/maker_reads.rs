@@ -25,7 +25,9 @@
 //! passed, after the waits of an ask that failed. A unit that end
 //! says is shut at the fence it was asked at is asked of no more,
 //! and each cell here held as strictly is refused it, saying so
-//! ([`super::sensing::Sensing::shut_by_maker`]); the fence asked is
+//! ([`super::sensing::Sensing::shut_by_maker`]), and what was kept
+//! of it is let go, so a cell that comes to sense it is told nothing
+//! older than that end's word; the fence asked is
 //! the strictest of the cells that sense it, so once those are
 //! refused a looser cell's sense is asked of again. Such a unit is
 //! asked of again as a cell here comes to sense it anew, and every
