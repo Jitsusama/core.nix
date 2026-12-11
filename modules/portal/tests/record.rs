@@ -312,25 +312,38 @@ fn a_record_the_node_refuses_ends_it_as_not_found_in_the_node_s_words_alone() {
     assert_eq!(said.lines().count(), 1, "one line: {said:?}");
 }
 
-/// The program given `notes` as its words after the one that names
-/// them so, with nothing in its environment but the zone its clock
-/// reads the time in.
-fn told(notes: &[&str]) -> Command {
+/// The program given `notes` in a file under `folder`, as the window
+/// hands them over, each word ended by a NUL, with nothing in its
+/// environment but the zone its clock reads the time in.
+fn told(folder: &Folder, notes: &[&str]) -> Command {
+    let file = folder.0.join("notes");
+    let words: String = notes.iter().flat_map(|word| [word, "\0"]).collect();
+    fs::write(&file, words).expect("the notes are written");
     let mut program = Command::new(env!("CARGO_BIN_EXE_portal-record"));
-    program.arg("--notes").args(notes).env_clear();
+    program.arg("--notes").arg(file).env_clear();
     program.env("TZ", "UTC");
     program
 }
 
 #[test]
-fn notes_are_written_as_a_page_into_a_pipe_and_it_ends_with_no_log_looked_for() {
+fn notes_are_read_from_their_file_once_and_written_as_a_page_into_a_pipe() {
+    let folder = Folder::of("notes");
     let notes = [
         ["1797000362", "the gate", "no command foo"],
         ["1797000400", "walk", "nothing sent"],
     ];
-    let ran = told(&notes.concat()).output().expect("the program runs");
+    let mut program = told(&folder, &notes.concat());
+    let ran = program.output().expect("the program runs");
     let said = String::from_utf8_lossy(&ran.stderr);
     assert_eq!(ran.status.code(), Some(0), "how it ended: {said}");
+    // Nothing reads them twice, so the file is gone once they are
+    // read, and asked again there is none to read.
+    let left = folder.0.join("notes").exists();
+    assert!(!left, "the file of notes was left behind");
+    let again = program.output().expect("the program runs");
+    let said = String::from_utf8_lossy(&again.stderr);
+    assert_eq!(again.status.code(), Some(1), "no file: {said}");
+    assert!(said.contains("couldn't be read"), "what it said: {said:?}");
     let page = String::from_utf8_lossy(&ran.stdout);
     let rows = [
         " Fri 11 Dec",
@@ -341,7 +354,7 @@ fn notes_are_written_as_a_page_into_a_pipe_and_it_ends_with_no_log_looked_for() 
         assert!(page.contains(row), "no row {row:?}: {page:?}");
     }
     // With none to write the page says so, and is still a page.
-    let none = told(&[]).output().expect("the program runs");
+    let none = told(&folder, &[]).output().expect("the program runs");
     assert_eq!(none.status.code(), Some(0), "no notes at all");
     let page = String::from_utf8_lossy(&none.stdout);
     assert!(page.contains("told you nothing yet"), "the page: {page:?}");
@@ -349,7 +362,8 @@ fn notes_are_written_as_a_page_into_a_pipe_and_it_ends_with_no_log_looked_for() 
 
 #[test]
 fn notes_that_aren_t_three_words_each_or_come_with_a_session_are_asked_wrongly() {
-    let ran = told(&["1797000362", "the gate"]).output();
+    let folder = Folder::of("notes-not-threes");
+    let ran = told(&folder, &["1797000362", "the gate"]).output();
     let ran = ran.expect("the program runs");
     let said = String::from_utf8_lossy(&ran.stderr);
     assert_eq!(ran.status.code(), Some(64), "two words: {said}");
@@ -358,11 +372,23 @@ fn notes_that_aren_t_three_words_each_or_come_with_a_session_are_asked_wrongly()
         "what it said: {said:?}"
     );
     assert_eq!(ran.stdout, b"", "it wrote a page of no notes");
-    let ran = told(&["noon", "the gate", "said"]).output();
+    let ran = told(&folder, &["noon", "the gate", "said"]).output();
     let ran = ran.expect("the program runs");
     assert_eq!(ran.status.code(), Some(64), "a when that is no count");
-    let folder = Folder::of("notes-and-a-session");
-    let ran = asked(&folder, "s1").arg("--notes").output();
+    let ran = told(&folder, &[]).arg("s1").output();
     let ran = ran.expect("the program runs");
     assert_eq!(ran.status.code(), Some(64), "a session and notes");
+    // A link laid where the file is named is followed to nothing.
+    let file = folder.0.join("notes");
+    fs::write(folder.0.join("his"), "1797000362\0his\0own\0").expect("a file is written");
+    std::os::unix::fs::symlink(folder.0.join("his"), &file).expect("a link is laid");
+    let mut linked = Command::new(env!("CARGO_BIN_EXE_portal-record"));
+    let ran = linked.arg("--notes").arg(&file).env_clear().output();
+    let ran = ran.expect("the program runs");
+    assert_eq!(ran.status.code(), Some(1), "a link was read through");
+    assert_eq!(ran.stdout, b"", "it wrote a page from a link");
+    assert!(
+        folder.0.join("his").exists(),
+        "what the link named was removed"
+    );
 }

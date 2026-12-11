@@ -1,5 +1,5 @@
 //! portal-record [--socket PATH] [--keeps ROWS] SESSION
-//! portal-record --notes [WHEN CELL SAID]...
+//! portal-record --notes FILE
 //!
 //! Writes one session's record to the terminal it runs on, as a page:
 //! what Joel typed, what the model wrote and each tool it called,
@@ -30,11 +30,14 @@
 //! that as its newest rows under a first row that says how many
 //! came before (`portal::record::Shown`).
 //!
-//! For `:messages` the portal runs it with the notes its line has
-//! told him as its words, `--notes` before them, and it writes
-//! those as a page in a session's place (`portal::record::Notes`):
-//! the window holds them and no file does, and a page is what its
-//! keys move over. Into a pipe it writes them and ends.
+//! For `:messages` the portal runs it with `--notes` and a file
+//! that holds the notes its line has told him, and it writes those
+//! as a page in a session's place (`portal::record::Notes`), since
+//! a page is what the window's keys move over. The file is the
+//! window's, read by his account alone, and is removed here once
+//! read: the notes are no words of this program's, which every
+//! account on the machine could read. Into a pipe it writes them
+//! and ends.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -85,8 +88,8 @@ fn help() -> Help {
         "what the portal runs for :Record, the session by its id",
     )
     .example(
-        "portal-record --notes 1797000362 'the gate' 'no command foo'",
-        "what the portal runs for :messages, three words to a note",
+        "portal-record --notes /run/user/1000/portal-notes-4242-0",
+        "what the portal runs for :messages, the notes in a file of its own",
     )
     .argument("<session>", "the session's id, as its log's name ends")
     .option(
@@ -98,15 +101,18 @@ fn help() -> Help {
         "the rows its terminal keeps: a longer record is its newest, under how many came before",
     )
     .option(
-        "--notes",
-        "writes every word after it as a page of notes in a session's place, three to a note: \
-         when it was said in seconds since 1970, the cell it was said over and what was said",
+        "--notes FILE",
+        "writes the notes in FILE as a page in a session's place and removes it: three words a \
+         note, each ended by a NUL, when it was said in seconds since 1970, the cell and what",
     )
     .exit(
         Exit::NotFound,
         "the session has no log on this machine, and no node gave its record",
     )
-    .exit(Exit::Failed, "its log couldn't be read")
+    .exit(
+        Exit::Failed,
+        "its log or the file of notes couldn't be read",
+    )
     .exit(
         Exit::Config,
         "nothing says where pi keeps its sessions' logs",
@@ -286,7 +292,8 @@ struct Asked<'line> {
 ///
 /// Asked wrongly, 64: an option it doesn't take, one with no value
 /// or a value that is no count, notes that aren't three words each,
-/// or neither one session nor notes.
+/// or neither one session nor notes. Failed, 1: a file of notes
+/// that couldn't be read.
 fn asked(args: &[String]) -> Result<Asked<'_>, Failure> {
     let wrongly = |how: &str| Failure::new(Exit::Usage, how).try_this("portal-record --help");
     let (mut sessions, mut socket, mut keeps) = (Vec::new(), None, None);
@@ -305,9 +312,13 @@ fn asked(args: &[String]) -> Result<Asked<'_>, Failure> {
                 keeps = Some(rows.ok_or_else(|| wrongly("--keeps takes a count of rows"))?);
             }
             "--notes" => {
-                let words: Vec<String> = args.by_ref().cloned().collect();
+                let file = args.next().ok_or_else(|| wrongly("--notes takes a file"))?;
                 let threes = "--notes takes three words a note: when, the cell and what was said";
-                told = Some(Notes::of(&words).ok_or_else(|| wrongly(threes))?);
+                let read = Notes::handed(Path::new(file)).map_err(|why| {
+                    let unread = format!("the notes in {file} couldn't be read");
+                    Failure::new(Exit::Failed, unread).because(why.to_string())
+                })?;
+                told = Some(read.ok_or_else(|| wrongly(threes))?);
             }
             option if option.starts_with('-') && option.len() > 1 => {
                 return Err(flags::no_option("portal-record", option, &OPTIONS));

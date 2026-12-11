@@ -621,10 +621,16 @@ impl<Out: Write> Window<Out> {
         // The cell shown is said for as long as he looks at a window
         // still open on one, and whichever cell that has come to be.
         // A record over it is what he looks at, and its cell isn't.
-        if self.focus.has && matches!(ended, Ok(None)) && !self.reads_a_record() {
-            self.shows.keep(&self.cell.address);
+        let changed = if self.focus.has && matches!(ended, Ok(None)) && !self.reads_a_record() {
+            self.shows.keep(&self.cell.address)
         } else {
-            self.shows.gone();
+            self.shows.gone()
+        };
+        // And the journal says each change, so a bell rung for a cell
+        // can be judged by what the shell had been told by then.
+        if changed {
+            let (looks, keys) = (self.shows.looked(), self.focus.has);
+            self.journal.looked(&self.cell, looks, keys);
         }
         if matches!(ended, Ok(Some(Ended::Went { .. }))) {
             self.where_he_was.forget(&self.cell.address);
@@ -8723,6 +8729,41 @@ mod tests {
     }
 
     #[test]
+    fn the_journal_says_each_time_what_the_shell_is_told_of_where_he_looks_changes() {
+        let (heard, journal, folder) = journal::tests::listening("looks");
+        let (opens, _state) = showing("shows-journalled", "echo ready; sleep 30", Came::Named);
+        let mut opened = window_on(opens, (60, 9));
+        opened.window.journal = journal;
+        opened.until("ready");
+        let next = || journal::tests::next(&heard);
+        // What the window hears with the keys its terminal's all
+        // along changes nothing told, and nothing is said.
+        let silent = Told::Node(Heard::Silent);
+        opened.window.hear(silent).expect("it hears");
+        assert_eq!(next(), None, "said with nothing changed");
+        let lost = Told::Terminal(Event::FocusLost, Instant::now());
+        opened.window.hear(lost).expect("it hears");
+        let left = next().expect("the keys leaving");
+        assert!(
+            left.starts_with("MESSAGE=says he looks at no cell, the keys gone: GATE01 (")
+                && left.ends_with("\nPORTAL_LOOKS=no\nPORTAL_KEYS=no\n"),
+            "the keys leaving was said as {left:?}"
+        );
+        let lost = Told::Terminal(Event::FocusLost, Instant::now());
+        opened.window.hear(lost).expect("it hears");
+        assert_eq!(next(), None, "the keys gone still was said again");
+        let gained = Told::Terminal(Event::FocusGained, Instant::now());
+        opened.window.hear(gained).expect("it hears");
+        let back = next().expect("the keys coming back");
+        assert!(
+            back.starts_with("MESSAGE=says he looks at GATE01 (")
+                && back.ends_with("\nPORTAL_LOOKS=yes\nPORTAL_KEYS=yes\n"),
+            "the keys coming back was said as {back:?}"
+        );
+        journal::tests::gone(&folder);
+    }
+
+    #[test]
     fn a_cell_that_asks_is_told_where_the_focus_is_as_it_asks_and_once_as_it_changes() {
         let hears = |opened: &mut Opened, event: Event| {
             let told = Told::Terminal(event, Instant::now());
@@ -12824,17 +12865,23 @@ mod tests {
     #[test]
     fn messages_reads_back_what_the_line_told_him_and_goes_back_to_the_cell() {
         // The page's program is a shell's script here. It says how
-        // many words it was given after the one that names them
-        // notes, and of each three the cell and what was said.
-        let page = "echo $1 of $(($# - 1)); shift; \
-            while [ $# -gt 0 ]; do echo \"$2: $3\"; shift 3; done; sleep 30";
+        // many words are in the file it was named after the word
+        // for notes, each ended by a NUL, and of each three the
+        // cell and what was said, and removes the file as the
+        // program does.
+        let page = "echo $1 of $(tr '\\0' '\\n' < \"$2\" | wc -l); tr '\\0' '\\n' < \"$2\" | \
+            while read -r at && read -r cell && read -r said; do echo \"$cell: $said\"; done; \
+            rm \"$2\"; sleep 30";
         let mut opened = recorded_by("echo the gate; sleep 30", page);
         for wrong in ["nonsense", "messages!", "messages now"] {
             runs(&mut opened, wrong);
             opened.window.draw().expect("it draws");
         }
         runs(&mut opened, "messages");
-        let (rows, ended) = opened.until("--notes of 9");
+        opened.until("--notes of 9");
+        // The page is whole once its last note is on it: the script
+        // says how many it was given before it says the first.
+        let (rows, ended) = opened.until("Gate on a Room: invalid argument");
         assert_eq!(ended, None, "the page ended the window");
         for said in ["no command nonsense", "no ! allowed", "invalid argument"] {
             let told = format!("Gate on a Room: {said}");
@@ -12859,9 +12906,8 @@ mod tests {
         // one more, and what the row said of the page itself was
         // never one.
         runs(&mut opened, "mes");
-        let (rows, _) = opened.until("--notes of 12");
-        let cancelled = "Gate on a Room: nothing cancelled";
-        assert!(rows.iter().any(|row| row.contains(cancelled)), "{rows:?}");
+        opened.until("--notes of 12");
+        opened.until("Gate on a Room: nothing cancelled");
         // What closes the window closes the page, and the cell is
         // there unnamed: the line named it all the while.
         opened.window.named = None;
@@ -12886,10 +12932,20 @@ mod tests {
         runs(&mut opened, "messages");
         opened.until("all said in --notes");
         assert_eq!(record_said(&opened), "messages \u{b7} :q goes back");
+        // This page's program read no file, so the notes it was
+        // handed are there still.
+        let unread = opened.window.recorded.told.handed.clone();
+        let unread = unread.expect("the notes were handed over in a file");
+        assert!(unread.exists(), "the page was named no file");
         runs(&mut opened, "q");
         back_at_the_gate(&mut opened, ":q");
         opened.window.recorded.program = vec!["/nowhere/portal-record".to_owned()];
         runs(&mut opened, "messages");
+        // Neither that file nor the one no program was started on
+        // is left.
+        assert!(!unread.exists(), "a file no page read was left");
+        let left = &opened.window.recorded.told.handed;
+        assert_eq!(left, &None, "a file no program reads was left");
         let note = opened.window.modes.note.clone().unwrap_or_default();
         assert_eq!(
             note.first().map(String::as_str),
