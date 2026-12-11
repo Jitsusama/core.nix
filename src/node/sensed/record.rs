@@ -238,6 +238,18 @@ impl Record {
         self.roused > after
     }
 
+    /// Marks this record as moved by a saying that may wake its cell
+    /// where such a saying finds `unit` as a lane alone left it: where
+    /// it senses `unit` and moved since it last was so marked, the
+    /// unit among what it moved by. Whether it was marked.
+    pub(super) fn rouse_for(&mut self, unit: &Unit) -> bool {
+        let rouses = self.seq > self.roused && self.senses(unit);
+        if rouses {
+            self.roused = self.seq;
+        }
+        rouses
+    }
+
     /// Whether this is a sense taken of `unit`, or of one above it.
     pub(super) fn senses(&self, unit: &Unit) -> bool {
         matches!(&self.stands, Stands::Taken(sense) if sense.unit().holds(unit))

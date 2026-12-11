@@ -26,7 +26,8 @@ pub(super) enum Sayer {
     Own,
     /// The lanes' account's, on a room ([`super::lanes`]): any lane's
     /// word, so a move it makes wakes no parked cell, since a wake is
-    /// a turn the cell pays for.
+    /// a turn the cell pays for, until the node's own word says the
+    /// same ([`rouse_for`]).
     Lanes,
 }
 
@@ -84,6 +85,17 @@ fn no_room(
     }
 }
 
+/// Marks each of `records` that senses `unit`, whose last move a lane
+/// alone said, as moved by a saying that may wake its cell, the node's
+/// own word now saying what the lane said; whether any was.
+fn rouse_for(records: &mut BTreeMap<(String, String), Record>, unit: &Unit) -> bool {
+    let mut roused = false;
+    for record in records.values_mut() {
+        roused |= record.rouse_for(unit);
+    }
+    roused
+}
+
 impl Tray {
     /// Takes `lines` as [`Self::found_by`] does, the node's own word
     /// or the person's.
@@ -107,7 +119,8 @@ impl Tray {
     /// alone counts as moved and feeds no cell. A line that is none
     /// of the source's is refused whole and the rest are still taken.
     /// Each record it moves is marked as moved by a saying that may
-    /// wake its cell where `by` is the node's own or the person's.
+    /// wake its cell where `by` is the node's own or the person's, as
+    /// is each that a lane's move it finds again moved ([`rouse_for`]).
     ///
     /// # Errors
     ///
@@ -141,6 +154,7 @@ impl Tray {
         } = &mut *held;
         rooms.let_go();
         let (mut room, mut full, mut why) = (reads.room(units.keys()), false, None);
+        let mut roused = false;
         for line in lines {
             let said = match reads.line(line) {
                 Ok(said) => said,
@@ -165,6 +179,10 @@ impl Tray {
                 if let Some(kept) = units.get_mut(&said.unit) {
                     kept.said = now;
                     *unrested = true;
+                    if by == Sayer::Own && kept.lanes_alone {
+                        kept.lanes_alone = false;
+                        roused |= rouse_for(records, &said.unit);
+                    }
                 }
                 continue;
             }
@@ -203,6 +221,7 @@ impl Tray {
                 ended: ends,
                 said: now,
                 moved: *seq,
+                lanes_alone: by == Sayer::Lanes,
             };
             units.insert(said.unit, kept);
             *unrested = true;
@@ -210,8 +229,9 @@ impl Tray {
         rooms.moved(found.moved);
         *unrested |= let_go(units, now);
         drop(held);
-        // Only a record that moved is a word to a cell that waits.
-        if !found.fed.is_empty() {
+        // Only a record that moved is a word to a cell that waits, and
+        // one a lane moved that may now wake its cell to the node.
+        if !found.fed.is_empty() || roused {
             self.told.send_modify(|told| *told += 1);
         }
         Ok(found)

@@ -7,10 +7,12 @@
 //! address the park's own marker says it answers to, never to one only
 //! its presence says, so no other cell is asked of what it senses.
 //!
-//! Only a move the node's own reader or the person's own login said
-//! rouses a cell: one a room's lane said is any lane's word, and a
-//! wake is a turn the cell pays for
-//! ([`super::super::sensed::Tray::moved_after`]).
+//! Only a move the node's own reader, the person's own login or, on a
+//! room, the machine that made it said rouses a cell: one a room's lane
+//! said is any lane's word, and a wake is a turn the cell pays for
+//! ([`super::super::sensed::Tray::moved_after`]). A lane's move rouses
+//! once one of those says what it holds, which then finds nothing
+//! moved of its own.
 //!
 //! A move many parked cells sense, as a main's, must not wake them all
 //! in one second, so each wake is put off by a draw of up to
