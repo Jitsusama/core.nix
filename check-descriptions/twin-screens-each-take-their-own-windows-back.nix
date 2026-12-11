@@ -7,6 +7,9 @@
   walk; keeps, for a walk joined after Joel's focus moved, the screen in use as it began; gives
   twin sessions a connector each, as the places each one's own boot kept say; puts a session
   kept on a screen that's gone on the screen in use as its walk began, the other twin; notes a
-  window away from a screen named constructor or __proto__ as any other, without a throw; and
-  ends each walk before the next case begins, starting nothing for a session in a gone folder
+  window away from a screen named constructor or __proto__ as any other, without a throw;
+  ends each walk before the next case begins, starting nothing for a session in a gone folder;
+  for the walk a boot runs by itself, puts a window back with no focus asked and never the one
+  he is in, ending at the pass after the walk's end; spends the boot's once at his own press;
+  and, finding no boot noted, notes this one
 ''

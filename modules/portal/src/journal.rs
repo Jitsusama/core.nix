@@ -107,6 +107,14 @@ impl Journal {
         self.send(Weight::Said, &message, &fields);
     }
 
+    /// Says that something the portal keeps of him couldn't be read
+    /// or written, as `why` puts it. No line of the window's showed
+    /// him so, since it goes on with what it holds, and this is
+    /// where a thing found missing later is looked for.
+    pub fn failed(&self, why: &str) {
+        self.send(Weight::Failed, &kept(why), &[]);
+    }
+
     /// Says the window ended, over the cell at `address`, and `how`.
     pub fn ended(&self, address: &str, weight: Weight, how: &str) {
         let (address, how) = (kept(address), kept(how));
