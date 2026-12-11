@@ -1317,7 +1317,9 @@ or launchd, and [`home.nix`][2] the account's.
   asked for has no account. The disks are then a row of places under
   the head, laid out of the flow over room the page already keeps,
   between the standing line and the hold's first ink, so a disk told
-  later moves nothing: the row and the hold share one positioned box
+  later moves nothing, and the drawing writes no word over its hull's
+  rail however full the disk, a figure the water or a line would lift
+  there standing under the line or under the swell: the row and the hold share one positioned box
   after the head, and the head and the hero stay unpositioned for the
   head's "?". The row is one line, which scrolls sideways within itself
   where the mounts outrun it and never wraps onto the drawing. A word holding a

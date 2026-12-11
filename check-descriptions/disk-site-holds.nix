@@ -23,7 +23,8 @@
   standing line saying why and no socket's path, and nothing twice where no reason was given,
   the sentence's turns, the lede counting classes alone as classes and naming a row beside
   them past its line by its own name; every crate of the hold to scale and never over the
-  water, a name drawn as words where it fits, each figure clear of the lines, and what has
+  water, a name drawn as words where it fits, each figure clear of the lines, no word over
+  the hull's rail however full the disk or high the line, and what has
   gone since the count said only where it stands clear of the water, the line and the line's
   words; and the rows, the sum, the log with each drive followed by its name, swap-out said
   once and no day after today, and the stores, with every word of a record drawn as words,

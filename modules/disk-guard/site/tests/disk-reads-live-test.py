@@ -29,7 +29,8 @@ its head's "?" opens, with no key and no switch in that head, show a second
 disk as a place to go, move nothing when one is told later and lay the disks'
 row wholly under the head and over the hold's first ink, where a press on the
 head's link still arrives, keep nine disks on that one line, which scrolls
-within itself, keep a disk through an address that names none, take words in
+within itself, keep the row's foot over the hold's first ink once the disk shown
+is nearly full, keep a disk through an address that names none, take words in
 the address that open on no slash as no disk and say a long mount back cut,
 say a disk asked for whose record it can't read as unread and never as untold,
 say a disk asked for and no longer told, keep to its budget, and pass
@@ -1314,6 +1315,91 @@ def test_disks_past_what_their_row_holds_stay_on_its_one_line_which_scrolls_with
         expect(places.last, "the place of the disk shown stayed out of the row").to_be_in_viewport(
             ratio=0.99
         )
+    finally:
+        opened.close()
+
+
+# Three more mounts, long enough that at a desk's width their places run over where the
+# wide drawing writes its figures beside the hull.
+WIDE_MOUNTS = ["/home", "/run/media/someone/backups", "/var/lib/machines"]
+# Where the places and the drawing's two figures beside the hull stand across the page:
+# the left of the first place and the right of the last, then the left and right of what
+# is in the hold and of Joel's line, as far as each is in the window.
+ACROSS = """() => {
+  const sides = (part) => {
+    const { left, right } = part.getBoundingClientRect();
+    return [Math.max(0, left), Math.min(innerWidth, right)];
+  };
+  const places = [...document.querySelectorAll("#disks a")].map(sides);
+  const named = (name) =>
+    sides([...document.querySelectorAll("#hull text.name")].find((words) =>
+      words.textContent === name));
+  return [
+    [Math.min(...places.map(([left]) => left)), Math.max(...places.map(([, right]) => right))],
+    named("in the hold"),
+    named("your line"),
+  ];
+}"""
+
+
+def full_at(day: Record, share: float, line: float) -> Record:
+    """Give the day's disk as the daemon reads it `share` full, Joel's line at `line` of it."""
+    size = bytes_of(day, "size_bytes")
+    budgets = listed(day, "budgets")
+    for held in budgets:
+        if held["on"] == "healthy":
+            held["budget_bytes"] = round(size * line)
+    return {**since(day, round(size * share) - bytes_of(day, "used_bytes")), "budgets": budgets}
+
+
+@pytest.mark.parametrize("mounts", [WIDE_MOUNTS, MORE_MOUNTS], ids=["four disks", "nine disks"])
+def test_the_disks_row_lies_clear_of_the_drawings_words_however_full_the_disk_shown(
+    browser: Browser,
+    disk_served: Served,
+    accounting_daemon: StandIn,
+    day: Record,
+    mounts: list[str],
+) -> None:
+    root, _ = disk_served
+    size = SIZES[-1]
+    opened = Opened(browser, f"{root}disk/", size, "dark")
+    try:
+        opened.first(drawn)
+        page = opened.page
+        alone: Stands = page.evaluate(STANDS)
+        accounting_daemon.tell("disk-account", changed=[mounted(day, mount) for mount in mounts])
+        places = page.locator("#disks a")
+        expect(places, "the disks weren't each a place").to_have_count(
+            len(mounts) + 1, timeout=PACE_MS
+        )
+        # The wide drawing writes what is in the hold over the water and Joel's line over
+        # the line, so a disk nearly full, or a line set nearly at its size, would lift
+        # them into the room over the hull's rail, where the row lies.
+        for share, line in ((0.95, 0.97), (0.995, 0.97)):
+            where = f"at {size} with {len(mounts) + 1} disks, the one shown {share:.1%} full"
+            accounting_daemon.tell("disk-account", changed=[full_at(day, share, line)])
+            expect(page.locator("#said"), "the disk's new use wasn't heard").to_contain_text(
+                f"{share:.1%} full", timeout=PACE_MS
+            )
+            for words in ("in the hold", "your line"):
+                expect(page.locator("#hull"), f"the hold stopped saying {words}").to_contain_text(
+                    words
+                )
+            across, hold, mark = page.evaluate(ACROSS)
+            # Else the places stand between the two figures, and the case holds nothing.
+            between = (
+                f"the places run from {across[0]:.0f} to {across[1]:.0f} px across the page "
+                f"{where}, clear of the hold's figures, which end at {hold[1]:.0f} and start "
+                f"at {mark[0]:.0f}"
+            )
+            assert across[0] < hold[1], between
+            assert across[1] > mark[0], between
+            stands: Stands = page.evaluate(STANDS)
+            assert (stands["head"], stands["hold"]) == (alone["head"], alone["hold"]), (
+                f"the head and the hold stood at {alone['head']} and {alone['hold']} with one "
+                f"disk and at {stands['head']} and {stands['hold']} {where}"
+            )
+            the_row_lies_over_the_holds_room(stands, where)
     finally:
         opened.close()
 

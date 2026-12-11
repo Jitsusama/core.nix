@@ -67,8 +67,9 @@ html:not([data-theme="light"]) body {
    the gap the hero keeps between the head and the hold, and the 16 px the
    hold's drawing leaves clear over its hull's rail (hold.ts: the rail is 13
    over the deck, the deck HOLD.over under the drawing's top, and its line
-   1.5 wide), so its foot stands on that rail and its top short of the
-   standing line. The hatch is the box that places it: the row and the hold
+   1.5 wide, and a figure the water or a line would lift over the rail is
+   written under it), so its foot stands on that rail and its top short of
+   the standing line. The hatch is the box that places it: the row and the hold
    in one positioned box after the head. The hero and the head stay
    unpositioned, since the head's "?" stands in the page's corner only while
    nothing between it and the page is positioned (head.css).

@@ -59,6 +59,34 @@ function waterOf(account: { readonly used: number; readonly size: number }): num
   return HOLD.over + HOLD.tall * (1 - account.used / account.size);
 }
 
+/** The day's disk `full` of its size, Joel's line at `line` of it and the guard's at `budget`. */
+function standing(full: number, line: number, budget = 0.25) {
+  const day = theDay();
+  const size = day["size_bytes"] as number;
+  const marks: { readonly [on: string]: number } = { healthy: line, used: budget };
+  const budgets = (day["budgets"] as { on: string }[]).map((held) => {
+    const share = marks[held.on];
+    return share === undefined ? held : { ...held, budget_bytes: share * size };
+  });
+  return read(told({ used_bytes: full * size, free_bytes: (1 - full) * size, budgets }));
+}
+
+/** Each line of words a drawing writes: its voice, the line it stands on, and what it says. */
+const WORDS = /<text class="(name|note)"[^>]* y="([\d.]+)"[^>]*>([^<]*)/gu;
+/** How far over its line the letters of each voice reach, as a browser boxes them. */
+const REACH: { readonly [voice: string]: number } = { name: 14, note: 12 };
+
+/** The top of the highest word in a drawing, with what it says. */
+function highest(drawn: string): readonly [number, string] {
+  const tops = [...drawn.matchAll(WORDS)].map(
+    ([, voice = "", y, said = ""]): readonly [number, string] => [
+      Number(y) - (REACH[voice] ?? 0),
+      said,
+    ],
+  );
+  return tops.reduce((one, other) => (other[0] < one[0] ? other : one));
+}
+
 /** Whether two measures agree to within a hundredth of a pixel. */
 function near(one: number, other: number): boolean {
   return Math.abs(one - other) < 0.01;
@@ -258,6 +286,79 @@ it("the guard's budget gives its words up to the water's where they would meet",
   const close = holdOf(using(240 * GIB), 960, null);
   assert.ok(!close.includes("the guard&#39;s budget"), "near the water, its words give way");
   assert.ok(close.includes('class="old-line"'), "while its mark is still drawn");
+});
+
+it("no word of the wide drawing stands over the hull's rail, however full the disk", () => {
+  // The room over the rail is the disks' row's, and past it is the head's.
+  const rail = HOLD.over - HOLD.rail;
+  for (const full of [0.5, 0.692, 0.85, 0.888, 0.89, 0.9, 0.95, 0.97, 0.995, 1]) {
+    for (const line of [0.7, 0.85, 0.888, 0.89, 0.9, 0.95, 0.97, 1]) {
+      // At the least width the figures stand beside the hull at, and at the column's.
+      for (const wide of [HOLD.wide, 960]) {
+        const drawn = holdOf(standing(full, line, 0.8), wide, null);
+        const [top, said] = highest(drawn);
+        assert.ok(
+          top >= rail,
+          `${full} full, the line at ${line}: "${said}" is ${top.toFixed(1)} px down, over the rail`,
+        );
+        for (const words of ["in the hold", "your line"]) {
+          assert.ok(drawn.includes(words), `${full} full, the line at ${line}: ${words} is said`);
+        }
+      }
+    }
+  }
+});
+
+it("the water's figure stands under its swell where over the water it would pass the rail", () => {
+  const low = standing(0.88, 0.7);
+  assert.ok(
+    labelAt(holdOf(low, 960, null), "in the hold") < waterOf(low),
+    "while there is room under the rail, what's in the hold is said over the water",
+  );
+  for (const full of [0.95, 0.995, 1]) {
+    const account = standing(full, 0.7);
+    const drawn = holdOf(account, 960, null);
+    // The swell's last line is 14 under the water's, and a name reaches 30 over its figure.
+    assert.ok(
+      labelAt(drawn, "in the hold") - 30 > waterOf(account) + 14,
+      `at ${full} full, what's in the hold should be said under the swell`,
+    );
+    assert.ok(
+      labelAt(drawn, "in the hold") < HOLD.over + HOLD.tall,
+      "and inside the drawing, over the keel",
+    );
+  }
+});
+
+it("the line's figure stands under a line too high to write over, clear of the water", () => {
+  // A line at 95% is 12 px under the deck: over it, its name would stand over the rail.
+  const far = holdOf(standing(0.5, 0.95), 960, null);
+  assert.equal(
+    labelAt(far, "your line"),
+    lineAt(far) + 34,
+    "with the water far under it, the figure stands under the line",
+  );
+  // At 85% the water's waves run where words under the line would stand.
+  const crossed = standing(0.85, 0.95);
+  const under = holdOf(crossed, 960, null);
+  assert.ok(
+    labelAt(under, "your line") - 30 > waterOf(crossed) + 14,
+    "with the water just under the line, the figure stands under the swell",
+  );
+  // Past the line, the water is over it and the figure under it, as on any day.
+  const past = holdOf(standing(0.995, 0.97), 960, null);
+  assert.equal(labelAt(past, "your line"), lineAt(past) + 34, "a disk past it says it under it");
+});
+
+it("the guard's budget gives its words up to the water's under the swell too", () => {
+  // At 95% the water's figure is under its swell, from 20 to 53 px under the water.
+  const level = waterOf(standing(0.95, 0.7));
+  const share = (under: number): number => 1 - (level + under - HOLD.over) / HOLD.tall;
+  const meets = holdOf(standing(0.95, 0.7, share(60)), 960, null);
+  assert.ok(!meets.includes("the guard&#39;s budget"), "a mark 60 px under the water gives way");
+  assert.ok(meets.includes('class="old-line"'), "while its mark is still drawn");
+  const clear = holdOf(standing(0.95, 0.7, share(80)), 960, null);
+  assert.ok(clear.includes("the guard&#39;s budget"), "and one 80 px under it is named");
 });
 
 it("what has gone since the count is said only where its words stand clear", () => {

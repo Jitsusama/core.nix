@@ -126,7 +126,10 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   where it fits, never as markup and never closing the attribute its key
   is kept in, the cursor's crate marked, and each figure where it stands
   clear: the line's over the line or under it, the guard's budget giving
-  way to the water's, what's open only where there's room, and what has
+  way to the water's, no word over the hull's rail however full the disk
+  or high the line, with what's in the hold said under the swell and the
+  line's figure under the line or the swell where they would stand
+  there, what's open only where there's room, and what has
   gone since the count under the line, over it, over what's open or
   nowhere, as the water, the line and a narrow hold's own words leave
   room.
@@ -197,7 +200,10 @@ Each of those needs no browser and no daemon.
   both looks, held there to the skill's probes and page checks with a
   press on the eyebrow's link arriving, nine disks staying on that one
   line, which scrolls within itself and brings the place of the disk
-  shown into it, at both widths under the same probes, a second disk
+  shown into it, at both widths under the same probes, the row's foot
+  still over the hold's first ink at a desk's width, with four disks and
+  with nine, once the disk shown is 95% and then 99.5% full with its
+  line at 97%, a second disk
   kept through an address that names none, an address whose words open
   on no slash naming no disk and drawn nowhere, a long mount said back
   cut, a disk asked for whose record can't be read said as unread and
