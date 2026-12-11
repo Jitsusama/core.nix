@@ -399,9 +399,12 @@
     }
   }
   for (const pictures of keyed.values()) {
-    const stood = new Set(
-      pictures.flatMap((one) => one.alone.map((label) => numberOf(label.textContent.trim()))),
-    );
+    const stood = new Set();
+    for (const one of pictures) {
+      for (const label of one.alone) {
+        stood.add(numberOf(label.textContent.trim()));
+      }
+    }
     const listed = (labels) => labels.map((label) => label.textContent.trim()).join(", ");
     for (const { picture, alone } of stood.has(1) && stood.has(2) ? pictures : []) {
       const mute = alone.filter((label) => !says(leadOf(label, picture)));

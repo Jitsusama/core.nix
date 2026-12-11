@@ -181,10 +181,11 @@ KEYS_EDGED = """() => {
     return `keys in the list edged apart from whether they act: ${wrong.join(" ")}`;
   }
   const help = document.querySelector(".page-head > .help");
-  const flash = help === null ? "" : getComputedStyle(help).webkitTapHighlightColor;
-  return ["", "rgba(0, 0, 0, 0)", "transparent"].includes(flash ?? "")
-    ? ""
-    : `a tap on the ? flashes ${flash} over it`;
+  const flash = help === null ? "" : (getComputedStyle(help).webkitTapHighlightColor ?? "");
+  // A colour's fourth part is how solid it is, and one of none draws nothing.
+  const parts = flash.match(/[0-9.]+/g) ?? [];
+  const solid = flash !== "" && flash !== "transparent" && Number(parts[3] ?? 1) > 0;
+  return solid ? `a tap on the ? flashes ${flash} over it` : "";
 }"""
 # What each first visit cost in this run, said in its summary whether it passed or
 # not (pytest_terminal_summary), since a passing assert says nothing. Each line
