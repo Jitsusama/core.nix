@@ -2583,13 +2583,15 @@ in
 
     # Hears the clipboard for the shell, which can't itself, and says what
     # it holds to every act on a copy (Copied.qml). While the clipboard
-    # collection is on it keeps the copies for the launcher too: text in
-    # memory, and pictures in the runtime directory, which is memory too.
-    # Off, it keeps none. While Emoji is on it serves Emoji's rows, which
-    # it pastes.
+    # collection is on it keeps the copies for the launcher too, each a
+    # file in the runtime directory, which is memory and goes with the
+    # session, so a restart of it, as any change of the launcher's words
+    # brings, takes up the copies it kept (clipboard/src/files.rs). Off,
+    # it keeps none. While Emoji is on it serves Emoji's rows, which it
+    # pastes.
     systemd.user.services.clipboard-history = {
       Unit = {
-        Description = "The clipboard, heard for the shell and kept in memory for the launcher";
+        Description = "The clipboard, heard for the shell and kept for the launcher until the session ends";
         PartOf = [ "graphical-session.target" ];
         After = [ "graphical-session.target" ];
         Before = [ "quickshell.service" ];
@@ -2606,7 +2608,7 @@ in
             if keepsCopies then
               [
                 "--keep ${toString launcher.providers.clipboard.keep}"
-                "--pictures %t/clipboard-history"
+                "--files %t/clipboard-history"
               ]
             else
               [ "--keep 0" ]

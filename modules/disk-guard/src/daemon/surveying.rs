@@ -7,6 +7,7 @@ use crate::band::Thresholds;
 use crate::clock::Tick;
 use crate::config::{Config, Source};
 use crate::disk_reads::{Walk, Walked};
+use crate::holders::Taken;
 use crate::host::{Elsewhere, FRESH, Scan};
 use crate::journal::Line;
 use crate::parks::Parks;
@@ -734,15 +735,17 @@ impl Guard {
             if held.contains(taken) {
                 continue;
             }
+            let offered = here.iter().find(|offer| &offer.candidate.path == taken);
             if outcome.took() {
-                self.remeasure.took(taken, wall);
+                // An action of no offer here is an entry's, by its name.
+                let kind = offered.map_or("", |offer| offer.candidate.class.kind());
+                self.remeasure.took(&Taken::of(kind, taken), wall);
             }
             if *outcome == Outcome::Reclaimed
                 && let Some(offered) = &mut self.offered
             {
                 offered.forget(taken);
             }
-            let offered = here.iter().find(|offer| &offer.candidate.path == taken);
             match offered.map(|offer| &offer.action) {
                 Some(Action::Run { source, .. }) => {
                     self.memory.ran.insert(source.clone(), wall);

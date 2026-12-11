@@ -19,7 +19,9 @@ paste is asked, and the keys given back, before the closing's work runs, which t
 keys 91 ms on Joel's machine while it ran first (2026-11-10). The history also reads the text
 highlighted, the selection a middle click pastes, as a get asks for it, for Super+X's On the
 Selection, and never keeps it. Nor does it keep a copy a password manager marks as secret, as
-wl-copy --sensitive and Passwords mark theirs, while the ordinary copy after it is kept.
+wl-copy --sensitive and Passwords mark theirs, while the ordinary copy after it is kept. And
+the copies it keeps are there again, as they were, once it's lost and started anew, as a
+change of the launcher's words restarts its unit: it emptied Copies at each (2026-12-11).
 """
 
 from __future__ import annotations
@@ -34,7 +36,7 @@ import sys
 import time
 from datetime import timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import launcher_on_niri
 
@@ -255,3 +257,47 @@ def test_a_secret_copy_is_never_kept_and_an_ordinary_one_is(shell: Shell) -> Non
 
     until(kept, f"kept {ordinary!r}")
     assert marked not in listed[0], f"a copy marked secret was kept: {listed[0]}"
+
+
+def copies_listed() -> list[dict[str, object]]:
+    """Give the history's rows of Copies, newest first, or none while it isn't there to ask.
+
+    Each is its row less its place in the order, which the rows are put in here.
+    """
+    try:
+        records = history_answer({"ask": "list"})
+    except OSError:
+        return []
+    rows = [
+        cast("dict[str, object]", record["row"])
+        for record in records
+        if str(record.get("key", "")).startswith("row:copies:")
+    ]
+    rows.sort(key=lambda row: cast("int", row["order"]))
+    return [{name: said for name, said in row.items() if name != "order"} for row in rows]
+
+
+def newest_is(copied: str) -> Callable[[], bool]:
+    """Give a test of whether the history's newest copy holds these words."""
+    return lambda: copied in json.dumps(copies_listed()[:1])
+
+
+def test_the_copies_kept_are_there_again_once_the_history_starts_anew(shell: Shell) -> None:
+    """Copies kept outlive the history that kept them: lost and started anew, it lists the same.
+
+    Each row is the same whole: its number, its words and when it came, the newest too, which
+    the clipboard still holds as the new history first hears it and is no copy made again.
+    """
+    older = "a copy kept before its history went"
+    newest = "the copy the clipboard held as it went"
+    for copied in (older, newest):
+        shell.as_account(f"printf %s '{copied}' | wl-copy > /dev/null 2>&1")
+        until(newest_is(copied), f"kept {copied!r} as its newest")
+    before = copies_listed()
+    with launcher_on_niri.history_lost(shell):
+        pass
+    until(lambda: len(copies_listed()) == len(before), "listed as many copies as it kept before")
+    after = copies_listed()
+    assert after == before, f"its copies changed as it started anew: {after}, from {before}"
+    texts = [cast("dict[str, object]", row["held"])["text"] for row in after[:2]]
+    assert texts == [newest, older], f"the two copied here aren't its newest: {after[:2]}"
