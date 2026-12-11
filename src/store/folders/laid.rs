@@ -363,9 +363,11 @@ fn quest_of(body: &Value) -> Option<Group> {
 }
 
 /// The names a session `session` whose presence says `body` answers
-/// to, lower-cased: its id and the addresses it lists.
+/// to, lower-cased: its id and the addresses its presence is judged
+/// by ([`crate::forage::judged_by`]).
 fn answers_to(session: &str, body: &Value) -> impl Iterator<Item = String> {
-    let listed = crate::forage::addresses(body.get("addresses").unwrap_or(&Value::Null));
+    let listed = body.get("addresses").unwrap_or(&Value::Null);
+    let listed = crate::forage::judged_by(session, listed);
     std::iter::once(session.to_owned())
         .chain(listed)
         .map(|name| name.to_ascii_lowercase())

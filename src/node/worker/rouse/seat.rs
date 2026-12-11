@@ -52,7 +52,8 @@ pub(super) struct Seat {
 /// one the node reads as its own.
 fn goes_by(session: &Session) -> Vec<String> {
     let said = &session.presence;
-    let mut addresses = crate::forage::addresses(said.get("addresses").unwrap_or(&Value::Null));
+    let listed = said.get("addresses").unwrap_or(&Value::Null);
+    let mut addresses = crate::forage::judged_by(&session.id, listed);
     if !addresses.contains(&session.address) {
         addresses.push(session.address.clone());
     }

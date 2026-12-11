@@ -15835,9 +15835,11 @@ fn millis(duration: Duration) -> i64 {
 }
 
 /// What a session `session`, whose presence says `body`, answers to: the
-/// addresses its presence lists and its own id.
+/// addresses its presence is judged by ([`forage::judged_by`]) and its
+/// own id.
 fn names(session: &str, body: &Value) -> Vec<String> {
-    let mut names = forage::addresses(body.get("addresses").unwrap_or(&Value::Null));
+    let listed = body.get("addresses").unwrap_or(&Value::Null);
+    let mut names = forage::judged_by(session, listed);
     names.push(session.to_owned());
     names
 }
@@ -15997,7 +15999,7 @@ fn without_names(session: &str, body: &Value, taken: &[String]) -> Option<Value>
     }
     let mut body = body.clone();
     if let Some(addresses) = body.get_mut("addresses") {
-        *addresses = forage::addresses(addresses)
+        *addresses = forage::judged_by(session, addresses)
             .into_iter()
             .filter(|address| !is_taken(address.as_str()))
             .map(Value::String)
@@ -16009,7 +16011,8 @@ fn without_names(session: &str, body: &Value, taken: &[String]) -> Option<Value>
 /// Whether `presence` lists `name` among its addresses, its session's
 /// id aside.
 fn lists(presence: &store::Presence, name: &str) -> bool {
-    forage::addresses(presence.body.get("addresses").unwrap_or(&Value::Null))
+    let listed = presence.body.get("addresses").unwrap_or(&Value::Null);
+    forage::judged_by(&presence.session, listed)
         .iter()
         .any(|its| its.eq_ignore_ascii_case(name))
 }

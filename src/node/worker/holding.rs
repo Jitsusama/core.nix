@@ -11,9 +11,10 @@ use crate::listed::{Why, counted};
 use crate::mesh;
 
 /// The names a presence of `session` saying `body` answers to: its id and
-/// each address it lists.
+/// each address its presence is judged by ([`forage::judged_by`]).
 pub(super) fn names(session: &str, body: &Value) -> Vec<String> {
-    let mut names = forage::addresses(body.get("addresses").unwrap_or(&Value::Null));
+    let listed = body.get("addresses").unwrap_or(&Value::Null);
+    let mut names = forage::judged_by(session, listed);
     names.push(session.to_owned());
     names
 }

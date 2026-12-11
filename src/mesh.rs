@@ -469,9 +469,10 @@ pub fn crossed(message: &Message, from_realm: &str, pid: u32) -> Value {
 /// this listing's, and what reads it there reads it still.
 /// A name it lists is in doubt, neither free nor answered. This
 /// listing shows its id and the first address it lists, where its
-/// body reads as a session's. Its id and each of the first 64
-/// addresses it lists are held against a worker's taking, whether
-/// its body reads so or not: `Present::be` in
+/// body reads as a session's. Its id and each address it is judged
+/// by (`forage::judged_by`: 64 at most, the first it lists, its own
+/// and of the rest those said last) are held against a worker's
+/// taking, whether its body reads so or not: `Present::be` in
 /// `src/node/worker/mod.rs` refuses a worker's presence that says
 /// one, as that presence is said. And it vouches for no session
 /// answering to it: `others` in `src/node/worker/unsaid.rs` passes
