@@ -84,7 +84,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
@@ -1000,10 +1000,15 @@ fn let_go(daemon: &mut Daemon) {
             daemon.power.forget();
         } else if place == DISK {
             daemon.disk.forget();
-        } else {
+        } else if place == FIRMWARE {
             // How an act ended is said until the launcher shuts, as
-            // Firmware kept it; one still going is kept.
-            daemon.acting.ended.clear();
+            // Firmware kept it; one still going is kept, and so is an
+            // install stopped waiting for that fwupd goes on with, or
+            // hasn't been asked of since (`firmware_said`).
+            // Firmware's alone to let go: done for Machine's rows too,
+            // as it was, an act's end went while Firmware was watched
+            // whenever Machine wasn't.
+            daemon.acting.let_go(&daemon.firmware);
         }
         daemon.kept.remove(place.name);
         daemon.held.retain(|key, _| !place.holds(key));
@@ -1853,15 +1858,22 @@ fn firmware_loop(shared: &Arc<Shared>) {
                 std::thread::spawn(move || changes(&connection, &shared));
             }
         }
-        // An fwupd that can't be reached answers a bare host, so the
-        // shell is told Firmware has nothing rather than left waiting.
-        let said = bus
-            .as_ref()
-            .map(fwupd)
-            .filter(|said| !said.is_empty())
-            .unwrap_or_else(|| vec![firmware::host(None, &[], None, None)]);
-        lock(&shared.daemon).firmware = said;
+        let stopped = lock(&shared.daemon).acting.unread.clone();
+        let said = bus.as_ref().map(fwupd).filter(|said| !said.is_empty());
+        firmware_said(&mut lock(&shared.daemon), said, &stopped);
     }
+}
+
+/// Keeps what fwupd `said` to an ask begun with these installs
+/// `stopped` and unread, which its records speak of now
+/// (`Acting::read`). An fwupd that can't be reached answers a bare
+/// host, so the shell is told Firmware has nothing rather than left
+/// waiting; that speaks of no install, and none is judged by it.
+fn firmware_said(daemon: &mut Daemon, said: Option<Vec<Value>>, stopped: &BTreeSet<String>) {
+    if said.is_some() {
+        daemon.acting.read(stopped);
+    }
+    daemon.firmware = said.unwrap_or_else(|| vec![firmware::host(None, &[], None, None)]);
 }
 
 fn fwupd_proxy(connection: &zbus::blocking::Connection) -> zbus::Result<zbus::blocking::Proxy<'_>> {
@@ -1891,16 +1903,65 @@ fn changes(connection: &zbus::blocking::Connection, shared: &Arc<Shared>) {
     }
 }
 
+/// One of fwupd's answers on the bus, a dictionary.
+type Dict = HashMap<String, zbus::zvariant::OwnedValue>;
+
+/// One of fwupd's answers as plain JSON.
+fn as_json(dict: &Dict) -> Value {
+    Value::Object(dict.iter().map(|(k, v)| (k.clone(), plain(v))).collect())
+}
+
+/// The problem bits fwupd has named that the daemon's table doesn't
+/// know, kept so the journal says each once and not at every ask.
+static UNKNOWN_SAID: AtomicU64 = AtomicU64::new(0);
+
+/// What fwupd offers each device that takes updates, by its id, asked
+/// one by one; `told` is whether fwupd took that its asker shows a
+/// held device, without which what it answers of a hidden one is no
+/// answer (`firmware::declined`). A problem the daemon's table doesn't
+/// know is said in the journal on the way, once.
+fn offered_by(
+    proxy: &zbus::blocking::Proxy<'_>,
+    devices: &[Value],
+    told: bool,
+) -> BTreeMap<String, firmware::Offered> {
+    let mut offered = BTreeMap::new();
+    for device in devices {
+        let Some(id) = device["DeviceId"].as_str() else {
+            continue;
+        };
+        for bit in firmware::unknown_first(device["Problems"].as_u64(), &UNKNOWN_SAID) {
+            eprintln!(
+                "<4>fwupd names a problem this daemon's table doesn't know, bit {bit}, of \
+                 device {id}: said as problem-{bit} where its device is listed"
+            );
+        }
+        let flags = device["Flags"].as_u64();
+        // fwupd offers only a device that takes updates anything.
+        if !firmware::takes_updates(flags) {
+            continue;
+        }
+        let shown = firmware::shown_to_its_asker(told, flags);
+        let said = match proxy.call::<_, _, Vec<Dict>>("GetUpgrades", &(id,)) {
+            Ok(releases) => Ok(releases.first().map(as_json)),
+            Err(zbus::Error::MethodError(name, why, _)) => {
+                let why = why.unwrap_or_else(|| name.to_string());
+                Err(firmware::declined(Some(name.as_str()), why, shown))
+            }
+            Err(why) => Err(firmware::declined(None, why.to_string(), shown)),
+        };
+        offered.insert(id.to_owned(), said);
+    }
+    offered
+}
+
 /// Every record fwupd's answers make, the host's first.
 fn fwupd(connection: &zbus::blocking::Connection) -> Vec<Value> {
-    type Dicts = Vec<HashMap<String, zbus::zvariant::OwnedValue>>;
+    type Dicts = Vec<Dict>;
     let Ok(proxy) = fwupd_proxy(connection) else {
         return vec![];
     };
     let text = |property: &str| proxy.get_property::<String>(property).ok();
-    let as_json = |dict: &HashMap<String, zbus::zvariant::OwnedValue>| {
-        Value::Object(dict.iter().map(|(k, v)| (k.clone(), plain(v))).collect())
-    };
     // What the level is made of; an fwupd that can't say has none, and
     // the journal says why.
     let attributes: Vec<Value> = match proxy.call::<_, _, Dicts>("GetHostSecurityAttrs", &()) {
@@ -1917,31 +1978,18 @@ fn fwupd(connection: &zbus::blocking::Connection) -> Vec<Value> {
         text("DaemonVersion").as_deref(),
     )];
     // Said on each ask, since fwupd keeps it by the connection's name and
-    // forgets it when fwupd starts again. One that won't take it offers a
-    // device it holds back nothing, and the journal says so.
-    if let Err(why) = proxy.call::<_, _, ()>("SetFeatureFlags", &(firmware::SHOWS_PROBLEMS,)) {
-        eprintln!("<4>fwupd wasn't told a held update is shown, so it offers one none: {why}");
+    // forgets it when fwupd starts again. One that won't take it answers
+    // that a device it holds back has nothing, which is then no answer,
+    // and the journal says so.
+    let told = proxy.call::<_, _, ()>("SetFeatureFlags", &(firmware::SHOWS_PROBLEMS,));
+    if let Err(why) = &told {
+        eprintln!("<4>fwupd wasn't told a held update is shown, so none is known of one: {why}");
     }
     let Ok(devices) = proxy.call::<_, _, Dicts>("GetDevices", &()) else {
         return records;
     };
     let devices: Vec<Value> = devices.iter().map(as_json).collect();
-    let mut offered = BTreeMap::new();
-    for device in &devices {
-        let Some(id) = device["DeviceId"].as_str() else {
-            continue;
-        };
-        // fwupd offers only a device that takes updates anything.
-        if !firmware::takes_updates(device["Flags"].as_u64()) {
-            continue;
-        }
-        let said: firmware::Offered = match proxy.call::<_, _, Dicts>("GetUpgrades", &(id,)) {
-            Ok(releases) => Ok(releases.first().map(as_json)),
-            Err(zbus::Error::MethodError(_, Some(why), _)) => Err(why),
-            Err(why) => Err(why.to_string()),
-        };
-        offered.insert(id.to_owned(), said);
-    }
+    let offered = offered_by(&proxy, &devices, told.is_ok());
     // fwupd answers an empty history with an error of its own, which is
     // no history. Any other is a history unread: read as none in silence,
     // an update waiting for the restart went from the list with no word
@@ -2390,6 +2438,41 @@ fn acted(shared: &Shared, id: &Value, act: &str, said: &Value) -> Value {
     }
 }
 
+/// How a firmware act ended, as Firmware's rows say it: done, stopped
+/// waiting for after the minutes of its `patience`, or refused in the
+/// words it was refused with.
+fn ended_as(done: &Result<(), acts::Refused>, patience: Duration) -> firmware_rows::Ended {
+    match done {
+        Ok(()) => firmware_rows::Ended::Done,
+        Err(refused) if refused.code == "stopped" => {
+            firmware_rows::Ended::Stopped(patience.as_secs().div_ceil(60))
+        }
+        Err(refused) => firmware_rows::Ended::Refused(refused.message.clone()),
+    }
+}
+
+/// Ends the firmware act `key` as it was `done`: how it ended is kept
+/// as `Acting::end` keeps it, by whether Firmware's rows are watched
+/// and what fwupd's records list, and fwupd is asked again, whatever
+/// it said.
+fn firmware_ended(
+    shared: &Shared,
+    key: String,
+    done: &Result<(), acts::Refused>,
+    patience: Duration,
+) {
+    {
+        let mut daemon = lock(&shared.daemon);
+        let watched = makes(&daemon, FIRMWARE);
+        let daemon = &mut *daemon;
+        let how = ended_as(done, patience);
+        daemon.acting.end(key, how, watched, &daemon.firmware);
+        daemon.hurried.insert("firmware".to_owned());
+    }
+    shared.woken.notify_all();
+    read(shared, &HashSet::from(["firmware".to_owned()]), &[]);
+}
+
 /// Does a firmware act, on the thread daemon-serve answers it on, and
 /// says how it went once it's done, waiting at most the `patience_s` it's
 /// given; another asked while one goes is refused as `busy`, since fwupd
@@ -2403,13 +2486,8 @@ fn firmware_act(shared: &Shared, id: &Value, act: &str, said: &Value) -> Value {
         "firmware-undo" => format!("undo:{}", text("attribute")),
         _ => "setup".to_owned(),
     };
-    {
-        let mut daemon = lock(&shared.daemon);
-        if daemon.acting.going.is_some() {
-            return error(id, "busy", "another firmware act is going");
-        }
-        daemon.acting.going = Some(key.clone());
-        daemon.acting.ended.remove(&key);
+    if !lock(&shared.daemon).acting.begin(&key) {
+        return error(id, "busy", "another firmware act is going");
     }
     // Firmware's rows say it's going before anything else is said.
     let firmware = HashSet::from(["firmware".to_owned()]);
@@ -2428,25 +2506,7 @@ fn firmware_act(shared: &Shared, id: &Value, act: &str, said: &Value) -> Value {
         "firmware-setup" => acts::setup(patience),
         _ => Err(acts::refused("unknown-act", format!("no act {act:?} here"))),
     };
-    {
-        let mut daemon = lock(&shared.daemon);
-        daemon.acting.going = None;
-        // How it ended is said while Firmware's rows are watched, and a
-        // launcher opened after has nothing to be told of it.
-        if makes(&daemon, FIRMWARE) {
-            let ended = match &done {
-                Ok(()) => firmware_rows::Ended::Done,
-                Err(refused) if refused.code == "stopped" => {
-                    firmware_rows::Ended::Stopped(patience.as_secs().div_ceil(60))
-                }
-                Err(refused) => firmware_rows::Ended::Refused(refused.message.clone()),
-            };
-            daemon.acting.ended.insert(key, ended);
-        }
-        daemon.hurried.insert("firmware".to_owned());
-    }
-    shared.woken.notify_all();
-    read(shared, &firmware, &[]);
+    firmware_ended(shared, key, &done, patience);
     match done {
         Ok(()) => json!({"id": id, "done": true}),
         Err(refused) => error(id, refused.code, &refused.message),
@@ -2647,6 +2707,131 @@ mod tests {
         assert!(install_held(&shared), "read for a list, its rows are made");
         let_go(&mut lock(&shared.daemon));
         assert!(!install_held(&shared), "a list's rows stayed as a watch's");
+    }
+
+    // How an act ended is Firmware's to let go, as its own watch ends.
+    // Let go for Machine's rows too it went while Firmware was watched
+    // whenever Machine wasn't, at the next watch of anything beginning
+    // or ending; and an install stopped waiting for outlasts the watch
+    // while fwupd names it going still.
+    #[test]
+    fn how_an_act_ended_is_let_go_as_firmwares_watch_ends_alone() {
+        let vocabulary: Value = serde_json::from_str(include_str!("../tests/words.json"))
+            .expect("the launcher's words parse");
+        let root = Root::new(std::env::temp_dir());
+        let shared = alone(&root, Some(Words::new(&vocabulary, ",", ".")));
+        let ends = |shared: &Shared| {
+            let daemon = lock(&shared.daemon);
+            daemon.acting.ended.keys().cloned().collect::<Vec<_>>()
+        };
+        {
+            let mut daemon = lock(&shared.daemon);
+            daemon.firmware = vec![
+                json!({ "key": "firmware:b10", "kind": "firmware", "id": "b10",
+                "name": "System Firmware", "version": "1.12.0",
+                "problems": ["update-in-progress"] }),
+                json!({ "key": "firmware:d1", "kind": "firmware", "id": "d1",
+                "name": "Dock", "version": "1", "problems": [] }),
+            ];
+            let ended = &mut daemon.acting.ended;
+            ended.insert("install:b10".to_owned(), firmware_rows::Ended::Stopped(30));
+            ended.insert("install:d1".to_owned(), firmware_rows::Ended::Done);
+            // As a watch of Firmware read for and not yet held.
+            daemon.arriving.insert(FIRMWARE.name);
+            let_go(&mut daemon);
+        }
+        assert_eq!(
+            ends(&shared),
+            ["install:b10", "install:d1"],
+            "how an act ended went while Firmware was watched, Machine unwatched"
+        );
+        {
+            let mut daemon = lock(&shared.daemon);
+            daemon.arriving.remove(FIRMWARE.name);
+            let_go(&mut daemon);
+        }
+        assert_eq!(
+            ends(&shared),
+            ["install:b10"],
+            "as Firmware's watch ended: one done is let go, one fwupd goes on with kept"
+        );
+    }
+
+    #[test]
+    fn how_an_act_ended_is_said_by_how_it_was_done() {
+        use firmware_rows::Ended;
+        let patience = Duration::from_secs(1741);
+        assert_eq!(
+            [
+                ended_as(&Ok(()), patience),
+                ended_as(&Err(acts::refused("stopped", "stopped waiting")), patience),
+                ended_as(&Err(acts::refused("failed", "no")), patience),
+            ],
+            [
+                Ended::Done,
+                Ended::Stopped(30),
+                Ended::Refused("no".to_owned())
+            ],
+            "how an act done, one stopped waiting for after 29 min 1 s, and one refused end"
+        );
+    }
+
+    // The usual end of a long install: asked, the launcher shut, and
+    // the daemon's wait run out with nothing watched. It is kept, alone
+    // of the acts that end so, and judged only by what fwupd says once
+    // asked again: by the records from before it, which are all there
+    // is until Firmware is next watched, it went at the next watch of
+    // anything and read as another's (a council, 2026-12-11).
+    #[test]
+    fn an_install_stopped_unwatched_is_kept_until_fwupd_answers_of_it() {
+        use firmware_rows::Ended;
+        let vocabulary: Value = serde_json::from_str(include_str!("../tests/words.json"))
+            .expect("the launcher's words parse");
+        let root = Root::new(std::env::temp_dir());
+        let shared = alone(&root, Some(Words::new(&vocabulary, ",", ".")));
+        let b10 = |problems: Value| {
+            json!({ "key": "firmware:b10", "kind": "firmware", "id": "b10",
+                "name": "System Firmware", "version": "1.12.0", "problems": problems })
+        };
+        lock(&shared.daemon).firmware = vec![b10(json!([]))];
+        let stopped = Err(acts::refused("stopped", ""));
+        for (key, done) in [
+            ("install:b10", &stopped),
+            ("install:d1", &stopped),
+            ("fix:a", &stopped),
+            ("setup", &Ok(())),
+            ("undo:a", &Err(acts::refused("refused", "no"))),
+        ] {
+            assert!(lock(&shared.daemon).acting.begin(key), "an act goes");
+            firmware_ended(&shared, key.to_owned(), done, Duration::from_secs(1741));
+        }
+        // What is kept once every place unwatched is let go, as at a
+        // watch of anything beginning or ending.
+        let kept = |shared: &Shared| {
+            let mut daemon = lock(&shared.daemon);
+            let_go(&mut daemon);
+            daemon.acting.ended.clone()
+        };
+        let install = BTreeMap::from([("install:b10".to_owned(), Ended::Stopped(30))]);
+        assert_eq!(
+            kept(&shared),
+            install,
+            "what is kept of five acts ended unwatched, by records from before them"
+        );
+        let unread = lock(&shared.daemon).acting.unread.clone();
+        firmware_said(&mut lock(&shared.daemon), None, &unread);
+        let unreached = kept(&shared);
+        let going = Some(vec![b10(json!(["update-in-progress"]))]);
+        firmware_said(&mut lock(&shared.daemon), going, &unread);
+        let named = kept(&shared);
+        let none = Some(vec![b10(json!([]))]);
+        firmware_said(&mut lock(&shared.daemon), none, &BTreeSet::new());
+        assert_eq!(
+            [unreached, named, kept(&shared)],
+            [install.clone(), install, BTreeMap::new()],
+            "what is kept after an fwupd that can't be reached, an answer naming the \
+             update going, and one naming none"
+        );
     }
 
     fn given(line: &str) -> Vec<String> {

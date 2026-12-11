@@ -1221,8 +1221,9 @@ or launchd, and [`home.nix`][2] the account's.
   `--json` says too when the account's guard began its last whole
   measure of what holds the disks (`holders_measured_at`), which dates
   the sizes its status says, or nothing where none has ended, and
-  since when that guard owes one (`holders_owed_since`, as its memory
-  keeps it), or nothing where it owes none.
+  since when that guard owes one for a disk short of room
+  (`holders_owed_since`, from its memory), or nothing where it owes
+  none, or owes one for a clear by hand alone.
   `--json` answers one function's value (`cli::account_answer`), which
   the [disk-account daemon][5] holds ready on a socket for a page that
   watches, so the command and the page never say a disk differently;
@@ -1888,8 +1889,15 @@ or launchd, and [`home.nix`][2] the account's.
   file goes all the same, and the step's end tries again. One asked
   for while a measure reads is owed one more as that measure ends
   whole, since it may have sized the folder before the clear took from
-  it, and a disk that fills as one reads, having been healthy at a
-  step since it began, is owed one more too, from then. What is owed
+  it: at once where a disk was pressed at a step of that measure,
+  eased by the clear or not, and once however many were asked for
+  meanwhile, and in the measure's hours where the disks were healthy
+  throughout. What the disks did as a measure read goes with its
+  guard: one stopped between the measure's end and its next step
+  leaves the clear to the hours, unless a disk is pressed at the
+  first step of the guard started next. A disk that fills as one
+  reads, having been healthy at a step since it began, is owed one
+  more too, from then. What is owed
   is kept the step it changes, as are that a measure began, that its
   thread failed and that the guard said one waits: the memory alone,
   unflushed, so a guard stopped later in the step loses none of it,
@@ -1901,12 +1909,21 @@ or launchd, and [`home.nix`][2] the account's.
   ended with nothing owed, nothing read what the clear changed until
   a disk was next pressed. Nothing reads by day for the clear alone; a
   clear made within the hours is read in them though the night's
-  measure has begun, and with no hours it is read at once. Until a
+  measure has begun, and with no hours it counts as the disks having
+  moved, read once the least spacing between measures allows. Until a
   measure begun after the clear ends whole the memory keeps the folder
   (`cleared`, the newest 64), and each holder it lies in, or that lies
   in it, says when the clear was (`cleared`) and that its size is from
-  before. An ask whose file can't be let go is taken again at the
-  next step and asks for no measure until the file goes. A guard's
+  before. A clear dated ahead of now, the clock set back since, is
+  held to the clock at the next step, and to before the next measure
+  as that begins, so the measure ends its mark. An ask whose file
+  can't be let go is taken again at each step, which ends there for
+  as long as the file stays: before its passes, its save and its
+  status. Each guard notes it the once, at its first step with the
+  file, dated as the clear it made then: it owes the measure's hours
+  their one where none is owed, asks for none by day until the file
+  goes, and taken as a measure reads it is asked for again as that
+  one ends whole, as any clear made then is. A guard's
   first step lets go of a measure owed since before the last whole
   one began, which a guard from before this was kept carries through
   its own nights untouched; a clear's ask as old stands. It is the
@@ -1914,23 +1931,31 @@ or launchd, and [`home.nix`][2] the account's.
   measure the ledger dates ahead of now lets go of nothing. A measure
   the ledger holds whole that the last guard hadn't noted as ended,
   stopped between its thread's end and the next step, is made no
-  second time. A night's measure rests a
+  second time, which the guard's first step says in its log: a disk
+  that filled and eased as that one read is owed nothing for it. A
+  night's measure rests a
   costly place only on a walk made since its hours began, and no
   place on a disk nearly full; one at any other hour rests on a walk
   within the day. The night the clocks are set back the hours began
   when they first did, so the second 01:37 begins no second measure.
   `holders_at` says when the last to end whole began and
-  `holders_owed_since` since when one is owed, and `status` says in
-  words how long ago the last was beside what holds the most, or that
-  nothing was measured yet where one is owed, as a warning once one
-  has been owed two days. An old measure alone is no warning: disks
-  healthy for a week owe none.
+  `holders_owed_since` since when one is owed for a disk short of
+  room, and `status` says in words how long ago the last was beside
+  what holds the most, or that nothing was measured yet where one is
+  owed, as a warning once one has been owed two days. An old measure
+  alone is no warning: disks healthy for a week owe none. One owed
+  for a clear alone is told as none and warns of nothing, in the log
+  or the status, however long it waits: its folder's mark says it,
+  with its date.
   With `holders.hours` null, as a Mac has it, which sleeps through its
   night, a measure goes by the disks' movement instead: at most every
   half hour, never sooner than a hundred times as long as the last
   took, a hundredth of the day, or twelve hours if that is sooner, and
   while the disks' use has moved less than a gibibyte since the last,
-  only every six hours. At twenty times, a laptop's guard read 98 GB
+  only every six hours. A clear by hand on healthy disks waits on that
+  spacing as any does, counted as the disks having moved; a disk short
+  of room since the last whole measure still has it read at once. At
+  twenty times, a laptop's guard read 98 GB
   for it in 19.5 hours on 8 December, and a cheaper measure only came
   round sooner.
   The guard's log says a line as a measure begins, with when, why,
@@ -1967,6 +1992,7 @@ or launchd, and [`home.nix`][2] the account's.
   says, is taken as cut short. `src/holders.rs` holds it,
   `src/holders/owed.rs` what a guard owes of one,
   `src/daemon/measuring/why.rs` when one begins and why,
+  `src/daemon/measuring/waits.rs` what is said of one kept waiting,
   `src/daemon/measuring/again.rs` what the next goes by and what
   starts its thread, and `src/daemon/measuring/says.rs` each line the
   log says of one.
@@ -2405,6 +2431,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/measuring.rs` | the thread that measures who holds a disk, and its standing down |
 | `src/daemon/measuring/why.rs` | when a measure begins, in its hours or for a clear, and why |
 | `src/daemon/measuring/says.rs` | what the log says as a measure begins, stands down and ends |
+| `src/daemon/measuring/waits.rs` | what is said of a measure kept waiting, and when it warns |
 | `src/daemon/measuring/again.rs` | what the next measure goes by, and what starts its thread |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
@@ -2462,7 +2489,10 @@ check, which `changed-checks` builds before a merge whenever the guard's
 source or a scenario moved, and the net after it: the package no longer
 fails to build for one, so a tree nothing gated builds a guard all the same.
 On any other system, a Mac and an ARM Linux machine among them, no check
-runs, and the package runs them as it builds.
+runs, and the package runs them as it builds. A guard built where its code
+can't be run, an ARM machine's on an x86 builder, holds none, since nothing
+would run them: that machine is warned that nothing ran them, and its config
+files are refused by the guard its builder can run.
 `nix fmt` from the repository root formats the Rust as it formats everything
 else.
 

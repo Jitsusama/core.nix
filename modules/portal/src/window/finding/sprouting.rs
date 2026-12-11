@@ -194,7 +194,7 @@ impl<Out: Write> Window<Out> {
         let his = self.modes.mode == Mode::Normal;
         let stayed = self.cell.address == from && self.modes.selects().is_none();
         if his && stayed && self.opening.is_none() {
-            self.ask_to_open(cell, By::Back);
+            self.ask_to_open(cell, By::Made);
         } else {
             let sprouted = format!("sprouted {}", cell.address);
             let opens = format!(":e {} opens it", cell.address);

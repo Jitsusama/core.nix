@@ -352,7 +352,14 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
     let quest = session.quest();
     let asks = session.asks(known.joel_can);
     let stands = session.stands(known.joel_can, known.jobs);
-    let note = match said("/wants/said").filter(|wants| asks && !wants.is_empty()) {
+    // The line as the want records serve it (`wants::line`), none where
+    // it is a payload or past the most: read as the presence writes it,
+    // the note drew the very letters the record beside it held back (a
+    // council, 2026-12-11).
+    let wanted = presence
+        .and_then(|presence| presence.get("wants"))
+        .map_or("", crate::wants::line);
+    let note = match Some(wanted).filter(|wants| asks && !wants.is_empty()) {
         Some(wants) => wants.to_owned(),
         None => about(
             said("/worksOn").unwrap_or(""),
@@ -984,6 +991,14 @@ mod tests {
         let row = made(&record, Place::default(), &given());
         assert_eq!((row.state, row.side.as_str()), ("needs", "needs your yes"));
         assert_eq!(row.note, "May I push?");
+        let mut held = record.clone();
+        held["presence"]["wants"]["said"] = json!(r#"{"kind":"secret-ask","item":"op://v/i/f"}"#);
+        let row = made(&held, Place::default(), &given());
+        assert_eq!(
+            (row.state, row.note.as_str()),
+            ("needs", "x"),
+            "a line that is a payload is no note: the row says what its session works on"
+        );
     }
 
     #[test]

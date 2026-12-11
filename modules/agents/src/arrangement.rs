@@ -97,7 +97,11 @@ impl Desk<'_> {
     /// Where a tiled window sits, with `fields` first: its screen, the
     /// workspace there, and its column and tile. A floating one, or one on
     /// no workspace, sits nowhere to keep.
-    fn at(&self, window: &Value, fields: Map<String, Value>) -> Option<Map<String, Value>> {
+    pub(crate) fn at(
+        &self,
+        window: &Value,
+        fields: Map<String, Value>,
+    ) -> Option<Map<String, Value>> {
         let (Some(column), Some(tile)) = (window["column"].as_u64(), window["down"].as_u64())
         else {
             return None;
@@ -336,11 +340,14 @@ pub fn others(desk: &Desk<'_>) -> Vec<Value> {
 }
 
 /// The places kept, this boot's and the one before it, each boot's by
-/// pi's id for each session, and the other windows' beside them.
+/// pi's id for each session, and the other windows' beside them: each
+/// boot's `others`, which reopen themselves and are put back, and its
+/// `portals`, which his press on the Portal after a boot opens again (portals.rs).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Arrangement {
     pub boots: Map<String, Value>,
     pub others: Map<String, Value>,
+    pub portals: Map<String, Value>,
 }
 
 impl Arrangement {
@@ -349,11 +356,54 @@ impl Arrangement {
         let (Some(boots), true) = (said["boots"].as_object(), said["v"] == 1) else {
             return Self::default();
         };
-        let others = said["others"].as_object().cloned().unwrap_or_default();
+        let beside = |kind: &str| said[kind].as_object().cloned().unwrap_or_default();
         Self {
             boots: boots.clone(),
-            others,
+            others: beside("others"),
+            portals: beside("portals"),
         }
+    }
+
+    /// It with the portals open `now` kept as `boot`'s, and beside them
+    /// those `was` kept of the boot before it, as [`Self::kept`] carries
+    /// that boot's other windows: the boot before's stay as that boot
+    /// left them. One `was` kept of this boot that is open no longer, on
+    /// its cell or at its place, stays marked closed for [`CLOSED_FOR`]
+    /// from `at`, as a session's place does: a boot's end closes a portal
+    /// moments before the last keep, which would leave the boot after it
+    /// none to open.
+    #[must_use]
+    pub fn with_portals(
+        mut self,
+        was: &Self,
+        boot: &str,
+        restoring: &str,
+        now: Vec<Value>,
+        at: u64,
+    ) -> Self {
+        let mut kept = now;
+        let before = was.portals.get(boot).and_then(Value::as_array);
+        for gone in before.into_iter().flatten() {
+            let mut gone = gone.clone();
+            let Some(place) = gone.as_object_mut() else {
+                continue;
+            };
+            if kept.iter().any(|open| same_portal(open, place)) {
+                continue;
+            }
+            let closed = closed_from(place, at).unwrap_or(at);
+            place.insert("closed".to_owned(), json!(closed));
+            if held(closed, at) {
+                kept.push(gone);
+            }
+        }
+        self.portals.insert(boot.to_owned(), Value::Array(kept));
+        if let Some(before) = was.before(boot, restoring)
+            && let Some(those) = was.portals.get(before)
+        {
+            self.portals.insert(before.to_owned(), those.clone());
+        }
+        self
     }
 
     /// What's kept at `path`, or none there.
@@ -372,7 +422,7 @@ impl Arrangement {
 
     /// It as kept, whole.
     pub fn said(&self) -> Value {
-        json!({"v": 1, "boots": self.boots, "others": self.others})
+        json!({"v": 1, "boots": self.boots, "others": self.others, "portals": self.portals})
     }
 
     /// The boot kept beside `boot`: the one being restored when it's kept,
@@ -518,17 +568,26 @@ impl Arrangement {
                     .is_none_or(|closed| held(closed, at))
             });
         }
+        if let Some(Value::Array(portals)) = kept.portals.get_mut(boot) {
+            portals.retain_mut(|one| {
+                one.as_object_mut()
+                    .and_then(|place| closed_from(place, at))
+                    .is_none_or(|closed| held(closed, at))
+            });
+        }
         kept
     }
 
-    /// When, in ms since the epoch, the first of `boot`'s places marked
-    /// closed is to be let go, or none while none is.
+    /// When, in ms since the epoch, the first of `boot`'s places or
+    /// portals marked closed is to be let go, or none while none is.
     #[must_use]
     pub fn let_go_at(&self, boot: &str) -> Option<u64> {
-        self.boots
-            .get(boot)?
-            .as_object()?
-            .values()
+        let places = self.boots.get(boot).and_then(Value::as_object);
+        let portals = self.portals.get(boot).and_then(Value::as_array);
+        places
+            .into_iter()
+            .flat_map(Map::values)
+            .chain(portals.into_iter().flatten())
             .filter_map(|place| place["closed"].as_u64())
             .min()
             .map(|closed| closed.saturating_add(closed_for()))
@@ -602,6 +661,17 @@ fn closed_from(place: &mut Map<String, Value>, at: u64) -> Option<u64> {
         return Some(at);
     }
     Some(closed)
+}
+
+/// Whether the portal `open` is the one `kept`: on its cell, or at its
+/// place, since a portal moved to another cell inside stays where it
+/// sits and one moved keeps its cell.
+fn same_portal(open: &Value, kept: &Map<String, Value>) -> bool {
+    let sits = |key: &str| kept.get(key).is_some_and(|there| *there == open[key]);
+    sits("cell")
+        || ["output", "workspace", "column", "tile"]
+            .into_iter()
+            .all(sits)
 }
 
 /// Whether a place closed by hand at `closed` is still held at `at`.

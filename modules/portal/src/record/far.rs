@@ -27,7 +27,8 @@
 //! waited on here for longer than that.
 //!
 //! Each wait is for a whole line of the node's, counted from a
-//! clock read when the wait begins. The socket's own wait starts
+//! clock read when the wait begins (node/waited.rs, by which every
+//! ask of the node waits). The socket's own wait starts
 //! again at each read, and a read ends early at any signal the
 //! program handles, as it does at each byte that ends no line: left
 //! to the socket, a node that hangs would be waited on for as long
@@ -38,15 +39,16 @@
 //! not said, so a log that names one starts the page later than the
 //! talk did, and the page says so first.
 
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use terminal_kit::layout::cut;
 
 use super::Page;
+use crate::node::waited::line;
 use crate::wrote;
 
 /// How long the node may say no whole line in the middle of an
@@ -195,7 +197,7 @@ impl Far {
         }
         writeln!(node, "{}", json!({ "Entries": ask })).map_err(unasked)?;
         let mut node = BufReader::new(node);
-        let Some(opened) = line(&mut node, first).map_err(stopped(first))? else {
+        let Some(opened) = line(&mut node, first, LINE).map_err(stopped(first))? else {
             let hung = format!("the node at {at} hung up on an ask for a session's entries");
             return Err(io::Error::other(hung));
         };
@@ -211,7 +213,7 @@ impl Far {
             return Err(io::Error::other(unanswered));
         }
         let (mut held, mut asked) = (Vec::new(), Asked::default());
-        while let Some(said) = line(&mut node, quiet).map_err(stopped(quiet))? {
+        while let Some(said) = line(&mut node, quiet, LINE).map_err(stopped(quiet))? {
             let entered: Value = serde_json::from_str(&said).unwrap_or_default();
             if let Some(piece) = entered["Out"].as_str() {
                 let Some(piece) = bytes(piece) else {
@@ -275,60 +277,6 @@ impl Far {
     }
 }
 
-/// The node's next line, without its break, where it says one whole
-/// `within` that long of being waited on. None once it has hung
-/// up, and for what it said last with no break after it, which is
-/// no line.
-///
-/// # Errors
-///
-/// The node said no whole line in that time, as timed out; it
-/// couldn't be read; or it said a line longer than any it says or
-/// one that is no text.
-fn line(node: &mut BufReader<UnixStream>, within: Duration) -> io::Result<Option<String>> {
-    let until = Instant::now() + within;
-    let mut line = Vec::new();
-    loop {
-        let left = until.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Err(io::ErrorKind::TimedOut.into());
-        }
-        node.get_ref().set_read_timeout(Some(left))?;
-        let said = match node.fill_buf() {
-            Ok(said) => said,
-            // A read a signal ended early, or one the socket ended a
-            // moment before the clock would, reads on for what is
-            // left of the wait: the clock alone says it has run out.
-            Err(why) if waits_on(why.kind()) => continue,
-            Err(why) => return Err(why),
-        };
-        if said.is_empty() {
-            return Ok(None);
-        }
-        let end = said.iter().position(|byte| *byte == b'\n');
-        let taken = end.map_or(said.len(), |end| end + 1);
-        line.extend_from_slice(&said[..taken]);
-        node.consume(taken);
-        if end.is_some() {
-            line.pop();
-            let text = String::from_utf8(line);
-            let unread = |_| io::Error::other("the node said a line that is no text");
-            return text.map(Some).map_err(unread);
-        }
-        if line.len() > LINE {
-            let endless = "the node said a line longer than any of its own";
-            return Err(io::Error::other(endless));
-        }
-    }
-}
-
-/// Whether a read that ended as `kind` says only that nothing came
-/// yet: it timed out, or a signal ended it.
-fn waits_on(kind: io::ErrorKind) -> bool {
-    use io::ErrorKind::{Interrupted, TimedOut, WouldBlock};
-    matches!(kind, Interrupted | TimedOut | WouldBlock)
-}
-
 /// The bytes `said` is the base64 of, in the alphabet the node says
 /// a piece in, padded or not. None where it is no base64. Written
 /// here since it's a dozen lines, and a crate for it would be one
@@ -360,6 +308,7 @@ fn bytes(said: &str) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+    use std::io::BufRead;
     use std::os::unix::net::UnixListener;
     use std::sync::mpsc::{self, Receiver};
     use std::thread;

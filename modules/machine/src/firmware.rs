@@ -7,6 +7,7 @@
 //! JSON, so a record is a function of what fwupd said.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::{Value, json};
 
@@ -61,9 +62,12 @@ const FLAGS: [(u32, &str); 38] = [
 /// fwupd 2.1.9), so an update held back would read as none offered.
 pub const SHOWS_PROBLEMS: u64 = 1 << 7;
 
+/// The flag of a device fwupd hides (`updatable-hidden`).
+const HIDDEN: u64 = 1 << 37;
+
 /// A device's flags that say it takes updates: updatable, or hidden
 /// while something holds its update back (`fu_device_is_updatable`).
-const UPDATABLE: u64 = 1 << 1 | 1 << 37;
+const UPDATABLE: u64 = 1 << 1 | HIDDEN;
 
 /// Whether fwupd would offer a device with these flags anything, so it's
 /// worth asking: one that takes updates, hidden or not.
@@ -71,16 +75,37 @@ pub fn takes_updates(flags: Option<u64>) -> bool {
     flags.is_some_and(|flags| flags & UPDATABLE != 0)
 }
 
+/// Whether fwupd hides a device with these flags.
+pub fn is_hidden(flags: Option<u64>) -> bool {
+    flags.is_some_and(|flags| flags & HIDDEN != 0)
+}
+
+/// Whether fwupd shows its asker a device with these flags, so what
+/// it answers of it is an answer (`declined`): one it doesn't hide,
+/// or any once it was `told` its asker shows a held device. Here and
+/// not beside the bus call that reads it, where no case reached it: a
+/// hidden device untold taken as shown reads its held update as none,
+/// and a plain one taken as unshown marks every device unanswered (a
+/// council, 2026-12-11).
+pub fn shown_to_its_asker(told: bool, flags: Option<u64>) -> bool {
+    told || !is_hidden(flags)
+}
+
+/// The error fwupd answers with, by its name on the bus, where it has
+/// nothing to say: no history kept, and no update for a device.
+const NOTHING_TO_DO: &str = "org.freedesktop.fwupd.NothingToDo";
+
 /// Whether an error fwupd answers its history with, by its name, says
 /// only that there is none: it answers no history with an error and not
 /// with none listed (`fu_engine_get_history`). Any other is a history
 /// unread, and an update waiting for the restart is known by it alone.
 pub fn is_no_history(error: &str) -> bool {
-    error == "org.freedesktop.fwupd.NothingToDo"
+    error == NOTHING_TO_DO
 }
 
-/// What keeps fwupd from updating a device, by its bits.
-const PROBLEMS: [(u32, &str); 15] = [
+/// What keeps fwupd from updating a device, by its bits. The rows hold
+/// their own lists of these names to this table (`firmware_rows.rs`).
+pub(crate) const PROBLEMS: [(u32, &str); 15] = [
     (0, "system-power-too-low"),
     (1, "unreachable"),
     (2, "power-too-low"),
@@ -187,9 +212,55 @@ fn release(said: &Value) -> Value {
     })
 }
 
-/// What fwupd offers a device: its newest update, or why it offers
-/// none, as fwupd said it.
-pub type Offered = Result<Option<Value>, String>;
+/// The bits of a problem mask the table doesn't know that `said`
+/// doesn't hold yet, which it holds from here: the journal says each
+/// once, where a record made each minute would say it each minute. A
+/// bit unknown is the table fallen behind the fwupd it reads, and the
+/// one other sign of it is a `problem-<bit>` in a drawer (a council,
+/// 2026-12-11).
+pub fn unknown_first(mask: Option<u64>, said: &AtomicU64) -> Vec<u32> {
+    let known = PROBLEMS
+        .iter()
+        .fold(0, |known, (bit, _)| known | 1u64 << bit);
+    let unknown = mask.unwrap_or(0) & !known;
+    let before = said.fetch_or(unknown, Ordering::Relaxed);
+    (0..u64::BITS)
+        .filter(|bit| unknown & !before & (1u64 << bit) != 0)
+        .collect()
+}
+
+/// Why no update is known for a device, with what was said.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Declined {
+    /// fwupd's own answer that it has nothing for the device: none
+    /// newer, or none it knows of.
+    Nothing(String),
+    /// No answer to go by: the ask failed, or fwupd answered an asker
+    /// it takes to show no held device.
+    Unanswered(String),
+}
+
+/// What fwupd offers a device: its newest update, or why none is known.
+pub type Offered = Result<Option<Value>, Declined>;
+
+/// How an error answering what fwupd offers a device is taken, by its
+/// name on the bus, none for one fwupd never sent, and its words. Only
+/// fwupd's own nothing-to-do says the device is offered nothing
+/// (`fu_engine_get_upgrades` answers every such case with it, fwupd's
+/// source read 2026-12-11); a timeout, a refusal or an fwupd gone says
+/// nothing of the device. Nor does its nothing-to-do for a device where
+/// `shown` is false, a hidden one asked of an fwupd that wasn't told
+/// its asker shows problems: that asker is answered "is not updatable"
+/// whatever fwupd has (`fu_engine_get_releases_for_device`). Read as
+/// nothing offered, a failed ask took a device held for a problem that
+/// stands off the list as up to date (a council, 2026-12-11).
+pub fn declined(error: Option<&str>, why: String, shown: bool) -> Declined {
+    if shown && error == Some(NOTHING_TO_DO) {
+        Declined::Nothing(why)
+    } else {
+        Declined::Unanswered(why)
+    }
+}
 
 /// The state of an update that went in, as `UPDATE_STATES` numbers it.
 const SUCCESS: u64 = 2;
@@ -249,7 +320,10 @@ pub fn history(entries: &[Value]) -> BTreeMap<String, Value> {
 }
 
 /// Each device fwupd names, a device with no name (a GPIO pin it keeps
-/// for its own checks) left out, with what's offered for it.
+/// for its own checks) left out, with what's offered for it. Where the
+/// ask of what's offered went unanswered the record says so
+/// (`unanswered`), with what was said in an answer's place where
+/// fwupd's words for offering none go.
 pub fn records(
     devices: &[Value],
     offered: &BTreeMap<String, Offered>,
@@ -261,10 +335,11 @@ pub fn records(
             let id = device["DeviceId"].as_str()?;
             let name = device["Name"].as_str()?;
             let text = |field: &str| device[field].as_str().map(str::to_owned);
-            let (update, reason) = match offered.get(id) {
-                Some(Ok(Some(said))) => (release(said), None),
-                Some(Ok(None)) | None => (Value::Null, None),
-                Some(Err(why)) => (Value::Null, Some(why.clone())),
+            let (update, reason, unanswered) = match offered.get(id) {
+                Some(Ok(Some(said))) => (release(said), None, false),
+                Some(Ok(None)) | None => (Value::Null, None, false),
+                Some(Err(Declined::Nothing(why))) => (Value::Null, Some(why.clone()), false),
+                Some(Err(Declined::Unanswered(why))) => (Value::Null, Some(why.clone()), true),
             };
             Some(json!({
                 "key": format!("firmware:{id}"),
@@ -291,6 +366,7 @@ pub fn records(
                 "modified_at_s": device["Modified"].as_u64(),
                 "update": update,
                 "no_update": reason,
+                "unanswered": unanswered,
                 "last_update": history.get(id).cloned(),
             }))
         })
@@ -400,6 +476,94 @@ mod tests {
     }
 
     #[test]
+    fn a_hidden_device_is_shown_only_to_an_asker_fwupd_was_told_shows_them() {
+        let (hidden, plain) = (Some(1 | 1 << 37), Some(1 << 1));
+        assert_eq!(
+            [is_hidden(hidden), is_hidden(plain), is_hidden(None)],
+            [true, false, false],
+            "whether fwupd hides one with its hidden flag, one without, and one with no flags"
+        );
+        assert_eq!(
+            [
+                shown_to_its_asker(false, hidden),
+                shown_to_its_asker(true, hidden),
+                shown_to_its_asker(false, plain),
+                shown_to_its_asker(true, plain),
+                shown_to_its_asker(false, None),
+            ],
+            [false, true, true, true, true],
+            "whether fwupd shows its asker a hidden device untold then told, a plain one \
+             untold then told, and one with no flags untold"
+        );
+    }
+
+    #[test]
+    fn only_fwupds_own_nothing_to_do_says_a_device_is_offered_nothing() {
+        let why = || "said".to_owned();
+        let nothing = "org.freedesktop.fwupd.NothingToDo";
+        assert_eq!(
+            declined(Some(nothing), why(), true),
+            Declined::Nothing(why()),
+            "fwupd's nothing-to-do is its answer"
+        );
+        for (error, shown, what) in [
+            (
+                Some("org.freedesktop.fwupd.Internal"),
+                true,
+                "an error of fwupd's",
+            ),
+            (
+                Some("org.freedesktop.fwupd.NotSupported"),
+                true,
+                "an fwupd with no metadata",
+            ),
+            (
+                Some("org.freedesktop.DBus.Error.NoReply"),
+                true,
+                "no reply in time",
+            ),
+            (None, true, "a bus that failed"),
+            (
+                Some(nothing),
+                false,
+                "nothing-to-do to an asker fwupd shows no held device",
+            ),
+        ] {
+            assert_eq!(
+                declined(error, why(), shown),
+                Declined::Unanswered(why()),
+                "{what} is no answer"
+            );
+        }
+    }
+
+    #[test]
+    fn a_problem_the_table_doesnt_know_is_said_once() {
+        let said = AtomicU64::new(0);
+        let mask = Some(1 << 4 | 1 << 15 | 1 << 40);
+        assert_eq!(
+            unknown_first(mask, &said),
+            [15, 40],
+            "each bit past the table, one it knows left out"
+        );
+        assert_eq!(
+            unknown_first(Some(1 << 15 | 1 << 16), &said),
+            [16],
+            "one said before isn't said again"
+        );
+        assert!(
+            unknown_first(None, &said).is_empty() && unknown_first(Some(1 << 14), &said).is_empty(),
+            "no mask and a mask of known bits say none"
+        );
+        // Most devices name no unknown bit, and each is asked in turn:
+        // one that names none forgets none said before it.
+        assert!(
+            unknown_first(mask, &said).is_empty(),
+            "a bit said is said again once a mask without it came between"
+        );
+    }
+
+    #[test]
     fn a_mask_says_its_names() {
         assert_eq!(
             named(Some(0b11 | (1 << 25)), &FLAGS),
@@ -409,6 +573,17 @@ mod tests {
             problems(Some(1 << 4 | 1 << 15 | 1 << 3)),
             ["update-pending", "require-ac-power", "problem-15"],
             "each problem by its bit's order, one the table doesn't know by its bit"
+        );
+        assert_eq!(
+            problems(Some(1 << 6 | 1 << 7 | 1 << 12 | 1 << 13 | 1 << 14)),
+            [
+                "is-emulated",
+                "missing-license",
+                "lower-priority",
+                "insecure-platform",
+                "firmware-locked"
+            ],
+            "the problems the rows take to stand, by fwupd's own bits"
         );
         assert!(problems(None).is_empty(), "no mask names no problem");
         assert!(named(Some(1 << 2), &FLAGS).is_empty(), "an unnamed bit");
@@ -506,6 +681,8 @@ mod tests {
             json!({"DeviceId": "b2", "Name": "Touchpad", "Version": "0.9",
                 "Problems": 1u64 << 15, "UpdateError": "Device is busy."}),
             json!({"DeviceId": "c3", "Flags": 1u64 << 52}),
+            json!({"DeviceId": "d4", "Name": "Dock", "Version": "2", "Flags": 1u64 << 37,
+                "Problems": 1u64 << 14}),
         ];
         let offered = BTreeMap::from([
             (
@@ -514,7 +691,14 @@ mod tests {
                     json!({"Version": "1.3.0", "Urgency": 3, "Size": 32_000_000}),
                 )),
             ),
-            ("b2".to_owned(), Err("No releases found".to_owned())),
+            (
+                "b2".to_owned(),
+                Err(Declined::Nothing("No releases found".to_owned())),
+            ),
+            (
+                "d4".to_owned(),
+                Err(Declined::Unanswered("no reply in time".to_owned())),
+            ),
         ]);
         let kept = history(&[
             json!({"DeviceId": "a1", "UpdateState": 2, "Modified": 100,
@@ -533,11 +717,29 @@ mod tests {
             "the last that went in, a newer one still to finish"
         );
         assert_eq!(found[1]["last_update"], Value::Null);
-        assert_eq!(found.len(), 2, "a device with no name is left out");
+        assert_eq!(found.len(), 3, "a device with no name is left out");
         assert_eq!(found[0]["update"]["version"], "1.3.0");
         assert_eq!(found[0]["update"]["urgency"], "high");
         assert_eq!(found[0]["flags"], json!(["internal", "updatable"]));
-        assert_eq!(found[1]["no_update"], "No releases found");
+        assert_eq!(
+            (&found[1]["no_update"], &found[1]["unanswered"]),
+            (&json!("No releases found"), &json!(false)),
+            "fwupd's words for offering none"
+        );
+        assert_eq!(
+            (
+                &found[2]["no_update"],
+                &found[2]["unanswered"],
+                &found[0]["unanswered"]
+            ),
+            (&json!("no reply in time"), &json!(true), &json!(false)),
+            "an ask that went unanswered says so, with what was said in an answer's place"
+        );
+        assert_eq!(
+            (&found[2]["flags"], &found[2]["problems"]),
+            (&json!(["updatable-hidden"]), &json!(["firmware-locked"])),
+            "a locked flash region as the rows read it, by fwupd's own bits"
+        );
         assert_eq!(
             (&found[1]["problems"], &found[1]["update_error"]),
             (&json!(["problem-15"]), &json!("Device is busy.")),

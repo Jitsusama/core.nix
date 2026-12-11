@@ -1180,6 +1180,11 @@ impl Joined {
             if other {
                 self.finds(screen, seen);
             }
+            // Where that put him is where he's kept. Nothing asked
+            // on a screen drawn over reads the line kept today: it
+            // keeps nothing a view could be back by, and a look goes
+            // by its rows alone. It's kept true all the same, so the
+            // first thing that does read it is told the row he's on.
             *stood = Some(if grown || other {
                 Stood::on(screen, &self.bare)
             } else {
@@ -5760,17 +5765,19 @@ mod tests {
     /// A cell that draws as a live pi does: on its other screen, nine
     /// rows of its talk over a row of nothing and the row it's typed
     /// at, all drawn again in place with the talk as many lines on as
-    /// it's told.
-    const DRAWS_OVER: &str = "stty -echo; printf '\\033[?1049h'; n=1; \
+    /// it's told, or back where that's fewer than none. Told a second
+    /// number, its lines read alike every so many from then on.
+    const DRAWS_OVER: &str = "stty -echo; printf '\\033[?1049h'; n=1; m=1000; \
                               draw() { printf '\\033[H'; i=0; while [ $i -lt 9 ]; do \
-                              printf '\\033[2Ksaid %d\\r\\n' $((n+i)); i=$((i+1)); done; \
+                              printf '\\033[2Ksaid %d\\r\\n' $(((n+i)%m)); i=$((i+1)); done; \
                               printf '\\033[2K\\r\\n\\033[2Ktyped here'; }; \
-                              draw; while read -r by; do n=$((n+by)); draw; done";
+                              draw; while read -r by of; do n=$((n+by)); m=${of:-$m}; \
+                              draw; done";
 
-    /// Tells such a cell to draw its talk `by` lines on, and looks
-    /// once its last row of talk reads `last`.
-    fn drawn_on(joined: &Joined, by: u32, last: &str) {
-        joined.write(format!("{by}\n").into_bytes());
+    /// Tells such a cell to draw its talk as many lines on as `told`
+    /// says, and looks once its last row of talk reads `last`.
+    fn drawn_on(joined: &Joined, told: &str, last: &str) {
+        joined.write(format!("{told}\n").into_bytes());
         awaits(joined, "the cell never drew its talk on", |joined| {
             let mut frame = Frame::new(TALL.columns, TALL.rows);
             joined.draw(&mut frame);
@@ -5787,19 +5794,86 @@ mod tests {
         assert_eq!(stood(&joined), ((5, 5), "said 6".into()));
         // The talk goes two lines on, drawn over the rows it was on:
         // his line is two rows up, and the cursor with it.
-        drawn_on(&joined, 2, "said 11");
+        drawn_on(&joined, "2", "said 11");
         assert_eq!(stood(&joined), ((5, 3), "said 6".into()));
         // Gone off the screen's top, his line is on no row: the
         // cursor stays where it is, and a key goes from there.
-        drawn_on(&joined, 4, "said 15");
+        drawn_on(&joined, "4", "said 15");
         assert_eq!(stood(&joined), ((5, 3), "said 10".into()));
         joined.go(Motion::Down, 1);
         assert_eq!(stood(&joined), ((6, 4), "said 11".into()));
         // Text the cell draws where it was is where he's left.
         joined.go(Motion::Down, 6);
         assert_eq!(stood(&joined), ((9, 10), "typed here".into()));
-        drawn_on(&joined, 1, "said 16");
+        drawn_on(&joined, "1", "said 16");
         assert_eq!(stood(&joined), ((9, 10), "typed here".into()));
+    }
+
+    #[test]
+    fn the_window_s_own_cursor_goes_down_with_text_the_cell_draws_lower() {
+        let (joined, _, _) = shown_in(DRAWS_OVER, "typed here", TALL);
+        joined.stand(true);
+        joined.go(Motion::Up, 5);
+        drawn_on(&joined, "3", "said 12");
+        assert_eq!(stood(&joined), ((5, 2), "said 6".into()));
+        // The cell goes back through its own talk, as a session he
+        // scrolls does: his line is drawn two rows lower, and the
+        // cursor goes down with it as it went up.
+        drawn_on(&joined, "-2", "said 10");
+        assert_eq!(stood(&joined), ((5, 4), "said 6".into()));
+        // A line of his that left the screen and is drawn on it
+        // again has him back on it, from the row he was left on: no
+        // key of his said he'd gone anywhere else.
+        drawn_on(&joined, "6", "said 16");
+        assert_eq!(stood(&joined), ((5, 4), "said 12".into()));
+        drawn_on(&joined, "-5", "said 11");
+        assert_eq!(stood(&joined), ((5, 3), "said 6".into()));
+    }
+
+    /// A cell that draws as a live pi does while a line of its talk
+    /// is being written: as `DRAWS_OVER` does, but for rows of more
+    /// letters, the last of them cut to as many as it's told.
+    const WRITES_ON: &str = "stty -echo; printf '\\033[?1049h'; n=1; on=99; \
+                             draw() { printf '\\033[H'; i=0; while [ $i -lt 9 ]; do \
+                             cut=99; [ $i -eq 8 ] && cut=$on; \
+                             printf \"\\033[2K%.${cut}s\\r\\n\" \"a line that says $((n+i))\"; \
+                             i=$((i+1)); done; printf '\\033[2K\\r\\n\\033[2Ktyped here'; }; \
+                             draw; while read -r by on; do n=$((n+by)); draw; done";
+
+    #[test]
+    fn a_line_the_cell_is_still_writing_takes_the_window_s_own_cursor_with_it() {
+        let (joined, _, _) = shown_in(WRITES_ON, "typed here", TALL);
+        joined.stand(true);
+        // The last line of the talk is half written as he goes onto
+        // it, and written on where it is.
+        drawn_on(&joined, "0 14", "a line that sa");
+        joined.go(Motion::Up, 2);
+        assert_eq!(stood(&joined), ((10, 8), "a line that sa".into()));
+        drawn_on(&joined, "0 99", "a line that says 9");
+        assert_eq!(stood(&joined), ((10, 8), "a line that says 9".into()));
+        // Whole, it's drawn a row up as the next is begun under it:
+        // no row reads as his did, and he's on it by what it read.
+        drawn_on(&joined, "1 6", "a line");
+        assert_eq!(stood(&joined), ((10, 7), "a line that says 9".into()));
+        drawn_on(&joined, "2 99", "a line that says 12");
+        assert_eq!(stood(&joined), ((10, 5), "a line that says 9".into()));
+    }
+
+    #[test]
+    fn rows_that_read_as_his_in_more_places_than_one_have_him_on_the_nearest() {
+        let (joined, _, _) = shown_in(DRAWS_OVER, "typed here", TALL);
+        joined.stand(true);
+        joined.go(Motion::Up, 5);
+        // Every third line of the talk reads alike from here on.
+        drawn_on(&joined, "0 3", "said 0");
+        joined.go(Motion::Down, 1);
+        joined.go(Motion::Up, 1);
+        assert_eq!(stood(&joined), ((5, 5), "said 0".into()));
+        assert_eq!(row(&joined, 2), "said 0");
+        // A line on, three rows of the screen read as his did: the
+        // one a row up is his own, and the others are three rows off.
+        drawn_on(&joined, "1", "said 1");
+        assert_eq!(stood(&joined), ((5, 4), "said 0".into()));
     }
 
     #[test]

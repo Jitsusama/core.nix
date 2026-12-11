@@ -713,6 +713,7 @@ Singleton {
     function begunSaid(one, opens, said) {
         const how = one.fresh === true ? "started unsaved" : "resumed";
         if (said.began !== undefined) {
+            opens.racing = false;
             Report.say(`${how} session ${one.id}${opens.window ? "" : " without a window"}`);
             if (said.began === "")
                 root.listedAgain(one, opens, relistTries);
@@ -721,12 +722,29 @@ Singleton {
             return;
         }
         if (said.stands !== undefined) {
+            // One asked again while its node was still beginning it (listedAgain) was
+            // said what it is told at its first answer, so it isn't said twice.
+            const told = opens.racing === true ? "" : root.untold(one, opens);
             console.info(`sessions: ${one.id} not begun, as its node says: `
-                + `${Viewers.wordsSaid(said.stands, folderShown)}${root.untold(one, opens)}`);
+                + `${Viewers.wordsSaid(said.stands, folderShown)}${told}`);
             opens.stood = !said.racing;
+            opens.racing = said.racing === true;
             root.listedAgain(one, opens, said.racing ? relistTries : 0);
             return;
         }
+        // One asked again while its node was still beginning it (listedAgain), whose
+        // second ask had no answer, none the shell could read or a refusal in other
+        // words, keeps to that road: its node said a begin of it is under way, so a
+        // holder of the shell's own would be a second pi on its log once that begin
+        // lands. Its holds are looked at again and its node asked after them.
+        if (opens.racing === true) {
+            console.info(`sessions: ${one.id} isn't begun by a holder of its own, though its `
+                + `node, asked again, began none (${Viewers.wordsSaid(said.failed, folderShown)})`
+                + ", since its node said it is being begun: its holds are looked at again");
+            root.listedAgain(one, opens, relistTries);
+            return;
+        }
+        opens.racing = false;
         if (said.late === true)
             root.lateBegins(one, opens);
         root.ownedUnless(one, opens, said);
@@ -818,13 +836,35 @@ Singleton {
     // said an ask before this one is beginning it, whose hold needn't be
     // listed yet, up to `again` times more at the walk's pace, so a Reopen
     // pressed while the node begins what it kept still brings its window.
+    // A begin that outlasts those looks, as one whose tree the node cuts
+    // again first may, isn't given up on by their count: the node says a
+    // session is being begun for as long as it is, so it is asked again,
+    // and the looks go on until it says otherwise or its hold is listed
+    // (KP0L6A, 2026-12-11 [a8d41ce7]: a clock is the wrong cure). A walk
+    // waiting on its window goes on meanwhile (noWindowComes), and the
+    // window opens at its place whenever its hold is listed. What it was
+    // told went with its first answer, so it is asked with none. Each ask
+    // says which it is, and from `relistLong` on as a warning: a begin
+    // said under way that long may be stuck, which only its node can say.
     readonly property int relistTries: 5
+    readonly property int relistLong: 20
     property var relisting: []
     function listedAgain(one, opens, again) {
         root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
             const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
             if (!root.holdResumes(holding) && again > 0 && opens.window) {
                 root.listsAgain(one, () => root.listedAgain(one, opens, again - 1));
+                return;
+            }
+            if (!root.holdResumes(holding) && opens.racing === true && opens.window) {
+                opens.asked = (opens.asked ?? 1) + 1;
+                const say = opens.asked >= relistLong ? console.warn : console.info;
+                say(`sessions: ${one.id} has no hold listed after ${relistTries} looks more, `
+                    + "its node having said it is being begun, so its node is asked again, "
+                    + `ask ${opens.asked} of it, a walk waiting on its window going on meanwhile`);
+                opens.told = "";
+                root.noWindowComes(one.id);
+                root.listsAgain(one, () => root.begunAgain(one, opens));
                 return;
             }
             root.joinsHeld(one.id, holding, opens);
@@ -1246,6 +1286,8 @@ Singleton {
         if (own === null)
             return;
         bootSpent(own.go.map(one => one.id));
+        const portals = arrangedPortals[arrangedBefore()];
+        portalsDue = Array.isArray(portals) ? portals : [];
         if (own.waits !== "" || own.go.length === 0) {
             const none = lastBoot.length === 0 ? "the boot before this one ended none still to "
                 + "reopen" : "none the boot before this one ended can be reopened here";
@@ -1647,6 +1689,10 @@ Singleton {
     readonly property var arrangement: arrangementRead.boots ?? {}
     readonly property var arrangedOthers: arrangementRead.others
         && typeof arrangementRead.others === "object" ? arrangementRead.others : {}
+    // Each boot's portals, where each sat and the cell it showed (the
+    // daemon's portals.rs), which his press on the Portal after a boot opens again.
+    readonly property var arrangedPortals: arrangementRead.portals
+        && typeof arrangementRead.portals === "object" ? arrangementRead.portals : {}
     // What a reopen puts the sessions by, each boot's places by session id
     // and the boot being restored, said for the test as it changes, since a
     // reopen asked before both are heard puts every session nowhere (at
@@ -4707,6 +4753,69 @@ Singleton {
     property var portalWords: null
     function portalRuns() {
         return (portalWords ?? DesktopEntries.byId("portal")?.command ?? []).map(String);
+    }
+    // The portals the boot before this one ended, kept from the shell's
+    // first start in a boot until his first press on the Portal: that
+    // press opens them again, each where it sat on the cell it showed, in
+    // place of a bare one (portalPressed). The shell opens none by its own
+    // hand: his words of 2026-12-10 after a restart ("i had to do the
+    // reopen all shit") were of sessions, and of windows the shell opened
+    // by itself he said on 2026-11-07 "no, i never wanted them automatic".
+    // Each opens by the Portal entry's own words, which wait for a node
+    // not answering yet and for its cell's session to be back (`portal
+    // --hold --wait`), beside the windows a walk still going has placed.
+    // Its window is the sessions' kitty's, under the class a press on its
+    // cell's Portal finds again (portalNamed), though he typed it in a
+    // terminal of his own before. The first takes the keys, as his press
+    // opens one. One that showed no cell yet opens on none; one whose kept
+    // place isn't a place, or whose cell has a portal open already, is
+    // left; and with no Portal installed none is opened, each said to the
+    // journal. One the daemon marked closed in the boot's last minutes is
+    // opened too, since a boot's end closes a portal before the last keep
+    // (arrangement.rs's with_portals). A shell started again before his
+    // press forgets them.
+    property var portalsDue: []
+    // His press on the program `id`'s row among Programs: true where it is
+    // the Portal's and the boot before kept portals that are opened now,
+    // so the row starts no bare one beside them (the launcher's hook,
+    // Applications.qml's startsInstead).
+    function portalPressed(id) {
+        if (id !== "portal" || portalsDue.length === 0)
+            return false;
+        return portalsBack(root.reopening?.placed ?? []) > 0;
+    }
+    // Opens them, giving how many it opened.
+    function portalsBack(placed) {
+        const due = portalsDue;
+        portalsDue = [];
+        const runs = portalRuns();
+        const beside = root.besideOf(placed);
+        let opened = 0;
+        for (const kept of due.slice(0, 8)) {
+            const cell = typeof kept?.cell === "string" && /^[0-9A-Z]{0,12}$/.test(kept.cell)
+                ? kept.cell : null;
+            const sat = cell !== null && typeof kept.output === "string"
+                && Number.isInteger(kept.workspace) && Number.isInteger(kept.column);
+            const named = sat && cell !== "" ? portalNamed(cell) : undefined;
+            const into = sat ? root.keptOrKin(null, Reopening.atOf(kept), beside, []) : null;
+            const why = runs.length === 0 ? "no Portal is installed"
+                : !sat || into === null ? "what was kept of it is no place here"
+                : named !== undefined && listedNamed(named) ? "one is open on its cell already"
+                : "";
+            const on = cell ? `on ${cell}` : "on no cell yet";
+            if (why !== "") {
+                console.info(`sessions: the portal ${on} isn't opened again, since ${why}`);
+                continue;
+            }
+            root.inSessions("pi-session", runs.concat(cell === "" ? [] : ["--", cell]),
+                { workspace: into.workspace, column: into.column, focused: opened === 0 },
+                named);
+            opened += 1;
+            console.info(`sessions: the portal ${on} is opened again at his press, kept at `
+                + `${root.keptSaid(kept)}, asked on ${root.spaceSaid(into.workspace)} column `
+                + `${into.column ?? "last"}`);
+        }
+        return opened;
     }
     // The app id a portal opened on `address` goes by, which the portal
     // never sets itself, so its window is found again by the cell it was

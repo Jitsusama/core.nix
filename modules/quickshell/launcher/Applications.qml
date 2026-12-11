@@ -71,6 +71,13 @@ Provider {
 
     what: "program"
 
+    // What's asked first as a program's row starts it, given its entry:
+    // true where it started something in the row's place, so the row
+    // starts nothing. None unless the launcher sets one (Launcher.qml: the
+    // portals a boot ended, which his first press on the Portal opens
+    // again, Sessions.portalPressed).
+    property var startsInstead: null
+
     collection: Words.collection("applications", { searched: false })
 
     // Open programs first, then the rest, each A to Z, so a program moves
@@ -1700,7 +1707,9 @@ Provider {
     // is, its windows and the window Return goes to are the daemon's, and
     // a search's row asks the windows held as it's read.
     function programRow(entry, served) {
-        const start = () => Niri.spawn(provider.command(entry));
+        const start = () => provider.startsInstead !== null
+            && provider.startsInstead(entry) === true
+            ? undefined : Niri.spawn(provider.command(entry));
         const below = () => provider.launcher.grid.under(Niri.current, provider.command(entry));
         const binds = provider.opening(provider.command(entry));
         const row = thing({

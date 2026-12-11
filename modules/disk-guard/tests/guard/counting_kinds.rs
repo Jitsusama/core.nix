@@ -239,7 +239,7 @@ fn a_root_that_names_a_new_disk_at_each_look_is_asked_through_once_a_night() {
     let aimed = shifting.clone();
     let placing: Placing = Arc::new(move |root| {
         let unseen = root == aimed && !turned.load(Ordering::Relaxed);
-        Ok(Some(if unseen { 100 } else { 7 }))
+        Ok(Some(if unseen { OWN } else { REST }))
     });
     guard.count_placed_with(placing);
     until(&mut guard, NIGHT, &|| walks(&home, "account").len() > 1);
@@ -334,15 +334,32 @@ pub(crate) fn two_roots(home: &Home) -> (Config, std::path::PathBuf, std::path::
 }
 
 /// The two disks `on_its_own` has roots on: the one root's own, and
-/// every other's.
-pub(crate) const OWN: u64 = 100;
-pub(crate) const REST: u64 = 7;
+/// every other's. Neither is a number the disk a case runs on can
+/// bear, a device's being 32 bits wide and a pool's having its top
+/// bit set (`disk_guard::pool`): a count answered as of that disk is
+/// done under neither, and ends no night for a disk held.
+pub(crate) const OWN: u64 = (1 << 62) + 100;
+pub(crate) const REST: u64 = (1 << 62) + 7;
 
 /// What has `root`, and each root within it, on a disk of its own,
-/// and every other root on one other.
+/// and every other root on one other. A counter beside it answers
+/// through `found_on`, as of the disk this names.
 pub(crate) fn on_its_own(root: &std::path::Path) -> Placing {
     let alone = root.to_owned();
     Arc::new(move |root| Ok(Some(if root.starts_with(&alone) { OWN } else { REST })))
+}
+
+/// What a count through `root` found, as of the disk `on_its_own`
+/// names for it: `own`'s, or every other root's.
+pub(crate) fn found_on(
+    own: &std::path::Path,
+    root: &std::path::Path,
+) -> std::io::Result<Option<Counted>> {
+    let mut counted = found(root)?;
+    if let Some(counted) = counted.as_mut() {
+        counted.disk = if root.starts_with(own) { OWN } else { REST };
+    }
+    Ok(counted)
 }
 
 /// As `taken_up`, of a count begun at `wall`.

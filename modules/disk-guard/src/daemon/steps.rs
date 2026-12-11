@@ -587,16 +587,19 @@ fn kept(path: &Path, state: &Path, config: &Config) -> io::Result<Kept> {
     // it spaces the next by the least a measure does.
     let ended =
         |left: &mut LastMeasure| whole.is_some_and(|(began, ..)| left.at.total_cmp(began).is_eq());
-    if let Some(left) = unfinished.take_if(ended) {
+    let made = unfinished.take_if(ended).map(|left| {
+        let at = left.at;
         memory.holders_measured = Some(LastMeasure {
             took: f64::MIN_POSITIVE,
             ..left
         });
-    }
+        at
+    });
     memory.holders_owed.asked |= unfinished.as_ref().is_some_and(|left| left.asked);
     let left = super::measuring::Left {
         unfinished: unfinished.map(|left| left.at),
         settles: whole.map(|(began, ..)| *began),
+        made,
     };
     Ok(Kept {
         memory,
