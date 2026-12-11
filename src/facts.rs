@@ -760,14 +760,17 @@ pub struct Kit {
 }
 
 impl Kit {
-    /// The most of the file `made` at a kit's root that is read, a
-    /// count of seconds being far shorter.
-    const MADE_READ: u64 = 64;
+    /// The longest first line of the file `made` at a kit's root that
+    /// says anything, in bytes, a count of seconds being far shorter.
+    /// One byte more than this is read, so a longer line is known for
+    /// one and never taken for the shorter count its start would be.
+    const MADE_READ: usize = 64;
 
     /// When the kit at `root` says it was made: the first line of its
-    /// file `made`, where that is digits alone counting more than no
-    /// seconds, and none otherwise. Only a plain file is opened, since
-    /// a pipe laid there would hold its reader until something wrote.
+    /// file `made`, where that is digits alone, no longer than
+    /// [`Self::MADE_READ`], counting more than no seconds, and none
+    /// otherwise. Only a plain file is opened, since a pipe laid there
+    /// would hold its reader until something wrote.
     fn made_at(root: &Path) -> Option<i64> {
         use std::io::Read as _;
         let file = root.join("made");
@@ -777,11 +780,14 @@ impl Kit {
         let mut said = String::new();
         std::fs::File::open(file)
             .ok()?
-            .take(Self::MADE_READ)
+            .take(Self::MADE_READ as u64 + 1)
             .read_to_string(&mut said)
             .ok()?;
         let line = said.split('\n').next()?;
-        if line.is_empty() || !line.bytes().all(|byte| byte.is_ascii_digit()) {
+        if line.is_empty()
+            || line.len() > Self::MADE_READ
+            || !line.bytes().all(|byte| byte.is_ascii_digit())
+        {
             return None;
         }
         line.parse().ok().filter(|made| *made > 0)
@@ -3271,6 +3277,33 @@ mod tests {
             Some("17967744001796774400\n"),
         ] {
             assert_eq!(said_made(laid), None, "no time is said of {laid:?}");
+        }
+    }
+
+    // A first line longer than what is read was read as cut, so a
+    // count laid with noughts before it counted another number than
+    // its file holds (said of the page's 64 bytes on 11 December
+    // 2026). A line that long says nothing, and one as long as is read
+    // says what it counts.
+    #[test]
+    fn a_kit_says_no_time_where_its_first_line_is_longer_than_is_read() {
+        let longer = format!("{}1796774400", "0".repeat(58));
+        for laid in [longer.clone(), format!("{longer}\n")] {
+            assert_eq!(
+                said_made(Some(&laid)),
+                None,
+                "no time is said of a first line of {} bytes",
+                longer.len()
+            );
+        }
+        let whole = format!("{}1796774400", "0".repeat(54));
+        for laid in [whole.clone(), format!("{whole}\nof its sources\n")] {
+            assert_eq!(
+                said_made(Some(&laid)),
+                Some(serde_json::json!(1_796_774_400_i64)),
+                "the seconds a first line of {} bytes counts",
+                whole.len()
+            );
         }
     }
 
