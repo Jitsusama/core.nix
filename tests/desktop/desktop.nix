@@ -156,7 +156,7 @@ let
   # node, as a node slow to answer one start is, so that ask and every
   # listing after it go unanswered until the test lets the node go on.
   realmsOwn = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  slowToStart = lib.hiPrio (
+  slowToStart = pkgs.lib.hiPrio (
     pkgs.writeShellApplication {
       name = "mycelium";
       text = ''
@@ -168,7 +168,7 @@ let
           *) ;;
           esac
         fi
-        exec ${lib.getExe realmsOwn} "$@"
+        exec ${pkgs.lib.getExe realmsOwn} "$@"
       '';
     }
   );
