@@ -374,6 +374,26 @@ fn one_line(said: &str) -> String {
     format!("{}{ELLIPSIS}", kept.trim_end())
 }
 
+/// What a want asks as a drawer and its row say it, on one line: its
+/// line as every reader here is served it (`wants::line`), and where
+/// that line is held back, the launcher's words that it asks
+/// something they can't show. A held line was said as none, so the
+/// drawer named only its quest's to-dos and the row what its session
+/// works on, where the ask stands on every other row that needs him
+/// (a council, 2026-12-11).
+///
+/// The row asks here too, so its note is held to one line as the
+/// drawer's is: it took the line's letters as written, and a mark
+/// in one that turns text round bent the daemon's own words beside
+/// it on the row, which machine and under whom (the same council).
+pub(crate) fn wanted(wants: &Value, words: &Words) -> String {
+    if wants::held(wants) {
+        words.agents.word("askHeld").to_owned()
+    } else {
+        one_line(wants::line(wants))
+    }
+}
+
 /// A fact before it's named: the id its place is known by, the thing
 /// whose name it's said under, what it says, when that was said where
 /// it's told, and whether it's a sentence, set as words under its name.
@@ -776,11 +796,11 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
     // 2026-12-11).
     let needs: Vec<String> = needs.iter().map(|need| one_line(need)).collect();
     // Its want's line as every reader here is served it, a payload
-    // written as one left out (`wants::line`).
+    // written as one said held and never drawn (`wanted`).
     let want = presence
         .and_then(|presence| presence.get("wants"))
-        .map_or("", wants::line);
-    let wants = needed(&one_line(want), &needs, words);
+        .map_or_else(String::new, |wants| wanted(wants, words));
+    let wants = needed(&want, &needs, words);
     let now = line(presence, "now");
     // Its step is folded where what it says it does, or what it needs
     // Joel for, took its place: it is what was measured, and was said
@@ -1304,16 +1324,24 @@ mod tests {
     /// A want's line that is a payload is said nowhere in its drawer:
     /// the harness takes any words as any kind's line, so a secret's
     /// ask another writer raises under a kind spelt another way comes
-    /// as its line (`wants::line`).
+    /// as its line (`wants::line`). In the line's place the drawer
+    /// says it asks something that can't be shown, so a held ask
+    /// isn't read as none.
     #[test]
     fn a_line_that_is_a_payload_is_said_nowhere_in_its_drawer() {
         let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
         let mut presence = busy();
         presence["wants"] = json!({"kind": "secret_ask", "said": payload});
-        let drawn = alone(&presence).to_string();
+        let drawer = alone(&presence);
+        let drawn = drawer.to_string();
         assert!(
             !drawn.contains("op://") && !drawn.contains("argv"),
             "a payload written as a want's line is in its drawer: {drawn}"
+        );
+        let facts = facts(&drawer);
+        assert!(
+            facts.starts_with("Needs You For=what it asks can't be shown here; "),
+            "the drawer doesn't say a line was held back: {facts}"
         );
     }
 

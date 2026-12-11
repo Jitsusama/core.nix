@@ -22,14 +22,17 @@
 //! node says it won't bring back (`returning`: `failed`, `let-go`)
 //! or one its machine's node keeps as ended for good (its `end`
 //! kind, watched for as long as the wait lasts). The sessions are
-//! listed again only as that watch or the cells' says something
-//! moved: nothing is polled. All else waits as it did: a session to
-//! come (`waits`, `asked`), one of another machine that says only
-//! `ended`, a node from before the `end` kind, and a name no
-//! session the node lists went by. An end is the node's to say ten
-//! minutes after it happened, so a wait begun sooner stops then;
-//! and a return refused while nothing else moves isn't seen until
-//! something does.
+//! listed as the wait begins and again as that watch says an end;
+//! as the cells' watch says something moved they are listed only
+//! while one of the name is a session the node says it brings
+//! back, whose refusal no end tells, since a busy node's cells move
+//! many times a minute. Nothing is polled. All else waits as it
+//! did: a session to come (`waits`, `asked`), one of another
+//! machine that says only `ended`, a node from before the `end`
+//! kind, and a name no session the node lists went by. An end is
+//! the node's to say ten minutes after it happened, so a wait begun
+//! sooner stops then; and a return refused while nothing else moves
+//! isn't seen until something does.
 
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
@@ -71,39 +74,59 @@ pub fn there(held: &Held, named: Option<&str>) -> bool {
 /// one that may come yet.
 #[must_use]
 pub fn over(named: &str, sessions: &[Value], ends: &Held) -> bool {
-    let text = |row: &Value, field: &str| row.get(field)?.as_str().map(str::to_owned);
-    let id = |row: &Value| Some(text(row, "key")?.strip_prefix("session:")?.to_owned());
-    let mut went = sessions.iter().filter(|row| {
-        text(row, "address").is_some_and(|address| address.eq_ignore_ascii_case(named))
-            || id(row).is_some_and(|id| cells::present_as(&id, named))
-    });
+    let mut went = sessions.iter().filter(|row| went_by(row, named));
     let for_good = |row: &Value| {
-        let returning = row.get("returning");
-        text(row, "state").as_deref() == Some("ended")
-            && match returning.map(|said| said.get("state").and_then(Value::as_str)) {
-                Some(state) => matches!(state, Some("failed" | "let-go")),
-                None => id(row).is_some_and(|id| ends.get(&format!("end:{id}")).is_some()),
-            }
+        let kept = || id(row).is_some_and(|id| ends.get(&format!("end:{id}")).is_some());
+        row.get("state").and_then(Value::as_str) == Some("ended")
+            && let_go(row).unwrap_or_else(kept)
     };
     went.next().is_some_and(for_good) && went.all(for_good)
 }
 
+/// The id of the session a `row` of the node's list is of.
+fn id(row: &Value) -> Option<&str> {
+    row.get("key")?.as_str()?.strip_prefix("session:")
+}
+
+/// Whether the session of `row` went by `named`: by the address
+/// its cell had, or the one it was first present as.
+fn went_by(row: &Value, named: &str) -> bool {
+    let address = row.get("address").and_then(Value::as_str);
+    address.is_some_and(|address| address.eq_ignore_ascii_case(named))
+        || id(row).is_some_and(|id| cells::present_as(id, named))
+}
+
+/// Whether the node says it won't bring the session of `row` back;
+/// none where the row says nothing of bringing it back.
+fn let_go(row: &Value) -> Option<bool> {
+    let state = row.get("returning")?.get("state").and_then(Value::as_str);
+    Some(matches!(state, Some("failed" | "let-go")))
+}
+
 /// Ends a wait on the cell `named` where the node says every
 /// session that went by the name is `over`, which is asked only
-/// where a cell is named and the node holds its `ends`.
+/// where a cell is named and the node holds its `ends`. Where the
+/// wait goes on, whether the sessions are to be listed again as a
+/// cell moves: while one of the name is a session the node says it
+/// brings back, which it can refuse with no end said, and while
+/// the node didn't list them, which says nothing of any.
 fn coming(
     named: Option<&str>,
     ends: Option<&Held>,
     sessions: &impl Fn() -> Option<Vec<Value>>,
-) -> Result<(), Failure> {
+) -> Result<bool, Failure> {
     let (Some(named), Some(ends)) = (named, ends) else {
-        return Ok(());
+        return Ok(false);
     };
-    if sessions().is_some_and(|listed| over(named, &listed, ends)) {
+    let Some(listed) = sessions() else {
+        return Ok(true);
+    };
+    if over(named, &listed, ends) {
         let ended = format!("{named}'s session has ended: nothing to wait for");
         return Err(Failure::new(Exit::NotFound, ended));
     }
-    Ok(())
+    let returns = |row: &&Value| went_by(row, named) && let_go(row) == Some(false);
+    Ok(listed.iter().any(|row| returns(&row)))
 }
 
 /// The node's cells, watched as `watched` opens the watch, and once
@@ -115,7 +138,8 @@ fn coming(
 /// there is waited on only while it may come: `ends` opens the
 /// watch of the sessions that ended for good, which `told` hears
 /// too, and `sessions` lists the node's sessions, as the wait
-/// begins and as either watch says something moved.
+/// begins, as an end is said, and as a cell moves while `coming`
+/// says a session of the name may be refused.
 ///
 /// # Errors
 ///
@@ -152,7 +176,7 @@ pub fn held(
         return Ok(held);
     }
     let mut ends = named.and_then(|_| ends());
-    coming(named, ends.as_ref(), &sessions)?;
+    let mut returns = coming(named, ends.as_ref(), &sessions)?;
     says(&match named {
         Some(named) => {
             format!("no cell answers to {named} yet: waiting for it · Ctrl+C leaves")
@@ -162,18 +186,24 @@ pub fn held(
     loop {
         // Each watch says every change, and nothing ends either
         // while the portal runs.
-        match told.recv() {
-            Ok(Told::Node(Heard::Answer(answer))) => drop(held.took(&answer)),
+        let ended = match told.recv() {
+            Ok(Told::Node(Heard::Answer(answer))) => {
+                drop(held.took(&answer));
+                false
+            }
             Ok(Told::Node(Heard::Ends(answer))) => {
                 drop(ends.as_mut().map(|ends| ends.took(&answer)));
+                true
             }
             Ok(_) => continue,
             Err(_) => break,
-        }
+        };
         if there(&held, named) {
             break;
         }
-        coming(named, ends.as_ref(), &sessions)?;
+        if ended || returns {
+            returns = coming(named, ends.as_ref(), &sessions)?;
+        }
     }
     Ok(held)
 }
@@ -470,10 +500,13 @@ mod tests {
         // The session ended under ten minutes ago, so the node keeps
         // no end of it yet: it's waited on, through a cell that moves
         // and a key pressed, until the node says its end.
+        // Another name's session waits its turn beside it, which is
+        // nothing to list this one's again for.
         let asked = Cell::new(0);
         let listed = || {
             asked.set(asked.get() + 1);
-            Some(vec![row("id-gate", "GATE01", None)])
+            let beside = row("id-mirror", "MIRROR", Some("waits"));
+            Some(vec![row("id-gate", "GATE01", None), beside])
         };
         let retitled = json!({"changed": [cell("MIRROR", "π - The Mirror Built - world")]});
         let end = json!({"key": "end:id-gate", "kind": "end", "session": "id-gate"});
@@ -494,9 +527,55 @@ mod tests {
             *said.borrow(),
             ["no cell answers to gate01 yet: waiting for it · Ctrl+C leaves"]
         );
-        // Listed as the wait began and as each watch said something,
-        // and for nothing else it heard.
-        assert_eq!(asked.get(), 3, "its sessions were listed otherwise");
+        // Listed as the wait began and as its end was said, and not
+        // for a cell that moved while none of its name was to come,
+        // nor for anything else it heard.
+        assert_eq!(asked.get(), 2, "its sessions were listed otherwise");
+    }
+
+    #[test]
+    fn a_session_the_node_brings_back_is_listed_again_as_a_cell_moves() {
+        let retitled = json!({"changed": [cell("MIRROR", "π - The Mirror Built - world")]});
+        // How a wait on the gate ends and how often it listed the
+        // node's sessions, where a cell moves three times and nothing
+        // more is told: the node lists `rows` in turn, the last again.
+        let waited = |rows: &[Option<Vec<Value>>]| {
+            let (tell, told) = mpsc::channel();
+            for _ in 0..3 {
+                let moved = Told::Node(Heard::Answer(retitled.clone()));
+                tell.send(moved).expect("it's heard");
+            }
+            drop(tell);
+            let asked = Cell::new(0);
+            let listed = || {
+                asked.set(asked.get() + 1);
+                rows[(asked.get() - 1).min(rows.len() - 1)].clone()
+            };
+            let gone = (|| Some(Held::default()), listed);
+            let nothing = || Ok(Held::default());
+            let silent = |_: &str| {};
+            let ended = held((true, Some("gate01")), nothing, &told, silent, || {}, gone);
+            (ended.map(drop).map_err(|why| why.exit), asked.get())
+        };
+        let waits = Some(vec![row("id-gate", "GATE01", Some("waits"))]);
+        // The node didn't list its sessions as the wait began, which
+        // says nothing of any; then it says the one of the name
+        // waits its turn, and then that it couldn't bring it back,
+        // which no end tells: only the list, read as a cell moves.
+        let failed = Some(vec![row("id-gate", "GATE01", Some("failed"))]);
+        assert_eq!(
+            waited(&[None, waits.clone(), failed]),
+            (Err(Exit::NotFound), 3),
+            "a return refused was waited on, or listed otherwise"
+        );
+        // Once it says no more of bringing it back, and keeps no end
+        // of it yet, only an end can tell more: no cell lists again.
+        let bare = Some(vec![row("id-gate", "GATE01", None)]);
+        assert_eq!(
+            waited(&[waits, bare]),
+            (Ok(()), 2),
+            "its sessions were listed for cells that could tell nothing"
+        );
     }
 
     #[test]

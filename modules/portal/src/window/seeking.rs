@@ -18,7 +18,20 @@ impl<Out: Write> Window<Out> {
     /// editor would say of the search: that nothing matches, or that
     /// it went round an end, each in Vim's own words for it.
     pub(super) fn seeks(&mut self, seek: &Seek) {
-        let says = match self.joined.seek(seek) {
+        let found = self.joined.seek(seek);
+        // What a key sought, the word under the cursor or what was
+        // selected, is a pattern he sought, as his editor has it:
+        // with nothing to seek the one before stays kept, and is no
+        // newer for the key.
+        let word = matches!(
+            seek,
+            Seek::Word { .. } | Seek::Part { .. } | Seek::Picked { .. }
+        );
+        let kept = matches!(found, Some(Found::At(_) | Found::Nowhere(_)));
+        if let Some(said) = self.joined.sought().filter(|_| word && kept) {
+            self.modes.sought_by_key(&said);
+        }
+        let says = match found {
             Some(Found::At(Some(End::Bottom))) => "search hit BOTTOM, continuing at TOP".to_owned(),
             Some(Found::At(Some(End::Top))) => "search hit TOP, continuing at BOTTOM".to_owned(),
             Some(Found::Nowhere(said)) => format!("Pattern not found: {said}"),

@@ -1754,6 +1754,12 @@ impl Joined {
         *self.seeking() = carried;
     }
 
+    /// The pattern the search keeps for `n` and `N`, as his editor
+    /// would write it.
+    pub fn sought(&self) -> Option<String> {
+        self.seeking().said().map(str::to_owned)
+    }
+
     /// Where the match the window's own cursor stands on is among all
     /// the search found, while it stands on one.
     pub fn found(&self) -> Option<Place> {
