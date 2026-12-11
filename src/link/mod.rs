@@ -61453,6 +61453,70 @@ mod tests {
         );
     }
 
+    /// A skiff among rooms that holds two sessions of heron's, one
+    /// answering to HER0N7 and one to QUEST1, which a session of its
+    /// own answers to too, and five lines said within the minute,
+    /// each kept as a session's own machine keeps one, with no word
+    /// of a link it was heard over: said as its own session, as
+    /// heron's, under the name shared, as heron's in lower case, and
+    /// under a name no presence answers to.
+    fn skiff_holding_anothers() -> (Memory, [String; 5]) {
+        let skiff = skiff_among_rooms();
+        let lane =
+            |session: &str, address: &str| json!({"session": session, "addresses": [address]});
+        skiff.start_here("tide02", lane("tide02", "QUEST1"), true);
+        for (session, address) in [("lane-7", "HER0N7"), ("lane-8", "QUEST1")] {
+            skiff
+                .put_presence(session, "heron", &lane(session, address))
+                .expect("a memory store puts");
+        }
+        let from = ["TIDE01", "HER0N7", "QUEST1", "her0n7", "G0NE01"];
+        let said = std::array::from_fn(|n| {
+            let (id, body) = SkiffsLines::line(n, from[n]);
+            skiff.send_here(&id, body);
+            id
+        });
+        (skiff, said)
+    }
+
+    /// Which of `said` skiff, kept in `kept`, says `far` through its
+    /// link's first two minutes, lowest first, each as often as it
+    /// went; with that skiff.
+    async fn caught_up(kept: &std::path::Path, far: Far) -> (Memory, [String; 5], Vec<usize>) {
+        let (skiff, said) = skiff_holding_anothers();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (kept, true), far).await;
+        let mut went = own_among(&through_keeps(&mut lines, 2).await, &said);
+        went.sort_unstable();
+        (skiff, said, went)
+    }
+
+    // What a catch-up says of the lines a room keeps as its own, by
+    // who answers to each one's sender, to the ends that take its
+    // words as a peer's: a machine it reached as a worker, which may
+    // link no other, and a lasting machine that didn't make it. Each
+    // is said every one, once, whoever answers to its sender.
+    #[tokio::test(start_paused = true)]
+    async fn a_catch_up_says_an_end_that_takes_a_rooms_words_as_a_peers_each_line_it_keeps() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let made = Far {
+            reached_as_a_worker: true,
+            ..SIBLING
+        };
+        let peer = Far {
+            machine: "osprey",
+            costs: Some(false),
+            ..SIBLING
+        };
+        for (kept, far) in [("made", made), ("peer", peer)] {
+            let (_, _, went) = caught_up(&dir.path().join(kept), far).await;
+            assert_eq!(
+                went,
+                [0, 1, 2, 3, 4],
+                "{kept}: each line kept as its own goes once, whoever answers to its sender"
+            );
+        }
+    }
+
     /// How many times `heard` carries the message `id`.
     fn times(heard: &[Frame], id: &str) -> usize {
         heard.iter().filter(|frame| message_of(frame, id)).count()
