@@ -30934,6 +30934,53 @@ mod tests {
         }
     }
 
+    // Its own id it holds for as long as the store keeps its word:
+    // the store refuses a worker's word under the id of a session
+    // whose writer runs, whatever that session says of its end. A
+    // link that let the id go with the addresses would pass the
+    // worker's word to a store that refuses it, hold it unkept,
+    // put it again at each change and, in time, say the session to
+    // the node as held twice (our council on the ended word,
+    // 000113: F1).
+    #[tokio::test]
+    async fn a_session_whose_word_says_it_ended_holds_its_own_id_against_a_workers_word() {
+        let skiff = Memory::default();
+        let ended = json!({
+            "session": "left74", "addresses": ["QUEST74"], "ended": "2026-12-01T05:00:00Z",
+        });
+        skiff.start_here("left74", ended, true);
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                planted("left74", "QUEST75"),
+                planted("lane76", "QUEST76"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| holds(store, "lane76")).await;
+
+        let refused = said_past(0, "tern spoke for left74 as left74");
+        assert!(
+            !refused.is_empty(),
+            "a worker's word under the id of a session that says it ended isn't refused as \
+             one whose id is held: {:?}",
+            crate::lines::said()
+        );
+    }
+
     /// The carries skiff's node ordered, as it tells them.
     fn skiffs_carries(why: &str) -> Vec<Value> {
         vec![json!({
