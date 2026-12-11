@@ -36,7 +36,10 @@ source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 # away, starts a process of its own, names itself and that process
 # in ${work}/lingering, and goes on only once ${work}/lingers-ends
 # stands or a minute has gone, saying in ${work}/lingered-out that
-# it ended by itself; then it passes, or where
+# it ended by itself; it lists origin's landing/ branches as they
+# stand while it is asked in ${work}/words-as-asked; then it passes,
+# or where ${work}/checks-once stands takes that file away and ends
+# as its first line says, saying the rest, or where
 # ${work}/checks stands ends as that file's first line says, saying
 # the rest.
 mkdir "${work}/checker"
@@ -69,6 +72,14 @@ if [[ -e "${work}/lingers" ]]; then
   done
   kill "\$!" 2> /dev/null || :
   : > "${work}/lingered-out"
+fi
+git ls-remote "${work}/origin.git" 'refs/heads/landing/*' \\
+  > "${work}/words-as-asked" 2> /dev/null || :
+if [[ -e "${work}/checks-once" ]]; then
+  mv "${work}/checks-once" "${work}/checks-spent"
+  read -r ends < "${work}/checks-spent"
+  sed 1d "${work}/checks-spent" >&2
+  exit "\${ends}"
 fi
 [[ -e "${work}/checks" ]] || exit 0
 read -r ends < "${work}/checks"
@@ -3655,6 +3666,268 @@ if [[ ${said} == *"set back"* ]]; then
     "it: ${said}" >&2
   failed=1
 fi
+
+# One landing carries every head whose own landing has begun. On 11
+# December 2026 each main that landed stopped every other landing's
+# type-check, one head landed per check, and two landings on loaded
+# rooms were made again six times each. A landing says on origin
+# that it has begun, as the branch landing/TIP at its passed tip,
+# once its own gate has read its own kept pass; one main moved under
+# lays after its own heads those of each tip so said, the gate says
+# yes to both, one type-check answers for the join, and one push
+# lands them. Until the change after 11 December 2026's sixth it
+# laid its own alone, and the other stayed out of main.
+#
+# A train of the head `$2` on `$1` as another checkout's making
+# leaves it, dated `$3` or now, said as its tip.
+trained() {
+  local on=$1 head=$2 stamp=${3:-} tree
+  [[ -n ${stamp} ]] || stamp=$(date +%s)
+  tree=$(git merge-tree --write-tree --no-messages "${on}" "${head}")
+  git log -1 --format=%s "${head}" |
+    GIT_AUTHOR_DATE="${stamp} +0000" GIT_COMMITTER_DATE="${stamp} +0000" \
+      git commit-tree "${tree%%$'\n'*}" -p "${on}" -p "${head}" \
+      -m "Merge ${head:0:12} on the merge train" -F -
+}
+# Origin's word that the landing of the tip `$1` has begun.
+says() {
+  git push -q origin "$1:refs/heads/landing/$1"
+}
+# Whether main holds the head `$1`, as `$2` says it should: yes or no.
+in_main() {
+  local is=no
+  git fetch -q origin refs/heads/main
+  ! git merge-base --is-ancestor "$1" FETCH_HEAD || is=yes
+  if [[ ${is} != "$2" ]]; then
+    echo "FAIL $3: main holds ${1:0:12}: ${is}" >&2
+    failed=1
+  fi
+}
+carry_on=$(git ls-remote origin refs/heads/main | cut -f 1)
+git fetch -q origin refs/heads/main
+own_head=$(adds_more "${carry_on}" carries)
+their_head=$(adds_more "${carry_on}" carried-along)
+theirs=$(trained "${carry_on}" "${their_head}")
+says "${theirs}"
+rode goes "riding ${own_head:0:12}" \
+  "a train is made that will carry another landing's head" make "${own_head}"
+kept=$(made)
+pass "${kept}"
+carry_moved=$(peer_moves)
+asked_before=$(checked)
+rode goes "main is now" \
+  "a landing main moved under lands with the head of one origin says has begun" \
+  land "${kept}"
+landed=$(git ls-remote origin refs/heads/main | cut -f 1)
+git fetch -q origin refs/heads/main
+laid_as=$(git rev-parse -q --verify "${landed}^2" || true)
+laid_as+=$'\n'$(git rev-parse -q --verify "${landed}^1^2" || true)
+laid_as+=$'\n'$(git rev-parse -q --verify "${landed}^1^1" || true)
+if [[ ${laid_as} != "${their_head}"$'\n'"${own_head}"$'\n'"${carry_moved}" ]]; then
+  echo "FAIL main is the landing's own head laid on main as it moved, then" \
+    "the carried head, each a merge of its own: ${laid_as}" >&2
+  failed=1
+fi
+words="1 riders on passes said on origin, not kept here: ${their_head}, of the"
+words+=" passed tips ${theirs}. Build the checks once, at ${landed:0:12}, and"
+words+=" say how they end to each of those riders' writers."
+if [[ ${said} != *"${words}"* ]]; then
+  echo "FAIL and its last line counts and names what rode on another's" \
+    "word, and who is owed the checks' end: ${said}" >&2
+  failed=1
+fi
+if [[ ${said} != *"After them it lays 1 more, the heads of 1 passed tips"* ]]; then
+  echo "FAIL and the gate's yes of the tip says what rides: ${said}" >&2
+  failed=1
+fi
+asked_after=$(checked)
+if ((asked_after != asked_before + 1)); then
+  echo "FAIL one type-check answers for the join: asked" \
+    "$((asked_after - asked_before)) times" >&2
+  failed=1
+fi
+if ! grep -q "refs/heads/landing/${kept}\$" "${work}/words-as-asked"; then
+  echo "FAIL the landing's own word stands on origin while cargo checks:" \
+    "$(< "${work}/words-as-asked")" >&2
+  failed=1
+fi
+points "refs/heads/landing/${kept}" "" "and is taken down as the landing ends"
+points "refs/heads/landing/${theirs}" "${theirs}" \
+  "and the carried landing's word is its own to take down"
+# The landing whose head another carried ends well, naming the merge
+# that laid its head and the train it was of, which its writer says
+# its landing line of. This checkout's record of the train is taken
+# out, as the carried writer's checkout has none.
+trains=$(git rev-parse --path-format=absolute --git-common-dir)/merge-trains
+grep -vxF "${landed}" "${trains}" > "${trains}.kept" || true
+mv "${trains}.kept" "${trains}"
+words="${their_head} is the rider of main's merge ${landed}, of the"
+words+=" train ${landed}, which another checkout made, carrying it."
+rode goes "${words}" \
+  "a landing whose head another carried ends well, naming merge and train" \
+  land "${theirs}"
+git push -q origin --delete "refs/heads/landing/${theirs}"
+
+# `MERGE_TRAIN_RIDES_ALONE=1` has a landing neither say its word nor
+# carry another's.
+alone_on=${landed}
+alone_head=$(adds_more "${alone_on}" rides-alone)
+left_head=$(adds_more "${alone_on}" left-for-later)
+left=$(trained "${alone_on}" "${left_head}")
+says "${left}"
+rode goes "riding ${alone_head:0:12}" "a train is made that will ride alone" \
+  make "${alone_head}"
+kept=$(made)
+pass "${kept}"
+peer_moves > /dev/null
+MERGE_TRAIN_RIDES_ALONE=1 rode goes "main is now" \
+  "a landing told to ride alone lands" land "${kept}"
+if [[ ${said} == *"riders on passes"* ]] ||
+  grep -q "refs/heads/landing/${kept}\$" "${work}/words-as-asked"; then
+  echo "FAIL and neither carries a head nor says its own word: ${said};" \
+    "$(< "${work}/words-as-asked")" >&2
+  failed=1
+fi
+in_main "${left_head}" no "a landing told to ride alone carries no head"
+
+# None rides that shouldn't, each left out and said, and the rest
+# ride: a word past thirty minutes is taken down as spent; one dated
+# further back than a tip may ride at, one whose head clashes with a
+# head before it, and one whose head owes tests kept where its
+# writer built them are said; one whose heads main holds, and a
+# branch not named by its own tip's id, are passed over unsaid.
+many_on=$(git ls-remote origin refs/heads/main | cut -f 1)
+git fetch -q origin refs/heads/main
+many_head=$(adds_more "${many_on}" carries-some)
+git checkout -q -b clasher "${many_on}"
+mkdir -p more
+echo other > more/carries-some
+git add more/carries-some
+git commit -q -m clasher
+clash_head=$(git rev-parse HEAD)
+clashes=$(trained "${many_on}" "${clash_head}")
+git checkout -q -b owes-tests "${many_on}"
+mkdir -p src/share
+echo "a rider" > src/share/rider.rs
+git add src
+git commit -q -m owes-tests
+owing_head=$(git rev-parse HEAD)
+owing=$(trained "${many_on}" "${owing_head}")
+many_at=$(date +%s)
+aged_head=$(adds_more "${many_on}" aged)
+aged=$(trained "${many_on}" "${aged_head}" "$((many_at - 1600))")
+spent_head=$(adds_more "${many_on}" spent)
+spent=$(trained "${many_on}" "${spent_head}" "$((many_at - 1900))")
+for each in "${clashes}" "${owing}" "${aged}" "${spent}" "${theirs}"; do
+  says "${each}"
+done
+git push -q origin "${left}:refs/heads/landing/not-its-id"
+rode goes "riding ${many_head:0:12}" "a train is made that will carry some" \
+  make "${many_head}"
+kept=$(made)
+pass "${kept}"
+peer_moves > /dev/null
+rode goes "1 riders on passes said on origin, not kept here: ${left_head}, of" \
+  "a landing carries the one head that may ride" land "${kept}"
+for each in \
+  "${clashes:0:12}, whose landing origin says has begun, isn't carried: ${clash_head:0:12}, a head of its, doesn't merge clean" \
+  "${owing:0:12}, whose landing origin says has begun, isn't carried: main's gate, asked what tests it owes, ended 1" \
+  "${aged:0:12}, whose landing origin says has begun, isn't carried: it is dated"; do
+  if [[ ${said} != *"${each}"* ]]; then
+    echo "FAIL and says each it left out, with why (${each}): ${said}" >&2
+    failed=1
+  fi
+done
+if [[ ${said} == *"${theirs:0:12}"* || ${said} == *"${spent:0:12}, whose"* ]]; then
+  echo "FAIL and says nothing of a word whose heads main holds, nor of" \
+    "one it took down as spent: ${said}" >&2
+  failed=1
+fi
+points "refs/heads/landing/${spent}" "" \
+  "a word past the thirty minutes a pass carries for is taken down"
+in_main "${left_head}" yes "the head that may ride is in main"
+for each in "${clash_head}" "${owing_head}" "${aged_head}" "${spent_head}"; do
+  in_main "${each}" no "a head left out stays out of main"
+done
+for each in "${clashes}" "${owing}" "${aged}" "${theirs}" "${left}"; do
+  git push -q origin --delete "refs/heads/landing/${each}"
+done
+git push -q origin --delete refs/heads/landing/not-its-id
+
+# A tip that carries another landing's head and doesn't type-check
+# is laid once more with none carried, since whose the break is
+# isn't known: the landing's own head lands where it builds alone.
+broken_on=$(git ls-remote origin refs/heads/main | cut -f 1)
+git fetch -q origin refs/heads/main
+sound_head=$(adds_more "${broken_on}" builds-alone)
+breaks_head=$(adds_more "${broken_on}" breaks-the-join)
+breaks=$(trained "${broken_on}" "${breaks_head}")
+says "${breaks}"
+rode goes "riding ${sound_head:0:12}" \
+  "a train is made whose join with another's head won't build" make "${sound_head}"
+kept=$(made)
+pass "${kept}"
+peer_moves > /dev/null
+printf '%s\n' 101 "error[E0425]: cannot find function gone in this scope" \
+  "  --> src/link/mod.rs:3:5" \
+  "error: could not compile mycelium (lib) due to 1 previous error" \
+  > "${work}/checks-once"
+asked_before=$(checked)
+rode goes "main is now" \
+  "a landing whose tip doesn't type-check with a carried head lands alone" \
+  land "${kept}"
+words="and carries 1 heads of other landings, doesn't type-check. Cargo's"
+words+=" first word of it: error[E0425]: cannot find function gone in this"
+words+=" scope, at src/link/mod.rs:3:5."
+if [[ ${said} != *"${words}"* ||
+  ${said} != *"are laid once more, none carried with them from here on."* ||
+  ${said} == *"riders on passes"* ]]; then
+  echo "FAIL and says the join didn't build, that it is laid once more with" \
+    "none carried, and counts no rider as it lands: ${said}" >&2
+  failed=1
+fi
+asked_after=$(checked)
+if ((asked_after != asked_before + 2)); then
+  echo "FAIL cargo is asked of the join and then of the landing's own:" \
+    "asked $((asked_after - asked_before)) times" >&2
+  failed=1
+fi
+in_main "${sound_head}" yes "the landing's own head is in main"
+in_main "${breaks_head}" no "and the head it carried at first is not"
+git push -q origin --delete "refs/heads/landing/${breaks}"
+
+# So is a tip the gate gives no yes of while it carries: here the
+# tip that rides holds another tree than git's merge of its head,
+# which the gate reads and the landing doesn't.
+forged_on=$(git ls-remote origin refs/heads/main | cut -f 1)
+git fetch -q origin refs/heads/main
+plain_head=$(adds_more "${forged_on}" lands-alone)
+forged_head=$(adds_more "${forged_on}" forged-rider)
+forged_at=$(date +%s)
+forged=$(GIT_AUTHOR_DATE="${forged_at} +0000" GIT_COMMITTER_DATE="${forged_at} +0000" \
+  git commit-tree "${plain_head}^{tree}" -p "${forged_on}" -p "${forged_head}" \
+  -m "Merge ${forged_head:0:12} on the merge train")
+says "${forged}"
+rode goes "riding ${plain_head:0:12}" \
+  "a train is made that a forged word will ride with" make "${plain_head}"
+kept=$(made)
+pass "${kept}"
+peer_moves > /dev/null
+rode goes "main is now" \
+  "a landing whose tip the gate refuses for what it carries lands alone" \
+  land "${kept}"
+words="which carries 1 heads of other landings."
+if [[ ${said} != *"${forged:0:12}, named as riding, isn't a line of merges"* ||
+  ${said} != *"the gate gave no yes of"*"${words}"* ||
+  ${said} != *"are laid once more, none carried with them from here on."* ||
+  ${said} == *"riders on passes"* ]]; then
+  echo "FAIL and says the gate's no, that it is laid once more with none" \
+    "carried, and counts no rider as it lands: ${said}" >&2
+  failed=1
+fi
+in_main "${plain_head}" yes "the landing's own head is in main"
+in_main "${forged_head}" no "and the head of the forged tip is not"
+git push -q origin --delete "refs/heads/landing/${forged}"
 
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it as itself,

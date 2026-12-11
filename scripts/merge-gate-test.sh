@@ -5,7 +5,10 @@
 # raises a count that only falls, is refused, saying why; and main may be
 # taken once the checks left for it passed there too. A rise in what
 # waits has cases of its own, in merge-gate-rise-test.sh, and the merge
-# train its own, in merge-train-test.sh.
+# train its own, in merge-train-test.sh. Long because the cases of
+# a tip made again, and of the tips that ride with one, stand on the
+# mains, heads and kept passes the cases before them made: split,
+# the second file would make each of them again.
 #
 #   merge-gate-test.sh GATE COUNTS
 set -euo pipefail
@@ -135,7 +138,8 @@ asked_as "--remade alone asks nothing" --remade
 asked_as "--remade of one commit is refused, not read as a merge" --remade "${first}"
 asked_as "--remade of a tip not named whole is refused" --remade "${first:0:12}" "${head}"
 asked_as "--remade as a tip not named whole is refused" --remade "${first}" "${head:0:12}"
-asked_as "a word past --remade's two commits is refused" --remade "${first}" "${head}" "${head}"
+asked_as "a tip that rides not named whole is refused" --remade "${first}" "${head}" "${head:0:12}"
+asked_as "as is a word among those that ride" --remade "${first}" "${head}" "${head}" --after
 asked_as "--remade behind --after is refused" --after --remade "${first}" "${head}"
 asked_as "--remade behind --asks is refused" --asks --remade "${first}" "${head}"
 
@@ -508,7 +512,8 @@ adds() {
 # Whether the gate let `new` merge as `old` made again, and said `words`.
 remade() {
   local meant=$1 old=$2 new=$3 words=$4 why=$5 said code=0
-  said=$(bash "${gate}" --remade "${old}" "${new}" 2>&1) || code=$?
+  said=$(bash "${gate}" --remade "${old}" "${new}" ${rides[@]+"${rides[@]}"} 2>&1) ||
+    code=$?
   said_last=${said} ended_last=${code}
   local did=merges
   ((code == 0)) || did=refuses
@@ -518,6 +523,8 @@ remade() {
     failed=1
   fi
 }
+# The passed tips named to the gate as riding with the one made again.
+rides=()
 # What the gate said when last asked so, and how it ended.
 said_last=""
 ended_last=""
@@ -607,6 +614,106 @@ stray=$(adds "${was}" stray)
 longer=$(laid "${new}" "${stray}")
 remade refuses "${old}" "${longer}" "doesn't lay the heads ${old:0:12} laid, in their order" \
   "nor one laying a head more"
+# But for a head more that another landing answers for: the tip made
+# again may lay, after its own, the heads of another passed tip named
+# to the gate, where origin's branch landing/TIP stands at that tip,
+# which its own landing pushes once its own gate has read its own
+# pass. On 11 December 2026 each main that landed stopped every other
+# landing's type-check, and two landings were made again six times.
+# Nothing is kept here as passed at the tip that rides, and the yes
+# says so.
+rode=$(laid "${was}" "${stray}")
+rides=("${rode}")
+remade refuses "${old}" "${longer}" \
+  "origin's branch landing/${rode} doesn't stand at ${rode:0:12}" \
+  "a tip named as riding whose landing origin doesn't say rides on nothing"
+ended 3 "and the tip is left to be laid again without it"
+git push -q origin "${rode}:refs/heads/landing/${rode}"
+remade merges "${old}" "${longer}" \
+  "${longer:0:12} holds main and is ${old:0:12} made again there: the same 2 heads" \
+  "a tip made again that also lays the head of a landing origin says has begun merges"
+remade merges "${old}" "${longer}" \
+  "After them it lays 1 more, the heads of 1 passed tips whose own landings origin says have begun" \
+  "and its yes counts what rides"
+remade merges "${old}" "${longer}" \
+  ": ${rode}. Their passes are said on origin, not kept in ${kept_said}, and none was read here." \
+  "names the tip whole and says its pass was not read"
+remade refuses "${old}" "${new}" \
+  "and after them those of each tip named as riding, whole, in theirs" \
+  "a tip named as riding that the tip made again doesn't lay is refused"
+ended 3 "as a pass that doesn't carry is"
+rides=("${rode}" "${rode}")
+remade refuses "${old}" "${longer}" \
+  "and after them those of each tip named as riding, whole, in theirs" \
+  "nor does one named twice ride once"
+rides=("${rode}")
+git push -q --force origin "${old}:refs/heads/landing/${rode}"
+remade refuses "${old}" "${longer}" \
+  "origin's branch landing/${rode} doesn't stand at ${rode:0:12}" \
+  "a branch named for the tip that stands at another commit says nothing of it"
+git push -q origin --delete "refs/heads/landing/${rode}"
+# A branch whose name only ends as the word's does is none.
+git push -q origin "${rode}:refs/heads/a/refs/heads/landing/${rode}"
+remade refuses "${old}" "${longer}" \
+  "origin's branch landing/${rode} doesn't stand at ${rode:0:12}" \
+  "nor does a branch whose name ends as the word's does"
+git push -q origin --delete "refs/heads/a/refs/heads/landing/${rode}"
+# The tip that rides is held to the thirty minutes by its own date,
+# which no pass of it comes before, and is a line of merges onto a
+# main of main's own line, as the passed tip is.
+rode_at=$(date +%s)
+rode_old=$(GIT_COMMITTER_DATE="$((rode_at - 1860)) +0000" laid "${was}" "${stray}")
+git push -q origin "${rode_old}:refs/heads/landing/${rode_old}"
+rides=("${rode_old}")
+remade refuses "${old}" "${longer}" \
+  "${rode_old:0:12}, named as riding, is dated" \
+  "a tip that rides made over thirty minutes ago rides on no pass"
+ended 3 "and the tip is left to be laid again without it"
+rode_ahead=$(GIT_COMMITTER_DATE="$((rode_at + 600)) +0000" laid "${was}" "${stray}")
+git push -q origin "${rode_ahead}:refs/heads/landing/${rode_ahead}"
+rides=("${rode_ahead}")
+remade refuses "${old}" "${longer}" \
+  "${rode_ahead:0:12}, named as riding, is dated" \
+  "nor does one dated ahead of the clock"
+rode_forged=$(git commit-tree "${carried}^{tree}" -p "${was}" -p "${stray}" -m forged)
+git push -q origin "${rode_forged}:refs/heads/landing/${rode_forged}"
+rides=("${rode_forged}")
+remade refuses "${old}" "${longer}" \
+  "${rode_forged:0:12}, named as riding, isn't a line of merges" \
+  "a tip that rides holding another tree than git's merge rides on nothing"
+rode_under=$(laid "${rider}" "${stray}")
+git push -q origin "${rode_under}:refs/heads/landing/${rode_under}"
+rides=("${rode_under}")
+remade refuses "${old}" "${longer}" \
+  "${rode_under:0:12}, named as riding, isn't a line of merges" \
+  "nor does one made on a commit main's own line never held"
+rides=("${was}")
+git push -q origin "${was}:refs/heads/landing/${was}"
+remade refuses "${old}" "${longer}" "or lays no head there" \
+  "a main named as riding lays nothing to ride"
+rides=(0123456789012345678901234567890123456789)
+remade refuses "${old}" "${longer}" "is no commit this checkout has or origin gives" \
+  "a tip named as riding that nobody has is refused, and no end of git's"
+ended 3 "and the tip is left to be laid again without it"
+# Two that ride, each whole and in the order named.
+second_stray=$(adds "${was}" second-stray)
+rode_two=$(laid "${was}" "${second_stray}")
+git push -q origin "${rode}:refs/heads/landing/${rode}" \
+  "${rode_two}:refs/heads/landing/${rode_two}"
+longest=$(laid "${longer}" "${second_stray}")
+rides=("${rode}" "${rode_two}")
+remade merges "${old}" "${longest}" \
+  "After them it lays 2 more, the heads of 2 passed tips" \
+  "two tips that ride are each laid after the heads before them"
+rides=("${rode_two}" "${rode}")
+remade refuses "${old}" "${longest}" \
+  "and after them those of each tip named as riding, whole, in theirs" \
+  "and not in another order than they are named in"
+for spent in "${rode}" "${rode_two}" "${rode_old}" "${rode_ahead}" "${rode_forged}" \
+  "${rode_under}" "${was}"; do
+  git push -q origin --delete "refs/heads/landing/${spent}"
+done
+rides=()
 # Each merge is the tree git itself makes of it: one holding anything
 # else carries what no check ever read.
 extra=$(git rev-parse "${stray}^{tree}")
