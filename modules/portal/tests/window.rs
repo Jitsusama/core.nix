@@ -1012,13 +1012,12 @@ fn with_no_cell_named_it_opens_the_first_that_needs_him_and_joins_with_the_keys_
         "a finder floats over the cell that needs him: {rows:?}"
     );
     assert!(!running.read(), "the portal ended");
-    // Given the keys, the line says where the cell stands among those
-    // that need him, the room long gone before it, and names no key
-    // to the next: the one other that needs him is the one that
-    // couldn't be joined.
+    // Given the keys, the line counts the one other that needs him,
+    // the room long gone, and names no key to the next: that other
+    // is the one that couldn't be joined.
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
-    running.until("its place among those that need him", |rows| {
-        !names_normal(&rows[23]) && rows[23].ends_with("  \u{25cf} 2 of 2 need you")
+    running.until("the one other that needs him", |rows| {
+        !names_normal(&rows[23]) && rows[23].ends_with("  \u{25cf} 1 more needs you")
     });
     running.type_in("yes");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -1185,12 +1184,10 @@ fn with_no_cell_named_it_opens_on_the_cell_that_has_waited_on_him_longest() {
     running.until("the mirror", |rows| rows[0] == "the mirror");
     assert!(!running.read(), "the portal ended");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
-    // The line counts it first of the two, in the order next goes by,
-    // and the waits were read before the window opened: it says none
-    // is unread.
+    // The line counts the other and names the key that opens it.
     running.until("the cell that has waited longest", |rows| {
         rows[0] == "the mirror"
-            && rows[23].ends_with("  \u{25cf} 1 of 2 need you \u{b7} Alt+n next")
+            && rows[23].ends_with("  \u{25cf} 1 more needs you \u{b7} Alt+n next")
     });
 }
 
