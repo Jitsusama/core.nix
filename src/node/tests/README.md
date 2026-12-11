@@ -167,8 +167,14 @@ areas sharing one would hide one from a reader:
   presence naming this machine shuts out, each machine's ask
   counting its own; that none is told where every lane is shut
   out; and that it is said of a silence and of an end from before
-  the ask as of a refusal. A lane shut out under a name too long
-  to ask of is asked of nobody and told to nobody.
+  the ask as of a refusal. The count is of the look that reads
+  what came back: a lane shut out while its ask was out counts
+  as shut out, and one let go meanwhile is counted no more. So
+  too a lane a cell was told of, shut out again while asked once
+  more: it counts as shut out, is told to nobody under that
+  presence and is asked afresh once it goes. A lane shut out
+  under a name too long to ask of is asked of nobody and told to
+  nobody.
 - `lost_hid_after.rs`: a lane told on no word that it ended,
   before a presence naming this machine came to go by its id, is
   asked of and told no more once that presence goes; and a second

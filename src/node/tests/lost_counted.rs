@@ -239,3 +239,133 @@ async fn the_log_says_none_is_told_where_every_lane_a_node_gave_no_answer_of_is_
         "and nobody is told of either"
     );
 }
+
+// Our councils on the count (000279 and 000282, December 2026): it
+// was taken as the ask was put, and each lane judged at the look
+// that reads what came back. A presence that comes to go by a
+// lane's id while its ask is out shuts it out at that look, where
+// the line said it was told as before it was asked.
+#[tokio::test]
+async fn the_log_counts_a_lane_shut_out_while_its_ask_was_out_as_shut_out() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "u1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    gone_from_tern(&store, ("0u01", "LANE01"), "u1");
+
+    let (skiff, (mut lines, mut writing)) = skiff_linked(dir.path(), &store, &terns_end()).await;
+    let asked = heard(&mut lines).await;
+    names_skiff(&store, ("0u01", "LANE01"));
+    said(&mut writing, &busy(&asked, "tern")).await;
+    looks_until(&skiff, 1, || !said_nothing().is_empty()).await;
+    looks_in(&skiff, 2);
+    assert_eq!(
+        said_nothing(),
+        [
+            "tern's node said nothing of how the sessions of 1 lanes stand there, and a \
+             presence that names this machine shuts each of them out, so none is told to \
+             anybody: tern is busy"
+        ],
+        "the log says what the look that read it did"
+    );
+    assert_eq!(
+        told_lost(&store),
+        Vec::<String>::new(),
+        "and nobody is told of it"
+    );
+}
+
+// And one that goes while the ask is out: the lane's going is known
+// anew and its ask let go, so nothing is told of it at that look,
+// where the line said a presence shut it out.
+#[tokio::test]
+async fn the_log_says_nothing_is_told_of_a_lane_let_go_while_its_ask_was_out() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "v1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    gone_from_tern(&store, ("0v01", "LANE01"), "v1");
+    names_skiff(&store, ("0v01", "LANE01"));
+
+    let (skiff, (mut lines, mut writing)) = skiff_linked(dir.path(), &store, &terns_end()).await;
+    let asked = heard(&mut lines).await;
+    store.remove_presence("0v01", "skiff").expect("let go");
+    said(&mut writing, &busy(&asked, "tern")).await;
+    looks_until(&skiff, 1, || !said_nothing().is_empty()).await;
+    looks_in(&skiff, 2);
+    assert_eq!(
+        said_nothing(),
+        [
+            "tern's node said nothing of how the sessions of 1 lanes stand there, and at \
+             this look none of them is a lost lane to tell of: tern is busy"
+        ],
+        "the log says what the look that read it did"
+    );
+    assert_eq!(
+        told_lost(&store),
+        Vec::<String>::new(),
+        "and nobody is told of it"
+    );
+}
+
+// Our council on the mend of the look's two races (000286, 11
+// December 2026): a lane a cell was told of, let go under such a
+// presence, is asked once more when it goes. Where one comes to
+// stand again while that ask is out and the ask comes back with a
+// reason, the lane is let go again and told to nobody: the line
+// said it was told as before it was asked. It is asked once more
+// when that presence goes too, and the second cell told on that.
+#[tokio::test]
+async fn the_log_counts_a_told_lane_shut_out_again_while_asked_once_more_as_shut_out() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "w1", &json!({"owner": "OAR002"}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    gone_from_tern(&store, ("0w01", "LANE01"), "w1");
+
+    let (skiff, (mut lines, mut writing)) = skiff_linked(dir.path(), &store, &terns_end()).await;
+    let asked = heard(&mut lines).await;
+    said(&mut writing, &busy(&asked, "tern")).await;
+    looks_until(&skiff, 1, || !told_lost(&store).is_empty()).await;
+    names_skiff(&store, ("0w01", "LANE01"));
+    runs_here(&store, "OAR002");
+    looks_in(&skiff, 2);
+    store.remove_presence("0w01", "skiff").expect("let go");
+    looks_in(&skiff, 3);
+    let again = heard(&mut lines).await;
+
+    names_skiff(&store, ("0w01", "LANE01"));
+    said(&mut writing, &busy(&again, "tern")).await;
+    looks_until(&skiff, 4, || said_nothing().len() > 1).await;
+    looks_in(&skiff, 5);
+    assert_eq!(
+        said_nothing(),
+        [
+            "tern's node said nothing of how the sessions of 1 lanes stand there, and a \
+             presence that names this machine shuts each of them out, so none is told to \
+             anybody: tern is busy",
+            "tern's node said nothing of how the sessions of 1 lanes stand there, so each \
+             is told as before it was asked, saying so: tern is busy"
+        ],
+        "the second line says what the look that read it did"
+    );
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "nobody more is told under it: {told:?}");
+    let hushed = "didn't say the session 0w01 ended there";
+    let said_so = crate::lines::said();
+    assert!(
+        !said_so.iter().any(|line| line.contains(hushed)),
+        "nor is the lane hushed: {said_so:?}"
+    );
+
+    store.remove_presence("0w01", "skiff").expect("let go");
+    looks_in(&skiff, 6);
+    let third = heard(&mut lines).await;
+    let ended = json!({"0w01": {"is": "ended", "since": "2026-12-10T07:00:00Z"}});
+    let fresh = json!({"ask": third["ask"], "reply": {"Ok": {"Stands": ended}}});
+    said(&mut writing, &fresh).await;
+    looks_until(&skiff, 7, || told_lost(&store).len() > 1).await;
+    looks_in(&skiff, 8);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 2, "the second cell is told once: {told:?}");
+}
