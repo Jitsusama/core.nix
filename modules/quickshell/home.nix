@@ -1114,6 +1114,25 @@ in
     '';
   };
 
+  options.jitsusama.quickshell.sounds.answered = lib.mkOption {
+    type = lib.types.nullOr lib.types.path;
+    default =
+      config.jitsusama.pi.chime.answer
+        or "${pkgs.sound-theme-freedesktop}/share/sounds/freedesktop/stereo/message-new-instant.oga";
+    defaultText = lib.literalExpression ''config.jitsusama.pi.chime.answer, or "''${pkgs.sound-theme-freedesktop}/share/sounds/freedesktop/stereo/message-new-instant.oga" without pi'';
+    description = ''
+      The sound the shell makes, in the want bell's place, for an answer
+      Joel didn't wait for: a pi session's reply to a line he wrote that
+      landed where no window showed it, which the harness marks in its
+      want (`answer`). It asks only to be read, so it is softer than the
+      bell and a little different (Joel, 2026-12-11: "softer sound makes
+      sense, and a slightly different one"): where the machine has pi,
+      pi's low bell struck once and quieter (modules/pi/chime.nix). Held
+      as the bell is, while notices are held or he's marked away, and
+      never made for one he's looking at. Null makes none.
+    '';
+  };
+
   options.jitsusama.quickshell.surfaces = lib.mkOption {
     type = lib.types.attrsOf lib.types.path;
     default = { };
@@ -2127,11 +2146,13 @@ in
               // charger.
               readonly property bool lidSleeps: ${lib.boolToString lidSleeps}
               readonly property var margin: ${object config.jitsusama.quickshell.margin}
-              // The sound a want makes and a message to Joel makes, what plays
-              // them, and what says a call is on; "" for none.
+              // The sound a want makes, an answer he didn't wait for makes and
+              // a message to Joel makes, what plays them, and what says a call
+              // is on; "" for none.
               readonly property var sounds: ${
                 object {
                   wants = toString config.jitsusama.quickshell.sounds.wants;
+                  answered = toString config.jitsusama.quickshell.sounds.answered;
                   addressed = toString config.jitsusama.quickshell.sounds.addressed;
                   player = lib.getExe' pkgs.pipewire "pw-play";
                   calls = lib.getExe (pkgs.callPackage ../calls/package.nix { });

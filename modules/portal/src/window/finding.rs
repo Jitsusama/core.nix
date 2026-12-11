@@ -608,6 +608,7 @@ impl<Out: Write> Window<Out> {
                 // (Joel, 2026-12-10: "i want buffers to start in
                 // normal mode"): i, a or Return gives them to it.
                 self.modes.keep();
+                self.says_its_ask();
                 if self.by == By::Return {
                     // A cell he chose from a list is where he is.
                     self.where_he_was.keep(&self.cell.address);
