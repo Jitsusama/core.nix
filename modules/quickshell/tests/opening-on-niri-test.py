@@ -860,6 +860,9 @@ def test_a_viewers_command_line_over_an_open_launcher_searches_nothing(shell: Sh
     then the line emptied the steps and searched home, every source home names making its rows
     for a list the line hides. An open launcher is one that doesn't hold home, whatever let
     it go, so the line is said over one here, where nothing races the closed card's keeping.
+
+    Its sources follow the open already and go on following: stopped under the line, each
+    would take the launcher as shut while its rows still stand behind the line.
     """
     opened_from_kept(shell)
     searched = launcher_on_niri.searched(shell)
@@ -868,6 +871,8 @@ def test_a_viewers_command_line_over_an_open_launcher_searches_nothing(shell: Sh
     shell.launcher_until(lambda shown: (shown.get("command") or {}).get("over") == ["picture.png"])
     searches = launcher_on_niri.searched(shell) - searched
     made = made_past(shell, before)
+    following = json.loads(shell.as_account(shell.ipc("following")))
+    assert following, "a viewer's line over an open launcher stopped its sources following"
     assert searches == 0, f"a viewer's line over an open launcher searched {searches} times"
     assert not made, f"a viewer's line over an open launcher, sources made rows: {made}"
 
