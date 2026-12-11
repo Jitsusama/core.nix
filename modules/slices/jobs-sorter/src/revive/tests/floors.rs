@@ -53,6 +53,30 @@ fn a_group_that_holds_nothing_above_its_own_floors_is_asked_for_none() {
 }
 
 #[test]
+fn idle_cache_that_is_all_under_a_floor_inside_a_group_gives_no_ask_of_it() {
+    let own = service("inside");
+    let agents = own.0.join("agents.slice");
+    // The group keeps no floor of its own and holds 2 GiB. All the
+    // 400 MiB it counts as idle is one unit's, under that unit's
+    // soft floor.
+    group(&agents, 400 * MIB, 2 * WHOLE, 0);
+    group(&agents.join("kept.scope"), 400 * MIB, 400 * MIB, 400 * MIB);
+    let (mut reviver, heard) = asking(&own.0, &[], meets());
+    assert!(reviver.step(&short_by(90), Instant::now()), "asked at once");
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [plain(180 * MIB)],
+        "the group is asked for none of the 400 MiB it counts as idle: a floor inside it \
+         keeps it all, and an ask of the group would take it once nothing else was left"
+    );
+    assert_eq!(
+        reviver.said,
+        [LITTLE],
+        "the line says no group had a mebibyte above its floors"
+    );
+}
+
+#[test]
 fn a_group_is_asked_for_no_more_than_it_holds_above_its_floors_and_one_under_them_for_none() {
     let own = service("above");
     // 300 MiB idle, and 200 MiB held above the floor.
