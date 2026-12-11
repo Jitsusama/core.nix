@@ -162,6 +162,13 @@ areas sharing one would hide one from a reader:
   lane whose id a presence naming this machine goes by is told on
   `ended` alone; one hushed so is asked anew once that presence
   goes, and one told so is told no more then.
+- `lost_counted.rs`: the line the log says where that machine's
+  node said nothing of the lanes asked of it: how many of them a
+  presence naming this machine shuts out, each machine's ask
+  counting its own; that none is told where every lane is shut
+  out; and that it is said of a silence and of an end from before
+  the ask as of a refusal. A lane shut out under a name too long
+  to ask of is asked of nobody and told to nobody.
 - `starts_of.rs`: a room's starts stopped, resumed or listed from
   where the person works. The node there hands the ask to the link
   that reaches the room now, for the person alone; the room's node
