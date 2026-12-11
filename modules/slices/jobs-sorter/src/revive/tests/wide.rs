@@ -248,6 +248,42 @@ fn what_comes_off_programs_is_asked_of_the_jobs_slice_alone_held_or_whole() {
 }
 
 #[test]
+fn a_plain_part_the_jobs_slice_falls_short_of_is_said_beside_what_a_group_gave() {
+    let own = service("plain-short");
+    loose(&own.0.join("agents.slice"), 100 * MIB);
+    let (mut reviver, heard) = asking(&own.0, &[], in_turn(vec![Ok(()), short()]));
+    let began = Instant::now();
+    assert!(reviver.step(&short_by(90), began), "asked at once");
+    assert!(
+        !reviver.step(&laptop(461_199, 0), began + Duration::from_secs(1)),
+        "cleared: no ask"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [cache("agents.slice", 100 * MIB), plain(80 * MIB)],
+        "the group's idle cache, then what that left of the ask off the jobs slice"
+    );
+    let error = io::Error::from_raw_os_error(11);
+    assert_eq!(
+        reviver.said,
+        [
+            format!(
+                "kswapd gave up reclaiming, 90 MiB short of its high marks, so agents.slice \
+                 gave back 100 MiB of idle cache above its floors, and the jobs slice less \
+                 than 80 MiB more off cache and programs alike: {error}"
+            )
+            .as_str(),
+            "kswapd came back 1 s after giving up, 90 MiB short of its high marks: the groups \
+             under the user's service were asked for idle cache and the jobs slice for the \
+             rest once, which fell short, for 180 MiB in all, 100 MiB of it of idle cache \
+             alone, last 1 s before.",
+        ],
+        "the line names the group that gave and the jobs slice that fell short, and the \
+         ending counts the ask as one that fell short"
+    );
+}
+
+#[test]
 fn where_the_groups_cache_covers_the_shortfall_nothing_is_asked_of_the_jobs_slice() {
     let own = service("covers");
     let agents = own.0.join("agents.slice");

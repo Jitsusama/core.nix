@@ -6,6 +6,7 @@
 //! held word for word.
 
 use super::cache::{ASKED, MIB, REST, denied, short, unknown};
+use super::held::short_by;
 use super::wide::{Answer, asking, cache, events, floors, group, loose, meets, plain, service};
 use super::*;
 use crate::tests::own_dir;
@@ -76,6 +77,32 @@ fn what_the_users_service_holds_above_its_own_floors_holds_the_sum_of_the_asks()
              and the jobs slice 320 MiB more off cache and programs alike to bring it back."
         ],
         "the line says what held the asking"
+    );
+}
+
+#[test]
+fn a_users_service_that_holds_nothing_above_its_own_floors_has_no_group_asked() {
+    let own = service("under-its-own");
+    // The user's service holds a gibibyte under a soft floor of two.
+    floors(&own.0, WHOLE, "0", &(2 * WHOLE).to_string());
+    loose(&own.0.join("agents.slice"), 8 * WHOLE);
+    let (mut reviver, heard) = asking(&own.0, &[], meets());
+    assert!(reviver.step(&short_by(90), Instant::now()), "asked at once");
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [plain(180 * MIB)],
+        "no group is asked for idle cache, though one holds 8 GiB of it above its own \
+         floors: all of it is under the floor of the user's service, which an ask made \
+         inside the service doesn't see"
+    );
+    assert_eq!(
+        reviver.said,
+        [
+            "kswapd gave up reclaiming, 90 MiB short of its high marks, and the asking was \
+             held to what the user's service holds above its own floors, so the jobs slice \
+             gave back 180 MiB off cache and programs alike to bring it back."
+        ],
+        "the line says what held the asking to nothing"
     );
 }
 
