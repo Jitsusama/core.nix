@@ -18576,6 +18576,7 @@ fn begins(command: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     // The tests past this file's, by area, a file each.
+    mod catch_up_left;
     mod copies_alone;
     mod copies_in;
     mod copies_in_alone;
