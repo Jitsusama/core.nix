@@ -331,13 +331,15 @@ async fn the_log_counts_a_told_lane_shut_out_again_while_asked_once_more_as_shut
     runs_here(&store, "OAR002");
     looks_in(&skiff, 2);
     store.remove_presence("0w01", "skiff").expect("let go");
+    // The look that finds it gone, and the first a settle past it.
     looks_in(&skiff, 3);
+    looks_in(&skiff, 13);
     let again = heard(&mut lines).await;
 
     names_skiff(&store, ("0w01", "LANE01"));
     said(&mut writing, &busy(&again, "tern")).await;
-    looks_until(&skiff, 4, || said_nothing().len() > 1).await;
-    looks_in(&skiff, 5);
+    looks_until(&skiff, 14, || said_nothing().len() > 1).await;
+    looks_in(&skiff, 15);
     assert_eq!(
         said_nothing(),
         [
@@ -359,13 +361,14 @@ async fn the_log_counts_a_told_lane_shut_out_again_while_asked_once_more_as_shut
     );
 
     store.remove_presence("0w01", "skiff").expect("let go");
-    looks_in(&skiff, 6);
+    looks_in(&skiff, 16);
+    looks_in(&skiff, 26);
     let third = heard(&mut lines).await;
     let ended = json!({"0w01": {"is": "ended", "since": "2026-12-10T07:00:00Z"}});
     let fresh = json!({"ask": third["ask"], "reply": {"Ok": {"Stands": ended}}});
     said(&mut writing, &fresh).await;
-    looks_until(&skiff, 7, || told_lost(&store).len() > 1).await;
-    looks_in(&skiff, 8);
+    looks_until(&skiff, 27, || told_lost(&store).len() > 1).await;
+    looks_in(&skiff, 28);
     let told = told_lost(&store);
     assert_eq!(told.len(), 2, "the second cell is told once: {told:?}");
 }
