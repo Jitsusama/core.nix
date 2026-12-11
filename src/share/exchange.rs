@@ -26,7 +26,7 @@ use super::aside::{
     Filesystem, KEPT_BYTES, KEPT_FILES, KEPT_WITH_TIMES, Keeping, Mover, Went, aside, held_to,
 };
 use super::clones::{Clone, Cloning};
-use super::disk::{BESIDE_AT_MOST, Put, local};
+use super::disk::{BESIDE_AT_MOST, Locked, Put, local};
 use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
 use super::landed::{WEIGHED_BYTES, WEIGHED_PLACES, Weighed};
 use super::ledger::{
@@ -8897,6 +8897,52 @@ impl Exchange {
         held.ledger.scan_one(quest, shared, &self.machine)
     }
 
+    /// Takes the quest's lock where `shared` is a file of its record
+    /// ([`Quest::locked`]) and looks at the file under it as
+    /// [`Self::looks_at`] does, unsaying one found changed. The lock
+    /// is answered to be held until what the look settles is written:
+    /// a session writes a record's file holding that lock, and a look
+    /// made before the lock was taken settled a write over what the
+    /// session wrote while this end waited for it.
+    fn looks_locked(
+        &mut self,
+        (id, key): (&str, &str),
+        held: &mut Held,
+        (quest, shared): (&Quest, &Shared),
+    ) -> io::Result<(Locked, Sight)> {
+        let locked = quest.locked(shared)?;
+        let sight = self.looks_at(id, held, (quest, shared))?;
+        if sight == Sight::Changed {
+            self.unsay(id, key);
+        }
+        Ok((locked, sight))
+    }
+
+    /// Takes away file `key` of quest `id` at the other end's word
+    /// that it is deleted, as [`write_counted`] does, counting into
+    /// `took` what went, unless a look at it under the quest's lock
+    /// ([`Self::looks_locked`]) finds it changed since the look that
+    /// word was settled against: then it stays, to be said as it now
+    /// stands, and `took` says the ledger holds something new to
+    /// keep. Answers whether it was let go.
+    fn takes_away(
+        &mut self,
+        ((id, key), (quest, shared)): ((&str, &str), (&Quest, &Shared)),
+        held: &mut Held,
+        took: &mut Took,
+    ) -> io::Result<bool> {
+        let (_locked, sight) = self.looks_locked((id, key), held, (quest, shared))?;
+        if sight == Sight::Changed {
+            took.changed = true;
+            return Ok(false);
+        }
+        let root = self.places.state.join("before-share");
+        let keeps = (self.keeps(id, key), root.as_path(), self.mover.as_ref());
+        let of = ((id, key), (quest, shared));
+        write_counted(of, (None, None), keeps, &mut took.deleted)?;
+        Ok(true)
+    }
+
     /// Looks at file `key` of quest `id`, which the other end holds as
     /// `theirs`, as [`Ledger::scan_one`] does, or answers none where
     /// this machine may not read it or reach it, as one under a folder
@@ -11707,11 +11753,12 @@ impl Exchange {
                     if !(held.ledger.aside && shared.place == Place::Record) {
                         // Counted by the disk, as the removal answers,
                         // and never by what the ledger held: no word
-                        // takes away a file the disk doesn't hold.
-                        let root = self.places.state.join("before-share");
-                        let keeps = (self.keeps(id, &key), root.as_path(), self.mover.as_ref());
+                        // takes away a file the disk doesn't hold. Nor
+                        // one changed here since it was looked at.
                         let of = ((id, key.as_str()), (quest, &shared));
-                        write_counted(of, (None, None), keeps, &mut took.deleted)?;
+                        if !self.takes_away(of, held, took)? {
+                            continue;
+                        }
                     }
                     let entry = Entry {
                         hash: None,
@@ -13288,10 +13335,8 @@ impl Exchange {
                 return Ok(Vec::new());
             }
         }
-        let sight = self.looks_at(id, &mut held, (&quest, &shared))?;
-        if sight == Sight::Changed {
-            self.unsay(id, key);
-        }
+        // Under the quest's lock, until what the look settles is written.
+        let (locked, sight) = self.looks_locked((id, key), &mut held, (&quest, &shared))?;
         let ours = held.ledger.state_of(key);
         let joined = self.joined(&ours, theirs);
         let mut says = Vec::new();
@@ -13360,6 +13405,7 @@ impl Exchange {
                 }
             },
         };
+        drop(locked);
         let entered = entry.is_some();
         if entered {
             self.settle_over(id, key, &theirs.version);

@@ -21,6 +21,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use super::aside::{Keeping, Went};
 use super::ledger::{Seen, seen};
@@ -38,6 +39,10 @@ pub(super) const HOME: &[u8] = b"\x01home\x01";
 /// How many copies from one machine stand beside one file, each under a
 /// name of its own. One more is written over the last of them.
 pub const BESIDE_AT_MOST: usize = 16;
+
+/// A quest's lock held for a look at a file and the write that look
+/// settles, or none where none is taken ([`Quest::locked`]).
+pub(super) type Locked = Option<Rc<QuestLock>>;
 
 /// How much of a copy beside is read at once to tell it from another.
 const TOLD_APART_BY: usize = 64 << 10;
@@ -193,6 +198,26 @@ impl Quest {
     ) -> io::Result<Option<Seen>> {
         let (written, _) = self.write_over(shared, body, mode, None)?;
         Ok(written)
+    }
+
+    /// Takes the quest's lock for a look at `shared` and the write
+    /// that look settles, where it is a file of a record whose
+    /// folder is there. A session writes a record's file under that
+    /// lock, so a look made before it is taken could settle a write
+    /// over what the session wrote meanwhile. The write takes the
+    /// lock again for itself, at once ([`QuestLock::take`]). None
+    /// for the scratch, which no session locks, and for a record
+    /// with no folder yet, which holds no file to look at.
+    ///
+    /// # Errors
+    ///
+    /// When the lock is held past its wait, as [`Self::write_over`]
+    /// says.
+    pub(super) fn locked(&self, shared: &Shared) -> io::Result<Locked> {
+        if shared.place != Place::Record || !self.record.is_dir() {
+            return Ok(None);
+        }
+        QuestLock::take(&self.record).map(Some)
     }
 
     /// Writes as [`Self::write`] does, answering too what the write took
