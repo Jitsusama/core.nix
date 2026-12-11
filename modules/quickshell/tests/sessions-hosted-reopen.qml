@@ -2043,6 +2043,12 @@ ShellRoot {
                 [later.map(one => [one.id, one.returning?.hold]), root.since(),
                     root.nodeAsks.length, Sessions.nodeBegins.length],
                 [[["s-nodes", "h-node"]], [], 1, 0]);
+            // Unhanded, that walk left it alone as begun moments ago, and no window came
+            // (the boot's machine test with the word off, 2026-12-11).
+            const mark = Sessions.begunAt["s-nodes"];
+            Expect.expect("that walk is handed the mark its first walk set, so it may join",
+                typeof mark === "number" && Sessions.handedBack["s-nodes"] === mark,
+                JSON.stringify([mark, Sessions.handedBack["s-nodes"]]));
             return true;
         }
     }, {

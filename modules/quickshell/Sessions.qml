@@ -726,6 +726,13 @@ Singleton {
         if (SessionStarts.holdNamed(hold) && later === true) {
             console.info(`sessions: ${one.id}'s node names its hold ${hold} after its walk `
                 + "went on, so its window is placed by a walk of its own");
+            // Its first walk marked it begun, which holds any other walk off it until
+            // its pi says it runs: this one begins nothing and joins its hold, so it is
+            // handed that mark, as a decider's give-back is (Reopening.handingBack).
+            const given = Reopening.handingBack({ begun: root.begunAt,
+                handedBack: root.handedBack }, one.id, root.begunAt[one.id], Date.now());
+            root.begunAt = given.begun;
+            root.handedBack = given.handedBack;
             root.placedLater(Object.assign({}, one,
                 { returning: now.returning, held: now.held }));
             return;
@@ -1407,10 +1414,16 @@ Singleton {
     function lookSaid(go) {
         const over = firstLookOver;
         const unheld = go.filter(one => SessionReturns.nodes(one)
-            && typeof one.returning.hold !== "string").length;
+            && typeof one.returning.hold !== "string");
+        // Each one's state and why as its row says them, since what the word promises
+        // of a row is read from these (KP0L6A, 2026-12-11).
+        const rows = unheld.map(one => `${Viewers.idSaid(one.id, wordsShown)} `
+            + `${Viewers.wordsSaid(String(one.returning.state ?? "no state"), wordsShown)}`
+            + (typeof one.returning.why === "string"
+                ? ` (${Viewers.wordsSaid(one.returning.why, wordsShown)})` : ""));
         return `; its node's first look of the boot is ${over === true ? "over"
-            : over === false ? "not over" : "unsaid"}, ${unheld} its node begins naming `
-            + "no hold yet";
+            : over === false ? "not over" : "unsaid"}, ${unheld.length} its node begins `
+            + `naming no hold yet${rows.length > 0 ? `: ${rows.join(", ")}` : ""}`;
     }
     // Says each of `lost` a walk leaves where it is, and why, since
     // nothing fails silently: `pressed` where his press began the walk.
