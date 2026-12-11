@@ -169,6 +169,24 @@ pub(super) const LONGEST_WHY: usize = 200;
 /// names.
 const SHUT_BY_MAKER_MOST: usize = crate::link::SENSES_MOST;
 
+/// How long after the machine that made a room last said a unit is
+/// shut that it is asked of the unit again while a cell here is
+/// refused it ([`Sensing::asked_again`]): its table, or its judgement
+/// of this room's fences, may have moved since without its starting
+/// again, as when its own fences were at fault for a time.
+pub(super) const SHUT_ASKED_AGAIN: Duration = Duration::from_secs(10 * 60);
+
+/// A unit the machine that made a room says is shut to the cells
+/// there held as strictly as `fence` ([`Sensing::shut_by_maker`]).
+struct Shut {
+    /// The loosest fence it was said to be shut at.
+    fence: Kind,
+    /// The machine that said so.
+    maker: String,
+    /// When it last said so.
+    said: tokio::time::Instant,
+}
+
 /// Why a gathering stopped where the store's reading of the presences
 /// wasn't whole: a cell it left out may stand as it did.
 const SHORT: &str = "its reading of the presences came up short";
@@ -577,8 +595,16 @@ pub(super) struct Sensing {
     serves_more: Arc<Notify>,
     /// Each unit the machine that made this room says is shut to the
     /// cells here held as strictly as a fence, by the unit as written:
-    /// the loosest such fence, and that machine's name.
-    shut_by_maker: Mutex<BTreeMap<String, (Kind, String)>>,
+    /// the loosest such fence, that machine's name and when it last
+    /// said so.
+    shut_by_maker: Mutex<BTreeMap<String, Shut>>,
+    /// Each unit a cell was refused at the last gathering as its
+    /// maker shut it, with the strictest fence of those refused it.
+    refused_last: Mutex<BTreeMap<String, Kind>>,
+    /// Told as the machine that made this room says again that a
+    /// unit kept as shut is shut, so when it is next asked of again
+    /// is read anew ([`Self::shut_said_again`]).
+    shut_said: Notify,
     /// Each unit each cell here sensed at the last gathering, by its
     /// session, so a cell that comes to sense a unit anew is told.
     sensed_last: Mutex<BTreeSet<(String, String)>>,
@@ -848,6 +874,8 @@ impl Sensing {
             left_out: Mutex::default(),
             serves_more: Arc::default(),
             shut_by_maker: Mutex::default(),
+            refused_last: Mutex::default(),
+            shut_said: Notify::new(),
             sensed_last: Mutex::default(),
             rousings: Rousings::default(),
         }
@@ -919,15 +947,24 @@ impl Sensing {
     /// strictest fence of the cells that sense it, which is the
     /// node's own judgement and never a cell's word. At most
     /// [`SENSES_MOST`](crate::link::SENSES_MOST) units a source, the
-    /// lowest, since that end takes no more in one ask.
+    /// lowest, since that end takes no more in one ask. Beside them,
+    /// each unit asked of again ([`Self::asked_again`]), at the
+    /// strictest fence of the cells refused it.
     pub(super) fn asked_of_maker(&self) -> BTreeMap<String, ToMaker> {
+        let mut fences: BTreeMap<Unit, Kind> = BTreeMap::new();
+        let mut ask = |unit: &Unit, at: Kind| {
+            let fence = fences.entry(unit.clone()).or_insert(at);
+            *fence = (*fence).max(at);
+        };
         let held = self.lock();
-        let mut fences: BTreeMap<&Unit, Kind> = BTreeMap::new();
         for cell in held.cells.values() {
             for wanted in &cell.taken {
-                let fence = fences.entry(wanted.sense.unit()).or_insert(cell.fence);
-                *fence = (*fence).max(cell.fence);
+                ask(wanted.sense.unit(), cell.fence);
             }
+        }
+        drop(held);
+        for (unit, fence) in self.asked_again() {
+            ask(&unit, fence);
         }
         let mut asked: BTreeMap<String, ToMaker> = BTreeMap::new();
         for (unit, fence) in fences {
@@ -948,7 +985,10 @@ impl Sensing {
     /// asked of, is kept, at the loosest fence it was shut at, till a
     /// cell here comes to sense it anew or that machine answers again
     /// after asks of it failed or a new link reaches it
-    /// ([`Self::let_go_of_maker`]); at most
+    /// ([`Self::let_go_of_maker`]), or answers an ask of it without
+    /// saying so ([`Self::opened_by_maker`]), as it is asked
+    /// [`SHUT_ASKED_AGAIN`] after it last said so; one said again is
+    /// kept as said now. At most
     /// [`SHUT_BY_MAKER_MOST`] are, and one past them is asked of again
     /// as cells sense it. What the tray held of one newly kept is let
     /// go of ([`Tray::let_go_of_shut`]): it is no newer than the word.
@@ -961,17 +1001,23 @@ impl Sensing {
         let mut kept = (self.shut_by_maker)
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        let (mut moved, mut newly) = (false, Vec::new());
+        let (mut moved, mut again, mut newly) = (false, false, Vec::new());
+        let said = tokio::time::Instant::now();
         for unit in shut {
             let Some(&fence) = fences.get(unit) else {
                 continue;
             };
             let room = kept.len() < SHUT_BY_MAKER_MOST;
+            let maker = maker.to_owned();
             match kept.get_mut(unit) {
-                Some((at, _)) if *at <= fence => continue,
-                Some(held) => *held = (fence, maker.to_owned()),
+                Some(held) if held.fence <= fence => {
+                    held.said = said;
+                    again = true;
+                    continue;
+                }
+                Some(held) => *held = Shut { fence, maker, said },
                 None if room => {
-                    kept.insert(unit.clone(), (fence, maker.to_owned()));
+                    kept.insert(unit.clone(), Shut { fence, maker, said });
                 }
                 None => continue,
             }
@@ -979,6 +1025,9 @@ impl Sensing {
             moved = true;
         }
         drop(kept);
+        if again {
+            self.shut_said.notify_one();
+        }
         self.tray.let_go_of_shut(&newly);
         moved
     }
@@ -1012,7 +1061,10 @@ impl Sensing {
         }
         *last = sensed;
         drop(last);
+        let mut refused: BTreeMap<String, Kind> = BTreeMap::new();
         if kept.is_empty() {
+            drop(kept);
+            self.refused_last_are(refused);
             return;
         }
         for cell in cells.values_mut() {
@@ -1023,25 +1075,116 @@ impl Sensing {
             };
             let shut = |wanted: &Wanted| {
                 let unit = wanted.sense.unit().to_string();
-                let (_, maker) = kept.get(&unit).filter(|(at, _)| fence >= *at)?;
-                Some(format!(
+                let held = kept.get(&unit).filter(|held| fence >= held.fence)?;
+                let maker = &held.maker;
+                let why = format!(
                     "{unit} isn't open on {maker}, the machine that made this room and \
                      reads it for it, to {judged}"
-                ))
+                );
+                Some((unit, why))
             };
             let mut taken = Vec::new();
             for wanted in std::mem::take(&mut cell.taken) {
                 match shut(&wanted) {
-                    Some(why) => cell.refused.push(Refused {
-                        id: wanted.id,
-                        why,
-                        named: None,
-                    }),
+                    Some((unit, why)) => {
+                        let at = refused.entry(unit).or_insert(fence);
+                        *at = (*at).max(fence);
+                        cell.refused.push(Refused {
+                            id: wanted.id,
+                            why,
+                            named: None,
+                        });
+                    }
                     None => taken.push(wanted),
                 }
             }
             cell.taken = taken;
         }
+        drop(kept);
+        self.refused_last_are(refused);
+    }
+
+    /// Keeps `refused` as what cells were refused at the last
+    /// gathering as the machine that made this room shut it.
+    fn refused_last_are(&self, refused: BTreeMap<String, Kind>) {
+        *(self.refused_last)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = refused;
+    }
+
+    /// Each unit a cell here was refused at the last gathering as the
+    /// machine that made this room said it is shut
+    /// ([`Self::refused_by_maker`]), where it last said so
+    /// [`SHUT_ASKED_AGAIN`] or longer ago, with the strictest fence of
+    /// the cells refused it: that machine is asked of each again, so
+    /// one it opens since is told ([`Self::opened_by_maker`]). Its
+    /// cells stay refused till then, so none is told twice.
+    pub(super) fn asked_again(&self) -> Vec<(Unit, Kind)> {
+        let due = tokio::time::Instant::now().checked_sub(SHUT_ASKED_AGAIN);
+        let Some(due) = due else {
+            return Vec::new();
+        };
+        let refused = (self.refused_last)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        let kept = (self.shut_by_maker)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        refused
+            .into_iter()
+            .filter(|(unit, _)| kept.get(unit).is_some_and(|held| held.said <= due))
+            .filter_map(|(unit, fence)| Some((Unit::parse(&unit).ok()?, fence)))
+            .collect()
+    }
+
+    /// Waits till the machine that made this room says again that a
+    /// unit kept as shut is shut ([`Self::shut_by_maker`]), which
+    /// moves when it is next asked of again
+    /// ([`Self::shut_asked_again_at`]) and wakes nothing else.
+    pub(super) async fn shut_said_again(&self) {
+        self.shut_said.notified().await;
+    }
+
+    /// When the next unit kept as shut comes to be asked of again
+    /// ([`Self::asked_again`]): the soonest after now, none where
+    /// none is to come, so one already asked of again wakes nothing.
+    pub(super) fn shut_asked_again_at(&self) -> Option<tokio::time::Instant> {
+        let now = tokio::time::Instant::now();
+        let kept = (self.shut_by_maker)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        kept.values()
+            .map(|held| held.said + SHUT_ASKED_AGAIN)
+            .filter(|due| *due > now)
+            .min()
+    }
+
+    /// Lets go of each of `units` that `maker` was kept as saying is
+    /// shut ([`Self::shut_by_maker`]) as it answers an ask of it
+    /// without saying so, asked at `fences`: how many were let go, so
+    /// each cell refused it senses it again from the next gathering.
+    /// Only one asked at its kept fence or stricter is, so an answer
+    /// to a looser cell's ask opens nothing to a stricter one.
+    pub(super) fn opened_by_maker(
+        &self,
+        maker: &str,
+        units: &[String],
+        fences: &BTreeMap<String, Kind>,
+    ) -> usize {
+        let mut kept = (self.shut_by_maker)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let was = kept.len();
+        for unit in units {
+            let opened = kept.get(unit).is_some_and(|held| {
+                held.maker == maker && fences.get(unit).is_some_and(|at| *at >= held.fence)
+            });
+            if opened {
+                kept.remove(unit);
+            }
+        }
+        was - kept.len()
     }
 
     /// Lets go of each unit `maker` was kept as saying is shut
@@ -1054,7 +1197,7 @@ impl Sensing {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let was = kept.len();
-        kept.retain(|_, (_, by)| by != maker);
+        kept.retain(|_, held| held.maker != maker);
         was - kept.len()
     }
 
@@ -6806,6 +6949,47 @@ mod tests {
             told(&sensing)[0]["fields"]["draft"],
             json!("yes"),
             "and what its maker tells of it next is"
+        );
+    }
+
+    // A row of 11 December 2026: the machine that made a room shut a
+    // change to its cells while its own fences were at fault, judged
+    // them right again 26 minutes on, and the room asked it nothing
+    // more of the change for five hours, its cell refused all along.
+    #[tokio::test(start_paused = true)]
+    async fn a_unit_its_maker_shuts_is_asked_of_it_again_ten_minutes_on() {
+        let sensing = Sensing::at(None);
+        let twelve = format!("{TERN}/12");
+        let one = || {
+            let cell = taken("AAAAAA", &[&twelve], Kind::Strict);
+            BTreeMap::from([("aaaaaa".to_owned(), cell)])
+        };
+        sensing.keep(refused_by(&sensing, one()), 1_000);
+        let fences = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
+        let shut = std::slice::from_ref(&twelve);
+        assert!(sensing.shut_by_maker("osprey", shut, &fences));
+        let judged = refused_by(&sensing, one());
+        assert_eq!(units(&judged["aaaaaa"]), [""; 0], "its cell is refused");
+        sensing.keep(judged, 2_000);
+        assert_eq!(
+            sensing.asked_of_maker(),
+            BTreeMap::new(),
+            "and its maker is asked of it no more for now"
+        );
+        tokio::time::advance(Duration::from_secs(10 * 60)).await;
+        let judged = refused_by(&sensing, one());
+        assert_eq!(
+            units(&judged["aaaaaa"]),
+            [""; 0],
+            "ten minutes on, its cell is refused still"
+        );
+        sensing.keep(judged, 602_000);
+        let asked = sensing.asked_of_maker();
+        let to = asked.get("changes").map(|to| (&to.units[..], &to.fences));
+        assert_eq!(
+            to,
+            Some((shut, &fences)),
+            "but its maker is asked of it again, at the fence it shut it at"
         );
     }
 }
