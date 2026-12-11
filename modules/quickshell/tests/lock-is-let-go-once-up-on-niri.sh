@@ -93,7 +93,8 @@ asked lock-check askedLetGoThenAsked > /dev/null
 says_again "$up" "$drawn"
 stands true true "asked for, let go and asked for again in one turn"
 written true "with the lock up"
-if [ "$(times "$down")" != "$lifted" ]; then
+after=$(times "$down")
+if [ "$after" != "$lifted" ]; then
   echo "A lock asked for again in the turn it was let go was lifted all the same:" >&2
   cat "$said" >&2
   exit 1
