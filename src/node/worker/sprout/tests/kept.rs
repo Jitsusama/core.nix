@@ -95,10 +95,49 @@ fn kept_as(socket: &Path, name: &str, said: &str) {
     fs::write(keeps_of(socket).join(name), said).expect("a file kept of a sprout");
 }
 
+/// Runs `case` to its end on a thread and a runtime of their own, and
+/// ends that runtime before it answers. A node that stopped may have
+/// left a sweep running off its thread, or waiting to, and a sweep
+/// believes the book as its node holds it in memory, whatever a case
+/// wrote to the file since. On the test's own runtime such a sweep
+/// still ran while the case laid what the next node was to find, and
+/// ended a sprout that node was to end, or the last one alone (a gate
+/// red by it on 11 December 2026). A runtime's end waits out what runs
+/// off its threads and lets go what waits to, so nothing of a node run
+/// here is left once this answers.
+async fn on_a_runtime_that_ends<T, F>(case: impl FnOnce() -> F + Send + 'static) -> T
+where
+    T: Send + 'static,
+    F: Future<Output = T>,
+{
+    let ran = tokio::task::spawn_blocking(move || {
+        let its_own = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime of its own");
+        its_own.block_on(case())
+    });
+    match ran.await {
+        Ok(answered) => answered,
+        // What the case said as it failed is said here as it was.
+        Err(failed) => std::panic::resume_unwind(failed.into_panic()),
+    }
+}
+
 /// Sprouts a lane below hold `5e551011` on a node in `dir` at `socket`
 /// whose holder keeps its record, and stops that node: the folder of
-/// held sessions and the sprout's id.
+/// held sessions and the sprout's id. The node runs on a runtime of its
+/// own, ended with it ([`on_a_runtime_that_ends`]).
 async fn sprouted_and_stopped(dir: &Path, socket: &Path, store: &Memory) -> (PathBuf, String) {
+    let (dir, socket, store) = (dir.to_owned(), socket.to_owned(), store.clone());
+    on_a_runtime_that_ends(
+        move || async move { sprouted_then_stopped(&dir, &socket, &store).await },
+    )
+    .await
+}
+
+/// What [`sprouted_and_stopped`] does, on the runtime it is asked on.
+async fn sprouted_then_stopped(dir: &Path, socket: &Path, store: &Memory) -> (PathBuf, String) {
     let worker = dir.join("worker").join("socket");
     let (mut node_given, _given) = sprouting(dir, socket, None);
     let held = node_given.held.clone();
@@ -268,15 +307,22 @@ async fn a_sprout_from_before_its_parent_was_kept_ends_with_it_too() {
             .join("left"),
     );
 
-    let (_again, stop, node) = again_with(&store, &socket, &held);
-    keeps_only(
-        &socket,
-        &[&child],
-        "a held sprout the book names is kept beside it, and nothing else",
-    )
+    // This node's book names the sprout too, so it ends with its
+    // runtime before the book from before is left.
+    let given = (store.clone(), socket.clone(), held.clone(), child.clone());
+    on_a_runtime_that_ends(move || async move {
+        let (store, socket, held, child) = given;
+        let (_again, stop, node) = again_with(&store, &socket, &held);
+        keeps_only(
+            &socket,
+            &[&child],
+            "a held sprout the book names is kept beside it, and nothing else",
+        )
+        .await;
+        let _ = stop.send(());
+        node.await.expect("the node's task").expect("the node ends");
+    })
     .await;
-    let _ = stop.send(());
-    node.await.expect("the node's task").expect("the node ends");
 
     leaves_a_book_from_before(&socket, &held, &child);
     fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
