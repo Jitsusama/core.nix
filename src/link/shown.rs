@@ -25,7 +25,10 @@
 //! this machine, that this node made or let in and links by no link of
 //! its own now ([`Door`]). It says who a session is and nothing else,
 //! as a stub does ([`super::stubs`]), with no fence: anything more is
-//! refused whole, and what is kept is built field by field, with the
+//! refused whole, as is a row that lists more addresses than a
+//! presence is judged by; one that lists more than a row keeps is
+//! kept by the eight a room of this build would have said
+//! ([`row_says`]). What is kept is built field by field, with the
 //! machine that told it as [`TOLD_BY`] and when this node heard it as
 //! its `at`, which a stub says none of and a list needs. It stands for
 //! no session this node holds: one is refused whose id a record of a
@@ -51,6 +54,7 @@
 //! takes the place of a session a machine tells of itself.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{Map, Value, json};
@@ -66,18 +70,22 @@ pub const TOLD_BY: &str = "toldBy";
 /// The most rows kept from one teller, of every machine it tells of.
 pub const OF_ONE_MOST: usize = 1024;
 
-/// The most addresses a row says, and the longest an id or an address
-/// may be, in bytes.
+/// The most addresses a row says, the most a teller may say of one
+/// session, which is as many as a presence is judged by, and the
+/// longest an id or an address may be, in bytes.
 const ADDRESSES_MOST: usize = 8;
+const SAID_MOST: usize = crate::forage::LISTED_MOST;
 const NAME_LONGEST: usize = 128;
 
 /// Those of `addresses`, what a room would tell its maker `session`
 /// goes by in the order its session lists them, that one row may say
 /// ([`ADDRESSES_MOST`]): the first, its own and the newest of the
 /// rest, as a presence is judged by more ([`crate::forage::kept_of`]).
-/// A maker refuses a row that says more ([`told`]), so a room that
-/// told all a session is judged by told its maker of no session that
-/// had taken a ninth name.
+/// A maker built before 11 December 2026 refuses a row that says
+/// more, so a room cuts its row before it tells, and a room built
+/// before then tells all a session is judged by, so a maker cuts
+/// what it is told the same way ([`told`]): either end of an older
+/// build, a session that has taken a ninth name is told still.
 pub(super) fn row_says(session: &str, addresses: &[String]) -> Vec<String> {
     let all: Vec<&str> = addresses.iter().map(String::as_str).collect();
     (crate::forage::kept_of(session, &all, ADDRESSES_MOST).into_iter())
@@ -136,6 +144,7 @@ impl Shown {
             shown: self.clone(),
             name: teller.to_owned(),
             link,
+            cut_said: AtomicBool::new(false),
         }
     }
 
@@ -248,6 +257,9 @@ pub struct Teller {
     name: String,
     /// Which of its machine's links this is ([`Shown::teller`]).
     link: u64,
+    /// Whether its link's log has said it tells more addresses than
+    /// a row keeps ([`Self::first_cut`]).
+    cut_said: AtomicBool,
 }
 
 impl Teller {
@@ -308,6 +320,14 @@ impl Teller {
         Some(&mut tells.rows)
     }
 
+    /// Whether no row of this teller's was said to be cut before, as
+    /// it is from now ([`Told::cut`]): a room that tells more
+    /// addresses than a row keeps tells so of each such session at
+    /// each move of its state, and the log says it once a link.
+    pub fn first_cut(&self) -> bool {
+        !self.cut_said.swap(true, Ordering::Relaxed)
+    }
+
     /// Lets go of what this teller said of `session`, if it said any.
     pub fn forget(&self, session: &str) {
         if let Some(mine) = Self::mine(&mut self.shown.told(), &self.name, self.link) {
@@ -351,6 +371,8 @@ pub struct Told {
     session: String,
     machine: String,
     addresses: Vec<String>,
+    /// How many addresses its teller said, those kept among them.
+    said: usize,
     body: Value,
 }
 
@@ -361,9 +383,13 @@ pub struct Told {
 /// worker said it links, neither end of this
 /// link, that is in this node's `book`. Answers why not otherwise, in
 /// words that end a log line that began with who told of which
-/// session. Nothing here reads what the node holds, so a word in the
-/// wrong shape costs no reading ([`Told::heard_here`],
-/// [`Told::held_as`]).
+/// session. Of more addresses than a row says, each one an address
+/// may be, the row keeps those a room of this build would have told
+/// ([`row_says`], [`Told::cut`]); more than a presence is judged by
+/// are refused uncounted past their number, since no node says so
+/// many and a frame's size would else be all that bounds the walk.
+/// Nothing here reads what the node holds, so a word in the wrong
+/// shape costs no reading ([`Told::heard_here`], [`Told::held_as`]).
 pub fn told(
     (session, body, bare): (&str, &Value, bool),
     door: Door<'_>,
@@ -386,16 +412,24 @@ pub fn told(
         ));
     }
     let listed = |field: &str| fields.get(field).and_then(Value::as_array);
+    let said = listed("addresses").map_or(0, Vec::len);
+    if said > SAID_MOST {
+        return Err(format!(
+            "as living on {machine}, by {said} addresses, more than the {SAID_MOST} a session \
+             is judged by"
+        ));
+    }
     let addresses: Option<Vec<String>> = listed("addresses").and_then(|said| {
         (said.iter())
             .map(|one| one.as_str().filter(|one| named(one)).map(str::to_owned))
             .collect()
     });
-    let Some(addresses) = addresses.filter(|said| said.len() <= ADDRESSES_MOST) else {
+    let Some(addresses) = addresses else {
         return Err(format!(
             "as living on {machine}, with no list of the addresses it goes by"
         ));
     };
+    let addresses = row_says(session, &addresses);
     if listed("groups").is_none_or(|groups| !groups.is_empty()) {
         return Err(format!(
             "as living on {machine}, in a group, which only its own machine may say"
@@ -432,11 +466,27 @@ pub fn told(
         session: session.to_owned(),
         machine: machine.to_owned(),
         addresses,
+        said,
         body: Value::Object(kept),
     })
 }
 
 impl Told {
+    /// How this row keeps fewer addresses than its teller said, where
+    /// it does, in words that go on a log line that began with who
+    /// told of which session: how many were said and how many are
+    /// kept. A room built before 11 December 2026 tells so.
+    #[must_use]
+    pub fn cut(&self) -> Option<String> {
+        let (said, kept, machine) = (self.said, self.addresses.len(), &self.machine);
+        (said > kept).then(|| {
+            format!(
+                "as living on {machine} by {said} addresses, and its row keeps {kept}, the \
+                 first, its own and the newest"
+            )
+        })
+    }
+
     /// Whether a link of this node's own says who lives on its
     /// machine, where `linked` says one reaches it now: the word is
     /// let go then with nothing said, since its room tells of each

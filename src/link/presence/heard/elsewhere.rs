@@ -136,7 +136,20 @@ impl<S: Store> End<S> {
         }
         match (told.held_as(&reading.presences, &gone), &self.tells_shown) {
             (Some(why), _) => Err(why),
-            (None, Some(teller)) => teller.keep(told).map(|()| Kept::Listed),
+            (None, Some(teller)) => {
+                let cut = told.cut();
+                teller.keep(told)?;
+                // Said of the first such row alone: a room that tells
+                // so tells so of every session of nine names or more.
+                if let Some(cut) = cut.filter(|_| teller.first_cut()) {
+                    said!(
+                        "{} told of {session} {cut}: a room of an older build tells more than \
+                         a row keeps, which is said once a link",
+                        self.other
+                    );
+                }
+                Ok(Kept::Listed)
+            }
             (None, None) => Ok(Kept::Listed),
         }
     }

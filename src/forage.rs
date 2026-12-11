@@ -422,7 +422,7 @@ pub struct Join {
 
 /// The most a presence's list of joins or of cells split into puts on a
 /// forage, so a presence can't make its record weigh on the node.
-const LISTED_MOST: usize = 64;
+pub(crate) const LISTED_MOST: usize = 64;
 
 /// The cells `said` lists by address, as a presence's `split_into` does,
 /// passing over each entry that isn't one, and keeping at most
