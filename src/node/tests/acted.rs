@@ -565,3 +565,78 @@ async fn an_act_asked_of_another_machine_runs_what_that_machine_declares_and_eac
     );
     stop(nodes).await;
 }
+
+/// A node of skiff's reaching no machine, which keeps its runs and
+/// reads its declaration under `dir`, asked as the node asks itself,
+/// vouching that the person does: no client is there to judge.
+fn skiff_asked_by_the_person(dir: &Path) -> Shared<Memory> {
+    let mut shared = skiff_alone_keeping(dir);
+    shared.runs = Arc::new(runs_of(&dir.join("node.sock")));
+    shared.declared = dir.join("declared.json");
+    shared.vouched = Some(Arc::new(Vouched {
+        by: By::Person,
+        charged: None,
+        unfenced: None,
+        sprouted_from: None,
+    }));
+    shared
+}
+
+/// The act `name` on `machine` as the run it is between nodes.
+fn act_as_a_run(name: &str, machine: &str) -> Run {
+    let act = crate::wire::Act {
+        name: name.to_owned(),
+        on: machine.to_owned(),
+    };
+    act.run()
+}
+
+/// What an act that was asked says next, from `says`.
+async fn next_said(says: &mut mpsc::Receiver<Ran>) -> Option<Ran> {
+    tokio::time::timeout(PATIENCE, says.recv())
+        .await
+        .expect("the act says how it went in time")
+}
+
+// Council, 11 December 2026: what crosses a link for an act was said
+// to be made of its name and its machine alone, and no case held it.
+// A run saying its act beside a folder, a quest, who it was asked by,
+// what it would rather have and an asker of its own choosing crosses
+// as the act's name and machine with who the node judged asks, and
+// with nothing else it said.
+#[tokio::test]
+async fn an_act_crosses_a_link_as_its_name_and_its_machine_and_nothing_else_its_run_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = skiff_asked_by_the_person(dir.path());
+    let kestrel = shared.asks.running_as("kestrel", vec![Ran::Exited(0)]);
+    let mut said = run_of("kestrel", "true");
+    said.command = Vec::new();
+    said.act = Some(crate::wire::Acting {
+        name: "says-so".to_owned(),
+        asker: Some("T3RN22".to_owned()),
+    });
+    said.quest = Some("QEST-20261115-HARBOR".to_owned());
+    said.asked_by = Some(By::Person);
+    (said.proven, said.made, said.made_alike) = (true, true, true);
+    said.work.prefers = vec![Need::Machine("tern".to_owned())];
+    said.work.tolerates = vec!["disk-filling".to_owned()];
+    said.work.may_wait = true;
+    let (on, mut says) = shared.run(said).await.expect("skiff asks it of kestrel");
+    assert_eq!(on, "kestrel", "it runs on the machine it names");
+    assert_eq!(
+        next_said(&mut says).await,
+        Some(Ran::Exited(0)),
+        "what kestrel says of it comes back"
+    );
+    let crossed = kestrel.lock().expect("what kestrel was asked");
+    let [(crossed, _)] = crossed.as_slice() else {
+        panic!("kestrel is asked one run: {}", crossed.len());
+    };
+    let mut only = act_as_a_run("says-so", "kestrel");
+    only.by = Some(By::Person);
+    assert_eq!(
+        crossed, &only,
+        "what crosses is the act's name and machine with who the node judged asks: no \
+         folder, quest, preference or mark its run said, and no asker it named itself"
+    );
+}

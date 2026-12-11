@@ -199,3 +199,136 @@ impl Drop for Held {
         going.remove(&self.name);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use serde_json::json;
+
+    use super::*;
+
+    /// The accounts a test's declaration is sealed by: root, the account a
+    /// build's sandbox shows root as, and the test's own, which wrote it.
+    fn declarers() -> Vec<u32> {
+        vec![0, 65534, rustix::process::getuid().as_raw()]
+    }
+
+    /// A machine's declaration in `folder` whose `acts` are `acts`,
+    /// beside what a declaration says of its machine already.
+    fn declaring(folder: &Path, acts: &serde_json::Value) -> PathBuf {
+        let file = folder.join("declared.json");
+        let said = json!({
+            "reach": [], "outlives": [], "costs_money": false, "taints": [],
+            "acts": acts,
+        });
+        fs::write(&file, said.to_string()).expect("the declaration is written");
+        file
+    }
+
+    #[test]
+    fn a_declared_act_gives_the_words_its_machine_declares_and_no_others() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        // The words a system's module and a Mac's write for an act.
+        let unit = [
+            "/run/current-system/sw/bin/systemctl",
+            "start",
+            "--wait",
+            "--no-ask-password",
+            "mycelium-act-wake-watcher.service",
+        ];
+        let file = declaring(
+            folder.path(),
+            &json!({
+                "wake-watcher": {"runs": unit, "does": "wakes the watcher"},
+                "mend-clock": {"runs": ["/run/current-system/sw/bin/mycelium-acts-mend-clock"]},
+            }),
+        );
+        assert_eq!(
+            words(&file, "wake-watcher", &declarers(), "kestrel"),
+            Ok(unit.map(str::to_owned).to_vec()),
+            "an act runs exactly the words declared for its name, a program in the \
+             system's profile among them, which the node looks for nowhere"
+        );
+        assert_eq!(
+            words(&file, "mend-clock", &declarers(), "kestrel"),
+            Ok(vec![
+                "/run/current-system/sw/bin/mycelium-acts-mend-clock".to_owned()
+            ]),
+            "an act that says no `does` is one all the same, of one word"
+        );
+    }
+
+    #[test]
+    fn a_refusal_says_the_first_sixteen_names_and_how_many_more() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let rows = |count: usize| {
+            let acts: serde_json::Map<String, serde_json::Value> = (0..count)
+                .map(|at| (format!("act-{at:02}"), json!({"runs": ["/bin/true"]})))
+                .collect();
+            let file = declaring(folder.path(), &serde_json::Value::Object(acts));
+            words(&file, "wake", &declarers(), "kestrel").expect_err("it declares no wake")
+        };
+        let sixteen = rows(16);
+        assert!(
+            sixteen.ends_with("act-14, act-15"),
+            "sixteen names are all said, and no more counted: {sixteen}"
+        );
+        let seventeen = rows(17);
+        assert!(
+            seventeen.ends_with("act-14, act-15, and 1 more"),
+            "of seventeen, sixteen are said and the one left is counted: {seventeen}"
+        );
+    }
+
+    #[test]
+    fn a_row_out_of_shape_is_left_out_and_never_the_others() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let long = "a".repeat(NAME_MOST + 1);
+        let file = declaring(
+            folder.path(),
+            &json!({
+                "Wake": {"runs": ["/bin/true"]},
+                "wake watcher": {"runs": ["/bin/true"]},
+                "wake_watcher": {"runs": ["/bin/true"]},
+                long: {"runs": ["/bin/true"]},
+                "runs-nothing": {"runs": []},
+                "runs-a-line": {"runs": "/bin/true now"},
+                "says-no-runs": {"does": "nothing"},
+                "is-a-number": 7,
+                "mend-clock": {"runs": ["/bin/true"]},
+            }),
+        );
+        let all = declared(&file, &declarers()).expect("the file is sealed");
+        assert_eq!(
+            all.keys().collect::<Vec<_>>(),
+            ["mend-clock"],
+            "only the row in shape is an act: a name that is none, no words, words that \
+             are no list, a row with none and one that is no row are each left out"
+        );
+    }
+
+    #[test]
+    fn an_asker_carried_is_one_only_in_the_shape_of_an_address_or_an_id() {
+        for said in ["K3STR1", "k3str1", "01a1-b2c3", &"A".repeat(NAME_MOST)] {
+            assert!(
+                asker_said(said),
+                "{said:?} could be a cell's address or a session's id"
+            );
+        }
+        let long = "A".repeat(NAME_MOST + 1);
+        for said in [
+            "",
+            "the person",
+            "K3STR1\n",
+            "K3STR1.",
+            "K\u{e9}STR1",
+            &long,
+        ] {
+            assert!(
+                !asker_said(said),
+                "{said:?} is no address and no id, so it is kept as no asker"
+            );
+        }
+    }
+}
