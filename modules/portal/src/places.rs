@@ -158,12 +158,15 @@ impl Places {
     }
 
     /// The candidates for what he has typed of a place so far, each
-    /// a whole answer, the best first: one that begins with what he
-    /// typed before one that only holds it. Where what he typed is
-    /// a place's name and a `/`, they are the folders of its trunk
-    /// one level down from the last `/`, read from git; else they
-    /// are the places, matched by their name or its last step, and
-    /// after them `NOWHERE` where it begins with what he typed.
+    /// a whole answer, the best first: one that is what he typed,
+    /// then one that begins with it, then one that only holds it.
+    /// Where what he typed is a place's name and a `/`, they are the
+    /// folders of its trunk one level down from the last `/`, read
+    /// from git; else they are the places, matched by their name or
+    /// its last step, and `NOWHERE` where it begins with what he
+    /// typed: before them all, since it is what he is typing, and
+    /// after them where he typed nothing, so that Tab on an empty
+    /// line never writes it.
     ///
     /// # Errors
     ///
@@ -176,7 +179,8 @@ impl Places {
         }
         let mut named = self.named(typed);
         if NOWHERE.starts_with(&typed.to_ascii_lowercase()) {
-            named.push(NOWHERE.to_owned());
+            let before = if typed.is_empty() { named.len() } else { 0 };
+            named.insert(before, NOWHERE.to_owned());
         }
         Ok(named)
     }
@@ -334,11 +338,16 @@ fn trunk(refs: &str) -> Option<&str> {
 }
 
 /// How well `name` matches what he `typed`, whatever its case: 0
-/// where it begins with it, 1 where it holds it, none where it
-/// doesn't.
+/// where it is it, 1 where it begins with it, 2 where it holds it,
+/// none where it doesn't. A zone named whole is among thousands
+/// that begin as it does (2026-12-11: "i was flying blinkd").
 fn rank(name: &str, typed: &str) -> Option<u8> {
     let (name, typed) = (name.to_ascii_lowercase(), typed.to_ascii_lowercase());
-    name.find(&typed).map(|at| u8::from(at > 0))
+    match name.find(&typed)? {
+        0 if name.len() == typed.len() => Some(0),
+        0 => Some(1),
+        _ => Some(2),
+    }
 }
 
 /// The node's places, read the first time they are wanted and kept
@@ -547,7 +556,10 @@ mod tests {
             found("co"),
             ["~/src/core", "~/src/core.nix", "//areas/core/kelp"]
         );
-        assert_eq!(found("  REEF"), ["~/src/reef-build", "//system/reef"]);
+        // One whose last step, or whose name, is what he typed comes
+        // before those that only begin with it.
+        assert_eq!(found("  REEF"), ["//system/reef", "~/src/reef-build"]);
+        assert_eq!(found("//system"), ["//system", "//system/reef"]);
         let held = [
             "~/src/reef-build",
             "//system/reef",
@@ -567,10 +579,10 @@ mod tests {
         // outside every place, find nothing.
         assert_eq!(found("//areas/scm/delta"), [""; 0]);
         assert_eq!(found("/home/joel/Documents"), [""; 0]);
-        // No repository is an answer too, after every place and only
+        // No repository is an answer too, before every place and only
         // where it begins with what he typed, whatever its case; it
         // names the folder such work begins in, and no other does.
-        assert_eq!(found("n"), ["~/src/core.nix", "none"]);
+        assert_eq!(found("n"), ["none", "~/src/core.nix"]);
         assert_eq!(found("NO"), ["none"]);
         assert_eq!(found("one"), [""; 0]);
         assert_eq!(found("none/"), [""; 0]);
