@@ -1469,6 +1469,42 @@ ShellRoot {
             return true;
         }
     }, {
+        // A begin that outlasts every look: the node says it is being
+        // begun for as long as it is, so with no hold listed after the
+        // looks the node is asked again, rather than the window given up
+        // by their count, and it joins the hold listed then (KP0L6A,
+        // 2026-12-11: the shell waits on that word ending, not on five tries).
+        // Asked a second time it says the same, so the looks go round again;
+        // asked a third it refuses in other words, and still no holder of the
+        // shell's own begins it, since the begin its node spoke of may yet land.
+        asks() {
+            root.startSaid = nodeRefuses("s-long is being reopened on skiff already");
+            root.listings = [];
+            root.classed = Sessions.reopened({ id: "s-long" }, "/tmp", "", null);
+        },
+        holds(spawned) {
+            if (spawned.length === 0 && Sessions.relistTimer.running) {
+                // Each round is a listing, a start and six looks: sixteen asks in, two
+                // starts have said it is being begun, and the third says otherwise.
+                if (root.nodeAsks.length === 16)
+                    root.startSaid = nodeRefuses("no machine can take it");
+                // Its hold is listed only after the third round's looks.
+                if (root.nodeAsks.length === 24)
+                    root.listings = [holdOf("h-5", "s-long")];
+                root.relistFires();
+                return false;
+            }
+            Expect.expect("one still being begun after every look has its node asked again, "
+                + "round after round, begun by no holder of its own whatever a later ask "
+                + "is answered, and its window joins the hold listed then",
+                root.nodeAsks.length === 25
+                && root.nodeAsks.filter(ask => ask.includes(" start ")).length === 3
+                && spawned.length === 1
+                && spawned[0].endsWith(joins(root.classed, "h-5")),
+                `${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
+            return true;
+        }
+    }, {
         // The node's words are of another session: they stand for nothing
         // of this one, which is begun as where the node began none.
         asks() {
@@ -2074,8 +2110,10 @@ ShellRoot {
             root.walkedThrough = true;
             root.nodeAsks = [];
             // None for s-late, before its start and six times after; then
-            // the stale hold that still names s-moved.
-            root.listings = Array(7).fill("").concat([holdOf("hold-b", "s-moved")]);
+            // the stale hold that still names s-moved, at every look from
+            // there, since s-late's node is asked again once the walk has
+            // gone on, before s-moved's look or after it.
+            root.listings = Array(7).fill("").concat(Array(6).fill(holdOf("hold-b", "s-moved")));
             root.saidOf = { "s-late": nodeRefuses("s-late is being reopened on skiff already"),
                 "s-moved": beganIn("h-moved") };
             root.spawnedBefore = Niri.spawns.length;
@@ -2110,8 +2148,12 @@ ShellRoot {
                 Sessions.reopening?.waiting?.id !== "s-late"
                 && Sessions.reopening?.begun.includes("s-late") === false,
                 JSON.stringify([Sessions.reopening?.waiting, Sessions.reopening?.begun]));
+            // Its node, asked again from here for as long as it says s-late is being
+            // begun, now says it stands, in no hold listed: the asking ends there.
+            root.saidOf = Object.assign({}, root.saidOf, { "s-late":
+                nodeRefuses("s-late is still live on skiff, so it isn't reopened") });
         }
-        if (Sessions.reopening !== null)
+        if (Sessions.reopening !== null || Sessions.relisting.length > 0)
             return;
         // The sessions' own windows: s-held's kept viewer, of a stage
         // before, opens once none asked for is opening, and isn't judged.
@@ -2126,11 +2168,17 @@ ShellRoot {
             && spawned[0].endsWith('exec mycelium --realm "$0" attach "$1" harbour hold-b'),
             spawned.join("\n"));
         const listing = "mycelium --realm harbour holds";
+        // s-late's second ask and s-moved's own, in whichever order the walk's pace and
+        // the look's left them.
+        const late = [listing, `${root.startAsked}pi --session s-late`, listing];
+        const moved = [listing, `${root.startAsked}pi --session s-moved`];
+        const first = [listing, `${root.startAsked}pi --session s-late`]
+            .concat(Array(6).fill(listing));
         Expect.expect("and the node is asked for those that don't run: one being reopened is "
-            + "listed again a few times, and one a stale hold names is begun, its window joining",
-            root.nodeAsks.join("; ") === [listing, `${root.startAsked}pi --session s-late`]
-                .concat(Array(6).fill(listing), [listing, `${root.startAsked}pi --session s-moved`])
-                .join("; ")
+            + "listed again a few times and then asked again until its node says it stands, "
+            + "and one a stale hold names is begun, its window joining",
+            [first.concat(late, moved).join("; "), first.concat(moved, late).join("; ")]
+                .includes(root.nodeAsks.join("; "))
             && spawned[1].endsWith('exec mycelium --realm "$0" attach "$1" harbour h-moved'),
             `${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
         stage = "ordered";

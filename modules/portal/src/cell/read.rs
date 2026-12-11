@@ -35,7 +35,8 @@
 //!
 //! The rows are a session's text, kept here in memory alone and
 //! never written, said or recorded. A cursor on a blank row keeps
-//! none, nor one whose three rows read alike, which a run of such
+//! them only under a row of letters enough to be told by, and none
+//! where the three rows read alike, which a run of such
 //! rows would match a row off. And a row of his own that has changed
 //! since, a count ticking or a spinner, is found nowhere: he's left
 //! where the count put him.
@@ -54,8 +55,11 @@
 //! alone: a session writes the marks of what it styles, a word's
 //! stars or a span's ticks, and takes them off once they close,
 //! on rows long since whole as on his. A row of too few letters to
-//! be told by isn't looked for so: any row opens with them. Nor is
-//! one on the cell's own screen, where a talk half drawn again has
+//! be told by leans on the row over it where that has enough: the
+//! short last row of a paragraph and the blank one under it are
+//! where a cursor rests as he reads. Where neither has enough it
+//! isn't looked for so: any row opens with them. Nor is one on the
+//! cell's own screen, where a talk half drawn again has
 //! rows that open as his did above the ones that are his.
 
 use alacritty_terminal::grid::Dimensions;
@@ -93,7 +97,8 @@ pub(super) fn taken<T>(screen: &Term<T>) -> Option<Read> {
     let rows = round(screen, screen.vi_mode_cursor.point.line.0);
     let [over, his, under] = &rows;
     let alike = over == his && his == under;
-    (!his.is_empty() && !alike).then_some(Read(rows))
+    let told = !his.is_empty() || told_by(&letters(over));
+    (told && !alike).then_some(Read(rows))
 }
 
 /// The line nearest `from` that `his` says is his: `from` itself
@@ -120,8 +125,8 @@ pub(super) fn found<T>(screen: &Term<T>, read: &Read, from: i32) -> Option<i32> 
 /// The line nearest `from` whose rows read on from what his did,
 /// by their letters: the row over it as it read, and its own and
 /// the one under it opening with what they read before their last
-/// word. None where his row had too few letters before it to be
-/// told by.
+/// word. None where neither his row before that word nor the row
+/// over it had letters enough to be told by.
 fn written_on<T>(screen: &Term<T>, read: &Read, from: i32) -> Option<i32> {
     let [over, his, under] = &read.0;
     let (over, his) = (letters(over), letters(before_its_last(his)));
@@ -130,9 +135,14 @@ fn written_on<T>(screen: &Term<T>, read: &Read, from: i32) -> Option<i32> {
         let [above, on, below] = round(screen, row).map(|row| letters(&row));
         above == over && on.starts_with(&his) && below.starts_with(&under)
     };
-    (his.chars().count() >= FEW)
+    (told_by(&his) || told_by(&over))
         .then(|| nearest(screen, from, goes_on))
         .flatten()
+}
+
+/// Whether a row's letters are enough to tell it from another.
+fn told_by(letters: &str) -> bool {
+    letters.chars().count() >= FEW
 }
 
 /// A row's letters and digits, its blanks and marks left out.
@@ -342,14 +352,52 @@ mod tests {
     }
 
     #[test]
-    fn a_row_of_few_letters_is_never_found_by_what_it_opens_with() {
+    fn a_row_of_few_letters_is_found_only_under_a_row_told_by_its_own() {
+        // Any row opens with so few, and the row over tells none.
+        let said = "a line\r\nthe one";
+        let on = "a line\r\nthe one he reads";
+        assert_eq!(written_on(said, 1, on), None);
+        // Nor do few before its last word, which may be broken.
+        let said = "a line\r\nthe one becoming";
+        let on = "a line\r\nthe one becoming his";
+        assert_eq!(written_on(said, 1, on), None);
+        // Under a row of letters enough, that row tells it.
         let said = "a line whole\r\nthe one";
-        let on = "a line whole\r\nthe one he reads";
+        let on = "new\r\na line whole\r\nthe one he reads";
+        assert_eq!(written_on(said, 1, on), Some(2));
+        // What it opened with, and the row under it did, hold still.
+        let on = "new\r\na line whole\r\nany other row";
         assert_eq!(written_on(said, 1, on), None);
-        // Nor one of few before its last word, which may be broken.
-        let said = "a line whole\r\nthe one becoming";
-        let on = "a line whole\r\nthe one becoming his";
+        let said = "a line whole\r\nthe one\r\nand the ne";
+        let on = "a line whole\r\nthe one\r\nor another";
         assert_eq!(written_on(said, 1, on), None);
+    }
+
+    #[test]
+    fn a_blank_row_is_his_under_a_row_told_by_its_letters() {
+        // The row under a paragraph, as the next is written under it.
+        let said = "a line whole\r\n\r\nthe ne";
+        let on = "new\r\na line whole\r\n\r\nthe next one on";
+        assert_eq!(written_on(said, 1, on), Some(2));
+        // On the cell's own screen too, by its rows as they read.
+        let mut was = screen("a line whole\r\n\r\nthe next");
+        was.vi_mode_cursor.point.line = Line(1);
+        let read = taken(&was).expect("a blank row under a row told");
+        let on = screen("new\r\na line whole\r\n\r\nthe next");
+        assert_eq!(super::found(&on, &read, 1), Some(2));
+        // Under a row of few letters it keeps no rows, as it did.
+        let mut was = screen("a line\r\n\r\nthe ne");
+        was.vi_mode_cursor.point.line = Line(1);
+        assert!(taken(&was).is_none(), "a blank row was kept");
+    }
+
+    #[test]
+    fn a_row_over_his_of_no_letters_reads_as_any_other_such() {
+        // A rule over the same words, nearer than the blank row
+        // that was over his, is taken for it: neither has letters.
+        let said = "\r\nthe one he rea";
+        let on = "----\r\nthe one he reads\r\n\r\nthe one he reads";
+        assert_eq!(written_on(said, 1, on), Some(1));
     }
 
     #[test]

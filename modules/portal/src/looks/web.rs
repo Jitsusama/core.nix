@@ -1,0 +1,49 @@
+//! A look at something on the web: an address there is the only
+//! thing of a look's that names the same thing on every machine,
+//! so it is what the desktop's opener is handed wherever the portal
+//! runs. It is a word from outside all the same, and one that names
+//! its host otherwise than plainly is said and never opened.
+
+use super::Kind;
+
+/// Whether `target` is an address on the web, the only thing of a
+/// look's that names the same thing on every machine.
+fn web(target: &str) -> bool {
+    let host = target
+        .strip_prefix("https://")
+        .map(|rest| rest.split('/').next());
+    host.flatten().is_some_and(|host| !host.is_empty()) && !target.contains(char::is_whitespace)
+}
+
+/// Whether an address on the web is a pull request's: its fourth
+/// step is `pull` and its fifth a number.
+fn pull(target: &str) -> bool {
+    let mut steps = target.split('/').skip(5);
+    let numbered =
+        |step: &str| !step.is_empty() && step.bytes().all(|digit| digit.is_ascii_digit());
+    steps.next() == Some("pull") && steps.next().is_some_and(numbered)
+}
+
+/// What a look on the web is, where it says it is a page, a pull
+/// request or nothing and its target is an address there: a pull
+/// request where it says so or its address is one's.
+pub(super) fn on_the_web(said: &str, target: &str) -> Option<Kind> {
+    let may = matches!(said, "pr" | "page" | "") && web(target);
+    let kind = if said == "pr" || pull(target) {
+        Kind::Pull
+    } else {
+        Kind::Page
+    };
+    may.then_some(kind)
+}
+
+/// Whether an address names its host plainly. A browser goes to
+/// what follows an `@` in the host's place and takes what stands
+/// before it as a name to sign in by, so `https://one@other/` reads
+/// as one and opens the other; and some read a backslash as a
+/// slash. No look a session lays in good faith holds either.
+pub(super) fn plain(target: &str) -> bool {
+    let rest = target.strip_prefix("https://").unwrap_or(target);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+    !host.contains('@') && !target.contains('\\')
+}

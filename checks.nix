@@ -233,6 +233,18 @@ let
       inherit self pkgs;
       area = "reopens-under-orchestrators";
     };
+    # A machine booted twice, its sessions read after the second boot: as
+    # a machine of Joel's is, its node told to begin none, and with that
+    # word off, so the node's own look and the shell's walk meet.
+    vm-desktop-comes-back-after-a-boot = import ./tests/desktop/desktop.nix {
+      inherit self pkgs;
+      area = "comes-back-after-a-boot";
+    };
+    vm-desktop-comes-back-after-a-boot-the-node-begins = import ./tests/desktop/desktop.nix {
+      inherit self pkgs;
+      area = "comes-back-after-a-boot";
+      part = "the-node-begins";
+    };
     vm-desktop-launcher-waits-on-joel = import ./tests/desktop/desktop.nix {
       inherit self pkgs;
       area = "launcher-waits-on-joel";

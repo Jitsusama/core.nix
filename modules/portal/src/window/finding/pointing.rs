@@ -2,7 +2,9 @@
 //! the finder's list hands a page on the web to the desktop's opener
 //! (opener.rs), on a thread of its own, and the list stays for the
 //! next; a file on this machine that is words or a picture is
-//! handed over the same (looks/here.rs). Where the portal runs on
+//! handed over the same (looks/here.rs), and a file on another
+//! machine is copied out of its quest's folder here and the copy
+//! handed over (looks/whole.rs). Where the portal runs on
 //! no desktop, as through ssh, or the look points at something
 //! nothing here opens, the line says what it points at instead: an
 //! address whole, which his terminal opens under the mouse and `y`
@@ -27,15 +29,22 @@ impl<Out: Write> Window<Out> {
     /// says so; or says what it points at where nothing here opens
     /// it.
     pub(super) fn points(&mut self, look: &Look) {
-        let open = self.opener.zip(looks::opens(look)).map(|(with, target)| {
-            let target = target.to_owned();
-            Open { with, target }
+        // What is the same on every machine or lies on this one is
+        // handed over as it is; a file on another is copied out of
+        // its quest's folder here first, where its look names one.
+        let as_it_is = looks::opens(look).map(|target| (target.to_owned(), None));
+        let copied = || Some((look.target.clone(), Some(look.whole.clone()?)));
+        let open = self.opener.zip(as_it_is.or_else(copied));
+        let open = open.map(|(with, (target, whole))| Open {
+            with,
+            target,
+            whole,
         });
         let Some(open) = open else {
             self.modes.note = Some(vec![looks::said(look)]);
             return;
         };
-        let said = format!("opening {}", looks::called(look));
+        let said = format!("opening {}", looks::called(look, open.whole.as_ref()));
         // A thread that has gone opens nothing: the address is said.
         let target = open.target.clone();
         let sent = self.browses.send(open).is_ok();

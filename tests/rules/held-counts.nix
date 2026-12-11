@@ -245,7 +245,15 @@
 # them,
 # then lowered that day to the 47676 counted, the ending of a session
 # and its coming back kept once for the two tests that end one,
-# then raised by 10 that day to the 47686 counted, for the removal
+# then raised by 384 that day to the 48060 counted, for a desktop booted twice:
+# only a machine powered off and started again shows the kernel's id for
+# the boot moving, the node's kept holds, the agents daemon's kept places
+# and the shell's note of the boot it last started in meeting after one,
+# each session begun once, through the node, as it was, 18 of them for
+# the reopen under orchestrators saying what the shell and its node said
+# where ten given back began none, which only that machine's journal
+# holds, and waiting for its node to list them no more before the press,
+# then raised by 10 that day to the 48070 counted, for the removal
 # stopped by itself: only an account's own manager shows the
 # clipboard's unit having it started again, and what is copied after
 # that stop gone with the session.
@@ -265,7 +273,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47686;
+    vm-test-lines = 48070;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

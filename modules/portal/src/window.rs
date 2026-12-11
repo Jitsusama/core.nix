@@ -382,6 +382,9 @@ enum By {
     /// The finder's Return, on a cell he chose from a list: where he
     /// is from when it's shown, as a cell he named is.
     Return,
+    /// `:Sprout`, on the cell of the work he started: where he is
+    /// from when it's shown, as one he chose from a list is.
+    Made,
     /// The leader's b and the command line's, which show a cell he
     /// has yet to be in.
     Back,
@@ -647,8 +650,9 @@ impl<Out: Write> Window<Out> {
     /// window's, isn't one he was in: the finder floats over a cell
     /// the portal guessed at, and next and back show a cell for him to
     /// read before he says anything to it. The one a window opens on
-    /// with no finder over it, or that he chose by Return in a list,
-    /// is kept as it's shown.
+    /// with no finder over it, that he chose by Return in a list, or
+    /// that `:Sprout` opened for work he started, is kept as it's
+    /// shown.
     fn keeps_where_he_is(&mut self) {
         if self.modes.mode == Mode::Cell {
             self.where_he_was.keep(&self.cell.address);
@@ -2723,6 +2727,7 @@ mod tests {
         let asked = Open {
             with: "opens-it",
             target: pull.to_owned(),
+            whole: None,
         };
         assert_eq!(sent, [asked]);
         assert_eq!(under(&opened).trim(), format!("opening {pull}"));
@@ -2806,9 +2811,13 @@ mod tests {
         opened.window.opener = Some("opens-it");
         opened.returns(went + Duration::from_secs(2));
         let sent: Vec<Open> = opened.browsed.try_iter().collect();
-        let with = "opens-it";
-        let target = plan.clone();
-        assert_eq!(sent, [Open { with, target }]);
+        let (with, target, whole) = ("opens-it", plan.clone(), None);
+        let asked = Open {
+            with,
+            target,
+            whole,
+        };
+        assert_eq!(sent, [asked]);
         assert_eq!(under(&opened).trim(), "opening plan.md");
         let target = plan.clone();
         let ended = Pointed::Page(opener::Opened {
@@ -2841,6 +2850,64 @@ mod tests {
         );
         let said = under(&opened);
         assert!(said.trim().starts_with("nothing to open here"), "{said}");
+    }
+
+    #[test]
+    fn a_file_on_another_machine_is_copied_here_where_its_look_names_a_copy() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "Looks");
+        // A room's session says where a copy of its file lies in its
+        // quest's folder, which the node's share brings to every
+        // machine the quest is on, and the sum of its bytes.
+        let sum = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+        let far = "/work/quests/U30BT9/attachments/as-said.md";
+        let copy = json!({"quest": "U30BT9", "path": "attachments/plan.md", "sha256": sum});
+        let look = json!({"id": "L30", "title": "The plan", "kind": "file", "target": far,
+            "state": "waiting", "raised": 3, "at": "2026-12-08T11:30:00Z", "copy": copy});
+        let session = json!({"key": "session:s2", "here": false,
+            "presence": {"looks": [look]}});
+        let heard = Told::Reach(Answered::Lines(Some(vec![session])));
+        opened.window.hear(heard).expect("it hears");
+        opened.asked();
+        // On no desk nothing copies it: the line says where it is.
+        let went = Instant::now() + Duration::from_secs(2);
+        opened.returns(went);
+        assert_eq!(opened.browsed.try_iter().count(), 0, "a copy was asked for");
+        let said = under(&opened);
+        assert!(said.trim().starts_with("nothing to open here"), "{said}");
+        // On a desk the opener's thread is handed what the look
+        // names, by its path there and the three parts of its copy.
+        opened.window.opener = Some("opens-it");
+        opened.returns(went + Duration::from_secs(2));
+        let sent: Vec<Open> = opened.browsed.try_iter().collect();
+        let whole = Some(crate::looks::Whole {
+            quest: "U30BT9".to_owned(),
+            path: "attachments/plan.md".to_owned(),
+            sum: sum.to_owned(),
+        });
+        let asked = Open {
+            with: "opens-it",
+            target: far.to_owned(),
+            whole,
+        };
+        assert_eq!(sent, [asked]);
+        // What opens is the copy, so the line calls it by its name.
+        assert_eq!(under(&opened).trim(), "opening plan.md");
+        // A copy that couldn't be made is said with why, and its
+        // session is told nothing: he hasn't seen it.
+        let unmade = Err("it isn't in the quest's folder here yet".to_owned());
+        let target = far.to_owned();
+        let ended = Pointed::Page(opener::Opened {
+            target,
+            went: unmade,
+        });
+        opened.window.hear(Told::Opened(ended)).expect("it hears");
+        let said = under(&opened);
+        let why = "couldn't open it: it isn't in the quest's folder here yet";
+        assert!(said.trim().starts_with(why), "{said}");
+        assert_eq!(opened.lowered.try_iter().count(), 0, "told he saw it");
     }
 
     #[test]
@@ -8488,6 +8555,30 @@ mod tests {
     }
 
     #[test]
+    fn the_cell_of_work_he_started_is_where_he_was_from_when_it_is_shown() {
+        let (opens, state) = keeping("sprouted", "echo ready; sleep 30", Came::Named);
+        let mut opened = window_on(opens, (60, 15));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "Sprout mend it");
+        hears_sprouted(&mut opened, Ok(started(Some("nearby"))));
+        assert_eq!(kept_under(&state).as_deref(), Some("GATE01"));
+        // The cell of his new work opens with the keys the window's,
+        // and he asked for it by starting it: a bare portal after
+        // he quits from it opens on it, and floats no finder over a
+        // guess.
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+        asked_for_and_shown(&mut opened, "NEARBY");
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
+        assert_eq!(kept_under(&state).as_deref(), Some("NEARBY"));
+        // A cell `:b` shows is one he reads, as it was.
+        runs(&mut opened, "b 1");
+        asked_for_and_shown(&mut opened, "GATE01");
+        let kept = kept_under(&state);
+        assert_eq!(kept.as_deref(), Some("NEARBY"), "a cell he only looked at");
+    }
+
+    #[test]
     fn a_cell_he_named_is_where_he_was_from_the_window_s_opening() {
         let (opens, state) = keeping("named", "echo ready; sleep 30", Came::Named);
         let mut opened = window_on(opens, (60, 9));
@@ -12049,11 +12140,15 @@ mod tests {
             &rows[13..]
         );
         // What closes the window closes the record, as it closes a
-        // finder, and the cell is there as it was left.
+        // finder, and the cell is there as it was left. Its name
+        // isn't said over it: the line named it all the while, and
+        // the moment it stood as the window opened is over.
+        opened.window.named = None;
         opened.type_in(":q");
         let closed = opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(closed, None, ":q over a record closed the window");
         back_at_the_gate(&mut opened, ":q");
+        assert_eq!(opened.window.named, None, "its own record named it");
         shows_in_normal(&opened, "GATE01");
         // So does what goes to the cell before this one, which asks
         // the node for no other cell.
@@ -12324,10 +12419,14 @@ mod tests {
         opened.until("all said in s2");
         assert_eq!(record_said(&opened), "record \u{b7} :q goes back");
         assert_eq!(bar_names(&opened), "The Mirror Builds");
+        // Another session is what he read and what the line named,
+        // so the cell he is back in is named over its screen.
+        opened.window.named = None;
         runs(&mut opened, "q");
         opened.until("at GATE01");
         assert_eq!(opened.window.record_says(), None, ":q kept the record");
         assert_eq!(bar_names(&opened), "Gate on a Room", "the cell again");
+        assert!(opened.window.named.is_some(), "the cell wasn't named");
         // A record nobody gave is said by the name of the session
         // asked for, never the cell's under it.
         let refused = "that session runs on kestrel, and no link carries a session's entries yet";
