@@ -228,16 +228,20 @@ impl Page {
         }
     }
 
-    /// The page `file` is, judged by the folder its name lies in and by
-    /// the one it leads to: a link to a page others write is theirs,
-    /// wherever the link is kept. One a waiting page led to is known by
+    /// The page `file` is, judged by the folder its name lies in, by the
+    /// one it leads to and by each it passes a link in on the way: a
+    /// link to a page others write is theirs, wherever the link is kept,
+    /// and so is whatever a link they keep leads on to. One a waiting
+    /// page led to is known by
     /// the name it was led to by as well as by where that name led then:
     /// a name pointed elsewhere since is still the one its writer chose.
     pub fn of(file: &Path) -> Self {
         let named = crate::links::folder_of(file);
         let led = leads(file);
         let lies = led.parent().unwrap_or(named);
-        let theirs = others_write(named) || others_write(lies);
+        let passed = hops(file);
+        let theirs = [named, lies].into_iter().any(others_write)
+            || passed.iter().any(|folder| others_write(folder));
         let led_to = was_led_to(&written(file)) || was_led_to(&led);
         Self {
             copy: is_copy(Some(named)) || is_copy(Some(lies)),
@@ -294,6 +298,41 @@ impl Page {
         want(src, again);
         None
     }
+}
+
+/// The folders a name passes a link in as it is followed, the last link
+/// to its file among them: whoever writes such a folder chose where the
+/// name goes on from it. Judged by its first folder and its last alone,
+/// a name led through a folder others write to a file outside it
+/// waited for no ask (a council, 2026-12-10). Each is the folder as it
+/// was reached, every link before it followed. A name with more links
+/// than a system follows gives those met by then.
+fn hops(file: &Path) -> Vec<PathBuf> {
+    const MOST: usize = 40;
+    let parts = |path: &Path| -> Vec<std::ffi::OsString> {
+        let parts = path.components().rev();
+        parts.map(|part| part.as_os_str().to_owned()).collect()
+    };
+    // What is left to follow, the next part last.
+    let mut left = parts(&written(file));
+    let (mut at, mut passed) = (PathBuf::new(), Vec::new());
+    while let Some(part) = left.pop() {
+        if part == "/" {
+            at = PathBuf::from("/");
+        } else if part == ".." {
+            at.pop();
+        } else if part != "." {
+            let next = at.join(&part);
+            match std::fs::read_link(&next) {
+                Ok(to) if passed.len() < MOST => {
+                    passed.push(at.clone());
+                    left.extend(parts(&to));
+                }
+                _ => at = next,
+            }
+        }
+    }
+    passed
 }
 
 /// Where a name leads, or the name itself where it leads nowhere.

@@ -21,7 +21,7 @@
 #
 # READER_SET_AFTER names a pipe that holds the reloader before a set
 # while a case holds it open, and lets every set by while there is no
-# such pipe.
+# such pipe. It ships, so the reader says once that it is set.
 #
 # usage: reader-takes-its-keys.sh <presses.sh> <file> <photo> <heading colour> <cursor> <cursor text> <accent>
 #
@@ -1014,6 +1014,7 @@ left='^said: No picture asked for: another page was opened first$'
 by_a_set='^said: No picture asked for on the page left: '
 lefts=$(how_many "$left")
 sets_said=$(how_many "$by_a_set")
+logged '^reader: each set first reads .*/set-after \(READER_SET_AFTER\)$' 1
 mkfifo set-after
 exec 8<> set-after
 asks=$(how_many "$asking")
