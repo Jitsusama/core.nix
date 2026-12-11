@@ -19,7 +19,7 @@ use std::path::Path;
 
 use super::told::said_held;
 use super::words::{and, closed, one_line};
-use super::{Took, file_of, undoing};
+use super::{Took, carry, file_of, undoing};
 use crate::resume;
 
 /// What a resume Joel typed came to, as [`line`] says it.
@@ -68,6 +68,30 @@ pub struct Beside {
     /// where it didn't list whole: nothing undoes what such a stop
     /// froze or stopped while it reads so.
     pub unpaused: Option<String>,
+    /// Each other machine noted as holding still, or as one that may
+    /// hold, a copy of a stop resumed here ([`carry::resume_owed`]):
+    /// only the daemon gives it the resume, at its next look, so
+    /// until one runs its agents may stay stopped whatever was undone
+    /// here.
+    pub carried: Vec<String>,
+}
+
+/// What [`line()`] says of the machines still to be given a stop's
+/// resume: of what each holds it says nothing, since one of them may
+/// hold no copy.
+fn carried(beside: &Beside) -> String {
+    let machines: Vec<&str> = beside.carried.iter().map(String::as_str).collect();
+    match machines.len() {
+        0 => String::new(),
+        1 => format!(
+            "; {} is still to be given the resume, at the daemon's next look",
+            one_line(machines[0], " ")
+        ),
+        _ => format!(
+            "; {} are still to be given the resume, at the daemon's next look",
+            and(&machines)
+        ),
+    }
 }
 
 /// What [`line`] says of what a stop paused that couldn't be read.
@@ -127,7 +151,11 @@ fn left_paused(what: &str) -> String {
 /// as something left. Starts a given stop refused in a realm are let
 /// go by hand
 /// with that realm named, as its script names it (src/pause/stop.sh);
-/// the line names the realm as its mark does, a file's name.
+/// the line names the realm as its mark does, a file's name. Each
+/// other machine that holds, or may hold, a copy of a stop resumed
+/// is named as still to be given the resume at the daemon's next
+/// look, which alone gives it, and its agents are among those not
+/// said to carry on.
 #[must_use]
 pub fn line(typed: &Typed) -> String {
     let short = |names: &[String]| -> Vec<String> {
@@ -185,7 +213,11 @@ pub fn line(typed: &Typed) -> String {
     };
     let holds = |one: &Took| one.failed.iter().any(|step| !undoing::only_unwritten(step));
     let unpaused = unpaused(typed.beside);
-    let some_left = !(typed.left.is_empty() && typed.refused.is_empty() && unpaused.is_empty())
+    let carried = carried(typed.beside);
+    let some_left = !(typed.left.is_empty()
+        && typed.refused.is_empty()
+        && unpaused.is_empty()
+        && carried.is_empty())
         || typed.undone.iter().any(holds);
     let unseen = |one: &Took| one.failed.iter().any(|step| undoing::may_stand(step));
     let narrower = match typed.beside.narrower {
@@ -220,7 +252,7 @@ pub fn line(typed: &Typed) -> String {
         (None, None) if some_left => "other agents carry on within a minute".to_owned(),
         (None, None) => "agents carry on within a minute".to_owned(),
     };
-    format!("{body}{refused}{unpaused}{unkept}; {close}\n")
+    format!("{body}{refused}{carried}{unpaused}{unkept}; {close}\n")
 }
 
 /// What stands under `state` after a resume, from one read of its
@@ -269,6 +301,7 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
         unread,
         held,
         unpaused: unpaused.first().map(str::to_owned),
+        carried: carry::resume_owed(state),
     };
     (stands, beside)
 }

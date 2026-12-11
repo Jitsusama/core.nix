@@ -37,7 +37,7 @@
 
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
@@ -49,9 +49,10 @@ use super::{CARRIED, Carried, Gift};
 pub(super) struct Note {
     /// What each machine holds of it: the record as it was last given,
     /// null for one that may hold it or not, its give having failed
-    /// or the machine waiting untried, or its end having failed where
-    /// it may have landed or was refused, or [`asking`] for one whose
-    /// give, or whose end, hasn't answered.
+    /// where it may have landed or where something was put before, or
+    /// its end having failed where it may have landed or was refused,
+    /// [`lacking`] for one that holds nothing of it for certain, and
+    /// [`asking`] for one whose give, or whose end, hasn't answered.
     pub(super) machines: Vec<(Reached, Value)>,
     /// The stamp its next copy is sent after, in milliseconds: when
     /// the latest copy put to a node says it was sent, or later, a
@@ -106,15 +107,24 @@ impl Note {
             })
             .collect();
         let path = folder.join(format!("{name}.json"));
-        let written = path.with_extension("new");
+        let written = beside(&path);
         let note = json!({ "machines": machines, "sent": self.sent });
         fs::write(&written, format!("{note:#}\n"))?;
         fs::rename(&written, &path)
     }
 
+    /// Lets go each machine noted as [`lacking`] the stop, to which
+    /// no resume or end of it is owed, and answers whether any was.
+    pub(super) fn let_go_lacking(&mut self) -> bool {
+        let before = self.machines.len();
+        let lacks = lacking();
+        self.machines.retain(|(_, holds)| *holds != lacks);
+        self.machines.len() != before
+    }
+
     /// What `machine` is noted as holding, null or [`asking`] for one
-    /// that may hold the stop or not; nothing for one the note doesn't
-    /// name.
+    /// that may hold the stop or not, [`lacking`] for one that
+    /// doesn't; nothing for one the note doesn't name.
     pub(super) fn holds(&self, machine: &str) -> Option<&Value> {
         self.machines
             .iter()
@@ -136,30 +146,50 @@ pub(super) fn asking() -> Value {
     json!("asking")
 }
 
+/// What a machine is noted as holding that lacks the stop for
+/// certain: nothing of this stop was ever put there that can have
+/// landed, its first give having never run or reached its node, or
+/// the machine having waited untried since another stop failed
+/// there. It is owed the stop while that stands and nothing after: a
+/// resume or an end lets it go unasked, where one noted as null is
+/// asked each, a keep its node would write though it never held the
+/// stop. A daemon from before this reads it as nothing any record
+/// equals, so it gives the stop again, and its resume and end too.
+pub(super) fn lacking() -> Value {
+    json!("lacking")
+}
+
 /// Forgets what is noted of the stop `name`, once no machine holds it,
 /// and what a write of its note that failed left beside it, which no
 /// write after this would put in place.
 pub(super) fn forget(state: &Path, name: &str) -> io::Result<()> {
     let note = state.join(CARRIED).join(format!("{name}.json"));
     // Nothing reads it: there or not, the note is forgotten below.
-    let _ = fs::remove_file(note.with_extension("new"));
+    let _ = fs::remove_file(beside(&note));
     match fs::remove_file(note) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),
     }
 }
 
+/// Where the note at `path` is written before it is renamed into
+/// place, and so what a write of it that failed leaves beside it.
+fn beside(path: &Path) -> PathBuf {
+    path.with_extension("new")
+}
+
 /// Each machine that couldn't take the stop kept here under `name` when
 /// last given it, by name, so Joel's row can say his agents there may
-/// not have stopped; none once each has taken it, and none whose give
-/// is still running, or was cut off and is tried again at the next
-/// look, where nothing has failed.
+/// not have stopped, whether it may hold the stop or lacks it for
+/// certain; none once each has taken it, and none whose give is still
+/// running, or was cut off and is tried again at the next look, where
+/// nothing has failed.
 #[must_use]
 pub fn unreached(state: &Path, name: &str) -> Vec<String> {
     let mut machines: Vec<String> = Note::read(state, name)
         .machines
         .into_iter()
-        .filter(|(_, holds)| holds.is_null())
+        .filter(|(_, holds)| holds.is_null() || *holds == lacking())
         .map(|(reached, _)| reached.machine)
         .collect();
     machines.sort();
@@ -191,7 +221,7 @@ mod tests {
     use std::ffi::OsString;
     use std::fs;
 
-    use super::{CARRIED, forget};
+    use super::{CARRIED, beside, forget};
 
     #[test]
     fn forgetting_a_note_takes_away_what_a_failed_write_of_it_left_beside_it() {
@@ -199,7 +229,7 @@ mod tests {
         let folder = state.join(CARRIED);
         fs::create_dir_all(&folder).expect("a folder for notes");
         fs::write(folder.join("n-1.5.json"), "{}").expect("a note");
-        fs::write(folder.join("n-1.5.new"), "{").expect("what a failed write of it left");
+        fs::write(beside(&folder.join("n-1.5.json")), "{").expect("what a failed write of it left");
         fs::write(folder.join("m.new"), "{").expect("what one of another stop's left");
 
         let forgotten = forget(&state, "n-1.5").is_ok();

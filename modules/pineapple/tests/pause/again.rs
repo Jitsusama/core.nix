@@ -314,9 +314,9 @@ fn a_run_killed_late_in_a_look_holds_what_follows_a_minute_from_its_answer() {
     let state = scratch("carry-killed-late");
     keep(&state, C1, &heard("slack:C1:1.000000"));
     // The look begins at 10, and the stop's run there answers a minute
-    // into it, killed at its limit behind another lot.
+    // into it, its link dropped once it began, so it may have landed.
     let mut here = Machine {
-        unreached: Some("machine=mac"),
+        dropped: Some("machine=mac"),
         clock: Some(10 + AGAIN_MS),
         ..machine()
     };
@@ -336,7 +336,7 @@ fn a_run_killed_late_in_a_look_holds_what_follows_a_minute_from_its_answer() {
 
     pineapple::resume::resume(&state.join("stops"), "all", 10 + AGAIN_MS + 2_000, "joel")
         .expect("resumed");
-    here.unreached = None;
+    here.dropped = None;
     here.clock = None;
     let next = carry(&mut carrier, &state, 10 + AGAIN_MS + 5_000, &mut here);
     assert!(
@@ -415,8 +415,8 @@ fn a_stop_a_machine_cant_take_leaves_a_grown_resume_wait_as_it_was() {
         );
     }
 
-    // Resumed, the stop's own resume is tried at the minute, not after the
-    // eight.
+    // Resumed, the stop owes the machine nothing: no run of it ever
+    // began there.
     let stopped = last + 2 * AGAIN_MS;
     pineapple::resume::resume(
         &state.join("stops"),
@@ -427,21 +427,18 @@ fn a_stop_a_machine_cant_take_leaves_a_grown_resume_wait_as_it_was() {
     .expect("resumed");
     let tried = carry(&mut carrier, &state, stopped + AGAIN_MS, &mut here);
     assert_eq!(
-        tried
-            .iter()
-            .map(|one| (one.name.as_str(), one.gift))
-            .collect::<Vec<_>>(),
-        [(C2, Gift::Resume)],
-        "its resume is tried at the minute: {tried:?}"
+        tried,
+        Vec::new(),
+        "the stop never ran there, so no resume of it is owed or tried"
     );
     assert_eq!(
         (
-            carrier.again_at("mac", Gift::Resume, C2),
-            carrier.again_at("mac", Gift::Resume, C1)
+            carrier.again_at("mac", Gift::Resume, C1),
+            unreached(&state, C2)
         ),
-        (Some(stopped + 9 * AGAIN_MS), Some(stopped + 9 * AGAIN_MS)),
-        "and, never run, joins the machine's one wait, which keeps its eight minutes and \
-         counts them from this failure"
+        (Some(due), Vec::new()),
+        "the older resume's eight minutes are as they were, and the machine is named \
+         as lacking the stop no longer"
     );
 }
 
@@ -650,8 +647,8 @@ fn a_standing_stop_a_machine_cant_take_goes_first_and_grows_no_resumes_wait() {
          is held only to the minute after the last of them"
     );
 
-    // The stop is resumed just after its run failed there, a run that may
-    // still land late.
+    // The stop is resumed just after its last try, which never ran
+    // there as none before it did.
     pineapple::resume::resume(&state.join("stops"), "all", failed + 6_000, "joel")
         .expect("resumed");
     here.unreached = None;
@@ -663,11 +660,9 @@ fn a_standing_stop_a_machine_cant_take_goes_first_and_grows_no_resumes_wait() {
     let taken = carry(&mut carrier, &state, failed + AGAIN_MS, &mut here);
     assert_eq!(
         taken,
-        vec![
-            gave("slack-C1-1.000000", "mac", Gift::Resume),
-            gave("slack-C2-2.000000", "mac", Gift::Resume),
-        ],
-        "back in reach once the minute is out, it's given both resumes at once"
+        vec![gave("slack-C1-1.000000", "mac", Gift::Resume)],
+        "back in reach once the minute is out, it's given the resume it was owed, and \
+         none of the stop that never ran there"
     );
 }
 

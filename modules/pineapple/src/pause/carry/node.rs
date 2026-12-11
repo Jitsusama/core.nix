@@ -145,9 +145,9 @@ use serde_json::{Map, Value, json};
 
 use super::super::reach::{self, Reached};
 use super::super::words::followed;
-use super::super::{AT_ONCE, Runs, unstarted};
+use super::super::{AT_ONCE, Runs, quoted, unstarted};
 use super::look::BROKE;
-use super::{Failed, Here, taken_away};
+use super::{Failed, Gift, Here, taken_away};
 
 /// mycelium's word for the acts on a machine's stops, said before
 /// `keep`, the one act asked from here.
@@ -412,6 +412,47 @@ pub(in crate::pause) fn read(answer: Result<String, String>, unstarted: &str) ->
         never_ran: ended == Some(UNREACHED),
         why: reach::without_begun(&why),
     })
+}
+
+/// Why `gift`, of the stop kept under `name`, failed at `target`, as
+/// its journal line tells it: what was said, and, where the machine's
+/// node refused a resume or an end, the way out by hand. Such a
+/// refusal is asked again each minute and waits no longer for lasting,
+/// since its answer comes from a node in reach and costs next to
+/// nothing, and a longer wait would hold the machine's agents as long
+/// after its cause cleared; what it lacked was the words to end it by
+/// should it last, as where the copy the node holds is stamped far
+/// ahead of this machine's clock. A refused stop is left as said: its
+/// machine runs on, which the row says, and a drop would stop nothing.
+pub(super) fn told(failed: Failed, gift: Gift, target: &Reached, name: &str) -> String {
+    if !failed.refused || gift == Gift::Stop {
+        return failed.why;
+    }
+    let realm = target
+        .realm
+        .as_deref()
+        .map(|realm| format!(" --realm {}", typed(realm)))
+        .unwrap_or_default();
+    format!(
+        "{}; the stop holds there while this is refused, and should that last, a person \
+         ends it by mycelium{realm} stops drop -- {} {}, from a machine whose mycelium \
+         has the act",
+        failed.why,
+        typed(&target.machine),
+        typed(name)
+    )
+}
+
+/// `word` as a person types it at a shell: as it is where it holds
+/// only letters, digits, dots, dashes and underscores, and in single
+/// quotes otherwise.
+fn typed(word: &str) -> String {
+    let plain = |one: char| one.is_ascii_alphanumeric() || "._-".contains(one);
+    if !word.is_empty() && word.chars().all(plain) {
+        word.to_owned()
+    } else {
+        quoted(word)
+    }
 }
 
 /// Whether `why` is the client here saying it couldn't start, so

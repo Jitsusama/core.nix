@@ -8,6 +8,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::CARRIED;
+use super::note::{self, Note};
 
 /// Each live stop kept in `stops`, by its file name, beside its record:
 /// none in shadow, none carried in
@@ -28,6 +29,33 @@ pub(super) fn live(stops: &Path) -> Vec<(String, Value)> {
         .collect();
     found.sort_by(|a, b| a.0.cmp(&b.0));
     found
+}
+
+/// Each machine noted under `state` as holding, or as one that may
+/// hold, a copy that stands of a stop whose record here is resumed,
+/// by name: the next look gives each the resume, and nothing else
+/// does, so a resume Joel types names them as still to be given it
+/// (src/pause/typed.rs). None noted as lacking the stop, which is
+/// owed no resume, and none of a stop whose record here stands, is
+/// gone or can't be read.
+#[must_use]
+pub fn resume_owed(state: &Path) -> Vec<String> {
+    let stops = state.join("stops");
+    let resumed = |name: &String| {
+        let kept = crate::record::in_place(&stops, name);
+        matches!(kept, Ok(Some(record)) if !stands(&record))
+    };
+    let lacks = note::lacking();
+    let mut machines: Vec<String> = names(&state.join(CARRIED))
+        .into_iter()
+        .filter(resumed)
+        .flat_map(|name| Note::read(state, &name).machines)
+        .filter(|(_, holds)| *holds != lacks && stands(holds))
+        .map(|(reached, _)| reached.machine)
+        .collect();
+    machines.sort();
+    machines.dedup();
+    machines
 }
 
 /// Each stop noted as given whose record is kept here no longer

@@ -9,6 +9,7 @@ use serde_json::json;
 use super::{Beside, Took, Typed, after, first_unread, line};
 use crate::resume;
 
+mod carried;
 mod closed;
 mod marks;
 mod unpaused;
@@ -19,6 +20,7 @@ static ALONE: Beside = Beside {
     unread: None,
     held: false,
     unpaused: None,
+    carried: Vec::new(),
 };
 
 fn took(machine: &str, failed: &[&str]) -> Took {
@@ -206,6 +208,7 @@ fn a_resume_beside_a_stop_that_may_stand_unseen_says_agents_may_stay_stopped() {
         unread: Some("the stops' folder: Permission\ndenied (os error 13)".to_owned()),
         held: false,
         unpaused: None,
+        carried: Vec::new(),
     };
     let may = "; a stop that couldn't be read here may stand still, so agents may stay \
                stopped\n";
@@ -352,6 +355,7 @@ fn beside(narrower: usize, unread: Option<&str>) -> Beside {
         unread: unread.map(str::to_owned),
         held: false,
         unpaused: None,
+        carried: Vec::new(),
     }
 }
 

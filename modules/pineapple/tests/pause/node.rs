@@ -23,6 +23,7 @@ mod all;
 mod ended;
 mod every;
 mod far;
+mod lacking;
 mod later;
 mod refused;
 mod sent;
@@ -36,6 +37,14 @@ const NAME: &str = "slack-C1-1.000000";
 /// of ends has a wrong ask, not as clap does.
 const OLDER_HERE: &str = "\u{2715} unrecognized subcommand 'stops' tip: a similar subcommand \
                           exists: 'starts'\n  try  mycelium --help (exit status: 64)";
+
+/// What a refused resume or end tells after what the node said, up
+/// to the words a person types after mycelium's name and any realm.
+const HOLDS: &str = "the stop holds there while this is refused, and should that last, a \
+                     person ends it by mycelium ";
+
+/// What it tells after those words.
+const BY_HAND: &str = ", from a machine whose mycelium has the act";
 
 /// The name a stop heard after it is kept under, given after it.
 const LATER: &str = "slack-C2-2.000000";

@@ -14,8 +14,9 @@ use serde_json::{Value, json};
 use super::super::carry::{gave, heard, keep};
 use super::super::realms::{ANSWER_LOST, LINK_DOWN};
 use super::super::{Machine, json, machine, scratch};
+use super::all::UNSTARTED;
 use super::sent::{noted_at_first_put, peeking, stands_as_sent};
-use super::{NAME, kept_on, look, naming};
+use super::{BY_HAND, HOLDS, NAME, kept_on, look, naming};
 
 /// How far ahead the clock here read as the stop was first given, in
 /// milliseconds.
@@ -64,12 +65,17 @@ fn held_ahead(state: &Path) -> (Value, Plan, Machine, Carrier) {
 }
 
 /// What is told of a `gift` the room's node refused as sent at `sent`,
-/// before the copy it holds.
+/// before the copy it holds: of a stop what the node said, and of an
+/// end the way out by hand after it.
 fn turned_away(gift: Gift, sent: u64) -> Carried {
+    let way_out = match gift {
+        Gift::Stop => String::new(),
+        Gift::Resume | Gift::Removal => format!("; {HOLDS}stops drop -- room {NAME}{BY_HAND}"),
+    };
     Carried {
         failed: Some(format!(
             "mycelium: refused: the record of that id there was sent at {AHEAD}, later \
-             than this one's {sent} (exit status: 65)"
+             than this one's {sent} (exit status: 65){way_out}"
         )),
         ..gave(NAME, "room", gift)
     }
@@ -87,9 +93,30 @@ fn put_to_away(copy: &Value) {
 }
 
 /// What `gives` says of the room.
-fn to_room(gives: Vec<Carried>) -> Vec<Carried> {
+pub(super) fn to_room(gives: Vec<Carried>) -> Vec<Carried> {
     let room = |one: &Carried| one.machine == "room";
     gives.into_iter().filter(room).collect()
+}
+
+/// Holds that `record`, kept again under `state` once its end failed
+/// at a room that took it at five seconds, is given that room no more
+/// at a look a minute after the end: its node holds it as it was sent.
+fn given_nothing_more(
+    state: &Path,
+    record: &Value,
+    named: &Plan,
+    (carrier, here): (&mut Carrier, &mut Machine),
+) {
+    keep(state, NAME, record);
+
+    let gives = look(carrier, named, state, 6_000 + AGAIN_MS, here);
+
+    assert_eq!(
+        (to_room(gives), stands_as_sent(here)),
+        (Vec::new(), Some((true, 5_000))),
+        "the same record kept here again is the one the room holds, so it is \
+         given nothing more"
+    );
 }
 
 #[test]
@@ -248,17 +275,40 @@ fn an_end_no_link_carried_leaves_the_room_noted_as_holding_what_it_held() {
         "an end no link carried can't have landed, so the room is noted as \
          holding the stop, as its node does"
     );
-    keep(&state, NAME, &record);
     here.unreached = None;
+    given_nothing_more(&state, &record, &named, (&mut carrier, &mut here));
+    let _ = fs::remove_dir_all(&state);
+}
 
-    let gives = look(&mut carrier, &named, &state, 6_000 + AGAIN_MS, &mut here);
+#[test]
+fn an_end_the_client_here_couldnt_start_leaves_the_room_noted_as_holding_what_it_held() {
+    let state = scratch("node-ended-unstarted");
+    let (record, named) = heard_here(&state);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &named, &state, 5_000, &mut here);
+    forget(&state);
+    here.refusing = Some("mycelium stops ");
+    here.refusal = Some(UNSTARTED);
+
+    let gives = look(&mut carrier, &named, &state, 6_000, &mut here);
 
     assert_eq!(
-        (to_room(gives), stands_as_sent(&here)),
-        (Vec::new(), Some((true, 5_000))),
-        "the same record kept here again is the one the room holds, so it is \
-         given nothing more"
+        (to_room(gives), noted_of_room(&state), stands_as_sent(&here)),
+        (
+            vec![Carried {
+                failed: Some(UNSTARTED.to_owned()),
+                ..gave(NAME, "room", Gift::Removal)
+            }],
+            Some(record.clone()),
+            Some((true, 5_000))
+        ),
+        "an end the client here couldn't start was sent nowhere, so the room is \
+         noted as holding the stop, as its node does, and not as holding it or not, \
+         as after an end its node refused"
     );
+    here.refusing = None;
+    given_nothing_more(&state, &record, &named, (&mut carrier, &mut here));
     let _ = fs::remove_dir_all(&state);
 }
 

@@ -4,8 +4,8 @@
 use serde_json::json;
 
 use super::{
-    ACT_SAID, Act, Answer, CUT, HERE_SAID, NODE_SAID, Reached, WORDS_MOST, asked, copy, read,
-    run_failed,
+    ACT_SAID, Act, Answer, CUT, Failed, Gift, HERE_SAID, NODE_SAID, Reached, WORDS_MOST, asked,
+    copy, read, run_failed, told,
 };
 
 /// How `answer` to an act reads: which way, and for a failure
@@ -215,5 +215,49 @@ fn a_copy_holds_what_a_guard_reads_under_the_name_kept_here_with_its_words_cut()
         copy("n", &json!({"shadow": false, "sent": 1}), 3),
         json!({"id": "n", "shadow": false, "sent": 3}),
         "a field the record lacks is left out"
+    );
+}
+
+#[test]
+fn a_refused_resume_or_end_tells_the_drop_as_a_person_types_it_and_a_stop_does_not() {
+    let refused = || Failed {
+        why: "its node refused".to_owned(),
+        never_ran: false,
+        alone: true,
+        refused: true,
+    };
+    let at = |machine: &str, realm: Option<&str>| Reached {
+        machine: machine.to_owned(),
+        realm: realm.map(str::to_owned),
+        asked: true,
+    };
+    let (odd, plain) = (at("room one", Some("work's")), at("room-1", None));
+    let unrefused = Failed {
+        refused: false,
+        ..refused()
+    };
+    let by_hand = |typed: &str| {
+        format!(
+            "its node refused; the stop holds there while this is refused, and should that \
+             last, a person ends it by mycelium{typed}, from a machine whose mycelium has \
+             the act"
+        )
+    };
+    assert_eq!(
+        (
+            told(refused(), Gift::Resume, &odd, "stop-all-1"),
+            told(refused(), Gift::Removal, &plain, "slack-C1-1.000000"),
+            told(refused(), Gift::Stop, &plain, "stop-all-1"),
+            told(unrefused, Gift::Resume, &plain, "stop-all-1"),
+        ),
+        (
+            by_hand(" --realm 'work'\\''s' stops drop -- 'room one' stop-all-1"),
+            by_hand(" stops drop -- room-1 slack-C1-1.000000"),
+            "its node refused".to_owned(),
+            "its node refused".to_owned(),
+        ),
+        "a refused resume or end tells the drop with its realm, machine and name, each \
+         as a shell takes it; a refused stop, and a failure that was no refusal, are \
+         told as they were said"
     );
 }
