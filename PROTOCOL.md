@@ -2444,7 +2444,16 @@ The lines are:
    answer last said stands until it answers; it is told of once on
    the end's standard error, and told again once it answers. A link
    opened afresh says neither until its node first answers. A node
-   older than the ask refuses it, and its end says neither. A node
+   older than the ask refuses it, and its end says neither. A word
+   of a session's that an end can't read, as a node newer than the
+   end may say one, costs that word alone: the end reads the answer
+   past it and says that word as none said, beside what it could
+   read; holds that are no list are none and anything among them
+   but a string is left out, a return that doesn't read is none,
+   and all a node says of a session that is no map of words says
+   neither. The end tells of the first such once while its link
+   stands, on its standard error, by the word's key and its session
+   and never by what the word said. A node
    started again says what its rows say then, so a `let-go` it has
    forgotten is said no longer. An end older than the words says
    neither and drops both: between a newer end and an older, neither
