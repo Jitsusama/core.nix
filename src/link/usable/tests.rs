@@ -190,33 +190,36 @@ fn a_peers_own_group_goes_to_a_worker_only_where_its_address_would() {
 fn what_a_session_says_it_is_reached_by_is_what_its_presence_is_judged_by() {
     // Proves a session's word counts for its own id, the address
     // it always has and the addresses its presence is judged by,
-    // those spelled as an address and the first 64 of them, and
+    // those spelled as an address and 64 of them at most, the
+    // first and of the rest those it lists last, and
     // for nothing else it lists: a link holds what each of a
     // worker's sessions said for as long as it lives, a presence
     // may list as many names as a frame holds, and a name past
     // those judged was named in no refusal and kept in no
     // presence, yet took mail (our council, 5 December 2026). Its
     // own address is listed last, after each quest it was on, so
-    // it counts however many come before it.
+    // it counts however many come before it. Until 11 December
+    // 2026 the first 64 counted, so one that listed more was not
+    // reached by its newest.
     let session = "20261205-0a1b2c3d4e5f";
     let mut many = vec!["not an address".to_owned()];
     many.extend((0..2000).map(|n| format!("addr{n:04}")));
     many.push("2c3d4e5f".to_owned());
     let Reached(counted) = Reached::said(session, &json!({"addresses": many}));
-    assert!(
-        counted.len() <= 66,
-        "{} names are counted for one session",
-        counted.len()
+    assert_eq!(
+        counted.len(),
+        65,
+        "its id and 64 addresses are counted for one session"
     );
     assert!(
-        ["20261205-0A1B2C3D4E5F", "ADDR0000", "ADDR0063"]
+        ["20261205-0A1B2C3D4E5F", "ADDR0000", "ADDR1938", "ADDR1999"]
             .iter()
             .all(|name| counted.contains(*name)),
-        "its own id and the first 64 addresses it lists count"
+        "its own id, the first address it lists and the 62 it lists last count"
     );
     assert!(
         counted.contains("2C3D4E5F"),
-        "its own address counts, listed past the 64 as it is"
+        "its own address counts, wherever it is listed"
     );
     let Reached(unlisted) = Reached::said(session, &json!({"addresses": ["addr0000"]}));
     assert!(
@@ -228,8 +231,8 @@ fn what_a_session_says_it_is_reached_by_is_what_its_presence_is_judged_by() {
         "one no address is spelled as counts for nothing"
     );
     assert!(
-        !counted.contains("ADDR0064") && !counted.contains("ADDR1999"),
-        "one past the 64 counts for nothing"
+        !counted.contains("ADDR0001") && !counted.contains("ADDR1937"),
+        "one older than the 64 counts for nothing"
     );
 }
 

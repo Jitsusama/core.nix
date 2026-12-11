@@ -10,8 +10,9 @@
 //! over a link to one a group is judged, and a message for a peer no
 //! presence names, by its address, is held back until a session the
 //! worker sends says it is reached by that address: one its presence
-//! is judged by, the first 64 it lists that are spelled as an address,
-//! its own address where it lists it at all, or its own id. What the
+//! is judged by, 64 at most of those it lists that are spelled as an
+//! address (the first, and of the rest those said last), its own
+//! address where it lists it at all, or its own id. What the
 //! session said counts ([`Reached`]),
 //! whatever this end kept of it, since a worker's presence may be kept
 //! without a name another session holds, held back to be judged, or not
@@ -58,21 +59,21 @@ pub struct Reached(HashSet<String>);
 impl Reached {
     /// What `session`, whose presence says `body`, says it is reached
     /// by: its own id, and the addresses its presence is judged by
-    /// ([`forage::addresses`]), those spelled as an address and the
-    /// first 64 of them. A link holds this for each of a
+    /// ([`forage::judged_by`]), those spelled as an address and 64 of
+    /// them at most: the first, its own, and of the rest those said
+    /// last. A link holds this for each of a
     /// worker's sessions for as long as it lives, and a presence lists
     /// as many names as its frame holds, so read whole a worker could
     /// park a frame's worth for each; and a name past those judged is
     /// named in no refusal and kept in no presence, so it counts for
     /// nothing here either, and routing reads the one list judging
     /// does. The address it always has ([`super::sessions_own`]) is
-    /// listed last, after each quest it was on, so where its presence
-    /// lists it at all it is counted by itself rather than lost to the
-    /// 64; one that doesn't list it isn't reached by it.
+    /// counted wherever its presence lists it, spelled as an address
+    /// or not; one that doesn't list it isn't reached by it.
     #[must_use]
     pub fn said(session: &str, body: &Value) -> Self {
         let all = body.get("addresses").unwrap_or(&Value::Null);
-        let listed = forage::addresses(all);
+        let listed = forage::judged_by(session, all);
         let own = super::sessions_own(session);
         let lists_own = all.as_array().is_some_and(|all| {
             (all.iter().filter_map(Value::as_str)).any(|one| one.eq_ignore_ascii_case(&own))
