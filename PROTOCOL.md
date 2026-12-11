@@ -27964,8 +27964,8 @@ the holder closes it once the program has ended.
 
 A hold's record, its socket and its holder are in the machine's
 runtime folder and its memory, so a boot ends every one. The node
-keeps word of them where a boot can't take it: at each look, a line
-for each hold here that one session of this machine stands in, a file
+keeps word of them where a boot can't take it: a line for each hold
+here that one session of this machine stands in, a file
 `<id>.json` in the folder `comes-back` of its own state, beside its
 record of carries, made for its account alone and written whole under
 another name first. The line is `{"id", "boot", "since", "folder",
@@ -28000,6 +28000,30 @@ relayed here reads a command, and only where no other hold nobody
 stands in resumes that session too. Any other hold no session stands
 in, one two sessions claim and a session a host runs have no line; a
 host brings its own back.
+
+A line is kept as its seat is found, and at each look besides. The
+judgement that finds a session of this machine standing where the
+judgement before didn't find it, in a hold or in none, or a hold
+lying here that lay here at none before, keeps the lines of the
+holds sessions stand in then, on no clock; one that finds each seat
+and hold as it stood, or fewer, reads and writes nothing. It keeps a
+line only of a session no other line names, since two lines of an
+earlier boot that name one session begin neither: one an older line
+names, as a session found in a newer hold, keeps that line alone
+until the look, which lays the new one and, where the older hold
+lies here no more, takes the old away in the same pass; where it
+still lies both lines stand from that look, as before this, and a
+boot then begins neither until one stands alone. Until 11 December
+2026 a line was kept at the minute's look alone, so a
+session begun inside the minute before its machine went down had
+none and was never begun again. The look still keeps what a
+judgement missed: a line that couldn't be written then, which no
+later judgement tries again, the line of a session found in another
+hold, and what a line says besides its seat, as an address, a quest
+or a fence. KNOWN: a session says nothing until its program has read
+its log, so a hold begun and not yet named by a presence has no
+line, and a boot in those seconds brings back only a session an
+older line still names.
 
 A line is taken away, which the log says, at the look that finds its
 hold ended as asked or its session carried from here since that hold

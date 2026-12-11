@@ -643,7 +643,13 @@ section is here for its one wait.
    session carried from here, take the line away at once.
 2. WHAT IT COSTS. A look reads the folder of lines and the folder of
    holds, each a listing and a small file a hold, once a minute, and
-   writes a line only where it changed. No timer is kept: the wait is
+   writes a line only where it changed. A judgement that finds a
+   session standing where the one before didn't, in a hold or in
+   none, or a hold lying here that lay at none before, reads them
+   once more and writes a line only of a session no other line
+   names, as the store's change brings it and on no clock
+   (`src/node/line_kept.rs`); one that finds nothing anew reads
+   neither. No timer is kept: the wait is
    judged by the times the lines hold, so a node started again inside
    the two minutes judges it the same.
 3. WHERE IT ERRS. A session that ended by itself inside the two
@@ -655,7 +661,11 @@ Red cases, in `src/node/tests/comes_back.rs`: a hold ended a minute
 ago by a signal nobody asked keeps its line with the end's time; one
 ended three minutes ago is taken away; one gone with nothing kept of
 how is counted from the look that found it gone; an asked end and a
-carried session go at once.
+carried session go at once. And in `src/node/tests/line_kept.rs`: a
+session first found in a hold, and a hold first found naming a
+session no hold seats, each have a line with no look run; a session
+an older line names, found in another hold, keeps that line alone
+until the look; and a session that ends writes none.
 
 ## 14. Sessions Begun Again After a Boot
 
