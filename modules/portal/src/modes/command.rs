@@ -170,10 +170,11 @@ pub(super) fn zone(words: &str) -> Option<&str> {
 /// What's typed after the command that starts new work, as far as
 /// `before` goes, where that is the command it names: the place a
 /// line names comes first there, which Tab finishes (placed.rs).
+/// A `!` on the command is no part of what follows it.
 pub(super) fn sprouting(before: &str) -> Option<&str> {
     let (name, rest) = split(before.trim_start());
     let named = COMMANDS.iter().find(|known| known.named_by(name))?;
-    let after = rest.strip_prefix(' ')?;
+    let after = rest.strip_prefix('!').unwrap_or(rest).strip_prefix(' ')?;
     (named.runs == Runs::Sprouts).then(|| after.trim_start())
 }
 

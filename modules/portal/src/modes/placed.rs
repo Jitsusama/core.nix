@@ -150,14 +150,17 @@ mod tests {
     #[test]
     fn tab_on_the_place_a_sprout_line_names_asks_for_the_places_that_finish_it() {
         // A word that opens as a zone, his home or a folder does,
-        // and one after `++in=`, by any spelling of the command and
-        // with the work typed after it or not.
+        // and one after `++in=`, by any spelling of the command,
+        // with a `!` on it or none, and with the work typed after
+        // it or not.
         let asks = [
             ("Sprout //sys", 0, "//sys"),
             ("Sp ~/s", 0, "~/s"),
             ("sprout /ho", 0, "/ho"),
             ("Sprout ++in=co", 0, "co"),
             ("Sprout ++in=", 0, ""),
+            ("Sprout! //sys", 0, "//sys"),
+            ("Sp! ++in=co", 0, "co"),
             ("Sprout //sys mend the gate", 14, "//sys"),
             ("Sprout ++in=co mend it", 8, "co"),
         ];
@@ -180,6 +183,7 @@ mod tests {
             ("Sprout ", 0),
             ("Sprout //sys mend", 0),
             ("Sprout mend //sys", 0),
+            ("Sprout!//sys", 0),
             ("Records //sys", 0),
         ];
         for (said, back) in none {
