@@ -217,3 +217,30 @@ fn mixed(seed: u32) -> u32 {
     mixed = mixed.wrapping_mul(0xc2b2_ae35);
     mixed ^ (mixed >> 16)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_ask_that_fails_waits_half_to_all_of_a_minute_doubling_to_half_an_hour() {
+        let cases = [
+            (0, 60),
+            (1, 60),
+            (2, 120),
+            (3, 240),
+            (5, 960),
+            (6, 1800),
+            (u32::MAX, 1800),
+        ];
+        for (failed, whole) in cases {
+            for _ in 0..64 {
+                let wait = waited(failed).as_secs_f64();
+                assert!(
+                    (f64::from(whole) / 2.0..=f64::from(whole)).contains(&wait),
+                    "after {failed} failed, {wait} s is drawn from half of {whole} s to it"
+                );
+            }
+        }
+    }
+}
