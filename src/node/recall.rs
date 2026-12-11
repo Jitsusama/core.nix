@@ -586,12 +586,40 @@ impl<S: Store> Shared<S> {
     /// who asks couldn't be told.
     pub(super) async fn recall_for(&self, asked: &RecallFor) -> Reply {
         let (from, made) = (asked.from.as_str(), asked.proven && asked.made);
+        self.makers_alone("recall", (from, made)).await?;
+        let ask = Ask::read(&asked.asked)?;
+        let Ok(_reading) = self.recalls_afar.try_acquire() else {
+            return Err(AFAR_BUSY.to_owned());
+        };
+        self.makers_answered("recall", from);
+        let elsewhere = elsewhere(self.lock().state.each_session(), &self.machine);
+        let found = answer(&self.recalls, &ask, |id| !elsewhere.contains(id)).await;
+        Ok(Response::Recalled(found))
+    }
+
+    /// Whether what a link's end says `from` asked of what this
+    /// machine's sessions wrote, `made` where it says over a link
+    /// its key proved that `from` made this machine, is its maker's
+    /// to be answered, as [`Self::recall_for`] says it is judged.
+    /// `word` names the ask in the lines the log says of it.
+    ///
+    /// # Errors
+    ///
+    /// [`ONLY_ITS_MAKER`] from any other asker, the log saying once
+    /// that one was refused, and once for each thing read that a
+    /// machine named wasn't read as its maker; or that who asks
+    /// couldn't be told.
+    pub(super) async fn makers_alone(
+        &self,
+        word: &str,
+        (from, made): (&str, bool),
+    ) -> Result<(), String> {
         let ((by, claims, _), _) = self.judged_noting().await?;
         let its_makers = self.keeps_a_maker() && self.is_its_makers((made, from), by, &claims);
         if let Some(why) = its_makers.then(|| self.unread_as_its_maker(from)).flatten() {
             // Quoted, since its asker names it.
             let unread = format!(
-                "recall: {from:?} isn't read as the machine that made this one, so it is \
+                "{word}: {from:?} isn't read as the machine that made this one, so it is \
                  answered nothing of what this machine's sessions wrote: {why}; said once"
             );
             if self.untold.first(&unread) {
@@ -601,7 +629,7 @@ impl<S: Store> Shared<S> {
         }
         if !its_makers {
             let refused = format!(
-                "recall: refused an asker that said a link's words what this machine's \
+                "{word}: refused an asker that said a link's words what this machine's \
                  sessions wrote: {ONLY_ITS_MAKER}; said once"
             );
             if self.untold.first(&refused) {
@@ -609,20 +637,20 @@ impl<S: Store> Shared<S> {
             }
             return Err(ONLY_ITS_MAKER.to_owned());
         }
-        let ask = Ask::read(&asked.asked)?;
-        let Ok(_reading) = self.recalls_afar.try_acquire() else {
-            return Err(AFAR_BUSY.to_owned());
-        };
+        Ok(())
+    }
+
+    /// Has the log say, once while the node runs, that `from`, the
+    /// machine that made this one, was answered what its sessions
+    /// wrote by the ask `word` names.
+    pub(super) fn makers_answered(&self, word: &str, from: &str) {
         // Quoted, since its asker names it.
         let answered = format!(
-            "recall: {from:?}, the machine that made this one, is answered what this \
+            "{word}: {from:?}, the machine that made this one, is answered what this \
              machine's sessions wrote, as it asks over its link; said once"
         );
         if self.untold.first(&answered) {
             said!("{answered}");
         }
-        let elsewhere = elsewhere(self.lock().state.each_session(), &self.machine);
-        let found = answer(&self.recalls, &ask, |id| !elsewhere.contains(id)).await;
-        Ok(Response::Recalled(found))
     }
 }
