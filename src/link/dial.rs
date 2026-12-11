@@ -1618,6 +1618,16 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_way_written_wrong_is_refused_with_how_one_is_written() {
+        assert_eq!(
+            Program::parse("moorage-link").expect_err("no place"),
+            "moorage-link isn't a program and a place, written PROGRAM:PLACE, such as \
+             moorage-link:sandbox-1",
+            "the refusal says the way as given, how one is written and a made-up example"
+        );
+    }
+
     // WCJQSG (2026-11-21): a person's window to a Mac was refused, as the
     // node's own agent, named on the line, beat the one `ssh_config` names
     // for that Mac.
