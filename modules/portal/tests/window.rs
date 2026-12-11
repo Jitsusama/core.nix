@@ -627,7 +627,7 @@ fn it_tells_the_journal_that_it_opened_what_its_line_said_and_how_it_ended() {
     running.type_in(":nonesuch");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until("the line refusing it", |rows| {
-        rows[23].contains("no command nonesuch")
+        rows[24].starts_with("no command nonesuch")
     });
     running.type_in(":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -1182,18 +1182,20 @@ fn with_no_cell_named_it_opens_on_the_cell_that_has_waited_on_him_longest() {
     sessions[1]["wants"] = json!({"kind": "question", "since": "2026-12-08T09:29:59.900Z"});
     cells[1]["asks"] = json!("Hold the mirror up?");
     let running = asked(&[], cells, sessions, None);
-    // What it asks is on the line once it shows, the keys the
-    // window's, so he needn't look up its screen for it.
+    // What it asks is under the line once it shows, the keys the
+    // window's, so he needn't look up its screen for it, and the
+    // line counts the other all the while.
+    let counted = "  \u{25cf} 1 more needs you";
     running.until("the mirror and what it asks", |rows| {
         rows[0] == "the mirror"
             && names_normal(&rows[23])
-            && rows[23].ends_with("  Hold the mirror up?")
+            && rows[23].ends_with(counted)
+            && rows[24] == "Hold the mirror up?"
     });
     assert!(!running.read(), "the portal ended");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
-    // The line counts the other.
     running.until("the cell that has waited longest", |rows| {
-        rows[0] == "the mirror" && rows[23].ends_with("  \u{25cf} 1 more needs you")
+        rows[0] == "the mirror" && rows[23].ends_with(counted) && rows[24].is_empty()
     });
 }
 
