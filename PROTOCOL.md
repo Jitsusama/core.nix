@@ -24709,7 +24709,8 @@ A session's entries are said as data. They are the lines of the log
 it writes, and the person's own login asks them of this machine's
 node as `{"Entries": {"session", "after"}}` on its socket: `session`
 the session's id and `after`, where it is said, the id of an entry
-to read on from, each an `id` as a recall's is. The asker is judged
+to read on from, each an `id` as a recall's is; an ask may say
+`follow` besides, as written below. The asker is judged
 as a recall's is and refused in a recall's words, with
 `read a session's entries` for what it may not do. An ask that
 names what is no such `id` is refused before any reader is run. A
@@ -24720,7 +24721,8 @@ for such a session, where it refused it for neither of those, as
 A session the record shows on another machine is asked of that
 machine, as written below.
 The node reads no log. It runs the machine's reader, the words its
-start names as `--entries-with JSON`, hands it `{"session", "after"}`
+start names as `--entries-with JSON`, hands it `{"session", "after"}`,
+and `"follow": true` beside them where the ask follows,
 as one line on its input, which it holds open, and sends on each
 line the reader prints as it comes. It answers
 `{"Entering": {"machine"}}`, this machine's name, and then a line
@@ -24732,7 +24734,9 @@ One line ends the answer: `"Ended"`, the reader ended well;
 own; or `{"Failed": WHY}`: the reader didn't start or was started
 unheard, what it said or how it ended couldn't be read, it ended
 badly, it printed a line past 68157440 bytes, it reached a bound
-before the node had sent an entry whole, or its end went unsaid.
+before the node had sent an entry whole, where the ask follows
+nothing (one that follows is cut there, as written below), or its
+end went unsaid.
 The node holds one line of the
 reader's at a time and reads of it only `entry.id`, where that is
 such an `id`, to know the last entry it sent whole. It ends the
@@ -24845,7 +24849,24 @@ link, follows and the rest together. A node or a reader from
 before the word reads none of it and answers as it answers any
 ask, so under a follow `"Ended"` says the entries were NOT
 followed: it is the only sign such a node gives, and its asker
-reads on by asking again after the last entry it read whole.
+reads on by asking again after the last entry it read whole, at a
+pace of its own and never at once: asked again as each answer
+ends, such a node would run a reader for each ask, one after
+another.
+
+`mycelium entries SESSION --follow` asks to follow, and where the
+node cut its answer it asks again itself, on a connection of its
+own, following still, by what the node said and by no clock of its
+own: after the entry the `Cut` names, where that isn't the one it
+asked after and that answer held a whole line, which it printed;
+and the same again where the node said `"Quiet"` in that answer
+and no line was cut short. A `Cut` that is neither
+ends it 75, saying on its error stream the entry named, or that
+none was, and why. It ends 0 where the node says the answer
+ended, saying there that the entries were not followed, and 0,
+saying nothing, once what it prints to has closed; where the node
+refuses, says the answer failed or hangs up it ends 1, as without
+the word. It asks again nowhere else (RETRIES.md §15).
 
 The end of a link asks its machine's node a session's entries for
 the machine at the link's other end as `{"EntriesFor": {"from",

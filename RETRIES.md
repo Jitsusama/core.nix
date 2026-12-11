@@ -1035,4 +1035,39 @@ what one ask may hold, and for how long.
    asks to follow again at once after each refusal is refused as
    often as it asks, each a line written and no reader run; and 8
    pages that follow refuse a ninth its follow for as long as they
-   stay open, though never a read.
+   stay open, though never a read of a session here. Of a session
+   on another machine a read IS refused while two asks stand over
+   that machine's link, follows among them (item 3): two pages
+   that follow sessions of one machine have every further ask for
+   that machine's entries fail for as long as they stay open.
+7. THE COMMAND THAT FOLLOWS ASKS AGAIN AT A `Cut` AND NOWHERE
+   ELSE. `mycelium entries --follow` is such an asker. WHAT ASKS
+   AGAIN, AND ON WHAT: the command, at once, on a connection of
+   its own, each time by something the node said and by no clock
+   of the command's. (a) After the entry a `Cut` names, where
+   that isn't the one the command asked after and that answer
+   held a whole line, which the command printed: a node names an
+   entry having sent it whole, so each such ask has read
+   something new, and a log of any size is read in asks that each
+   end. (b) The same again, where the node said `Quiet` in that
+   answer and no line was cut short: a node says `Quiet` only
+   having sent a follow nothing for 15 s (`QUIET_EVERY`), so each
+   such ask cost a wait of the node's own, and where the session
+   wrote nothing it is one ask each 300 s (`LONGEST`). WHAT IS
+   NEVER ASKED AGAIN: a `Cut` that is neither, which says nothing
+   of what asking again would read or cost, ends the command 75;
+   a refusal, a reader that failed, a node that hung up and a
+   link lost each fail it. So a node that starts again, a node
+   answering its 8, and a node or reader that cuts at once,
+   having sent no whole line and said no `Quiet`, are asked by
+   no command left running. WHO OWNS ASKING AGAIN THEN:
+   whoever ran the command, at a pace of its own; at 75 after the
+   last entry it read whole, giving up where 75 comes again with
+   no entry between. The command ends, asking nothing again, once
+   what it prints to has closed, which it learns as it prints.
+   ITS COST: between a `Cut` and the ask again the turn is free,
+   so another asker may take it and the command then ends
+   refused; each ask again prints again what its reader says
+   before its first entry; an answer that ran its 300 s sending
+   lines that are no entry, never 15 s apart, ends the command 75
+   though asking again might have read on.

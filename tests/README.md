@@ -290,7 +290,11 @@ reader.
   the entry to ask again after, where the node ended its answer at
   a bound of its own; and failing, saying why, where the node
   refuses, the reader failed, the node hung up before its answer
-  ended or the node was started before it took the word
+  ended or the node was started before it took the word; and with
+  `--follow`, asking again by itself where the node cut its answer
+  after a new entry or after saying it quiet, and never where it
+  cut a line short or said no quiet, refused, hung up, or once
+  what the command prints to has closed
 - `rests.rs`: `mycelium rests` asking the node, by a word of its
   own, which links it would let rest, and printing its answer as one
   line; and failing, printing no machine, at a node started before
