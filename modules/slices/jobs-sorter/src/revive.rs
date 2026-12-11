@@ -88,15 +88,17 @@
 //! come straight back, pays that wait once, and one that lasts for
 //! hours is asked for its cache again, since what made an answer
 //! short (running work, the giver's own ask) may pass. Where it
-//! doesn't, each short answer in a row doubles how long the cache is
-//! left alone, up to [`ALONE`], so a give-up of six hours waits on a
-//! short answer under thirty times, not at each of its eighty or so
-//! asks. A row lasts as long as the trouble, however far apart its
-//! asks fall and whatever each was for. It ends, and the cache's time
-//! alone with it, at an ask the cache meets and at the first ask of a
-//! give-up that begins [`AGAIN`] or more after the last ended: that
-//! one is asked for its cache first, as every give-up was before, and
-//! a short answer to it is the first of a row. Left alone, an ask
+//! never does, each short answer in a row doubles how long the cache
+//! is left alone, up to [`ALONE`], so a give-up of six hours waits on
+//! a short answer under thirty times, not at each of its eighty or so
+//! asks; one whose cache meets an ask now and then waits more often,
+//! since a met ask ends the row. A row lasts as long as the trouble,
+//! however far apart its asks fall and whatever each was for. It
+//! ends, and the cache's time alone with it, at an ask the cache
+//! meets and at the first ask of a give-up that begins [`AGAIN`] or
+//! more after the last ended: that one is asked for its cache first,
+//! as every give-up was before, and a short answer to it is the first
+//! of a row. Left alone, an ask
 //! gets what the plain ask gave before 11 December and no more: the
 //! part a short cache ask would have given besides is gone. Its line
 //! says how long ago the kernel's short answer came, counted from
@@ -146,7 +148,9 @@ pub const SPACED: Duration = Duration::from_secs(5);
 /// same trouble come back, which what was asked then didn't keep away.
 /// It is counted on a clock that stops while the machine sleeps, so a
 /// give-up soon after a wake can be taken for one come back: it is
-/// asked the gibibyte, as every give-up was before sizing.
+/// asked the gibibyte, as every give-up was before sizing, and goes
+/// on with the last one's row, its cache left alone for what was left
+/// of that time as the machine slept.
 pub const AGAIN: Duration = Duration::from_mins(1);
 
 /// The most time between two asks while a give-up lasts.
