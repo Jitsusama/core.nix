@@ -1,9 +1,7 @@
 //! What an earlier pass of a head's change named, which `ready` builds
 //! again at the merge where main has since moved what that pass read.
-//!
-//! Since 11 December this is reached only by a head that shares the
-//! flake's own file or its lock with main's moves, or that git can't
-//! merge onto main: any other merges on its pass (`once.rs`).
+//! Since 11 December only a head git can't merge, or one sharing
+//! `flake.nix` or its lock with main's moves, comes here (`once.rs`).
 //!
 //! A pass goes stale where main moves a file the change moved too, one
 //! in a crate its crates are in, read or are read by, or one naming a
