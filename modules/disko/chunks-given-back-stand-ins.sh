@@ -128,6 +128,9 @@ fi
 if [ -e "$work/step-garbles" ]; then
   : >"$work/garbled"
 fi
+if [ -e "$work/step-breaks" ]; then
+  echo broken >"$work/garbled"
+fi
 # A script at fault may run a step over and over, where the clock moves
 # only as it waits: past sixty steps the night is ended, and noted.
 if [ "\$(wc -l <"$work/steps")" -gt 60 ]; then
@@ -439,6 +442,7 @@ disk() {
   rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes"
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
   rm -f "$work/step-garbles" "$work/frees" "$work/came-again" "$work/goes-unread"
+  rm -f "$work/step-breaks"
   rm -rf "$work/run" "$work/kept" "$work/tmp"
   mkdir -p "$work/run/1000" "$work/kept" "$work/tmp"
   echo 0 >"$work/stays"
@@ -587,6 +591,36 @@ give() {
     cat "$work/out" "$work/err"
     exit 1
   fi
+}
+
+# Runs the script by night as give does, and ends it by the signal a
+# unit stopped sends once its first step is under way, noting how it
+# ended. Both waits ask twenty times a second, a minute at most: the
+# step's start and its noted end each come in their own time.
+give_ended() {
+  local script status=0 asked=0
+  echo 03:00:00 >"$work/clock"
+  echo 0 >"$work/shift"
+  env -u JOURNAL_STREAM CHUNKS_GIVEN_BACK_STATE="$work/state" "${as_given[@]}" \
+    >"$work/out" 2>"$work/err" &
+  script=$!
+  until [ -e "$work/begun" ]; do
+    asked=$((asked + 1))
+    if [ "$asked" -gt 1200 ]; then
+      echo "a step the script was to be ended under never began"
+      exit 1
+    fi
+    "$real_sleep" 0.05
+  done
+  kill -TERM "$script"
+  wait "$script" || status=$?
+  asked=0
+  until [ -s "$work/ended" ] || [ "$asked" -gt 1200 ]; do
+    asked=$((asked + 1))
+    "$real_sleep" 0.05
+  done
+  echo "$status" >"$work/status"
+  expect_nothing_kept
 }
 
 expect() {

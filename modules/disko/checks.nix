@@ -132,7 +132,8 @@
   # much the packing leaves, the script's own where the machine says
   # neither, and a machine that would pack down to no less than it
   # begins over, in either number, is refused as it is evaluated, with
-  # its numbers said; one that would pack over nothing is no setting.
+  # its numbers said; one that would pack over nothing, or by a number
+  # longer than the script reads, is no setting.
   chunks-are-given-back-each-night =
     let
       packing =
@@ -169,13 +170,20 @@
       refusedByNumbers =
         lib.any (check: !check.assertion && lib.hasSuffix weighed check.message)
           (packing { over.percent = 20; }).config.assertions;
-      # A night can't pack over nothing: the setting's own type turns
-      # it away as the unit's environment is read, before any comparing.
-      packsOverNothing =
+      # A night can't pack over nothing, nor by a number longer than
+      # the script reads: the setting's own type turns each away as
+      # the unit's environment is read, before any comparing, and
+      # takes the longest the script does. What a night packs down to
+      # may be nothing in one number.
+      packsOver =
+        over:
         (builtins.tryEval
-          (packing { over.percent = 0; })
+          (packing { inherit over; })
           .config.systemd.services.chunks-given-back.environment.CHUNKS_GIVEN_BACK_PACKED_OVER
         ).success;
+      packsToNothing =
+        (packing { to.percent = 0; })
+        .config.systemd.services.chunks-given-back.environment.CHUNKS_GIVEN_BACK_PACKED_TO == "0 4";
       unit = machine.config.systemd.services.chunks-given-back;
       service = unit.serviceConfig;
       timer = machine.config.systemd.timers.chunks-given-back;
@@ -270,7 +278,14 @@
         && refusedAs { percent = 20; } { }
         && refusedAs { gib = 3; } { }
         && refusedByNumbers
-        && !packsOverNothing
+        && !packsOver { percent = 0; }
+        && !packsOver { percent = 10000; }
+        && !packsOver { gib = 1000000; }
+        && packsOver {
+          percent = 9999;
+          gib = 999999;
+        }
+        && packsToNothing
         && !(service ? StateDirectory)
         && !(service ? SyslogLevelPrefix)
         && !(service ? StandardError)

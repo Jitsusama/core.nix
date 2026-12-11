@@ -187,33 +187,48 @@ runtime=${CHUNKS_GIVEN_BACK_RUNTIME:-/run/user}
 # bytes of metadata stays a number bash holds. Refused where packing
 # would stop at no less than it begins over, on a disk of any size:
 # such a night packs a step each time and hands back nothing for it.
-# One named as nothing is refused as any other that isn't two numbers.
+# One named as nothing is refused as any other that isn't two numbers,
+# and one with a line after its numbers, which a read takes none of.
 read -r over_percent over_gib over_more <<<"${CHUNKS_GIVEN_BACK_PACKED_OVER-50 8}" || true
 read -r to_percent to_gib to_more <<<"${CHUNKS_GIVEN_BACK_PACKED_TO-25 4}" || true
 # What a refusal says to try: both, as they are with neither named,
 # and the mount as it was given where that is plain. Any other is put
-# in single quotes, a quote of its own escaped outside them, so the
-# line pasted into a shell reads back whole and runs nothing; and one
-# a line can't hold as it was given, with a byte past the letters and
-# marks every terminal draws one cell wide or a run of blanks, leaves
-# no line to try.
-drawn() {
-  local LC_ALL=C
-  [[ -n $1 && $1 != *[![:print:]]* && $1 != *"  "* ]]
+# in single quotes, a quote or a backslash of its own escaped outside
+# them, so the line pasted into bash, zsh, dash or fish reads back
+# whole and runs nothing; and one a line can't hold as it was given,
+# with a byte past the letters and marks every terminal draws one cell
+# wide, a run of blanks or nothing at all, leaves no line to try. All
+# of it is read byte by byte, whatever the locale, where a range of
+# letters would take in another alphabet's. The line is left in try,
+# since a function's own answer asked in a condition would hide a
+# failure inside it.
+try=()
+tried() {
+  local LC_ALL=C at char word=""
+  if [[ -z $1 || $1 == *[![:print:]]* || $1 == *"  "* ]]; then
+    return
+  fi
+  if [[ $1 =~ ^[A-Za-z0-9_./-]+$ ]]; then
+    word=$1
+  else
+    for ((at = 0; at < ${#1}; at++)); do
+      char=${1:at:1}
+      case "$char" in
+      "'") word+="'\\''" ;;
+      "\\") word+="'\\\\'" ;;
+      *) word+=$char ;;
+      esac
+    done
+    word="'$word'"
+  fi
+  try=("  try  CHUNKS_GIVEN_BACK_PACKED_OVER=\"50 8\" CHUNKS_GIVEN_BACK_PACKED_TO=\"25 4\"")
+  try[0]+=" chunks-given-back $word"
 }
-quote="'"
-escaped="'\\''"
-try=("  try  CHUNKS_GIVEN_BACK_PACKED_OVER=\"50 8\" CHUNKS_GIVEN_BACK_PACKED_TO=\"25 4\"")
-if [[ $mount =~ ^[A-Za-z0-9_./-]+$ ]]; then
-  try[0]+=" chunks-given-back $mount"
-elif drawn "$mount"; then
-  try[0]+=" chunks-given-back '${mount//$quote/$escaped}'"
-else
-  try=()
-fi
+tried "$mount"
 if ! [[ $over_percent =~ ^(0|[1-9][0-9]{0,3})$ && $to_percent =~ ^(0|[1-9][0-9]{0,3})$ &&
   $over_gib =~ ^(0|[1-9][0-9]{0,5})$ && $to_gib =~ ^(0|[1-9][0-9]{0,5})$ ]] ||
-  [ -n "$over_more$to_more" ]; then
+  [ -n "$over_more$to_more" ] ||
+  [[ ${CHUNKS_GIVEN_BACK_PACKED_OVER-}${CHUNKS_GIVEN_BACK_PACKED_TO-} == *$'\n'* ]]; then
   printf '%s\n' "chunks-given-back packs by a percentage and GiB, two whole numbers each" \
     "${try[@]}" >&2
   exit 64
@@ -257,6 +272,7 @@ blocks=${CHUNKS_GIVEN_BACK_BLOCKS:-/sys/class/block}
 written=""
 packing=0
 stepping=0
+started=0
 unread=0
 wrote=0
 from=""
@@ -344,9 +360,12 @@ read_written() {
 # be taken off the count as the step ends. So what packing is said to
 # have cost is what was written as its steps ran, and a wait for
 # someone between two of them, hours of their writes, is none of it.
+# It is a step of packing's once its btrfs is started, which
+# balance_step notes in started: one that ended for want of somewhere
+# to keep its words ran nothing, and cost nothing.
 step_begins() {
-  packing=1
   stepping=1
+  started=0
   read_written
   from=$sectors
 }
@@ -360,6 +379,10 @@ step_ends() {
     return
   fi
   stepping=0
+  if [ "$started" -eq 0 ]; then
+    return
+  fi
+  packing=1
   read_written
   if [ -z "$from" ] || [ -z "$sectors" ] || [ "$sectors" -lt "$from" ]; then
     unread=1
@@ -378,10 +401,18 @@ step_ends() {
 # said for itself: chunks that take more, as metadata written in a
 # wait leaves them, are said as more, and a reading that can't be had
 # is said so with no figure, so a night is never judged by one nobody
-# read. Packing that ran no step cost nothing, and says nothing.
+# read: the chunks' where Btrfs gave none after the last step or the
+# night ended with a step under way. Packing that ran no step cost
+# nothing, and says nothing.
 # shellcheck disable=SC2329 # Run by the trap above, which shellcheck can't follow.
 say_written() {
   local bytes less chunks
+  # A night ended with a step under way read nothing of the chunks
+  # after it, so what they take then goes unsaid; the step's writes
+  # up to here are counted.
+  if [ "$stepping" -eq 1 ]; then
+    held=""
+  fi
   step_ends
   if [ "$packing" -eq 0 ]; then
     return
@@ -443,6 +474,10 @@ usage() {
 # says none.
 read_metadata() {
   local said
+  # Until Btrfs answers, nothing is read: a usage that fails ends the
+  # night here, and what it says of the chunks then is that they
+  # weren't read, never the reading before the last step.
+  held=""
   said=$(btrfs filesystem usage -b "$mount" | awk '
     { sub(/^[ \t]+/, "") }
     index($0, "Metadata,") == 1 || index($0, "System,") == 1 {
@@ -646,6 +681,7 @@ balance_step() {
   LC_ALL=C timeout --kill-after=60 "$left" btrfs balance start \
     "$filter=$full,limit=$most" "$mount" >"$heard" 2>&1 &
   step=$!
+  started=1
   # Someone who comes to the machine ends the step under way, by the
   # signal timeout itself sends at 06:00: timeout passes it on, and
   # kills a minute later a step that outlives it. Asked every two

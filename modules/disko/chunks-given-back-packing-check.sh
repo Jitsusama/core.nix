@@ -18,19 +18,60 @@ set -euo pipefail
 # shellcheck source=SCRIPTDIR/chunks-given-back-stand-ins.sh
 source "$2" "$1"
 
-# Runs the script on MOUNT with packing misnamed, for what it says to
-# try: a refusal reads nothing of the mount.
+# A locale whose letters reach past the plain ones, where bash finds
+# one: glibc's own, which a machine the unit runs on holds, or the
+# one most terminals are in. The script reads a mount byte by byte
+# whatever its locale, which only a run in such a locale can show.
+wide=""
+letter=$'\303\251'
+for named in C.UTF-8 en_US.UTF-8; do
+  if LC_ALL=$named "$BASH" -c "[[ $letter == [[:alpha:]] ]]" 2>/dev/null; then
+    wide=$named
+    break
+  fi
+done
+kernel=$(uname)
+if [ -z "$wide" ] && [ "$kernel" = Linux ]; then
+  echo "bash finds no locale with a letter past the plain ones, so nothing shows the" \
+    "script reads a mount byte by byte"
+  exit 1
+fi
+
+# Runs the script on MOUNT with packing misnamed, in that locale, for
+# what it says to try: a refusal reads nothing of the mount.
 tries() {
   local status=0 but_mount=$((${#as_given[@]} - 1))
   disk 950 50
-  CHUNKS_GIVEN_BACK_PACKED_OVER=half "${as_given[@]:0:but_mount}" "$1" \
+  LC_ALL=$wide CHUNKS_GIVEN_BACK_PACKED_OVER=half "${as_given[@]:0:but_mount}" "$1" \
     >"$work/out" 2>"$work/err" || status=$?
   echo "$status" >"$work/status"
 }
 
+# The line the script said to try names MOUNT so that bash reads it
+# back whole, as one word and nothing run: read here as a shell
+# reads a line pasted into it.
+expect_reads_back() {
+  local line word
+  line=$(grep -F "  try  " "$work/err")
+  eval "word=(${line#*chunks-given-back })"
+  if [ "${#word[@]}" -ne 1 ] || [ "${word[0]}" != "$1" ]; then
+    echo "the line to try for '$1' reads back as '${word[*]}': $line"
+    exit 1
+  fi
+}
+
+# A mount a line can't hold is refused as any other, with no line to
+# try.
+expect_untried() {
+  expect "" 64 "packing misnamed on a mount with $1 is refused"
+  expect_said "two whole numbers each" "packing misnamed on a mount with $1 says why"
+  expect_unsaid "try" "a mount with $1 is given no line to try"
+}
+
 # A unit may name the empty room packing begins over and the room it
 # packs down to, each a percentage of the metadata and GiB at the
-# least, and a unit that names neither packs as the cases above do.
+# least, and a unit that names neither packs as the cases of
+# chunks-given-back-check.sh do.
 disk 950 50 "m10 20"
 metadata 48 22
 CHUNKS_GIVEN_BACK_PACKED_OVER="150 8" give
@@ -56,9 +97,16 @@ metadata 48 22
 CHUNKS_GIVEN_BACK_PACKED_TO="0 6" give
 expect "m10 m25 " 0 "packing stops at the GiB its unit names, with no percentage"
 
+# The longest numbers a machine's setting may hold are taken, and
+# their product with the metadata's bytes is one bash holds.
+disk 950 50 "m10 20"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_OVER="9999 999999" give
+expect "" 0 "packing over the longest numbers a setting holds is taken, and packs nothing"
+
 # Packing that would stop at no less than it begins over, on a disk
-# of any size, and numbers that aren't two whole ones, are refused
-# before anything is read or balanced.
+# of any size, and numbers that aren't two whole ones, a line after
+# them too, are refused before anything is read or balanced.
 for named in "50 8|50 4" "50 8|25 8" "25 4|50 8" "50 8|60 4" "50 8|25 9"; do
   disk 950 50 "m10 20"
   metadata 48 22
@@ -68,7 +116,7 @@ for named in "50 8|50 4" "50 8|25 8" "25 4|50 8" "50 8|60 4" "50 8|25 9"; do
     "packing over '${named%|*}' down to '${named#*|}' says why it is refused"
 done
 for named in "half 8" "50" "50 8 2" "-50 8" "50 8.5" "50000 8" "50 1000000" "050 8" "50 08" \
-  " " ""; do
+  " " "" $'50 8\n25 4'; do
   disk 950 50 "m10 20"
   metadata 48 22
   CHUNKS_GIVEN_BACK_PACKED_OVER=$named give
@@ -91,23 +139,37 @@ CHUNKS_GIVEN_BACK_PACKED_OVER="20 8" give
 expect "" 64 "packing over a percentage under what it packs down to unnamed is refused"
 expect_said "it was named over 20% and 8 GiB, down to 25% and 4 GiB" \
   "packing refused says the numbers it read, the unnamed ones too"
+expect_said 'OVER="50 8" CHUNKS_GIVEN_BACK_PACKED_TO="25 4" chunks-given-back /' \
+  "packing refused for its numbers says a command to try as well"
 
 # The command to try names the mount as it was given where that is
-# plain, in single quotes where it isn't, so that pasted it reads back
-# whole and runs nothing, and not at all where a line can't hold it.
+# plain, in single quotes where it isn't, a quote or a backslash of
+# its own outside them, so that pasted it reads back whole and runs
+# nothing, in fish too, which reads a backslash inside them; and not
+# at all where a line can't hold it.
+tries "/mnt/a-b_c.d"
+expect_said "chunks-given-back /mnt/a-b_c.d" "a plain mount is tried as it was given"
+expect_reads_back "/mnt/a-b_c.d"
 tries "/mnt/a b"
 expect "" 64 "packing misnamed on a mount with a blank in its name is refused"
 expect_said "chunks-given-back '/mnt/a b'" "a mount with a blank is tried in single quotes"
+expect_reads_back "/mnt/a b"
 tries "/mnt/\$(id)'s"
 expect_said "chunks-given-back '/mnt/\$(id)'\\''s'" \
   "a mount with a quote and a substitution is tried with neither read by a shell"
+expect_reads_back "/mnt/\$(id)'s"
+tries "/mnt/x\\';id #"
+expect_said "chunks-given-back '/mnt/x'\\\\''\\'';id #'" \
+  "a mount with a backslash before a quote is tried with each outside the quotes"
+expect_reads_back "/mnt/x\\';id #"
 tries $'/mnt/a\n  try  b'
-expect "" 64 "packing misnamed on a mount with a line break in its name is refused"
-expect_unsaid "try" "a mount with a line break is given no line to try"
+expect_untried "a line break in its name"
 tries "/mnt/a  b"
-expect_unsaid "try" "a mount with a run of blanks is given no line to try"
-tries $'/mnt/caf\303\251'
-expect_unsaid "try" "a mount with a byte past the plain ones is given no line to try"
+expect_untried "a run of blanks in its name"
+tries "/mnt/caf$letter"
+expect_untried "a letter past the plain ones in its name"
+tries ""
+expect_untried "no name"
 
 # A night that packs says what the device the disk is mounted from
 # was written during its steps, a GiB and 100 MiB a step here, beside
@@ -139,6 +201,17 @@ disk 950 50
 metadata 33 22
 give
 expect_unsaid "was written" "a night that packs nothing says nothing of what was written"
+
+# Packing whose first step has nowhere to keep its words started no
+# btrfs, so it cost nothing and says nothing of cost. An account's
+# case to try and not root's, which the stand-ins refuse.
+disk 950 50 "m10 20"
+metadata 48 22
+chmod 555 "$work/kept"
+give
+expect "" 1 "packing with nowhere to keep a step's words runs no step and fails"
+expect_unsaid "was written" "packing whose first step never started says no cost"
+expect_unsaid "a copy" "packing whose first step never started says nothing of the chunks"
 
 disk 950 0 "0 50" "m10 20"
 metadata 48 22
@@ -194,6 +267,32 @@ expect_said "what packing left metadata chunks taking couldn't be read, and the 
   "a night that can't read the chunks after a step says so of the chunks"
 expect_said "under / was written 1.0 GiB during its steps" \
   "a night that can't read the chunks after a step says the writes it read"
+
+# Btrfs failing outright after a step, and a night ended with a step
+# under way, leave the chunks unread as well: the reading before the
+# step is never said as what packing left, and the step's writes are
+# counted, once.
+disk 950 50 "m10 6"
+metadata 48 22
+: >"$work/step-breaks"
+give
+expect "m10 " 1 "a night whose btrfs fails after a step fails"
+expect_said_once "what packing left metadata chunks taking couldn't be read, and the device" \
+  "a night whose btrfs fails after a step says the chunks weren't read"
+expect_said "under / was written 1.0 GiB during its steps" \
+  "a night whose btrfs fails after a step says the writes it read"
+expect_unsaid "a copy" "a night whose btrfs fails after a step says no figure of the chunks"
+
+disk 950 50 "m10 lasts"
+metadata 48 22
+give_ended
+expect_ended "m10 " "a night ended with a metadata step under way ends the step"
+expect "m10 " 143 "a night ended with a metadata step under way ends by the signal"
+expect_said_once "what packing left metadata chunks taking couldn't be read, and the device" \
+  "a night ended with a metadata step under way says the chunks weren't read"
+expect_said "under / was written 1.0 GiB during its steps" \
+  "a night ended with a metadata step under way counts the step it ended"
+expect_unsaid "a copy" "a night ended with a metadata step under way says no figure of the chunks"
 
 # A device whose sectors can't be read, named by no line, no device
 # at all, gone as a step ran or come again as one did, is said so with

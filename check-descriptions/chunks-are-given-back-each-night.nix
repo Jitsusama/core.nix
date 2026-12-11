@@ -14,5 +14,7 @@
   unit as the script's own where a machine names neither and as the machine's where it
   names them, a machine that would pack down to no less than it begins over, in either
   number, refused as it is evaluated with the numbers it weighed said, one that names
-  neither not, and one that would pack over nothing turned away by the setting itself
+  neither not, one that would pack over nothing or by a number longer than the script
+  reads turned away by the setting itself, and the longest it reads, and nothing in one
+  number to pack down to, taken
 ''
