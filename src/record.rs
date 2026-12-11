@@ -285,6 +285,15 @@ pub struct Session {
         deserialize_with = "returning_or_none"
     )]
     pub returning: Option<Box<Returning>>,
+    /// The ids of the holds earlier boots ended it in, newest first
+    /// and at most eight, as its own machine's node says them while
+    /// it stands in a hold there ([`Session::held`]): a window that
+    /// kept one of these ids from before a boot is led by it to
+    /// `held`. Empty where it stands in no hold, came back after
+    /// no boot, or is another machine's. An end from before this
+    /// reads the row and drops it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_before: Vec<String>,
     /// The words that join it from a terminal on this machine, when it
     /// is held, or in a pi host, and its machine is in reach. They are
     /// the node's own, to be run as given, but for a session in a pi

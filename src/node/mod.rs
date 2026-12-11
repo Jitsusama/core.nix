@@ -74,6 +74,7 @@ mod begun_died;
 mod begun_memory;
 mod cell;
 mod comes_back;
+mod held_before;
 mod kept_told;
 pub use kept_told::AfterBoot;
 mod made_again;
@@ -7069,6 +7070,9 @@ struct Shared<S> {
     /// What each session's row says of its return after a boot
     /// ([`returning`]).
     returns: Arc<returning::Book>,
+    /// The holds each session here stood in before the one it
+    /// stands in now ([`held_before`]).
+    held_before: Arc<held_before::Book>,
     /// The carries this node is asking other machines' nodes to make
     /// and has no answer to yet, each as it is told
     /// ([`Self::tell_asking`]).
@@ -8745,6 +8749,10 @@ struct KeptSessions {
     by_presence: Arc<HashMap<String, Arc<KeptSession>>>,
 }
 
+/// What each session's row says of its return after a boot, by
+/// session ([`returning::Book`]).
+type Returns = HashMap<String, crate::record::Returning>;
+
 /// The starter and the naming the book of starts gives a session's
 /// hold, each where it gives one.
 type BookLine = (Option<String>, Option<starts::Naming>);
@@ -8835,6 +8843,12 @@ impl KeptSession {
     fn returns_as(&self, returning: Option<&crate::record::Returning>) -> bool {
         let says = self.session.as_ref();
         says.and_then(|session| session.returning.as_deref()) == returning
+    }
+
+    /// Whether its session's row says it stood before in the holds
+    /// `before` says now.
+    fn before_as(&self, before: &[String]) -> bool {
+        (self.session.as_ref()).is_none_or(|session| session.held_before == before)
     }
 }
 
@@ -10642,6 +10656,7 @@ impl<S: Store> Shared<S> {
             unreadable: Arc::default(),
             begun_again: Arc::default(),
             returns: Arc::default(),
+            held_before: Arc::default(),
             carries_asking: Arc::default(),
             turns: Arc::default(),
             carries_handed: Arc::default(),
@@ -11034,24 +11049,29 @@ impl<S: Store> Shared<S> {
     /// its starters and its namings, names `first`, what it made of it
     /// before: what the last judgement made where the book names its
     /// hold as it did and `returns` says of its return what it said
-    /// ([`returning::on_row`]), which is not made again, and else
-    /// the session made of it, named and saying its return, which
-    /// is.
+    /// ([`returning::on_row`]), as `before` does of the holds it
+    /// stood in before ([`held_before::on_row`]), which is not made
+    /// again, and else the session made of it, named and saying
+    /// both, which is.
     fn judged_named(
         &self,
         presence: &store::Presence,
         held: &[hold::Held],
         first: First<'_>,
         book: &(starts::Starters, starts::Named),
-        returns: &HashMap<String, crate::record::Returning>,
+        (returns, before): &(Returns, HashMap<String, Vec<String>>),
     ) -> (Arc<KeptSession>, bool) {
         let claim = first.claim();
         let starter = claim.and_then(|(machine, held)| book.0.of(machine, held));
         let naming = claim.and_then(|(machine, held)| book.1.of(machine, held));
         let returning = (first.session())
             .and_then(|session| returning::on_row(returns, session, &self.machine, held));
+        let before = |session: &Session| held_before::on_row(before, session, &self.machine);
         let stands = |kept: &KeptSession| {
-            kept.named_as(starter, naming) && kept.returns_as(returning.as_ref())
+            let stood = (kept.session.as_ref()).map(before).unwrap_or_default();
+            kept.named_as(starter, naming)
+                && kept.returns_as(returning.as_ref())
+                && kept.before_as(&stood)
         };
         let (holding, made) = match first {
             First::Stands(kept) if stands(&kept) => return (kept, false),
@@ -11064,6 +11084,7 @@ impl<S: Store> Shared<S> {
                 named_by(&mut session, &line);
             }
             session.returning = returning.map(Box::new);
+            session.held_before = before(&session);
             session
         });
         (
@@ -11081,7 +11102,7 @@ impl<S: Store> Shared<S> {
     fn read_sessions(&self) {
         let began = tokio::time::Instant::now();
         self.returns_first();
-        let returns = self.returns.all();
+        let returns = (self.returns.all(), self.held_before.all());
         let held = hold::held(&self.held);
         let reading = self.store.reading();
         let last = self.judgements.last();

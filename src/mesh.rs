@@ -595,6 +595,7 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         made_by: None,
         asked_by: None,
         returning: None,
+        held_before: Vec::new(),
         // This machine's holders count the terminals joined to what
         // they hold; a link writes what another machine's holder
         // counts into its presence, beside the held id and only with
