@@ -1,0 +1,381 @@
+//! A look at a file on another machine, opened whole where Joel is.
+//! A room's look carries only the start of a long file and nothing
+//! of a picture, and its path names nothing on his laptop. The
+//! node's share brings a quest's folder home, though, so where the
+//! file is in its quest's folder a copy of it lies on every machine
+//! the quest is on, and the look says which: the quest, where
+//! within its folder, and the sum of the bytes (`copy` of a want's
+//! look and of a presence's, as the harness says them). His
+//! launcher opens such a look by copying the file out through
+//! `look-whole` (modules/looks) and opening the copy, and the
+//! portal does the same, by the same program, so a file opens by
+//! one rule whichever lists it (Joel, 2026-12-11: "any machine that
+//! i can control from should get a copy of these files and properly
+//! wire them in so I can access them from my local look list").
+//!
+//! What a look says is a session's word. Each part is held to its
+//! shape here before `look-whole` is handed it, which trusts none
+//! of it all the same: it takes the file only where no part of its
+//! path is a link, a plain file of at most 5 MiB, and only where
+//! the bytes it copied are the ones the sum names. The copy is put
+//! in the login's runtime folder, his alone, under the sum and the
+//! file's own ending, and is held to that ending as a file on this
+//! machine is (here.rs) before the opener is handed it.
+
+use std::fs::DirBuilder;
+use std::os::unix::fs::DirBuilderExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+use serde_json::Value;
+
+use super::here;
+use crate::journal::unseen;
+use crate::shell::{self, Unanswered};
+
+/// The whole file a look names: the quest whose folder holds a copy
+/// of it, where within that folder, and the sha256 of its bytes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Whole {
+    pub quest: String,
+    pub path: String,
+    pub sum: String,
+}
+
+/// The longest path within a quest's folder the harness names.
+const PATH_MOST: usize = 2_000;
+
+/// How long the copy may take: a folder whose store has stopped
+/// answering is given up on, as the launcher gives up on one.
+const PATIENCE: Duration = Duration::from_secs(20);
+
+/// Whether `quest` is a quest's id as the harness mints one: six
+/// capitals and figures, alone or after `QEST-` and a date.
+fn minted(quest: &str) -> bool {
+    fn dated(rest: &str) -> Option<&str> {
+        let (date, short) = rest.split_at_checked(9)?;
+        let figures = date.bytes().take(8).all(|figure| figure.is_ascii_digit());
+        (figures && date.ends_with('-')).then_some(short)
+    }
+    let short = match quest.strip_prefix("QEST-") {
+        Some(rest) => dated(rest),
+        None => Some(quest),
+    };
+    short.is_some_and(|short| {
+        let plain = |letter: u8| letter.is_ascii_digit() || letter.is_ascii_uppercase();
+        short.len() == 6 && short.bytes().all(plain)
+    })
+}
+
+/// Whether `part` is one step of a path within a folder: a name,
+/// never empty, a step up or in place, nor holding a backslash or
+/// a letter that draws nothing.
+fn step(part: &str) -> bool {
+    !matches!(part, "" | "." | "..") && !part.contains('\\') && !part.chars().any(unseen)
+}
+
+/// The whole file a look's `copy` names, where each part of it is
+/// in shape and the file is one the opener is handed by its name
+/// (here.rs): none for anything else, which opens nothing.
+pub(super) fn named(copy: &Value) -> Option<Whole> {
+    let part = |named: &str| copy[named].as_str();
+    let (quest, path, sum) = (part("quest")?, part("path")?, part("sha256")?);
+    let hex = |letter: u8| letter.is_ascii_digit() || (b'a'..=b'f').contains(&letter);
+    let summed = sum.len() == 64 && sum.bytes().all(hex);
+    let within = path.chars().count() <= PATH_MOST && path.split('/').all(step);
+    let shaped = minted(quest) && summed && within && here::marks(path).is_some();
+    shaped.then(|| Whole {
+        quest: quest.to_owned(),
+        path: path.to_owned(),
+        sum: sum.to_owned(),
+    })
+}
+
+/// Where a whole file is copied from and to on this machine: the
+/// folder that holds each quest's folder, as the harness keeps
+/// them, and a folder of the portal's own for the copies.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Folders {
+    quests: PathBuf,
+    copies: PathBuf,
+}
+
+impl Folders {
+    /// The two as the login's variables name them, `set` saying
+    /// what one is set to: the quests under the account's data
+    /// folder, where the launcher reads them, and the copies in the
+    /// login's runtime folder, which is his alone and gone at his
+    /// logout. None where no runtime folder is named, as on a Mac.
+    pub fn of(set: impl Fn(&str) -> Option<String>) -> Option<Self> {
+        let named = |name: &str| set(name).filter(|folder| !folder.is_empty());
+        let data = named("XDG_DATA_HOME").map(PathBuf::from);
+        let data = data.or_else(|| Some(Path::new(&named("HOME")?).join(".local/share")))?;
+        let runtime = PathBuf::from(named("XDG_RUNTIME_DIR")?);
+        Some(Self {
+            quests: data.join("pi/agentic-harness.pi/quest-workflow/quests"),
+            copies: runtime.join("portal/looks"),
+        })
+    }
+}
+
+/// Why `look-whole` left a file uncopied, by how it ended (its
+/// help), in the words his launcher's journal says.
+fn uncopied(ended: Option<i32>) -> String {
+    let why = match ended {
+        Some(66) => "it isn't in the quest's folder here yet",
+        Some(77) => "a part of its path is a link, or it is no plain file",
+        Some(65) => "it is past 5 MiB, or its bytes aren't the ones the look named",
+        Some(1) => "its copy couldn't be written",
+        Some(64) => "the copier was asked wrongly",
+        Some(code) => return format!("the copier ended with {code}"),
+        None => "the copier was ended by a signal",
+    };
+    why.to_owned()
+}
+
+/// Copies the whole file a look names out of its quest's folder on
+/// this machine, and gives the copy's path, for the opener.
+///
+/// # Errors
+///
+/// Why nothing was copied, in words for the line: no runtime folder
+/// here, `look-whole` not on the path, how it ended, or a copy
+/// that isn't what its name's end says.
+pub fn fetched(whole: &Whole) -> Result<String, String> {
+    let folders = Folders::of(|name| std::env::var(name).ok());
+    let folders = folders.ok_or("no runtime folder is named here to copy it into")?;
+    copied(Command::new("look-whole"), &folders, whole, PATIENCE)
+}
+
+/// Runs `copier` as `look-whole` is run, given `within` to end, and
+/// holds the copy to its name's end as a file here is held.
+fn copied(
+    mut copier: Command,
+    folders: &Folders,
+    whole: &Whole,
+    within: Duration,
+) -> Result<String, String> {
+    let mut made = DirBuilder::new();
+    let made = made.recursive(true).mode(0o700).create(&folders.copies);
+    made.map_err(|why| format!("no folder to copy it into: {why}"))?;
+    let ending = Path::new(&whole.path).extension();
+    let ending = ending.and_then(|ending| ending.to_str()).unwrap_or("");
+    let named = format!("{}.{}", whole.sum, ending.to_ascii_lowercase());
+    let copy = folders.copies.join(named);
+    copier.arg(&folders.quests);
+    copier
+        .args([&whole.quest, &whole.path, &whole.sum])
+        .arg(&copy);
+    let ended = match shell::answered(copier, within) {
+        Ok(said) => said.status.code(),
+        Err(Unanswered::Late) => return Err("its copy took too long and was ended".to_owned()),
+        Err(Unanswered::Unrun(why)) => return Err(format!("look-whole couldn't be run: {why}")),
+    };
+    if ended != Some(0) {
+        return Err(uncopied(ended));
+    }
+    let copy = copy.to_string_lossy().into_owned();
+    let held = here::holds(&copy);
+    held.then_some(copy)
+        .ok_or_else(|| "its copy is no words or picture, as its name says it is".to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use serde_json::json;
+
+    use super::*;
+    use crate::wrote::Folder;
+
+    const SUM: &str = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+
+    fn copy(quest: &str, path: &str, sum: &str) -> Value {
+        json!({"quest": quest, "path": path, "sha256": sum})
+    }
+
+    #[test]
+    fn a_copy_is_named_only_where_each_part_of_it_is_in_shape() {
+        let named = |quest: &str, path: &str, sum: &str| named(&copy(quest, path, sum)).is_some();
+        assert!(named("U30BT9", "attachments/plan.md", SUM), "a short id");
+        assert!(named("QEST-20261205-U30BT9", "a.PNG", SUM), "a long id");
+        for quest in [
+            "",
+            "u30bt9",
+            "U30BT",
+            "U30BT9X",
+            "QEST-2026125-U30BT9",
+            "..",
+        ] {
+            assert!(!named(quest, "plan.md", SUM), "the quest {quest:?}");
+        }
+        assert!(!named("QEST-20261205/U30BT9", "plan.md", SUM), "a way out");
+        for sum in ["", &SUM[1..], &SUM.to_uppercase(), &format!("{SUM}0")] {
+            assert!(!named("U30BT9", "plan.md", sum), "the sum {sum:?}");
+        }
+        let long = format!("{}.md", "a".repeat(PATH_MOST));
+        let turned = "plan\u{202e}dm.md";
+        for path in ["", "/plan.md", "a//plan.md", "../plan.md", "a/./plan.md"] {
+            assert!(!named("U30BT9", path, SUM), "the path {path:?}");
+        }
+        for path in ["a\\plan.md", turned, long.as_str(), "plan.sh", "plan"] {
+            assert!(!named("U30BT9", path, SUM), "the path {path:?}");
+        }
+        // A part that is no text, or missing, names nothing.
+        let odd = json!({"quest": "U30BT9", "path": 7, "sha256": SUM});
+        assert_eq!(super::named(&odd), None, "a path that is a number");
+        assert_eq!(super::named(&json!(null)), None, "no copy at all");
+    }
+
+    #[test]
+    fn a_look_names_its_whole_file_by_its_want_s_copy_or_its_presence_s() {
+        let far = "/work/quests/U30BT9/attachments/plan.md";
+        let copy = copy("U30BT9", "attachments/plan.md", SUM);
+        let bare = json!({"title": "The plan", "kind": "file", "target": far});
+        let given = json!({"title": "The plan", "kind": "file", "target": far, "copy": copy});
+        let stood = json!({"id": "L1", "title": "The plan", "kind": "file", "target": far,
+            "copy": copy});
+        let wanting = |look: &Value, stands: Value| {
+            json!({"key": "session:s1", "presence": {"looks": stands},
+                "wants": {"since": "2026-12-08T11:00:00Z", "ask": {"look": look}}})
+        };
+        let whole = |session: Value| {
+            let mut looks = super::super::among(&[session], 1_796_731_200, |_| None);
+            assert_eq!(looks.len(), 1, "one look: {looks:?}");
+            looks.remove(0).whole
+        };
+        let named = named(&copy);
+        assert!(named.is_some(), "a copy in shape");
+        assert_eq!(whole(wanting(&given, json!([]))), named, "its want's");
+        let said = wanting(&bare, json!([stood]));
+        assert_eq!(whole(said), named, "its presence's, under its want");
+        let alone = json!({"key": "session:s1", "presence": {"looks": [stood]}});
+        assert_eq!(whole(alone), named, "its presence's alone");
+        assert_eq!(whole(wanting(&bare, json!([]))), None, "no copy named");
+    }
+
+    #[test]
+    fn the_folders_are_the_account_s_data_and_the_login_s_runtime() {
+        let of = |set: &[(&str, &str)]| {
+            Folders::of(|name| {
+                let held = set.iter().find(|(held, _)| *held == name);
+                held.map(|(_, value)| (*value).to_owned())
+            })
+        };
+        let quests = "pi/agentic-harness.pi/quest-workflow/quests";
+        let home = [
+            ("HOME", "/home/joel"),
+            ("XDG_RUNTIME_DIR", "/run/user/1000"),
+        ];
+        let folders = of(&home).expect("a login's folders");
+        let data = Path::new("/home/joel/.local/share");
+        assert_eq!(folders.quests, data.join(quests));
+        assert_eq!(folders.copies, Path::new("/run/user/1000/portal/looks"));
+        let told = [
+            ("HOME", "/home/joel"),
+            ("XDG_DATA_HOME", "/data"),
+            ("XDG_RUNTIME_DIR", "/run/user/1000"),
+        ];
+        let folders = of(&told).expect("a login's folders");
+        assert_eq!(folders.quests, Path::new("/data").join(quests));
+        // One set to nothing names nothing.
+        let unset = [("HOME", "/home/joel"), ("XDG_RUNTIME_DIR", "")];
+        assert_eq!(of(&unset), None, "a runtime folder set to nothing");
+        assert_eq!(of(&[("XDG_RUNTIME_DIR", "/run/user/1000")]), None);
+    }
+
+    /// A shell standing in for `look-whole`: it writes its five
+    /// words to the file beside the copies and then does `does`,
+    /// with the place of the copy as `$5`.
+    fn copier(folder: &Folder, does: &str) -> Command {
+        let mut shell = Command::new("sh");
+        let asked = folder.0.join("asked");
+        let script = format!("printf '%s\\n' \"$@\" > \"$ASKED\"; {does}");
+        shell.args(["-c", &script, "sh"]).env("ASKED", asked);
+        shell
+    }
+
+    fn folders(folder: &Folder) -> Folders {
+        Folders {
+            quests: folder.0.join("quests"),
+            copies: folder.0.join("portal/looks"),
+        }
+    }
+
+    fn whole(path: &str) -> Whole {
+        named(&copy("U30BT9", path, SUM)).expect("a copy in shape")
+    }
+
+    #[test]
+    fn a_whole_file_is_copied_by_five_words_and_held_to_what_its_name_says() {
+        let folder = Folder::of("looks-whole-copied");
+        let minute = Duration::from_secs(60);
+        let at = folders(&folder);
+        let copy = at.copies.join(format!("{SUM}.md"));
+        let writes = copier(&folder, "printf 'The plan, whole.\\n' > \"$5\"");
+        let copied_to = copied(writes, &at, &whole("notes/Plan.MD"), minute);
+        assert_eq!(copied_to.as_deref(), Ok(&*copy.to_string_lossy()));
+        let asked = fs::read_to_string(folder.0.join("asked")).expect("what it was asked");
+        let quests = at.quests.to_string_lossy().into_owned();
+        let words = [
+            &quests,
+            "U30BT9",
+            "notes/Plan.MD",
+            SUM,
+            &*copy.to_string_lossy(),
+        ];
+        assert_eq!(asked.lines().collect::<Vec<_>>(), words);
+        // A copy that is a script, whatever it is named, opens
+        // nothing, and neither does one that was never written.
+        let runs = copier(&folder, "printf '#!/bin/sh\\n' > \"$5\"");
+        let script = copied(runs, &at, &whole("plan.md"), minute);
+        let no_words = "its copy is no words or picture, as its name says it is";
+        assert_eq!(script, Err(no_words.to_owned()));
+        let nothing = copied(
+            copier(&folder, "rm -f \"$5\""),
+            &at,
+            &whole("plan.md"),
+            minute,
+        );
+        assert_eq!(nothing, Err(no_words.to_owned()));
+    }
+
+    #[test]
+    fn a_copy_that_fails_says_why_by_how_the_copier_ended() {
+        let folder = Folder::of("looks-whole-failed");
+        let at = folders(&folder);
+        let minute = Duration::from_secs(60);
+        let ended = |does: &str| copied(copier(&folder, does), &at, &whole("plan.md"), minute);
+        let said = [
+            ("exit 66", "it isn't in the quest's folder here yet"),
+            (
+                "exit 77",
+                "a part of its path is a link, or it is no plain file",
+            ),
+            (
+                "exit 65",
+                "it is past 5 MiB, or its bytes aren't the ones the look named",
+            ),
+            ("exit 1", "its copy couldn't be written"),
+            ("exit 64", "the copier was asked wrongly"),
+            ("exit 3", "the copier ended with 3"),
+            ("kill -9 $$", "the copier was ended by a signal"),
+        ];
+        for (does, why) in said {
+            assert_eq!(ended(does), Err(why.to_owned()), "{does}");
+        }
+        // One that never ends is ended, and one that isn't there said.
+        let brief = Duration::from_millis(200);
+        let hangs = copied(copier(&folder, "sleep 60"), &at, &whole("plan.md"), brief);
+        assert_eq!(
+            hangs,
+            Err("its copy took too long and was ended".to_owned())
+        );
+        let absent = Command::new("no-such-program-as-this");
+        let unrun = copied(absent, &at, &whole("plan.md"), minute);
+        let unrun = unrun.expect_err("a program that isn't there ran");
+        assert!(unrun.starts_with("look-whole couldn't be run: "), "{unrun}");
+    }
+}

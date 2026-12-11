@@ -65,7 +65,7 @@ pub(super) fn lies(session: &Value, said: &str, target: &str) -> bool {
 
 /// What a file named so opens with, where its name ends as words
 /// or a picture does: no mark at all for words.
-fn marks(target: &str) -> Option<Marks> {
+pub(super) fn marks(target: &str) -> Option<Marks> {
     let ends = Path::new(target).extension()?.to_str()?;
     let read = READ
         .iter()
