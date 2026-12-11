@@ -214,8 +214,10 @@ Programs run beside the repository rather than built into the command:
   A line a landing prints of a branch you didn't push is never
   pasted and run. A train is dated after its main, so no merge of
   a train is dated as the main under it: a main dated in the
-  maker's second, or under five ahead, is waited past, and one
-  further ahead dates the train a second past it. The gate is
+  maker's second, or under five ahead, is waited past, a tenth
+  of a second a turn, or a whole one where `sleep` takes no
+  fraction; one further ahead, or one the clock hasn't passed in
+  a hundred turns, dates the train a second past it. The gate is
   asked with each such tip named
   (`--remade PASSED SHA RIDING...`), one type-check answers for the
   join, and the last line says by count and by head what rode on a

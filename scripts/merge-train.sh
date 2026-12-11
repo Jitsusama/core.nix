@@ -30,7 +30,8 @@
 # Of a train this checkout didn't make, land says that count is only
 # what its headers say, which anyone who can push a branch can write.
 # Each merge is dated as the train is made and always after main's
-# tip, a second past it where main is dated five or more ahead,
+# tip, a second past it where main is dated five or more ahead or
+# the maker's clock doesn't pass it in a hundred turns of the wait,
 # so main's date moves on with each train past every landing before it,
 # for whatever tells a landing by it, as core's agents daemon does; a
 # rider's own date, which its author sets, plays no part. Making the same
@@ -432,9 +433,11 @@ make_train() {
   # meets one dated ahead; one further ahead isn't waited for, and
   # the train is dated a second past it, ahead as that main is.
   # A `sleep` that takes no fraction waits a whole second, and a
-  # clock that doesn't move ends the wait after a hundred turns:
-  # until the change after 11 December 2026's ninth the first ended
-  # the making and the second never ended.
+  # clock that doesn't pass main in a hundred turns ends the wait,
+  # the train dated a second past main and so ahead of this clock
+  # as well, as it is where a `sleep` returns at once: until the
+  # change after 11 December 2026's ninth the first ended the
+  # making and the second never ended.
   local stamp main_date turns=0
   main_date=$(git log -1 --no-show-signature --format=%ct "${main}")
   stamp=$(date +%s)
@@ -613,14 +616,17 @@ drop() {
 }
 
 # Sets its caller's `plain` to 1 where the name `$1` holds no more
-# than letters, digits and . _ / -, read as bytes, so a range takes
-# in no letter a locale would fold into it, and to 0 otherwise: a
-# plain name can be said to a seat that may run what it reads, and
-# made a command of.
+# than letters, digits and . _ / -, each letter listed, so no range
+# takes in a letter a locale would fold into it, and to 0 otherwise:
+# a plain name can be said to a seat that may run what it reads, and
+# made a command of. Until the change after 11 December 2026's tenth
+# it set the locale to read ranges as bytes, and a shell warns each
+# time it sets back one the machine lacks.
 plain_name() {
-  local LC_ALL=C
+  local all='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+  all+='0123456789._/-'
   plain=1
-  [[ $1 != *[!A-Za-z0-9._/-]* ]] || plain=0
+  [[ $1 != *[!${all}]* ]] || plain=0
 }
 
 # Git's words `$2` of the branch named `$1` are said where there are
@@ -644,16 +650,22 @@ gits_words() {
 # this checkout hasn't seen is fetched first, so a train another made
 # on main is kept. Git lists every ref whose name ends as a train's
 # does, a tag `refs/tags/refs/heads/train/x` among them, and only a
-# branch is a train.
+# branch is a train. A branch under train/ is its pusher's to name
+# as one under landing/ is, so where its delete fails one whose name
+# isn't plain is said as that spent train: until the change after
+# 11 December 2026's tenth it was said by name.
 sweep() {
-  local ref sha trains
+  local ref sha trains name spent plain
   trains=$(git ls-remote origin 'refs/heads/train/*')
   while read -r sha ref; do
     [[ -n ${sha} && ${ref} == refs/heads/train/* ]] || continue
     git cat-file -e "${sha}^{commit}" 2> /dev/null || git fetch -q origin "${sha}"
     if ! git merge-base --is-ancestor "$1" "${sha}"; then
-      drop "${ref#refs/heads/}" "${sha}" \
-        "merge-train: couldn't delete the spent ${ref#refs/heads/}."
+      name=${ref#refs/heads/}
+      spent="merge-train: couldn't delete the spent ${name}."
+      plain_name "${name}"
+      ((plain == 1)) || spent="merge-train: couldn't delete that spent train."
+      drop "${name}" "${sha}" "${spent}"
     fi
   done <<< "${trains}"
 }
