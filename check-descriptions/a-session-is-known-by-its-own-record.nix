@@ -31,13 +31,15 @@
   held, the journal saying so, while the node says his desktop marks him away, and rung as
   ever before that and once it marks him here, told as a change, that watch asking only
   for a mark's moves; and it is held too, the journal saying which, while the shell itself
-  says him away, his mark saying here or nothing; and marked here, a call a session holds until he's back rings as
-  any want does; and a want first heard while he looks at its session, in its own window or
+  says him away, his mark saying here or nothing, and held by the mark's words where both
+  say so; and marked here with the shell saying him here, a call a session holds until he's
+  back rings as any want does, and is held as any is while the shell says him away; and a
+  want first heard while he looks at its session, in its own window or
   in a portal showing its cell, rings nothing, and rings where that portal shows another
   cell, where the line naming its cell is no running portal's, in a terminal that holds no
   portal and with no window holding the keys; and an answer he didn't wait for, a want its
   harness marks so, makes its own softer sound in the bell's place, held as the bell is while
-  he's marked away, silent while notices are held and said apart in the journal, a want
+  he's marked away or the shell says him away, silent while notices are held and said apart in the journal, a want
   marked anything else, an ask for his yes marked so, or a mark its presence says of another
   moment than the want that rang, ringing as an ask does; and the window with the keys shows
   a session

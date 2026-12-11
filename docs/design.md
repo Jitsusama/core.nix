@@ -2388,18 +2388,31 @@ works the same way everywhere.
   pi session first stands stopped on his keys, a question or a yes
   (`sounds.wants`), never for a run that ended blocked while he was away
   or an item For You lists, and never while notices are held. Nor does it
-  sound while he's away, which two things say: his own word, from the
+  sound while he's away (his words, 2026-12-10: "when i am away it
+  should be silenced"), which two things say: his own word, from the
   one that he's leaving until the one that he's back, as the machine's
   node says its mark; and the desktop itself, once nothing is typed or
-  moved for ten minutes with nothing keeping the screen awake. The mark
-  says only what he told a session, and on 2026-12-11 it read "here",
-  unwritten for fifteen hours, as the bell rang at 06:25Z with nobody
-  there, so either holds it. That costs a bell he would have heard
-  sitting still by the machine, and leaves one ringing to an empty room
-  where a call or a video keeps the screen awake. What gathered is
-  listed in For You, and none of it rings as he sits down. Away and
-  notices held are the two silences he named, and there are no others
-  (his words, 2026-12-10: "otherwise, let the bell ring"). A reply to
+  moved for ten minutes with no window asking the compositor to stay
+  awake, as a call or a video in the browser does. A shell that starts
+  where the one before said him away, and finds no key in its first
+  second and nobody marked at the machine, says him away still, until
+  his next key. The desktop's word is a reading of his words and not
+  his naming: the mark says only what he told a session, and on
+  2026-12-11 it read "here", unwritten for fifteen hours, as the bell
+  rang at 06:25Z with nobody there, so either holds it. That costs a
+  bell he would have heard: sitting still by the machine; reading with
+  Keep Awake on, which holds the login manager's lock and not the
+  compositor's, the only one that count heeds; or typing after he came
+  back and told no session so, since the mark's "away" holds the bell
+  whatever the keys say. It leaves one ringing to an empty room where
+  a call or a video stops the count, and from the desktop locking
+  itself at five still minutes until the tenth. What gathered is
+  listed in For You, and none of it rings as he sits down. Of where he
+  is, away and notices held are the two silences he named, and there
+  are no others (his words, 2026-12-10: "otherwise, let the bell
+  ring"). Three wants never ring whoever is there: one he put off, one
+  he can't act on from here, and one that stood before the shell
+  began, which the seconds of a switch can make of a new one. A reply to
   a line he wrote that lands where no window shows it is a want too,
   but one to read: it strikes once where the bell strikes twice, shorter
   and softer (`sounds.answered`; his words, 2026-12-11: "softer sound

@@ -50,7 +50,8 @@ in
       one made keeps it, so a seat on such a room can tell the person
       here from away. The desktop's shell reads the same word of its
       own machine and rings no want bell while it says away
-      (`jitsusama.quickshell.sounds.wants`). The node reads it each time it says its machine,
+      (`jitsusama.quickshell.sounds.wants`, which says what else
+      holds that bell). The node reads it each time it says its machine,
       sixteen bytes at most; a file that isn't there, isn't a plain file
       or holds another word is said as nothing. By default the file the
       harness writes when the person leaves or is back, where the node
