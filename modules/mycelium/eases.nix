@@ -1,7 +1,7 @@
 # What the home realm's node may do to ease the machine when it's over its
 # room and another has some (home.nix's `easesSleep`, `easesCarry`,
-# `easesCarriesADay` and `easesOnto`), and the arguments that tell the
-# node so. It changes only
+# `easesCarriesADay`, `easesOnto` and `easesOntoFile`), and the arguments
+# that tell the node so. It changes only
 # when what easing may act on does, apart from how the node is run.
 {
   config,
@@ -20,15 +20,28 @@ let
   # This shows the source names the count, not that its package was built
   # from it. One with no such file to read doesn't name it.
   dayItem = "[[:space:]]*eases_carries_a_day: Option<[a-z0-9]+>,.*";
-  readsItsDay =
+  # The same of the file that names the only machines it may ease onto.
+  fileItem = "[[:space:]]*eases_onto_file: Option<PathBuf>,.*";
+  reads =
+    item:
     let
       main = "${mycelium}/src/main.rs";
     in
     mycelium ? outPath
     && builtins.pathExists main
-    && lib.any (line: builtins.match dayItem line != null) (
-      lib.splitString "\n" (builtins.readFile main)
-    );
+    && lib.any (line: builtins.match item line != null) (lib.splitString "\n" (builtins.readFile main));
+  readsItsDay = reads dayItem;
+  readsItsFile = reads fileItem;
+  # What the switch says where the node is told a limit by a flag that
+  # the source it is built from doesn't name, as `item` reads it.
+  unread =
+    option: flag: item:
+    "jitsusama.mycelium.${option} is set, but the mycelium the node is built from ("
+    + (mycelium.rev or mycelium.dirtyRev or "a source with no revision")
+    + ") has no line of code in src/main.rs matching ${item}, so its node may not know "
+    + "${flag}. The node is told it all the same, and one that doesn't "
+    + "know the flag ends as it starts, naming it: on Linux at its next start, not at this "
+    + "switch. Take a mycelium that reads it, or unset the option.";
 in
 {
   options = {
@@ -116,6 +129,37 @@ in
         lately.
       '';
     };
+    easesOntoFile = lib.mkOption {
+      # A whole path of plain words, as `viasTaints` is: none a unit
+      # would rewrite (`%`), none a Mac's agent would take as said, and
+      # none that ends as a folder does.
+      type = lib.types.nullOr (lib.types.strMatching "(/[A-Za-z0-9@_+=:,.-]+)*/[A-Za-z0-9@_+=:,.-]+");
+      default = null;
+      example = "/home/someone/.config/mycelium/eases-onto";
+      description = ''
+        A file of the only machines the home realm's node may ease a
+        session onto, a name a line, which the node reads at each look.
+        A machine it names is carried to as one `easesOnto` names is,
+        and no other machine is. While the file can't be read or names
+        no machine the node carries nowhere, so a path with no file
+        behind it holds a machine that may carry from carrying. Core
+        makes no file there: a switch that laid one would wipe a name a
+        hand had written. The node refuses a file that isn't plain,
+        that another user owns or that its group or anyone else may
+        write, and carries nowhere then too. Write it whole, by a new
+        file renamed over the old, at a path only the person's own
+        account writes and no fenced command can.
+
+        Set, the node is told the file and none of `easesOnto`'s
+        names, whatever that option lists. Null, the default, tells the
+        node no file. On Linux, where no switch restarts the node, the
+        path takes hold at the node's next start. It needs a mycelium
+        that knows the flag, as core's lock does: where the source the
+        node is built from names no such file the switch warns, and
+        the node is told all the same, since one that went on without
+        the file would carry wherever mycelium's own terms let it.
+      '';
+    };
   };
 
   # The node always writes, as it judges the machine, what it would do to
@@ -124,16 +168,23 @@ in
   # chooses. Where the machine says so, it asks the harness to park the
   # idle sessions it would put to sleep, in the folder each session's
   # harness reads. It names each machine lent for agents it may ease onto whether or not it
-  # carries, so the lines it writes say where it would have, and is told
+  # carries, or the file that names them in their place where the machine
+  # names one, so the lines it writes say where it would have, and is told
   # the most it carries in a day whether or not it carries, since what it
   # only says it would counts in that day too.
   args = [
     "--eases"
   ]
-  ++ lib.concatMap (machine: [
-    "--eases-onto"
-    machine
-  ]) cfg.easesOnto
+  ++ lib.optionals (cfg.easesOntoFile == null) (
+    lib.concatMap (machine: [
+      "--eases-onto"
+      machine
+    ]) cfg.easesOnto
+  )
+  ++ lib.optionals (cfg.easesOntoFile != null) [
+    "--eases-onto-file"
+    cfg.easesOntoFile
+  ]
   ++ lib.optional carries "--eases-carry"
   ++ lib.optionals (cfg.easesCarriesADay != null) [
     "--eases-carries-a-day"
@@ -155,11 +206,9 @@ in
   warnings =
     lib.optional (cfg.realm != null && cfg.easesCarry && !carries) (carryGuards.missing mycelium)
     ++ lib.optional (cfg.realm != null && cfg.easesCarriesADay != null && !readsItsDay) (
-      "jitsusama.mycelium.easesCarriesADay is set, but the mycelium the node is built from ("
-      + (mycelium.rev or mycelium.dirtyRev or "a source with no revision")
-      + ") has no line of code in src/main.rs matching ${dayItem}, so its node may not know "
-      + "--eases-carries-a-day. The node is told the count all the same, and one that doesn't "
-      + "know the flag ends as it starts, naming it: on Linux at its next start, not at this "
-      + "switch. Take a mycelium that reads the count, or unset the option."
+      unread "easesCarriesADay" "--eases-carries-a-day" dayItem
+    )
+    ++ lib.optional (cfg.realm != null && cfg.easesOntoFile != null && !readsItsFile) (
+      unread "easesOntoFile" "--eases-onto-file" fileItem
     );
 }
