@@ -260,11 +260,13 @@ pub(super) enum Asked {
         by: String,
     },
     /// Tell this machine, a room, what `units` hold of the outside
-    /// `source` that machine reads, after the count `after`.
+    /// `source` that machine reads, after the count `after`, each at
+    /// the fence `fences` says its cell runs in here.
     Senses {
         source: String,
         units: Vec<String>,
         after: u64,
+        fences: BTreeMap<String, crate::declared::Kind>,
     },
 }
 
@@ -1207,10 +1209,12 @@ fn hypha_said(machine: &str, (quest, document): (&str, Option<&str>), said: Repl
 
 impl Asks {
     /// Asks `machine`, the one that made this room, what `units` hold
-    /// of the outside `source` it reads, after the count `after`,
-    /// through the link reaching it, answering as that end does, or
-    /// why no answer came. That end holds the ask until something
-    /// moved, so once sent it is waited on for
+    /// of the outside `source` it reads, after the count `after`, each
+    /// at the fence `fences` says its cell runs in here, through the
+    /// link reaching it, answering as that end does, or why no answer
+    /// came. The fences are this node's word, which that end takes
+    /// only of a room its own make booked. That end holds the ask
+    /// until something moved, so once sent it is waited on for
     /// [`SENSES_ANSWERED_WITHIN`]. Only an answer to what a room
     /// senses, of no more lines and no more units shut than that end
     /// passes on of its own node's, is taken: the other end chooses
@@ -1241,6 +1245,7 @@ impl Asks {
         source: &str,
         units: Vec<String>,
         after: u64,
+        fences: BTreeMap<String, crate::declared::Kind>,
     ) -> Reply {
         let sought = (machine.to_owned(), source.to_owned());
         let began = self.sensed_in_turn(&sought).await;
@@ -1248,6 +1253,7 @@ impl Asks {
             source: source.to_owned(),
             units: units.clone(),
             after,
+            fences,
         };
         let most = super::SENSED_MOST;
         let sent = self
@@ -2957,7 +2963,8 @@ mod tests {
         let (mut asked, _reaching) = asks.reach("kestrel", there);
         let asked_at = tokio::time::Instant::now();
         let units = vec!["threads/harbour/rooms/1".to_owned()];
-        let mut asking = std::pin::pin!(asks.senses("kestrel", "threads", units.clone(), 7));
+        let mut asking =
+            std::pin::pin!(asks.senses("kestrel", "threads", units.clone(), 7, BTreeMap::new()));
         // Kestrel takes the ask and says nothing, as one nothing moved
         // for.
         let kept = tokio::select! {
@@ -2971,6 +2978,7 @@ mod tests {
                     source,
                     units: named,
                     after,
+                    ..
                 },
             ..
         }) = &kept
@@ -2997,7 +3005,7 @@ mod tests {
         );
         // It was asked more than a minute ago, so the next goes at once.
         let gave_up = tokio::time::Instant::now();
-        let again = asks.senses("kestrel", "threads", units, 7);
+        let again = asks.senses("kestrel", "threads", units, 7, BTreeMap::new());
         let (again, heard) = tokio::join!(again, answers(&mut asked, Ok(sensed(1)), gave_up));
         assert_eq!(again, Ok(sensed(1)), "asked again, it is answered");
         assert!(
@@ -3038,7 +3046,7 @@ mod tests {
         ];
         let began = tokio::time::Instant::now();
         for (source, said, heard) in answers_heard {
-            let asking = asks.senses("kestrel", source, Vec::new(), 0);
+            let asking = asks.senses("kestrel", source, Vec::new(), 0, BTreeMap::new());
             let (answered, _) = tokio::join!(asking, answers(&mut asked, said, began));
             assert_eq!(answered, heard, "{source}");
         }
@@ -3057,7 +3065,13 @@ mod tests {
         let (mut asked, _reaching) = asks.reach("kestrel", there);
         let unit = "threads/harbour/rooms/1";
         let ask = |source: &'static str, after: u64| {
-            asks.senses("kestrel", source, vec![unit.to_owned()], after)
+            asks.senses(
+                "kestrel",
+                source,
+                vec![unit.to_owned()],
+                after,
+                BTreeMap::new(),
+            )
         };
         let refused: Reply =
             Err("kestrel senses nothing for skiff: its node refused it".to_owned());
@@ -3118,8 +3132,12 @@ mod tests {
         // One that never left, no link reaching its machine, is
         // followed as soon as one that moved: its link may be back.
         let unreached = Err("no link reaches tern now".to_owned());
-        let none = asks.senses("tern", "threads", Vec::new(), 0).await;
-        let again = asks.senses("tern", "threads", Vec::new(), 0).await;
+        let none = asks
+            .senses("tern", "threads", Vec::new(), 0, BTreeMap::new())
+            .await;
+        let again = asks
+            .senses("tern", "threads", Vec::new(), 0, BTreeMap::new())
+            .await;
         assert_eq!(
             (&none, &again),
             (&unreached, &unreached),
@@ -3132,7 +3150,9 @@ mod tests {
         );
         // A mark is let go as its time comes, whatever is asked then.
         tokio::time::sleep(Duration::from_secs(61)).await;
-        let _ = asks.senses("tern", "changes", Vec::new(), 0).await;
+        let _ = asks
+            .senses("tern", "changes", Vec::new(), 0, BTreeMap::new())
+            .await;
         assert_eq!(
             asks.lock().sensed.len(),
             1,
@@ -3151,7 +3171,7 @@ mod tests {
         let asks = Asks::default();
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let (mut asked, _reaching) = asks.reach("kestrel", there);
-        let ask = || asks.senses("kestrel", "threads", Vec::new(), 0);
+        let ask = || asks.senses("kestrel", "threads", Vec::new(), 0, BTreeMap::new());
         let refused: Reply =
             Err("kestrel senses nothing for skiff: its node refused it".to_owned());
         let minute = Duration::from_secs(60)..Duration::from_secs(61);
@@ -3234,7 +3254,7 @@ mod tests {
         let asks = Asks::default();
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let (mut asked, _reaching) = asks.reach("kestrel", there);
-        let ask = || asks.senses("kestrel", "threads", Vec::new(), 0);
+        let ask = || asks.senses("kestrel", "threads", Vec::new(), 0, BTreeMap::new());
         let refused: Reply =
             Err("kestrel senses nothing for skiff: its node refused it".to_owned());
         let (secs, millis) = (Duration::from_secs, Duration::from_millis);

@@ -303,7 +303,7 @@ async fn what_a_room_senses_is_handed_only_to_a_link_that_says_it_carries_it() {
     let refused = tokio::select! {
         biased;
         handed = heard(&mut lines) => panic!("a link too old to read it was handed {handed}"),
-        refused = shared.asks.senses("tern", "threads", units.clone(), 7) => refused,
+        refused = shared.asks.senses("tern", "threads", units.clone(), 7, BTreeMap::new()) => refused,
     };
     assert_eq!(
         refused,
@@ -331,7 +331,12 @@ async fn what_a_room_senses_is_handed_only_to_a_link_that_says_it_carries_it() {
         "machine": "wren", "reopens": true, "hyphae": true, "senses": true,
     }});
     let (mut lines, _writing) = carried(&shared, &newer).await;
-    let mut asking = std::pin::pin!(shared.asks.senses("wren", "threads", units, 7));
+    let mut asking =
+        std::pin::pin!(
+            shared
+                .asks
+                .senses("wren", "threads", units, 7, BTreeMap::new())
+        );
     assert_eq!(
         handed(&mut lines, &mut asking).await,
         json!({"ask": 0, "asked": {"Senses": {

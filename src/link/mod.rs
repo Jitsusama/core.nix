@@ -3929,8 +3929,9 @@ pub struct Senses {
     pub after: u64,
     /// The fence the cell that senses each unit runs in on the room,
     /// by the unit as `units` says it, which this end hands its node
-    /// only where [`Fences::HandedOn`]; none from an end built
-    /// before the word, and none from any end yet.
+    /// only where [`Fences::HandedOn`]: as the room's node asked
+    /// ([`starts::Asks::senses`]), and none from an end built before the
+    /// word.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fences: BTreeMap<String, crate::declared::Kind>,
 }
@@ -9301,12 +9302,13 @@ impl<S: Store> End<S> {
                 source,
                 units,
                 after,
+                fences,
             } => Frame::Senses(Senses {
                 ask: id,
                 source,
                 units,
                 after,
-                fences: BTreeMap::new(),
+                fences,
             }),
             Asked::Run(..) => unreachable!("a run is sent above"),
             Asked::Lend(..) => unreachable!("a lend is sent above"),
@@ -55468,7 +55470,8 @@ mod tests {
         // The refusal last and of a source of its own, so neither ask
         // waits on the other's end.
         for (source, said) in [("threads", Ok(sensed())), ("changes", refused)] {
-            let mut asking = std::pin::pin!(asks.senses("tern", source, units.clone(), 7));
+            let mut asking =
+                std::pin::pin!(asks.senses("tern", source, units.clone(), 7, BTreeMap::new()));
             let asked = tokio::select! {
                 biased;
                 asked = heard_until(&mut lines, |frame| matches!(frame, Frame::Senses(_))) => asked,
@@ -55519,7 +55522,8 @@ mod tests {
         // An asker gone before the end read its ask is told nothing, so
         // that ask isn't the link's one telling.
         {
-            let mut gone = std::pin::pin!(asks.senses("tern", "sourcea", Vec::new(), 0));
+            let mut gone =
+                std::pin::pin!(asks.senses("tern", "sourcea", Vec::new(), 0, BTreeMap::new()));
             tokio::select! {
                 biased;
                 told = &mut gone => panic!("the end hasn't read it yet: {told:?}"),
@@ -55527,14 +55531,19 @@ mod tests {
             }
         }
         assert_eq!(
-            tokio::time::timeout(PATIENCE, asks.senses("tern", "threads", Vec::new(), 0)).await,
+            tokio::time::timeout(
+                PATIENCE,
+                asks.senses("tern", "threads", Vec::new(), 0, BTreeMap::new())
+            )
+            .await,
             Ok(Err(too_old.to_owned())),
             "the first ask over the link whose asker waits is told why"
         );
         // The next is held, asked of another source so it waits no
         // turn: a steer said after it is the next ask tern hears, and
         // is answered while it waits.
-        let mut held = std::pin::pin!(asks.senses("tern", "changes", Vec::new(), 0));
+        let mut held =
+            std::pin::pin!(asks.senses("tern", "changes", Vec::new(), 0, BTreeMap::new()));
         let steer = steer::Steer {
             address: "20KSI7".to_owned(),
             body: serde_json::Map::new(),
