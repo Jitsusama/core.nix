@@ -50,10 +50,13 @@
 //! the one over him did (`written_on`). What they read is taken
 //! without its last word, which was as likely cut short as whole:
 //! written out it may be too long for the row and be broken onto
-//! the next. A row of too few letters to be told by isn't looked
-//! for so: any row opens with them. Nor is one on the cell's own
-//! screen, where a talk half drawn again has rows that open as his
-//! did above the ones that are his.
+//! the next. And all three are read by their letters and digits
+//! alone: a session writes the marks of what it styles, a word's
+//! stars or a span's ticks, and takes them off once they close,
+//! on rows long since whole as on his. A row of too few letters to
+//! be told by isn't looked for so: any row opens with them. Nor is
+//! one on the cell's own screen, where a talk half drawn again has
+//! rows that open as his did above the ones that are his.
 
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line, Point};
@@ -114,21 +117,29 @@ pub(super) fn found<T>(screen: &Term<T>, read: &Read, from: i32) -> Option<i32> 
         .or_else(|| drawn_over.then(|| written_on(screen, read, from)).flatten())
 }
 
-/// The line nearest `from` whose rows read on from what his did:
-/// the row over it as it read, and its own and the one under it
-/// opening with what they read before their last word. None where
-/// his row had too few letters before it to be told by.
+/// The line nearest `from` whose rows read on from what his did,
+/// by their letters: the row over it as it read, and its own and
+/// the one under it opening with what they read before their last
+/// word. None where his row had too few letters before it to be
+/// told by.
 fn written_on<T>(screen: &Term<T>, read: &Read, from: i32) -> Option<i32> {
     let [over, his, under] = &read.0;
-    let (his, under) = (before_its_last(his), before_its_last(under));
-    let letters = his.chars().filter(|letter| !letter.is_whitespace());
+    let (over, his) = (letters(over), letters(before_its_last(his)));
+    let under = letters(before_its_last(under));
     let goes_on = |row| {
-        let [above, on, below] = round(screen, row);
-        above == *over && on.starts_with(his) && below.starts_with(under)
+        let [above, on, below] = round(screen, row).map(|row| letters(&row));
+        above == over && on.starts_with(&his) && below.starts_with(&under)
     };
-    (letters.count() >= FEW)
+    (his.chars().count() >= FEW)
         .then(|| nearest(screen, from, goes_on))
         .flatten()
+}
+
+/// A row's letters and digits, its blanks and marks left out.
+fn letters(row: &str) -> String {
+    row.chars()
+        .filter(|letter| letter.is_alphanumeric())
+        .collect()
 }
 
 /// What a row read before its last word, the blanks before that
@@ -311,6 +322,22 @@ mod tests {
         // What his row read before that word is his all the same.
         let said = "a line whole\r\nthe one he reads f";
         let on = "a line whole\r\nthe one he ran for";
+        assert_eq!(written_on(said, 1, on), None);
+    }
+
+    #[test]
+    fn a_row_written_on_is_told_by_its_letters_whatever_marks_it_loses() {
+        // The stars a word is written in go once it closes, from
+        // the row over his, his own and the one under it.
+        let said = "a *line whole\r\nthe **one he rea";
+        let on = "new\r\na line whole\r\nthe one he reads";
+        assert_eq!(written_on(said, 1, on), Some(2));
+        let said = "a line whole\r\nthe one he reads\r\n- and `the ne";
+        let on = "a line whole\r\nthe one he reads\r\n* and the next";
+        assert_eq!(written_on(said, 1, on), Some(1));
+        // Other letters are another line, marks or none.
+        let said = "a *line whole\r\nthe **one he rea";
+        let on = "a line whale\r\nthe one he reads";
         assert_eq!(written_on(said, 1, on), None);
     }
 
