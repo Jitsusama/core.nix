@@ -270,6 +270,7 @@
   "launcher/Laps.js" = [ "launcher/Presented.js" ];
   "launcher/Lately.js" = [ "launcher/Order.js" ];
   "launcher/Light.qml" = [ "launcher/Numbers.js" ];
+  "launcher/LookStands.js" = [ "launcher/LookCopies.js" ];
   "launcher/LookWants.js" = [
     "launcher/ForYou.js"
     "launcher/LookCopies.js"
@@ -337,6 +338,7 @@
     "launcher/Lately.js"
     "launcher/LookCopies.js"
     "launcher/LookForm.js"
+    "launcher/LookStands.js"
     "launcher/LookWants.js"
     "launcher/Looks.js"
     "launcher/Moment.js"

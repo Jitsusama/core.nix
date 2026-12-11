@@ -37,6 +37,7 @@ import "Lately.js" as Lately
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
 import "LookCopies.js" as LookCopies
+import "LookStands.js" as LookStands
 import "LookWants.js" as LookWants
 import "NowGroups.js" as Groups
 import "Showing.js" as Showing
@@ -1184,8 +1185,15 @@ Provider {
     property var lookTexts: ({})
     // Each look is kept by its text, in looksParsed.by, so only a look
     // that changed is parsed again.
-    readonly property var looksSplit: Looks.looks(Object.keys(lookTexts)
-        .map(file => ({ file: file, text: lookTexts[file] })), looksParsed, looksHour * 3600000)
+    // Beside the folder's, the looks each session's presence says stand, a room's and a
+    // session's on any machine (LookStands.js), each read as a file's is and left out where
+    // the folder holds it. Said as one string, the same while no presence says its looks
+    // otherwise, so a session working makes no look anew.
+    readonly property string looksStoodSaid: LookStands.said(
+        Sessions.running.concat(Sessions.parked))
+    readonly property var looksSplit: LookStands.once(Looks.looks(Object.keys(lookTexts)
+        .map(file => ({ file: file, text: lookTexts[file] })).concat(JSON.parse(looksStoodSaid)),
+        looksParsed, looksHour * 3600000))
     // An answer kept for another showing of a file's look than the one it now names is let
     // go (LookWants.js's shownAgain), so the look shown again is his to read and answer:
     // kept, it stood in History as answered, though its session had refused the answer.
@@ -1206,7 +1214,10 @@ Provider {
     // Those read, and those sessions raised as their wants (wantLooks), each
     // one Joel's answer has handled in History (Looks.js's taken), so it
     // leaves To Look At once the node takes the answer.
-    readonly property var looks: Looks.taken(LookWants.joined(looksSplit, wantLooks), lookAnswers,
+    // One a presence says is left out while its session's want is the same look, which a
+    // look said once anew is (LookStands.js's besideWants), so it's one row.
+    readonly property var looks: Looks.taken(LookWants.joined(
+        LookStands.besideWants(looksSplit, wantLooksHeard), wantLooks), lookAnswers,
         label => waitingSaid("answering", { choice: label }))
     readonly property var looksParsed: ({})
     // The hour the looks were last listed in, which a look that has waited
@@ -1322,6 +1333,15 @@ Provider {
     function settleLook(one, state, how) {
         if (one.file === "")
             return;
+        // One a session's presence says has no file here to settle: its session is told
+        // he saw it, which settles one that asks nothing more (the harness's seen word),
+        // and it leaves his list as its presence says it no longer. One offering choices
+        // or taking his words waits for them, opened or not.
+        if (LookStands.stood(one)) {
+            if (LookStands.seenSettles(one))
+                lookSent(one, LookStands.seen(one), state === "cleared" ? "press" : "opening");
+            return;
+        }
         const was = lookTexts[one.file] ?? "";
         const text = Looks.rewritten(one, state, how, Date.now());
         delete looksAsShown[one.file];
@@ -2346,7 +2366,9 @@ Provider {
         // One raised as a want has no file to clear: it goes as its session lowers it.
         // One of those that asks ends with Put It Off, as what its session asks does: its
         // want rings still, and a row in what needs him is one he can take out (wantPutOff).
-        })], provider.cellActs(one), waits && one.want === undefined ? [thing(Object.assign({
+        // Nor has one a presence says that waits on a choice or his words (LookStands.js).
+        })], provider.cellActs(one), waits && one.want === undefined && LookStands.clears(one)
+            ? [thing(Object.assign({
             key: `verb:on:look:clear:${one.id}`,
             verb: Words.verb("verb:on:look:clear"),
             name: Words.name("verb:on:look:clear"),

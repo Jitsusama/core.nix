@@ -15,6 +15,7 @@
   "launcher/ForYouKeys.js"
   "launcher/LookCopies.js"
   "launcher/LookForm.js"
+  "launcher/LookStands.js"
   "launcher/LookWants.js"
   "launcher/Looks.js"
   "launcher/MeshAddress.js"

@@ -3751,6 +3751,37 @@ ShellRoot {
             now.lookAsker(namedOne) === "Named", JSON.stringify(now.lookAsker(namedOne)));
         Sessions.running = heldBefore[0];
         Sessions.parked = heldBefore[1];
+        // A look a session's presence says stands, no want raised and no file of it here,
+        // as a room's seat started again says its look (LookStands.js; 2026-12-11, when one
+        // with two choices left his list unanswered): listed with those that wait, his
+        // choice steered to its session by the look's own id and showing, and one asking
+        // nothing more cleared by telling its session he saw it, which a look that waits
+        // on a choice never is.
+        const stoodSaid = more => Object.assign({ id: "stood-1", title: "Stood S",
+            at: root.lookedAt, state: "waiting", kind: "file", target: "/room/night.md",
+            raised: 3, happened: "It happened", choices: [{ value: "Keep", label: "Keep" },
+                { value: "Drop", label: "Drop" }] }, more);
+        Sessions.running = heldBefore[0].concat([{ address: "STOOD1", title: "Session S",
+            reachable: true, presence: { session: "s-stood", wants: null, looks: [stoodSaid({}),
+                stoodSaid({ id: "stood-2", title: "Stood T", choices: [], asks: false })] } }]);
+        const stoodOne = now.looks.waiting.find(one => one.id === "stood-1") ?? null;
+        const stoodTwo = now.looks.reading.find(one => one.id === "stood-2") ?? null;
+        const stoodFrom = Sessions.steered.length;
+        const stoodSent = () => Sessions.steered.slice(stoodFrom).map(one => [one.address,
+            one.fields?.act, one.fields?.look, one.fields?.value, one.fields?.raised]);
+        if (stoodOne !== null && stoodTwo !== null) {
+            now.settleLook(stoodOne, "cleared", "cleared by you");
+            now.answerLook(stoodOne, stoodOne.offers[1]);
+            now.settleLook(stoodTwo, "cleared", "cleared by you");
+        }
+        root.same("a look only a session's presence says is listed, answered and cleared "
+            + "through its session", stoodSent(), [["STOOD1", "answer", "stood-1", "Drop", 3],
+                ["STOOD1", "answer", "stood-2", "seen", 3]]);
+        Sessions.running = heldBefore[0];
+        now.lookAnswers = {};
+        root.same("and is listed no longer once no presence says it",
+            now.looks.waiting.concat(now.looks.reading, now.looks.history)
+                .filter(one => String(one.id).startsWith("stood-")).length, 0);
         // A look in its second form (85PKB2's harness #2008) says at its side
         // that it asks him, then why it waits, and one asking nothing back
         // only why; its drawer leads with what happened and why it matters,
