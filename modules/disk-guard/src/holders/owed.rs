@@ -9,6 +9,7 @@
 //! a clear.
 
 use super::Holder;
+use crate::hours::Hours;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -17,6 +18,12 @@ use std::path::{Path, PathBuf};
 /// says nothing and a second does. Its log and its status warn from
 /// the same.
 pub const WAITED: f64 = 2.0 * super::RESTS;
+
+/// How long a measure may be owed for a clear alone before the guard
+/// says so, the once and plainly, in seconds: a week, which a machine
+/// awake in its hours on any night of it never reaches where the
+/// measure it begins ends whole.
+pub const AGED: f64 = 7.0 * super::RESTS;
 
 /// How many folders cleared by hand are kept as sized before their
 /// clear, the newest: a day of clears asked for one by one keeps no
@@ -34,14 +41,21 @@ pub struct Cleared {
 
 /// What a holder `said`, and after it that a clear was asked of it
 /// `on` a day and minute since it was sized, where one was: the size
-/// said is from before that clear.
-pub(super) fn cleared_since(said: String, on: Option<String>) -> String {
-    match on {
-        Some(on) => format!(
+/// said is from before that clear. Where the measure owed for the
+/// clear is `late`, it says what that one waits for and not that it
+/// comes: on a machine asleep through its hours each night, «sized
+/// again at the next measure» stood untrue for as long as the disks
+/// stayed healthy, on the one line the account and the page show.
+pub(super) fn cleared_since(said: String, on: Option<String>, late: Option<&str>) -> String {
+    match (on, late) {
+        (Some(on), Some(late)) => {
+            format!("{said} A clear was asked of it on {on}, and it isn't sized since: {late}.")
+        }
+        (Some(on), None) => format!(
             "{said} A clear was asked of it on {on}, after it was sized: it's sized again at \
              the next measure."
         ),
-        None => said,
+        (None, _) => said,
     }
 }
 
@@ -99,6 +113,11 @@ pub struct Owed {
     /// each holds was sized before its clear.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cleared: Vec<Cleared>,
+    /// Whether the guard said that the measure owed for a clear alone
+    /// has waited a week (`AGED`): said once for as long as it is
+    /// owed and reads a week old, whatever restarts fall between.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub aged: bool,
 }
 
 impl Owed {
@@ -138,6 +157,12 @@ impl Owed {
             ahead |= cleared.at > now;
             cleared.at = cleared.at.min(now);
         }
+        // The week's line is kept as said only of a debt a week old
+        // as the clock reads now. Said on a clock that ran ahead, or
+        // of a debt dated again above, it stayed spent, and the week
+        // that came after said nothing.
+        let young = self.aged && self.since.is_none_or(|since| now - since < AGED);
+        self.aged &= !young;
         let changed = if pressed {
             self.presses(now)
         } else if self.asked && (self.since.is_none() || self.for_clear) {
@@ -147,7 +172,19 @@ impl Owed {
         } else {
             false
         };
-        ahead || changed
+        ahead || changed || young
+    }
+
+    /// When the last measure tried since one was owed failed, and
+    /// when the last begun since began, in wall seconds. The later
+    /// of the two says how the last try went, so a failure older
+    /// than the last begun is none.
+    pub fn tried(&self) -> (Option<f64>, Option<f64>) {
+        let since = self.since.unwrap_or(f64::NEG_INFINITY);
+        let began = self.began.filter(|began| *began >= since);
+        let failed = self.failed.filter(|failed| *failed >= since);
+        let failed = failed.filter(|failed| began.is_none_or(|began| *failed >= began));
+        (failed, began)
     }
 
     /// Notes that a disk is pressed at `now`, in wall seconds, and
@@ -157,7 +194,7 @@ impl Owed {
     fn presses(&mut self, now: f64) -> bool {
         let first = self.since.is_none() || self.for_clear;
         if first {
-            (self.since, self.for_clear) = (Some(now), false);
+            (self.since, self.for_clear, self.aged) = (Some(now), false, false);
         }
         first
     }
@@ -179,7 +216,37 @@ impl Owed {
     /// Marks each of `holders` a clear was asked of, or of part of,
     /// since it was sized, with when the last was, and says it again:
     /// the same however often it's done, as `super::mark` is.
-    pub fn marks(&self, holders: &mut [Holder], home: Option<&Path>) {
+    ///
+    /// A measure owed for a clear alone two days or more at `now`, in
+    /// wall seconds, is late, and each holder marked keeps and says
+    /// what it waits for by the `hours` the guard keeps its measures
+    /// to: the hours, and nothing of a disk short of room, which
+    /// begins none by day and owes its own. A guard with none is
+    /// late only where it was down or asleep the while, and measures
+    /// as the spacing allows. Where one was tried since, begun or
+    /// failed, it says that none ended whole: said to wait for its
+    /// hours, a measure reading in them, or cut short each night,
+    /// was told as one that never came. Under two days the night may
+    /// yet come.
+    pub fn marks(
+        &self,
+        holders: &mut [Holder],
+        home: Option<&Path>,
+        now: f64,
+        hours: Option<Hours>,
+    ) {
+        let alone = self.since.filter(|_| self.for_clear);
+        let late = alone.is_some_and(|since| now - since >= WAITED);
+        let (failed, began) = self.tried();
+        let late = late.then(|| match (failed.or(began), hours) {
+            (Some(_), _) => "no measure tried since has ended whole".to_owned(),
+            (None, Some(hours)) => {
+                format!("for a clear alone it waits for the measure's hours, {hours}")
+            }
+            (None, None) => "its measure keeps to no hours, and begins once the least \
+                             spacing between measures allows"
+                .to_owned(),
+        });
         for holder in holders {
             holder.cleared = self
                 .cleared
@@ -189,8 +256,17 @@ impl Owed {
                 })
                 .map(|cleared| cleared.at)
                 .reduce(f64::max);
+            holder.late = late.clone().filter(|_| holder.cleared.is_some());
             holder.says = super::says(holder, home);
         }
+    }
+
+    /// Notes that the guard said at `now`, in wall seconds, that a
+    /// measure waits (`waited`), and with it, of one owed for a clear
+    /// alone a week or more, that it said so (`aged`).
+    pub fn waits_said(&mut self, now: f64) {
+        self.waited = Some(now);
+        self.aged |= self.for_clear && self.since.is_some_and(|since| now - since >= AGED);
     }
 
     /// Notes that a measure begins at `now`, in wall seconds: the one
@@ -243,7 +319,7 @@ impl Owed {
         });
         self.since = if self.asked { Some(now) } else { read.filled };
         self.for_clear = self.asked && !read.pressed;
-        (self.began, self.failed) = (None, None);
+        (self.began, self.failed, self.aged) = (None, None, false);
     }
 
     /// Lets go of a measure owed since before the last whole one
@@ -265,7 +341,7 @@ impl Owed {
         let stale = self.since.is_some_and(|since| since <= whole);
         if stale {
             (self.since, self.waited, self.began, self.failed) = (None, None, None, None);
-            self.for_clear = false;
+            (self.for_clear, self.aged) = (false, false);
         }
         let unasked = !self.cleared.is_empty() && self.since.is_none() && !self.asked;
         self.asked |= unasked;
