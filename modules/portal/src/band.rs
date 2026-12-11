@@ -152,6 +152,9 @@ fn said<Value: AsRef<str>>(var: impl Fn(&str) -> Option<Value>) -> Option<String
     let config = named("XDG_CONFIG_HOME")
         .map(|config| PathBuf::from(config.as_ref()))
         .or_else(|| named("HOME").map(|home| PathBuf::from(home.as_ref()).join(".config")))?;
+    // A file that isn't there, or can't be read, is a kitty whose files
+    // say no padding, as every terminal set up by other hands is: it is
+    // asked nothing and keeps its bottom, which is no fault to tell.
     let said = fs::read_to_string(config.join("kitty/portal-band")).ok()?;
     said.lines().next().map(str::to_owned)
 }

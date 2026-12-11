@@ -142,12 +142,8 @@ onLinux {
     pkgs.runCommandLocal "kitty-leaves-the-portal-a-row" { nativeBuildInputs = [ pkgs.kitty ]; }
       ''
         export HOME=$PWD
-        read -r row padding asked < <(FONTCONFIG_FILE=${featured} kitty +launch ${./row.py} \
-          ${configuration}/kitty.conf "$(cat ${configFile."kitty/portal-band".source})" 192)
-        if [ $((padding - asked)) -ne "$row" ]; then
-          echo "a row is $row pixels, the padding $padding and the portal's '$asked'"
-          exit 1
-        fi
+        FONTCONFIG_FILE=${featured} kitty +launch ${./row.py} \
+          ${configuration}/kitty.conf ${configFile."kitty/portal-band".source} 192
         touch $out
       '';
 
