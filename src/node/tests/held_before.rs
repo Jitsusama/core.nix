@@ -391,3 +391,38 @@ async fn a_session_on_another_machine_says_what_its_link_carried_of_its_holds_an
         "{row}"
     );
 }
+
+// And of the holds a session stood in before: an end of a link asks
+// its node by session, and is answered what the session's row says.
+#[tokio::test]
+async fn a_node_asked_of_a_session_come_back_says_the_holds_it_stood_in_before() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "a1", ("s-back", "BACK01"), &none);
+    ended_here(&skiff, "s-back", "BACK01");
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    let new = given_after(&given[0], "--id").to_owned();
+    stands_in(&skiff, dir.path(), ("s-back", "BACK01"), &new);
+    tokio::time::timeout(PATIENCE, async {
+        while line(dir.path(), "a1").is_some() {
+            skiff.read_sessions();
+            skiff.tell_idle();
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the minute's look takes the old line away");
+    let says = stood_in(&skiff, "s-back", &["a1"]).await;
+    assert!(says["returning"].is_null(), "its return said no more");
+
+    let asks = json!({"Returns": ["s-back"]});
+    let asks: Request = serde_json::from_value(asks).expect("an ask this node reads");
+    let told = serde_json::to_value(skiff.answer(asks)).expect("an answer in JSON");
+    assert_eq!(
+        told,
+        json!({"Ok": {"Returns": {"s-back": {"held_before": ["a1"]}}}}),
+        "as its row says them"
+    );
+}

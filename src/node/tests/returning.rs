@@ -266,3 +266,54 @@ async fn a_change_of_a_return_reaches_one_that_watches_as_its_rows_change() {
     .await
     .expect("the watch is told its return failed");
 }
+
+// An end of a link runs apart from the node and reads no row, so it
+// had nothing to say beside a presence of its session's return. The
+// node answers it by session, as its row says it and no more: its
+// own sentence is for a hand on its machine, and stays there. A
+// session whose row says nothing of a return, and one it holds no
+// row of, are left out.
+#[tokio::test]
+async fn a_node_asked_of_its_sessions_says_each_ones_return_without_its_own_sentence() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = booted(dir.path());
+    let procs = dir.path().join("proc");
+    fs::create_dir_all(&procs).expect("the kernel's folder");
+    let meminfo = "MemTotal:       1000000 kB\nMemAvailable:   199999 kB\n";
+    fs::write(procs.join("meminfo"), meminfo).expect("what the kernel says of memory");
+    skiff.processes = Arc::new(Processes::Folder(procs));
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "w1", ("s-waits", "LANE01"), &none);
+    ended_here(&skiff, "s-waits", "LANE01");
+    ended_here(&skiff, "s-other", "LANE02");
+    skiff.settle_carries();
+    let mut says = tokio::time::timeout(PATIENCE, async {
+        loop {
+            let says = returning(&skiff, "s-waits", "waits").await;
+            if says["said"].is_string() {
+                break says;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("its row says the node's own sentence");
+
+    let asks = json!({"Returns": ["s-waits", "s-other", "s-unheard-of"]});
+    let asks: Request = serde_json::from_value(asks).expect("an ask this node reads");
+    let told = serde_json::to_value(skiff.answer(asks)).expect("an answer in JSON");
+    says.as_object_mut().expect("an object").remove("said");
+    assert_eq!(
+        told,
+        json!({"Ok": {"Returns": {"s-waits": {"returning": says}}}}),
+        "its return as its row says it, the node's own sentence left out"
+    );
+
+    let many: Vec<String> = (0..=1024).map(|n| format!("s-{n}")).collect();
+    let asks: Request =
+        serde_json::from_value(json!({"Returns": many})).expect("an ask this node reads");
+    let told = skiff
+        .answer(asks)
+        .expect_err("more than it answers in one ask");
+    assert!(told.contains("1024"), "{told}");
+}

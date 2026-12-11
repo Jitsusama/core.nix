@@ -993,8 +993,9 @@ areas sharing one would hide one from a reader:
   that waits says what the last look found, with the node's own
   sentence beside it; one refused for good says it failed; one begun
   says it was asked, then the hold that resumes it, and nothing once
-  its line is taken away; one let go says so with why; and one that
-  watches is told a change of it as that row's.
+  its line is taken away; one let go says so with why; one that
+  watches is told a change of it as that row's; and a node asked of
+  its sessions says each one's return without its own sentence.
 - `held_before.rs`: the holds a session stood in before, said on its
   row once it is back. What an old hold held is kept before its line
   is taken away, where the node began the session and where a hand
@@ -1008,7 +1009,8 @@ areas sharing one would hide one from a reader:
   account could have written. And a session on another machine says
   what its link carried of its holds and its return, at each
   judgement, where one of this machine's saying the same in its
-  presence says neither.
+  presence says neither. A node asked of a session come back says
+  the holds it stood in before, as its row does.
 - `unseated.rs`: the row of a session a boot ended where no presence
   of it is here. The node's first judgement makes it of the kept
   line, ended and held by nothing, saying it waits, and a judgement
