@@ -8,7 +8,10 @@
 //! line, and each line it prints is sent on to the asker as it
 //! comes, in pieces no longer than a run's
 //! ([`crate::run::PIECE`]), each written before the next is taken,
-//! so an asker that reads slowly slows the reader.
+//! so an asker that reads slowly slows the reader. One that takes
+//! nothing is hung up on, with no last line, [`LAST_WITHIN`] past
+//! the time an ask is answered for, so the turn it held is
+//! another's whether or not it ever reads on.
 //!
 //! Only the person's own login is answered, as for a recall, and
 //! only of a session the record shows on no other machine: no
@@ -47,8 +50,12 @@ use crate::wire::{Entered, Entries, Reply, Response};
 pub const HERE_AT_ONCE: usize = 4;
 
 /// What an ask past [`HERE_AT_ONCE`] is refused with, at once.
-pub(super) const HERE_BUSY: &str = "4 asks for a session's entries are being answered here already, the most at once: \
-     ask again once one has ended";
+fn here_busy() -> String {
+    format!(
+        "{HERE_AT_ONCE} asks for a session's entries are being answered here already, the \
+         most at once: ask again once one has ended"
+    )
+}
 
 /// The bytes of a reader's lines past which the node ends it at the
 /// next entry it has said whole.
@@ -59,13 +66,17 @@ pub const SAID_MOST: usize = 32 * 1024 * 1024;
 #[cfg(test)]
 pub const SAID_MOST: usize = 256 * 1024;
 
-/// How long one ask is answered for.
-#[cfg(not(test))]
+/// How long one ask is answered for: its reader is ended then.
+/// The node's tests wait none of it out: each has it pass on a
+/// clock it holds.
 pub const LONGEST: Duration = Duration::from_secs(5 * 60);
 
-/// Three seconds in the node's tests, which wait it out.
-#[cfg(test)]
-pub const LONGEST: Duration = Duration::from_secs(3);
+/// How long past [`LONGEST`] an asker has to take what its answer
+/// ends with before the node hangs up on it. Until the change
+/// after 10 December 2026 nothing bounded it: an asker that stayed
+/// and read nothing kept its turn for as long as it stayed, and
+/// four such had every ask after them refused.
+pub const LAST_WITHIN: Duration = Duration::from_secs(30);
 
 /// The longest line of a reader's the node holds: the longest a
 /// log's line is read as an entry by the harness's reader, and the
@@ -248,7 +259,8 @@ impl<S: Store> Shared<S> {
     /// From any other asker; where the ask names what is no id
     /// ([`unasked`]) or a session the record shows on another
     /// machine; where this node was given no reader; or
-    /// [`HERE_BUSY`] while [`HERE_AT_ONCE`] are being answered.
+    /// in [`here_busy`]'s words while [`HERE_AT_ONCE`] are being
+    /// answered.
     async fn entries(&self, asked: Entries) -> Result<mpsc::Receiver<Entered>, String> {
         self.persons_own_alone("read a session's entries").await?;
         unasked(&asked)?;
@@ -266,7 +278,7 @@ impl<S: Store> Shared<S> {
             );
         }
         let Ok(turn) = Arc::clone(&self.entries_here).try_acquire_owned() else {
-            return Err(HERE_BUSY.to_owned());
+            return Err(here_busy());
         };
         let (said, heard) = mpsc::channel(BACKLOG);
         let words = Arc::clone(&self.entries);
@@ -291,7 +303,10 @@ impl<S: Store> Shared<S> {
 /// Says the entries a client asks for, writing that they are read
 /// here and then what the reader says as it goes, each line written
 /// before the next is taken, so a client that reads slowly slows the
-/// reader. A client that hangs up, or says anything more, ends it.
+/// reader. A client that hangs up, or says anything more, ends it;
+/// one that has not taken the answer's end [`LAST_WITHIN`] past
+/// [`LONGEST`] is hung up on, within a line where one was being
+/// written, which frees its turn.
 pub(super) async fn hand_on<S: Store>(
     shared: &Shared<S>,
     asked: Entries,
@@ -306,6 +321,9 @@ pub(super) async fn hand_on<S: Store>(
             return;
         }
     };
+    // Read before the first line is written, so it runs for every
+    // asker that has read that line.
+    let by = Instant::now() + LONGEST + LAST_WITHIN;
     let machine = shared.machine.clone();
     if write(&mut writing, &Reply::Ok(Response::Entering { machine }))
         .await
@@ -314,18 +332,20 @@ pub(super) async fn hand_on<S: Store>(
         return;
     }
     loop {
-        tokio::select! {
-            entered = said.recv() => {
-                let entered = entered.unwrap_or_else(|| {
-                    Entered::Failed("the reader's end went unsaid".to_owned())
-                });
-                let ends = entered.ends();
-                if write(&mut writing, &entered).await.is_err() || ends {
-                    return;
-                }
-            }
-            // Dropping what it says ends the reader.
+        // Dropping what it says ends the reader.
+        let entered = tokio::select! {
+            entered = said.recv() => entered.unwrap_or_else(|| {
+                Entered::Failed("the reader's end went unsaid".to_owned())
+            }),
             _ = lines.next_line() => return,
+            () = tokio::time::sleep_until(by) => return,
+        };
+        let wrote = tokio::select! {
+            wrote = write(&mut writing, &entered) => wrote,
+            () = tokio::time::sleep_until(by) => return,
+        };
+        if wrote.is_err() || entered.ends() {
+            return;
         }
     }
 }
