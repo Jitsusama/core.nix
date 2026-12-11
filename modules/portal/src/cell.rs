@@ -757,17 +757,27 @@ impl Joined {
     /// as the count puts him. A selection's end and a search being
     /// typed are left to the count, which they're counted by too.
     fn finds(&self, screen: &mut Term<Listener>, was: Stood) {
-        if screen.selection.is_some() || self.seeking().typed() {
-            return;
-        }
         let put = screen.vi_mode_cursor.point.line.0;
+        self.finds_near(screen, was, put);
+    }
+
+    /// Puts him on the rows that read as his did and are nearest
+    /// the line `near`, which is where the count would have him: a
+    /// line the screen may not hold, where the talk was drawn again
+    /// too short to reach it. Whether they were found.
+    fn finds_near(&self, screen: &mut Term<Listener>, was: Stood, near: i32) -> bool {
+        if screen.selection.is_some() || self.seeking().typed() {
+            return false;
+        }
         let found = self
             .read()
             .as_ref()
-            .and_then(|read| read::found(screen, read, put));
+            .and_then(|read| read::found(screen, read, near));
+        let put = screen.vi_mode_cursor.point.line.0;
         if let Some(line) = found.filter(|line| *line != put) {
             was.put_on(screen, line);
         }
+        found.is_some()
     }
 
     /// What `g v` goes by.
@@ -1074,13 +1084,22 @@ impl Joined {
         } else {
             screen.grid().cursor.point.line.0
         };
+        // A talk drawn again shorter by more lines than stood under
+        // his cursor ends above where the count has him, and no row
+        // is his by it. What his rows read may be there all the same:
+        // a block closed above him leaves them as far from the
+        // talk's end as they were. Without this he was left on the
+        // window's first row whenever a session folded a long
+        // block away over what he was reading.
         let there = row <= drawn;
         let found = was.found.or_else(|| {
-            there.then(|| {
+            if there {
                 was.put(screen, seen.off);
                 self.finds(screen, was);
-                Stood::on(screen, &self.bare).down()
-            })
+            } else if !self.finds_near(screen, was, row) {
+                return None;
+            }
+            Some(Stood::on(screen, &self.bare).down())
         });
         *stood = Some(Stood {
             cleared: Some(cleared),
@@ -3969,6 +3988,33 @@ mod tests {
                     (stood(&joined), joined.back()),
                     was,
                     "drawn again from line {anew}, {late:?} after the first"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_talk_drawn_again_much_shorter_leaves_the_cursor_on_what_he_read() {
+        // Two rows stand under his cursor, and the talk is drawn
+        // again eight lines shorter above him, then nineteen: counted
+        // from its top his line is past its end, and it's what his
+        // rows read that finds them, as far from its end as they
+        // were.
+        for from in [9, 20] {
+            let script = format!("{CHANGES_ABOVE} 0 {from} 30");
+            let (joined, _, _) = shown(&script, "end");
+            joined.stand(true);
+            joined.go(Motion::Up, 2);
+            let was = (((3, 3), "line 29".to_owned()), 0);
+            assert_eq!((stood(&joined), joined.back()), was);
+            told_until(&joined, "again");
+            let cleared = Instant::now();
+            for after in [Duration::ZERO, REDRAWN] {
+                joined.keep(cleared + after);
+                assert_eq!(
+                    (stood(&joined), joined.back()),
+                    was,
+                    "from line {from}, {after:?} after"
                 );
             }
         }
