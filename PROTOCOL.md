@@ -5856,9 +5856,14 @@ Three seams shape a link:
   on another crosses this node, which judges it as it judges any word
   of a worker's. Never one machine's that is no worker to another such,
   which link each other themselves. A stub is built field by field:
-  `session`, the `addresses` no other session living, parked or woken
-  goes by, in upper case, each once and in the order of their spelling,
-  which may be none, `relayedFrom` naming the machine it lives
+  `session`, of the `addresses` its session is judged by, 64 at most
+  as a worker's refusal reads them, those no other session living,
+  parked or woken goes by, which may be none, in upper case, each once
+  and in the order its session said them, so the node told judges the
+  session by the list its own node does and names it by the one it
+  signs with; until 11 December 2026 a stub listed every address by
+  its spelling, and of more than 64 the two nodes went by other names.
+  Then `relayedFrom` naming the machine it lives
   on, and `state` and `title` shown as a log line shows them, cut
   to 120 characters, with `fence` where it is `none`, `fence` or
   `strict` and the machine told isn't linked as a worker, so a
