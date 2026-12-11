@@ -3802,11 +3802,16 @@ ShellRoot {
                 .filter(one => one.id === "stood-1" || one.said === "stood-1")
                 .map(one => one.file), ["stood-1.json"]);
         now.lookTexts = textsStood;
-        Sessions.running = heldBefore[0];
+        // Its session gone, another of its quest held: a row of it pressed late leads to
+        // none, where a look of the folder's leads to its quest's own (Looks.js's cellFor).
+        Sessions.running = heldBefore[0].concat([ownOne]);
         now.lookAnswers = {};
-        root.same("and is listed no longer once no presence says it",
-            now.looks.waiting.concat(now.looks.reading, now.looks.history)
-                .filter(one => String(one.id).startsWith("stood:")).length, 0);
+        root.same("and is listed no longer once no presence says it, a row of it still "
+            + "drawn leading to no other session of its quest",
+            [now.looks.waiting.concat(now.looks.reading, now.looks.history)
+                .filter(one => String(one.id).startsWith("stood:")).length,
+                stoodOne === null ? "unlisted" : now.lookCell(stoodOne)], [0, null]);
+        Sessions.running = heldBefore[0];
         // A look in its second form (85PKB2's harness #2008) says at its side
         // that it asks him, then why it waits, and one asking nothing back
         // only why; its drawer leads with what happened and why it matters,

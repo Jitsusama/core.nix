@@ -140,7 +140,7 @@ function alike(one, other) {
 
 // The looks `sessions`' presences say stand, each as the looks folder tells a file,
 // `{ file, text }`: the first `MOST` of each presence, and of one look two sessions of a
-// quest both say one alone, the first by its session's address, so it's the same row
+// quest both say one alone, the one whose name here comes first, so it's the same row
 // whatever order the sessions are listed in. One another session says under the same id
 // that reads otherwise, or on another quest, is a look of its own, under its own session,
 // so no session takes another's row by saying its id.
@@ -155,11 +155,13 @@ function files(sessions) {
             }
         }
     }
-    all.sort((one, other) => one.id.localeCompare(other.id));
     const kept = [];
     for (const one of all) {
-        if (!kept.some(other => alike(one, other))) {
+        const at = kept.findIndex(other => alike(one, other));
+        if (at < 0) {
             kept.push(one);
+        } else if (one.id < kept[at].id) {
+            kept[at] = one;
         }
     }
     return kept.map(one => ({ file: `${NAMED}${one.address}:${one.said}`,
