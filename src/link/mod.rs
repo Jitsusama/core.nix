@@ -14418,8 +14418,9 @@ impl<S: Store> End<S> {
             }
             // A line kept with no word of a link, said under a name
             // a session of another machine holds and none here
-            // answers to, is no line of this machine's own sessions: it is judged as one
-            // heard over a link is ([`Self::said_by_anothers`]).
+            // answers to, is no line of this machine's own sessions:
+            // it is judged as one heard over a link is
+            // ([`Self::said_by_anothers`]).
             let passing = self.passing();
             let heard = heard_over_a_link(&body);
             let theirs =
@@ -14502,8 +14503,8 @@ impl<S: Store> End<S> {
     /// over, was said under a name a session of another machine
     /// holds and none of this machine's answers to, as the presences
     /// held here say ([`held_elsewhere_alone`]), read once for the
-    /// lines sent together and kept in `left`. On 11 December 2026 a room
-    /// refused about 110 lines in one burst that a room beside it
+    /// lines sent together and kept in `left`. On 11 December 2026 a
+    /// room refused about 110 lines in one burst that a room beside it
     /// said as its own, each as one a session living elsewhere
     /// answers to, and wrote nothing back; the one read on the
     /// sayer was kept there with no word of a link, as rooms of an
@@ -17157,8 +17158,13 @@ fn said_elsewhere_alone(reading: &Reading, let_go: BTreeSet<String>) -> BTreeSet
 /// answers to ([`names`]): what [`said_elsewhere_alone`] gives
 /// where nothing was let go, less each name no presence held as
 /// another machine's holds still ([`holds_by_its_word`]). A line
-/// said under one of those is refused by no end as one a session
-/// living elsewhere answers to, so it is this machine's to say.
+/// said under one of those is refused as one a session living
+/// elsewhere answers to by no end that holds what this one does of
+/// those sessions, so it is this machine's to say. An end reads the
+/// presences it holds itself ([`End::speaks_as`]): one yet to hear
+/// an end this machine has heard refuses the line still, for as
+/// long as that session holds the name there ([`holds_name`];
+/// council 000010: F3).
 fn held_elsewhere_alone(reading: &Reading) -> BTreeSet<String> {
     let (mut here, mut elsewhere) = (BTreeSet::new(), BTreeSet::new());
     for presence in &reading.presences {
@@ -17178,7 +17184,10 @@ fn held_elsewhere_alone(reading: &Reading) -> BTreeSet<String> {
 /// Whether `presence` holds `name`, one it answers to, by its own
 /// word and what the store keeps of it: its id for as long as the
 /// store keeps it standing ([`kept_standing`]), another name while
-/// it stands ([`stands`]). It is [`holds_name`] less how long its
+/// it stands ([`stands`]). A store reads each presence it holds as
+/// another machine's as living for as long as it holds it, so such
+/// a session is kept standing, and holds its id, until its presence
+/// is let go. It is [`holds_name`] less how long its
 /// machine has been out of reach, which each end reads of its own
 /// links: an end that says a line can't read it for the end it says
 /// to, and one that weighed its own would say a line again, at each

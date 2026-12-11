@@ -1882,7 +1882,19 @@ The lines are:
    and are left to those machines`, or, where a reading of the
    presences came up short or left a file out, so that it tells
    of no sender, `; none of that time was left to another
-   machine, since the presences held here weren't all read`. It
+   machine, since the presences held here weren't all read`. This
+   reading leaves more than a catch-up does, below, and is kept
+   so: it leaves a line under a name whose every holder on
+   another machine has said its end, which a catch-up says. It
+   reads what was said before the link's reach, a day back at
+   most, so the session that said a line it reads has had up to
+   a day to end; read as this machine's own, a line such a
+   session of another machine said would go to this machine's
+   maker up to a day late, as each did on 8 December 2026. What
+   that costs: a line a
+   session of this machine said under such a name before the
+   link's reach, where no presence of that session is held any
+   longer, is said by no machine. It
    reads back only for an end it reads as its maker for itself,
    as it weighs a take: by the record laid as this machine was
    made, over a link a pinned key proved, never by that end's
@@ -2008,10 +2020,15 @@ The lines are:
    machine's holds, and that no session of this machine's answers
    to, is judged as one heard over a link is: it is its sender's
    machine's to say. Such a session holds its id for as long as
-   its presence is kept standing, and each other name it answers
-   to until its own word says it ended, as the end that refuses a
+   its presence is kept standing, which a presence held as
+   another machine's is until it is let go, and each other name
+   it answers to while its presence is kept standing and its own
+   word says no end, as the end that refuses a
    worker's line reads one; how long its machine has been out of
    reach is not weighed, which each end reads of its own links.
+   So a line under an address is left while one session of
+   another machine that answers to it holds it, though another
+   that answered to it has said its end.
    An end
    that takes this machine's words as a worker's, the machine
    that made it or a room beside it, is sent none of them, and
@@ -2030,7 +2047,13 @@ The lines are:
    one whose sender a session here answers to as well, and one no
    presence held answers to, and one said under an address whose
    every answerer on another machine has said its end, which
-   the end it goes to refuses for no session living elsewhere.
+   the end it goes to refuses for no session living elsewhere
+   once it has heard each end too: it takes the line as its
+   sender's last words where it keeps a session gone from this
+   machine that answered to the name, and has it wait for its
+   sender's presence where it keeps none. An end yet to hear an
+   end this machine has heard refuses the line each time it is
+   said, for as long as that session holds the name there.
    The rule as first written, main's for part of 11 December
    2026, left such a line as well, to a machine with no session
    to say it. Until this rule a room said each
