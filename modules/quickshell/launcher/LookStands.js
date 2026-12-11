@@ -42,7 +42,8 @@ const TOLD_MOST = 600;
 const STATES = ["waiting", "opened"];
 // What one may be about, and of those what opens here: a page or a pull request, on the
 // web, at an address naming no account ahead of its host and holding no backslash, either
-// of which reads as another host than it opens.
+// of which reads as another host than it opens; and a page of this machine's own sites
+// (LookCopies.js's sitePage).
 const KINDS = ["pr", "page", "file", "diff", "terminal"];
 const ON_THE_WEB = ["pr", "page"];
 const WEB = /^https:\/\/[^\s/@\\]+(?:\/[^\s\\]*)?$/u;
@@ -94,6 +95,13 @@ function choicesOf(given) {
             follows: one.follows }));
 }
 
+// Whether a look of `kind` at `target` is opened here by its address: a page or a pull
+// request on the web, or a page of this machine's own sites.
+function opensHere(kind, target) {
+    return (ON_THE_WEB.includes(kind) && WEB.test(target))
+        || (kind === "page" && LookCopies.sitePage(target));
+}
+
 // The look's record, as its file would hold it, that `given`, one of `session`'s
 // presence's looks, says; null where it names no plain id, no title, time, state or kind a
 // look has, nothing its kind opens, or its session goes by no address. One about anything
@@ -111,7 +119,7 @@ function record(session, given) {
         || !STATES.includes(given.state) || !KINDS.includes(given.kind)) {
         return null;
     }
-    const web = ON_THE_WEB.includes(given.kind) && WEB.test(target);
+    const web = opensHere(given.kind, target);
     const named = given.kind === "file"
         ? LookCopies.whole(given.copy, Looks.questOf(session)) : null;
     const whole = named !== null && (named.picture || WORDS.test(named.path)) ? named : null;
@@ -267,14 +275,50 @@ function seen(one) {
     return { value: "seen", label: told(one?.act, NAME_MOST) || "Seen" };
 }
 
-// Whether telling its session he saw it is all look `one` waits for: it offers no choice
-// and takes no words of his (the harness's seen word, taken only for such a look).
+// Whether look `one` takes nothing of his: it takes no words and `offered`, the choices he
+// can press now, are none, so that he saw it is all there is to give it, and no session
+// waits on that. One that wants a choice it offers none for still takes one, as its row
+// says it asks (LookForm.js's asksBack), where one whose every choice was held back doesn't.
+function takesNothing(one, offered) {
+    const wanted = Array.isArray(one?.wants?.choices) && one.wants.choices.length > 0;
+    return one?.wants?.words !== true && offered.length === 0
+        && !(wanted && (one?.offers ?? []).length === 0);
+}
+
+// Whether telling its session he saw it is all look `one` waits for: one a presence says
+// that takes nothing of his by the choices it was written with (the harness's seen word,
+// taken only for such a look).
 function seenSettles(one) {
-    return stood(one) && (one.offers ?? []).length === 0 && one.wants?.words !== true;
+    return stood(one) && takesNothing(one, one?.offers ?? []);
 }
 
 // Whether look `one` can be cleared from his list: any look with a file to settle, and
 // one a presence says only where being seen settles it, since nothing else reaches it.
 function clears(one) {
     return !stood(one) || seenSettles(one);
+}
+
+// Whether Return on look `one` is the reading of it and opens nothing: it waits, asks
+// nothing of him, and all it would open is its session's window, where nothing says why he
+// is there. Its side said what happened and why it matters, which is all such a look
+// carries (Joel, 2026-12-11: "it just goes to the pi session, and does nothing, and never
+// goes away"). One that names a page, a pull request or a copy of a file opens that still.
+// One a presence says is taken at more than its word: saying it asks nothing while it
+// offers a choice or takes his words, it is no read, and leads to its session as before.
+function readsWhole(one) {
+    return one?.state === "waiting" && one.asks === false && one.kind === "terminal"
+        && (!stood(one) || takesNothing(one, one.offers ?? []));
+}
+
+// The looks of `listed` that are look `one`, a session's want, said by that session's
+// presence too (besideWants): read, they leave his list with it, since its session lowers
+// the want once he saw it and may say the look in its presence long after. Only those
+// his seeing settles: one of that title that waits on a choice or his words stays.
+function twins(one, listed) {
+    if (one?.want === undefined) {
+        return [];
+    }
+    const named = `${one.want.address}\n${told(one.title, NAME_MOST)}`;
+    return listed.filter(other => seenSettles(other)
+        && `${other.address}\n${other.title}` === named);
 }

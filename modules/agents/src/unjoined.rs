@@ -63,7 +63,7 @@ pub fn held_unshown<'a, S: std::hash::BuildHasher, T: std::hash::BuildHasher>(
 
 /// Whether `hold` is a plain word led by a letter or a digit, as the
 /// shell holds a hold's id to before a window joins it.
-fn plain(hold: &str) -> bool {
+pub(crate) fn plain(hold: &str) -> bool {
     let word = |letter: char| letter.is_ascii_alphanumeric() || "._-".contains(letter);
     hold.starts_with(|first: char| first.is_ascii_alphanumeric()) && hold.chars().all(word)
 }

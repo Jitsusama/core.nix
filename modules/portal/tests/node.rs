@@ -23,6 +23,7 @@ use std::time::Duration;
 
 use portal::cells;
 use portal::lines;
+use portal::looks::answer::{Answer, Names, Pick};
 use portal::node::{self, Heard, Named, Node};
 use portal::reach::{self, Reach, Sprouting};
 use portal::sprout::Started;
@@ -578,18 +579,6 @@ fn the_session_that_holds_a_start_is_found_among_the_node_s_sessions() {
     let mirror = cell("MIRROR", "π - The Mirror Builds - world", "quiet");
     let stand_in = start(json!([gate("quiet"), mirror]), sessions);
     let node = node_of(&stand_in);
-    // New work asked from a cell is asked from the folder the node
-    // says its session works in, and from none where it says none.
-    let held = node::cells(&node, |_| {}).expect("the stand-in answers");
-    let from = |address: &str| {
-        let reach = Reach {
-            node: node.clone(),
-            socket: None,
-        };
-        reach.works_in(&cells::at(&held, address).expect("it's held"))
-    };
-    let works = Path::new("/home/joel/src/core.nix").to_owned();
-    assert_eq!((from("GATE01"), from("MIRROR")), (Some(works), None));
     let listed = node::holds(&node).expect("the stand-in lists them");
     assert_eq!(
         listed[0],
@@ -736,6 +725,31 @@ fn the_sessions_that_ended_for_good_are_watched_and_a_node_without_the_kind_hold
     assert!(
         node::ends(&node, |_| {}).is_none(),
         "a node that refused the kind was taken to hold no ends"
+    );
+}
+
+#[test]
+fn a_choice_he_picked_is_his_answer_s_steer_with_the_choice_s_value_whole() {
+    let (_folder, node, told) =
+        answering(|asked| json!({"id": asked["id"], "steered": {"machine": "skiff"}}));
+    let picked = Pick {
+        value: " keep\tit".to_owned(),
+        label: "Keep It".to_owned(),
+    };
+    let answer = Answer {
+        address: "gate01".to_owned(),
+        names: Names::Look("L7".to_owned()),
+        raised: Some(4),
+        picked: Some(Box::new(picked)),
+    };
+    node::saw(&node, &answer, 1_796_731_200).expect("the node hands it on");
+    // The steer that says he saw a look, with the choice's value in
+    // that word's place letter for letter, and never its label.
+    let steer = json!({"act": "answer", "look": "L7", "from": "joel",
+        "at": "2026-12-08T12:00:00.000Z", "value": " keep\tit", "raised": 4});
+    assert_eq!(
+        heard(&told, "the steer"),
+        json!({"id": 2, "ask": "steer", "address": "GATE01", "steer": steer})
     );
 }
 

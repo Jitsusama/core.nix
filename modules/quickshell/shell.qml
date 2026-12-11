@@ -77,6 +77,23 @@ ShellRoot {
         value: theLock.held
     }
 
+    // The want bell is held once his keys have been still an hour, and rings
+    // again from his first key (Still.qml). Naming it here also starts it
+    // with the shell, so its line is written from the start.
+    Binding {
+        target: Sessions
+        property: "stillAnHour"
+        value: Still.gone
+    }
+
+    // Its line says the lock's word beside his keys', the one the bell
+    // reads above, for what outside the shell weighs a key by it.
+    Binding {
+        target: Still
+        property: "locked"
+        value: theLock.held
+    }
+
     Arrivals {
         launcher: theLauncher
     }

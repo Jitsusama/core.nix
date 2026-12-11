@@ -20,6 +20,11 @@
 //! session's presence says it. One nothing here opened is
 //! answered nothing.
 //!
+//! Return on a look that offers choices goes a level in instead
+//! (levels.rs): its first row opens it as above and each row under
+//! that is a choice, which Return tells its session as his
+//! launcher's buttons do. Leaving the level tells nobody a thing.
+//!
 //! `dd` on a look, or `d` over looks selected, is his launcher's
 //! Clear: each one's session is told he saw it with nothing opened
 //! and nothing asked first, since it closes nothing, and the row
@@ -29,12 +34,18 @@
 
 use std::io::Write;
 
+use terminal_kit::layout::cut;
+
 use super::super::Window;
 use crate::cells::{self, Cell};
 use crate::finder::Found;
-use crate::looks::answer::{Lowered, Pointed, Tell};
+use crate::looks::answer::{self, Lowered, Pointed, Tell, Unsent};
 use crate::looks::{self, Kind, Look};
 use crate::opener::Open;
+
+/// The most squares of a choice's label a note says, so the name of
+/// the cell told and how it went keep the rest of a narrow line.
+const PICKED: usize = 32;
 
 impl<Out: Write> Window<Out> {
     /// The cell of the session that points at a look on its own
@@ -74,9 +85,10 @@ impl<Out: Write> Window<Out> {
         let said = match tell.map(|tell| self.lowers.send(tell)) {
             Some(Ok(())) => format!("telling {by} you saw it"),
             Some(Err(_)) => format!("couldn't tell {by} you saw it"),
-            None if only.asks => {
-                "it wants an answer of yours: nothing here gives one yet".to_owned()
+            None if answer::offered(only) => {
+                "it wants an answer of yours: Return lists them".to_owned()
             }
+            None if only.asks => "it wants an answer of yours, given in its cell".to_owned(),
             None => format!("nothing here can tell {by} you saw it"),
         };
         self.modes.note = Some(vec![said]);
@@ -108,6 +120,35 @@ impl<Out: Write> Window<Out> {
             stay => vec![telling, format!("{stay} left listed")],
         });
         true
+    }
+
+    /// Tells the session of the look he went in to which of its
+    /// choices he picked, the `nth`, and says so, back in the list
+    /// of looks. It's told only while the look the node lists now
+    /// is the one he read (looks/answer.rs): of one that has gone
+    /// or is another nothing is sent, and the line says which.
+    pub(super) fn answers_with(&mut self, drawn: &Look, nth: usize) {
+        let all = cells::sessions(&self.held);
+        let listed = self.pointed(&all);
+        let stands = listed.iter().find(|look| look.key == drawn.key);
+        let label = drawn.offers.choices.get(nth);
+        let label = cut(label.map_or("", |choice| &choice.label), PICKED);
+        let by = &drawn.by;
+        let tell = answer::picked(drawn, stands, nth).map(|answer| Tell {
+            answer,
+            by: by.clone(),
+        });
+        // A thread that has gone tells nobody: the look stays.
+        let said = match tell.map(|tell| self.lowers.send(tell)) {
+            Ok(Ok(())) => format!("telling {by} you picked \"{label}\""),
+            Ok(Err(_)) => format!("couldn't tell {by} you picked \"{label}\""),
+            Err(Unsent::Gone) => "that look is gone: nothing was sent".to_owned(),
+            Err(Unsent::Another) => format!("{by} asks something else now: nothing was sent"),
+            Err(Unsent::Unnamed) => format!("nothing here can tell {by} you picked \"{label}\""),
+            Err(Unsent::Long) => format!("\"{label}\" is too long to send from here"),
+        };
+        self.out();
+        self.modes.note = Some(vec![said]);
     }
 
     /// Has the page or the file here a look points at opened, and
@@ -153,16 +194,22 @@ impl<Out: Write> Window<Out> {
     pub(in crate::window) fn opened(&mut self, pointed: Pointed) {
         let opened = match pointed {
             Pointed::Page(opened) => opened,
-            Pointed::Seen(Lowered { by, went }) => {
+            Pointed::Seen(Lowered { by, went, picked }) => {
                 // A look its session was told of is no longer the
                 // node's to list: the list is asked for again, so
                 // the row leaves with no key of his.
                 if went.is_ok() {
                     self.read_lines();
                 }
+                // What he did is said as he did it: a choice by
+                // what it read as.
+                let did = picked.map_or_else(
+                    || "saw it".to_owned(),
+                    |label| format!("picked \"{}\"", cut(&label, PICKED)),
+                );
                 let said = match went {
-                    Ok(()) => format!("{by} is told you saw it"),
-                    Err(why) => format!("couldn't tell {by} you saw it: {why}"),
+                    Ok(()) => format!("{by} is told you {did}"),
+                    Err(why) => format!("couldn't tell {by} you {did}: {why}"),
                 };
                 self.modes.note = Some(vec![said]);
                 return;

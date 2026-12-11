@@ -634,6 +634,16 @@ QtObject {
             [null, null, null, null, null]);
         expect("a carried look saying no kind is read by its target",
             carrying({ title: "Hull", target: "https://github.com/o/r/pull/9" }).kind, "pr");
+        // A page of this machine's own sites is one a want's look opens here too.
+        const sited = target => {
+            const one = carrying({ kind: "page", title: "Hull", target: target });
+            return one === null ? null : [one.kind, one.target];
+        };
+        expect("a want pointing at a page of this machine's own sites opens it here, and at "
+            + "another port of it, or an account ahead of it, nothing",
+            [sited("http://sites.localhost:8484/disk/"), sited("http://sites.localhost:9/disk/"),
+                sited("http://sites.localhost:8484@evil.example/")],
+            [["page", "http://sites.localhost:8484/disk/"], null, null]);
         // A room's file whose want carries its words is a look here, which a copy of them
         // written on this machine opens: it was a row of choices with nothing to read them
         // against (WCJQSG, 2026-12-10).
@@ -1070,6 +1080,61 @@ QtObject {
                     copy: null })])]).waiting.map(each => each.kind)],
             [[["terminal", "ROOM01"]], [["terminal", "ROOM01"]], [["terminal", "ROOM01"]],
                 ["terminal"]]);
+        // A page of this machine's own sites, which serve on loopback alone, is opened
+        // here whichever machine's session points at it: a room said "The disk's page is
+        // on your laptop" and its row led to the room's session, the page unopened
+        // (2026-12-11). Only a page, at that host and port, naming no account.
+        const site = "http://sites.localhost:8484";
+        expect("a page of this machine's own sites opens here as one on the web does, and "
+            + "nothing near it: another port or host, an account ahead of it or in it, a "
+            + "backslash, a path begun by a second slash, anything ahead of the address, or "
+            + "a pull request said there",
+            [led(`${site}/disk/`), led(`${site}/`), led("http://sites.localhost:8485/disk/"),
+                led(`${site}//evil.example/`), led(`steam://run/1?u=${site}/`),
+                led("http://sites.localhost/disk/"), led(`${site}@evil.example/`),
+                led(`${site}/a@b`), led(`${site}/a\\b`), led("http://localhost:8484/disk/"),
+                listed([seat("ROOM01", [said({ kind: "pr", target: `${site}/disk/` })])])
+                    .waiting.map(each => each.kind)],
+            [[["page", `${site}/disk/`]], [["page", `${site}/`]]].concat(
+                Array.from({ length: 8 }, () => [["terminal", "ROOM01"]]), [["terminal"]]));
+        // What Return does on one that asks nothing and would open only its session's
+        // window: it reads it, where one that asks, or names a thing that opens here, or
+        // waits no longer, is opened or gone to as before.
+        const firstOf = more => {
+            const all = listed([seat("ROOM01", [said(Object.assign({ kind: "terminal",
+                target: "s-ROOM01", choices: [], asks: false, copy: null }, more))])]);
+            return all.reading.concat(all.waiting)[0];
+        };
+        expect("Return is the reading of a look that asks nothing and would open only its "
+            + "session's window, a room's file or diff that leads there among them, and of "
+            + "no look that asks, names a page or a copy that opens here, no longer waits, "
+            + "or says it asks nothing while it offers a choice or takes his words",
+            [LookStands.readsWhole(firstOf({})), LookStands.readsWhole(firstOf({ kind: "diff" })),
+                LookStands.readsWhole(firstOf({ kind: "file", target: "/room/a.md" })),
+                LookStands.readsWhole(firstOf({ asks: true })),
+                LookStands.readsWhole(firstOf({ asks: undefined })),
+                LookStands.readsWhole(firstOf({ kind: "page", target: `${site}/disk/` })),
+                LookStands.readsWhole(firstOf({ kind: "pr", target: "https://e.com/pull/1" })),
+                LookStands.readsWhole(firstOf({ kind: "file", copy: copyOf({}) })),
+                LookStands.readsWhole(Object.assign({}, firstOf({}), { state: "opened" })),
+                LookStands.readsWhole(null),
+                LookStands.readsWhole(firstOf({ choices: [{ value: "yes", label: "Yes" }] })),
+                LookStands.readsWhole(firstOf({ words: true }))],
+            [true, true, true, false, false, false, false, false, false, false, false, false]);
+        // A want's look that its session's presence says too: read, both leave.
+        const aWant = (title, address) => ({ title: title, want: { address: address } });
+        const newsTwin = listed([seat("2AF2DH", [said({ id: "news", kind: "terminal",
+            target: "s-2AF2DH", choices: [], asks: false, copy: null })])]).reading[0];
+        const twinned = (title, address) => LookStands.twins(aWant(title, address),
+            [newsTwin, one, lied, filedSo]).map(each => each.id);
+        expect("the looks a presence says of the thing its session's want is are found by "
+            + "its session and its title, read on one line, where his seeing settles them, "
+            + "and none for one of that title that waits on his choice, a look that is no "
+            + "want, another session's, another title, or a file of the looks folder",
+            [twinned(" World's  branches ", "2AF2DH"), LookStands.twins(one, [one]),
+                twinned("World's branches", "ROOM01"), twinned("Another", "2AF2DH"),
+                LookStands.twins(aWant("World's branches", "2AF2DH"), [filedSo])],
+            [["stood:2AF2DH:news"], [], [], [], []]);
         const unread = [said({ id: "" }), said({ id: "a\u202eb" }), said({ title: " " }),
             said({ id: "want:ROOM01:approval@2026-11-08T12:00:00.000Z" }),
             said({ id: "x".repeat(129) }), said({ title: "\u202e\u200b" }),

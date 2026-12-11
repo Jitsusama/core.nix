@@ -7,17 +7,28 @@
 //! opened from either is done with in both.
 //!
 //! It's sent on a thread of its own, so a key never waits on the
-//! node, and how it went is said back. A look that offers him a
-//! choice or wants his words is answered by nothing here. One a
-//! presence alone says has no want behind it, and is answered by
-//! its own id, which its session's harness takes for a look that
-//! asks nothing but to be seen (agentic-harness.pi, `seenSteered`).
+//! node, and how it went is said back. One a presence alone says
+//! has no want behind it, and is answered by its own id, which its
+//! session's harness takes for a look that asks nothing but to be
+//! seen (agentic-harness.pi, `seenSteered`).
+//!
+//! A look that offers him choices is answered the same way with
+//! the one he picks (`picked`), by a key of his in the list of that
+//! one look and by nothing else. Its session's harness takes a
+//! pick only for the want or the look it names, at the raising it
+//! names, and only where the value is one the look offers (read at
+//! agentic-harness.pi 659a251e: lib/internal/session/wants.ts,
+//! `answer`, and extensions/mesh-workflow/steer.ts,
+//! `answerLookSteered`). It skips the raising where none is named,
+//! so the raising goes wherever the look says one. A look that
+//! wants his words is still answered by nothing here.
 
 use std::sync::mpsc::{self, Sender};
 use std::thread;
 
 use serde_json::Value;
 
+use super::Look;
 use crate::cells;
 use crate::node::{self, Node};
 use crate::opener::Opened;
@@ -28,6 +39,15 @@ const RAISED_MOST: u64 = (1 << 53) - 1;
 
 /// The most letters a look's id is taken to have.
 const ID_MOST: usize = 128;
+
+/// The most bytes of a choice's value that are sent. A value goes
+/// letter for letter, as its session said it, so one past this is
+/// never sent cut: it isn't sent.
+const VALUE_MOST: usize = 256;
+
+/// What tells a session he saw its look: the one value a look that
+/// asks nothing offers.
+const SEEN: &str = "seen";
 
 /// What an answer names.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,9 +60,18 @@ pub enum Names {
     Look(String),
 }
 
-/// What tells a session he has seen the look it wants seen: the
-/// answer his launcher sends as it opens one that asks nothing
-/// back (modules/agents/src/wants.rs, `answer_of`).
+/// A choice of a look's that he picked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pick {
+    /// What its session is told, letter for letter as it said it.
+    pub value: String,
+    /// What it read as where he picked it.
+    pub label: String,
+}
+
+/// What tells a session he has seen the look it wants seen, or
+/// which of its choices he picked: the answer his launcher sends
+/// (modules/agents/src/wants.rs, `answer_of`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Answer {
     /// The address of the session's cell.
@@ -51,46 +80,62 @@ pub struct Answer {
     pub names: Names,
     /// Which raising of that, where the session counts them.
     pub raised: Option<u64>,
+    /// The choice he picked; none where it says only that he saw
+    /// the look. Kept apart, so an answer handed to the thread that
+    /// sends it stays small.
+    pub picked: Option<Box<Pick>>,
 }
 
-/// What answers a want that he saw its look, where having seen it
-/// is the one thing it offers and `address` is its session's cell.
-/// The want is named as the harness names it, so one whose kind
-/// isn't a plain word or whose instant can't be read is answered
-/// by nothing here.
-pub(super) fn seen(wants: &Value, address: &str) -> Option<Answer> {
-    let choices = wants["ask"]["choices"].as_array()?;
-    let [only] = choices.as_slice() else {
-        return None;
-    };
+impl Answer {
+    /// The value its session is told.
+    pub fn value(&self) -> &str {
+        self.picked.as_ref().map_or(SEEN, |pick| &pick.value)
+    }
+}
+
+/// What an answer names, and which raising of it where its session
+/// counts them: all of an answer but the cell it goes to.
+pub type Named = (Names, Option<u64>);
+
+/// What an answer to a want names. The want is named as the harness
+/// names it, so one whose kind isn't a plain word or whose instant
+/// can't be read is answered by nothing here.
+pub(super) fn wanted(wants: &Value) -> Option<Named> {
     let kind = wants["kind"].as_str()?;
     let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
     let worded = !kind.is_empty() && kind.len() <= 64 && kind.chars().all(plain);
     let since = cells::instant(wants["since"].as_str()?)?;
     let (second, parts) = since.split_once('.')?;
     let raised = wants["ask"]["raised"].as_u64();
-    (only["value"] == "seen" && worded).then(|| Answer {
+    let raised = raised.filter(|count| (1..=RAISED_MOST).contains(count));
+    let want = format!("{kind}@{second}.{}Z", &parts[..3]);
+    worded.then_some((Names::Want(want), raised))
+}
+
+/// What answers a want that he saw its look, where having seen it
+/// is the one thing it offers and `address` is its session's cell.
+pub(super) fn seen(wants: &Value, address: &str) -> Option<Answer> {
+    let choices = wants["ask"]["choices"].as_array()?;
+    let [only] = choices.as_slice() else {
+        return None;
+    };
+    let (names, raised) = wanted(wants)?;
+    (only["value"] == SEEN).then(|| Answer {
         address: address.to_owned(),
-        names: Names::Want(format!("{kind}@{second}.{}Z", &parts[..3])),
-        raised: raised.filter(|count| (1..=RAISED_MOST).contains(count)),
+        names,
+        raised,
+        picked: None,
     })
 }
 
-/// What answers a look a presence alone says, as it is `given`
-/// there, that he saw it; whose cell it goes to is put in by who
-/// knows it. The harness takes that word only for a look that
-/// offers no choice and wants no words of his, while it waits or
-/// was opened, and only naming the raising the look says where it
-/// says one: any other is answered by nothing here, and so is one
-/// whose raising is no count or whose id isn't a plain line, a
-/// letter that draws nothing or orders those beside it in it.
-pub(super) fn stood(given: &Value) -> Option<Answer> {
-    let picks = match &given["choices"] {
-        Value::Null => false,
-        Value::Array(choices) => !choices.is_empty(),
-        _ => true,
-    };
-    let words = !matches!(given["words"], Value::Null | Value::Bool(false));
+/// What an answer to a look a presence alone says names, as it is
+/// `given` there: the look's own id. The harness takes an answer
+/// only while the look waits or was opened, and only naming the
+/// raising the look says where it says one: any other is answered
+/// by nothing here, and so is one whose raising is no count or
+/// whose id isn't a plain line, a letter that draws nothing or
+/// orders those beside it in it.
+pub(super) fn standing(given: &Value) -> Option<Named> {
     let stands = matches!(given["state"].as_str(), Some("waiting" | "opened"));
     let id = given["id"].as_str()?;
     let plain = id.trim() == id && !id.chars().any(crate::journal::unseen);
@@ -100,10 +145,89 @@ pub(super) fn stood(given: &Value) -> Option<Answer> {
     };
     // One with no id is no look at all (looks.rs).
     let sized = id.len() <= ID_MOST;
-    (!picks && !words && stands && plain && sized).then(|| Answer {
+    (stands && plain && sized).then(|| (Names::Look(id.to_owned()), raised))
+}
+
+/// What answers a look a presence alone says, as it is `given`
+/// there, that he saw it; whose cell it goes to is put in by who
+/// knows it. The harness takes that word only for a look that
+/// offers no choice and wants no words of his.
+pub(super) fn stood(given: &Value) -> Option<Answer> {
+    let picks = match &given["choices"] {
+        Value::Null => false,
+        Value::Array(choices) => !choices.is_empty(),
+        _ => true,
+    };
+    let words = !matches!(given["words"], Value::Null | Value::Bool(false));
+    let (names, raised) = standing(given)?;
+    (!picks && !words).then(|| Answer {
         address: String::new(),
-        names: Names::Look(id.to_owned()),
+        names,
         raised,
+        picked: None,
+    })
+}
+
+/// Whether a look's choices are answered from here: it offers some,
+/// something here names it to its session and the node holds that
+/// session's cell. Any other is still answered in its cell.
+pub fn offered(look: &Look) -> bool {
+    let named = look.offers.names.is_some() && look.address.is_some();
+    named && !look.offers.choices.is_empty()
+}
+
+/// Why a choice he picked is sent to nobody.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unsent {
+    /// The look is no longer listed.
+    Gone,
+    /// The look listed now isn't the one he went in to: its session
+    /// raised it again, wants another thing, says other words of
+    /// it, points it elsewhere, offers other choices or has another
+    /// cell.
+    Another,
+    /// Nothing here names the look to its session, or the node
+    /// holds no cell for that session.
+    Unnamed,
+    /// The choice's value is longer than is sent.
+    Long,
+}
+
+/// What answers a look with the `nth` choice of it as it was
+/// `drawn` when he went in to its choices, where `stands` is the
+/// look listed under its key now. A pick is of the one look he
+/// read: where that has gone or is another now nothing is sent,
+/// since what he picked may be no answer to what stands. The
+/// harness holds a pick to the raising it names, but one that
+/// counts no raisings can say another question under the same
+/// name and the same choices, so all he read is held here.
+///
+/// # Errors
+///
+/// Why nothing is sent, where nothing is.
+pub fn picked(drawn: &Look, stands: Option<&Look>, nth: usize) -> Result<Answer, Unsent> {
+    let stands = stands.ok_or(Unsent::Gone)?;
+    // What he read is all the look says but how long it has stood
+    // and what its session is called, which ask him nothing.
+    let read = |look: &Look| Look {
+        ago: String::new(),
+        by: String::new(),
+        ..look.clone()
+    };
+    let same = read(stands) == read(drawn);
+    let choice = drawn.offers.choices.get(nth).filter(|_| same);
+    let choice = choice.ok_or(Unsent::Another)?;
+    let whose = drawn.offers.names.clone().zip(drawn.address.clone());
+    let ((names, raised), address) = whose.ok_or(Unsent::Unnamed)?;
+    if choice.value.len() > VALUE_MOST {
+        return Err(Unsent::Long);
+    }
+    let (value, label) = (choice.value.clone(), choice.label.clone());
+    Ok(Answer {
+        address,
+        names,
+        raised,
+        picked: Some(Box::new(Pick { value, label })),
     })
 }
 
@@ -114,12 +238,14 @@ pub struct Tell {
     pub by: String,
 }
 
-/// How telling a cell he saw its look went: why not, where it
-/// didn't.
+/// How telling a cell he saw its look went, or which of its
+/// choices he picked: why not, where it didn't.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Lowered {
     pub by: String,
     pub went: Result<(), String>,
+    /// What the choice he picked read as, where he picked one.
+    pub picked: Option<String>,
 }
 
 /// What comes back of a look he opened: how opening its page went,
@@ -137,7 +263,8 @@ pub fn telling(node: Node, heard: impl Fn(Lowered) + Send + 'static) -> Sender<T
     thread::spawn(move || {
         for Tell { answer, by } in all {
             let went = node::saw(&node, &answer, cells::now());
-            heard(Lowered { by, went });
+            let picked = answer.picked.map(|pick| pick.label);
+            heard(Lowered { by, went, picked });
         }
     });
     said
@@ -180,6 +307,7 @@ mod tests {
             address: "MIRROR".to_owned(),
             names: Names::Want("look@2026-12-08T11:00:00.000Z".to_owned()),
             raised: Some(3),
+            picked: None,
         };
         assert_eq!(answer(whole), Some(told.clone()));
         let parts = wanting("s1", ("look", "2026-12-08T11:00:00.7654Z"), &seen, 0);
@@ -232,6 +360,7 @@ mod tests {
             address: "MIRROR".to_owned(),
             names: Names::Look("L7".to_owned()),
             raised: Some(3),
+            picked: None,
         };
         assert_eq!(
             answer(saying("s1", json!({"raised": 3}))),
@@ -280,6 +409,112 @@ mod tests {
         }
     }
 
+    /// The one look of a session that offers `choices`, as the node
+    /// lists it and with the one cell this node holds.
+    fn offering(session: Value) -> Look {
+        let mut looks = among(&[session], 1_796_731_200, |id| {
+            (id == "s1").then(|| ("MIRROR".to_owned(), "The Mirror Builds".to_owned()))
+        });
+        looks.remove(0)
+    }
+
+    #[test]
+    fn a_pick_goes_as_its_look_said_it_and_only_while_the_look_he_read_stands() {
+        let since = "2026-12-08T11:00:00Z";
+        let two = json!([{"value": " keep\tit", "label": "Keep It"}, {"value": "roll-back"}]);
+        let drawn = offering(wanting("s1", ("look", since), &two, 2));
+        // The value goes letter for letter, the want named as the
+        // harness names it and at the raising it says.
+        let pick = |value: &str, label: &str| Answer {
+            address: "MIRROR".to_owned(),
+            names: Names::Want("look@2026-12-08T11:00:00.000Z".to_owned()),
+            raised: Some(2),
+            picked: Some(Box::new(Pick {
+                value: value.to_owned(),
+                label: label.to_owned(),
+            })),
+        };
+        let kept = picked(&drawn, Some(&drawn), 0);
+        assert_eq!(kept, Ok(pick(" keep\tit", "Keep It")));
+        assert_eq!(kept.expect("sent").value(), " keep\tit");
+        let rolled = picked(&drawn, Some(&drawn), 1);
+        assert_eq!(rolled, Ok(pick("roll-back", "roll-back")));
+        // A look that has gone, was raised again, began at another
+        // instant or offers other choices is another: nothing goes.
+        assert_eq!(picked(&drawn, None, 0), Err(Unsent::Gone));
+        let other = json!([{"value": " keep\tit", "label": "Keep It"}, {"value": "drop"}]);
+        for (now, why) in [
+            (wanting("s1", ("look", since), &two, 3), "raised again"),
+            (
+                wanting("s1", ("look", "2026-12-08T11:00:01Z"), &two, 2),
+                "later",
+            ),
+            (wanting("s1", ("look", since), &other, 2), "other choices"),
+            (wanting("s2", ("look", since), &two, 2), "another cell's"),
+        ] {
+            let stands = offering(now);
+            let sent = picked(&drawn, Some(&stands), 0);
+            assert_eq!(sent, Err(Unsent::Another), "{why}");
+        }
+        assert_eq!(picked(&drawn, Some(&drawn), 2), Err(Unsent::Another));
+        // So is one that says another title or points elsewhere
+        // under the same name, as a session that counts no raisings
+        // can; one only older, or whose session was renamed, isn't.
+        let retitled = Look {
+            title: "Another plan".to_owned(),
+            ..drawn.clone()
+        };
+        let moved = Look {
+            target: "https://tern.example/another".to_owned(),
+            ..drawn.clone()
+        };
+        for (stands, why) in [(retitled, "retitled"), (moved, "points elsewhere")] {
+            let sent = picked(&drawn, Some(&stands), 0);
+            assert_eq!(sent, Err(Unsent::Another), "{why}");
+        }
+        let later = Look {
+            ago: "3 h".to_owned(),
+            by: "The Mirror, Renamed".to_owned(),
+            ..drawn.clone()
+        };
+        let sent = picked(&drawn, Some(&later), 0);
+        assert_eq!(sent, Ok(pick(" keep\tit", "Keep It")), "only older");
+        // One the node holds no cell for, or whose want nothing
+        // here names, is told nothing.
+        for unnamed in [
+            wanting("s2", ("look", since), &two, 2),
+            wanting("s1", ("lo ok", since), &two, 2),
+        ] {
+            let drawn = offering(unnamed);
+            assert_eq!(picked(&drawn, Some(&drawn), 0), Err(Unsent::Unnamed));
+        }
+        // A value is sent whole or not at all.
+        let sized = |bytes: usize| {
+            let long = json!([{"value": "v".repeat(bytes), "label": "Long"}, {"value": "b"}]);
+            let drawn = offering(wanting("s1", ("look", since), &long, 2));
+            picked(&drawn, Some(&drawn), 0).map(|answer| answer.value().len())
+        };
+        assert_eq!(sized(VALUE_MOST), Ok(VALUE_MOST));
+        assert_eq!(sized(VALUE_MOST + 1), Err(Unsent::Long));
+    }
+
+    #[test]
+    fn a_pick_of_a_look_only_a_presence_says_names_its_id_and_its_raising() {
+        let look = json!({"id": "L7", "title": "The plan", "kind": "page",
+            "target": "https://tern.example/plan", "state": "waiting", "asks": true,
+            "raised": 4, "choices": [{"label": "Keep It"}, {"label": "Drop It"}]});
+        let session = json!({"key": "session:s1", "kind": "session",
+            "presence": {"looks": [look]}});
+        let drawn = offering(session);
+        let sent = picked(&drawn, Some(&drawn), 1).expect("sent");
+        assert_eq!(sent.names, Names::Look("L7".to_owned()));
+        assert_eq!(sent.raised, Some(4), "the raising its presence says");
+        // A presence's choice is told by its label, which is its
+        // value in its look's own file.
+        assert_eq!(sent.value(), "Drop It");
+        assert_eq!(sent.address, "MIRROR");
+    }
+
     #[test]
     fn each_answer_sent_is_told_in_turn_and_how_it_went_said_back() {
         // No node is there to tell: each is said as it went, by the
@@ -297,6 +532,7 @@ mod tests {
                 address: "MIRROR".to_owned(),
                 names: Names::Want("look@2026-12-08T11:00:00.000Z".to_owned()),
                 raised: None,
+                picked: None,
             };
             let by = by.to_owned();
             tells.send(Tell { answer, by }).expect("the thread stands");
@@ -304,8 +540,8 @@ mod tests {
         for by in ["The Mirror Builds", "The Gate"] {
             let lowered = came.recv_timeout(Duration::from_secs(10));
             let went = Err("the node didn't answer".to_owned());
-            let by = by.to_owned();
-            assert_eq!(lowered, Ok(Lowered { by, went }));
+            let (by, picked) = (by.to_owned(), None);
+            assert_eq!(lowered, Ok(Lowered { by, went, picked }));
         }
     }
 }

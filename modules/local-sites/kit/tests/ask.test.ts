@@ -152,7 +152,7 @@ it("what follows a choice is said only where the look says what happened", () =>
 it("the second form's act is taken only in four words at most, never as a choice's name", () => {
   assert.equal(asked({ ...second, act: "Open It Up and Read" }, NOW)?.act, OPEN);
   assert.equal(asked({ ...second, act: "keep it." }, NOW)?.act, OPEN);
-  assert.equal(asked({ ...second, act: "Read  It  Now" }, NOW)?.act, "Read  It  Now");
+  assert.equal(asked({ ...second, act: "See  It  Now" }, NOW)?.act, "See  It  Now");
 });
 
 it("an act hiding what draws as nothing, turning its letters or named as the launcher's is refused", () => {
@@ -164,6 +164,7 @@ it("an act hiding what draws as nothing, turning its letters or named as the lau
     "Read\u202e It",
     "Clear It",
     "clear  it.",
+    "Read  It  Now",
     "Answer",
     "Talk",
     "Go\u3164To",

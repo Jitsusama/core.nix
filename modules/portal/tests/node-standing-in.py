@@ -37,7 +37,11 @@ its entry says, that he saw it. A third session, the one that runs on
 another machine, lists in its presence a file there, with the copy of it
 its quest's folder holds on every machine: the quest, the file's place in
 that folder and the sum of its bytes; it lists it until a steer answers the
-same way. The session of the work the check starts
+same way. A fourth lists in its presence a page that asks him to pick one
+of two answers, said by their labels alone as a look's file says them, and
+lists it until a steer answers, by that look's id and raising, with one of
+those labels letter for letter: that he saw it is refused, as is any word
+the look never offered. The session of the work the check starts
 lists in its presence its own screen as a look, which nothing but its own
 cell shows and no answer here lowers. Every session works in a worktree but the
 steward's, which works in a folder, and every one ran under no fence but
@@ -256,13 +260,52 @@ WHOLE = {
     "at": (LOOKED - dt.timedelta(minutes=60)).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "raised": 3,
 }
-# Each look a presence alone says that asks only to be seen, by its id:
-# the session that says it and its entry; and the ids of those he has seen.
+# The page a fourth session points him at the same way, the oldest, which
+# asks him to pick: the session, the answers it offers, each by its label
+# and what follows it, with no value apart from the label, and the look as
+# its entry says it. Why it matters opens with one word wider than any
+# side the check's window gives, an address forty steps deep, which a side
+# breaks across rows; then fifty lines, more than a side has rows for and
+# fewer than two pages of it, each one word so that a side of any width
+# the check's window gives it holds one to a row.
+WHICH_BY = "KEYS02"
+WHICH_DEEP = "https://tern.example/keys/" + "/".join(f"step-{step:02}" for step in range(1, 41))
+WHICH_MATTERS = " ".join(
+    [
+        WHICH_DEEP,
+        *(
+            f"room-{room:02}-is-keyed-after-room-{room - 1:02}-and-waits-a-day-for-it"
+            "-while-the-node-cuts-its-key-and-says-so-to-the-rooms-beside-it"
+            for room in range(1, 51)
+        ),
+    ]
+)
+WHICH_OFFERS = [
+    ("The first room", "It is keyed now and the second waits a day."),
+    ("The second room", "It is keyed now and the first keeps its old key."),
+]
+WHICH = {
+    "id": "which-room-is-keyed-first",
+    "title": "Which room is keyed first",
+    "kind": "page",
+    "target": "https://tern.example/keys/rooms",
+    "state": "waiting",
+    "at": (LOOKED - dt.timedelta(minutes=90)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "raised": 4,
+    "matters": WHICH_MATTERS,
+    "choices": [{"label": label, "description": follows} for label, follows in WHICH_OFFERS],
+}
+# Each look a presence alone says, by its id: the session that says it and
+# its entry; the ids of those he has answered; and what each takes as his
+# answer where that is more than that he saw it.
 STOOD: dict[str, tuple[str, dict[str, object]]] = {
     str(NOTES["id"]): (NOTES_BY, NOTES),
     str(WHOLE["id"]): (WHOLE_BY, WHOLE),
+    str(WHICH["id"]): (WHICH_BY, WHICH),
 }
 STOOD_SEEN: set[str] = set()
+SEEN = ["seen"]
+STOOD_TAKES = {str(WHICH["id"]): [label for label, _ in WHICH_OFFERS]}
 # The look the session of the work the check starts says in its presence:
 # its own screen, which is on its machine and nowhere else, so nothing is
 # opened for it and no word that he saw it is taken.
@@ -421,8 +464,9 @@ def lines() -> list[dict[str, object]]:
     """Give each session with its three lines and what it did, as the node lists them cut so.
 
     One that has ended keeps none, and is listed by its key alone; every
-    other runs here but one, and three say a look their presence alone
-    points him at, each until he has seen it but the one no answer lowers.
+    other runs here but one, and four say a look their presence alone
+    points him at, each until he has answered it but the one no answer
+    lowers.
     """
 
     def strip(address: str) -> dict[str, object]:
@@ -456,12 +500,14 @@ def answers(asked: dict[str, object]) -> bool:
 
 
 def saw(asked: dict[str, object]) -> dict[str, object]:
-    """Take the answer that Joel saw the look a cell wants seen, or refuse any other.
+    """Take Joel's answer to the look a cell points him at, or refuse any other.
 
     The harness takes one only for the want it raised, by the name it gives
     that want and the raising it counts, and only as Joel's; or, for a look
     its presence alone says, by that look's id and the raising its entry
-    says, and never by both names at once.
+    says, and never by both names at once. It takes that he saw a look
+    that asks no more, and of one that offers answers only one of those,
+    whole.
     """
     steer = asked.get("steer")
     given = steer if isinstance(steer, dict) else {}
@@ -474,9 +520,11 @@ def saw(asked: dict[str, object]) -> dict[str, object]:
         named = {"look": looked, "want": None, "raised": entry.get("raised")}
     else:
         asking, named = needing, {"want": LOOK_WANT, "look": None, "raised": 1}
-    said = named | {"from": "joel", "value": "seen"}
+    said = named | {"from": "joel"}
     told = {name: given.get(name) for name in said}
-    if address not in asking or told != said or not isinstance(given.get("at"), str):
+    takes = STOOD_TAKES.get(looked, SEEN)
+    answered = given.get("value") in takes and isinstance(given.get("at"), str)
+    if address not in asking or told != said or not answered:
         return {"error": {"code": "refused", "message": f"{address} asks something else now"}}
     if "look" in given:
         STOOD_SEEN.add(looked)

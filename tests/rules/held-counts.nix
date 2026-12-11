@@ -235,7 +235,11 @@
 # Nix itself shows its dump and its roots read as it prints them, and a
 # system's roots found by the links a real machine gives them,
 # and duplicated lines lowered that day to the 10762 counted, below the
-# figure they were held at,
+# figure they were held at, then raised by 9 on 11 December to the 10771
+# counted, for the rest probe, whose forEarsOnly repeats first.js's as six
+# probes' does: each is run whole as one expression in a page, so a probe
+# can import nothing, and one that told ears-only text another way would
+# disagree with the rest over what a reader sees,
 # then raised by 41 on 11 December to the 47707 counted, for the copies
 # kept going with their session: only an account's own manager shows the
 # copies' directory gone once a session's target has stopped, and the
@@ -258,9 +262,44 @@
 # clipboard's unit having it started again, and what is copied after
 # that stop gone with the session,
 # then raised by 121 that day to the 48191 counted, for a second boot
-# inside the first's minute: only a machine powered off again before any
+# before any session of the first has said itself: only a machine powered
+# off again before any
 # session of the boot before said itself shows the node's kept lines
-# standing through it, and each session back once after it.
+# standing through it, and each session back once after it,
+# then raised by 5 that day to the 48196 counted, for the ask Deal With
+# It names: only the agents daemon serving its row to the shell that
+# reads it shows the field one writes being the field the other reads,
+# then raised by 1 that day to the 48197 counted, for the disk guard's
+# survey being in its account's runtime folder: only an account's own
+# manager gives the guard that folder, where the survey is kept for
+# the boot and no longer written to the disk it watches,
+# then raised by 5 that day to the 48202 counted, for ten given back
+# gone to the shell before Reopen Them All is pressed: the case pressed
+# once the node listed none, the shell still read all ten as running
+# here and began none, and only the shell's own word says it reads none,
+# then raised by 159 that day to the 48361 counted, for an account's own
+# asks of its slices for idle cache: only a real kernel, handed the
+# account's cgroups by its manager, shows what it answers such an ask,
+# what a floor keeps from one and when its count of a floor taken from
+# rises, which the call summarizer and jobs-sorter were proven against
+# only on stand-ins written from those answers,
+# then raised by 66 that day to the 48427 counted, for the acts a
+# machine names for its node to do as root: only a real polkit, asked
+# by a real systemd, shows the node's account starting the unit an act
+# names, each time it asks, and refused every other unit, every other
+# verb and every other account, which the checks beside it read only
+# as the rule's text,
+# then raised by 54 that day to the 48481 counted, for what the second
+# review of the check of an account's asks found it couldn't tell: that
+# an ask for cache alone leaves programs' own memory where there is swap
+# to take it to, that the asker is refused a group over its own, and
+# that an ask met in full from under a floor is counted, each of which
+# needs its own units and its own asks,
+# then raised by 83 that day to the 48564 counted, for who begins each
+# session after a boot: only a node that kept a line of each, a daemon
+# reading the harness's list and a shell reading both show a session
+# that ran in a fence left for his press and brought by it inside that
+# fence, and one whose list and node name two fences begun by neither.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -275,12 +314,12 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 10762;
+    duplicated-lines = 10771;
     suppressions = 564;
-    vm-test-lines = 48191;
+    vm-test-lines = 48564;
   };
   setOn = {
-    duplicated-lines = "2026-12-10";
+    duplicated-lines = "2026-12-11";
     suppressions = "2026-11-30";
     vm-test-lines = "2026-12-11";
   };

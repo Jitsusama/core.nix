@@ -25,6 +25,7 @@
 //! - `line`: the one line under the cell, and the row under it that
 //!   a command is typed on.
 //! - `lines`: what every cell says of itself, found across them all.
+//! - `again`: the portal installed now, started in this one's place.
 //! - `menu`: what could finish the command line, listed over it.
 //! - `far`: what a cell with no log on this machine wrote, asked of
 //!   the node.
@@ -47,6 +48,7 @@
 //! - `window`: the loop that hears the terminal, the cell and the node.
 //! - `words`: where Vim's word keys take a cursor on a cell's screen.
 
+pub mod again;
 mod band;
 mod brackets;
 pub mod buffers;
@@ -73,6 +75,7 @@ pub mod looks;
 pub mod menu;
 pub mod modes;
 pub mod mouse;
+pub mod newer;
 pub mod node;
 mod objects;
 pub mod opener;

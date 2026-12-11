@@ -3667,6 +3667,16 @@ Provider {
     function wantOf(address) {
         return (rowsKind?.held ?? {})[`want:agents:${String(address).toUpperCase()}`] ?? null;
     }
+    // What a session asks Joel as the daemon's row for it serves it (served.rs's `asked`,
+    // among what the row holds): its line on one line, its whole ask cut as a line is
+    // where only the line is held back (row.rs's asked_and_noted), and "" where the
+    // daemon serves nothing of the ask, serves no row of it or says it asks nothing.
+    // What For You's row of the ask types and says of it is this, so the shell draws no
+    // line of a presence unweighed.
+    function askedOf(address) {
+        const served = (rowsKind?.held ?? {})[`row:agents:${String(address)}`]?.row;
+        return String(served?.held?.asked ?? "");
+    }
     // What the daemon serves of a session's ask, its row and its want, as words, bound to
     // each change the daemon tells: Now hears them with what For You lists from (its
     // wantsServed), since the row it makes of an ask is made of these, and they reach the

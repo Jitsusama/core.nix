@@ -1,0 +1,19 @@
+// The account a machine's node runs as may start the units of the acts the
+// machine names, and nothing else of them or of any other unit, without a
+// password: modules/mycelium/acts/nixos.nix puts the machine's account and
+// its acts' units where the two made-up ones stand. A unit takes nothing
+// from whoever starts it. polkit's own engine reads this, in the JavaScript
+// it knows.
+polkit.addRule(function (action, subject) {
+  var account = "the-nodes-account";
+  var units = ["the-acts-units"];
+  if (
+    action.id === "org.freedesktop.systemd1.manage-units" &&
+    action.lookup("verb") === "start" &&
+    units.indexOf(action.lookup("unit")) !== -1 &&
+    subject.user === account
+  ) {
+    return polkit.Result.YES;
+  }
+  return polkit.Result.NOT_HANDLED;
+});

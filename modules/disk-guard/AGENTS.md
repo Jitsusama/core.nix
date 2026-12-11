@@ -116,12 +116,33 @@ or launchd, and [`home.nix`][2] the account's.
   surveys walked every candidate afresh for 136 GB. A size known this
   way adds nothing to the survey's shared blocks, nothing about idleness
   or use comes from it, and a walk a stop cut short keeps no size. The
-  record is kept in `sizes.json` after each whole survey, so a restart
-  walks only what changed while the guard was down; a file of another
-  version, or one that can't be read, starts it empty. A size walked more
-  than six hours ago is walked again, oldest first, a tenth of the record
-  or a minute of walking per survey at most, which is what counts a
-  change deeper than the stamp reads.
+  record is kept in `sizes.json` at a guard's first whole survey and then
+  once an hour at most, and only when it differs from what the file
+  holds: on 11 December a laptop's guard wrote its 12.8 MB after each of
+  24 to 208 whole surveys a day. That is the first whole survey an hour
+  or more after the last keeping, and a stop keeps nothing. A restart
+  walks what changed while the guard was down and what the guard before
+  sized since its last keeping. Its first whole survey counts as
+  `sized_unkept` on its `survey` line in the journal, none said as 0,
+  each entry whose stamp moved between the survey kept and the
+  beginning of that guard's last: a part of what the wait costs, which
+  leaves out a size walked again for its age and takes in what a
+  survey a stop cut short never reached. A file of
+  another version, or one that can't be read, starts it empty. A size
+  walked more than six hours ago is walked again, oldest first, a tenth
+  of the record or a minute of walking per survey at most, which is what
+  counts a change deeper than the stamp reads. The last whole survey,
+  which only `disk-guard plan` reads, is kept where it lasts until the
+  next boot and takes no write to the disk, in the folder under `/run`
+  each guard keeps its status in, and beside the memory on a Mac, which
+  has none, or where that folder refuses the write. An account's lasts
+  while the account has a session or lingers.
+  A plan reads the later of that and one beside the memory, as a guard
+  from before leaves after a rollback, and surveys for itself where
+  neither is there, as after a boot. A guard whose `--state` is named by
+  hand keeps none for the boot, so one tried beside the machine's own
+  writes nothing where that one reads; a state moved by the environment
+  alone isn't told from the machine's own.
 - **A tree's stamp is its subvolume's.** A folder that is a Btrfs
   subvolume of its own holding no other, as every tree a broker clones
   is, is stamped by the subvolume's record instead (`subvolume::whole`):
@@ -624,7 +645,9 @@ or launchd, and [`home.nix`][2] the account's.
   the pass's `surveyed` and `survey_read` are the walk's own seconds
   and read again, not a second walk. A whole survey for the passes
   journals a `survey` line as well, where it walked a root or can tell
-  of a read: how many roots it walked for builds (`walked`), how many
+  of a read, and at a guard's first where it has a kept survey to count
+  from (`sized_unkept`, above): how many roots it walked for builds
+  (`walked`), how many
   folders under them it spared (`spared`), what those walks read
   (`walk_read`) and what each source read beside them, by name
   (`reads`), a source that read nothing left out, and how many quests
@@ -782,16 +805,20 @@ or launchd, and [`home.nix`][2] the account's.
   hours, so a guard from before the lines were kept, which reads the
   whole alone, forgets at most six hours of opens. Opens are all it may
   forget: a change that stops a folder counting as watched, or moves
-  since when it was, is written whole at once, since a guard that read
-  the folder as still watched would take a build nothing heard as
-  unopened. A whole is numbered, and the lines name the whole they were
+  since when it was, is written whole by the save that finds it, the
+  next, five minutes on at most while saves land, since a guard that
+  read the folder as still watched would take a build nothing heard as
+  unopened. A line that says such a change, as a guard from before that
+  rule could leave, owes the whole as it is read. A whole is numbered,
+  and the lines name the whole they were
   made since: lines beside another whole are left unread, and a line
   torn as it was written, or a file that doesn't end with a line's end,
   is read as far as it's sound, with one line said in the log and the
   whole written at the next save, never a reason not to start. The
   lines' file is begun beside itself and moved into place, so none ever
   stands without its first line; where it can't be begun that is said
-  once, and each change is written whole until it can. It marks each
+  once, each change is written whole until it can, and that it could
+  again is said once. It marks each
   quest's `tmp/` and the
   folders right in it too, then each quest's own folder and the folders
   right in it, filing what opens there under the entry a survey offers, so
@@ -1254,8 +1281,9 @@ or launchd, and [`home.nix`][2] the account's.
   `tests/guard/account_fields.txt`, which a case holds the answer to:
   add a field there too, or no record tells it.
 - **The page.** The same account is one page Joel opens, at
-  `http://sites.localhost:8484/disk/` (`site/`): the disk drawn as a ship's
-  hold in section, each class a crate to scale under his load line, then
+  `http://sites.localhost:8484/disk/` (`site/`): one sentence under its
+  title, then under the head the disk drawn as a ship's hold in section,
+  each class a crate to scale under his load line, then
   every class as a row against what it may hold, what the drives were
   written and how worn they are, and what keeps the store. It is a live
   site on the local sites' kit (modules/local-sites/AGENTS.md), fed by the
@@ -1291,7 +1319,38 @@ or launchd, and [`home.nix`][2] the account's.
   away, when it says only that it isn't reaching the server and is
   trying again. A page whose address names a disk not told still shows
   the other disks' figures as places to go, so it keeps the kit's
-  line, since when and how it stood. What a page holding no account
+  line, since when and how it stood. The address names a disk as
+  `#disk=` and its mount, and only by a name that opens on `/`, is no
+  longer than a path can be, 4,096 as a script counts a string's
+  length, and holds no control, mark of format or line break; any other
+  leaves the page as it is and is drawn nowhere. The slashes a name
+  ends on are dropped, `/` itself kept, so `#disk=/home/` names `/home`.
+  Those are four
+  categories of character (Cc, Cf, Zl and Zp), and not every character
+  a reader cannot see: a variation selector passes, and so does a space
+  at a name's end, so a name may read letter for letter as a told
+  disk's and name none. The address is
+  anyone's to write, and that rule bounds what
+  a link can do with it without refusing a link its words: a name that
+  passes is a link's choosing all the same, and where the daemon tells
+  no disk of it the page says it back under its title, cut to 64
+  characters and isolated from the page's own sentence, with the
+  account off the page until the reader follows a link to a disk that
+  is told. The page calls it the disk its address names, so the name
+  goes with its address: once the address comes to hold no fragment at
+  all with no load, as Back to the page's plain address leaves it, a
+  name no told disk has is forgotten and the first disk shown, as a
+  load of that address shows it. `#main` and any other fragment that
+  names no disk leave the name said, as they leave a told disk shown.
+  The name is weighed so only as the address changes, and not when an
+  account goes later: a told disk shown through Back to the plain
+  address and told no more after is still said, with no account, as
+  the disk this address names, and is shown again once told again. A
+  link followed asks for another, and a load shows the first disk.
+  Where the daemon's record of the disk asked for came
+  and read into no account, the page says it couldn't read that
+  account, and never that the daemon tells nothing of the disk or that
+  it may be unmounted. What a page holding no account
   said of its daemon under its title and under its head stays through
   the server's going and its return, pointing at no other line, until
   an account is held, the daemon answers or the watch breaks for
@@ -1324,7 +1383,39 @@ or launchd, and [`home.nix`][2] the account's.
   the rest in a terminal. A record's key is `disk-account:` then its
   disk's mount, which the feed always passes and the page draws wherever
   it must say which disk it shows: where more than one is told, where the
-  one shown isn't `/`, and where any record went unread. A word holding a
+  one shown isn't `/`, where any record went unread, and where the one
+  asked for has no account. A key whose mount opens on no slash, the
+  empty mount among them, names no disk, as the address has it: the
+  page reads that record into no account and says it unread on its
+  standing line. A key is held to that one rule of the address's and
+  no other, so two kinds of record are still read into an account and
+  drawn as a place its own address cannot open. A record whose mount
+  holds a control or a mark of format has an address that names no
+  disk, so a press on its place, or its digit, shows no disk. One
+  whose mount ends on a slash and isn't `/` has an address that names
+  the mount less those slashes: a press on its place, or its digit,
+  shows the disk told at that shorter mount, `/home` for `/home/` and
+  `/` for `//`, and where none is told there takes the account off
+  the page, which says no account of the shorter mount, beside a link
+  to the place pressed that leads to the same. The daemon keys a disk
+  by the kernel's spelling of its mount, so it tells no such key.
+  The disks are then a row of places under
+  the head, laid out of the flow over room the page already keeps,
+  between the standing line and the hold's first ink, so a disk told
+  later moves nothing: the row and the hold share one positioned box
+  after the head, and the head and the hero stay unpositioned for the
+  head's "?". The drawing writes no word in that room however full the
+  disk: a figure the water or a line would lift over its hull's rail
+  stands under the line or under the swell. The row is one line, which
+  scrolls sideways within itself
+  where the mounts outrun it and never wraps onto the drawing. The place
+  of a disk newly shown is brought to the row's middle, or to its start
+  where the place is wider than the row, and a reading of the same disk
+  leaves the row where the reader left it. The row shows no scrollbar,
+  which would take room it doesn't have, and a place the keyboard's
+  focus reaches is brought wholly into it, or to its start where it is
+  wider than the row, from whichever side it is reached, its ring drawn
+  inside its own box. A word holding a
   slash the daemon tells as nothing, so a class a machine names with one
   comes with its sizes and no name: the page draws it as a class not
   named, its bytes in the sums, judges it against no line, since the
@@ -1783,7 +1874,25 @@ or launchd, and [`home.nix`][2] the account's.
   is `running programs`, and one no kind names is `other roots`, the
   forty of those that keep most alone said by their own links in a
   table of their own, each with what no other root at all keeps; roots
-  of one path are walked once. Each kind's closure is said as what it
+  of one path are walked once. Those roots are said by their owners
+  too, every one, each told by its link's path alone: the quest whose
+  id the path names, said by the end of its id so a quest is one owner
+  however a path spells it (the end of an id alone counts straight
+  under a `quest-workspace` folder), else the tree it lies under, a folder
+  straight under one named `trees`, else the link's own folder, at five
+  parts of its path at the most. An owner's roots are one holder, so
+  links that share their paths among themselves are said by what they
+  keep together: alone is what no kind and no other owner keeps. The
+  account says whether each has ended as its own guard's quests say,
+  the machine's guard knowing none: a quest once concluded or retired,
+  a tree once every quest listing it is and `no` while one still going
+  lists it, and `not said` of any other, of a quest whose README won't
+  read and of a tree while one won't. An account's config that is
+  there and isn't one the guard reads is said under the owners with
+  why. An owner is told by a path any account may write, so `ended` is
+  a word to read and never leave to clear. Nix's own links to links
+  gone aren't counted: Nix removes them each time it lists its roots,
+  as the read itself has it do. Each kind's closure is said as what it
   alone keeps and what it keeps with another. Sizes are Nix's own, of
   each path unpacked, so they say which kind to look at, not what
   letting one go would free. The
@@ -1797,6 +1906,7 @@ or launchd, and [`home.nix`][2] the account's.
   drops the reading an earlier one kept, and drops one kind by setting
   it to null. The guard clears no root: this is said, never
   acted on. `src/store_holders.rs` holds the sorting,
+  `src/store_holders/owners.rs` the owners,
   `src/store_kept.rs` the read and the file,
   `src/daemon/counting/store.rs` the night's read and
   `src/cli/store.rs` its words.
@@ -1921,13 +2031,15 @@ or launchd, and [`home.nix`][2] the account's.
   before. A clear dated ahead of now, the clock set back since, is
   held to the clock at the next step, and to before the next measure
   as that begins, so the measure ends its mark. An ask whose file
-  can't be let go is taken again at each step, which ends there for
-  as long as the file stays: before its passes, its save and its
-  status. Each guard notes it the once, at its first step with the
-  file, dated as the clear it made then: it owes the measure's hours
-  their one where none is owed, asks for none by day until the file
-  goes, and taken as a measure reads it is asked for again as that
-  one ends whole, as any clear made then is. A guard's
+  can't be let go, as in a state folder gone read-only, is a clear
+  made and asks for its measure as any does: the step goes on to its
+  passes, its save and its status, the guard says the once, as a
+  warning, which file to remove, makes the clear no second time,
+  marks its folder as clearing no longer, and tries the file again
+  at each step, read or not, saying once that it is gone. The file
+  is the ask by itself, so each guard started while it stands makes
+  the clear once more, and on a disk that owes a measure begins one
+  at whatever hour it starts. A guard's
   first step lets go of a measure owed since before the last whole
   one began, which a guard from before this was kept carries through
   its own nights untouched; a clear's ask as old stands. It is the
@@ -1936,7 +2048,11 @@ or launchd, and [`home.nix`][2] the account's.
   the ledger holds whole that the last guard hadn't noted as ended,
   stopped between its thread's end and the next step, is made no
   second time, which the guard's first step says in its log: a disk
-  that filled and eased as that one read is owed nothing for it. A
+  that filled and eased as that one read is owed nothing for it, and
+  one a clear asked for asks for no other. A folder that first step
+  finds kept as cleared with nothing owed or asked for it is asked for
+  then (`Owed::settles`): a guard from before a staying ask was a
+  clear made could leave one so, marked with no measure to come. A
   night's measure rests a
   costly place only on a walk made since its hours began, and no
   place on a disk nearly full; one at any other hour rests on a walk
@@ -1950,15 +2066,39 @@ or launchd, and [`home.nix`][2] the account's.
   alone is no warning: disks healthy for a week owe none. One owed
   for a clear alone is told as none and warns of nothing, in the log
   or the status, however long it waits: its folder's mark says it,
-  with its date.
+  with its date, and where no holder is sized, so none is there to
+  mark, the plain line below goes on each day. Owed two days, the
+  mark says what the measure waits for, its hours, or that none
+  tried since has ended whole, and no longer that it comes: on a
+  machine asleep through its hours each night that stood untrue on
+  the one line the account and the page show. A disk short of room
+  is not among them: by day it begins none, and owes its own. The
+  holder keeps the words (`late`), so the heartbeat and the command
+  line, which mark each holder anew, say them as the step did. Owed
+  a week, the log says so the once, plainly, with the oldest folder
+  cleared, quoted, and how the tries since went, as the warning says
+  them; other hours are offered only where they mend it. That it was
+  said is kept (`aged`) until what is owed changes, or reads under a
+  week old on a clock set right. Neither warns, raises a band or
+  begins a measure.
   With `holders.hours` null, as a Mac has it, which sleeps through its
   night, a measure goes by the disks' movement instead: at most every
   half hour, never sooner than a hundred times as long as the last
   took, a hundredth of the day, or twelve hours if that is sooner, and
   while the disks' use has moved less than a gibibyte since the last,
   only every six hours. A clear by hand on healthy disks waits on that
-  spacing as any does, counted as the disks having moved; a disk short
-  of room since the last whole measure still has it read at once. At
+  spacing as any does, counted as the disks having moved, and the log
+  says at each step a clear's ask ends at from when it is measured;
+  a disk already short of room since the last whole measure, as the
+  clear is made, still has it read at once. The clear stays unread,
+  and so counted, until a measure begins after it, whatever is owed
+  since (`Owed::clear_kept`):
+  counted only while a measure was owed for it alone, a disk pressed
+  inside the spacing kept the folder's old size for up to six hours.
+  One made in the step a measure began is made after it, and dated
+  as it is, so it is unread by that measure. The measure that reads
+  it says a clear nothing had read asked for it, and nothing of the
+  disks, one of which may owe its own by then. At
   twenty times, a laptop's guard read 98 GB
   for it in 19.5 hours on 8 December, and a cheaper measure only came
   round sooner.
@@ -1987,10 +2127,12 @@ or launchd, and [`home.nix`][2] the account's.
   when the last began and when a thread last failed until one ends
   whole, so a guard started again any number of times says the same.
   Before then, one that has sized nothing whole says once a day,
-  plainly, that no holder is sized until its hours. The memory keeps
+  plainly, that no holder is sized until its hours, and past two days
+  too where a clear alone is owed the measure. The memory keeps
   when it last said either, saved the step it is said, so a guard
   started again within the day says nothing more; the warning is said
-  as it comes due all the same, where the plain line was the last.
+  as it comes due all the same, where the plain line was the last, and
+  so is the week's line of a clear.
   The memory keeps when the last began, so a restarted guard waits for
   the next as the last would have; one the last didn't finish, which it
   says, is taken as cut short. `src/holders.rs` holds it,
@@ -2387,17 +2529,21 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/survey/`             | what builds and every other kind of source offer, what a survey read, and one narrowed to some folders |
 | `src/store_roots.rs`      | the links a tool keeps its builds by, found through Nix  |
 | `src/store_holders.rs`    | what keeps the Nix store, its roots sorted into declared kinds |
+| `src/store_holders/owners.rs` | who owns each root no kind names, by its link's shape |
 | `src/store_kept.rs`       | the store's holders as read of Nix, kept for every account |
-| `src/surveyed.rs`         | the last pass's survey, kept for `disk-guard plan` to read |
+| `src/surveyed.rs`         | the last pass's survey, kept a boot long for `disk-guard plan` |
 | `src/state.rs`            | what the guard keeps between runs, each file written whole |
 | `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/uses_kept.rs`        | what uses each source, kept whole and by what changed since |
 | `src/uses_kept/tests.rs`  | that keeping's cases, which read its private parts       |
+| `src/uses_kept/tests/edges.rs` | its cases at the edges: what is said, and what no guard writes |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
 | `src/holders/walks.rs`    | what each place's last walk cost, and whether it rests   |
 | `src/holders/owed.rs`     | what a guard owes of a measure, as its memory keeps it   |
+| `src/holders/owed/tests.rs` | the cases of what a guard owes                         |
+| `src/holders/spaced.rs`   | how far apart measures are where they keep to no hours   |
 | `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
 | `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |

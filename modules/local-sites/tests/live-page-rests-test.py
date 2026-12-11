@@ -1,0 +1,109 @@
+"""How a live page is held to what it shows at rest, by what the skill's rest.js answered.
+
+Each case gives a tab that was never opened an address, a window and the
+lines the probe would answer, and reads what the hold says: a page not on
+the list keeps every rule, a page on it shows exactly the rules of its entry
+at that width, a rule listed as broken only at times may show and isn't
+owed, and a test that opened the page with nothing feeding it owes none of
+them. The lists here are the case's own, so these hold as the real ones
+shrink.
+"""
+
+import live_page
+import pytest
+from live_page import EXPLAINS, FIRST_CUT, OVER, SIZES, TWICE, Opened
+
+PHONE, DESK = SIZES[0], SIZES[-1]
+LEGEND = f'{EXPLAINS}: "Whole is a purpose written" stands on the working surface'
+REPEAT = f'{TWICE}: "KESTRL learns to hover" is drawn twice within one window'
+CUT = f"{FIRST_CUT}: the first row to act on ends 43 px under a first window of 844 px"
+MET = f'{OVER}: the drawn words "up" and "1122 days, 23 hours ago" overlap by 9 px'
+
+
+@pytest.fixture(autouse=True)
+def listed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """List one page breaking two rules on a phone and one at a desk, and one at times."""
+    still = {"forage": {PHONE[0]: frozenset({EXPLAINS, FIRST_CUT}), DESK[0]: frozenset({EXPLAINS})}}
+    monkeypatch.setattr(live_page, "AT_REST_STILL", still)
+    monkeypatch.setattr(live_page, "AT_REST_AT_TIMES", {"network": {DESK[0]: frozenset({OVER})}})
+
+
+def tab(under: str, size: tuple[int, int]) -> Opened:
+    """Give a tab on the page mounted `under`, at `size`, without opening it."""
+    opened = Opened.__new__(Opened)
+    opened.address = f"http://sites.localhost:8080/{under}"
+    opened.size, opened.look = size, "dark"
+    return opened
+
+
+def rests(under: str, size: tuple[int, int], found: list[str], *, fed: bool = True) -> None:
+    """Hold the page mounted `under` to `found`, as passes_the_skills_checks does."""
+    tab(under, size).holds_at_rest(found, fed=fed)
+
+
+def test_a_page_not_on_the_list_keeps_every_rule() -> None:
+    """The home, at the root, and a page that joins later have no entry to lean on."""
+    rests("", DESK, [])
+    rests("tides/", PHONE, [])
+    with pytest.raises(AssertionError, match=r"rest\.js at \(1440, 900\) in the dark look found"):
+        rests("", DESK, [LEGEND])
+    with pytest.raises(AssertionError, match="explains at rest"):
+        rests("tides/#cell=kestrl", PHONE, [LEGEND])
+
+
+def test_a_listed_page_showing_its_entry_passes_at_each_width() -> None:
+    """What was measured when the list was made is what the page may still show."""
+    rests("forage/", PHONE, [LEGEND, CUT])
+    rests("forage/#cell=kestrl", DESK, [LEGEND])
+
+
+def test_a_fault_not_in_a_pages_entry_fails_naming_only_what_is_new() -> None:
+    """A page on the list for one rule isn't excused another, nor a phone's rule at a desk."""
+    with pytest.raises(AssertionError) as new:
+        rests("forage/", PHONE, [LEGEND, REPEAT, CUT])
+    assert "said twice" in str(new.value)
+    assert "explains at rest" not in str(new.value)
+    with pytest.raises(AssertionError, match="first thing cut"):
+        rests("forage/", DESK, [LEGEND, CUT])
+
+
+def test_a_rule_a_page_now_keeps_comes_off_its_entry() -> None:
+    """A mended page that stayed listed could slip back unseen."""
+    with pytest.raises(AssertionError) as mended:
+        rests("forage/", PHONE, [LEGEND])
+    said = str(mended.value)
+    assert "the page under /forage no longer shows ['first thing cut']" in said, said
+    assert "take that off its entry at this width in live_page.py's AT_REST_STILL" in said, said
+
+
+def test_a_rule_broken_only_at_times_may_show_and_is_not_owed() -> None:
+    """A drawn age runs into its neighbour for the hours it is long, and clears it after."""
+    rests("network/", DESK, [MET])
+    rests("network/", DESK, [])
+    with pytest.raises(AssertionError, match="words over words"):
+        rests("network/", PHONE, [MET])
+    with pytest.raises(AssertionError, match="explains at rest"):
+        rests("network/", DESK, [MET, LEGEND])
+
+
+def test_a_page_opened_with_nothing_feeding_it_owes_no_rule_and_gains_none() -> None:
+    """A list that isn't drawn can't be cut, but a legend not listed is still one."""
+    rests("forage/", PHONE, [], fed=False)
+    rests("forage/", PHONE, [LEGEND], fed=False)
+    with pytest.raises(AssertionError, match="said twice"):
+        rests("forage/", PHONE, [REPEAT], fed=False)
+
+
+def test_the_real_list_names_only_the_probes_rules_at_the_two_windows() -> None:
+    """A rule misspelt, or a width no test opens, would excuse nothing and hide nothing."""
+    rules = {EXPLAINS, TWICE, FIRST_CUT, OVER}
+    for real in REAL:
+        for mount, widths in real.items():
+            assert set(widths) <= {PHONE[0], DESK[0]}, mount
+            for width, still in widths.items():
+                assert still, f"{mount} at {width} lists nothing: leave the width out"
+                assert still <= rules, f"{mount} at {width} lists {sorted(still - rules)}"
+
+
+# The lists as live_page.py holds them, read before any case replaces them.
+REAL = [dict(live_page.AT_REST_STILL), dict(live_page.AT_REST_AT_TIMES)]

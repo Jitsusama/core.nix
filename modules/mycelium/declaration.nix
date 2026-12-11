@@ -1,7 +1,11 @@
 # What a machine declares of itself, in mycelium's words, as the JSON the
 # node and the machine's commands read (home.nix writes it twice: in the
 # store for the node, and in the account's config folder for the rest).
-{ lib, callIsOn }:
+{
+  lib,
+  callIsOn,
+  acts,
+}:
 cfg:
 let
   # Only the fences a machine says run here, in mycelium's shape. An
@@ -81,6 +85,10 @@ builtins.toJSON (
     costs_money = cfg.declares.costsMoney;
   }
   // lib.optionalAttrs (cfg.agents != { }) { inherit (cfg) agents; }
+  # What the machine's system lets its node do as root, by name
+  # (acts/system.nix), said only where it names one, so a machine
+  # that names none declares what it did.
+  // lib.optionalAttrs (acts != { }) { inherit acts; }
   // lib.optionalAttrs (cfg.declares.within != null) { inherit (cfg.declares) within; }
   // lib.optionalAttrs (cfg.declares.hosts != [ ]) { inherit (cfg.declares) hosts; }
   // lib.optionalAttrs (needsIn != [ ]) { needs_in = needsIn; }

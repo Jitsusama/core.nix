@@ -18,13 +18,19 @@
 //! cell first shows it.
 //!
 //! Work that named no place and has no repository to begin in is
-//! not lost to a refusal: the line asks him where, with the work
-//! kept as he typed it, and starts it there at Return
-//! (modes/placing.rs). It asks only while the keys are the window's
-//! and nothing else is under way; else the line says what names a
-//! place, as it did, and the command's history has his words. Tab
-//! on that line finishes the place from those the node lists
-//! (places.rs), asked for on the same thread.
+//! not lost to a refusal, and he isn't asked where: it is asked
+//! again with no repository, and the line says so. The line asked
+//! him for a place there until 11 December 2026, and each of three
+//! starts he typed that day failed over the place he answered
+//! ("it is too complicated"), so a place is his to say and never
+//! his to be asked: a zone before the words, `++in=`, or `:Sprout!`,
+//! which asks before the node is (modes/placing.rs).
+//!
+//! A zone he named that names none, where one zone alone ends as it
+//! does, is no refusal either: the work is asked in that zone
+//! (places/alike.rs), and the line says first which he named and
+//! which it was asked in, whether it started or not, since work
+//! that begins where he didn't type is his to know of.
 //!
 //! Work asked that the node has yet to answer for stays said. The
 //! note that it was asked went at his next key, as any note does,
@@ -43,12 +49,22 @@ use terminal_kit::layout::cut;
 use super::NAMED;
 use crate::cells::{self, Cell};
 use crate::modes::Mode;
+use crate::places;
 use crate::reach::Sprouting;
 use crate::sprout::{self, Sprout, Started};
 use crate::window::{By, Window};
 
-/// What the line's note says as new work is asked.
+/// What the line's note says as new work is asked, and as work
+/// that begins in no repository is.
 const ASKED: [&str; 2] = ["sprouting", "its cell opens once it's here"];
+const UNHOUSED: [&str; 2] = ["sprouting with no repository", ASKED[1]];
+
+/// What the line says first of work asked in another zone than the
+/// one he named, which names none: nothing where none was taken.
+fn misnamed(asked: &Sprout, took: Option<&str>) -> Option<String> {
+    let named = asked.place.as_deref()?.trim();
+    Some(format!("no zone is named {named}: asked in {}", took?))
+}
 
 /// The most squares of the work's words the row under the line
 /// says while it is on its way.
@@ -59,6 +75,8 @@ const WORK: usize = 40;
 struct Asked {
     words: String,
     since: Instant,
+    /// What the line says it is: `ASKED` or `UNHOUSED`.
+    said: [&'static str; 2],
 }
 
 /// New work on its way to a cell the window shows.
@@ -86,9 +104,10 @@ impl Awaiting {
             return;
         };
         let seconds = now.saturating_duration_since(oldest.since).as_secs();
+        let said = oldest.said[0];
         let sprouting = match self.asked.len() - 1 {
-            0 => "sprouting".to_owned(),
-            more => format!("sprouting, {more} more after it"),
+            0 => said.to_owned(),
+            more => format!("{said}, {more} more after it"),
         };
         self.says = vec![sprouting, format!("{seconds} s"), cut(&oldest.words, WORK)];
         self.ticks = Some(oldest.since + Duration::from_secs(seconds + 1));
@@ -141,13 +160,15 @@ impl<Out: Write> Window<Out> {
     /// on the line: the keys stay whose they are.
     pub(super) fn sprouts(&mut self, words: String, place: Option<String>) {
         let since = Instant::now();
+        let unhoused = place.as_deref().is_some_and(places::unhoused);
         let asked = Asked {
             words: words.clone(),
             since,
+            said: if unhoused { UNHOUSED } else { ASKED },
         };
         let start = Sprouting::Start(Sprout { words, place }, self.cell.clone());
         if self.sprouting.send(start).is_ok() {
-            self.notes(&ASKED);
+            self.notes(&asked.said);
             self.awaited.asked.push(asked);
             self.awaited.counted(since);
         } else {
@@ -176,29 +197,35 @@ impl<Out: Write> Window<Out> {
     /// Takes what became of work he said to start: why it didn't,
     /// said on the line as the node said it, or that it did, whose
     /// cell is awaited from here on. Work with nowhere to begin that
-    /// named no place has him asked for one.
+    /// named no place is asked again with no repository, and work
+    /// asked in the zone `took`, for one he named that names none,
+    /// has that said first.
     pub(super) fn sprouted(
         &mut self,
         from: &Cell,
         asked: &Sprout,
+        took: Option<&str>,
         started: Result<Started, Vec<String>>,
     ) {
         self.awaited.answered(&asked.words, Instant::now());
+        let misnamed = misnamed(asked, took);
+        let first = misnamed.as_deref().into_iter();
         let started = match started {
             Ok(started) => started,
+            Err(why) if asked.place.is_none() && sprout::unplaced(&why) => {
+                self.sprouts(asked.words.clone(), Some(places::NOWHERE.to_owned()));
+                return;
+            }
             Err(why) => {
-                let unplaced = asked.place.is_none() && sprout::unplaced(&why);
-                let busy = self.opening.is_some();
-                if !(unplaced && !busy && self.modes.asks_where(&asked.words)) {
-                    let parts: Vec<&str> = why.iter().map(String::as_str).collect();
-                    self.notes(&parts);
-                }
+                let parts: Vec<&str> = first.chain(why.iter().map(String::as_str)).collect();
+                self.notes(&parts);
                 return;
             }
         };
         let on = format!("sprouted on {}", cut(&started.machine, NAMED));
         let unnamed = started.address.is_none();
-        self.notes(&[&on, "its cell opens once it's here"]);
+        let parts: Vec<&str> = first.chain([on.as_str(), ASKED[1]]).collect();
+        self.notes(&parts);
         self.awaited.cells.push(Awaited {
             started,
             from: from.address.clone(),
@@ -220,7 +247,8 @@ impl<Out: Write> Window<Out> {
             return;
         }
         self.awaited.counted(now);
-        if self.modes.note.as_deref().is_some_and(|note| note == ASKED) {
+        let asked = |note: &[String]| note == ASKED || note == UNHOUSED;
+        if self.modes.note.as_deref().is_some_and(asked) {
             self.modes.note = None;
         }
     }

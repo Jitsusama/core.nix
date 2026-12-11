@@ -1,5 +1,5 @@
 //! portal-record [--socket PATH] [--keeps ROWS] SESSION
-//! portal-record --notes [WHEN CELL SAID]...
+//! portal-record --notes FILE
 //!
 //! Writes one session's record to the terminal it runs on, as a page:
 //! what Joel typed, what the model wrote and each tool it called,
@@ -19,24 +19,36 @@
 //! none here is asked of the node at the socket named, which says
 //! the entries of a session on any machine it can read them from
 //! (`portal::record::Far`). While the node hasn't said a word of it
-//! the terminal reads that the node is asked, and the page is then
-//! written as it comes, a piece at a time. Where the node gives
-//! none, what it said is written as it said it, on a line by
-//! itself, and the program ends as not found: the window says that
-//! line as its why.
+//! the terminal reads that the node is asked. The record's newest
+//! entries are asked for first and are the page at once; the talk
+//! before them is read behind it, and the page is written again
+//! from all of it the once, when its first word is read. A node
+//! from before that says the whole record from its first entry,
+//! and the page is written as it comes. Where the node gives
+//! none, the terminal reads that the record can't be read and
+//! why, the node's words whole, and that stands until the
+//! terminal goes: a page that ended took its reason off his
+//! screen with it, and the window had one row to say it in
+//! (Joel, 2026-12-11: "My screen flashed and other than that
+//! nothing changed"). Into a pipe what the node said is written
+//! as it said it, on a line by itself, and the program ends as
+//! not found.
 //!
 //! A screen keeps only so many rows once they've scrolled off it.
 //! Told how many its own keeps, it writes a record longer than
 //! that as its newest rows under a first row that says how many
 //! came before (`portal::record::Shown`).
 //!
-//! For `:messages` the portal runs it with the notes its line has
-//! told him as its words, `--notes` before them, and it writes
-//! those as a page in a session's place (`portal::record::Notes`):
-//! the window holds them and no file does, and a page is what its
-//! keys move over. Into a pipe it writes them and ends.
+//! For `:messages` the portal runs it with `--notes` and a file
+//! that holds the notes its line has told him, and it writes those
+//! as a page in a session's place (`portal::record::Notes`), since
+//! a page is what the window's keys move over. The file is the
+//! window's, read by his account alone, and is removed here once
+//! read: the notes are no words of this program's, which every
+//! account on the machine could read. Into a pipe it writes them
+//! and ends.
 
-use std::io;
+use std::io::{self, IsTerminal};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -47,7 +59,7 @@ use std::time::Duration;
 use portal::record::{Far, Inks, Log, Notes, Page, Shown};
 use portal::theme::Theme;
 use signal_hook::consts::SIGWINCH;
-use terminal_kit::layout::{Room, cut};
+use terminal_kit::layout::{Room, cut, one_line};
 use terminal_kit::{Context, Exit, Failure, Help, flags, ink, local};
 
 /// How often the log is read for what it gained: as often as the
@@ -61,10 +73,13 @@ const EVERY: Duration = Duration::from_millis(250);
 /// node follows a log itself and says each entry as it lands.
 const ASKED_EVERY: Duration = Duration::from_secs(2);
 
-/// The most squares of why a node gave no record that are written:
-/// more than any refusal of a node's own, and no more than the few
-/// rows of a narrow window that its line reads the why from.
+/// The most squares of why a node gave no record that are written
+/// into a pipe: more than any refusal of a node's own, and a line
+/// something else may read whole.
 const REFUSED: usize = 240;
+
+/// What the terminal reads over why the node gave no record.
+const UNREAD: &str = "this session's record can't be read from here";
 
 /// What the terminal reads while the node is asked for a record and
 /// has said none of it: a session on another machine may be half a
@@ -85,8 +100,8 @@ fn help() -> Help {
         "what the portal runs for :Record, the session by its id",
     )
     .example(
-        "portal-record --notes 1797000362 'the gate' 'no command foo'",
-        "what the portal runs for :messages, three words to a note",
+        "portal-record --notes /run/user/1000/portal-notes-4242-0",
+        "what the portal runs for :messages, the notes in a file of its own",
     )
     .argument("<session>", "the session's id, as its log's name ends")
     .option(
@@ -98,15 +113,19 @@ fn help() -> Help {
         "the rows its terminal keeps: a longer record is its newest, under how many came before",
     )
     .option(
-        "--notes",
-        "writes every word after it as a page of notes in a session's place, three to a note: \
-         when it was said in seconds since 1970, the cell it was said over and what was said",
+        "--notes FILE",
+        "writes the notes in FILE as a page in a session's place and removes it: three words a \
+         note, each ended by a NUL, when it was said in seconds since 1970, the cell and what",
     )
     .exit(
         Exit::NotFound,
-        "the session has no log on this machine, and no node gave its record",
+        "the session has no log on this machine, and no node gave its record: on a terminal \
+         a node's reason stays as the page instead",
     )
-    .exit(Exit::Failed, "its log couldn't be read")
+    .exit(
+        Exit::Failed,
+        "its log or the file of notes couldn't be read",
+    )
     .exit(
         Exit::Config,
         "nothing says where pi keeps its sessions' logs",
@@ -157,9 +176,38 @@ impl Screen<'_> {
 
     /// Says that the node is asked, until the page takes its place.
     fn asking(&mut self) -> io::Result<()> {
-        let written = self.shown.waits(ASKING, &self.inks, &mut self.out);
+        let written = self.shown.waits(&[ASKING], &self.inks, &mut self.out);
         self.gone |= written.is_err();
         written
+    }
+
+    /// Says in the page's place that there is no record and `why`,
+    /// whole, and again at each width its terminal comes to have,
+    /// until the terminal goes.
+    fn unread(&mut self, why: &str) {
+        let said = [UNREAD, "", why];
+        while let Some(wide) = self.wide() {
+            self.shown.to(Some(wide));
+            let written = self.shown.waits(&said, &self.inks, &mut self.out);
+            if written.is_err() || !self.stands(Some(wide)) {
+                return;
+            }
+        }
+    }
+
+    /// Waits while the terminal is `wide` across, and says whether
+    /// it is one still. Both are asked for rather than a signal
+    /// waited on: a program may be started deaf to its holder's
+    /// hang-up, and a terminal that is gone is read as eighty wide,
+    /// or as wide as `COLUMNS` says, which its page may have been.
+    fn stands(&self, wide: Option<usize>) -> bool {
+        while self.out.is_terminal() {
+            if self.wide() != wide {
+                return true;
+            }
+            thread::sleep(EVERY);
+        }
+        false
     }
 }
 
@@ -178,10 +226,10 @@ impl Source {
     /// no more before the node had said it all.
     ///
     /// A node that gives none has said why, or why it couldn't be
-    /// asked is said for it, in one sentence written here as it is,
-    /// with nothing of the kit's around it: the window shows the
-    /// record's last line as the reason it has none, and a refusal
-    /// is shown in the words the node refused in.
+    /// asked is said for it, in one sentence. A terminal is written
+    /// it whole as the page, which stays, and none is given once
+    /// the terminal goes. Into a pipe it is written as it is, with
+    /// nothing of the kit's around it, and the program ends.
     fn of(
         folder: &Path,
         session: &str,
@@ -202,7 +250,12 @@ impl Source {
                         // machine's words: they are written as a
                         // line of a page is, printable and of one
                         // line.
-                        let why = cut(&why.to_string(), REFUSED);
+                        let why = why.to_string();
+                        if screen.wide().is_some() {
+                            screen.unread(&one_line(&why));
+                            return Ok(None);
+                        }
+                        let why = cut(&why, REFUSED);
                         eprintln!("{why}");
                         Err(Failure::new(Exit::NotFound, why).said_already())
                     }
@@ -220,10 +273,13 @@ impl Source {
         }
     }
 
-    /// How long to leave it before it's read for what it gained.
+    /// How long to leave it before it's read for what it gained:
+    /// no time at all while the node still owes the talk before
+    /// the entries read.
     fn every(&self) -> Duration {
         match self {
             Self::Here(_) => EVERY,
+            Self::Afar(far) if far.owed() => Duration::ZERO,
             Self::Afar(_) => ASKED_EVERY,
         }
     }
@@ -286,7 +342,8 @@ struct Asked<'line> {
 ///
 /// Asked wrongly, 64: an option it doesn't take, one with no value
 /// or a value that is no count, notes that aren't three words each,
-/// or neither one session nor notes.
+/// or neither one session nor notes. Failed, 1: a file of notes
+/// that couldn't be read.
 fn asked(args: &[String]) -> Result<Asked<'_>, Failure> {
     let wrongly = |how: &str| Failure::new(Exit::Usage, how).try_this("portal-record --help");
     let (mut sessions, mut socket, mut keeps) = (Vec::new(), None, None);
@@ -305,9 +362,13 @@ fn asked(args: &[String]) -> Result<Asked<'_>, Failure> {
                 keeps = Some(rows.ok_or_else(|| wrongly("--keeps takes a count of rows"))?);
             }
             "--notes" => {
-                let words: Vec<String> = args.by_ref().cloned().collect();
+                let file = args.next().ok_or_else(|| wrongly("--notes takes a file"))?;
                 let threes = "--notes takes three words a note: when, the cell and what was said";
-                told = Some(Notes::of(&words).ok_or_else(|| wrongly(threes))?);
+                let read = Notes::handed(Path::new(file)).map_err(|why| {
+                    let unread = format!("the notes in {file} couldn't be read");
+                    Failure::new(Exit::Failed, unread).because(why.to_string())
+                })?;
+                told = Some(read.ok_or_else(|| wrongly(threes))?);
             }
             option if option.starts_with('-') && option.len() > 1 => {
                 return Err(flags::no_option("portal-record", option, &OPTIONS));
@@ -331,11 +392,8 @@ fn tells(told: &Notes, screen: &mut Screen) {
     loop {
         let wide = screen.wide();
         let written = told.write(wide, anew, &local::at, &screen.inks, &mut screen.out);
-        if written.is_err() || wide.is_none() {
+        if written.is_err() || wide.is_none() || !screen.stands(wide) {
             return;
-        }
-        while !(screen.turned() && screen.wide() != wide) {
-            thread::sleep(EVERY);
         }
         anew = true;
     }

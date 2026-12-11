@@ -226,21 +226,29 @@ impl Shown {
         out.flush()
     }
 
-    /// Writes `out` a row that says what the page waits `on` before
-    /// any of it is written, which the page's first lines take the
-    /// place of. Where nothing says a width, as into a pipe, it
-    /// writes nothing: what reads a pipe reads the page alone.
+    /// Writes `out` what stands in the page's place while none of
+    /// it is written: each of `said` whole, broken at its words,
+    /// over what stood there before. Into a pipe, where nothing
+    /// says a width, it writes nothing.
     ///
     /// # Errors
     ///
     /// The terminal couldn't be written to.
-    pub fn waits(&mut self, on: &str, inks: &Inks, out: &mut impl Write) -> io::Result<()> {
-        if self.wide.is_none() {
+    pub fn waits(&mut self, said: &[&str], inks: &Inks, out: &mut impl Write) -> io::Result<()> {
+        let Some(room) = self.wide.map(|wide| wide.saturating_sub(2 * EDGE).max(1)) else {
             return Ok(());
-        }
+        };
         let mut drawn = Vec::new();
-        self.noted(on, inks, &mut drawn)?;
-        self.anew = true;
+        if std::mem::replace(&mut self.anew, true) {
+            let (all, scrolled) = (Clear(ClearType::All), Clear(ClearType::Purge));
+            queue!(drawn, MoveTo(0, 0), all, scrolled)?;
+        }
+        for said in said {
+            let said = Marked::plain(said);
+            for piece in broken(&said.text, room) {
+                row(Kind::Missing, &said, piece, inks, &mut drawn)?;
+            }
+        }
         out.write_all(&drawn)?;
         out.flush()
     }
@@ -275,10 +283,8 @@ impl Shown {
         let held = (keeps - keeps / 10).saturating_sub(2).max(1);
         let before = rows(drawn).saturating_sub(held);
         let from = ends(drawn).nth(before.saturating_sub(1)).unwrap_or(0);
-        let said = format!(
-            "{} rows came before these, and aren't kept here",
-            grouped(before)
-        );
+        let count = grouped(before);
+        let said = format!("{count} rows came before these, and aren't kept here");
         let mut newest = Vec::with_capacity(drawn.len() - from);
         self.noted(&said, inks, &mut newest)?;
         if !drawn[from..].starts_with(b"\r\n") {
@@ -709,18 +715,27 @@ mod tests {
     #[test]
     fn what_a_page_waits_on_is_a_row_its_first_lines_take_the_place_of() {
         let talk = page(&[replied("e1", "reply 1")]);
-        let waited = |shown: &mut Shown| {
+        let waited = |shown: &mut Shown, said: &[&str]| {
             let mut out = Vec::new();
-            let written = shown.waits("asking the node", &INKS, &mut out);
-            written.expect("the row is written");
+            let written = shown.waits(said, &INKS, &mut out);
+            written.expect("the rows are written");
             String::from_utf8(out).expect("a row is text")
         };
         let mut shown = Shown::default();
-        assert_eq!(waited(&mut shown), "", "into a pipe, nothing");
+        let asking = ["asking the node"];
+        assert_eq!(waited(&mut shown, &asking), "", "into a pipe, nothing");
         shown.to(Some(40));
-        let row = waited(&mut shown);
-        assert!(row.contains(" asking the node"), "the row: {row:?}");
-        assert_eq!(row.matches("\r\n").count(), 1, "one row: {row:?}");
+        let row = waited(&mut shown, &asking);
+        let alone = !row.starts_with(CLEARED) && row.contains(" asking the node");
+        assert!(
+            alone && row.matches("\r\n").count() == 1,
+            "the row: {row:?}"
+        );
+        let why = "kestrel refused the entries: its node was given no reader of entries";
+        let rows = waited(&mut shown, &["no record", "", why]);
+        assert!(rows.starts_with(CLEARED), "over the first: {rows:?}");
+        assert_eq!(rows.matches("\r\n").count(), 4, "its rows: {rows:?}");
+        assert!(rows.contains("reader of entries"), "cut short: {rows:?}");
         let first = written(&mut shown, &talk, &INKS);
         let took = first.starts_with(CLEARED) && first.contains(" reply 1");
         assert!(took, "the page in its place: {first:?}");

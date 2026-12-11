@@ -18,8 +18,9 @@
 //!
 //! Only what the node lists completes. A zone of a checkout that
 //! isn't under `~/src` is no place of its list, so `//areas/…` of
-//! such a one finds nothing here, and neither does a folder outside
-//! every place: each goes to the node as he typed it.
+//! such a one finds nothing here but the zones the node does list
+//! that end as it ends (alike.rs), and a folder outside every place
+//! finds nothing: each goes to the node as he typed it.
 //!
 //! No command is run here but through what the caller hands in, so
 //! the list is read on a thread of the caller's and a case runs
@@ -35,6 +36,7 @@ use terminal_kit::layout::one_line;
 use crate::cells::Asks;
 use crate::shell::{self, Unanswered};
 
+mod alike;
 mod kept;
 
 pub use kept::Kept;
@@ -47,25 +49,19 @@ const GIT: &str = "git";
 /// The answer that asks for work with no repository (Joel,
 /// 2026-12-10: "it is possible that I will something need to sprout
 /// something with no repo associated with it"): no place of the
-/// node's list, and offered after every one of them.
+/// node's list, and offered after every one of them. It is the
+/// node's own word for it (mycelium's `NONE` in src/sprout.rs) and
+/// goes to it as it is: the node begins such work in a folder of its
+/// own, made on whichever machine takes it. Until 11 December 2026
+/// the portal named a folder of this machine's instead, which the
+/// node keeps on the machine it was asked on, against the cloud
+/// machine the same start asks for (sprout.rs).
 pub const NOWHERE: &str = "none";
 
-/// Where such work begins: the folder pi's quests keep their scratch
-/// folders under, which is no repository and is below home on each
-/// of his machines once a session has run there. The node begins
-/// work in any folder named but home itself (mycelium's `begins` in
-/// src/sprout.rs), and has no word of its own for no repository yet.
-const UNHOUSED: &str = "~/.cache/pi/agentic-harness.pi/quest-workspace";
-
-/// The place an answer names: the folder work with no repository
-/// begins in for `NOWHERE`, whatever its case, and the answer itself
-/// for any other.
-pub fn housed(answer: &str) -> &str {
-    if answer.trim().eq_ignore_ascii_case(NOWHERE) {
-        UNHOUSED
-    } else {
-        answer
-    }
+/// Whether an answer asks for work with no repository, whatever its
+/// case.
+pub fn unhoused(answer: &str) -> bool {
+    answer.trim().eq_ignore_ascii_case(NOWHERE)
 }
 
 /// How long the node has to list its places: it reads each
@@ -79,7 +75,7 @@ const FOLDERS: Duration = Duration::from_millis(300);
 
 /// The refs a repository's trunk is looked for among, as git matches
 /// them: a main or a master, a remote's or its own. The remote is
-/// whichever it has, World's being `delta` and not `origin`.
+/// whichever it has, since not every one is named `origin`.
 const TRUNKS: [&str; 4] = [
     "refs/remotes/*/main",
     "refs/heads/main",
@@ -191,9 +187,10 @@ impl Places {
     /// What the node's `--in` is given for an answer he chose or
     /// typed. A zone goes by its name, as the node finds one. A
     /// checkout goes by its folder, and a folder below a place by
-    /// the place's folder with the rest on. Anything else is his own
-    /// to say, a `~` at its start read as his home, since no shell
-    /// reads it on the way.
+    /// the place's folder with the rest on. A zone that names none
+    /// goes as the one zone it is taken for (`meant`). Anything else
+    /// is his own to say, a `~` at its start read as his home, since
+    /// no shell reads it on the way.
     pub fn said(&self, answer: &str) -> String {
         let answer = answer.trim();
         let whole = |folder: PathBuf| folder.to_string_lossy().into_owned();
@@ -212,9 +209,20 @@ impl Places {
                 Some((home, below)) if below.starts_with('/') => {
                     whole(home.join(below.trim_matches('/')))
                 }
-                _ => answer.to_owned(),
+                _ => self.meant(answer).unwrap_or_else(|| answer.to_owned()),
             },
         }
+    }
+
+    /// The zone that `answer`, a zone's name that names no place and
+    /// lies below none, is taken for, where one alone ends as it
+    /// does in two steps or more (alike.rs).
+    pub fn meant(&self, answer: &str) -> Option<String> {
+        let answer = answer.trim();
+        let names = self.known.iter().map(|place| place.name.as_str());
+        let unnamed = self.at(answer).is_none();
+        let meant = unnamed.then(|| alike::meant(names, answer));
+        meant.flatten().map(str::to_owned)
     }
 
     /// The place `said` names or lies below, with what follows its
@@ -234,7 +242,8 @@ impl Places {
     }
 
     /// The places `typed` matches, in the node's order within each
-    /// rank.
+    /// rank, and where it's a zone that matches none, the zones that
+    /// end as it ends (alike.rs).
     fn named(&self, typed: &str) -> Vec<String> {
         let mut found: Vec<(u8, &str)> = Vec::new();
         for place in &self.known {
@@ -245,7 +254,13 @@ impl Places {
             }
         }
         found.sort_by_key(|(rank, _)| *rank);
-        found.into_iter().map(|(_, name)| name.to_owned()).collect()
+        let mut found: Vec<&str> = found.into_iter().map(|(_, name)| name).collect();
+        if found.is_empty() {
+            // A zone that names none is most likely one misnamed.
+            let names = self.known.iter().map(|place| place.name.as_str());
+            found = alike::alike(names, typed);
+        }
+        found.into_iter().map(str::to_owned).collect()
     }
 
     /// The folders of `place` on its trunk one level down from the
@@ -535,19 +550,23 @@ mod tests {
         assert_eq!(found("~/src/core"), ["~/src/core", "~/src/core.nix"]);
         // A zone of a checkout the node doesn't list, and a folder
         // outside every place, find nothing.
-        assert_eq!(found("//areas/scm/delta"), [""; 0]);
+        assert_eq!(found("//areas/tide/pool"), [""; 0]);
+        // A zone misnamed finds the zone that ends as it ends, and
+        // one named right finds no other for it.
+        assert_eq!(found("//areas/reef"), ["//system/reef"]);
+        assert_eq!(found("//tide/core/ke"), ["//areas/core/kelp"]);
+        assert_eq!(found("//system/reef"), ["//system/reef"]);
         assert_eq!(found("/home/joel/Documents"), [""; 0]);
         // No repository is an answer too, before every place and only
-        // where it begins with what he typed, whatever its case; it
-        // names the folder such work begins in, and no other does.
+        // where it begins with what he typed, whatever its case, and
+        // no other answer is it.
         assert_eq!(found("n"), ["none", "~/src/core.nix"]);
         assert_eq!(found("NO"), ["none"]);
         assert_eq!(found("one"), [""; 0]);
         assert_eq!(found("none/"), [""; 0]);
-        let scratch = "~/.cache/pi/agentic-harness.pi/quest-workspace";
-        assert_eq!(housed(" None "), scratch);
-        assert_eq!(housed("nones"), "nones");
-        assert_eq!(housed("~/src/core"), "~/src/core");
+        assert!(unhoused(" None "), "its case or the room about it told");
+        assert!(!unhoused("nones"), "a longer word was read as it");
+        assert!(!unhoused("~/none"), "a folder so named was read as it");
         let asked = asked.lock().expect("what was asked");
         assert_eq!(*asked, ["mycelium None --realm work places -o json"]);
     }
@@ -613,8 +632,8 @@ mod tests {
     fn a_repository_s_folders_are_read_from_the_trunk_it_has_or_say_why_not() {
         fn git(words: &[&str]) -> Result<String, String> {
             match words.join(" ") {
-                words if words == REFS => Ok("refs/remotes/delta/main\n".to_owned()),
-                words if words == format!("{TREE} refs/remotes/delta/main") => {
+                words if words == REFS => Ok("refs/remotes/kestrel/main\n".to_owned()),
+                words if words == format!("{TREE} refs/remotes/kestrel/main") => {
                     Ok("docs\0".to_owned())
                 }
                 words => Err(format!("fatal: git was asked {words}")),
@@ -625,7 +644,7 @@ mod tests {
                 "refs/heads/main\nrefs/remotes/origin/main\n",
                 "refs/remotes/origin/main",
             ),
-            ("refs/remotes/delta/main\n", "refs/remotes/delta/main"),
+            ("refs/remotes/kestrel/main\n", "refs/remotes/kestrel/main"),
             (
                 "refs/remotes/fork/main\nrefs/remotes/origin/main",
                 "refs/remotes/origin/main",
@@ -643,10 +662,10 @@ mod tests {
         for (refs, read) in trunks {
             assert_eq!(trunk(refs), Some(read), "the trunk among {refs:?}");
         }
-        let (delta, asked) = places(git);
+        let (hosted, asked) = places(git);
         // A zone's folders are read from its own folder, where git
         // lists what is below it.
-        let found = delta.complete("//system/reef/");
+        let found = hosted.complete("//system/reef/");
         assert_eq!(found.as_deref(), Ok(&["//system/reef/docs".to_owned()][..]));
         let asked: Vec<String> = asked.lock().expect("what was asked").clone();
         let from = "git Some(\"/home/joel/src/reef-build/system/reef\") ";
@@ -689,7 +708,12 @@ mod tests {
             ("~/Documents/notes", "/home/joel/Documents/notes"),
             ("~", "/home/joel"),
             ("~kelp/src", "~kelp/src"),
-            ("//areas/scm/delta", "//areas/scm/delta"),
+            ("//areas/tide/pool", "//areas/tide/pool"),
+            // A zone misnamed goes as the one zone that shares its
+            // last two steps, and as typed where only its last does.
+            ("//shore/core/kelp", "//areas/core/kelp"),
+            (" //Tide/System/Reef ", "//system/reef"),
+            ("//shore/reef", "//shore/reef"),
             ("reef", "reef"),
             ("/srv/work", "/srv/work"),
         ];
@@ -700,6 +724,14 @@ mod tests {
                 "what --in is given for {answer}"
             );
         }
+        // Which zone was taken is said for the line, and nothing is
+        // for a zone that names one or lies below one.
+        let meant = |answer| places.meant(answer);
+        let taken = meant("//shore/core/kelp");
+        assert_eq!(taken.as_deref(), Some("//areas/core/kelp"));
+        assert_eq!(meant("//system/reef"), None);
+        assert_eq!(meant("//system/reef/docs"), None);
+        assert_eq!(meant("//shore/reef"), None);
     }
 
     #[test]

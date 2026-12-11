@@ -1,20 +1,28 @@
 //! What a guard owes of a measure is kept the step it changes, and
 //! not at the step's end: a guard stopped later in the step, staged
 //! here as a step that fails after its disks are read, loses none of
-//! it. And a disk that fills as a measure reads is owed one more,
-//! from then. `holders_owed.rs` holds the rest of what a guard owes.
-//! Linux only, where a test's guard has a home to measure.
+//! it. And what a measure owes as it ends: a disk that fills as it
+//! reads is owed one more, from then, and so is a clear asked for as
+//! it reads, at once where a disk was pressed and in its hours where
+//! none was. One that ended whole as its guard stopped is made no
+//! second time, and what was cleared as it read is left to the
+//! hours. With no hours a clear on healthy disks waits on the least
+//! spacing between measures, and says so. `holders_owed.rs` holds
+//! the rest of what a guard owes. Linux only, where a test's guard
+//! has a home to measure.
 
 use crate::counting_by_night::{NIGHT, heard_only, until};
 use crate::daemon::{Home, walks};
 use crate::holders_by_night::{HALF, began, halves, heard_first, hearing, keeping, stepped};
 use crate::holders_owed::{
-    DAY, Starter, clear_asked, failing_at, healthy, held, owed_since, refusing, step_at,
+    DAY, Starter, clear_asked, failing_at, healthy, held, owed_since, refusing, staying_at, step_at,
 };
 use disk_guard::clock::stamp;
 use disk_guard::daemon::Guard;
-use std::sync::Arc;
+use disk_guard::holders::{LastMeasure, spacing};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex};
 
 /// Has `guard` take its disks as pressed while the flag this gives is
 /// raised, whatever the disk the case runs on is doing.
@@ -23,6 +31,70 @@ fn pressed_by_word(guard: &mut Guard) -> Arc<AtomicBool> {
     let says = Arc::clone(&pressed);
     guard.measure_pressed_by(Arc::new(move || says.load(Ordering::Relaxed)));
     pressed
+}
+
+/// A starter as `starts`, each of whose threads says once its
+/// measure has ended, the ledger written: what this gives hears it.
+fn telling(starts: Starter) -> (Starter, Receiver<()>) {
+    let (ended, hears) = channel::<()>();
+    let tells: Starter = Arc::new(move |job| {
+        let ended = ended.clone();
+        starts(Box::new(move || {
+            job();
+            // Unheard, the case having ended, is no fault.
+            ended.send(()).unwrap_or_default();
+        }))
+    });
+    (tells, hears)
+}
+
+/// A guard of healthy disks in `home`, which measures by day alone,
+/// stopped between the end of a measure and the step that notes it:
+/// the measure began at `NIGHT + 5.0` for a clear on a disk pressed
+/// then, and where `cleared` says so another clear was made as it
+/// read, on disks healthy by then.
+fn stopped_as_its_measure_ended(home: &Home, cleared: bool) {
+    home.cold_scratch("build");
+    let [_, day] = halves();
+    let mut guard = healthy(home, day);
+    let pressed = pressed_by_word(&mut guard);
+    let (starts, release) = held();
+    let (starts, ended) = telling(starts);
+    guard.measure_started_by(starts);
+    pressed.store(true, Ordering::Relaxed);
+    clear_asked(home, NIGHT);
+    step_at(&mut guard, NIGHT).unwrap();
+    step_at(&mut guard, NIGHT + 5.0).unwrap();
+    assert_eq!(
+        began(home),
+        Some(NIGHT + 5.0),
+        "a clear on a pressed disk began no measure at the step after"
+    );
+    pressed.store(false, Ordering::Relaxed);
+    if cleared {
+        clear_asked(home, NIGHT + 60.0);
+        step_at(&mut guard, NIGHT + 60.0).unwrap();
+    }
+    // Its thread has written the ledger and ended, and no step of
+    // the guard's notes it.
+    drop(release);
+    crate::waiting::heard("the measure's thread to end", &ended);
+}
+
+/// Strikes the ask from what the guard of `home` kept as owed, as a
+/// guard from before a clear made as a measure read kept its ask left
+/// it: the folder kept as cleared and nothing asked for it, what is
+/// owed from before the measure that ended whole.
+fn ask_struck(home: &Home) {
+    let mut memory = home.memory();
+    let owed = memory["holders_owed"].as_object_mut().unwrap();
+    assert_eq!(
+        owed.remove("asked"),
+        Some(true.into()),
+        "the guard stopped kept no ask to strike"
+    );
+    let kept = home.root.join("state").join(disk_guard::state::MEMORY);
+    std::fs::write(kept, memory.to_string()).unwrap();
 }
 
 // Sized whole already and owed under two days, a guard says nothing as
@@ -47,7 +119,7 @@ fn a_measure_owed_from_a_step_that_fails_is_kept() {
         "a measure ended whole on disks healthy since, and one is owed"
     );
     pressed.store(true, Ordering::Relaxed);
-    failing_at(&home, &mut guard, NIGHT + HALF, 0o000);
+    failing_at(&home, &mut guard, NIGHT + HALF);
     assert_eq!(
         owed_since(&home),
         Some(NIGHT + HALF),
@@ -63,7 +135,7 @@ fn a_measure_begun_in_a_step_that_fails_is_kept_as_begun() {
     let home = Home::new();
     let [night, _] = halves();
     let mut guard = keeping(&home, night);
-    failing_at(&home, &mut guard, NIGHT, 0o000);
+    failing_at(&home, &mut guard, NIGHT);
     assert_eq!(
         (
             began(&home),
@@ -84,7 +156,7 @@ fn a_thread_refused_in_a_step_that_fails_is_kept_and_warned_of_as_failed() {
     let mut guard = keeping(&home, night);
     let (starts, _refused, _tries) = refusing();
     guard.measure_started_by(starts);
-    failing_at(&home, &mut guard, NIGHT, 0o000);
+    failing_at(&home, &mut guard, NIGHT);
     assert_eq!(
         home.memory()["holders_owed"]["failed"].as_f64(),
         Some(NIGHT),
@@ -107,7 +179,7 @@ fn that_a_measure_waits_is_kept_though_the_step_that_said_it_fails() {
     let home = Home::new();
     let [_, day] = halves();
     let mut guard = keeping(&home, day);
-    failing_at(&home, &mut guard, NIGHT, 0o000);
+    failing_at(&home, &mut guard, NIGHT);
     assert_eq!(
         home.memory()["holders_owed"],
         serde_json::json!({ "since": NIGHT, "waited": NIGHT }),
@@ -169,21 +241,13 @@ fn a_measure_that_ended_whole_as_its_guard_stopped_is_made_no_second_time() {
     let home = Home::new();
     let [night, _] = halves();
     let mut guard = keeping(&home, night);
-    let (ended, waits) = std::sync::mpsc::channel::<()>();
-    let starts: Starter = Arc::new(move |job| {
-        let ended = ended.clone();
-        std::thread::Builder::new().spawn(move || {
-            job();
-            // Unheard, the case having ended, is no fault.
-            ended.send(()).unwrap_or_default();
-        })
-    });
+    let (starts, waits) = telling(Arc::new(|job| std::thread::Builder::new().spawn(job)));
     guard.measure_started_by(starts);
     step_at(&mut guard, NIGHT).unwrap();
     assert_eq!(began(&home), Some(NIGHT), "the measure owed didn't begin");
     // Its thread has written the ledger and ended, and no step of the
     // guard's notes it.
-    waits.recv().unwrap();
+    crate::waiting::heard("the measure's thread to end", &waits);
     drop(guard);
     let mut again = keeping(&home, night);
     let heard = hearing(&mut again);
@@ -345,10 +409,9 @@ fn a_clear_asked_for_as_a_measure_reads_on_healthy_disks_waits_for_its_hours() {
     );
 }
 
-// An ask whose file stays as a measure reads asks for nothing while
-// the file stands, and the measure's end took what was owed from the
-// ask alone: its folder stood marked with nothing owed once the file
-// went by another hand.
+// An ask whose file stays as a measure reads is a clear made as it
+// reads, as any is: the measure's end owes its hours one more, and
+// its folder stays marked until that one reads it.
 #[test]
 fn a_clears_ask_whose_file_stays_as_a_measure_reads_is_owed_one_as_it_ends_whole() {
     let home = Home::new();
@@ -363,7 +426,7 @@ fn a_clears_ask_whose_file_stays_as_a_measure_reads_is_owed_one_as_it_ends_whole
     assert_eq!(began(&home), Some(NIGHT), "the measure owed didn't begin");
     let day = NIGHT + HALF;
     clear_asked(&home, day);
-    failing_at(&home, &mut guard, day, 0o555);
+    staying_at(&home, &mut guard, day);
     let asks = home.root.join("state").join(disk_guard::clears::DIR);
     std::fs::remove_dir_all(asks).unwrap();
     drop(release);
@@ -427,5 +490,223 @@ fn a_clears_ask_is_kept_by_the_moment_its_file_is_let_go() {
         ),
         (Some(1), Some(true)),
         "the memory on disk held no word of a clear as its ask's file was let go"
+    );
+}
+
+// A measure a clear asked for is owed again, at once, where its guard
+// ends before it does. One that ended whole as its guard stopped is
+// made already: carried over as asked for all the same, the guard
+// started next read every place a second time, at any hour.
+#[test]
+fn a_measure_a_clear_asked_for_that_ended_whole_as_its_guard_stopped_asks_for_no_other() {
+    let home = Home::new();
+    stopped_as_its_measure_ended(&home, false);
+    let [_, day] = halves();
+    let mut again = healthy(&home, day);
+    stepped(&mut again, NIGHT + 60.0);
+    assert_eq!(
+        (began(&home), home.memory().get("holders_owed")),
+        (Some(NIGHT + 5.0), None),
+        "a measure a clear asked for, whole as its guard stopped, was made again or is owed"
+    );
+}
+
+// What the disks did as a measure read goes with its guard. A clear
+// made as one read, the guard stopped before it noted the measure's
+// end, is left to the hours by the guard started next on healthy
+// disks, and says so. An older guard kept no ask for such a clear,
+// and the guard started next found its folder kept as cleared with
+// no measure to come: it asks for it at its first step, to the same
+// end.
+#[test]
+fn a_clear_made_as_a_measure_read_that_no_step_noted_ended_is_left_to_its_hours() {
+    for asked in [true, false] {
+        let home = Home::new();
+        stopped_as_its_measure_ended(&home, true);
+        if !asked {
+            ask_struck(&home);
+        }
+        let [_, day] = halves();
+        let mut again = healthy(&home, day);
+        let heard = hearing(&mut again);
+        stepped(&mut again, NIGHT + 120.0);
+        let owed = &home.memory()["holders_owed"];
+        assert_eq!(
+            (
+                began(&home),
+                owed["since"].as_f64(),
+                owed["for_clear"].as_bool(),
+                owed["cleared"].as_array().map(Vec::len)
+            ),
+            (Some(NIGHT + 5.0), Some(NIGHT + 120.0), Some(true), Some(1)),
+            "a clear made as a measure read, whole as its guard stopped, was read by day \
+             on healthy disks, or owes its hours none, or lost its folder's mark, its ask \
+             kept: {asked}"
+        );
+        heard_only(
+            &heard,
+            &[
+                "ended whole as the guard before stopped",
+                "is measured in the measure's hours",
+            ],
+        );
+    }
+}
+
+// The same clear, a disk pressed at the first step of the guard
+// started next, is read at once: the disk is short of room now,
+// whatever it was as the measure read.
+#[test]
+fn a_clear_made_as_a_measure_read_that_no_step_noted_ended_is_read_at_once_on_a_pressed_disk() {
+    for asked in [true, false] {
+        let home = Home::new();
+        stopped_as_its_measure_ended(&home, true);
+        if !asked {
+            ask_struck(&home);
+        }
+        let [_, day] = halves();
+        let mut again = healthy(&home, day);
+        pressed_by_word(&mut again).store(true, Ordering::Relaxed);
+        step_at(&mut again, NIGHT + 120.0).unwrap();
+        assert_eq!(
+            began(&home),
+            Some(NIGHT + 120.0),
+            "a clear made as a measure read waits for its hours on a disk pressed at the \
+             first step of the guard started next, its ask kept: {asked}"
+        );
+    }
+}
+
+// With no hours a clear on healthy disks waits on the least spacing
+// between measures, up to twelve hours, and nothing in the log said
+// so between the clear's pass and the measure. Unread only while a
+// measure was owed for it alone, it stopped counting as the disks
+// having moved once one was pressed, which then kept the cleared
+// folder's old size for up to six hours. One made in the step a
+// measure began, after it, is dated as that measure is: read by its
+// date as what is owed is, it counted as read once a disk was pressed.
+#[test]
+fn with_no_hours_a_clear_inside_the_spacing_says_when_it_is_read_and_is_though_a_disk_fills() {
+    for (as_it_began, restarted) in [(false, false), (true, false), (false, true), (true, true)] {
+        spaced_though_a_disk_fills(as_it_began, restarted);
+    }
+}
+
+/// A guard in `home` that keeps its measures to no hours, as a Mac's
+/// does, with the flag its disks are pressed by and what it says of
+/// a measure.
+fn hourless(home: &Home) -> (Guard, Arc<AtomicBool>, Arc<Mutex<Vec<String>>>) {
+    let mut config = crate::unpaced(home.config("0%", "0%"));
+    config.holders.hours = None;
+    let mut guard = Guard::new(config, &home.places()).unwrap();
+    let pressed = pressed_by_word(&mut guard);
+    let heard = hearing(&mut guard);
+    (guard, pressed, heard)
+}
+
+/// The lines `heard` that hold `words`.
+fn said(heard: &Mutex<Vec<String>>, words: &str) -> Vec<String> {
+    let heard = heard.lock().unwrap();
+    let said = heard.iter().filter(|line| line.contains(words));
+    said.cloned().collect()
+}
+
+/// A guard with no hours whose second clear is made inside the least
+/// spacing after its first's measure, in the step that measure began
+/// where `as_it_began` says so and ten minutes on where not, with one
+/// more made five seconds after that: each says once when it is
+/// read, and is then, a disk pressed meanwhile. Where `restarted`
+/// says so the guard is started again inside the spacing, the disk
+/// pressed still, as the switch that carries a change has it.
+fn spaced_though_a_disk_fills(as_it_began: bool, restarted: bool) {
+    let home = Home::new();
+    home.cold_scratch("build");
+    let (mut guard, pressed, heard) = hourless(&home);
+    // The first clear is read at the step after it, none made yet.
+    clear_asked(&home, NIGHT);
+    step_at(&mut guard, NIGHT).unwrap();
+    if as_it_began {
+        clear_asked(&home, NIGHT + 5.0);
+    }
+    step_at(&mut guard, NIGHT + 5.0).unwrap();
+    until(&mut guard, NIGHT + 6.0, &|| {
+        !walks(&home, "holders").is_empty()
+    });
+    let last: LastMeasure =
+        serde_json::from_value(home.memory()["holders_measured"].clone()).unwrap();
+    assert_eq!(
+        last.at,
+        NIGHT + 5.0,
+        "the first clear's measure didn't begin"
+    );
+    // By how long that one took, so no clock of the case's sets when
+    // the spacing ends. The steps beside it stand clear of that
+    // second: a spacing longer than its least is a fraction, which
+    // added to the measure's date rounds to either side of it.
+    let spaced = last.at + spacing(&last);
+    if !as_it_began {
+        clear_asked(&home, NIGHT + 600.0);
+    }
+    step_at(&mut guard, NIGHT + 600.0).unwrap();
+    // One more inside the same spacing says its own line, with the
+    // same date: the line is said at each step an ask ends at. Made where the
+    // newest kept is the one of the measure's own step, that one
+    // would no longer be the one read.
+    if !as_it_began {
+        clear_asked(&home, NIGHT + 605.0);
+    }
+    step_at(&mut guard, NIGHT + 605.0).unwrap();
+    step_at(&mut guard, NIGHT + 607.0).unwrap();
+    pressed.store(true, Ordering::Relaxed);
+    step_at(&mut guard, NIGHT + 610.0).unwrap();
+    let waits = said(&heard, "least spacing");
+    let measured = format!("is measured from {}", stamp(spaced));
+    let clears = 2 - usize::from(as_it_began);
+    assert!(
+        waits.len() == clears && waits.iter().all(|line| line.contains(&measured)),
+        "each clear inside the spacing wasn't said once to wait, with when it ends, made \
+         as a measure began: {as_it_began}: {waits:?}"
+    );
+    let (mut guard, heard) = if restarted {
+        drop(guard);
+        let (again, pressed, heard) = hourless(&home);
+        pressed.store(true, Ordering::Relaxed);
+        (again, heard)
+    } else {
+        (guard, heard)
+    };
+    step_at(&mut guard, spaced - 5.0).unwrap();
+    // The guard started again says none of its own: no ask ends
+    // at a step of its.
+    assert_eq!(
+        said(&heard, "least spacing").len(),
+        if restarted { 0 } else { clears },
+        "a clear's wait was said again inside the spacing, its guard started again: {restarted}"
+    );
+    assert_eq!(
+        began(&home),
+        Some(NIGHT + 5.0),
+        "a clear began a measure inside the least spacing between them, made as a \
+         measure began: {as_it_began}, its guard started again: {restarted}"
+    );
+    step_at(&mut guard, spaced + 1.0).unwrap();
+    assert_eq!(
+        began(&home),
+        Some(spaced + 1.0),
+        "a clear waiting on the spacing wasn't read as it ended, a disk pressed since, \
+         made as a measure began: {as_it_began}, its guard started again: {restarted}"
+    );
+    // The disk pressed since owes a measure of its own, so the line
+    // says the clear and nothing of the disks.
+    let begins = format!(
+        "begins at {}, a clear having been asked for that none has read",
+        stamp(spaced + 1.0)
+    );
+    assert_eq!(
+        said(&heard, &begins).len(),
+        1,
+        "the measure didn't say a clear nothing had read asked for it, its guard started \
+         again: {restarted}: {:?}",
+        heard.lock().unwrap()
     );
 }

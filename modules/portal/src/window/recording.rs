@@ -37,9 +37,11 @@
 //!
 //! The program reads the log of a session on this machine, and asks
 //! the window's own node for a session with no log here, at the
-//! socket it's named. A record nobody gave goes back to its cell at
-//! once, and the line says why in what the program said last: the
-//! node's refusal, in the node's words.
+//! socket it's named. A record the node gave none of is a page
+//! that says so and why, in the node's words, and stays until he
+//! leaves it as he leaves any. One with no node to ask goes back
+//! to its cell at once, and the line says why in what the program
+//! said last.
 //!
 //! What the window told him is shown the same way, as a page the
 //! same program writes (`messages`): it is of no session, and
@@ -53,7 +55,7 @@ use terminal_kit::Exit;
 use terminal_kit::layout::cut;
 
 use super::messages::Messages;
-use super::{Ended, Said, Told, Window};
+use super::{Ended, Said, Window, hears};
 use crate::cell::Joined;
 use crate::cells::{self, Standing};
 use crate::modes::{Does, Mode};
@@ -336,11 +338,8 @@ impl<Out: Write> Window<Out> {
     ) -> io::Result<()> {
         self.uncovers();
         let join = u64::MAX - self.recorded.count;
-        let tell = self.tell.clone();
-        let joined = Joined::start_keeping(words, self.joined.size(), KEPT, move |said| {
-            // A window that has closed hears nothing more.
-            let _ = tell.send(Told::Cell(join, said));
-        })?;
+        let heard = hears(&self.tell, join);
+        let joined = Joined::start_keeping(words, self.joined.size(), KEPT, heard)?;
         self.recorded.count += 1;
         // What was last sought is his, not the cell's.
         joined.seeks_as(&self.joined);
@@ -420,9 +419,9 @@ impl<Out: Write> Window<Out> {
                 let ended = shown.ended;
                 let name = cut(&shown.name, NAMED);
                 // The program ends so for a session with no log here
-                // whose node gave none, having written why last: the
-                // node's own sentence where it refused, which names
-                // the machine the session runs on.
+                // and no node it could name to ask, having written
+                // why last. A node's refusal never ends it: that is
+                // a page of the program's, which stays.
                 let nowhere = ended == Some(i32::from(Exit::NotFound.code()));
                 let note = match shown.whose {
                     Whose::TheWindow => "the messages ended".to_owned(),

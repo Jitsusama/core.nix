@@ -249,7 +249,7 @@ def test_on_the_tests_config_the_accounts_guard_watches_both_disks(on_test_bands
 def test_the_accounts_guard_watches_who_opens_each_targets_builds(on_test_bands: Account) -> None:
     """The account's guard watches who opens each target's builds."""
     # Kept whole, or as a line of what changed since the whole was written,
-    # and dated: a line names a folder forgotten too, with no date.
+    # and dated: a line an earlier guard left may name one with no date.
     kept = " ".join(f"{STATE}/{name}" for name in ("uses.json", "uses.changed.jsonl"))
     deps = "/home/joel/src/fresh/target/debug/deps"
     on_test_bands.machine.wait_until_succeeds(
@@ -466,6 +466,7 @@ def test_once_filling_an_idle_target_goes_and_a_fresh_one_and_a_cache_stay(
     """
     filling(0.26)
     on_test_bands.gone("/home/joel/src/idle/target/debug/bulk")
+    on_test_bands.there(STATUS.replace("status", "survey"))  # Its survey, kept for the boot.
     on_test_bands.wait_for_band("/home", "healthy")
     on_test_bands.there("/home/joel/src/fresh/target/debug/bulk")
     on_test_bands.there("/home/joel/.cache/thing/blob")

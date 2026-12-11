@@ -21,7 +21,9 @@
   read before anything asks; and an ask he put off that the daemon says is put off no longer
   is asked of it again by that name, once, as its records move and nothing else does, and
   one raised anew under another is not, nor one whose session he has been to since, and one
-  the daemon wasn't there to hear is asked again once it next says anything;
+  the daemon wasn't there to hear is asked again once it next says anything; and a want's
+  line is said as the daemon serves it, whatever the address's case, and as none where it
+  serves none;
   and Super+S's thread's key on one running on another machine with no window here opens the
   Portal on it under an app id of its address, raises that window at a second press rather
   than open another, and joins it as any Go To does where no Portal is installed; and a Go
@@ -30,16 +32,20 @@
   Sessions worked out and then set each a part of their own under it; and a want's bell is
   held, the journal saying so, while the node says his desktop marks him away, and rung as
   ever before that and once it marks him here, told as a change, that watch asking only
-  for a mark's moves; and it is held too, the journal saying which, while the shell itself
-  says him away, his mark saying here or nothing, and held by the mark's words where both
-  say so; and marked here with the shell saying him here, a call a session holds until he's
-  back rings as any want does, and is held as any is while the shell says him away; and a
+  for a mark's moves; and it is held too, the journal saying which, while his screen is
+  locked, and while the shell itself says his keys an hour still, his mark saying here or
+  nothing, and held by the mark's words where both say so, and rung where ten minutes
+  still is all the desktop says; and marked here with his keys in use, a call a session
+  holds until he's back rings as any want does, and is held as any is once his keys are an
+  hour still; and a
   want first heard while he looks at its session, in its own window or
   in a portal showing its cell, rings nothing, and rings where that portal shows another
   cell, where the line naming its cell is no running portal's, in a terminal that holds no
-  portal and with no window holding the keys; and an answer he didn't wait for, a want its
+  portal and with no window holding the keys, each sound that sounds saying under its own
+  line which window had the keys and what its portal's file gave, and none that is held;
+  and an answer he didn't wait for, a want its
   harness marks so, makes its own softer sound in the bell's place, held as the bell is while
-  he's marked away or the shell says him away, silent while notices are held and said apart in the journal, a want
+  he's marked away or his keys are an hour still, silent while notices are held and said apart in the journal, a want
   marked anything else, an ask for his yes marked so, or a mark its presence says of another
   moment than the want that rang, ringing as an ask does; and the window with the keys shows
   a session

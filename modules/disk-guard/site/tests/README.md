@@ -27,8 +27,8 @@ say where anything is:
 - no `path`, and no `path` of a swap file, whose sizes stay;
 - no `roots` of a class, and no `name` of a class's folder, whose sizes
   stay, the largest first;
-- no `name` of a root in the store's `other_roots`, and no `store`, the
-  store's own path;
+- no `name` of a root in the store's `other_roots` nor of an owner in
+  its `owners`, and no `store`, the store's own path;
 - no `item` of a budget, the folder it is on;
 - `count_notes` as how many notes the count had, and `budgets_unread` as
   true or false, where the command's answer holds sentences that open on
@@ -46,9 +46,10 @@ key, and the page draws the mount where it says which disk it shows.
 written by hand (`modules/local-sites/disk-fields.nix`): the fields the
 page reads off a record's top, and no other. Beside it there is the list
 of fields the daemon tells there that the feed holds back, each with its
-reason: the swap files' sizes and when the guard last measured what
-holds the disks, which the page draws nothing from, and the record's
-kind. Two checks that need no browser hold the pair:
+reason: the swap files' sizes, when the guard last measured what holds
+the disks and since when it has owed such a measure
+(`holders_owed_since`), which the page draws nothing from, and the
+record's kind. Two checks that need no browser hold the pair:
 `disk-feed-decides-each-field-the-daemon-tells`, that every field the
 daemon's record has at its top is in exactly one of the lists and
 neither names another, and
@@ -81,8 +82,12 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   older daemon tells read into no account; a disk off Btrfs, which waits
   for no count, and one not yet counted; budgets that went unread, and a
   yes to that left stale; the count's notes as how many; a record it
-  can't read said; two disks with `/` first; and each drive kept under
-  its name.
+  can't read said, one whose mount opens on no slash, or is empty, read
+  into no account however whole it is, one whose mount ends on a slash
+  read into an account whose own address names another mount, and a
+  disk whose record read into no account told
+  from one no record names; two disks with `/` first; and each drive
+  kept under its name.
 - `daemon.test.ts` tries the record the daemon's own suite has it
   serve: read
   whole, with nothing unread, each class a row, the rows summing to the
@@ -107,14 +112,26 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   alone and after them; a disk off Btrfs promised no count; a count that
   missed a night; the two stamps; a row's state as a word with by how
   much, or at its line, in MiB where its line is far under a GiB, and
-  as told no line where its class is told no name; and what is said of
-  a daemon never heard, by the server's reason: that none runs on this
-  machine, only where that reason is the server's own line for a socket
-  that isn't there, or that one isn't answering, as for a daemon's
-  refusal that merely holds those words; and that page's standing line,
+  as told no line where its class is told no name; names listed as a
+  sentence lists them; and what is said of a daemon never heard, by the
+  server's reason: that none runs
+  on this machine, only where that reason is the server's own line for a
+  socket that isn't there, or that one isn't answering, as for a
+  daemon's refusal that merely holds those words; and that page's standing line,
   which says why without the socket's path and never how anything stood,
   and nothing twice where the kit gives the reason for a watch that
   gave none.
+- `address.test.ts` tries what the page's address names: a disk by its
+  mount from the root, and no disk by other words, by a name longer
+  than a path can be or by one holding a control, a mark of format or a
+  line break; words from the root that a link chose naming one all the
+  same, since the rule bounds an address and refuses it nothing; a
+  name's trailing slashes dropped and the root's own kept; the
+  disk asked for once the address changes, a name no told disk has
+  going where the address holds no fragment and staying through the
+  skip link's, a told disk staying through both; and a
+  mount the address names said back whole to 64 characters and cut past
+  them, never inside one.
 - `hold.test.ts` tries the hold: each crate's area its share of the disk,
   the cargo standing to where the disk's use is and never over the water
   once more has gone than the count knows, the filesystem's own across
@@ -122,7 +139,10 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   where it fits, never as markup and never closing the attribute its key
   is kept in, the cursor's crate marked, and each figure where it stands
   clear: the line's over the line or under it, the guard's budget giving
-  way to the water's, what's open only where there's room, and what has
+  way to the water's, no word over the hull's rail however full the disk
+  or high the line, with what's in the hold said under the swell and the
+  line's figure under the line or the swell where they would stand
+  there, what's open only where there's room, and what has
   gone since the count under the line, over it, over what's open or
   nowhere, as the water, the line and a narrow hold's own words leave
   room.
@@ -139,8 +159,10 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
 - `strays.test.ts` tries what may never reach the page, over everything
   it draws of an account with every fold open: a record's words as
   markup, a double quote of theirs closing an attribute among it,
-  something that is no size reckoned with as one, and a path or a
-  folder's name an older daemon tells.
+  something that is no size reckoned with as one, a record that divides
+  nothing while its classes are counted, which stows no crate and draws
+  nothing at no number, and a path or a folder's name an older daemon
+  tells.
 - `drawn.ts` is no test: it gives those three what they share, a row by
   its name, the day's log of its drives and markup read as words.
 - `day.ts` is no test: it gives those tests the day in
@@ -171,8 +193,9 @@ Each of those needs no browser and no daemon.
   where its socket isn't there, with no reading promised, and as not
   answering, with why and no path, where its socket refuses, each at
   both widths and held to the skill's shift probe as it arrives, then
-  live with the account drawn once a daemon answers there and as it
-  opens once that disk goes, the page of a machine that runs none
+  live and as it opens once a daemon answers there with no disk to tell
+  yet, with the account drawn once it tells one and as it opens again
+  once that disk goes, the page of a machine that runs none
   keeping what it said while the sites' server is away and back, never
   as how it stood, the server back while the daemon is gone said over
   the account with why and no socket's path, a record it can't read
@@ -182,11 +205,53 @@ Each of those needs no browser and no daemon.
   records come whole again, a path or a folder's name an older daemon
   tells drawn nowhere, with each field the feed declares sent and none
   it holds back or leaves undeclared, a record's words kept as words
-  wherever the page writes them, the keys, from
-  either end where no row is stepped to, and a tap on those the list of
-  keys names, a second disk kept through an address that names none, a disk
-  asked for and no longer told, its budget, and the web-design skill's
-  page checks (`disk-site-reads-live`). The sites' server hands the page
+  wherever the page writes them, a record keyed by those words on no
+  slash, or by no mount, said unread and offered as no place, the keys,
+  from
+  either end where no row is stepped to, and a tap on j, k, a, g or G in
+  the list of keys, with no digit offered to one, a second disk told
+  after the page is drawn moving nothing, its row lying wholly under the
+  head's standing line and over the hold's first ink at both widths in
+  both looks, held there to the skill's probes and page checks with a
+  press on the eyebrow's link arriving, nine disks staying on that one
+  line, which scrolls within itself and brings the place of the disk
+  shown into it, a middle disk's to the row's middle, the first's to
+  its start and that of one that went and is told again in once more,
+  while a reading of the disk shown leaves the row where the reader
+  panned it, the row asking for no scrollbar and none taking room in
+  it, Tab from the eighth place bringing the ninth, panned half into
+  the row and held to be so, wholly into it
+  with its ring inside its box, a press at a point in the part that
+  shows of a place the row cuts showing its disk with the row unmoved
+  as the click lands, at both widths under the same probes, a
+  place wider than a
+  phone's row brought to its start with its digit in view, where its
+  disk is shown and where Shift+Tab reaches it from the place after it
+  with the row at its end, the row's
+  foot
+  still over the hold's first ink at a desk's width, with four disks and
+  with nine, once the disk shown is 95% and then 99.5% full with its
+  line at 97%, and where each of the drawing's two figures stands
+  highest and is still written over, the water's at 88.79% full and
+  the line's with the line there, a second disk
+  kept through an address that names none, an address whose words open
+  on no slash naming no disk and drawn nowhere, as the page opens and
+  once it is open on a second disk, where a name holding an override of
+  direction, a line break or a space of no width names none either, nor
+  one longer than a path can be, a name from the root that no disk has
+  said back all the same, isolated and cut at 64 characters, with the
+  account off the page until the link to a disk that is told is
+  followed, which is the decision left and held as one, such a name
+  forgotten, with the first disk shown, once Back or an empty fragment
+  leaves the address none, and kept through the skip link's, a second
+  disk shown by its digit still the one shown and marked after Back to
+  the plain address, and said by name with no account once it goes
+  under that address, a disk
+  asked for whose record can't be read said as unread and never as
+  untold, a disk asked for and no longer told, said as how it
+  stood while the daemon and then the sites' server are away, its
+  budget, and the web-design skill's page checks
+  (`disk-site-reads-live`). The sites' server hands the page
   no line it can't read, so for that one case the test stands between
   the two in the browser and sends the page a line of its own.
 

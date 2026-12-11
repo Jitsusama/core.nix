@@ -17,6 +17,7 @@
 }:
 let
   cfg = config.jitsusama.disk;
+  packed = cfg.metadataPacked;
   swapFileSized = pkgs.callPackage ./swap-file-sized.nix { };
   chunksGivenBack = pkgs.writeShellApplication {
     name = "chunks-given-back";
@@ -169,6 +170,34 @@ in
         it; the installed machine never does.
       '';
     };
+    metadataPacked =
+      let
+        # What a night packs down to may be nothing in one number,
+        # which leaves the other alone to say it; what it packs over
+        # is at least 1 in both, being more than that in both.
+        room = least: percent: gib: when: {
+          percent = lib.mkOption {
+            type = lib.types.ints.between least 9999;
+            default = percent;
+            description = ''
+              The percentage of the metadata in the root's metadata chunks
+              that ${when}, where it is more than the GiB beside it.
+            '';
+          };
+          gib = lib.mkOption {
+            type = lib.types.ints.between least 999999;
+            default = gib;
+            description = ''
+              The GiB that ${when}, where it is more than the percentage
+              beside it comes to.
+            '';
+          };
+        };
+      in
+      {
+        over = room 1 50 8 "the chunks must hold empty, a copy, before a night packs them";
+        to = room 0 25 4 "a night that packs the chunks packs them down to, a copy";
+      };
     shared = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -268,6 +297,13 @@ in
   # hour. Its own 06:00 bounds it; systemd's bound is the longest night,
   # six hours from 01:00 when the clocks go back, and the minute a step
   # is given to die, so it never fails a night the script would end well.
+  # Packing is paid for in writes, a night's of them said beside what
+  # its chunks take less, so how much empty room begins it and how much
+  # it leaves are the machine's to set (`metadataPacked`): a drive that
+  # would sooner be written less packs over more, and one that would
+  # sooner hold less empty packs down to less. Packing down to no less
+  # than it begins over would pack a step every night for nothing, so
+  # it is refused here, as the script refuses it.
   # Stopping it cancels the balance, as the kernel does for a balance
   # whose process is dying. The weights put it behind other work wherever
   # io.cost or the processor's shares hold; an NVMe disk's own scheduler
@@ -283,7 +319,11 @@ in
   config.systemd.services.chunks-given-back = {
     description = "Give back the chunks Btrfs holds empty";
     restartIfChanged = false;
-    environment.CHUNKS_GIVEN_BACK_STATE = "/var/lib/chunks-given-back";
+    environment = {
+      CHUNKS_GIVEN_BACK_STATE = "/var/lib/chunks-given-back";
+      CHUNKS_GIVEN_BACK_PACKED_OVER = "${toString packed.over.percent} ${toString packed.over.gib}";
+      CHUNKS_GIVEN_BACK_PACKED_TO = "${toString packed.to.percent} ${toString packed.to.gib}";
+    };
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${chunksGivenBack}/bin/chunks-given-back /";
@@ -294,6 +334,17 @@ in
       IOWeight = 1;
     };
   };
+  config.assertions = [
+    {
+      assertion = packed.to.percent < packed.over.percent && packed.to.gib < packed.over.gib;
+      message =
+        "jitsusama.disk.metadataPacked.to must be less than metadataPacked.over in both its"
+        + " percentage and its GiB, or a night would pack metadata chunks down to no less"
+        + " than it begins over. It is ${toString packed.to.percent}% and"
+        + " ${toString packed.to.gib} GiB, beside ${toString packed.over.percent}% and"
+        + " ${toString packed.over.gib} GiB.";
+    }
+  ];
   config.systemd.timers.chunks-given-back = {
     description = "Give back the chunks Btrfs holds empty each night";
     wantedBy = [ "timers.target" ];

@@ -69,6 +69,8 @@ mod host;
 mod host_deletes;
 mod journal;
 mod keeps;
+#[cfg(target_os = "linux")]
+mod kept_less;
 mod least;
 #[cfg(target_os = "linux")]
 mod least_beats;
@@ -131,6 +133,7 @@ mod steps;
 mod store_counted;
 mod store_holders;
 mod store_kept;
+mod store_owners;
 mod store_roots;
 mod survey;
 mod survey_commands;

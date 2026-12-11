@@ -30,6 +30,11 @@ const LINES_SHOWN = 6;
 const LETTERS_SHOWN = 480;
 // How look-whole ends where the quest's folder or the file isn't here yet (its help).
 const NOT_HERE = 66;
+// A page of this machine's own sites (modules/local-sites/home.nix's host and port, which
+// serve only on loopback): its address, naming no account and holding no backslash, as a
+// page on the web is held to, and no path that begins with a second slash, which the sites
+// may answer by sending the browser on to a host named as what follows it.
+const SITE = /^http:\/\/sites\.localhost:8484\/(?!\/)[^\s\\@]*$/u;
 
 // Whether `code` is a character no path part or shown word may hold: a control, or one
 // that sets how text runs or hides in it, as the marks that turn its direction do.
@@ -37,6 +42,14 @@ function unseen(code) {
     return code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0xad || code === 0x61c
         || (code >= 0x200b && code <= 0x200f) || (code >= 0x2028 && code <= 0x202e)
         || (code >= 0x2060 && code <= 0x206f) || code === 0xfeff;
+}
+
+// Whether `target` is a page of this machine's own sites, which a look from any machine may
+// open here as one on the web: a room said "The disk's page is on your laptop", pointing at
+// it, and its row led to the room's session, the page unopened (Joel, 2026-12-11: "it just
+// goes to the pi session, and does nothing").
+function sitePage(target) {
+    return typeof target === "string" && SITE.test(target);
 }
 
 // Whether `part` is one step of a path within a folder: a name, never empty, a step up or

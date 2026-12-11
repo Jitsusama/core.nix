@@ -6,11 +6,16 @@
 //! run by its own words, through no `sh`: what he typed goes as one
 //! word after `--`, so nothing in it is read as an option, and the
 //! command judges it as it judges a line of his, a link alone or
-//! words. It is run from the folder of the cell the window shows,
-//! where that cell runs on this machine, so the work begins where a
-//! sprout asked from that cell's own terminal would: in a link's
-//! repository, else in that folder. `++in=PLACE` before the words
-//! names a folder or a place instead, as the command's `--in` does.
+//! words. It is run from his home folder, whichever cell the window
+//! shows, so the same words begin the same way over any cell and on
+//! any machine: in a link's repository, else in the place he named,
+//! else with no repository (window/finding/sprouting.rs). It was
+//! run from the shown cell's folder where that cell ran on this
+//! machine, until 11 December 2026: the same line then began in
+//! that cell's repository over one cell and was refused for want
+//! of one over the next. A zone or a folder of his home said before
+//! the words names where, and so does `++in=PLACE` before them for
+//! any other folder or place, as the command's `--in` does.
 //!
 //! The work is asked to need a cloud machine (`--need=cloud`), since
 //! the window has no word for a machine: the node weighs how new a
@@ -27,7 +32,7 @@
 //! taken at its word; one from before it says none, and the cell is
 //! found by its session's record, which names the hold (`holder`).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
@@ -50,15 +55,15 @@ const ANSWERS: Duration = Duration::from_secs(180);
 const NEEDS_FOLDER: &str = "needs_folder";
 
 /// What the line says of work that has no repository to begin in
-/// and named no place, where the window can't ask him for one.
+/// though a place was named for it.
 const UNPLACED: [&str; 2] = [
     "not sprouted: it needs a repository to work in",
-    ":Sprout ++in=FOLDER WORDS names one",
+    "a //zone or ~/folder before the words names one",
 ];
 
 /// Whether `why` nothing started is that the work has no repository
-/// to begin in, which naming a place for it mends: the window asks
-/// him for one rather than have him type the work again.
+/// to begin in: where it named no place the window asks for it
+/// again with none, rather than have him type the work again.
 pub fn unplaced(why: &[String]) -> bool {
     why == UNPLACED.as_slice()
 }
@@ -84,15 +89,6 @@ pub struct Started {
     pub address: Option<String>,
 }
 
-/// The folder a session's record says its cell works in, where it
-/// says this machine runs it: a whole path, since the command is
-/// run from it.
-pub fn folder(session: &Value) -> Option<PathBuf> {
-    let said = session["presence"]["cwd"].as_str();
-    let whole = said.filter(|folder| folder.starts_with('/'))?;
-    (!shell::elsewhere(session)).then(|| PathBuf::from(whole))
-}
-
 /// What has the node start the work on a cloud machine, one word
 /// with its `=` as the place is.
 const NEEDS: &str = "--need=cloud";
@@ -112,8 +108,8 @@ fn words(asks: Asks, sprout: &Sprout) -> Vec<String> {
     asked.chain(place).chain(work).collect()
 }
 
-/// Has the node start new work, held in no window, asked from
-/// `from` where that is a folder here.
+/// Has the node start new work, held in no window, asked from his
+/// home folder, which the command reads as no repository.
 ///
 /// # Errors
 ///
@@ -121,8 +117,15 @@ fn words(asks: Asks, sprout: &Sprout) -> Vec<String> {
 /// the cell: the node's refusal in its own words, that the command
 /// didn't run, or that it hadn't answered in time, which isn't that
 /// nothing started.
-pub fn start(asks: Asks, sprout: &Sprout, from: Option<&Path>) -> Result<Started, Vec<String>> {
-    asked(Command::new(MYCELIUM), asks, sprout, from, ANSWERS)
+pub fn start(asks: Asks, sprout: &Sprout) -> Result<Started, Vec<String>> {
+    let home = std::env::home_dir();
+    asked(
+        Command::new(MYCELIUM),
+        asks,
+        sprout,
+        home.as_deref(),
+        ANSWERS,
+    )
 }
 
 /// Asks as `start` does of the command `mycelium` runs, which has
@@ -385,7 +388,7 @@ mod tests {
             why,
             [
                 "not sprouted: it needs a repository to work in",
-                ":Sprout ++in=FOLDER WORDS names one"
+                "a //zone or ~/folder before the words names one"
             ]
         );
         // That one alone is mended by naming a place.
@@ -399,20 +402,6 @@ mod tests {
             Err(unsprouted("error: no node answers at /run/x.sock"))
         );
         assert_eq!(answer("", ""), Err(unsprouted("mycelium said nothing")));
-    }
-
-    #[test]
-    fn a_cell_s_folder_is_where_its_session_works_on_this_machine_alone() {
-        let here = json!({"here": true, "presence": {"cwd": "/home/joel/src/core.nix"}});
-        assert_eq!(
-            folder(&here),
-            Some(PathBuf::from("/home/joel/src/core.nix"))
-        );
-        let away = json!({"here": false, "presence": {"cwd": "/home/worker/core.nix"}});
-        assert_eq!(folder(&away), None);
-        let part = json!({"here": true, "presence": {"cwd": "src/core.nix"}});
-        assert_eq!(folder(&part), None);
-        assert_eq!(folder(&json!({"here": true})), None);
     }
 
     #[test]

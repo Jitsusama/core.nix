@@ -72,6 +72,30 @@ does = "Give the keys to the cell"
 act = "append"
 group = "cells"
 
+# Vim's other keys that begin typing: a cell has one place to type,
+# so each gives it the keys as i does.
+[[key]]
+chord = "I"
+does = "Give the keys to the cell"
+act = "insert-at-start"
+group = "cells"
+
+[[key]]
+chord = "A"
+does = "Give the keys to the cell"
+act = "append-at-end"
+group = "cells"
+
+[[key]]
+chord = "g i"
+does = "Give the keys to the cell"
+group = "cells"
+
+[[key]]
+chord = "g I"
+does = "Give the keys to the cell"
+group = "cells"
+
 [[key]]
 chord = "Return"
 does = "Give the keys to the cell"
@@ -1532,6 +1556,21 @@ group = "finder"
 [[key]]
 chord = "Ctrl+K"
 does = "Choose the cell before"
+when = "in the finder"
+group = "finder"
+
+# The keys his editor's finder pages its preview by, which fzf-lua
+# binds so and his configuration leaves as they come: a look says
+# more than its side has rows for, and these reach the rest.
+[[key]]
+chord = "Shift+Down"
+does = "Page a look's side on"
+when = "in the finder"
+group = "finder"
+
+[[key]]
+chord = "Shift+Up"
+does = "Page a look's side back"
 when = "in the finder"
 group = "finder"
 

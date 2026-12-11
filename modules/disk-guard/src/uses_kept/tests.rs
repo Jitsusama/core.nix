@@ -3,6 +3,8 @@
 
 use super::*;
 
+mod edges;
+
 fn opened(uses: &Mutex<Uses>, path: &str, at: f64) {
     uses.lock().unwrap().opened(Path::new(path), at);
 }
@@ -74,7 +76,7 @@ fn a_change_is_kept_as_a_line_and_read_by_the_guard_started_next() {
     let dir = tempfile::tempdir().unwrap();
     let (uses, mut kept) = started(dir.path());
     busy(&uses);
-    uses.lock().unwrap().watching(Path::new("/t/gone"), 1.0);
+    uses.lock().unwrap().watching(Path::new("/t/old"), 1.0);
     uses.lock()
         .unwrap()
         .opened_scratch(Path::new("/q/tmp/lab"), 2.0);
@@ -355,9 +357,15 @@ type Change = fn(&mut Uses);
 
 #[test]
 fn what_stops_a_folder_counting_as_watched_waits_for_no_line() {
-    let changes: [(&str, Change); 3] = [
+    let changes: [(&str, Change); 4] = [
         ("forgotten", |uses| {
             uses.watched.remove(Path::new("/t/a"));
+        }),
+        // As the marks' walk does under one lock: one such change
+        // among others that are none is enough.
+        ("forgotten as another is first watched", |uses| {
+            uses.watched.remove(Path::new("/t/a"));
+            uses.watching(Path::new("/t/c"), 3.0);
         }),
         ("watched from later, events lost,", |uses| uses.lost(50.0)),
         ("unwatched by a guard gone deaf", Uses::deaf),

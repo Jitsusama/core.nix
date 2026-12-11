@@ -10,7 +10,8 @@
 //! no node is run.
 
 use std::fs;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::fd::{FromRawFd, OwnedFd};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -98,6 +99,19 @@ impl Running {
             .spawn()
             .expect("the program runs");
         let out = program.stdout.take().expect("what it writes is piped");
+        Self::heard(program, out)
+    }
+
+    /// Starts it writing to a terminal of the test's own, `wide`
+    /// squares across, as the window runs it.
+    fn on_a_terminal(mut asked: Command, wide: u16) -> Self {
+        let (ours, its) = terminal(wide);
+        let program = asked.stdout(its).spawn().expect("the program runs");
+        Self::heard(program, ours)
+    }
+
+    /// The `program` and each row it writes to `out`.
+    fn heard(program: Child, out: impl Read + Send + 'static) -> Self {
         let (tell, rows) = mpsc::channel();
         thread::spawn(move || {
             for row in BufReader::new(out).lines().map_while(Result::ok) {
@@ -128,6 +142,32 @@ impl Running {
             }
         }
     }
+}
+
+/// A terminal `wide` squares across: the end its holder reads, and
+/// the end a program writes to.
+fn terminal(wide: u16) -> (fs::File, OwnedFd) {
+    let (mut ours, mut its) = (0, 0);
+    let mut size = libc::winsize {
+        ws_row: 24,
+        ws_col: wide,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+    // Each is asked for as one that may be written, which macOS
+    // has them be and Linux takes as well.
+    let (name, set) = (std::ptr::null_mut(), std::ptr::null_mut());
+    // SAFETY: the two numbers and the size are this function's own
+    // and outlive the call, and no name or settings are asked for.
+    let opened = unsafe { libc::openpty(&raw mut ours, &raw mut its, name, set, &raw mut size) };
+    assert_eq!(opened, 0, "a terminal is opened");
+    // SAFETY: each is an open descriptor nothing else holds.
+    let (ours, its) = unsafe { (fs::File::from_raw_fd(ours), OwnedFd::from_raw_fd(its)) };
+    // The holder's end is kept as a copy of it, which no program
+    // started here is handed as the end first opened is: one that
+    // held its own terminal's far end would keep it from going.
+    let ours = ours.try_clone().expect("the holder's end is copied");
+    (ours, its)
 }
 
 impl Drop for Running {
@@ -283,10 +323,112 @@ fn a_session_with_no_log_here_is_asked_of_the_node_and_written_on_as_it_says_mor
     running.until("It passed.");
 }
 
+/// Where a reader that knows the words that ask for less says it
+/// is caught up, a line as the node says one, in base64: having
+/// said e2 alone with an entry before it, and having said e1, the
+/// log's first.
+const NEWEST: &str = "\
+    eyJ0eXBlIjoiY2F1Z2h0LXVwIiwibGFzdCI6ImUyIiwiZmlyc3QiOiJlMiIsImVhcmxpZXIiOnRydWV9\
+    Cg==";
+const FIRST: &str = "\
+    eyJ0eXBlIjoiY2F1Z2h0LXVwIiwibGFzdCI6ImUxIiwiZmlyc3QiOiJlMSIsImVhcmxpZXIiOmZhbHNl\
+    fQo=";
+
+#[test]
+fn a_record_read_from_its_newest_is_written_again_whole_once_the_talk_before_is_read() {
+    // The newest entry, then the one before it, then nothing gained.
+    let pieces: [&[&str]; 3] = [&[REPLIED, NEWEST], &[TYPED, FIRST], &[]];
+    let (mut running, _folder) = asked_afar("newest", &pieces);
+    running.until("Run the gate");
+    let before = running.written.join("\n");
+    // The newest came a piece before the reader said more is
+    // before it, so it was written once without that said.
+    let (owed, newest) = (before.find("still being read"), before.rfind("It passed."));
+    assert!(
+        owed.is_some() && owed < newest,
+        "its newest first, under what is owed: {before:?}"
+    );
+    running.written.clear();
+    running.until("It passed.");
+    let whole = running.written.join("\n");
+    assert!(
+        !whole.contains("still being read"),
+        "nothing owed: {whole:?}"
+    );
+}
+
 #[test]
 fn a_record_the_node_is_still_saying_is_written_as_far_as_it_has_come() {
     let (mut running, _folder) = asked_afar("coming", &[&[TYPED, HOLD]]);
     running.until("Run the gate");
+}
+
+#[test]
+fn a_record_the_node_refuses_stays_on_a_terminal_as_a_page_that_says_why_whole() {
+    let folder = Folder::of("refused-shown");
+    // Longer than a line into a pipe is cut to.
+    let no_reader = "its node was given no reader of entries, ".repeat(7);
+    let refusal = format!("kestrel refused the entries: {no_reader}and that is all");
+    let socket = node(&folder, vec![vec![json!({"Err": refusal}).to_string()]]);
+    let mut asked = asked(&folder, "s1");
+    asked.arg("--socket").arg(&socket);
+    let mut running = Running::on_a_terminal(asked, 400);
+    running.until("this session's record can't be read from here");
+    running.until("kestrel refused the entries");
+    let whole = running
+        .written
+        .iter()
+        .any(|row| row.contains("and that is all"));
+    assert!(whole, "the why was cut: {:?}", running.written);
+    // The page is the window's to leave: the program stays under it.
+    thread::sleep(Duration::from_millis(300));
+    let ended = running.program.try_wait().expect("it is asked after");
+    assert_eq!(ended, None, "the page went from under him");
+}
+
+#[test]
+fn a_page_that_stays_ends_once_its_terminal_is_gone_though_nothing_hangs_up_on_it() {
+    let folder = Folder::of("refused-gone");
+    let refusal = json!({"Err": "kestrel refused the entries"}).to_string();
+    let socket = node(&folder, vec![vec![refusal]]);
+    let mut asked = asked(&folder, "s1");
+    asked.arg("--socket").arg(&socket);
+    // Eighty across is what a terminal that is gone is read as, so
+    // its width never says that it went, and a program that leads
+    // no session, as this one, is sent no hang-up as it goes.
+    let (mut ours, its) = terminal(80);
+    let program = asked.stdout(its).spawn().expect("the program runs");
+    drop(asked);
+    let mut running = Running {
+        program,
+        rows: mpsc::channel().1,
+        written: Vec::new(),
+    };
+    // The page is read here, so the terminal is the test's to close.
+    let shown = thread::spawn(move || {
+        let (mut said, mut piece) = (String::new(), [0; 1024]);
+        while !said.contains("kestrel refused") {
+            let read = ours.read(&mut piece).expect("its terminal is read");
+            said.push_str(&String::from_utf8_lossy(&piece[..read]));
+        }
+        ours
+    });
+    let started = Timed::start();
+    while !shown.is_finished() {
+        assert!(started.within(PATIENCE), "the page was never written");
+        thread::sleep(Duration::from_millis(10));
+    }
+    drop(shown.join().expect("the terminal is given back"));
+    let started = Timed::start();
+    while running
+        .program
+        .try_wait()
+        .expect("it is asked after")
+        .is_none()
+    {
+        assert!(started.within(PATIENCE), "it outlived its terminal");
+        thread::sleep(Duration::from_millis(10));
+    }
 }
 
 #[test]
@@ -312,25 +454,38 @@ fn a_record_the_node_refuses_ends_it_as_not_found_in_the_node_s_words_alone() {
     assert_eq!(said.lines().count(), 1, "one line: {said:?}");
 }
 
-/// The program given `notes` as its words after the one that names
-/// them so, with nothing in its environment but the zone its clock
-/// reads the time in.
-fn told(notes: &[&str]) -> Command {
+/// The program given `notes` in a file under `folder`, as the window
+/// hands them over, each word ended by a NUL, with nothing in its
+/// environment but the zone its clock reads the time in.
+fn told(folder: &Folder, notes: &[&str]) -> Command {
+    let file = folder.0.join("notes");
+    let words: String = notes.iter().flat_map(|word| [word, "\0"]).collect();
+    fs::write(&file, words).expect("the notes are written");
     let mut program = Command::new(env!("CARGO_BIN_EXE_portal-record"));
-    program.arg("--notes").args(notes).env_clear();
+    program.arg("--notes").arg(file).env_clear();
     program.env("TZ", "UTC");
     program
 }
 
 #[test]
-fn notes_are_written_as_a_page_into_a_pipe_and_it_ends_with_no_log_looked_for() {
+fn notes_are_read_from_their_file_once_and_written_as_a_page_into_a_pipe() {
+    let folder = Folder::of("notes");
     let notes = [
         ["1797000362", "the gate", "no command foo"],
         ["1797000400", "walk", "nothing sent"],
     ];
-    let ran = told(&notes.concat()).output().expect("the program runs");
+    let mut program = told(&folder, &notes.concat());
+    let ran = program.output().expect("the program runs");
     let said = String::from_utf8_lossy(&ran.stderr);
     assert_eq!(ran.status.code(), Some(0), "how it ended: {said}");
+    // Nothing reads them twice, so the file is gone once they are
+    // read, and asked again there is none to read.
+    let left = folder.0.join("notes").exists();
+    assert!(!left, "the file of notes was left behind");
+    let again = program.output().expect("the program runs");
+    let said = String::from_utf8_lossy(&again.stderr);
+    assert_eq!(again.status.code(), Some(1), "no file: {said}");
+    assert!(said.contains("couldn't be read"), "what it said: {said:?}");
     let page = String::from_utf8_lossy(&ran.stdout);
     let rows = [
         " Fri 11 Dec",
@@ -341,7 +496,7 @@ fn notes_are_written_as_a_page_into_a_pipe_and_it_ends_with_no_log_looked_for() 
         assert!(page.contains(row), "no row {row:?}: {page:?}");
     }
     // With none to write the page says so, and is still a page.
-    let none = told(&[]).output().expect("the program runs");
+    let none = told(&folder, &[]).output().expect("the program runs");
     assert_eq!(none.status.code(), Some(0), "no notes at all");
     let page = String::from_utf8_lossy(&none.stdout);
     assert!(page.contains("told you nothing yet"), "the page: {page:?}");
@@ -349,7 +504,8 @@ fn notes_are_written_as_a_page_into_a_pipe_and_it_ends_with_no_log_looked_for() 
 
 #[test]
 fn notes_that_aren_t_three_words_each_or_come_with_a_session_are_asked_wrongly() {
-    let ran = told(&["1797000362", "the gate"]).output();
+    let folder = Folder::of("notes-not-threes");
+    let ran = told(&folder, &["1797000362", "the gate"]).output();
     let ran = ran.expect("the program runs");
     let said = String::from_utf8_lossy(&ran.stderr);
     assert_eq!(ran.status.code(), Some(64), "two words: {said}");
@@ -358,11 +514,23 @@ fn notes_that_aren_t_three_words_each_or_come_with_a_session_are_asked_wrongly()
         "what it said: {said:?}"
     );
     assert_eq!(ran.stdout, b"", "it wrote a page of no notes");
-    let ran = told(&["noon", "the gate", "said"]).output();
+    let ran = told(&folder, &["noon", "the gate", "said"]).output();
     let ran = ran.expect("the program runs");
     assert_eq!(ran.status.code(), Some(64), "a when that is no count");
-    let folder = Folder::of("notes-and-a-session");
-    let ran = asked(&folder, "s1").arg("--notes").output();
+    let ran = told(&folder, &[]).arg("s1").output();
     let ran = ran.expect("the program runs");
     assert_eq!(ran.status.code(), Some(64), "a session and notes");
+    // A link laid where the file is named is followed to nothing.
+    let file = folder.0.join("notes");
+    fs::write(folder.0.join("his"), "1797000362\0his\0own\0").expect("a file is written");
+    std::os::unix::fs::symlink(folder.0.join("his"), &file).expect("a link is laid");
+    let mut linked = Command::new(env!("CARGO_BIN_EXE_portal-record"));
+    let ran = linked.arg("--notes").arg(&file).env_clear().output();
+    let ran = ran.expect("the program runs");
+    assert_eq!(ran.status.code(), Some(1), "a link was read through");
+    assert_eq!(ran.stdout, b"", "it wrote a page from a link");
+    assert!(
+        folder.0.join("his").exists(),
+        "what the link named was removed"
+    );
 }

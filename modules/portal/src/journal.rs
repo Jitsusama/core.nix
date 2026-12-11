@@ -107,6 +107,45 @@ impl Journal {
         self.send(Weight::Said, &message, &fields);
     }
 
+    /// Says what the desktop's shell is told of where he looks, as
+    /// that changes: that he looks at `cell` where `looks`, and at
+    /// none where not, with whether the window's terminal has the
+    /// `keys` then. A bell rung for a cell is judged by these lines:
+    /// they say whether the shell was told he was looking at it.
+    pub fn looked(&self, cell: &Cell, looks: bool, keys: bool) {
+        let message = match (looks, keys) {
+            (true, _) => format!("says he looks at {}", named(cell)),
+            (false, true) => format!("says he looks at no cell, the keys here: {}", named(cell)),
+            (false, false) => format!("says he looks at no cell, the keys gone: {}", named(cell)),
+        };
+        let yes = |so: bool| if so { "yes" } else { "no" }.to_owned();
+        let told = [("PORTAL_LOOKS", yes(looks)), ("PORTAL_KEYS", yes(keys))];
+        let fields = [of(cell).as_slice(), &told].concat();
+        self.send(Weight::Said, &message, &fields);
+    }
+
+    /// Says whose the keys came to be over `cell`, the cell's where
+    /// `its` and the window's where not, and `by` what kind of thing
+    /// the window had just heard. Words typed at the window are each
+    /// said not to be here, and these lines say what took the keys
+    /// from the cell before them.
+    pub fn types_to(&self, cell: &Cell, its: bool, by: &str) {
+        let to = if its { "the cell" } else { "the window" };
+        let message = format!("over {} he types to {to}, by {by}", named(cell));
+        let said = [("PORTAL_TYPES_TO", to.to_owned()), ("PORTAL_BY", kept(by))];
+        let fields = [of(cell).as_slice(), &said].concat();
+        self.send(Weight::Said, &message, &fields);
+    }
+
+    /// Says that another portal than this window's is installed now,
+    /// the file `found`, the once it's first read so. The line says
+    /// so for as long as it is; this is where when it came is read.
+    pub fn newer(&self, found: &str) {
+        let found = kept(found);
+        let message = format!("a newer portal is installed: {found}");
+        self.send(Weight::Said, &message, &[("PORTAL_NEWER", found)]);
+    }
+
     /// Says that something the portal keeps of him couldn't be read
     /// or written, as `why` puts it. No line of the window's showed
     /// him so, since it goes on with what it holds, and this is
@@ -321,6 +360,65 @@ pub(crate) mod tests {
         // And the same cell drawn again is said no more.
         journal.drawn(&rooms, None);
         assert_eq!(next(&heard), None, "a cell shown still was said again");
+        gone(&folder);
+    }
+
+    #[test]
+    fn whose_the_keys_came_to_be_is_said_with_what_they_changed_hands_by() {
+        let (heard, journal, folder) = listening("typed-to");
+        let gate = cell("GATE01", "Gate on a Room");
+        journal.types_to(&gate, false, "the pointer");
+        assert_eq!(
+            next(&heard).as_deref(),
+            Some(
+                "MESSAGE=over GATE01 (Gate on a Room) he types to the window, by the pointer\n\
+                 PRIORITY=6\nSYSLOG_IDENTIFIER=portal\nPORTAL_CELL=GATE01\n\
+                 PORTAL_NAME=Gate on a Room\nPORTAL_TYPES_TO=the window\n\
+                 PORTAL_BY=the pointer\n"
+            ),
+            "the keys taken as the journal reads it"
+        );
+        journal.types_to(&gate, true, "a key");
+        let given = next(&heard).expect("an entry");
+        assert!(
+            given.starts_with(
+                "MESSAGE=over GATE01 (Gate on a Room) he types to the cell, by a key\n"
+            ) && given.ends_with("\nPORTAL_TYPES_TO=the cell\nPORTAL_BY=a key\n"),
+            "the keys given was said as {given:?}"
+        );
+        gone(&folder);
+    }
+
+    #[test]
+    fn where_the_shell_is_told_he_looks_is_said_with_whether_the_keys_are_here() {
+        let (heard, journal, folder) = listening("looked");
+        let gate = cell("GATE01", "Gate on a Room");
+        journal.looked(&gate, true, true);
+        assert_eq!(
+            next(&heard).as_deref(),
+            Some(
+                "MESSAGE=says he looks at GATE01 (Gate on a Room)\nPRIORITY=6\n\
+                 SYSLOG_IDENTIFIER=portal\nPORTAL_CELL=GATE01\nPORTAL_NAME=Gate on a Room\n\
+                 PORTAL_LOOKS=yes\nPORTAL_KEYS=yes\n"
+            ),
+            "a line laid"
+        );
+        journal.looked(&gate, false, false);
+        let left = next(&heard).expect("an entry");
+        assert!(
+            left.starts_with(
+                "MESSAGE=says he looks at no cell, the keys gone: GATE01 (Gate on a Room)\n"
+            ) && left.ends_with("\nPORTAL_LOOKS=no\nPORTAL_KEYS=no\n"),
+            "a line taken away as the keys left was said as {left:?}"
+        );
+        journal.looked(&gate, false, true);
+        let over = next(&heard).expect("an entry");
+        assert!(
+            over.starts_with(
+                "MESSAGE=says he looks at no cell, the keys here: GATE01 (Gate on a Room)\n"
+            ) && over.ends_with("\nPORTAL_LOOKS=no\nPORTAL_KEYS=yes\n"),
+            "a line taken away under the keys was said as {over:?}"
+        );
         gone(&folder);
     }
 

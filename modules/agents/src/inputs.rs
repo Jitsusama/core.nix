@@ -562,7 +562,9 @@ impl Inputs {
     /// back only once a window joins it, where that boot kept a place
     /// of its window that this boot hasn't kept one of since
     /// (unjoined.rs, arrangement.rs's awaited): it is offered as the
-    /// last boot's though the file names it no more.
+    /// last boot's though the file names it no more. Each the last boot
+    /// ended here says what the node's row says of its return
+    /// (returning.rs).
     pub(crate) fn reopens(&self) -> Vec<Value> {
         let arranged = self.arrangement.arranged(self.restoring());
         let held = self.held_unshown();
@@ -608,6 +610,8 @@ impl Inputs {
             there: &there,
         };
         let place = reopen::worded(&mut offered, &wording);
+        let rows = self.sessions.records().map(|(_, one)| one);
+        crate::returning::laid(&mut offered, rows, &self.words.to_reopen);
         offered.extend(place);
         offered
     }
@@ -1650,17 +1654,40 @@ mod tests {
 
     /// No record the daemon serves holds a letter of a secret's item
     /// or its command where a session's want says a payload as its
-    /// line, or a line past the most. Each reader that served the line
-    /// unweighed was found alone, a file at a time (the drawer's whole
-    /// ask, then the row's note; councils, 2026-12-11), each with a
-    /// case of its own, so this one holds every record at once,
-    /// whichever reader is written next. The row and the want records
-    /// say a line was held, so the case can't pass on sessions that
-    /// were never read.
+    /// line, a line past the most, a payload as the whole ask beside
+    /// a line of words, a payload as the line beside an ask in words,
+    /// or a payload's cut start as the line beside the whole of it.
+    /// Each reader that served one unweighed
+    /// was found alone, a file at a time (the drawer's whole ask, then
+    /// the row's note; councils, 2026-12-11), each with a case of its
+    /// own, so this one holds at once every record made of seven
+    /// sessions, six here and running and one parked, with the words,
+    /// a spend and one orchestrator given. It reaches no talk, no
+    /// session elsewhere, no network and none at the top, so a reader
+    /// that draws a want only under one of those wants a case of its
+    /// own (a later council). The row and the want records say what
+    /// was held, so the case can't pass on sessions that were never
+    /// read.
+    ///
+    /// R and S are on the road a row and a drawer took later,
+    /// the whole ask said where the line is held: every session before
+    /// them gave the same text as line and ask, or a line that isn't
+    /// held, so nothing here stood between a payload as the whole ask
+    /// and that road, and none showed that the row and the want's
+    /// record say the same ask (two readers of a council, 2026-12-11).
+    /// The last two are on the road taken after that, the whole ask
+    /// said where a want says no line or one that draws nothing: none
+    /// before them reached it, so a reader taking the ask as written
+    /// there was held by no record (a reader of the council after).
+    ///
+    /// The line past the most is prose ahead of the payload, which
+    /// only the most holds: led by the payload's own brace it was held
+    /// as a payload too, and the case stood green with the most taken
+    /// away (the same council).
     #[test]
     fn a_held_line_is_in_no_record_served() {
         let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
-        let long = format!("{payload}{}", "x".repeat(4000));
+        let long = format!("Secret for gh: {payload}{}", "x".repeat(4000));
         let mut inputs = inputs();
         inputs.sessions.took(&json!({"records": [
             {"key": "session:o", "standing": "running", "here": true,
@@ -1669,36 +1696,186 @@ mod tests {
                     "since": "2026-11-13T05:00:00Z"}}},
             {"key": "session:p", "standing": "parked",
              "presence": {"addresses": ["P"], "session": "s-p",
-                "wants": {"kind": "question", "said": long, "asked": long}}}
+                "wants": {"kind": "question", "said": long, "asked": long}}},
+            {"key": "session:q", "standing": "running", "here": true,
+             "presence": {"addresses": ["Q"], "session": "s-q", "worksOn": "mends the reef",
+                "wants": {"kind": "approval", "said": "a secret for gh", "asked": payload,
+                    "since": "2026-11-13T06:00:00Z"}}},
+            {"key": "session:r", "standing": "running", "here": true,
+             "presence": {"addresses": ["R"], "session": "s-r", "worksOn": "mends the reef",
+                "wants": {"kind": "approval", "said": payload, "asked": "Which tide?",
+                    "since": "2026-11-13T07:00:00Z"}}},
+            {"key": "session:s", "standing": "running", "here": true,
+             "presence": {"addresses": ["S"], "session": "s-s", "worksOn": "mends the reef",
+                "wants": {"kind": "question", "said": format!("{}\u{2026}", &payload[..40]),
+                    "asked": payload, "since": "2026-11-13T08:00:00Z"}}},
+            {"key": "session:t", "standing": "running", "here": true,
+             "presence": {"addresses": ["T"], "session": "s-t", "worksOn": "mends the reef",
+                "wants": {"kind": "question", "asked": payload,
+                    "since": "2026-11-13T09:00:00Z"}}},
+            {"key": "session:u", "standing": "running", "here": true,
+             "presence": {"addresses": ["U"], "session": "s-u", "worksOn": "mends the reef",
+                "wants": {"kind": "approval", "said": "\u{200b}", "asked": payload,
+                    "since": "2026-11-13T10:00:00Z"}}}
         ]}));
         let served = served(&inputs);
-        let serving: Vec<&str> = served
+        assert_eq!(
+            serving_a_payload(&served),
+            Vec::<&str>::new(),
+            "the records that serve a letter of a held line"
+        );
+        let said = |key: &str, at: &str| served.get(key)?.pointer(at).cloned();
+        assert_eq!(
+            [
+                said("row:agents:O", "/row/held/note"),
+                said("want:agents:O", "/withheld"),
+                said("want:agents:P", "/withheld"),
+                said("row:agents:Q", "/row/held/note"),
+                said("want:agents:Q", "/whole"),
+                said("want:agents:Q", "/withheld"),
+                said("row:agents:R", "/row/held/note"),
+                said("row:agents:R", "/row/held/asked"),
+                said("want:agents:R", "/whole"),
+                said("row:agents:S", "/row/held/note"),
+                said("row:agents:S", "/row/held/asked"),
+                said("want:agents:S", "/whole"),
+                said("row:agents:T", "/row/held/note"),
+                said("row:agents:T", "/row/held/asked"),
+                said("drawer:agents:T", "/drawer/facts/0/value"),
+                said("want:agents:T", "/withheld"),
+                said("row:agents:U", "/row/held/note"),
+                said("row:agents:U", "/row/held/asked"),
+                said("want:agents:U", "/withheld"),
+            ],
+            [
+                Some(json!("what it asks can't be shown here")),
+                Some(json!(true)),
+                Some(json!(true)),
+                Some(json!("a secret for gh")),
+                Some(json!("")),
+                Some(json!(true)),
+                Some(json!("Which tide?")),
+                Some(json!("Which tide?")),
+                Some(json!("Which tide?")),
+                Some(json!("what it asks can't be shown here")),
+                Some(json!("")),
+                Some(json!("")),
+                Some(json!("what it asks can't be shown here")),
+                Some(json!("")),
+                Some(json!("what it asks can't be shown here")),
+                Some(json!(true)),
+                Some(json!("what it asks can't be shown here")),
+                Some(json!("")),
+                Some(json!(true)),
+            ],
+            "what the rows, a drawer and the want records of the seven sessions say and say \
+             was held"
+        );
+    }
+
+    /// A drawer made of the inputs holds no letter of a payload
+    /// either, on the two roads its prose and first fact took last: a
+    /// line past its cut beside a payload as the ask, where the line
+    /// is the drawer's prose and never the ask as written, and a line
+    /// that draws nothing beside one, where the drawer says an ask
+    /// can't be shown. The seven sessions of the case above reach
+    /// neither as a drawer: none says a line past a line's letters
+    /// that is served, and the drawer of the one whose line draws
+    /// nothing was never read (two readers of a council, 2026-12-11).
+    #[test]
+    fn a_drawers_prose_is_the_line_and_never_a_held_ask_beside_it() {
+        let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
+        let line = "Which tide? ".repeat(21);
+        let line = line.trim_end();
+        let mut inputs = inputs();
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:u", "standing": "running", "here": true,
+             "presence": {"addresses": ["U"], "session": "s-u", "worksOn": "mends the reef",
+                "wants": {"kind": "approval", "said": "\u{200b}", "asked": payload,
+                    "since": "2026-11-13T10:00:00Z"}}},
+            {"key": "session:v", "standing": "running", "here": true,
+             "presence": {"addresses": ["V"], "session": "s-v", "worksOn": "mends the reef",
+                "wants": {"kind": "question", "said": line, "asked": payload,
+                    "since": "2026-11-13T11:00:00Z"}}}
+        ]}));
+        let served = served(&inputs);
+        assert_eq!(
+            serving_a_payload(&served),
+            Vec::<&str>::new(),
+            "the records that serve a letter of a held ask"
+        );
+        let said = |key: &str, at: &str| served.get(key)?.pointer(at).cloned();
+        assert_eq!(
+            [
+                said("drawer:agents:U", "/drawer/facts/0/value"),
+                said("drawer:agents:V", "/drawer/body"),
+                said("want:agents:V", "/withheld"),
+            ],
+            [
+                Some(json!("what it asks can't be shown here")),
+                Some(json!(line)),
+                Some(json!(true)),
+            ],
+            "the first fact of a drawer whose line draws nothing beside a payload, the \
+             prose of one whose line is past its cut beside a payload, and whether that \
+             one's want says something was held"
+        );
+    }
+
+    /// No record made of the inputs holds a letter of what releases a
+    /// secret asked for where its kind alone keeps it out, no shape of
+    /// a payload in it: its ask in words with no line, and its ask in
+    /// words under a line past its cut. The sessions of the two cases
+    /// above are each a question or a yes, so a reader taking a
+    /// secret's ask as written was held by a drawer's own case and by
+    /// no record served (a reader of a council, 2026-12-11).
+    #[test]
+    fn a_secrets_ask_in_words_is_in_no_record_served() {
+        let line = "Which tide? ".repeat(21);
+        let line = line.trim_end();
+        let mut inputs = inputs();
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:w", "standing": "running", "here": true,
+             "presence": {"addresses": ["W"], "session": "s-w", "worksOn": "mends the reef",
+                "wants": {"kind": "secret-ask", "asked": "op://v/i/f for gh",
+                    "since": "2026-11-13T12:00:00Z"}}},
+            {"key": "session:x", "standing": "running", "here": true,
+             "presence": {"addresses": ["X"], "session": "s-x", "worksOn": "mends the reef",
+                "wants": {"kind": "secret-ask", "said": line, "asked": "op://v/i/f for gh",
+                    "since": "2026-11-13T13:00:00Z"}}}
+        ]}));
+        let served = served(&inputs);
+        assert_eq!(
+            serving_a_payload(&served),
+            Vec::<&str>::new(),
+            "the records that serve a letter of a secret's ask in words"
+        );
+        let said = |key: &str, at: &str| served.get(key)?.pointer(at).cloned();
+        assert_eq!(
+            [
+                said("drawer:agents:W", "/drawer/facts/0/value"),
+                said("drawer:agents:X", "/drawer/body"),
+            ],
+            [
+                Some(json!("what it asks can't be shown here")),
+                Some(json!("mends the reef")),
+            ],
+            "the first fact of the drawer of a secret asked for in words with no line, \
+             and the prose of one whose line is past its cut, which is what it works on"
+        );
+    }
+
+    /// The keys of the records served that hold a letter of a secret's
+    /// item or its command.
+    fn serving_a_payload(served: &served::Served) -> Vec<&str> {
+        served
             .all()
             .filter(|record| {
                 let said = record.to_string();
                 said.contains("op://") || said.contains("argv")
             })
             .map(|record| record["key"].as_str().unwrap_or("a record with no key"))
-            .collect();
-        assert_eq!(
-            serving,
-            Vec::<&str>::new(),
-            "the records that serve a letter of a held line"
-        );
-        let held = |key: &str, at: &str| served.get(key)?.pointer(at).cloned();
-        assert_eq!(
-            [
-                held("row:agents:O", "/row/held/note"),
-                held("want:agents:O", "/withheld"),
-                held("want:agents:P", "/withheld"),
-            ],
-            [
-                Some(json!("what it asks can't be shown here")),
-                Some(json!(true)),
-                Some(json!(true)),
-            ],
-            "what the row and the want records of the two sessions say was held"
-        );
+            .collect()
     }
 
     /// Every record served of what the inputs say now.
@@ -2523,6 +2700,50 @@ mod tests {
         assert!(
             served_of(&inputs).get("reopen:agents:s-viewed").is_none(),
             "and is back once its viewer is open"
+        );
+    }
+
+    // The row the node makes of a kept line has no presence behind it,
+    // so it counts as no session here, and its record to reopen stands
+    // with the node's word on it.
+    #[test]
+    fn a_session_to_reopen_is_served_what_its_node_says_of_its_return() {
+        let mut inputs = inputs();
+        inputs.boot = "this-one".into();
+        inputs.restore = Some(json!({"boot": "the-last", "sessions": [
+            {"id": "s-waits", "cwd": "/tmp", "env": {"PI_SANDBOX": "fence"}},
+            {"id": "s-unsaid", "cwd": "/tmp"}
+        ]}));
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:s-waits", "id": "s-waits", "here": true, "state": "ended",
+             "presence": {"kept": "h-old"},
+             "returning": {"state": "waits", "was": "h-old", "begins": "hand",
+                 "cause": "fence", "ran": "fence", "why": "it ran in a fence"}}
+        ]}));
+        let served = served(&inputs);
+        assert_eq!(
+            served
+                .get("reopen:agents:s-waits")
+                .map(|one| one["returning"].clone()),
+            Some(
+                json!({"state": "waits", "begins": "hand", "cause": "fence", "ran": "fence",
+                "why": "it ran in a fence", "by": "press"})
+            ),
+            "the record the shell reads says who begins it again and who brings it back"
+        );
+        assert_eq!(
+            served
+                .get("reopen:agents:s-waits")
+                .map(|one| one["row"]["note"].clone()),
+            Some(json!("ran in a fence, so only your Reopen brings it back")),
+            "and its row says what brings it back"
+        );
+        assert_eq!(
+            served
+                .get("reopen:agents:s-unsaid")
+                .map(|one| one.get("returning").is_none()),
+            Some(true),
+            "one its node says no return of is served with none"
         );
     }
 

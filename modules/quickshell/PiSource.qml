@@ -139,7 +139,11 @@ Singleton {
     // moves or a machine comes or goes, never at each measure of a
     // machine, so every other field held here is as old as that. The
     // mark stays held while the node isn't answering, so a switch that
-    // restarts the node while he's gone reads him no nearer.
+    // restarts the node while he's gone reads him no nearer. This machine's
+    // record says too whether its node's first look of the boot at what the
+    // boot before ended is over (`first_look_over`), which a boot's own
+    // reopening waits on (Sessions.qml's firstLookOver), so that is told as
+    // it moves as well.
     readonly property var markKind: markLink.item
     LazyLoader {
         id: markLink
@@ -149,7 +153,7 @@ Singleton {
             socket: root.nodePath
             kind: "machine"
             readBy: "the here mark"
-            watching: ({ when: ["here_mark"] })
+            watching: ({ when: ["here_mark", "first_look_over"] })
             changesDiffer: true
             answersWhole: true
         }

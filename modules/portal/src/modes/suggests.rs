@@ -11,11 +11,12 @@
 //! A buffer's or a cell's name being typed after its command lists
 //! those it could be as it's typed too, none chosen, as there.
 //! A place typed for new work lists the places it could be as it's
-//! typed, as the window comes to say them. Nothing is listed over
+//! typed, as the window comes to say them, and so does the place a
+//! `:Sprout` line names (placed.rs). Nothing is listed over
 //! an empty line, as there, where Tab lists them all.
 
 use super::command::{Completing, Offer, could, split};
-use super::{Mode, Modes};
+use super::{Mode, Modes, placed};
 
 /// One row of the menu: the word it would write and what's said of
 /// it beside the word, which may be nothing.
@@ -43,8 +44,8 @@ pub struct Suggested {
 /// line still reads so, and no longer.
 #[derive(Debug)]
 pub(super) struct Listed {
-    typed: String,
-    rows: Vec<Row>,
+    pub(super) typed: String,
+    pub(super) rows: Vec<Row>,
 }
 
 impl Modes {
@@ -72,8 +73,13 @@ impl Modes {
     /// None that fit, and none that can be read, list nothing and
     /// say so as Tab would; places that fit have the line ask again.
     pub fn places_fit(&mut self, typed: &str, found: Result<Vec<String>, String>) {
+        if !self.places() {
+            // No line asks for a place: they fit one a `:Sprout`
+            // line names, listed over it there (placed.rs).
+            return self.placed_fit(typed, found);
+        }
         let stands = matches!(&self.mode, Mode::Command(line) if line == typed);
-        if !stands || !self.places() {
+        if !stands {
             return;
         }
         self.note = match &found {
@@ -159,6 +165,9 @@ impl Modes {
         }
         if self.places() {
             return self.places_listed(typed);
+        }
+        if placed::names(typed) {
+            return self.placed_listed(typed);
         }
         let line = typed.trim_start();
         let (name, rest) = split(line);
@@ -258,7 +267,7 @@ mod tests {
         pressed(&mut modes, &[key(KeyCode::Tab, NONE)]);
         let (rows, chosen) = listed(&modes);
         assert_eq!(rows.first().map(String::as_str), Some("quit closes"));
-        assert_eq!((rows.len(), chosen), (16, Some(0)));
+        assert_eq!((rows.len(), chosen), (17, Some(0)));
     }
 
     #[test]

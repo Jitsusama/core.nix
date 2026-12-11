@@ -135,6 +135,7 @@ impl Home {
 
     pub(crate) fn places(&self) -> Places {
         Places {
+            boot: None,
             state: self.root.join("state"),
             status: Some(self.root.join("status.json")),
             processes: self.root.join("proc"),
@@ -677,10 +678,11 @@ fn a_clear_in_a_subvolume_under_a_writers_hold_says_it_clears() {
     );
 }
 
-/// A clear that fails still ends, and the held disk says it waits again
-/// rather than neither waiting nor clearing until its next status.
+/// A clear whose ask can't be let go still ends, and the held disk says
+/// it waits again rather than neither waiting nor clearing until its
+/// next status.
 #[test]
-fn a_clear_that_fails_under_a_writers_hold_leaves_its_disk_waiting() {
+fn a_clear_whose_ask_stays_under_a_writers_hold_leaves_its_disk_waiting() {
     use std::os::unix::fs::PermissionsExt;
     // SAFETY: geteuid only reads the process's own credentials.
     let as_root = unsafe { libc::geteuid() } == 0;
@@ -690,22 +692,25 @@ fn a_clear_that_fails_under_a_writers_hold_leaves_its_disk_waiting() {
     );
     let home = Home::new();
     let (mut guard, scratch) = clear_asked_under_a_hold(&home);
-    // Its ask can't be taken back, so the clear fails once it has run.
+    // Its ask can't be taken back once the clear has run.
     let asks = home.root.join("state").join(disk_guard::clears::DIR);
     fs::set_permissions(&asks, fs::Permissions::from_mode(0o555)).unwrap();
     let stepped = guard.step(&tick_at(0.0), &CALM);
     fs::set_permissions(&asks, fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(stepped.is_err(), "a clear whose ask stayed didn't fail");
-    assert!(!scratch.exists(), "the clear didn't run before it failed");
+    assert!(
+        stepped.is_ok(),
+        "a step failed for a clear's ask that stayed: {stepped:?}"
+    );
+    assert!(!scratch.exists(), "the clear didn't run");
     assert!(
         home.status()["passing"].is_null(),
-        "a failed clear left its disk told at work: {}",
+        "a clear whose ask stayed left its disk told at work: {}",
         home.status()["passing"]
     );
     assert_eq!(
         home.status()["filesystems"][0]["waiting"],
         true,
-        "the held disk didn't say it waits once its clear failed"
+        "the held disk didn't say it waits once a clear whose ask stayed ended"
     );
 }
 

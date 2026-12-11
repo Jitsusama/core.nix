@@ -26,6 +26,12 @@
 //! it waits half a minute on the link first, so its first word is
 //! waited on here for longer than that.
 //!
+//! The record is asked for from its newest, and the talk before
+//! that behind it (`newest`). A node from before the words that
+//! ask so says the whole log from its first entry, which is read
+//! as it comes, under a first line that says why its newest is
+//! last.
+//!
 //! Each wait is for a whole line of the node's, counted from a
 //! clock read when the wait begins (node/waited.rs, by which every
 //! ask of the node waits). The socket's own wait starts
@@ -44,12 +50,15 @@ use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 use terminal_kit::layout::cut;
 
+use self::newest::{Earlier, Wants};
 use super::Page;
 use crate::node::waited::line;
 use crate::wrote;
+
+mod newest;
 
 /// How long the node may say no whole line in the middle of an
 /// answer before it's taken to have stopped: it says a reader's
@@ -79,8 +88,8 @@ const LINE: usize = 1024 * 1024;
 /// ask past it, so more than that is none a node passes on.
 const HELD: usize = 66 * 1024 * 1024;
 
-/// One session's record as the node says its entries: asked whole
-/// once, and after the last entry read from then on.
+/// One session's record as the node says its entries: asked for
+/// from its newest, and after the last entry read from then on.
 pub struct Far {
     socket: PathBuf,
     session: String,
@@ -92,6 +101,16 @@ pub struct Far {
     /// How long the node is waited on for an answer's first word,
     /// and for each word after it.
     waits: (Duration, Duration),
+    /// Whether the reader answers an ask for lean entries.
+    lean: bool,
+    /// The entries the page was given, in the order given, while
+    /// they may be its newest alone: the page is made again from
+    /// them once those before them are read.
+    given: Option<Vec<String>>,
+    earlier: Option<Earlier>,
+    /// How many times running the node gave no block of the talk
+    /// before the entries read.
+    stumbles: usize,
 }
 
 /// What is done with the page at each piece of an answer that
@@ -105,12 +124,22 @@ struct Asked {
     whole: bool,
     /// Whether the page's lines changed.
     changed: bool,
+    /// Why the reader gave no more, where the node said it failed.
+    failed: Option<String>,
+    /// The earliest entry said, where the answer names it, and
+    /// whether the log holds any before it.
+    first: Option<String>,
+    earlier: bool,
+    /// The entries said, where they are ones before the page's.
+    block: Vec<String>,
 }
 
 impl Far {
-    /// Asks the node at `socket` for the record of `session` whole,
-    /// and again after each answer it cut short until one ends,
-    /// handing `shows` the page as it comes.
+    /// Asks the node at `socket` for the newest of the record of
+    /// `session`, and hands `shows` the page those are. Where the
+    /// node says the whole record, it is asked again after each
+    /// answer it cut short until one ends, and `shows` is handed
+    /// the page as it comes.
     ///
     /// # Errors
     ///
@@ -135,10 +164,27 @@ impl Far {
             page: Page::default(),
             later: false,
             waits,
+            lean: false,
+            given: Some(Vec::new()),
+            earlier: None,
+            stumbles: 0,
         };
+        let mut from = None;
+        let mut asked = far.asks(&Wants::Newest, shows)?;
+        if far.lean {
+            return Ok(far);
+        }
+        // A reader from before the words that ask for less ends on
+        // them having said nothing: it is asked as it always was.
+        if asked.failed.is_some() && far.last.is_none() {
+            asked = far.asks(&Wants::Gained, shows)?;
+        }
         loop {
-            let from = far.last.clone();
-            if far.asks(shows)?.whole {
+            if let Some(failed) = asked.failed {
+                return Err(io::Error::other(failed));
+            }
+            if asked.whole {
+                far.read();
                 return Ok(far);
             }
             // An answer cut short that read on is asked on from
@@ -147,28 +193,40 @@ impl Far {
                 let hung = "the node stopped before the end of the session's entries";
                 return Err(io::Error::other(hung));
             }
+            from.clone_from(&far.last);
+            asked = far.asks(&Wants::Gained, shows)?;
         }
     }
 
-    /// Asks the node for what the record gained since the last entry
-    /// read, and says whether that changed the page's lines.
+    /// Asks the node for a block of the entries before those read,
+    /// where any is, and for what the record gained since the last
+    /// entry read, and says whether that changed the page's lines.
     ///
     /// # Errors
     ///
     /// As `of`. The page keeps what it read, and asking again asks
     /// after the last entry it read whole.
     pub fn more(&mut self) -> io::Result<bool> {
-        Ok(self.asks(&mut |_| Ok(()))?.changed)
+        // What the record gained is asked for whether or not the
+        // block came: a node that fails on the talk before would
+        // else stop the page following its session.
+        let joined = self.back();
+        let turned = self.stumbled(joined.is_err());
+        let asked = self.asks(&Wants::Gained, &mut |_| Ok(()))?;
+        if let Some(failed) = asked.failed {
+            return Err(io::Error::other(failed));
+        }
+        Ok(joined? || turned || asked.changed)
     }
 
     pub fn page(&self) -> &Page {
         &self.page
     }
 
-    /// Asks once, after the last entry read whole, and takes what
-    /// the node says until the answer ends or stops, handing `shows`
-    /// the page at each piece that changed its lines.
-    fn asks(&mut self, shows: &mut Shows<'_>) -> io::Result<Asked> {
+    /// Asks once for `wants`, and takes what the node says until
+    /// the answer ends or stops, handing `shows` the page at each
+    /// piece that changed its lines.
+    fn asks(&mut self, wants: &Wants, shows: &mut Shows<'_>) -> io::Result<Asked> {
         let at = self.socket.display().to_string();
         let unasked = |why: io::Error| {
             let unasked = format!("the node at {at} couldn't be asked: {why}");
@@ -191,11 +249,7 @@ impl Far {
             }
         };
         let mut node = UnixStream::connect(&self.socket).map_err(unasked)?;
-        let mut ask = json!({"session": self.session});
-        if let Some(after) = &self.last {
-            ask["after"] = json!(after);
-        }
-        writeln!(node, "{}", json!({ "Entries": ask })).map_err(unasked)?;
+        writeln!(node, "{}", self.ask(wants)).map_err(unasked)?;
         let mut node = BufReader::new(node);
         let Some(opened) = line(&mut node, first, LINE).map_err(stopped(first))? else {
             let hung = format!("the node at {at} hung up on an ask for a session's entries");
@@ -221,7 +275,7 @@ impl Far {
                     return Err(io::Error::other(odd));
                 };
                 held.extend(piece);
-                if self.takes(&mut held) {
+                if self.takes(&mut held, wants, &mut asked) {
                     asked.changed = true;
                     shows(&self.page)?;
                 }
@@ -237,7 +291,8 @@ impl Far {
                 self.last = Some(after.to_owned());
                 break;
             } else if let Some(failed) = entered["Failed"].as_str() {
-                return Err(io::Error::other(failed.to_owned()));
+                asked.failed = Some(failed.to_owned());
+                break;
             }
             // What a later node says that isn't known here is passed
             // over, as a line of the reader's that is no entry is.
@@ -247,8 +302,9 @@ impl Far {
 
     /// Takes each whole line of the reader's that `held` holds, and
     /// leaves what follows the last line break to be added to. Says
-    /// whether the page's lines changed.
-    fn takes(&mut self, held: &mut Vec<u8>) -> bool {
+    /// whether the page's lines changed, which entries before those
+    /// it shows never do: they are kept in `asked` as they are.
+    fn takes(&mut self, held: &mut Vec<u8>, wants: &Wants, asked: &mut Asked) -> bool {
         let Some(end) = held.iter().rposition(|byte| *byte == b'\n') else {
             return false;
         };
@@ -258,19 +314,44 @@ impl Far {
             let Ok(said) = serde_json::from_slice::<Value>(line) else {
                 continue;
             };
-            // The reader says the log's first line and where it is
-            // caught up to as well, neither of which is an entry.
-            let entry = &said["entry"];
-            let Some(id) = entry["id"].as_str() else {
-                continue;
-            };
-            let entry = entry.to_string();
-            if !self.later && wrote::rolled_from(&entry).is_some() {
-                self.later = true;
-                self.page.starts_later();
-                changed = true;
+            // Where it is caught up to it says where what it said
+            // begins, once it knows the words that ask for less.
+            if said["type"] == "caught-up" {
+                asked.first = said["first"].as_str().map(str::to_owned);
+                asked.earlier = said["earlier"] == true;
+                if let (Wants::Newest, Some(first)) = (wants, &asked.first) {
+                    self.begun(first.clone(), asked.earlier);
+                    changed |= asked.earlier;
+                }
             }
-            changed |= self.page.take(&entry);
+            // That and the log's first line are no entry.
+            let entry = &said["entry"];
+            if !entry["id"].is_string() {
+                continue;
+            }
+            let entry = entry.to_string();
+            if matches!(wants, Wants::Before(_)) {
+                asked.block.push(entry);
+                continue;
+            }
+            changed |= self.gains(&entry);
+            changed |= self.keeps(entry);
+        }
+        changed
+    }
+
+    /// Gives the page `entry`, the newest read, and says whether
+    /// its lines changed.
+    fn gains(&mut self, entry: &str) -> bool {
+        let mut changed = false;
+        if !self.later && wrote::rolled_from(entry).is_some() {
+            self.later = true;
+            self.page.starts_later();
+            changed = true;
+        }
+        changed |= self.page.take(entry);
+        let read: Value = serde_json::from_str(entry).unwrap_or_default();
+        if let Some(id) = read["id"].as_str() {
             self.last = Some(id.to_owned());
         }
         changed
@@ -307,12 +388,15 @@ fn bytes(said: &str) -> Option<Vec<u8>> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::io::BufRead;
     use std::os::unix::net::UnixListener;
     use std::sync::mpsc::{self, Receiver};
     use std::thread;
 
+    use serde_json::json;
+
+    use super::newest::NEWEST;
     use super::*;
     use crate::record::MISSING;
     use crate::record::tests::said;
@@ -321,13 +405,13 @@ mod tests {
     /// A node standing in on a socket of one test's own: it answers
     /// each ask in turn with the lines given for it and hangs up,
     /// and keeps what it was asked.
-    struct Node {
+    pub(in crate::record::far) struct Node {
         folder: Folder,
         asked: Receiver<Value>,
     }
 
     impl Node {
-        fn of(test: &str, answers: Vec<Vec<String>>) -> Self {
+        pub(in crate::record::far) fn of(test: &str, answers: Vec<Vec<String>>) -> Self {
             let folder = Folder::of(test);
             let listener = UnixListener::bind(folder.0.join("node")).expect("a socket is bound");
             let (tell, asked) = mpsc::channel();
@@ -353,25 +437,35 @@ mod tests {
             Self { folder, asked }
         }
 
-        fn socket(&self) -> PathBuf {
+        pub(in crate::record::far) fn socket(&self) -> PathBuf {
             self.folder.0.join("node")
+        }
+
+        /// What each ask so far asked for, less the session.
+        pub(in crate::record::far) fn asked(&self) -> Vec<Value> {
+            let less = |mut ask: Value| {
+                let asked = ask["Entries"].as_object_mut();
+                asked.and_then(|asked| asked.remove("session"));
+                ask["Entries"].take()
+            };
+            self.asked.try_iter().map(less).collect()
         }
 
         /// The entry each ask so far named to be answered after.
         fn after(&self) -> Vec<Option<String>> {
-            let after = |ask: Value| ask["Entries"]["after"].as_str().map(str::to_owned);
-            self.asked.try_iter().map(after).collect()
+            let after = |ask: Value| ask["after"].as_str().map(str::to_owned);
+            self.asked().into_iter().map(after).collect()
         }
     }
 
     /// The node's first line of an answer it gives.
-    fn entering() -> String {
+    pub(in crate::record::far) fn entering() -> String {
         json!({"Ok": {"Entering": {"machine": "kestrel"}}}).to_string()
     }
 
     /// A piece of the reader's output, as the node says one: in
     /// base64, three bytes as four letters and the last padded.
-    fn out(piece: &str) -> String {
+    pub(in crate::record::far) fn out(piece: &str) -> String {
         const LETTERS: &[u8; 64] =
             b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
         let mut said = String::new();
@@ -417,15 +511,15 @@ mod tests {
     }
 
     /// An entry as the harness's reader says it, a line.
-    fn entry(entry: &Value) -> String {
+    pub(in crate::record::far) fn entry(entry: &Value) -> String {
         format!("{}\n", json!({"type": "entry", "entry": entry}))
     }
 
-    const ENDED: &str = "\"Ended\"";
+    pub(in crate::record::far) const ENDED: &str = "\"Ended\"";
 
     /// The record of `s1` as the node at `socket` says it, shown to
     /// no one as it comes.
-    fn read(socket: &Path) -> io::Result<Far> {
+    pub(in crate::record::far) fn read(socket: &Path) -> io::Result<Far> {
         Far::of(socket, "s1", &mut |_| Ok(()))
     }
 
@@ -475,13 +569,12 @@ mod tests {
         let mut far = read(&node.socket()).expect("the node says the record");
         assert_eq!(said(far.page()), ["Person e1: One", "Model e2: Two"]);
         let asked = node.asked.try_recv().expect("it was asked");
-        assert_eq!(asked, json!({"Entries": {"session": "s1"}}), "the whole");
+        let newest = json!({"session": "s1", "lean": true, "last": NEWEST});
+        assert_eq!(asked, json!({ "Entries": newest }), "its newest first");
         assert_eq!(far.more().ok(), Some(true), "an entry gained");
-        assert_eq!(
-            node.after(),
-            [Some("e2".to_owned())],
-            "asked after the last"
-        );
+        // A node that named no first entry said the whole log, and
+        // is asked for no less from then on.
+        assert_eq!(node.asked(), [json!({"after": "e2"})], "after the last");
         let held = ["Person e1: One", "Model e2: Two", "Person e3: Three"];
         assert_eq!(said(far.page()), held, "what it gained, after the rest");
     }
@@ -520,6 +613,9 @@ mod tests {
         let failed = "this machine's reader of entries ended badly (1)";
         let answers = vec![
             vec![json!({ "Err": refusal }).to_string()],
+            // A reader that fails having said nothing is asked once
+            // more, as one from before the newest was asked for.
+            vec![entering(), json!({ "Failed": failed }).to_string()],
             vec![entering(), json!({ "Failed": failed }).to_string()],
             vec![entering()],
             vec!["{\"id\":1,\"ok\":true}".to_owned()],

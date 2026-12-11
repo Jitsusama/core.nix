@@ -47,5 +47,9 @@
   copy it names too, a row of its own, one the looks
   folder holds being the folder's alone and one its session raised as its want that want's
   row, and only one offering no choice and taking no words settled or cleared by word that
-  he saw it
+  he saw it; a page of this machine's own sites, at its host and port and naming no
+  account, is opened here from a presence's look or a want's, and nothing near it; Return
+  is the reading of a look that asks nothing and would open only its session's window and
+  of no other; and the looks a presence says of the thing its session's want is are found
+  by its session and title
 ''
