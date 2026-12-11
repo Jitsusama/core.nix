@@ -318,6 +318,15 @@ pub(super) fn names(sessions: &[Session], id: &str) -> bool {
     sessions.iter().any(|one| one.id == id)
 }
 
+/// The lines the log holds, past its first `before`, of tern's word
+/// of `session`.
+pub(super) fn said_of(before: usize, session: &str) -> Vec<String> {
+    let of = format!("tern told of {session} ");
+    (crate::lines::said().into_iter().skip(before))
+        .filter(|line| line.contains(&of))
+        .collect()
+}
+
 // Joel on 8 December 2026: «we should not be relying on my laptop, it
 // is heavily loaded». His node links every room itself, 73 of them, so
 // that his lists hold every session; a room that links the room beside

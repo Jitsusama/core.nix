@@ -4,7 +4,7 @@
 //! word alone, said once where it is let go, and answered apart from
 //! the node's one thread.
 
-use super::shown_alone::{home, names, runs, tells, told};
+use super::shown_alone::{home, names, runs, said_of, tells, told};
 use super::*;
 
 /// This node's own session `s-own`, going by OWNADR.
@@ -340,6 +340,78 @@ async fn a_word_let_go_is_said_again_of_a_session_that_ended_since() {
         said.len(),
         2,
         "the log says it of the session told again after it ended: {said:?}"
+    );
+}
+
+/// A room's word of `lane`, a session on wren, as a room says it
+/// that tells every address its session is judged by: the one it
+/// signs with, `own`, and `older` more, the oldest first.
+fn tells_by(lane: &str, own: &str, older: usize) -> link::Frame {
+    let mut addresses = vec!["SIGN01".to_owned(), own.to_owned()];
+    addresses.extend((1..=older).map(|n| format!("PAST{n:02}")));
+    told(json!({
+        "session": lane, "addresses": addresses, "groups": [],
+        "relayedFrom": "wren", "state": "listening", "title": "Draws the lane",
+    }))
+}
+
+// 3FF1KI's row on the head that cut a room's row to eight (its
+// bff1c79d) and council 000177 (F7): no case handed a maker a row of
+// exactly eight and showed it kept whole.
+#[tokio::test]
+async fn one_listing_eight_addresses_is_listed_by_all_eight() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut rooms[0];
+    tern.opens(&["wren"]).await;
+
+    tern.says(&[tells_by("20261205-0a1b2c3dwren0002", "WREN0002", 6)])
+        .await;
+
+    let listed = skiff.lists_one("20261205-0a1b2c3dwren0002").await;
+    assert_eq!(
+        listed.presence["addresses"],
+        json!([
+            "SIGN01", "WREN0002", "PAST01", "PAST02", "PAST03", "PAST04", "PAST05", "PAST06"
+        ]),
+        "a row of eight is kept by other than the eight it says: {listed:?}"
+    );
+}
+
+// KP0L6A's term for a maker that keeps eight of a longer row (its
+// 15375f38): each name is judged as a row's names always were before
+// any is let go, so one that is no address still loses the row, and
+// is never cut away unseen among the older ones.
+#[tokio::test]
+async fn one_listing_a_name_that_is_no_address_is_let_go_however_many_it_lists() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut rooms[0];
+    tern.opens(&["wren"]).await;
+    let before = crate::lines::said().len();
+    let lane = "20261205-0a1b2c3dwren0003";
+    let link::Frame::Presence {
+        session, mut body, ..
+    } = tells_by(lane, "WREN0003", 10)
+    else {
+        panic!("a room's word is a presence");
+    };
+    // The fourth of twelve: among those a row of eight lets go.
+    body["addresses"][3] = json!("");
+
+    tern.says(&[told(body), tells("s-mark", "MARKAA", "wren")])
+        .await;
+
+    skiff.lists_one("s-mark").await;
+    let all = skiff.lists().await;
+    assert!(!names(&all, &session), "it is listed nowhere: {all:?}");
+    let said = said_of(before, lane);
+    assert_eq!(said.len(), 1, "the log says so once: {said:?}");
+    assert!(
+        said[0].contains("as living on wren, with no list of the addresses it goes by"),
+        "in the words of a list that is none: {said:?}"
     );
 }
 
