@@ -1955,6 +1955,50 @@ if [[ ${said} == *'gone;touch'* || ${said} == *"isn't known"* ]]; then
 fi
 whole "refs/heads/${odd_train}" "${unread_after}" "and that branch stands"
 git push -q origin --delete "refs/heads/${odd_train}"
+# Each letter `plain_name` lists is read: a spent train named with
+# every one of them is said by name where its delete is refused,
+# and one named with any other letter a branch may hold is said by
+# no name, where letters are read as bytes and where as UTF-8.
+# Until the change after 11 December 2026's eleventh every odd
+# name a case fed it held a `;`, and no case read the list.
+every="train/letters-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+every+="0123456789._-x"
+others=(\; \$ \( \) \& \| \< \> \' \" \! \# % + "," "=" @ \{ \} \` $'\303\251')
+lettered=("${unread_after}:refs/heads/${every}")
+unlettered=("refs/heads/${every}")
+for other in "${others[@]}"; do
+  lettered+=("${unread_after}:refs/heads/train/letters-0${other}0")
+  unlettered+=("refs/heads/train/letters-0${other}0")
+done
+git push -q origin "${lettered[@]}"
+mkdir "${work}/letters"
+printf '#!%s\n' "${BASH}" > "${work}/letters/git"
+cat >> "${work}/letters/git" << LETTERS
+if [[ \$1 == push && " \$* " == *" --delete "*"train/letters-"* ]]; then
+  : > "${work}/letters/played"
+  echo "error: failed to push \${!#}" >&2
+  exit 1
+fi
+exec "${real_git}" "\$@"
+LETTERS
+chmod +x "${work}/letters/git"
+for read_as in C C.UTF-8; do
+  letters_head=$(adds "${swept_at}" "letters-${read_as}")
+  LC_ALL=${read_as} PATH="${work}/letters:${PATH}" \
+    rode goes "riding ${letters_head:0:12}" \
+    "a train is made though trains of every letter stand (${read_as})" \
+    make "${letters_head}"
+  played letters "a train is made though trains of every letter stand"
+  unnamed=$(grep -c "couldn't delete that spent train" <<< "${said}")
+  if [[ ${said} != *"couldn't delete the spent ${every}."* ]] ||
+    ((unnamed != ${#others[@]})) || [[ ${said} == *"train/letters-0"* ]]; then
+    echo "FAIL a spent train of every plain letter is said by name, and" \
+      "each of ${#others[@]} with one other letter by none, ${unnamed}" \
+      "said so (${read_as}): ${said}" >&2
+    failed=1
+  fi
+done
+git push -q origin --delete "${unlettered[@]}"
 # Two landers race to delete one branch, and the one git refuses has
 # lost nothing: where the branch is gone after a delete that failed,
 # nothing is said of it. Until the change after 7 December 2026 the
@@ -3991,14 +4035,29 @@ fi
 # live word, and until the change after 11 December 2026's eighth it
 # said nothing, so no writer could read who took its word, or why.
 for each in \
-  "origin's branch landing/${spent:0:12}, a landing's word, is dated 19" \
+  "origin's branch landing/${spent:0:12}, a landing's word, is dated " \
   "seconds back by this clock, over thirty minutes from it, so it is taken down as spent." \
   "origin's branch landing/${ahead_word:0:12}, a landing's word, is dated 1" \
   "seconds ahead of this clock, over thirty minutes from it, so it is taken down as spent." \
-  "origin's branch landing/old-and-misnamed stands at ${spent:0:12}, a train's tip dated 19"; do
+  "origin's branch landing/old-and-misnamed stands at ${spent:0:12}, a train's tip dated "; do
   if [[ ${said} != *"${each}"* ]]; then
     echo "FAIL and says each word it takes down, and what its clock read" \
       "(${each}): ${said}" >&2
+    failed=1
+  fi
+done
+# Each dated back is said so by four digits of seconds, which is
+# over thirty minutes and under three hours. Until the change
+# after 11 December 2026's eleventh three lines here read `dated
+# 19`, true of the case's first hundred seconds alone, and the one
+# then loosened read no way a tip was dated.
+for each in \
+  "origin's branch landing/${spent:0:12}, a landing's word, is" \
+  "isn't said here, stands at ${spent:0:12}, a train's tip" \
+  "landing/old-and-misnamed stands at ${spent:0:12}, a train's tip"; do
+  if [[ ${said} != *"${each} dated "[0-9][0-9][0-9][0-9]" seconds back by"* ]]; then
+    echo "FAIL and each dated back is said so, in seconds (${each}):" \
+      "${said}" >&2
     failed=1
   fi
 done
@@ -4294,8 +4353,13 @@ fi
 # turns and the train is dated a second past main: here the clock
 # stands at main's own second and `sleep` returns at once. Past
 # three hundred reads the clock leaps on, so a wait that lost its
-# bound ends and fails here, where it would never have ended.
+# bound ends and fails here, where it would never have ended. The
+# turns are counted by what was slept, a hundred and no other:
+# until the change after 11 December 2026's eleventh every read of
+# the clock was counted, from below, so a bound under a hundred
+# passed.
 mkdir "${work}/stood-still"
+: > "${work}/stood-still/slept"
 printf '#!%s\n' "${BASH}" > "${work}/stood-still/date"
 cat >> "${work}/stood-still/date" << STOOD
 if [[ \$* == +%s ]]; then
@@ -4310,18 +4374,19 @@ if [[ \$* == +%s ]]; then
 fi
 exec "${real_date}" "\$@"
 STOOD
-printf '#!%s\nexit 0\n' "${BASH}" > "${work}/stood-still/sleep"
+printf '#!%s\necho x >> "%s"\n' "${BASH}" "${work}/stood-still/slept" \
+  > "${work}/stood-still/sleep"
 chmod +x "${work}/stood-still/date" "${work}/stood-still/sleep"
 stood=$(adds "${soon}" stood-still)
 PATH="${work}/stood-still:${PATH}" rode goes "riding ${stood:0:12}" \
   "a train is made where the clock doesn't pass its main" make "${stood}"
-turns_taken=$(wc -l < "${work}/stood-still/played")
+turns_taken=$(wc -l < "${work}/stood-still/slept")
 played stood-still "a train is made where the clock doesn't pass its main"
 stood_tip=$(made)
 stood_at=$(git log -1 --format=%ct "${stood_tip}")
-if ((stood_at != soon_at + 1 || turns_taken < 101)); then
+if ((stood_at != soon_at + 1 || turns_taken != 100)); then
   echo "FAIL and after a hundred turns it is dated a second past its" \
-    "main: main ${soon_at}, the train ${stood_at}, the clock read" \
+    "main: main ${soon_at}, the train ${stood_at}, the wait slept" \
     "${turns_taken} times" >&2
   failed=1
 fi
