@@ -7187,4 +7187,35 @@ mod tests {
             "but no gathering refused it since, so nothing is asked of again"
         );
     }
+
+    // A maker that starts again is asked by every room at once, and
+    // refuses them all in one second: each room asks it again apart,
+    // over the five minutes past the ten, so they don't come back to
+    // it together then, nor at each ten minutes after.
+    #[tokio::test(start_paused = true)]
+    async fn rooms_refused_a_unit_in_one_instant_ask_of_it_again_apart() {
+        let twelve = format!("{TERN}/12");
+        let fences = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
+        let shut = std::slice::from_ref(&twelve);
+        let rooms: Vec<Sensing> = (0..16).map(|_| Sensing::at(None)).collect();
+        let said = tokio::time::Instant::now();
+        for room in &rooms {
+            assert!(room.shut_by_maker("osprey", shut, &fences));
+        }
+        let due = || {
+            let dues = rooms.iter().map(Sensing::shut_asked_again_at);
+            let after = dues.map(|due| due.map(|due| due - said));
+            after.collect::<Option<Vec<Duration>>>()
+        };
+        let after = due().expect("each room keeps it, so each has it due");
+        assert_eq!(due(), Some(after.clone()), "drawn once, as it was said");
+        let soonest = SHUT_ASKED_AGAIN;
+        let latest = SHUT_ASKED_AGAIN + Duration::from_secs(5 * 60);
+        assert!(
+            after.iter().all(|after| (soonest..latest).contains(after)),
+            "each ten to fifteen minutes on: {after:?}"
+        );
+        let seconds: BTreeSet<u64> = after.iter().map(Duration::as_secs).collect();
+        assert!(seconds.len() > 1, "and not all in one second: {after:?}");
+    }
 }
