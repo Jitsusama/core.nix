@@ -16731,11 +16731,12 @@ answers nothing until it has.
 or address, and `words`, where given, are the new session's first
 prompt, refused where empty or opening with `-`, `@`, `!` or `/`. An
 address names each session listed by it, and only where none is, the
-one whose own address it is: a session says its own address, the last
-eight characters of its id with the dashes aside, its whole life, while
-the one it is listed by follows the quest it is on. Any other address
-it says is a quest's, which names a session only while one is listed by
-it. A
+one that says it and whose own address it is: a session says its own
+address, the last eight characters of its id with the dashes aside,
+its whole life, while the one it is listed by follows the quest it is
+on, and a session that says no such address is named by one nowhere.
+Any other address it says is a quest's, which names a session only
+while one is listed by it. A
 session that runs only on another machine is refused, naming the
 machine whose node keeps its log, as is a name several sessions here
 go by. Who may fork is judged as a reopening is: the person, or an
