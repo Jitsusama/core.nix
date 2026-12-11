@@ -2469,6 +2469,8 @@ over to-ignored-behind "an attribute a comment stands before on its line is the 
   '/* why */ #[ignore]'
 over to-ignored-shut "and one on the line where a comment over lines shuts" \
   '/* why' '   it is not run */ #[ignore]'
+over to-ignored-shut-noted "and one a line comment follows on that line" \
+  '/* why' '   it is not run */ #[ignore] // so'
 # What shuts a comment after `//` on a line shuts none: the
 # attribute before it is read, not what follows the mark.
 over to-ignored-slashed "an attribute a line comment with a shutting mark follows is the test's" \
