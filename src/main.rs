@@ -4496,7 +4496,13 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Ssh { from: None, .. } => {
             unreachable!("clap asks --from unless --acts or --runs, each answered before the realm")
         }
-        Action::Share(sharing) => share(sharing, realm, &socket),
+        // A session on a room may open none of its node's state, so
+        // its share of a quest made there, to no machine by name,
+        // is asked of the worker socket its node named to it.
+        Action::Share(sharing) => match roomed.filter(|_| sharing.to.is_none()) {
+            Some(worker) => share_own(worker, &sharing),
+            None => share(sharing, realm, &socket),
+        },
         Action::Unshare(unsharing) => unshare(unsharing, realm),
         Action::Carry {
             here,
@@ -7977,8 +7983,8 @@ fn worker_socket_past_own(node: &Path, worker: Option<std::ffi::OsString>) -> Op
 /// Whether `action` is one that asks the worker socket this process
 /// was told, where it asks one: a read of the realm or of what cells
 /// sense, a machine's cells or the networks drawn of them, a sprout
-/// below its own hold, a run on a room beside its own, or a session's
-/// carry of itself.
+/// below its own hold, a run on a room beside its own, a session's
+/// carry of itself, or its share of a quest to no machine by name.
 fn asks_worker(action: &Action) -> bool {
     let begins = match action {
         Action::Sprout(_)
@@ -7988,6 +7994,7 @@ fn asks_worker(action: &Action) -> bool {
             ..
         } => true,
         Action::Run(asked) => seats_room(asked).is_some(),
+        Action::Share(sharing) => sharing.to.is_none(),
         _ => false,
     };
     read_roomed(action) || begins || matches!(action, Action::Cells(_) | Action::Networks(_))
@@ -11834,6 +11841,35 @@ fn carry_own(worker: &Path, (quest, to): (&str, &str), why: &str) -> io::Result<
             io::Error::other(format!(
                 "the node here was started before it took a seat's carry of itself \
                  through its worker socket: restart it on this build ({why})"
+            ))
+        } else {
+            error
+        }
+    })
+}
+
+/// Has the node share the quest `sharing` names, made on its room,
+/// by asking the worker socket it named: the node shares the quest
+/// with its handover alone and gives it to no machine. It prints
+/// what the node answered, and fails with the node's why where
+/// nothing is shared: a node started before it took one says so in
+/// words of its own, which this reads as that and says what shares
+/// the quest meanwhile.
+fn share_own(worker: &Path, sharing: &Sharing) -> io::Result<()> {
+    if !sharing.scratch.is_empty() {
+        return Err(io::Error::other(
+            "a seat's share of a quest made on its room names no folder of its scratch: \
+             its node shares the handover alone",
+        ));
+    }
+    let ask = serde_json::json!({"ShareOwn": {"quest": sharing.quest}});
+    asked_of_worker(worker, &ask).map_err(|error| {
+        let why = error.to_string();
+        if why.starts_with(NO_SUCH_ASK) {
+            io::Error::other(format!(
+                "the node here was started before it took a seat's share of a quest through \
+                 its worker socket, so nothing is shared: until it runs a build that does, \
+                 `mycelium share` asked by the node's account on this room shares it ({why})"
             ))
         } else {
             error

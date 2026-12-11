@@ -104,6 +104,9 @@ enum Asked {
     /// The asker's own seat carried to a room beside this one, as the
     /// first and only ask of a connection of its own ([`carry::Carrying`]).
     CarryOwn(carry::Carrying),
+    /// A quest made on this room shared by its node, as the first and
+    /// only ask of a connection of its own ([`share::Sharing`]).
+    ShareOwn(share::Sharing),
     /// A builder borrowed of the machine this one borrows from, for the
     /// quest the asking process's session says it works on, on a
     /// connection of its own: the kernel names its hold, its presence.
@@ -461,6 +464,7 @@ pub(super) async fn serve<S: Store>(
         Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,
         Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
         Ok(Asked::CarryOwn(asked)) => holdings.carry(&shared, client, asked, writing).await,
+        Ok(Asked::ShareOwn(asked)) => share::answer(&shared, client, asked, writing).await,
         Ok(Asked::Cells(named)) => {
             let _ = write(&mut writing, &cells::here(&shared, client, &named)).await;
         }
@@ -548,8 +552,8 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::Found(_) | Asked::Sensed(_) | Asked::SensedWithin(_)) => {
                         Err("what cells sense is asked on a connection of its own".to_owned())
                     }
-                    Ok(Asked::CarryOwn(_)) => {
-                        Err("a seat's carry of itself opens a connection".to_owned())
+                    Ok(Asked::CarryOwn(_) | Asked::ShareOwn(_)) => {
+                        Err("a seat's carry of itself or its share opens a connection".to_owned())
                     }
                     Ok(
                         Asked::Sprout(_)
@@ -779,6 +783,7 @@ mod reads;
 pub(super) mod rouse;
 mod run;
 mod sensed;
+mod share;
 mod socket;
 mod sprout;
 pub(super) mod stands;

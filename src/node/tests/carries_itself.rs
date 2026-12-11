@@ -673,7 +673,7 @@ async fn a_seat_is_carried_only_where_its_rooms_maker_gave_the_room_beside_its_q
     .expect("the seat asks");
     assert_eq!(
         said,
-        json!({"Err": "a seat's carry of itself opens a connection"}),
+        json!({"Err": "a seat's carry of itself or its share opens a connection"}),
         "asked after a presence, it is refused"
     );
     assert_eq!(

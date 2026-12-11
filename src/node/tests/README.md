@@ -324,6 +324,18 @@ areas sharing one would hide one from a reader:
   A lane whose presence reads as of a process that
   ended, as one a node before this kept, senses nothing until its
   process presents it, and no sense of a parked lane is gathered.
+- `shares_quest.rs`: a share of a quest made on a room that a seat
+  there asks of its own node's worker socket. The node shares one
+  whose record is a folder of its own quests, with its handover
+  alone, and gives it to no machine. A quest that isn't there, a
+  path, a link, a person's stop, a machine nothing made and a room
+  sharing as many as a link names are each refused, and one shared
+  already, whole or as a quest above another, is left as it is.
+  Refused too are one under a quest not shared here, one whose
+  handover is a link or can't cross, one whose README is no plain
+  file, and one whose record waits to move aside; a ledger or a
+  record of the room's maker that can't be read is a fault the log
+  says.
 - `carried_beside.rs`: the person's carry of a room's seat to a room
   beside it, said by the room's own end of its maker's link. The
   node carries it on itself and keeps it as the person's, in the

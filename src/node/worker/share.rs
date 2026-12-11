@@ -1,0 +1,130 @@
+//! A share of a quest made on a room that a seat there asks of its
+//! own node, on the worker socket, since a room's session has no
+//! node socket to ask one through and may open none of its node's
+//! state. A quest a session makes on a room is a folder nobody
+//! shared: its node says nothing of it to the machine that made the
+//! room, so that machine never takes it up, can give it to no other
+//! room, and the seat that made it can be carried nowhere.
+//!
+//! The room is trusted as one: any hold here may ask it, of any
+//! quest whose record is a folder of this node's own quests. The
+//! ask carries the quest's id and nothing else, and the node reads
+//! the record itself. It shares the quest as its own account's
+//! `mycelium share` does, with its handover alone of its scratch,
+//! gives it to no machine, lifts no stop of a person's, shares no
+//! quest above it, changes nothing of one shared already and tries
+//! nothing again ([`Places::offer_for_a_seat`]).
+//!
+//! [`Places::offer_for_a_seat`]: crate::share::exchange::Places::offer_for_a_seat
+
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+use tokio::net::unix::OwnedWriteHalf;
+
+use super::super::{Shared, write};
+use super::own;
+use crate::share::exchange::SeatShared;
+use crate::store::Store;
+
+/// A seat's share of a quest made on its room as the worker socket
+/// takes it: the quest, nothing else. Any other field refuses the
+/// ask, so nothing a session adds names a folder, a machine or a
+/// gift.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Sharing {
+    /// The quest it asks its node to share.
+    quest: String,
+}
+
+/// What a seat is answered where a file of the node's own can't be
+/// read or kept: the log alone says why, as it may name them.
+const FAULT: &str =
+    "this node couldn't share that quest now, as its log says why, so nothing is known shared";
+
+/// What the node answers a share it made, or found made.
+#[derive(Debug, Serialize)]
+enum Said {
+    /// How `quest` stands shared here, in a sentence.
+    Shared { quest: String, said: String },
+}
+
+/// Answers on `writing` a connection whose first ask is the share
+/// `asked` of a quest made on this room, for the process `client`
+/// ([`judged`]).
+pub(super) async fn answer<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    asked: Sharing,
+    mut writing: OwnedWriteHalf,
+) {
+    // A seat that hung up already hears nothing either way.
+    let said = judged(shared, client, asked.quest).await;
+    let _ = write(&mut writing, &said).await;
+}
+
+/// What a connection whose first ask is the share of `quest` is
+/// answered, for the process `client`: the node shares the quest
+/// where its record is a folder of its own quests
+/// ([`crate::share::exchange::Places::offer_for_a_seat`]), on a
+/// thread that may wait for a ledger, and says how it stands. The
+/// log says each quest so shared, once, since one shared already
+/// is only answered.
+///
+/// # Errors
+///
+/// In one line, with nothing changed: where the process runs in no
+/// hold here ([`own::asker_hold`]); where this machine keeps none as
+/// having made it, so is no room, where the node's own account
+/// shares a quest; and wherever the share is refused. Where a file
+/// of the node's own can't be read or kept, the record of its maker
+/// among them, the log alone says why, with the quest once its id
+/// is judged one, as it may name this node's files, and the quest's
+/// ledger may stand kept by then.
+async fn judged<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    quest: String,
+) -> Result<Said, String> {
+    let hold = own::asker_hold(&shared.held, client, &shared.processes)?;
+    let no_room = || {
+        format!(
+            "{} keeps no machine as having made it, so it is no room: a quest here is shared \
+             by `mycelium share` run as the node's own account",
+            shared.machine
+        )
+    };
+    let places = shared.shares.as_ref().ok_or_else(no_room)?;
+    let maker = match places.maker() {
+        Ok(maker) => maker.ok_or_else(no_room)?,
+        Err(error) => {
+            said!(
+                "a share of a quest that a seat in {hold} asked of this node failed: which \
+                 machine made this one can't be read: {error}"
+            );
+            return Err(FAULT.to_owned());
+        }
+    };
+    let (places, id, made) = (Arc::clone(places), quest.clone(), maker.clone());
+    let asked = tokio::task::spawn_blocking(move || places.offer_for_a_seat(&id, &made));
+    let how = match asked.await {
+        Ok(Ok(how)) => how?,
+        Ok(Err(error)) => {
+            said!("a share of {quest} that a seat in {hold} asked of this node failed: {error}");
+            return Err(FAULT.to_owned());
+        }
+        Err(_) => {
+            return Err(
+                "this node's share of that quest ended before it answered, so \
+                        nothing is known shared"
+                    .to_owned(),
+            );
+        }
+    };
+    let said = how.said(&quest, &maker);
+    if matches!(how, SeatShared::Now(_)) {
+        said!("a seat in {hold} asked this node to share a quest made here: {said}");
+    }
+    Ok(Said::Shared { quest, said })
+}
