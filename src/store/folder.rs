@@ -689,4 +689,64 @@ mod tests {
         assert!(folder.read("planted.json").is_err());
         assert_eq!(folder.read("absent.json").expect("nothing there"), None);
     }
+
+    // Exactly the one link is asked of each side. A count of none
+    // can't say a file has no second name, so it is no entry, as a
+    // count of two is none, on either side alone or on both. No
+    // look at a file standing still counts none here, so the count
+    // is set by hand on the stamp of a file laid.
+    #[test]
+    fn a_stamp_that_counts_no_link_or_two_is_no_entry_on_either_side() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        fs::write(dir.path().join("one.json"), "{}").expect("laid");
+        let one = (stamp_at(&dir.path().join("one.json")).expect("looked at")).expect("there");
+        assert_eq!(one.names, 1, "a plain file here has the one link");
+        assert!(one.same_file(&one), "the one link, asked twice");
+
+        for names in [0, 2] {
+            let other = Stamp { names, ..one };
+            assert!(!other.same_file(&other), "{names} on both sides");
+            assert!(!other.same_file(&one), "{names} on this side alone");
+            assert!(!one.same_file(&other), "{names} on the other side alone");
+        }
+    }
+
+    // The same through the rule that reads three looks at a folder:
+    // a look that counts no link for the very file is never the
+    // session's own, at the name or at the session's own name, and
+    // the other look at the name still answers, before or after.
+    #[test]
+    fn three_looks_take_no_stamp_that_counts_no_link_as_the_sessions_own() {
+        use crate::store::folders::another_file;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        fs::write(dir.path().join("one.json"), "{}").expect("laid");
+        let one = (stamp_at(&dir.path().join("one.json")).expect("looked at")).expect("there");
+        let none = Stamp { names: 0, ..one };
+        let look = |stamp: Stamp| -> io::Result<Option<Stamp>> { Ok(Some(stamp)) };
+
+        assert!(
+            !another_file(look(one), look(one), look(one)),
+            "the control: the one link at each look"
+        );
+        assert!(
+            another_file(look(none), look(one), look(none)),
+            "none counted at the name, before and after"
+        );
+        assert!(
+            another_file(look(one), look(none), look(one)),
+            "none counted at the session's own name"
+        );
+        assert!(
+            another_file(look(none), look(none), look(none)),
+            "none counted at every look"
+        );
+        assert!(
+            !another_file(look(none), look(one), look(one)),
+            "the look after still answers"
+        );
+        assert!(
+            !another_file(look(one), look(one), look(none)),
+            "the look before still answers"
+        );
+    }
 }
