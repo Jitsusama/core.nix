@@ -10,11 +10,17 @@
 //! look that finds it there, and whenever everything is walked, and each
 //! look asks the disk which it is, so nothing in it waits on a watch.
 //!
-//! A quest's record and folders are watched in one batch as it's looked
-//! at, and only those there to watch, so macOS's watcher, which starts its
-//! stream again for each change, starts it once a quest newly looked at
-//! rather than once a path, and not at all at a look that starts nothing
-//! (see [`crate::watching`]).
+//! Every quest new to a look is watched in one batch as the look
+//! begins ([`Watch::begin`]), its record and those of its folders there
+//! to watch, so macOS's watcher, which starts its stream again for each
+//! change while the look waits on it, starts it once for them all
+//! rather than once a quest (see [`crate::watching`]). What a quest
+//! looked at before has yet to have watched, a folder newly named of
+//! it among it, is watched as that quest is looked at, so a look at
+//! which no quest is new and nothing is unwatched asks nothing. Records
+//! are asked for before folders: a watcher that runs out of watches
+//! partway, as Linux's can, then holds the records, which are small and
+//! are what a look reads a quest's README by.
 //!
 //! A watcher whose stream doesn't start hears nothing of any path it
 //! holds, as macOS's doesn't past a twelfth of the process's limit on open
@@ -96,6 +102,10 @@ pub struct Watch {
     /// How each quest is walked while the watcher's stream isn't running,
     /// and none while it is, or was never found stopped.
     deaf: Option<Deaf>,
+    /// The quests the last batch put to the watcher ([`Self::begin`]),
+    /// which a look makes as it begins: one of them asks for nothing
+    /// more as it is looked at, unless the watch is deaf by then.
+    begun: BTreeSet<String>,
 }
 
 /// A watch whose watcher's stream didn't start, so it hears nothing: each
@@ -243,6 +253,7 @@ impl Watch {
             beats: 0,
             records_heard: BTreeMap::new(),
             deaf: None,
+            begun: BTreeSet::new(),
         }
     }
 
@@ -268,12 +279,55 @@ impl Watch {
         self.records_heard.insert(id.to_owned(), self.beats);
     }
 
+    /// Whether quest `id` is one a look's batch may take
+    /// ([`Self::begin`]): its record isn't watched, and the watcher's
+    /// stream isn't known to be stopped, which one quest alone asks
+    /// after ([`Self::ask_again`]). Never where no watcher was made.
+    #[must_use]
+    pub fn to_begin(&self, id: &str) -> bool {
+        self.watcher.is_some() && self.deaf.is_none() && !self.records_watched.contains(id)
+    }
+
+    /// Watches, as a look begins, the record of each quest in
+    /// `quests`, those new to the look that [`Self::to_begin`] names,
+    /// and the folders named with each that aren't watched, where
+    /// they are there to watch: the watcher is asked for them
+    /// together, in one ask unless it refuses a path, where the
+    /// rest go in another. None of those quests asks for anything
+    /// more as it is looked at, so a look calls this each time it
+    /// begins, with no quest too: a folder made or named between
+    /// this and its quest's look is walked there and watched a
+    /// look later. What changed in a folder before this was never
+    /// heard, so each asked for is walked by its quest's look as
+    /// one heard to change, and stays so marked through a look
+    /// that fails before reaching it; a record's quest, being new
+    /// to the look, is walked whole whatever its watch says. A
+    /// batch whose stream doesn't start leaves the watch deaf, as
+    /// any does ([`Self::deafen`]).
+    pub fn begin(&mut self, quests: &[(String, BTreeSet<String>)]) {
+        self.begun = quests.iter().map(|(id, _)| id.clone()).collect();
+        let records: Vec<&str> = quests.iter().map(|(id, _)| id.as_str()).collect();
+        let named = |(id, shared): &(String, BTreeSet<String>)| {
+            let id = id.clone();
+            shared
+                .clone()
+                .into_iter()
+                .map(move |folder| (id.clone(), folder))
+        };
+        let unwatched = |named: &Folder| !self.watched.contains(named);
+        let folders: Vec<Folder> = quests.iter().flat_map(named).filter(unwatched).collect();
+        self.start(&folders, &records);
+        self.changed.extend(folders);
+    }
+
     /// What of quest `id` to walk at this look: the folders among
     /// `folders`, those it shares, that changed since the last or aren't
     /// watched yet, and whether its record did or isn't. One not watched
     /// that is not on the disk is walked at the one look that finds it
     /// gone, and not again until a look finds it there. Those not watched
-    /// yet are watched from now on, in one batch, where they can be. While
+    /// yet are watched from now on, in one batch, where they can be, but
+    /// those of a quest this look's batch put to the watcher already
+    /// ([`Self::begin`]), which are asked for once a look. While
     /// the watcher's stream isn't running it is all of them and the
     /// record, once in fifteen looks of the quest, and at once for a
     /// quest not walked since the stream stopped or sharing other folders
@@ -342,7 +396,10 @@ impl Watch {
         }
         let unwatched = with_record && !self.records_watched.contains(id);
         let record = with_record && (self.records_changed.remove(id) || unwatched);
-        self.start(&new, unwatched.then_some(id));
+        // A quest this look's batch put to the watcher asks no more.
+        if !self.begun.contains(id) {
+            self.start(&new, unwatched.then_some(id).as_slice());
+        }
         (walk, record)
     }
 
@@ -355,7 +412,7 @@ impl Watch {
             .iter()
             .map(|folder| (id.to_owned(), folder.clone()))
             .collect();
-        match self.start(&named, with_record.then_some(id)) {
+        match self.start(&named, with_record.then_some(id).as_slice()) {
             Stream::Runs => {
                 self.deaf = None;
                 said!(
@@ -524,15 +581,15 @@ impl Watch {
         self.scratch.path.join(id).join(folder)
     }
 
-    /// Starts watching each of `folders`, and quest `record`'s record if
-    /// named, in one batch, where they can be, answering what that showed
-    /// of the watcher's stream. A stream that didn't start leaves the
-    /// watch deaf ([`Self::deafen`]).
-    fn start(&mut self, folders: &[Folder], record: Option<&str>) -> Stream {
+    /// Starts watching each of `folders`, and the record of each quest
+    /// in `records`, in one batch, where they can be, answering what
+    /// that showed of the watcher's stream. A stream that didn't start
+    /// leaves the watch deaf ([`Self::deafen`]).
+    fn start(&mut self, folders: &[Folder], records: &[&str]) -> Stream {
         if !folders.is_empty() {
             self.scratch.resolve();
         }
-        if record.is_some() {
+        if !records.is_empty() {
             self.records.resolve();
         }
         // A folder that is a git clone crosses as its remote, and walking it
@@ -547,14 +604,17 @@ impl Watch {
                 at.exists() && !at.join(".git").exists()
             })
             .collect();
-        let record = record.filter(|id| self.records.path.join(id).exists());
+        let there = |id: &&str| self.records.path.join(id).exists();
+        let records: Vec<&str> = records.iter().copied().filter(there).collect();
         // A path watched again replaces what the watcher held for it.
-        let mut new: Vec<(PathBuf, RecursiveMode)> = folders
+        // Records go first: where the watcher runs out partway, what
+        // it holds is the records.
+        let mut new: Vec<(PathBuf, RecursiveMode)> = records
             .iter()
-            .map(|folder| (self.folder_path(folder), RecursiveMode::Recursive))
+            .map(|id| (self.records.path.join(id), RecursiveMode::Recursive))
             .collect();
-        if let Some(id) = record {
-            new.push((self.records.path.join(id), RecursiveMode::Recursive));
+        for folder in &folders {
+            new.push((self.folder_path(folder), RecursiveMode::Recursive));
         }
         let Some(watcher) = self.watcher.as_mut() else {
             return Stream::Unsaid;
@@ -562,10 +622,7 @@ impl Watch {
         let (answers, unstarted) = crate::watching::answer_why(watcher.as_mut(), &[], &new);
         let runs = answers.contains(&Answer::Watched);
         let mut answers = answers.into_iter();
-        for (folder, answer) in folders.into_iter().zip(answers.by_ref()) {
-            keep(answer, folder.clone(), &mut self.watched, &mut self.stale);
-        }
-        if let (Some(id), Some(answer)) = (record, answers.next()) {
+        for (id, answer) in records.into_iter().zip(answers.by_ref()) {
             keep(
                 answer,
                 id.to_owned(),
@@ -574,6 +631,9 @@ impl Watch {
             );
             // What changed in it before this watch was never heard.
             self.record_heard(id);
+        }
+        for (folder, answer) in folders.into_iter().zip(answers) {
+            keep(answer, folder.clone(), &mut self.watched, &mut self.stale);
         }
         match unstarted {
             Some(why) => {
