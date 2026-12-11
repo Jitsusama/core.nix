@@ -27,8 +27,10 @@ to an area, each a module of `tests.rs` that shares its helpers:
   launcher run it for the sprout by name before the lane's command,
   which begins in the folder printed, at each run of it; a program
   that fails, prints nothing or prints no folder the words can enter
-  leaves the command to begin in its sessions' home, saying so. A
-  machine that declares none begins the lane in that home as before,
+  leaves the command to begin in its sessions' home, saying so. The
+  lane's asker is answered the folder the launcher makes, and the
+  node makes nothing in that home. A machine that declares none
+  begins the lane in that home as before,
   and a node whose own account runs its sessions makes the folder
   itself whatever is declared.
 - `named.rs`: which machine a sprout beside may name. A room is one
