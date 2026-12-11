@@ -390,14 +390,18 @@ Programs run beside the repository rather than built into the command:
   that stood the head changed, a test both BASE and HEAD hold under
   one name in one file whose lines differ. A case that only
   changed file is no test added: a name one file of the change
-  loses and another gains in the same words, read from its test
-  attribute to its end with every blank out, and a comma before
+  loses and another gains in the same words, read from the first
+  attribute that stands straight over its test attribute to its
+  end with every blank out, and a comma before
   what closes a bracket out too, since rustfmt lays lines again
   where the margin moves; what stands between two double quotes
-  on a line is kept as written. It is said on a line of its own,
+  on a line is kept as written, and a line that holds `//` keeps
+  its end, since what follows a comment on its line is the
+  comment's. It is said on a line of its own,
   asked of no run and counted last on those lines, `Cases that
   only changed file: N.`, where there is one. A name that arrives in
-  other words, or more often than it left, is a test added and is
+  other words, or more often than it left, or that the head adds
+  oftener than it arrives in its own words, is a test added and is
   judged as one; a pin whose name left another file in other words
   is refused, since nothing shows what it asked before. A test
   that left its file and arrives in none under its name, as one
@@ -432,8 +436,8 @@ Programs run beside the repository rather than built into the command:
   one that kills its test program takes the results of the tests
   added in it with it, and the run then ends 2, and one that never
   ends holds the run. Not said: a test changed only through a
-  helper it calls; one cut whole; one an attribute laid above its
-  test attribute switches off; one whose name a test the head adds
+  helper it calls; one cut whole; one an attribute laid over the
+  module it stands in switches off; one whose name a test the head adds
   has; and one a `test` commit changed that a later commit laid
   back as BASE held it. One a `test` commit changed and
   a later commit of another kind changed again is said as the
@@ -644,3 +648,12 @@ Programs run beside the repository rather than built into the command:
   git's settings, the checks kept as passed, and `expect`; it sets
   aside what a shell holds of a repository, as `red-first-test.sh`
   does, so neither commits in a repository a hook named
+
+A landing line's "files past 800" is one count, said by this
+command in a checkout of the head until a script says it: each
+`.rs` file the tree holds whose `wc -l` is over 800.
+
+```sh
+git ls-tree -r --name-only HEAD | grep '\.rs$' |
+  xargs wc -l | awk '$2 != "total" && $1 > 800' | wc -l
+```
