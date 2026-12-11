@@ -122,15 +122,15 @@ async fn a_word_of_a_return_an_end_cant_read_is_said_once_a_link_by_its_key() {
     );
 }
 
-// All a node says of a session in no shape of words at all: it costs
-// that session its words and is said the same way, and the session's
-// presence crosses all the same.
-#[tokio::test(start_paused = true)]
-async fn all_a_node_says_of_a_session_that_is_no_words_is_said_once_and_holds_back_nothing() {
+/// Holds that an end whose node answers `says` for all it says of
+/// `0e50` tells the other end the session's presence with neither
+/// word, and says once, through a second answer, that it couldn't
+/// read every word of it.
+async fn said_once_as_every_word(says: Value) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let node = dir.path().join("node.sock");
     let (asked, mut asks) = mpsc::unbounded_channel();
-    writing_node(&node, json!([LATER_STATE]), asked);
+    writing_node(&node, says, asked);
     let before = crate::lines::said().len();
     let (skiff, _ends) = holding_kestrel(dir.path(), node);
 
@@ -150,4 +150,22 @@ async fn all_a_node_says_of_a_session_that_is_no_words_is_said_once_and_holds_ba
         unread[0].starts_with("kestrel's node says every word of its held session 0e50"),
         "as every word of it: {unread:?}"
     );
+}
+
+// All a node says of a session in no shape of words at all: it costs
+// that session its words and is said the same way, and the session's
+// presence crosses all the same.
+#[tokio::test(start_paused = true)]
+async fn all_a_node_says_of_a_session_that_is_no_words_is_said_once_and_holds_back_nothing() {
+    said_once_as_every_word(json!([LATER_STATE])).await;
+}
+
+// All a node says of a session said as null is no map of words
+// either: no build's node says a session so, one with nothing to say
+// of a session leaves it out. It is said as any other such, and never
+// read in silence as a session left out, which would take back what
+// was last told of it with nothing to say why.
+#[tokio::test(start_paused = true)]
+async fn all_a_node_says_of_a_session_as_null_is_said_once_as_no_words_are() {
+    said_once_as_every_word(Value::Null).await;
 }
