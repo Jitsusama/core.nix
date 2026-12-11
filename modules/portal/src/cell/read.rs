@@ -47,10 +47,13 @@
 //! past him, where they took him with them once they were whole. So
 //! where no rows read as his did, his own and the one under it are
 //! his if they open with what they read, under a row that reads as
-//! the one over him did (`written_on`). A row of too few letters to
-//! be told by isn't looked for so: any row opens with them. Nor is
-//! one on the cell's own screen, where a talk half drawn again has
-//! rows that open as his did above the ones that are his.
+//! the one over him did (`written_on`). What they read is taken
+//! without its last word, which was as likely cut short as whole:
+//! written out it may be too long for the row and be broken onto
+//! the next. A row of too few letters to be told by isn't looked
+//! for so: any row opens with them. Nor is one on the cell's own
+//! screen, where a talk half drawn again has rows that open as his
+//! did above the ones that are his.
 
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line, Point};
@@ -113,18 +116,27 @@ pub(super) fn found<T>(screen: &Term<T>, read: &Read, from: i32) -> Option<i32> 
 
 /// The line nearest `from` whose rows read on from what his did:
 /// the row over it as it read, and its own and the one under it
-/// opening with what they read. None where his row had too few
-/// letters to be told by.
+/// opening with what they read before their last word. None where
+/// his row had too few letters before it to be told by.
 fn written_on<T>(screen: &Term<T>, read: &Read, from: i32) -> Option<i32> {
     let [over, his, under] = &read.0;
+    let (his, under) = (before_its_last(his), before_its_last(under));
     let letters = his.chars().filter(|letter| !letter.is_whitespace());
     let goes_on = |row| {
         let [above, on, below] = round(screen, row);
-        above == *over && on.starts_with(his.as_str()) && below.starts_with(under.as_str())
+        above == *over && on.starts_with(his) && below.starts_with(under)
     };
     (letters.count() >= FEW)
         .then(|| nearest(screen, from, goes_on))
         .flatten()
+}
+
+/// What a row read before its last word, the blanks before that
+/// word left out: nothing of a row of one word.
+fn before_its_last(row: &str) -> &str {
+    let whole = row.trim_end();
+    let ends = whole.rfind(char::is_whitespace);
+    ends.map_or("", |ends| whole[..ends].trim_end())
 }
 
 /// The letters his line opens with, by which he's found again in
@@ -287,10 +299,42 @@ mod tests {
     }
 
     #[test]
+    fn a_word_cut_short_as_he_read_it_may_be_broken_onto_the_next_row() {
+        // The word his row ended in, and the one the row under it
+        // did, are each written out on the row after.
+        let said = "a line whole\r\nthe one he reads f";
+        let on = "new\r\na line whole\r\nthe one he reads\r\nfar and on";
+        assert_eq!(written_on(said, 1, on), Some(2));
+        let said = "a line whole\r\nthe one he reads\r\nand the next o";
+        let on = "a line whole\r\nthe one he reads\r\nand the next\r\nones";
+        assert_eq!(written_on(said, 1, on), Some(1));
+        // What his row read before that word is his all the same.
+        let said = "a line whole\r\nthe one he reads f";
+        let on = "a line whole\r\nthe one he ran for";
+        assert_eq!(written_on(said, 1, on), None);
+    }
+
+    #[test]
     fn a_row_of_few_letters_is_never_found_by_what_it_opens_with() {
         let said = "a line whole\r\nthe one";
         let on = "a line whole\r\nthe one he reads";
         assert_eq!(written_on(said, 1, on), None);
+        // Nor one of few before its last word, which may be broken.
+        let said = "a line whole\r\nthe one becoming";
+        let on = "a line whole\r\nthe one becoming his";
+        assert_eq!(written_on(said, 1, on), None);
+    }
+
+    #[test]
+    fn rows_written_on_in_more_places_than_one_have_him_on_the_nearest() {
+        let said = "other\r\na line whole\r\nthe one he rea";
+        let his = "a line whole\r\nthe one he reads";
+        // Of two as near, the one under where he was.
+        let on = format!("{his}\r\n{his}");
+        assert_eq!(written_on(said, 2, &on), Some(3));
+        // The nearer before one farther, though that one is under.
+        let on = format!("{his}\r\nother\r\nother\r\n{his}");
+        assert_eq!(written_on(said, 2, &on), Some(1));
     }
 
     #[test]
