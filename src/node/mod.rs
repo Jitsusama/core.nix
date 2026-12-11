@@ -89,7 +89,7 @@ mod entries;
 /// them in numbers laid by hand, for a test outside the crate to
 /// hold the document to.
 pub mod entries_bounds {
-    pub use super::entries::{HERE_AT_ONCE, LINE_LONGEST, LONGEST, SAID_MOST};
+    pub use super::entries::{HERE_AT_ONCE, LAST_WITHIN, LINE_LONGEST, LONGEST, SAID_MOST};
 }
 mod feeding;
 mod fences;

@@ -14,6 +14,7 @@ use mycelium::feed::{Desked, Fed, Item, Named, Reason};
 use mycelium::link::too_old;
 use mycelium::node::CORES_TAKEN_NOW;
 use mycelium::node::Processes;
+use mycelium::node::entries_bounds;
 use mycelium::node::recall_bounds::{
     ID_LONGEST, LINE_LONGEST, LINES_MOST, SESSIONS_MOST, TEXT_MOST, WAITS_LONGEST, WAITS_UNSAID,
     WORD_LONGEST, WORDS_MOST,
@@ -219,6 +220,46 @@ fn what_is_written_of_a_recalls_bounds_is_what_the_node_holds() {
         protocol.contains("A machine's answer holds a mebibyte of text at most"),
         "PROTOCOL.md says a machine's answer holds a mebibyte"
     );
+}
+
+// The bounds of an ask for a session's entries are numbers laid by
+// hand in the document, which an asker paces itself and sizes what
+// it holds by: each moved alone, every other test passing, would
+// have the document promise an answer the node cuts sooner, or a
+// turn it refuses. Each stands once in the document, which says in
+// a word how many pieces wait.
+#[test]
+fn what_is_written_of_an_ask_for_entries_bounds_is_what_the_node_holds() {
+    let protocol = protocol();
+    let counts = ["none", "one", "two", "three", "four", "five", "six"];
+    let waiting = counts
+        .get(mycelium::run::BACKLOG)
+        .expect("a count the document says in a word");
+    let written = [
+        format!(
+            "A node answers {} such asks at once",
+            entries_bounds::HERE_AT_ONCE
+        ),
+        format!(
+            "`{} asks for a session's entries are being answered here already",
+            entries_bounds::HERE_AT_ONCE
+        ),
+        format!("come to {} bytes or more", entries_bounds::SAID_MOST),
+        format!(
+            "once it has answered for {} seconds",
+            entries_bounds::LONGEST.as_secs()
+        ),
+        format!("printed a line past {} bytes", entries_bounds::LINE_LONGEST),
+        format!("the base64 of {} bytes at most", mycelium::run::PIECE),
+        format!("and {waiting} waiting at most"),
+    ];
+    for written in written {
+        assert_eq!(
+            protocol.matches(&written).count(),
+            1,
+            "PROTOCOL.md says once: {written}"
+        );
+    }
 }
 
 // The document said a room's node is started as one no person works
