@@ -140,7 +140,7 @@ pub(in crate::link) fn without_names(
     }
     let mut body = body.clone();
     if let Some(addresses) = body.get_mut("addresses") {
-        *addresses = forage::addresses(addresses)
+        *addresses = forage::judged_by(session, addresses)
             .into_iter()
             .filter(|address| !is_taken(address.as_str()))
             .map(Value::String)

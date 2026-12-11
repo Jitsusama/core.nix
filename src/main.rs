@@ -9360,7 +9360,10 @@ fn taken_as(asked: &mut Sprout, took: Option<&str>) {
 /// refuse it for want of a folder. The word is said only where, judged
 /// here from `cwd`, it means none too: beside a folder or a place of
 /// that name it names that one, so there the ask goes with no place
-/// named, as it was said.
+/// named, as it was said. Where its link leads to what no checkout
+/// here is of ([`mycelium::sprout::unhoused`]), it says that in place
+/// of having named no place, so its asker reads why the link gave it
+/// none; its session is told what to clone by the node that judges it.
 fn with_none(
     asked: &mut Sprout,
     judged: &mycelium::sprout::Sprouted,
@@ -9374,10 +9377,16 @@ fn with_none(
     if asked.folder.is_some() || !own(judged) {
         return;
     }
-    tell!(
-        "mycelium sprout: it names no place and was asked from no repository, so it begins \
-         with none, in a folder of its own"
-    );
+    match sprout::unhoused(&sprout::Seed::of(&asked.words), home, &sprout::ThisDisk) {
+        Some(led_to) => tell!(
+            "mycelium sprout: no checkout here is of {led_to}, where its link leads, so it \
+             begins with none, in a folder of its own"
+        ),
+        None => tell!(
+            "mycelium sprout: it names no place and was asked from no repository, so it \
+             begins with none, in a folder of its own"
+        ),
+    }
     let said = Sprout {
         folder: Some(PathBuf::from(sprout::NONE)),
         ..asked.clone()

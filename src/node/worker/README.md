@@ -1,0 +1,56 @@
+# The Worker Socket's Parts
+
+What `mod.rs` keeps apart from itself, a file to what a worker's
+session asks of its node or to what the node keeps of that session.
+`mod.rs` holds what an ask and its answer are, the sessions held, and
+the serving of one connection. A file's folder of the same name holds
+what that file keeps apart for its length, under a note of its own.
+
+The socket and who speaks on it:
+
+- `socket.rs`: where the socket is bound, whose sessions it answers
+  and how its clients are taken.
+- `holding.rs`: the session a connection is present as: its names, its
+  quest and the groups it hears.
+- `message.rs`: a session's message, written again by the node before
+  it is kept, each field judged.
+- `watch.rs`: the watch a session keeps of the messages within its
+  reach.
+- `leases.rs`: the leases a session holds, written by the node as
+  this machine's own.
+
+What a session does with the hold it runs in:
+
+- `own.rs`: name it, end it, name the program it starts with next
+  or take that naming back, mark it parked, and read who started it
+  and the record its holder keeps of it.
+- `stands.rs`: a session standing through its program's start-again.
+- `unsaid.rs`, `unsaid/`: a seat whose program hung up and that
+  nothing said again, told once to whoever leads it.
+- `rouse.rs`, `rouse/`: a room's parked seat woken for a line that
+  lands on its room.
+
+What a session reads where it can't open the node's own socket:
+
+- `cells.rs`: the cells of its own machine.
+- `reads.rs`, `reads/`: the realm, from a hold started looser than
+  strict on a room.
+- `hyphae.rs`, `hyphae/`: the quests its node's store holds.
+- `sensed.rs`: what cells sense, said by a reader and read by a lane.
+- `wanted.rs`: the units this machine's cells are taken to sense.
+
+What a session asks the node to start or carry:
+
+- `sprout.rs`, `sprout/`: a lane below the hold it runs in.
+- `run.rs`, `run/`: a run on a room beside its own.
+- `lend.rs`: a builder borrowed of the machine that made it.
+- `share.rs`: a share of a quest made on a room.
+- `carry.rs`: a carry a room's seat asks of itself.
+
+Its tests:
+
+- `tests.rs`: the helpers the socket's tests share, and the cases
+  that stood before the folder below: what a session says, its
+  presence, its watch and the hold it runs in.
+- `tests/`: its tests past those, one file to an area, under a note
+  of its own.

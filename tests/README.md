@@ -335,8 +335,9 @@ reader.
   session asks it, that `sprouted.rs` and `sprouted_named.rs` share
 - `sprouted.rs`: `mycelium sprout` refusing a home folder named
   before it asks its node, and asked from one with no place named
-  saying it begins with none and asking; saying what its seed left
-  out only to a node from
+  saying it begins with none and asking, and by a link no checkout
+  here is of saying what that link leads to; saying what its seed
+  left out only to a node from
   before `"Sprout"`, asking the socket it names rather than the
   worker socket it was told, and from a worker's session naming a
   room beside and its zone, under a name it says where the ask fails

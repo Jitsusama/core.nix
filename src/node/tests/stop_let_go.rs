@@ -189,11 +189,13 @@ async fn paced_at_its_start(skiff: &Shared<Memory>) -> String {
 // 2026): skiff lists no session by that id here, its presence
 // reading as none, as on a machine whose node keeps the presences
 // itself and takes one away as its session's connection closes.
-// So the start that would bring it back finds no ended session to
-// resume: the book's line says it reopens none, it is new work to
-// the limits, paced as the carry's start was, and no holder is
-// given it. The session is left closed with nothing asking again,
-// which is the node's wrong on such a machine, pinned as it stands.
+// So the start that brings it back finds no ended session to
+// resume, and its line says it reopens none. Until 11 December
+// 2026 that made it new work to the limits, paced as the carry's
+// start was, and the session was left closed with nothing asking
+// again. It is the node's own return of a session that stood
+// here, so it is booked as that session's resume, row or no row,
+// and its holder is given it though agents started their most.
 #[tokio::test]
 async fn a_start_the_limits_paced_is_kept_as_a_failure_arisen_here() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -201,31 +203,35 @@ async fn a_start_the_limits_paced_is_kept_as_a_failure_arisen_here() {
     assert_eq!(
         listed(&skiff),
         None,
-        "skiff lists no session of HARBOR's, its presence gone with it"
+        "skiff lists no session of HARBOR's, its presence reading as none"
     );
     let why = paced_at_its_start(&skiff).await;
     let failing = carry_fails(&skiff, (&session, began), "node@skiff", ("start", &why));
-    tokio::time::timeout(PATIENCE, Box::pin(failing))
-        .await
-        .expect("what the node does of its failing ends in time");
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
     assert_eq!(
         arose_kept(&skiff),
         json!("here"),
         "the limits are this node's own, and tern was asked nothing"
     );
+    assert!(
+        given.ends_with(&["pi", "--session", "s-harbour"].map(str::to_owned)),
+        "its session is brought back all the same, by pi's bare resume of it: {given:?}"
+    );
     let back = booked_last(dir.path());
     assert_eq!(
         (&back["left_with_no_starter"], &back["reopens"]),
         (&json!("s-harbour"), &Value::Null),
-        "the book's newest line is the node's own bringing it back, reopening none: {back}"
+        "the book's newest line is the node's own bringing it back, reopening no row: {back}"
     );
-    assert!(
-        (back["refused"].as_str()).is_some_and(|why| why.ends_with(starts::PACED_FOR_AN_AGENT)),
-        "and the limits paced it as they paced the carry's: {back}"
+    assert_eq!(
+        (&back["program"], &back["arrives"]),
+        (&json!("pi"), &Value::Null),
+        "a start of pi here, and no carry's arrival: {back}"
     );
-    assert!(
-        !dir.path().join("given").exists(),
-        "so no holder was given the session"
+    assert_eq!(
+        (&back["resumes"], &back["refused"]),
+        (&json!("s-harbour"), &Value::Null),
+        "booked as that session's own resume, which the limits pace none of: {back}"
     );
 }
 

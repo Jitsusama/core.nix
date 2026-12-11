@@ -10963,9 +10963,11 @@ fn millis(duration: Duration) -> i64 {
 }
 
 /// What a session `session`, whose presence says `body`, answers to: the
-/// addresses its presence lists and its own id.
+/// addresses its presence is judged by ([`forage::judged_by`]) and its
+/// own id.
 fn names(session: &str, body: &Value) -> Vec<String> {
-    let mut names = forage::addresses(body.get("addresses").unwrap_or(&Value::Null));
+    let listed = body.get("addresses").unwrap_or(&Value::Null);
+    let mut names = forage::judged_by(session, listed);
     names.push(session.to_owned());
     names
 }
@@ -11070,7 +11072,8 @@ fn quoted(id: &str) -> bool {
 /// Whether `presence` lists `name` among its addresses, its session's
 /// id aside.
 fn lists(presence: &store::Presence, name: &str) -> bool {
-    forage::addresses(presence.body.get("addresses").unwrap_or(&Value::Null))
+    let listed = presence.body.get("addresses").unwrap_or(&Value::Null);
+    forage::judged_by(&presence.session, listed)
         .iter()
         .any(|its| its.eq_ignore_ascii_case(name))
 }
@@ -34115,20 +34118,21 @@ mod tests {
     #[test]
     fn a_worker_presence_keeps_only_the_addresses_judged_of_it() {
         // Proves a worker's presence is kept listing exactly the addresses
-        // judged of it, less those taken: no entry past the first 64, none
-        // that only Unicode folds into an address, and no later entry slid
-        // into the judged ones by a taken one leaving; and one taking a
-        // living session's own id, in any case, is dropped.
+        // judged of it, less those taken: 64 at most, the first and of
+        // the rest those it lists last, none that only Unicode folds into
+        // an address, and no older entry slid into the judged ones by a
+        // taken one leaving; and one taking a living session's own id, in
+        // any case, is dropped.
         let own: Vec<String> = (0..63).map(|n| format!("TERN{n:02}")).collect();
         let own: Vec<&str> = own.iter().map(String::as_str).collect();
         let past = [own.as_slice(), &["TERN63", "WCJQSG"][..]].concat();
         let slid = [&["WCJQSG"][..], own.as_slice(), &["OSPREY"][..]].concat();
-        let judged = [own.as_slice(), &["TERN63"][..]].concat();
+        let judged = [&own[..1], &own[2..], &["TERN63", "WCJQSG"][..]].concat();
 
         assert_eq!(
             kept_as("t1", &past, &[]),
             Some(json!(judged)),
-            "a 65th address is let go"
+            "of 65 the second, its oldest, is let go"
         );
         assert_eq!(
             kept_as("t1", &["SAK9FZ", "\u{17f}AK9FZ"], &[]),
@@ -34137,8 +34141,21 @@ mod tests {
         );
         assert_eq!(
             kept_as("t1", &slid, &["WCJQSG"]),
-            Some(json!(own)),
+            Some(json!([&own[1..], &["OSPREY"][..]].concat())),
             "a taken address leaving slides no unjudged one in"
+        );
+        let lane = "20261205-0a1b2c3d4e5f";
+        let early = [&["TERN99", "2C3D4E5F"][..], own.as_slice(), &["TERN63"][..]].concat();
+        let newest = [&["TERN99", "2C3D4E5F"][..], &own[2..], &["TERN63"][..]].concat();
+        assert_eq!(
+            kept_as(lane, &early, &[]),
+            Some(json!(newest)),
+            "the end of its id is kept wherever it lists it"
+        );
+        assert_eq!(
+            kept_as(lane, &["2c3d4e5f"; 200], &[]).map(|kept| kept.as_array().map(Vec::len)),
+            Some(Some(64)),
+            "listed over and over, it is kept as any other is"
         );
         assert_eq!(
             kept_as("t1", &["OISYM9", "11A1D810"], &["OISYM9"]),
@@ -34283,7 +34300,7 @@ mod tests {
         let judged = kept_again("o1", &body, Some(&["OSPREY00".to_owned()]));
         assert_eq!(
             judged.map(|body| body["addresses"].clone()),
-            Some(json!(many[1..64])),
+            Some(json!(many[2..])),
             "a worker's is put again with only the addresses judged and not taken"
         );
         assert_eq!(kept_again("o1", &body, Some(&["O1".to_owned()])), None);

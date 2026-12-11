@@ -1736,8 +1736,9 @@ The lines are:
    every link but a worker's, since that end may pass it on; a worker
    passes no message on, so there it is held back until a session of
    the worker's own says it is reached by that address, as one its
-   presence is judged by, the first 64 it lists that are spelled as
-   an address, or as its own id, or as the address it always has
+   presence is judged by, 64 at most of those it lists that are
+   spelled as an address (the first, and of the rest those said
+   last), or as its own id, or as the address it always has
    wherever it lists that one: the last eight characters of its id,
    dashes aside. What the session said counts,
    whatever this end kept of that presence: one kept without a name
@@ -2378,8 +2379,13 @@ The lines are:
    presence lists is so in doubt, neither free nor answered.
    The listing shows its session, where its body reads as one,
    under its id and the first address it lists; a worker is
-   refused those and each other of the first 64 addresses it
-   lists, whether its body reads as a session or not. The
+   refused those and each other address it is judged by, 64 at
+   most: the address it always has where it lists that one, and
+   of the rest those it lists last, since a session lists the
+   address it signs with first and its older ones oldest first,
+   whether its body reads as a session or not. Until 11 December
+   2026 the first 64 were held, so a session that listed more
+   lost its newest to a worker that named itself so. The
    refusal is made as a worker says its presence, so a worker
    that held a name before such a presence was laid is not put
    out by it: each presence it says under that name after is
@@ -5429,8 +5435,9 @@ Three seams shape a link:
   and a presence of its
   naming another machine isn't kept, nor one whose own id a session
   living or parked here or through another link answers to. Any other
-  is kept listing only the addresses judged of it (the first 64 spelled
-  as addresses, ASCII alone), less each such a session answers to, so
+  is kept listing only the addresses judged of it (64 at most of
+  those spelled as addresses, ASCII alone: the first, its own and of
+  the rest those listed last), less each such a session answers to, so
   a second lane of one quest on another room is kept and reached by its
   id. A session on another machine holds its names so only until
   this node has seen that machine out of reach for ten minutes, and
@@ -16315,7 +16322,22 @@ which pi begins a new session under an id it finds none of. A bare
 `pi` is the one the login finds, so it fences habit alone, and each
 ended session once an hour through each node, and the 768, bound what
 it hides. A second bringing back the same one within the hour counts
-as new work, unless the first failed, which brought nothing back. An
+as new work, unless the first failed, which brought nothing back.
+THE NODE'S OWN BRINGING BACK of a session that stood on its machine,
+after a carry of it failed with nothing started or after a boot, is
+booked as that session's resume whether or not a row of the session
+stands, and is held to the 768 alone: its second in the hour counts
+toward nothing either, since no asker chose it and the session stood
+there until its carry or the boot closed it. The book tells it by
+words it keeps already: a line that says `resumes`, came by no link,
+is shaped as no carry's arrival, and says `left_started_by` or
+`left_with_no_starter`. Until 11 December 2026 such a start was new
+work where no row of its session stood, as on a machine whose node
+keeps the presences once a carry closed the session, and from its
+second in the hour everywhere: the limits paced it where agents had
+filled the hour, and the session stayed closed. Past the 768 it
+counts as new work still, and one the limits then pace is asked
+nothing again. An
 agent's start bringing back a session on its own machine while
 another start of it is going, or within two minutes of one that
 didn't fail, counted or not, is refused, and kept as refused, as is
@@ -17559,7 +17581,15 @@ sprout that names no folder or place, asked from no repository, its
 words no link to a repository checked out here, is refused nothing:
 it begins as one asked `--in none` does, in a folder of its own on
 whichever machine placement chooses, its session told it works in no
-repository. Until 11 December 2026 it was refused as `needs_folder`,
+repository. Where its one link's first three parts name what no
+checkout on the judging machine is of, a session that begins with none
+is told that too, as `<host>/<owner>/<repo>` in small letters, to
+clone where that is a repository the work needs: said as a condition,
+since such parts name a repository only on a forge, and the node
+clones nothing. `mycelium sprout` then says `no checkout here is of
+<host>/<owner>/<repo>, where its link leads, so it begins with none`
+in place of saying that it names no place.
+Until 11 December 2026 it was refused as `needs_folder`,
 and a node from before then refuses it so still; `mycelium sprout`
 says that it begins with none and asks its node for it by the word
 `none`, which such a node takes, where that word names no folder and
@@ -27690,7 +27720,9 @@ cells` reads them. The words after `attach` are one name, joined by
 a space, so a title needs no quotes. A cell is named by its address
 in either case. Where the name is no cell's address, a cell is named
 by another address its session's presence says it goes by, of those
-that could be an address and the sixty-four it says last, or by
+its presence is judged by, which a worker may not take (sixty-four
+at most, its own address among them, and of more the ones it says
+last), or by
 words of its title. Whatever else is named so, a cell is named by
 the last eight letters of its session's id too, in either case. One
 cell named so is picked; two or more are several, said as below,

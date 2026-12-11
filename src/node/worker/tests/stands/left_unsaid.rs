@@ -88,13 +88,15 @@ pub(super) fn started_alone(shared: &Shared<Memory>, starter: &str) {
     shared.starts.keep(admitted, Ok(landed), 0);
 }
 
-// A connection keeps the first 64 addresses its presence lists, and
+// A connection keeps 64 of the addresses its presence lists, and
 // a seat's own names were taken from it in place of the presence
 // read, not beside it: one that listed more and named its 65th as
 // its orchestrator was told there, where nothing hears, and its
 // hold's starter and owner were not (council 000053). No further
 // address is its own now, and none is its lead that no other
-// session answers to.
+// session answers to. Of 130 the 65th is let go whether the first
+// 64 are kept, as they were until 11 December 2026, or the first
+// and of the rest those listed last, as now.
 #[tokio::test(start_paused = true)]
 async fn a_seat_that_names_its_65th_address_is_told_by_the_book() {
     let room = tempfile::tempdir().expect("a temporary folder");
@@ -103,12 +105,9 @@ async fn a_seat_that_names_its_65th_address_is_told_by_the_book() {
     booked(&shared);
     let seat = connects(&shared, &holdings, Some(500));
     let mut said = presence("05f6", "3WRKR5");
-    let listed: Vec<String> = (1..=65).map(|nth| format!("ADDR{nth:02}")).collect();
+    let listed: Vec<String> = (1..=130).map(|nth| format!("ADDR{nth:02}")).collect();
     said["addresses"] = json!(listed);
     said["orchestratedBy"] = json!("ADDR65");
-    let kept = crate::forage::addresses(&said["addresses"]);
-    assert_eq!(kept.len(), 64, "a connection keeps 64 of them");
-    assert!(!kept.iter().any(|one| one == "ADDR65"), "and not the 65th");
     let answer = seat.be(said);
     assert!(answer.is_ok(), "it is present: {answer:?}");
     seat.leave();

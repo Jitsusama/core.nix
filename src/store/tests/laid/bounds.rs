@@ -230,6 +230,35 @@ fn an_invite_is_taken_to_a_quest_either_session_of_its_senders_names() {
     assert!(own.join(format!("{id}.json")).is_file(), "and kept");
 }
 
+/// A session elsewhere answers to 64 of the addresses it lists: the
+/// first, and of the rest those it lists last, as a worker's gate
+/// holds them (`forage::judged_by`). Until 11 December 2026 the
+/// first 64 were read, so the newest of one that listed more spoke
+/// for a session here that listed it too.
+#[test]
+fn a_name_a_session_elsewhere_lists_past_its_first_64_speaks_for_none_here() {
+    let (_dir, store, messages, _own) = room();
+    hold_here(&store, "s-osprey", "PAST0069");
+    hold_here(&store, "s-wren", "PAST0000");
+    let mut listed = vec!["TERN0001".to_owned()];
+    listed.extend((0..70).map(|nth| format!("PAST{nth:04}")));
+    let far = json!({"session": "s-tern", "addresses": listed, "groups": []});
+    store
+        .put_presence("s-tern", "tern", &far)
+        .expect("carried in");
+    let laid_from = |sender: &str, tail: &str| {
+        let id = sent_by(sender, 1_000, tail);
+        lay(&messages, &id, &says(&id, sender, "word"), true);
+        store.message(&id)
+    };
+
+    assert_eq!(laid_from("PAST0069", "u1"), None, "the last it lists");
+    assert!(
+        laid_from("PAST0000", "u2").is_some(),
+        "its oldest, past the 64 it answers to, is the session's here"
+    );
+}
+
 /// A name a session held elsewhere answers to is no session's here to
 /// speak as, as the home end of a link takes it, though a presence
 /// here lists it too. And the sessions held are read again once a
