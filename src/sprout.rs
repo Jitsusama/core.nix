@@ -2533,6 +2533,83 @@ pub(crate) mod tests {
         }
     }
 
+    // The person asked twice in a day for a zone by a path that began
+    // wrongly and ended rightly, and was refused each time. A zone's
+    // path that names none begins in the one place that ends in the
+    // most of its last steps, two at least. Where one ends in its last
+    // step alone, or several end so, it is refused naming them, in its
+    // words and as a list; one ending as no place does is refused in
+    // the words and the answer it was.
+    #[test]
+    fn a_zones_path_that_names_none_begins_in_the_one_place_that_ends_as_it_does() {
+        let home = places::tests::home();
+        let wrens = places::tests::home().holding(
+            "/home/kestrel/basin/trees/root/src/.meta/manifest.json",
+            r#"{"//areas/tools/wren": {}, "//system/wren": {}}"#,
+        );
+        let on = |disk: &Held, place: &str| {
+            let cwd = Path::new("/home/kestrel");
+            begins(asked(Some(Path::new(place)), cwd), &words("x"), disk)
+        };
+        for (disk, said, meant) in [
+            (&home, "//system/tools/wren", "//areas/tools/wren"),
+            (&wrens, "//gone/tools/wren", "//areas/tools/wren"),
+        ] {
+            let taken = on(disk, said).unwrap_or_else(|refused| {
+                panic!("{said} begins in {meant}, the one place ending as it does: {refused:?}")
+            });
+            let asked = on(disk, meant).expect("the place meant begins");
+            assert_eq!(
+                (&taken.folder, &taken.note, &taken.out),
+                (&asked.folder, &asked.note, &asked.out),
+                "{said} begins as {meant} does, asked by its own name"
+            );
+        }
+        let refused = |place: &str| {
+            let refused = named(place).err().expect("refused");
+            assert_eq!(refused.code, Code::NoSuchPlace, "{place} names no place");
+            let said = serde_json::to_value(&refused).expect("a refusal is JSON");
+            (refused.why, said)
+        };
+        let (one, said) = refused("//areas/skiff");
+        assert_eq!(
+            one,
+            "no checkout or zone here is named //areas/skiff: the nearest is ~/src/skiff, and \
+             `mycelium places` lists them all",
+            "one place ends in its last step alone, any common name, so it isn't taken"
+        );
+        assert_eq!(
+            said["nearest"],
+            serde_json::json!(["~/src/skiff"]),
+            "and it is listed, by its whole name: {said}"
+        );
+        let (two, said) = refused("//tools/reef");
+        assert_eq!(
+            two,
+            "no checkout or zone here is named //tools/reef, and several end as it does, so \
+             say which: //areas/reef, //system/reef",
+            "two zones end in its last step, so neither is taken"
+        );
+        assert_eq!(
+            said["nearest"],
+            serde_json::json!(["//areas/reef", "//system/reef"]),
+            "and each is listed for a program that reads no words: {said}"
+        );
+        for none in ["//system/gone", "gone"] {
+            let (why, said) = refused(none);
+            assert_eq!(
+                why,
+                format!("no checkout or zone here is named {none}: `mycelium places` lists them"),
+                "one ending as none does, or one plain step, is told what it was"
+            );
+            assert_eq!(
+                said,
+                serde_json::json!({"code": "no_such_place", "why": why}),
+                "{none}: and its answer holds no word it didn't"
+            );
+        }
+    }
+
     #[test]
     fn a_link_to_no_repository_asked_from_home_needs_a_folder() {
         let thread = link("https://chat.example.org/archives/C0B4K7/p1795540688");
