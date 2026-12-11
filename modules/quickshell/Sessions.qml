@@ -6348,6 +6348,15 @@ Singleton {
             return root.handedOver(sessions);
         }
 
+        // runsHere, for a check that has sessions given back and presses
+        // Reopen Them All only once the shell reads none of them as running
+        // here, since a walk is spent on one it still does: those among
+        // `sessions`, pi's session ids parted by spaces, it reads so now.
+        function runsHere(sessions: string): string {
+            return JSON.stringify(sessions.split(" ").filter(id => id !== ""
+                && root.running.some(one => one.here && one.presence?.session === id)));
+        }
+
         // keepPlace, as the cutover asks it before moving a session onto
         // pi's host, by pi's session id.
         function keepPlace(session: string): string {

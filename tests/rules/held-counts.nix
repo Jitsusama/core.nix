@@ -263,7 +263,11 @@
 # standing through it, and each session back once after it,
 # then raised by 5 that day to the 48196 counted, for the ask Deal With
 # It names: only the agents daemon serving its row to the shell that
-# reads it shows the field one writes being the field the other reads.
+# reads it shows the field one writes being the field the other reads,
+# then raised by 5 that day to the 48201 counted, for ten given back
+# gone to the shell before Reopen Them All is pressed: the case pressed
+# once the node listed none, the shell still read all ten as running
+# here and began none, and only the shell's own word says it reads none.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -280,7 +284,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 48196;
+    vm-test-lines = 48201;
   };
   setOn = {
     duplicated-lines = "2026-12-10";
