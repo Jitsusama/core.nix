@@ -534,6 +534,13 @@ async fn a_run_or_a_carry_waits_for_no_link_let_rest_whose_only_way_stands_aside
         skiff.at_rest.dial("wren", "a start names it"),
         "what named it dials it out of its rest"
     );
+    let began = tokio::time::Instant::now();
+    skiff.dialled("wren", "a run names it").await;
+    assert!(
+        began.elapsed() >= REDIAL_AWAITED_MOST,
+        "while its way may bring the link, a run waits the whole of its wait: {:?}",
+        began.elapsed()
+    );
     // Its way dialled, and its way in said the machine is stopped.
     let _aside = skiff.at_rest.aside().stands("wren");
 
@@ -541,8 +548,8 @@ async fn a_run_or_a_carry_waits_for_no_link_let_rest_whose_only_way_stands_aside
         let began = tokio::time::Instant::now();
         skiff.dialled("wren", why).await;
         assert!(
-            began.elapsed() < REDIAL_AWAITED_MOST,
-            "{why}: it waits for no link that no way is left to bring: {:?}",
+            began.elapsed() < REDIAL_LOOKED_EVERY,
+            "{why}: it waits not one look for a link no way is left to bring: {:?}",
             began.elapsed()
         );
     }
