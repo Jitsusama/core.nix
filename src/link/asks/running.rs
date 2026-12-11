@@ -229,7 +229,7 @@ pub(in crate::link) fn arrived(mut run: Run, from: &str) -> Run {
 /// How `command` begins, for a line of the log: its first four words
 /// and 120 of their letters at most, written as Rust writes a string,
 /// so nothing another machine says breaks the line.
-pub(in crate::link) fn begins(command: &[String]) -> String {
+fn begins(command: &[String]) -> String {
     let words: Vec<&str> = command.iter().take(4).map(String::as_str).collect();
     let cut: String = words.join(" ").chars().take(120).collect();
     format!("{cut:?}")
