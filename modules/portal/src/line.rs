@@ -333,11 +333,12 @@ pub(crate) fn separator(theme: &Theme) -> String {
 const APART: &str = "  ";
 
 /// What the line says of a newer portal installed, in so many words
-/// and with what to do about it, since a window runs the program it
-/// was opened with until it's closed. Muted, which is what tells it
+/// and with what to type about it, since a window runs the program
+/// it was opened with until it's closed or started again
+/// ([`crate::again`]). Muted, which is what tells it
 /// from the counts before it, and unsaid beside a note, which is
 /// what the line is for while one stands there.
-const NEWER: &str = "newer portal: open again";
+const NEWER: &str = "newer portal: :restart";
 
 fn newer(says: &Says, theme: &Theme) -> Vec<Span> {
     let said = says.newer && says.note.is_none();
@@ -1679,21 +1680,21 @@ mod tests {
         };
         let counts = "W 7 need you  ! 2 stuck";
         // After the counts, two squares of nothing between them.
-        let wide = format!("{counts}  newer portal: open again");
+        let wide = format!("{counts}  newer portal: :restart");
         assert_eq!(parted(&at(139, &says)), ("insert", &*wide));
-        // As wide as the line whole, it's said: 6, 2, 23, 2, 24.
-        assert_eq!(parted(&at(57, &says)), ("insert", &*wide));
+        // As wide as the line whole, it's said: 6, 2, 23, 2, 22.
+        assert_eq!(parted(&at(55, &says)), ("insert", &*wide));
         // A square short, it goes whole and no word of the counts
         // does.
-        assert_eq!(parted(&at(56, &says)), ("insert", counts));
+        assert_eq!(parted(&at(54, &says)), ("insert", counts));
         // Nor does a letter of the cell's name go before it.
         let named = Says {
             named: "Gate on a Room",
             ..says
         };
         let whole = format!("Gate on a Room  insert  {wide}");
-        assert_eq!(at(73, &named), whole, "as wide as the line whole");
-        let short = at(72, &named);
+        assert_eq!(at(71, &named), whole, "as wide as the line whole");
+        let short = at(70, &named);
         let kept = short.starts_with("Gate on a Room  insert  ") && short.ends_with(counts);
         assert!(
             kept && !short.contains("newer"),
@@ -1707,14 +1708,14 @@ mod tests {
         };
         assert_eq!(
             parted(&at(80, &alone)),
-            ("insert", "newer portal: open again")
+            ("insert", "newer portal: :restart")
         );
         let placed = Says {
             mode: Mode::Normal,
             found: Some(Place { nth: 2, of: 17 }),
             ..alone
         };
-        assert_eq!(at(80, &placed).trim(), "2 of 17  newer portal: open again");
+        assert_eq!(at(80, &placed).trim(), "2 of 17  newer portal: :restart");
         // A note at the line's right is what the line is for then.
         let asked = ["where the new work begins".to_owned()];
         let noted = Says {

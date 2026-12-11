@@ -85,7 +85,7 @@ impl Newer {
 
 /// The file `portal` names in the first of `folders` that holds one,
 /// every link followed, as an update moves a link and no file.
-fn installed(folders: &OsStr) -> Option<PathBuf> {
+pub(crate) fn installed(folders: &OsStr) -> Option<PathBuf> {
     let named = env::split_paths(folders).map(|folder| folder.join(NAME));
     let file = named.into_iter().find(|file| file.is_file())?;
     // A link that leads nowhere is an update half made, which is

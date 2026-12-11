@@ -70,6 +70,9 @@ enum Runs {
     /// Shows what the row under the bar has told him, the oldest
     /// first, as `:messages` shows what his editor has.
     Messages,
+    /// Starts the portal installed now in this window's place, on
+    /// the cell shown, as `:restart` starts his editor again.
+    Restarts,
 }
 
 /// A command the line knows.
@@ -118,7 +121,7 @@ const fn known(whole: &'static str, short: &'static str, says: &'static str, run
 /// The commands the command line knows, in the order its menu lists
 /// them. Two that do one thing are Vim's two names for it, and the
 /// menu lists the first alone.
-const COMMANDS: [Known; 21] = [
+const COMMANDS: [Known; 22] = [
     known("quit", "q", "closes", Runs::Closes),
     known("nohlsearch", "noh", "unlights", Runs::Unlights),
     known("ls", "ls", "lists", Runs::Lists),
@@ -136,6 +139,7 @@ const COMMANDS: [Known; 21] = [
     known("files", "files", "lists", Runs::Lists),
     known("help", "h", "lists keys", Runs::Helps),
     known("messages", "mes", "shows past notes", Runs::Messages),
+    known("restart", "rest", "starts it again", Runs::Restarts),
     known("Sprout", "Sp", "sprouts", Runs::Sprouts),
     known("sprout", "sprout", "sprouts", Runs::Sprouts),
     known("Record", "Rec", "shows history", Runs::Records),
@@ -167,6 +171,19 @@ pub(super) fn zone(words: &str) -> Option<&str> {
     named.then_some(first)
 }
 
+/// The folder of his home the words of new work open with, where
+/// they do: a `~`, a slash and what follows, as his shell names
+/// one. He says the folder first as he says a zone, with nothing
+/// before it to remember (Joel, 11 December 2026: "i didn't type
+/// in=, i would never be able to remember that"), so it is where
+/// the work begins and the words stay whole. A slash alone opens
+/// none: a word of the work may open with one.
+fn homed(words: &str) -> Option<&str> {
+    let first = words.split(' ').next()?;
+    let below = first.strip_prefix("~/")?;
+    (!below.is_empty()).then_some(first)
+}
+
 /// What's typed after the command that starts new work, as far as
 /// `before` goes, where that is the command it names: the place a
 /// line names comes first there, which Tab finishes (placed.rs).
@@ -179,8 +196,8 @@ pub(super) fn sprouting(before: &str) -> Option<&str> {
 }
 
 /// New work as typed after the command: the folder or place named
-/// first by `++in=`, where one is, or the zone the words open
-/// with, and the words, whole. None where no words say the work,
+/// first by `++in=`, where one is, or the zone or the folder of
+/// his home the words open with, and the words, whole. None where no words say the work,
 /// or what names the place names nothing.
 fn sprout(after: &str) -> Option<Does> {
     let (place, words) = match after.strip_prefix(IN) {
@@ -188,7 +205,7 @@ fn sprout(after: &str) -> Option<Does> {
             let (place, words) = named.split_once(' ')?;
             (Some(place).filter(|place| !place.is_empty()), words.trim())
         }
-        None => (zone(after), after),
+        None => (zone(after).or_else(|| homed(after)), after),
     };
     // What names a place names one, or the line is none of his.
     let unplaced = after.starts_with(IN) && place.is_none();
@@ -645,6 +662,8 @@ impl Modes {
                 vec![Does::Record(None)]
             }
             Some(Runs::Unlights) => vec![Does::Seek(Seek::Unlights)],
+            // Over a list too, which goes with the window.
+            Some(Runs::Restarts) => vec![Does::Restart],
             // Over a list too, which the one named takes the place
             // of, as the keys' own does.
             Some(Runs::Lists) => self.floated(Does::Buffers),
@@ -746,6 +765,9 @@ mod tests {
             }
         };
         both("q", "quit", &[Does::Leave]);
+        // Vim's `:res` is `:resize`, which the portal has none of.
+        both("rest", "restart", &[Does::Restart]);
+        assert_eq!(ran(&mut normal(), "res"), [], "what :res does");
         both("noh", "nohlsearch", &[Does::Seek(Seek::Unlights)]);
         both("bn", "bnext", &[Does::Along { back: false }]);
         both("bp", "bprevious", &[Does::Along { back: true }]);
@@ -816,14 +838,30 @@ mod tests {
         assert_eq!(ran(&mut normal(), &format!("Sprout {zoned}")), within);
         let alone = sprouts("//system/reef", Some("//system/reef"));
         assert_eq!(ran(&mut normal(), "Sprout //system/reef"), alone);
+        // A folder of his home said first is where it begins too,
+        // with nothing before it to remember, and no `!` asks for
+        // a place he named so.
+        let homed = "~/src/kelp review the hinge";
+        let within = sprouts(homed, Some("~/src/kelp"));
+        assert_eq!(ran(&mut normal(), &format!("Sprout {homed}")), within);
+        assert_eq!(ran(&mut normal(), &format!("Sp! {homed}")), within);
+        let alone = sprouts("~/src/kelp", Some("~/src/kelp"));
+        assert_eq!(ran(&mut normal(), "Sprout ~/src/kelp"), alone);
         // Two slashes before nothing, before a third or before what
         // no path holds name no zone, and neither does one said
-        // after the first word.
+        // after the first word. His home alone names no folder of
+        // it, another's home is none of his, and a slash alone
+        // may open a word of the work.
         for unzoned in [
             "// mend it",
             "///reef mend it",
             "//reef?x=1 mend it",
             "mend //system/reef",
+            "~ mend it",
+            "~/ mend it",
+            "~tern/src mend it",
+            "/src/kelp mend it",
+            "mend ~/src/kelp",
         ] {
             let asked = format!("Sprout {unzoned}");
             assert_eq!(

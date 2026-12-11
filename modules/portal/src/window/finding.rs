@@ -27,6 +27,7 @@ mod buffers;
 mod ending;
 mod following;
 mod levels;
+mod paging;
 mod pointing;
 mod rows;
 mod sprouting;
@@ -76,6 +77,9 @@ pub(super) struct Finding {
     /// that has waited longest is.
     order: Order,
     choice: Choice,
+    /// How far the chosen row's side is paged, where he has paged
+    /// it and the choice hasn't moved since (finding/paging.rs).
+    side: Option<paging::Paged>,
     /// The id of the session the node was last asked to watch, which
     /// is the chosen cell's: an answer that names another is of a
     /// session he no longer looks at.
@@ -139,6 +143,9 @@ impl<Out: Write> Window<Out> {
         if !self.floats() {
             return;
         }
+        // The row he comes to is read from its top, this one too
+        // where he comes back to it.
+        self.finding.side = None;
         // A list he moves along keeps its order under his hand; one
         // just floated or typed into is laid by the turns taken since.
         if matches!(step, Step::First | Step::Shown) {
@@ -709,6 +716,7 @@ impl<Out: Write> Window<Out> {
             unread: self.finding.lines.is_none(),
             lit: self.rows_lit(),
             moving: matches!(self.modes.mode, Mode::Listed(_)),
+            side: self.side(),
         };
         let rows = self.rows.saturating_sub(UNDER);
         let caret = finder::draw(frame, rows, &shows, &self.theme);

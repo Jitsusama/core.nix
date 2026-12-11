@@ -2025,7 +2025,11 @@ or launchd, and [`home.nix`][2] the account's.
   the ledger holds whole that the last guard hadn't noted as ended,
   stopped between its thread's end and the next step, is made no
   second time, which the guard's first step says in its log: a disk
-  that filled and eased as that one read is owed nothing for it. A
+  that filled and eased as that one read is owed nothing for it, and
+  one a clear asked for asks for no other. A folder that first step
+  finds kept as cleared with nothing owed or asked for it is asked for
+  then (`Owed::settles`): a guard from before a staying ask was a
+  clear made could leave one so, marked with no measure to come. A
   night's measure rests a
   costly place only on a walk made since its hours began, and no
   place on a disk nearly full; one at any other hour rests on a walk
@@ -2039,15 +2043,39 @@ or launchd, and [`home.nix`][2] the account's.
   alone is no warning: disks healthy for a week owe none. One owed
   for a clear alone is told as none and warns of nothing, in the log
   or the status, however long it waits: its folder's mark says it,
-  with its date.
+  with its date, and where no holder is sized, so none is there to
+  mark, the plain line below goes on each day. Owed two days, the
+  mark says what the measure waits for, its hours, or that none
+  tried since has ended whole, and no longer that it comes: on a
+  machine asleep through its hours each night that stood untrue on
+  the one line the account and the page show. A disk short of room
+  is not among them: by day it begins none, and owes its own. The
+  holder keeps the words (`late`), so the heartbeat and the command
+  line, which mark each holder anew, say them as the step did. Owed
+  a week, the log says so the once, plainly, with the oldest folder
+  cleared, quoted, and how the tries since went, as the warning says
+  them; other hours are offered only where they mend it. That it was
+  said is kept (`aged`) until what is owed changes, or reads under a
+  week old on a clock set right. Neither warns, raises a band or
+  begins a measure.
   With `holders.hours` null, as a Mac has it, which sleeps through its
   night, a measure goes by the disks' movement instead: at most every
   half hour, never sooner than a hundred times as long as the last
   took, a hundredth of the day, or twelve hours if that is sooner, and
   while the disks' use has moved less than a gibibyte since the last,
   only every six hours. A clear by hand on healthy disks waits on that
-  spacing as any does, counted as the disks having moved; a disk short
-  of room since the last whole measure still has it read at once. At
+  spacing as any does, counted as the disks having moved, and the log
+  says at each step a clear's ask ends at from when it is measured;
+  a disk already short of room since the last whole measure, as the
+  clear is made, still has it read at once. The clear stays unread,
+  and so counted, until a measure begins after it, whatever is owed
+  since (`Owed::clear_kept`):
+  counted only while a measure was owed for it alone, a disk pressed
+  inside the spacing kept the folder's old size for up to six hours.
+  One made in the step a measure began is made after it, and dated
+  as it is, so it is unread by that measure. The measure that reads
+  it says a clear nothing had read asked for it, and nothing of the
+  disks, one of which may owe its own by then. At
   twenty times, a laptop's guard read 98 GB
   for it in 19.5 hours on 8 December, and a cheaper measure only came
   round sooner.
@@ -2076,10 +2104,12 @@ or launchd, and [`home.nix`][2] the account's.
   when the last began and when a thread last failed until one ends
   whole, so a guard started again any number of times says the same.
   Before then, one that has sized nothing whole says once a day,
-  plainly, that no holder is sized until its hours. The memory keeps
+  plainly, that no holder is sized until its hours, and past two days
+  too where a clear alone is owed the measure. The memory keeps
   when it last said either, saved the step it is said, so a guard
   started again within the day says nothing more; the warning is said
-  as it comes due all the same, where the plain line was the last.
+  as it comes due all the same, where the plain line was the last, and
+  so is the week's line of a clear.
   The memory keeps when the last began, so a restarted guard waits for
   the next as the last would have; one the last didn't finish, which it
   says, is taken as cut short. `src/holders.rs` holds it,
@@ -2487,6 +2517,8 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
 | `src/holders/walks.rs`    | what each place's last walk cost, and whether it rests   |
 | `src/holders/owed.rs`     | what a guard owes of a measure, as its memory keeps it   |
+| `src/holders/owed/tests.rs` | the cases of what a guard owes                         |
+| `src/holders/spaced.rs`   | how far apart measures are where they keep to no hours   |
 | `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
 | `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |

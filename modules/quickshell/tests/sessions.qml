@@ -339,6 +339,15 @@ ShellRoot {
         live.presence.wants = undefined;
         expect("a call held until he's back rings the want bell but while he's away",
             JSON.stringify(callsHeard) === "[5,6,6]", JSON.stringify(callsHeard));
+        // Marked here and his keys not still, his screen locked holds it: a silence he
+        // named himself (2026-12-11: "my machine being locked would be another example").
+        // The lock is let go at once after, as the cases that follow place what they open.
+        Sessions.behindTheLock = true;
+        const lockedHeard = heardAnew();
+        Sessions.behindTheLock = false;
+        Sessions.lockLetGo = true;
+        expect("the want bell is held while his screen is locked", lockedHeard === 6,
+            `${lockedHeard} rung`);
         bellAsksTheFocus(live, bells, heardAnew);
         answerSoundsSofter(live, bells, marked);
         // Away again, as the check's Away began, for what waits for him to go.

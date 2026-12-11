@@ -148,10 +148,10 @@ function changesNone(choice, inside, heldStill) {
 // Whether the place a source `source` lists may be kept, to draw at once
 // at the next opening (Launcher.qml's keepPlace): never one that says its
 // rows are never kept, as Asks does. A kept place's rows aren't drawn
-// under a share (Wanted.keptPlaceListed), and Asks' only kept step today
-// is its own, which names nothing, so this is a second guard: a way kept
-// deeper into it, whose steps intoKept draws under a share, couldn't
-// name an ask from before one.
+// under a share begun since (Wanted.keptPlaceListed), and Asks' only kept
+// step today is its own, which names nothing, so this is a second
+// guard: a way kept deeper into it, whose steps intoKept draws under a
+// share, couldn't name an ask from before one.
 function keepsPlace(source) {
     return source?.keptNever !== true;
 }

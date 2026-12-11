@@ -7117,9 +7117,9 @@ onLinux {
           # name means where another file
           # says it rests on that file's `use` lines, read
           # once at 1a6767d9 in exchange.rs alone, and is held
-          # by no line; for the link's file the line that
-          # brings `Places` from exchange.rs is read as a run
-          # and each line above its tests that says
+          # by no line; for the link's files each line that
+          # brings a name from exchange.rs is read, `Places`
+          # in five of the six, and each line above its tests that says
           # `places: ` is read, the end's field among them.
           # The line that holds the link's hour to
           # the kept ask's is read in one run from the line
@@ -8391,13 +8391,51 @@ onLinux {
           # two read after it, each from the last line of the
           # comment over it.
           linked = lockedLines "link/mod.rs";
-          linkCode = reading (linkShipped "mod.rs" linked);
+          # The files the lock at 868c1bfc moved the link's code to out
+          # of src/link/mod.rs, in the order they are read in, none of
+          # which holds a test: what one node asks another, what a
+          # link sends and how a way crosses. Where this check says
+          # of a line that it reads src/link/mod.rs, it now reads that
+          # file and these, so a line that moved between them is read
+          # as it was and a file more under src/link is one no line
+          # held here may stand in.
+          movedOut = [
+            "asks.rs"
+            "asks/asked_back.rs"
+            "asks/asking.rs"
+            "asks/builds.rs"
+            "asks/carries.rs"
+            "asks/ends.rs"
+            "asks/lends.rs"
+            "asks/quests.rs"
+            "asks/running.rs"
+            "asks/senses.rs"
+            "asks/starting.rs"
+            "asks/talks.rs"
+            "sending.rs"
+            "sending/handover.rs"
+            "sending/share.rs"
+            "ways/crossing.rs"
+          ];
+          movedLines = lib.concatMap (file: lockedLines "link/${file}") movedOut;
+          # src/link/mod.rs whole, tests and all, with those files.
+          linkAll = linked ++ movedLines;
+          # src/link/mod.rs above its tests, with those files.
+          linkCode = reading (linkShipped "mod.rs" linked) ++ movedLines;
+          # Each `.rs` file under src/link but mod.rs and those files.
+          linkOthers = lib.filter (
+            held: !lib.elem held.file (map (file: "src/link/${file}") ([ "mod.rs" ] ++ movedOut))
+          ) linkFiles;
           handsCode = reading (linkShipped "hands.rs" (lockedLines "link/hands.rs"));
           # A scan of the link's files, whose failure says none is the
           # lender's.
           ofLink =
             scan: if scan ? failed then { failed = lib.removePrefix "lender's " scan.failed; } else scan;
-          linkRuns = wanted: reading (ofLink (runScan "src/link/mod.rs" linkCode wanted));
+          linkRuns =
+            wanted:
+            reading (
+              ofLink (runScan "src/link/mod.rs above its tests with what moved out of it" linkCode wanted)
+            );
           # As linkRuns, of FILE of src/share, read with its tests:
           # a run is found by its first line, wherever that stands.
           shareRuns =
@@ -8420,15 +8458,15 @@ onLinux {
             "    let _handing = handing_through(&end.lender, &end.said).map(|(lender, name_booked)| {"
             "            (end.other.clone(), name_booked),"
             "        Lending::By(lender, name_booked) if said.hands => Some((lender, *name_booked)),"
-            "fn lends_to(starting: Option<&Starting>, borrows: bool, name_booked: bool) -> Lending {"
+            "    name_booked: bool,"
             "        Some(lender) => Lending::By(lender, name_booked),"
+            "            Lending::By(lender, name_booked) => Ok((lender.clone(), *name_booked)),"
+            "        let (lender, name_booked) = match lender {"
+            "        let answers = lender::answer_named(&lender, (&self.other, name_booked), lend);"
             "/// whether a make of this node's booked that name (`name_booked`),"
             "/// by it. `name_booked` itself, which a lend follows, is left as it"
             "    name_booked: bool,"
             "    if name_booked || dialled == Dialled::Placed {"
-            "            Lending::By(lender, name_booked) => Ok((lender.clone(), *name_booked)),"
-            "        let (lender, name_booked) = match lender {"
-            "        let answers = lender::answer_named(&lender, (&self.other, name_booked), lend);"
           ];
           lends = [
             "fn allowed("
@@ -8686,7 +8724,7 @@ onLinux {
             # The word a link tells the lender, in the two files of
             # src/link that tell it: said in these lines and no
             # other, each whole.
-            && reading (saysScan "src/link/mod.rs" linked "name_booked" toldBooked)
+            && reading (saysScan "src/link/mod.rs with what moved out of it" linkAll "name_booked" toldBooked)
             # The ask for a session's entries, whose frame the lock at
             # 71f90dc9 brought. src/link says the frame, comments
             # apart, in these eight lines and no other: six of
@@ -8703,7 +8741,7 @@ onLinux {
             # by `Self` or brought in by a `use` of the frame's arms,
             # of which 71f90dc9 has none in src.
             && reading (
-              codeSays "src/link/mod.rs" linked "Frame::Entries" [
+              codeSays "src/link/mod.rs with what moved out of it" linkAll "Frame::Entries" [
                 "        | Frame::Entries { .. }"
                 "        | Frame::Entries { .. }"
                 "            | Frame::Entries { .. }"
@@ -8723,20 +8761,25 @@ onLinux {
               ]
             )
             && reading (
-              strayScan "which this check reads in three files of src/link alone" (lib.filter (
-                held:
-                !lib.elem held.file [
-                  "src/link/mod.rs"
-                  "src/link/copies.rs"
-                  "src/link/tally.rs"
-                ]
-              ) linkFiles) [ (lineHolding "Frame::Entries") ]
+              strayScan "which this check reads in src/link/mod.rs, what moved out of it and two files more alone"
+                (lib.filter (
+                  held:
+                  !lib.elem held.file [
+                    "src/link/copies.rs"
+                    "src/link/tally.rs"
+                  ]
+                ) linkOthers)
+                [ (lineHolding "Frame::Entries") ]
             )
             # What carries the word, above each file's tests: a line
             # that hands it as true and never says its name is a
             # line of these changed, or one more.
             && linkRuns [
-              "fn lends_to(starting: Option<&Starting>, borrows: bool, name_booked: bool) -> Lending {"
+              "pub(in crate::link) fn lends_to("
+              "    starting: Option<&Starting>,"
+              "    borrows: bool,"
+              "    name_booked: bool,"
+              ") -> Lending {"
               "    let lender = starting"
               "        .and_then(|starting| starting.lender.clone())"
               "        .filter(|lender| !lender.lends_a_hand());"
@@ -8748,7 +8791,10 @@ onLinux {
               "}"
             ]
             && linkRuns [
-              "fn handing_through<'a>(lending: &'a Lending, said: &Hello) -> Option<(&'a Arc<Lender>, bool)> {"
+              "pub(in crate::link) fn handing_through<'a>("
+              "    lending: &'a Lending,"
+              "    said: &Hello,"
+              ") -> Option<(&'a Arc<Lender>, bool)> {"
               "    match lending {"
               "        Lending::By(lender, name_booked) if said.hands => Some((lender, *name_booked)),"
               "        _ => None,"
@@ -8762,7 +8808,7 @@ onLinux {
               "            (end.other.clone(), name_booked),"
             ]
             && linkRuns [
-              "    fn lend_here(&mut self, ask: u64, lend: Lend) {"
+              "    pub(in crate::link) fn lend_here(&mut self, ask: u64, lend: Lend) {"
               "        let lender = match &self.lender {"
               "            Lending::By(lender, name_booked) => Ok((lender.clone(), *name_booked)),"
               "            _ if self.hears_a_proven_sibling() => return self.lend_beside(ask, lend),"
@@ -8777,24 +8823,25 @@ onLinux {
               "            Err(why) => {"
             ]
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "By(" [
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "By(" [
+                "    By(Arc<Lender>, bool),"
                 "        Lending::By(lender, name_booked) if said.hands => Some((lender, *name_booked)),"
                 "        Some(lender) => Lending::By(lender, name_booked),"
-                "    By(Arc<Lender>, bool),"
                 "            Lending::By(lender, name_booked) => Ok((lender.clone(), *name_booked)),"
               ]
             )
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "Handing::start" [
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "Handing::start" [
                 "        hands::Handing::start("
               ]
             )
             # Each name the word passes through, wherever the file
             # says it: its first line and its one call.
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "lends_to" [
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "lends_to" [
+                "use asks::lends::{Lending, hand_of, handing_through, lends_to};"
                 "        lender: lends_to(starting.as_ref(), lent || releases, name_booked),"
-                "fn lends_to(starting: Option<&Starting>, borrows: bool, name_booked: bool) -> Lending {"
+                "pub(in crate::link) fn lends_to("
               ]
             )
             # What sets the word that call hands, and the word it
@@ -8802,29 +8849,30 @@ onLinux {
             # other `let lent` of the file, which holds an answer
             # lent and not the word.
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "(worker, lent)" [
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "(worker, lent)" [
                 "    let (worker, lent) = (worker || keeper, worker && !keeper);"
               ]
             )
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "let keeper" [
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "let keeper" [
                 "    let keeper = keeps_copies.is_some();"
               ]
             )
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "let lent" [
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "let lent" [
                 "        let lent = tokio::select! {"
                 "        let lent = lent.unwrap_or_else(|| Lent::Refused {"
               ]
             )
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "handing_through" [
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "handing_through" [
+                "use asks::lends::{Lending, hand_of, handing_through, lends_to};"
                 "    let _handing = handing_through(&end.lender, &end.said).map(|(lender, name_booked)| {"
-                "fn handing_through<'a>(lending: &'a Lending, said: &Hello) -> Option<(&'a Arc<Lender>, bool)> {"
+                "pub(in crate::link) fn handing_through<'a>("
               ]
             )
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "lend_beside" [
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "lend_beside" [
                 "            _ if self.hears_a_proven_sibling() => return self.lend_beside(ask, lend),"
                 "    fn lend_beside(&mut self, ask: u64, lend: Lend) {"
               ]
@@ -8879,13 +8927,35 @@ onLinux {
             # src/lend are unchanged. So what was read at
             # a305ba31 stands at both by that reading, held by no
             # line more than it was.
+            # At 590427ac, the lock core took after 725f8558,
+            # src/link/dial.rs, src/link/hands.rs and src/lend
+            # are unchanged, and `pinned` and `lend_beside` of
+            # src/link/mod.rs and `dials`, `held` and `given` of
+            # src/main.rs are the same line for line. So what was
+            # read at a305ba31 stands there too by that reading,
+            # held by no line more than it was. Whether another
+            # of the 65 files of src the lock changes fills
+            # `booked` or pins a way was not read.
+            # At c730195c, the lock core took after 590427ac,
+            # src/link/dial.rs changes, 17 lines in and 7 out,
+            # each read: a refusal's example and a comment name
+            # another made-up program, and the rest is tests. No
+            # line that fills `booked` or pins it is among them.
+            # src/link/hands.rs and src/lend are unchanged, and
+            # `pinned` and `lend_beside` of src/link/mod.rs and
+            # `dials`, `held` and `given` of src/main.rs are the
+            # same line for line. So what was read at a305ba31
+            # stands there too by that reading, held by no line
+            # more than it was. Whether another of the 45 files
+            # of src the lock changes fills `booked` or pins a
+            # way was not read.
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "unproved_beside" [
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "unproved_beside" [
+                "    fn unproved_beside(&self, why: String) -> String {"
+                "            (false, _) => Err(self.unproved_beside(format!("
                 "            Lending::NotToIt => Err(self.unproved_beside(format!("
                 "            return Err(self.unproved_beside(format!("
-                "    fn unproved_beside(&self, why: String) -> String {"
                 "            Err(Unlet::from(self.unproved_beside(format!("
-                "            (false, _) => Err(self.unproved_beside(format!("
               ]
             )
             && linkRuns [
@@ -8905,12 +8975,12 @@ onLinux {
               "    }"
             ]
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "fn unproved(" [
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "fn unproved(" [
                 "    fn unproved(&self, why: String) -> String {"
               ]
             )
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "fn waits_on_a_way" [
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "fn waits_on_a_way" [
                 "    fn waits_on_a_way(&self) -> Option<String> {"
               ]
             )
@@ -8938,31 +9008,34 @@ onLinux {
               "    }"
             ]
             && reading (
-              strayScan "which this check reads in src/link/mod.rs alone" (lib.filter (
-                held: held.file != "src/link/mod.rs"
-              ) linkFiles) [ (lineHolding "unproved_beside") ]
+              strayScan "which this check reads in src/link/mod.rs and what moved out of it alone" linkOthers [
+                (lineHolding "unproved_beside")
+              ]
             )
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "Lending::By" [
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "Lending::By" [
                 "        Lending::By(lender, name_booked) if said.hands => Some((lender, *name_booked)),"
                 "        Some(lender) => Lending::By(lender, name_booked),"
                 "            Lending::By(lender, name_booked) => Ok((lender.clone(), *name_booked)),"
               ]
             )
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "hands::" [
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "hands::" [
                 "        hands::Handing::start("
                 "            let handing = hands::to_node(starting.node.clone(), machine, handed);"
               ]
             )
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "lender::" [
-                "use crate::lend::lender::{self, Lender};"
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "lender::" [
+                "use crate::lend::lender::Lender;"
+                "use crate::lend::lender::Lender;"
                 "        let answers = lender::answer_named(&lender, (&self.other, name_booked), lend);"
                 "            (Some(hand), _) => lender::answer_beside(hand, &self.here, &self.other, lend),"
               ]
             )
-            && reading (codeSays "src/link/mod.rs, above its tests" linkCode "looks_at" [ ])
+            && reading (
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "looks_at" [ ]
+            )
             && reading (
               codeSays "src/link/hands.rs, above its tests" handsCode "lender::" [
                 "use crate::lend::lender::{EndedBy, HANDED_LASTS, Hand, Handed, Lender, Looked, Unhanded};"
@@ -8993,14 +9066,14 @@ onLinux {
               "        },"
             ]
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "carrying_back" [
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "carrying_back" [
                 "        carrying_back: CarryingBack {"
                 "    carrying_back: CarryingBack,"
                 "        self.carrying_back.answered(*ask);"
+                "        self.carrying_back.booked"
+                "        self.carrying_back"
                 "        self.carrying_back.answered(ask);"
                 "        let booked = self.carrying_back.booked;"
-                "        self.carrying_back"
-                "        self.carrying_back.booked"
                 "            && self.carrying_back.booked"
                 "                    !self.carrying_back.asked.values().any(in_hand)"
                 "                asked.ordered.is_none() && (self.carrying_back.lets(arrives, once, now) || kept())"
@@ -9008,37 +9081,43 @@ onLinux {
               ]
             )
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "CarryingBack" [
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "CarryingBack" [
+                "use asks::asked_back::CarryingBack;"
                 "        carrying_back: CarryingBack {"
-                "struct CarryingBack {"
-                "impl CarryingBack {"
                 "    carrying_back: CarryingBack,"
+                "pub(in crate::link) struct CarryingBack {"
+                "impl CarryingBack {"
               ]
             )
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode ".booked" [
-                "        let booked = self.carrying_back.booked;"
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode ".booked" [
                 "        self.carrying_back.booked"
+                "        let booked = self.carrying_back.booked;"
                 "            && self.carrying_back.booked"
               ]
             )
             && reading (
-              wordSays "src/link/mod.rs, above its tests" linkCode "booked" [
+              wordSays "src/link/mod.rs above its tests with what moved out of it" linkCode "booked" [
                 "        booked,"
                 "    let name_booked = booked.is_some() && pinned_ahead == booked;"
                 "            booked: name_booked,"
-                "    let unbooked = format!(\"no make of this node's booked {said} and no place dialled is it\");"
-                "    booked: bool,"
+                "        self.carrying_back.booked"
+                "    pub(in crate::link) booked: bool,"
                 "        let booked = self.carrying_back.booked;"
                 "        if self.worker && !booked {"
                 "                 booked, and starts nothing such a worker asks but a gate, so each session \\"
                 "        if self.worker || !booked {"
-                "        self.carrying_back.booked"
                 "            && self.carrying_back.booked"
+                "    let unbooked = format!(\"no make of this node's booked {said} and no place dialled is it\");"
               ]
             )
             && linkRuns [
-              "    fn asks_no_carry_back(&self, quest: &str, to: &str, back: &starts::Homing) -> Option<String> {"
+              "    pub(in crate::link) fn asks_no_carry_back("
+              "        &self,"
+              "        quest: &str,"
+              "        to: &str,"
+              "        back: &starts::Homing,"
+              "    ) -> Option<String> {"
               "        let (here, other) = (&self.here, &self.other);"
               "        let booked = self.carrying_back.booked;"
               "        if to != here {"
@@ -9081,7 +9160,7 @@ onLinux {
               "    }"
             ]
             && linkRuns [
-              "    fn carried_back(&self, start: &Start) -> bool {"
+              "    pub(in crate::link) fn carried_back(&self, start: &Start) -> bool {"
               "        let now = tokio::time::Instant::now();"
               "        let asked = crate::carry::sibling_arrival(start, &self.other, &self.here);"
               "        let once = start.once.as_deref();"
@@ -9126,17 +9205,19 @@ onLinux {
               "    }"
             ]
             && reading (
-              codeSays "src/link/mod.rs, above its tests" linkCode "held_to_its_name_ahead" [
-                "        if !(from == its_nodes && self.held_to_its_name_ahead()) {"
-                "    fn held_to_its_name_ahead(&self) -> bool {"
-                "            passing.named_ahead(self.held_to_its_name_ahead());"
-                "        passing.named_ahead(self.held_to_its_name_ahead());"
-              ]
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode
+                "held_to_its_name_ahead"
+                [
+                  "        if !(from == its_nodes && self.held_to_its_name_ahead()) {"
+                  "    fn held_to_its_name_ahead(&self) -> bool {"
+                  "            passing.named_ahead(self.held_to_its_name_ahead());"
+                  "        passing.named_ahead(self.held_to_its_name_ahead());"
+                ]
             )
             && reading (
-              strayScan "which this check reads in src/link/mod.rs alone" (lib.filter (
-                held: held.file != "src/link/mod.rs"
-              ) linkFiles) [ (lineHolding "held_to_its_name_ahead") ]
+              strayScan "which this check reads in src/link/mod.rs and what moved out of it alone" linkOthers [
+                (lineHolding "held_to_its_name_ahead")
+              ]
             )
             # What `carried_back` asks last, of what this machine's
             # node kept on disk: each run whole, in the three files
@@ -9711,16 +9792,26 @@ onLinux {
                     lines = [ "pub fn is_quest(id: &str) -> bool {" ];
                   }
                 ]
-            && linkRuns [
-              "use crate::share::exchange::{Exchange, GIFTS_WAIT, Made, Marking, Places, Say};"
-            ]
+            # Each line that brings a name from exchange.rs, since the
+            # lock at 868c1bfc gave each file that took the link's
+            # code its own: `Places` comes by five of the six.
+            && reading (
+              codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode "share::exchange::" [
+                "use crate::share::exchange::{Exchange, Places, Say};"
+                "use crate::share::exchange::Places;"
+                "use crate::share::exchange::{Exchange, Places};"
+                "use crate::share::exchange::{Exchange, GIFTS_WAIT, Marking, Places};"
+                "use crate::share::exchange::Exchange;"
+                "use crate::share::exchange::{Exchange, Made, Places, Say};"
+              ]
+            )
             && linkRuns [
               "    fn answer_start(&mut self, ask: u64, mut start: Start) {"
               "        if self.carried_back(&start) {"
               "            self.answer_back(ask, start);"
             ]
             && linkRuns [
-              "const CARRIES_BACK_WITHIN: Duration = Duration::from_secs(60 * 60);"
+              "pub(in crate::link) const CARRIES_BACK_WITHIN: Duration = Duration::from_secs(60 * 60);"
               ""
               "// What this machine's node keeps on disk of such a carry lets an"
               "// arrival for as long ([`End::carried_back`])."
@@ -9728,7 +9819,7 @@ onLinux {
               "    assert!(CARRIES_BACK_WITHIN.as_secs() == crate::share::asked_back::STANDS_FOR.as_secs());"
             ]
             && linkRuns [
-              "    fn answer_back(&mut self, ask: u64, mut start: Start) {"
+              "    pub(in crate::link) fn answer_back(&mut self, ask: u64, mut start: Start) {"
               "        let room = &self.other;"
               "        let arrival = crate::carry::unordered_arrival(&start.command);"
               "        let (session, quest) = arrival.map_or((\"\", \"\"), |one| (one.session, one.quest));"
@@ -9780,12 +9871,18 @@ onLinux {
               "    }"
             ]
             && linkRuns [
-              "    fn stands(&self, quest: &str, now: tokio::time::Instant) -> bool {"
+              "    pub(in crate::link) fn stands(&self, quest: &str, now: tokio::time::Instant) -> bool {"
               "        self.quest == quest && now.saturating_duration_since(self.at) <= CARRIES_BACK_WITHIN"
               "    }"
             ]
             && linkRuns [
-              "    fn keep(&mut self, ask: u64, asked: &Asked, here: &str, now: tokio::time::Instant) {"
+              "    pub(in crate::link) fn keep("
+              "        &mut self,"
+              "        ask: u64,"
+              "        asked: &Asked,"
+              "        here: &str,"
+              "        now: tokio::time::Instant,"
+              "    ) {"
               "        match asked {"
               "            Asked::Carry {"
               "                quest,"
@@ -9812,7 +9909,12 @@ onLinux {
               "    }"
             ]
             && linkRuns [
-              "    fn lets(&self, (quest, session): (&str, &str), once: &str, now: tokio::time::Instant) -> bool {"
+              "    pub(in crate::link) fn lets("
+              "        &self,"
+              "        (quest, session): (&str, &str),"
+              "        once: &str,"
+              "        now: tokio::time::Instant,"
+              "    ) -> bool {"
               "        let mut listed = self"
               "            .asked"
               "            .values()"
@@ -9824,12 +9926,17 @@ onLinux {
               "    }"
             ]
             && linkRuns [
-              "    fn answered(&mut self, ask: u64) {"
+              "    pub(in crate::link) fn answered(&mut self, ask: u64) {"
               "        self.asked.remove(&ask);"
               "    }"
             ]
             && linkRuns [
-              "    fn let_under(&mut self, (quest, session): (&str, &str), once: &str, now: tokio::time::Instant) {"
+              "    pub(in crate::link) fn let_under("
+              "        &mut self,"
+              "        (quest, session): (&str, &str),"
+              "        once: &str,"
+              "        now: tokio::time::Instant,"
+              "    ) {"
               "        let standing = self"
               "            .asked"
               "            .values_mut()"
@@ -9844,12 +9951,10 @@ onLinux {
               "            .keep(id, &ask.asked, &self.here, tokio::time::Instant::now());"
             ]
             && reading (
-              strayScan "which this check reads in src/link/mod.rs alone"
-                (lib.filter (held: held.file != "src/link/mod.rs") linkFiles)
-                [
-                  (lineHolding "carrying_back")
-                  (lineHolding "CarryingBack")
-                ]
+              strayScan "which this check reads in src/link/mod.rs and what moved out of it alone" linkOthers [
+                (lineHolding "carrying_back")
+                (lineHolding "CarryingBack")
+              ]
             )
             && reading (
               strayScan "and this check reads src/link as the `.rs` files of its folder and no other" linkFiles
@@ -9871,57 +9976,59 @@ onLinux {
               lib.all
                 (
                   { says, lines }:
-                  reading (codeSays "src/link/mod.rs, above its tests" linkCode says lines)
+                  reading (codeSays "src/link/mod.rs above its tests with what moved out of it" linkCode says lines)
                 )
                 [
                   {
                     says = "fn carried_back(";
-                    lines = [ "    fn carried_back(&self, start: &Start) -> bool {" ];
+                    lines = [
+                      "    pub(in crate::link) fn carried_back(&self, start: &Start) -> bool {"
+                    ];
                   }
                   {
                     says = "fn asks_no_carry_back(";
                     lines = [
-                      "    fn asks_no_carry_back(&self, quest: &str, to: &str, back: &starts::Homing) -> Option<String> {"
+                      "    pub(in crate::link) fn asks_no_carry_back("
                     ];
                   }
                   {
                     says = "fn lets(";
                     lines = [
-                      "    fn lets(&self, (quest, session): (&str, &str), once: &str, now: tokio::time::Instant) -> bool {"
+                      "    pub(in crate::link) fn lets("
                     ];
                   }
                   {
                     says = "fn let_under(";
                     lines = [
-                      "    fn let_under(&mut self, (quest, session): (&str, &str), once: &str, now: tokio::time::Instant) {"
+                      "    pub(in crate::link) fn let_under("
                     ];
                   }
                   {
                     says = "fn keep(";
                     lines = [
-                      "    fn keep(&mut self, address: &str, id: &str) {"
-                      "    fn keep(&mut self, ask: u64, asked: &Asked, here: &str, now: tokio::time::Instant) {"
                       "    async fn keep(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {"
+                      "    pub(in crate::link) fn keep("
+                      "    pub(in crate::link) fn keep(&mut self, address: &str, id: &str) {"
                     ];
                   }
                   {
                     says = "fn stands(";
                     lines = [
-                      "    fn stands(&self, quest: &str, now: tokio::time::Instant) -> bool {"
                       "pub(crate) fn stands(presence: &store::Presence) -> bool {"
+                      "    pub(in crate::link) fn stands(&self, quest: &str, now: tokio::time::Instant) -> bool {"
                     ];
                   }
                   {
                     says = "fn answered(";
                     lines = [
-                      "    fn answered(&mut self, ask: u64) {"
-                      "    async fn answered("
+                      "    pub(in crate::link) fn answered(&mut self, ask: u64) {"
+                      "    pub(in crate::link) async fn answered("
                     ];
                   }
                   {
                     says = "CARRIES_BACK_WITHIN";
                     lines = [
-                      "const CARRIES_BACK_WITHIN: Duration = Duration::from_secs(60 * 60);"
+                      "pub(in crate::link) const CARRIES_BACK_WITHIN: Duration = Duration::from_secs(60 * 60);"
                       "    assert!(CARRIES_BACK_WITHIN.as_secs() == crate::share::asked_back::STANDS_FOR.as_secs());"
                       "        self.quest == quest && now.saturating_duration_since(self.at) <= CARRIES_BACK_WITHIN"
                     ];
@@ -9929,25 +10036,25 @@ onLinux {
                   {
                     says = "answer_back(";
                     lines = [
-                      "    fn answer_back(&mut self, ask: u64, mut start: Start) {"
+                      "    pub(in crate::link) fn answer_back(&mut self, ask: u64, mut start: Start) {"
                       "            self.answer_back(ask, start);"
                     ];
                   }
                   {
                     says = "places: ";
                     lines = [
-                      "    places: Places,"
                       "    places: Option<Places>,"
+                      "        places: &Places,"
                       "    fn given_or_made_alike(&self, places: &Places, quest: &str) -> LetBy {"
                       "    fn made_alike(&self, places: &Places) -> Result<LetBy, String> {"
                       "        places: &Places,"
-                      "        places: &Places,"
+                      "    places: Places,"
                     ];
                   }
                 ]
-            && reading (ofLink (countScan "src/link/mod.rs" linked "/*" 0))
+            && reading (ofLink (countScan "src/link/mod.rs with what moved out of it" linkAll "/*" 0))
             && reading (
-              saysScan "src/link/mod.rs" linked "answer_named(" [
+              saysScan "src/link/mod.rs with what moved out of it" linkAll "answer_named(" [
                 "        let answers = lender::answer_named(&lender, (&self.other, name_booked), lend);"
               ]
             )
@@ -12388,6 +12495,57 @@ onLinux {
         # five were read, in those runs alone. What
         # `started_by_from` says of a word so kept was not read,
         # nor were the tests.
+        # At 590427ac, the lock core took after 725f8558,
+        # src/link/usable.rs and src/link/started.rs are
+        # unchanged, and `starter_kept` and `stamped` of
+        # src/link/mod.rs are the same line for line.
+        # src/link/returns.rs, 48 lines in and 7 out, was read:
+        # a word of a session's return that the node says in a
+        # shape this end can't read is told on as none said,
+        # beside what the end could read; a session left with
+        # neither word is kept as one the node said nothing of;
+        # and the end says the first such word once while its
+        # link stands, by its key and its session and never by
+        # what it said (`kept` and `unread` there, and the one
+        # run of src/link/mod.rs above its tests that changes).
+        # A return gains two words on its own machine: who
+        # begins the session again, and why no look of its node
+        # does (`begins` and `cause` of `Returning` in
+        # src/record.rs). What a node of this lock answers an
+        # ask of `Returns` sets both to none, as it does its
+        # own sentence (src/node/returning.rs, those lines read
+        # and no others of that file), so an end whose node is
+        # this build lays neither by that answer; core lets an
+        # end sit beside a node of another build, and what such
+        # a node answers was not read. An end that hears either
+        # word beside a presence keeps it at this lock, by the
+        # words of a later commit of mycelium (542fbd74, which
+        # drops them on both hearing sides) and by no read made
+        # here. What a machine linked to such an end hears is
+        # otherwise what the record above says, less any word
+        # its end could not read.
+        # At c730195c, the lock core took after 590427ac,
+        # src/link/usable.rs, src/link/started.rs and
+        # src/link/returns.rs are unchanged, and `starter_kept`
+        # and `stamped` of src/link/mod.rs are the same line
+        # for line. A return gains a third word on its own
+        # machine, the fence its session ran in (`ran` of
+        # `Returning` in src/record.rs), said wherever who
+        # begins it is (src/node/returning.rs, its changed
+        # lines read). The node's answer to an ask of `Returns`
+        # sets it to none with the other two (`returns_told`
+        # there). Two functions that hear a return now set all
+        # three to none, by their changed lines, read: `kept`
+        # of src/link/before.rs, an end's, of a return heard
+        # beside a presence, and `returning_as` of src/mesh.rs,
+        # a node's, of the row it makes from a presence another
+        # machine wrote. So what the entry above says an end of
+        # 590427ac keeps, `kept` of this lock drops. Whether
+        # another line of this lock lays any of the three in a
+        # far session's row was not read, nor was a node of an
+        # older main beside an end of this lock. src/mesh.rs
+        # gains a case of its row saying none of the three,
+        # read; a case of `kept` was not looked for.
         "frame Presence"
         "frame Patch"
         "frame Ended"
@@ -14317,6 +14475,170 @@ onLinux {
         # change moved no machine's node to that
         # lock, and no Mac had built it as it
         # merged.
+        # At 590427ac, the lock core took after
+        # 725f8558, 18 mains on: `Frame` of
+        # src/link/mod.rs is the same line for line,
+        # 474 lines and 41 names. src/wire.rs gains
+        # 182 lines and loses 30, each read: none of
+        # them adds an ask or an answer. What a node
+        # answers of a
+        # session's return is read by hand (`read`
+        # of `Returned`), so an entry that is no map
+        # of words costs its session's words and no
+        # other's, a word left out or said as null
+        # is none said, and what went unread is kept
+        # by its key for the asker to say (`Unread`),
+        # in a field marked to be left out of what
+        # is written. A line a node keeps of a held
+        # session (`KeptHold`) gains `begins` and
+        # `cause`, each read as none where a later
+        # build says a word this one doesn't know
+        # (`word_or_none` of src/record.rs); what a
+        # build from before the lock makes of a line
+        # that has them was not read. The rest is
+        # tests. The
+        # command asks for the zone's own folder in
+        # place of the zone's name where that zone
+        # isn't checked out here, the sprout names
+        # another machine or a need, and a rule here
+        # moved it with that zone (`zones_own_folder`
+        # of src/main.rs, read, and `Out` of
+        # src/sprout.rs, read in its changed lines),
+        # which is what the lock was cut for. The
+        # folder is this account's home joined with
+        # the start's folder and the zone. By the
+        # read of the command's keeper at mycelium's
+        # 6df5b001, sixteen mains past this lock,
+        # not run and not made here, it goes to this
+        # machine's own node, which judges it as it
+        # does a folder its person names, and the
+        # machine that takes the sprout hears a
+        # rule's folder and a zone of plain steps.
+        # By the comment over `zones_own_folder` a
+        # node from before the cure moves such a
+        # folder with its zone; no run here put this
+        # command to a node of an older main. Core's
+        # portal runs this command with a need for
+        # its sprouts (modules/portal/src/sprout.rs),
+        # so it is cured with it. A
+        # sprout naming no machine and no need is
+        # not so asked, and core's launcher builds
+        # its own sprout for the node (`request_of`
+        # of modules/agents/src/sprout.rs) and runs
+        # no command, so neither is cured by this
+        # lock.
+        # The rest of what src/main.rs changes, 49
+        # lines in and 22 out in all and each read,
+        # names its examples anew. src/carry, 44 in
+        # and 21
+        # out, was read in its changed lines: a kept
+        # carry's word of where its failure arose
+        # gains `unplaced`, which by its comment a
+        # build from before it reads as no word. Not
+        # read: src/share/exchange.rs, 1,111 lines
+        # in and 24 out; src/node/worker/hyphae.rs
+        # and the machines.rs beside it;
+        # src/store/folders.rs; src/served;
+        # src/node/sensing.rs; src/rejoin.rs, 223 in
+        # and 2 out; the tests; and whatever else of
+        # the 65 files of src that change, 5,750
+        # lines in and 904 out, this record and the
+        # two it names do not say was read. The
+        # records over `frame Presence` and
+        # `frame Secret` say what was read of
+        # theirs; no other record of this list was
+        # looked at. Run at 755e9761, the commit
+        # that moves the lock and its head: the gate
+        # passed; vm-desktop-moves-keep-their-window,
+        # 4 passed, whole, once, ahead of the merge;
+        # no other VM test ran ahead of it, and the
+        # rest were left to the net's round after
+        # the merge. Those two runs say the cases
+        # they hold pass at the lock; none was read
+        # for a case of what this record says the
+        # lock brings. The lock was named for
+        # commands, yet a machine whose `nodeFrom`
+        # names no build starts its nodes as this
+        # one (modules/mycelium/home.nix), and a
+        # link's key is pinned to run it (`pinned`
+        # of modules/mycelium/system.nix). No check of
+        # core runs this command or that end against
+        # a node of an older main. The change moved
+        # no machine's node to that lock, and no Mac
+        # had built it as it merged.
+        # At c730195c, the lock core took after
+        # 590427ac, 11 mains on: `Frame` of
+        # src/link/mod.rs is the same line for line,
+        # 474 lines and 41 names, and that file
+        # changes one line, of a test. src/wire.rs
+        # gains 8 lines, read: `KeptHold` gains
+        # `ran`, the fence a kept session ran in,
+        # read as none where a build says a word
+        # this one doesn't know; what a build from
+        # before the lock makes of a line that has
+        # it was not read. src/main.rs gains
+        # 19 lines, read: a zone's path that names
+        # no place is asked of the node as the one
+        # place the judging took it for, by that
+        # place's own name, and the command says
+        # which it took (`taken_as`). The judging
+        # is src/sprout.rs, 140 lines in and 4 out,
+        # known here only by its commit's words
+        # (b83ed56e): the one place that ends in
+        # the most of the path's last steps, where
+        # those are two or more, and a refusal that
+        # names the places where one step alone is
+        # shared or several end so. src/main.rs
+        # changes in no other line, so no command
+        # or flag it declares changes shape there.
+        # `cells` and `attach`
+        # find a session by any address its
+        # presence says it goes by, by the words of
+        # e37e450e and no read here; a lane's move
+        # wakes no parked cell, by those of
+        # fda48e4e. Core's portal runs this command
+        # for its sprouts and reads what it prints
+        # as JSON (modules/portal/src/sprout.rs), so
+        # a path the command takes for a place is
+        # so taken for the portal's sprout; the
+        # line that says which was taken goes by
+        # `tell` of src/lines.rs, and whether the
+        # portal shows it was not read. Core's
+        # launcher builds its own sprout still and
+        # runs no command, so no path it sends is
+        # so taken. Not read: src/networks,
+        # 364 lines in and 6 out; src/node/sensed
+        # and src/node/sensing.rs; src/served;
+        # src/places.rs; the tests; and whatever
+        # else of the 45 files of src that change,
+        # 1,735 lines in and 420 out, this record
+        # and the three it names do not say was
+        # read. The record at the lend's check says
+        # what was read of src/link/dial.rs, and
+        # those over `frame Presence` and
+        # `frame Secret` what was read of theirs;
+        # no other record of this list was looked
+        # at. Run at 8d629f0f, the lock's own
+        # commit and its head, before the merge:
+        # the gate, and the one VM test a lock's
+        # rule names, its 4 cases whole and once.
+        # Both passed and no other VM test ran
+        # first. Neither run was read for a case
+        # of what this entry says the lock brings,
+        # as none was at the lock before. Nothing
+        # of core reads a
+        # return's `ran`, by a search at core's
+        # e53180f6, three merges past the lock's,
+        # for that word in each of the 26 files
+        # under modules, but this one, that say
+        # `returning`, the portal's and the shell's
+        # among them: each of the 52 lines found is
+        # prose or a name of the file's own. As at
+        # the lock before, no check of core runs
+        # the command or a link's end against an
+        # older main's node, no machine's node was
+        # moved by the change, and no Mac had built
+        # the lock when it merged.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -15187,6 +15509,37 @@ onLinux {
         # the same counts in the same files; and of the
         # lines of src the two differ in, none says
         # `secret` or `Secret`. So the frame is made
+        # nowhere outside tests still, the node's refusal
+        # of every secret is as it was, and the command
+        # still runs nowhere.
+        # At 590427ac, the lock core took after 725f8558:
+        # src/link/secret.rs, src/node/secret.rs,
+        # src/hidden.rs, src/link/starts.rs and src/ssh.rs
+        # are unchanged; `Frame` of src/link/mod.rs is the
+        # same line for line; the search of src for
+        # `Frame::Secret`, `Request::Secret` and
+        # `Response::Secret` finds fifteen lines at each,
+        # the same counts in the same nine files; and of
+        # the lines of src the two differ in, those of
+        # src/wire.rs among them, none says `secret` or
+        # `Secret`. So the frame is made
+        # nowhere outside tests still, the node's refusal
+        # of every secret is as it was, and the command
+        # still runs nowhere.
+        # At c730195c, the lock core took after 590427ac:
+        # src/link/secret.rs, src/node/secret.rs,
+        # src/hidden.rs, src/link/starts.rs and src/ssh.rs
+        # are unchanged; `Frame` of src/link/mod.rs is the
+        # same line for line; the search of src for
+        # `Frame::Secret`, `Request::Secret` and
+        # `Response::Secret` finds fifteen lines at each,
+        # the same counts in the same nine files; and of
+        # the lines of src the two differ in, one says
+        # `secret` or `Secret`: a line of src/README.md,
+        # new, that lists src/hidden.rs. The 8 lines
+        # src/wire.rs gains are of `KeptHold`, and the
+        # six lines of it that say `Secret` are the same
+        # at each. So the frame is made
         # nowhere outside tests still, the node's refusal
         # of every secret is as it was, and the command
         # still runs nowhere.
