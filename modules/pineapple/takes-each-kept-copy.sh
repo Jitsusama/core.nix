@@ -24,7 +24,10 @@
 # client said. A client that couldn't be started ends the
 # script at that line, no copy from it on having been shown; a file
 # that holds no line fails, nothing having been shown. This script's
-# work goes in a temporary folder, removed as it ends. A last line
+# work goes in a temporary folder, removed as it ends. What a copy's
+# run prints and says is kept in files made new for it, so a run that
+# could be given nowhere to print isn't read as the copy before it
+# was: it fails at its line, a file it reads being absent. A last line
 # that ends in no newline is handed as any other. Each copy's run is
 # given the seconds named fourth, 30 where none are, and is killed 5
 # seconds past them.
@@ -54,6 +57,7 @@ failed=0
 while IFS= read -r copy || [ -n "$copy" ]; do
   shown=$((shown + 1))
   rm -rf "${work:?}/home" "${work:?}/state" "${work:?}/runtime"
+  rm -f "${work:?}/out" "${work:?}/err"
   mkdir -p "$work/home" "$work/state" "$work/runtime"
   ended=0
   env -i PATH="$PATH" HOME="$work/home" XDG_STATE_HOME="$work/state" \

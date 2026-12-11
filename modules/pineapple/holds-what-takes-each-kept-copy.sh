@@ -9,7 +9,9 @@
 # with no newline among them, with nothing of the caller's environment
 # or input, and in folders made new for each copy; one that ends any
 # other way must fail saying which way, one that outlasts its seconds
-# and one that heeds no asking to stop among them; and one that isn't
+# and one that heeds no asking to stop among them; one that shuts the
+# files its run printed and said into must be shown the next copy all
+# the same; and one that isn't
 # there, or ends as one that couldn't be started does, at its first
 # copy or a later one, must end the script at that line. Then on the
 # locked client itself,
@@ -195,9 +197,27 @@ fails "a client whose node was asked and reached no room" "$work/found" \
 stand_in slow 1 "" "$unasked" "sleep 30"
 fails "a client that isn't done in its second" "$work/slow" "$work/one" \
   "it wasn't done in the 1 seconds" "The script gives a client no end of time." 1
+# It is given 5 seconds, not 1: it heeds no asking to stop only from
+# its first line, and one a loaded builder is slower than that to
+# start would end as the slow one does, failing this with no fault.
 stand_in deaf 1 "" "$unasked" "trap '' TERM; sleep 30"
 fails "a client that heeds no asking to stop" "$work/deaf" "$work/one" \
-  "it was killed" "The script waits on a client that won't stop." 1
+  "it was killed" "The script waits on a client that won't stop." 5
+# One that shuts the files its run printed and said into: the next
+# copy's run then has nowhere to print unless its files are made new,
+# and would be read as the copy before it was, unshown. Run as root,
+# which no shut file stops, this holds nothing.
+stand_in shuts 1 "" "$unasked" "chmod a-w \"\$HOME/../out\" \"\$HOME/../err\""
+if ! bash "$takes" "$work/shuts" "$work/asks" "$work/two" >"$work/said" 2>&1 \
+  || ! cmp -s "$work/words" "$work/shuts.asked"; then
+  echo "$me: a client that shuts the files its run printed and said into"
+  echo "  should be shown the next copy all the same, each copy's files being"
+  echo "  made new, and pass. Of two copies it was asked, a word a line:"
+  sed 's/^/    /' "$work/shuts.asked"
+  echo "  and the script said:"
+  sed 's/^/    /' "$work/said"
+  exit 1
+fi
 readonly unshown="from that line on was shown"
 fails "a client that isn't there" "$work/absent" "$work/two" \
   "$unshown" "The script takes a client it couldn't start as one."
