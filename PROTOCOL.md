@@ -2403,10 +2403,11 @@ The lines are:
    id, never the `held` one, none twice and eight at most. The return
    is kept only where its `was` is such an id, without a `hold` that
    is none, its `why` as one line: without its control and format
-   characters and its line and paragraph separators, and cut where a
-   character ends to 160 bytes at most, which is the most its node
-   says and the most a row reads, then without the blanks at its
-   ends, and left out where nothing of it is left. Either
+   characters and its line and paragraph separators, without the
+   blanks at its head, cut where a character ends to 160 bytes at
+   most, which is the most its node says and the most a row reads,
+   then without the blanks at its end, and left out where nothing
+   of it is left. Either
    word in a shape the end can't read is read as none
    said: it costs neither the presence nor the word beside it. A
    return so kept is drawn and never weighed: no judge, look or
@@ -5215,8 +5216,10 @@ Three seams shape a link:
   `--via` or a vias line to that same machine is a way of its own,
   heard over or not by itself, and so is the way a node makes anew
   for a machine it made that was stopped and is started again, which
-  is unheard again. Once a way is heard over, its end there has 5
-  minutes to say hello, and is dialled afresh if it doesn't. A node
+  is unheard again. A dial begun once a way is heard over gives its
+  end there 5 minutes to say hello, and the way is dialled afresh if
+  it doesn't; the bound is read as a dial begins, so the dial a way
+  is first heard over in keeps its 15. A node
   keeps one budget of dials (RETRIES.md): no more than four are in
   flight at a time, no two start within half a second of each other,
   and no two of one machine within a second, since each costs its
