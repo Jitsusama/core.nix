@@ -238,6 +238,41 @@ function wantBellHeld(address, kind, shown) {
         + `(${wantSaid(kind, shown)}), since his desktop marks him away`;
 }
 
+// Whether a want is an answer Joel didn't wait for: a reply to a line he
+// wrote that landed where no window showed it, which the harness files
+// as a want of its own and marks (`answer`). Read only where it is
+// exactly true, so a harness that says none, or anything else there,
+// asks as it always did.
+function answers(wants) {
+    return wants?.answer === true;
+}
+
+// The sound a new want makes, of those the machine sets (`sounds`): the
+// bell, or for an answer he didn't wait for its own softer one, since it
+// asks only to be read and rang as a call does (Joel, 2026-12-11: "softer
+// sound makes sense, and a slightly different one"). "" where the
+// machine sets none for it.
+function wantSound(wants, sounds) {
+    return String((answers(wants) ? sounds?.answered : sounds?.wants) ?? "");
+}
+
+// What the journal says of a new want's sound, `bell` being what became
+// of it (wantBell): an answer's by its own words, so the two sounds are
+// counted apart, and "" where nothing became of it.
+function wantSounded(bell, address, wants, shown) {
+    if (bell === "") {
+        return "";
+    }
+    if (!answers(wants)) {
+        return bell === "held" ? wantBellHeld(address, wants?.kind, shown)
+            : wantBellRung(address, wants?.kind, shown);
+    }
+    const whose = Viewers.idSaid(address, shown);
+    return bell === "held"
+        ? `sessions: held the answer's sound for ${whose}, since his desktop marks him away`
+        : `sessions: sounded an answer for ${whose}, softer than the want bell`;
+}
+
 // One begun held with no window, and whose word that was: its
 // hand-over's (`asked`), or the boot's, which kept no window for it.
 function heldWithout(id, asked, shown) {

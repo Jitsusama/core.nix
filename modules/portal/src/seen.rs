@@ -9,13 +9,13 @@
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::cells;
 use crate::last;
 use crate::node;
+use crate::wrote;
 
 /// The most of the file that is read, in bytes: past what the most
 /// cells kept could fill, each an address and an instant.
@@ -62,7 +62,11 @@ impl Seen {
     pub fn read(&mut self) {
         let Some(file) = &self.file else { return };
         let mut kept = String::new();
-        let read = File::open(file).and_then(|file| file.take(LONGEST).read_to_string(&mut kept));
+        // A link there is no file of the portal's: what it names
+        // isn't read, so it is never written back where another
+        // could read it.
+        let read =
+            wrote::opened(file).and_then(|file| file.take(LONGEST).read_to_string(&mut kept));
         if read.is_err() {
             return;
         }
@@ -72,7 +76,11 @@ impl Seen {
         let whole = kept.rsplit_once('\n').map_or("", |(whole, _)| whole);
         for line in whole.lines() {
             let mut words = line.split_whitespace();
-            if let Some(address) = words.next() {
+            // A first word that is no plain address is nothing this
+            // wrote, and what's read is written back at the next
+            // cell seen: the line is left out, so no word of
+            // another's making is ever written as his.
+            if let Some(address) = words.next().filter(|word| node::plain(word)) {
                 // No second word is a cell seen before it took any
                 // turn. One that isn't an instant is nothing this
                 // wrote: read as no turn it would list its cell as
@@ -316,15 +324,39 @@ mod tests {
         // A line whose turn doesn't read as one is left out, as is a
         // last line that doesn't end; a line with no turn is a cell
         // seen before it took any.
-        let odd = format!("\n \nGATE01 yesterday\nDRAWER\nMIRROR {NINE}\nROOMS1 {NINE}");
+        let odd = format!(
+            "\n \nGATE01 yesterday\nDRAWER\nMIRROR {NINE}\nROOMS1 {NINE}\n\
+            echo${{IFS}}hi\n../GATE02 {NINE}\nROOMS2 {NINE}"
+        );
         fs::write(folder.join("home"), odd).expect("an odd file");
         let seen = home(&state);
         assert!(!seen.changed("GATE01", Some(TEN)), "a turn unread was one");
         assert!(seen.changed("DRAWER", Some(NINE)), "no turn wasn't none");
         assert!(seen.changed("MIRROR", Some(TEN)), "a whole line unread");
-        assert!(!seen.changed("ROOMS1", Some(TEN)), "a line that didn't end");
+        assert!(seen.changed("ROOMS1", Some(TEN)), "a whole line unread");
+        assert!(!seen.changed("ROOMS2", Some(TEN)), "a line that didn't end");
+        // A first word that is no address is held as no cell, so the
+        // next write leaves it behind.
+        let mut seen = seen;
+        seen.saw("GATE01", Some(TEN));
+        let kept = fs::read_to_string(folder.join("home")).expect("the file");
+        let mut cells: Vec<&str> = kept
+            .lines()
+            .filter_map(|line| line.split(' ').next())
+            .collect();
+        cells.sort_unstable();
+        assert_eq!(cells, ["DRAWER", "GATE01", "MIRROR", "ROOMS1"]);
         fs::write(folder.join("home"), [0xff, b'\n']).expect("no words");
         assert!(!home(&state).changed("GATE01", Some(TEN)), "not words");
+        // A link where the file goes is not read through: a file of
+        // his that holds bare words is no cells he saw.
+        let his = state.0.join("his-own");
+        fs::write(&his, "GATE01\nMIRROR\n").expect("a file of his");
+        fs::remove_file(folder.join("home")).expect("the file");
+        std::os::unix::fs::symlink(&his, folder.join("home")).expect("a link");
+        assert!(!home(&state).changed("MIRROR", Some(TEN)), "read through");
+        fs::remove_file(folder.join("home")).expect("the link");
+        fs::write(folder.join("home"), [0xff, b'\n']).expect("no words");
         // An address that isn't one word is never written.
         let mut seen = home(&state);
         seen.saw("two words", Some(NINE));

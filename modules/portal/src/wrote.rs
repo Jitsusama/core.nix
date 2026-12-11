@@ -284,8 +284,10 @@ pub(crate) fn logs(folder: &Path, deeper: bool, by: &mut HashMap<String, PathBuf
 
 /// A log opened to read, only where it is a plain file still: one
 /// changed for a link since it was listed isn't followed, and a pipe
-/// put in its place is neither waited on nor read.
-fn opened(path: &Path) -> io::Result<File> {
+/// put in its place is neither waited on nor read. What the portal
+/// keeps of him between windows is opened by it too, since a window
+/// writes back what it read there.
+pub(crate) fn opened(path: &Path) -> io::Result<File> {
     let log = fs::OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)

@@ -1860,7 +1860,8 @@ or launchd, and [`home.nix`][2] the account's.
     kept for what was written as it was emptied, and a delete a guard
     before left half done. Each is kept with its time for a day, by
     where its path lies with links resolved and, for a command's
-    clear, the folder it ran in; a guard starting reads them from its
+    clear, the folder it ran in, or the store for a collect asked of
+    the system's guard; a guard starting reads them from its
     journal's end, so one started between a clear and the next measure
     sizes the place all the same, taking none a day old or more. Past
     4,096 paths each folder holding more than one of them stands for
