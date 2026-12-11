@@ -506,6 +506,42 @@ async fn an_asker_that_never_takes_its_first_line_is_hung_up_on_and_its_turn_is_
     drop(asking);
 }
 
+// A refusal is one line of an answer too. An asker refused whose
+// connection holds no more is hung up on as any that takes
+// nothing: it held no turn, but the node wrote to it for as long
+// as it stayed.
+#[tokio::test]
+async fn an_asker_refused_that_takes_nothing_is_hung_up_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    // Given no reader, so it refuses the ask.
+    let shared = skiff_unserved(dir.path());
+    let (answering, asking) = held_full();
+    let (reading, writing) = answering.into_split();
+    let lines = BufReader::new(reading).lines();
+    let asked = crate::wire::Entries {
+        session: "s-a".to_owned(),
+        after: None,
+    };
+    let answered = tokio::spawn(async move {
+        entries::hand_on(&shared, asked, lines, writing).await;
+    });
+    // Nothing tells a case that the refusal is being written, so
+    // the time passes again until it has passed since then: counted,
+    // since a wait bounded by the clock would end as the clock is
+    // set on.
+    let mut passed = 0;
+    while !answered.is_finished() {
+        assert!(
+            passed < 500,
+            "an asker refused that takes nothing is hung up on"
+        );
+        passed += 1;
+        passes(entries::LONGEST * 2).await;
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    drop(asking);
+}
+
 // A reader the node ends at its time is cut after the last entry it
 // said whole, in a line that says to ask again after it; one that
 // had said no entry by then failed, and the log says so and names
