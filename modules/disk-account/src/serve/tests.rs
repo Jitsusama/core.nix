@@ -225,16 +225,28 @@ fn a_record_is_what_the_command_answers_less_its_path_with_its_key_and_when_it_w
         "the record's fields aren't the command's less its path and schema, whether its \
          budgets were read and the daemon's three"
     );
-    // A build beside this one moves what the disk holds between two
-    // reads, so a field is held to the command's where the command said
-    // it the same before and after. A count's notes are told as how
-    // many they are.
+    // Every case of this binary makes and drops its folder on the one
+    // filesystem, so what the disk holds moves between any two reads,
+    // and a page written and a page dropped cancel out between the
+    // command's two while the record's, read between them, differs:
+    // on 11 December `divided_bytes` did. The sizes that follow the
+    // disk's use are held by the cases over a fixed answer; here each
+    // other field is held to the command's where the command said it
+    // the same before and after. A count's notes are told as how many
+    // they are.
     let (before, after) = (
         told::told(&before, &told::ACCOUNT),
         told::told(&after, &told::ACCOUNT),
     );
+    let moves = [
+        "free_bytes",
+        "used_bytes",
+        "divided_bytes",
+        "uncounted_bytes",
+        "lines",
+    ];
     for (name, said) in before.as_object().expect("an account is an object") {
-        if after[name] == *said {
+        if after[name] == *said && !moves.contains(&name.as_str()) {
             assert_eq!(&record[name], said, "{name} isn't as the command says it");
         }
     }
