@@ -6239,7 +6239,20 @@ mod tests {
             words: "mend it".to_owned(),
             place: None,
         };
-        let heard = Told::Reach(Answered::Sprouted(Box::new(gate), asked, started));
+        let heard = Told::Reach(Answered::Sprouted(Box::new(gate), asked, None, started));
+        opened.window.hear(heard).expect("it hears");
+    }
+
+    /// Hears what became of work he said to start from the gate in
+    /// a zone that names none, asked in the reef in its place.
+    fn hears_taken(opened: &mut Opened, started: Result<Started, Vec<String>>) {
+        let gate = cells::at(&opened.window.held, "GATE01").expect("it's held");
+        let asked = Sprout {
+            words: "mend it".to_owned(),
+            place: Some(" //shore/system/reef".to_owned()),
+        };
+        let took = Some("//system/reef".to_owned());
+        let heard = Told::Reach(Answered::Sprouted(Box::new(gate), asked, took, started));
         opened.window.hear(heard).expect("it hears");
     }
 
@@ -6252,7 +6265,7 @@ mod tests {
             place: place.map(str::to_owned),
         };
         let why = UNPLACED.map(str::to_owned).to_vec();
-        let heard = Told::Reach(Answered::Sprouted(Box::new(gate), asked, Err(why)));
+        let heard = Told::Reach(Answered::Sprouted(Box::new(gate), asked, None, Err(why)));
         opened.window.hear(heard).expect("it hears");
     }
 
@@ -6409,6 +6422,23 @@ mod tests {
         let asked = sprouts_asked(&opened);
         let from = "start [mend the gate's hinge] in [none] from ROOMS1";
         assert_eq!(asked, [from, from], "each was asked again");
+    }
+
+    #[test]
+    fn work_asked_in_another_zone_than_the_one_he_misnamed_says_both_first() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 15));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // Started: which zone he named and which it was asked in
+        // come before where it started.
+        let took = "no zone is named //shore/system/reef: asked in //system/reef";
+        hears_taken(&mut opened, Ok(started(Some("nearby"))));
+        let says = [took, "sprouted on kestrel", "its cell opens once it's here"];
+        notes(&opened, &says);
+        // Refused: the same before the node's own words, since the
+        // refusal is of the zone asked and not of the one he typed.
+        hears_taken(&mut opened, Err(vec!["not sprouted".to_owned()]));
+        notes(&opened, &[took, "not sprouted"]);
     }
 
     /// Hears which session the node says holds that start.
