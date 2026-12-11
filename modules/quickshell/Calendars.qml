@@ -123,7 +123,12 @@ Singleton {
             readonly property string asking: root.question
             onAskingChanged: Qt.callLater(socket.resend)
 
+            // Said as it's asked, so a day that never fills tells which
+            // side went quiet: on 2026-12-11 a walk into Date's calendars
+            // waited a minute on a reader just started, and nothing kept
+            // said whether the shell had asked it.
             function send() {
+                Report.say(`calendars asked ${root.asked}`);
                 sent = sent.concat([root.question]);
                 write(JSON.stringify({
                     method: "io.jitsusama.Timekeeping.Calendars",
