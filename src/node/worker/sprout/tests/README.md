@@ -74,14 +74,18 @@ to an area, each a module of `tests.rs` that shares its helpers:
   its case is left running. It answers once what ran off its thread
   is over, its case is called on its own thread with the runtime
   entered, an end that outlasts the bound it is handed fails the
-  test saying whether the case answered or failed, and a case that
+  test saying whether the case answered or failed, one that comes
+  four seconds past a short bound among them, and a case that
   fails is said in its own words. The bound starts as the case is
   over and is counted on the machine's clock: a test whose time is
   paused is answered as any is and failed by the bound as any is,
   and a timeout of its own around the helper isn't reached while
-  the helper waits. A case that never ends is waited on with no
-  word, and no case holds that the helper the cases of `kept.rs`
-  call hands a bound on.
+  the helper waits unless it advances its clock past it. The wait
+  is off the test's thread: a task of the test's runtime runs
+  meanwhile, and a caller whose time runs reaches a timeout of its
+  own with its case still running. A case that never ends is
+  waited on with no word, and no case holds that the helper the
+  cases of `kept.rs` call hands a bound on.
 - `ended.rs`: a lane sprouted beside, once its room began it. Its
   asker is answered when a session of it is present there, with the
   address that session is present as, or with none where two
