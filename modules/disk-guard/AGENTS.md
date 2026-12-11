@@ -1979,8 +1979,10 @@ or launchd, and [`home.nix`][2] the account's.
   alone is no warning: disks healthy for a week owe none. One owed
   for a clear alone is told as none and warns of nothing, in the log
   or the status, however long it waits: its folder's mark says it,
-  with its date. Owed two days, the mark says what the measure waits
-  for, its hours or a disk short of room, and no longer that it comes:
+  with its date, and where no holder is sized, so none is there to
+  mark, the plain line below goes on each day. Owed two days, the
+  mark says what the measure waits for, its hours or a disk short of
+  room, and no longer that it comes:
   on a machine asleep through its hours each night that stood untrue
   on the one line the account and the page show. Owed a week, the log
   says so the once, plainly, with the last folder cleared and
@@ -2031,10 +2033,12 @@ or launchd, and [`home.nix`][2] the account's.
   when the last began and when a thread last failed until one ends
   whole, so a guard started again any number of times says the same.
   Before then, one that has sized nothing whole says once a day,
-  plainly, that no holder is sized until its hours. The memory keeps
+  plainly, that no holder is sized until its hours, and past two days
+  too where a clear alone is owed the measure. The memory keeps
   when it last said either, saved the step it is said, so a guard
   started again within the day says nothing more; the warning is said
-  as it comes due all the same, where the plain line was the last.
+  as it comes due all the same, where the plain line was the last, and
+  so is the week's line of a clear.
   The memory keeps when the last began, so a restarted guard waits for
   the next as the last would have; one the last didn't finish, which it
   says, is taken as cut short. `src/holders.rs` holds it,
