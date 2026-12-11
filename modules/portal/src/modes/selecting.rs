@@ -146,7 +146,9 @@ impl Modes {
     /// hand the cell the keys, a count typed before one kept for it;
     /// Return, which would give the cell the keys too, is refused;
     /// and every other key is normal's, the cursor it moves taking
-    /// the selection's end with it.
+    /// the selection's end with it. `I` and `A` are normal's so, and
+    /// give the cell the keys, which ends the selection, as his
+    /// editor's end one and type (Neovim 0.12.6, `vlIX` and `VAX`).
     pub(super) fn selecting(&mut self, key: &KeyEvent, now: Instant, span: Span) -> Vec<Does> {
         // A key waiting for its second, the leader among them, is
         // finished as normal finishes it.
@@ -248,7 +250,7 @@ mod tests {
     use crossterm::event::Event;
 
     use super::super::tests::{letter, normal, noted, pi};
-    use super::super::{Motion, Seek, Step};
+    use super::super::{Motion, Move, Seek, Step};
     use super::*;
     use crate::pressed::{ALT, CONTROL, NONE, key, pressed};
 
@@ -555,6 +557,42 @@ mod tests {
         assert_eq!(pressed(&mut modes, &[letter('w')]), []);
         assert_eq!(noted(&modes), ["i w not here", "i types", ":q closes"]);
         assert_eq!(modes.mode, Mode::Normal, "the w went to the cell");
+    }
+
+    #[test]
+    fn every_key_of_vim_s_that_begins_typing_gives_the_cell_the_keys() {
+        let gave = [Does::Scroll(Move::Bottom)];
+        for types in ["I", "A", "gi"] {
+            let mut modes = normal();
+            let keys: Vec<Event> = types.chars().map(letter).collect();
+            assert_eq!(pressed(&mut modes, &keys), gave, "{types} from Normal");
+            assert_eq!(modes.mode, Mode::Cell, "{types} kept the keys");
+            assert_eq!(modes.note, None, "{types} was said not to be here");
+            // What he types next is the cell's, the key's letting
+            // go never said to it.
+            let sent = pressed(&mut modes, &[letter('x')]);
+            assert_eq!(sent, [Does::Send(b"x".to_vec())], "after {types}");
+        }
+        // While he selects, I and A end the selection and type, as
+        // his editor's do, by letters and by lines alike.
+        for (begins, types) in [('v', 'I'), ('v', 'A'), ('V', 'I'), ('V', 'A')] {
+            let mut modes = normal();
+            pressed(&mut modes, &[letter(begins)]);
+            assert_eq!(
+                pressed(&mut modes, &[letter(types)]),
+                gave,
+                "{begins}{types}"
+            );
+            assert_eq!(modes.selects(), None, "{begins}{types} left it standing");
+            assert_eq!(modes.mode, Mode::Cell, "{begins}{types} kept the keys");
+        }
+        // The pair types nothing there, as his editor's doesn't.
+        let mut modes = normal();
+        let did = pressed(&mut modes, &[letter('v'), letter('g'), letter('i')]);
+        assert_eq!(did, [Does::Select(Span::Letters)], "g i did something");
+        assert_eq!(noted(&modes), ["g i not here", "y yanks", "Esc ends"]);
+        assert_eq!(modes.mode, Mode::Normal, "g i typed over a selection");
+        assert_eq!(modes.selects(), Some(Span::Letters), "g i ended it");
     }
 
     #[test]
