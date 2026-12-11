@@ -876,7 +876,10 @@ named() {
 # moved read as moved, in the same words, and a test that stood
 # and gained one stood unchanged. An attribute is one all the
 # same where a `/* */` comment stands before it on its line, or
-# shuts there, and its brackets are counted on its lines less
+# shuts there with no `//` before the mark, and a line that opens
+# with one is one whatever a comment on it holds: until the change
+# after the next, `#[ignore] // why */` was read from past its
+# mark and so was none. Its brackets are counted on its lines less
 # their comments and the strings a line holds whole, never below
 # none, and anew in each file: until the change after that one, a
 # comment before `#[ignore]` on its line hid it, a `]` in a string
@@ -969,7 +972,7 @@ stood_by() {
     return bare == ""
   }
   # One line of a side, `b` as BASE held it and `h` as the head does.
-  function reads(s, line,    probe, at, bare) {
+  function reads(s, line,    probe, at, bare, plain) {
     if (index(line, "\034") || index(line, "\035") || index(line, "\036")) astray = 1
     if (line ~ /^[[:space:]]*(\/\/.*)?$/) return
     for (at = 1; at <= short[s]; at++) held[s, cut[s, at]] = held[s, cut[s, at]] line "\n"
@@ -1006,9 +1009,11 @@ stood_by() {
       probe = line
       gsub(/"([^"\\]|\\.)*"/, "", probe)
       at = index(probe, "*/")
-      if (!veil[s] && at && !index(substr(probe, 1, at), "/*")) probe = substr(probe, at + 2)
+      if (!veil[s] && at && !index(substr(probe, 1, at), "/*") &&
+        !index(substr(probe, 1, at), "//")) probe = substr(probe, at + 2)
+      plain = !veil[s] && line ~ /^[[:space:]]*#\[/
       bare = bared(s, probe)
-      if (high[s] > 0 || bare ~ /^[[:space:]]*#\[/) {
+      if (high[s] > 0 || plain || bare ~ /^[[:space:]]*#\[/) {
         over[s] = over[s] line "\n"
         high[s] += spans(bare)
         if (high[s] < 0) high[s] = 0
