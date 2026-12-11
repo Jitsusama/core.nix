@@ -2261,8 +2261,10 @@ Floating {
         bodyText.counting = drawer.wordsCut;
     }
     readonly property string moreCount: hiddenBelow === 0 ? "" : `${hiddenBelow} more`
-    // The way in, while the drawer doesn't hold the keys already.
-    readonly property string moreKey: drawer.keys ? "" : "Ctrl+W l"
+    // The way in, while the drawer doesn't hold the keys already: Vim's
+    // window key with the arrow, which is Ctrl+W l on every layout, his
+    // among them, where l sits on no row (Joel, 2026-12-10).
+    readonly property string moreKey: drawer.keys ? "" : "Ctrl+W \u2192"
     readonly property string moreSays: moreCount === "" ? ""
         : moreCount + (moreKey === "" ? "" : ` \u00b7 ${moreKey}`)
     // What the way in is drawn as, key by key.
