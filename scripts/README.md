@@ -428,8 +428,22 @@ Programs run beside the repository rather than built into the command:
   that ended so judged no head, so its writer lays it again, and it
   is no second run of a program that was red at a bar of time. The
   log says the address main was fetched from as git reads it,
-  without whoever an address that opens with a scheme names before
-  its host, and that `WRITERS_GATE_FROM` named it where it did, what
+  without whoever stands before its host where it opens with a
+  scheme or is in ssh's short form. It says in its place that an
+  address isn't said, and why, where the host can be read two ways:
+  an @ stands in what git hands a helper, an @ stands past the
+  host's end of an address curl reads, a percent sign stands
+  anywhere in one ssh reads under a scheme, a bracket stands
+  before an @ in its host, opens there and closes past the first
+  slash, or follows an @ past the host's end,
+  an @ or a percent sign stands there under a scheme the gate
+  doesn't know, or the short form has no @ before its first colon
+  and one past it. The short form's host runs on to the close of
+  a bracket that opens it. A helper's address with no @ is
+  said as handed. Git's own words of a fetch reach the log once the
+  fetch has ended, with what was left out of the address left out
+  of them too, and an address not said whole. The log says that
+  `WRITERS_GATE_FROM` named the address where it did, what
   `RED_FIRST_CARGO` names
   where it names a program, red-first's word of why a head
   wasn't read as one that only takes main back, and each line of
