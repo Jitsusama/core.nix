@@ -582,7 +582,9 @@ areas sharing one would hide one from a reader:
   with no start sent; the stop refuses the start that brings its
   session back too, which is told and kept as owed; and the first
   look once the stop is let go brings it back, asks it to go on and
-  tells of it, once. The failure is kept as one arisen here.
+  tells of it, once. The failure is kept as one arisen here, and
+  so is that of a carry one of whose starts placement here
+  answered nowhere before the stop refused the next.
 - `named_before.rs`: a carry's start asked under a name an earlier
   ask went out by and was never answered. The first ask may have
   begun where it went, so the name stays one to ask again under
