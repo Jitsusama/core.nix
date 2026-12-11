@@ -19,11 +19,19 @@
 //! leaves the list, whether a want stands behind it or only its
 //! session's presence says it. One nothing here opened is
 //! answered nothing.
+//!
+//! `dd` on a look, or `d` over looks selected, is his launcher's
+//! Clear: each one's session is told he saw it with nothing opened
+//! and nothing asked first, since it closes nothing, and the row
+//! leaves as the node lists the looks again. One that wants a
+//! choice or words of his, or whose session the node holds no cell
+//! for, stays listed and the line says why.
 
 use std::io::Write;
 
 use super::super::Window;
 use crate::cells::{self, Cell};
+use crate::finder::Found;
 use crate::looks::answer::{Lowered, Pointed, Tell};
 use crate::looks::{self, Kind, Look};
 use crate::opener::Open;
@@ -39,6 +47,67 @@ impl<Out: Write> Window<Out> {
         let leads = look.kind == Kind::There && !copied;
         let address = look.address.as_deref().filter(|_| leads)?;
         cells::at(&self.held, address)
+    }
+
+    /// Tells the session of each look on rows of the finder's list,
+    /// from the first of them to the last, that he saw it, and says
+    /// so: a key of his own took those rows, as his launcher's Clear
+    /// takes one. A look that asks more than to be seen is told
+    /// nothing and the line says what holds it. Whether any of the
+    /// rows was a look.
+    pub(super) fn clears(&mut self, (first, last): (usize, usize)) -> bool {
+        let rows = self.finding.found.get(first..=last).unwrap_or_default();
+        let look = |row: &Found| match row {
+            Found::Look(look) => Some(look.clone()),
+            _ => None,
+        };
+        let looks: Vec<Look> = rows.iter().filter_map(look).collect();
+        let Some(only) = looks.first().filter(|_| looks.len() == 1) else {
+            return self.clears_several(&looks);
+        };
+        let by = &only.by;
+        let tell = only.answer.clone().map(|answer| Tell {
+            answer,
+            by: by.clone(),
+        });
+        // A thread that has gone tells nobody: the look stays.
+        let said = match tell.map(|tell| self.lowers.send(tell)) {
+            Some(Ok(())) => format!("telling {by} you saw it"),
+            Some(Err(_)) => format!("couldn't tell {by} you saw it"),
+            None if only.asks => {
+                "it wants an answer of yours: nothing here gives one yet".to_owned()
+            }
+            None => format!("nothing here can tell {by} you saw it"),
+        };
+        self.modes.note = Some(vec![said]);
+        true
+    }
+
+    /// Tells each session of several looks he saw its look, and
+    /// says how many were told and how many stay listed, asking
+    /// more than to be seen. Whether there was a look at all.
+    fn clears_several(&mut self, looks: &[Look]) -> bool {
+        if looks.is_empty() {
+            return false;
+        }
+        let tell = |look: &Look| {
+            let by = look.by.clone();
+            Some(Tell {
+                answer: look.answer.clone()?,
+                by,
+            })
+        };
+        let tells = looks.iter().filter_map(tell);
+        let told = tells.filter(|tell| self.lowers.send(tell.clone()).is_ok());
+        let told = told.count();
+        let all = looks.len();
+        let telling = format!("telling {told} of {all} looks' sessions you saw them");
+        self.modes.note = Some(match all - told {
+            _ if told == 0 => vec!["no look among these rows asks only to be seen".to_owned()],
+            0 => vec![telling],
+            stay => vec![telling, format!("{stay} left listed")],
+        });
+        true
     }
 
     /// Has the page or the file here a look points at opened, and

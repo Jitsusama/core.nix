@@ -349,7 +349,20 @@ pub fn private(state: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// Writes `text` to `path` whole, as `save` writes a value: for a file
+/// kept as lines, begun again in one step, so whoever reads it finds the
+/// lines before or the first line of those after, never a file cut
+/// between the two.
+pub fn save_text(path: &Path, text: &[u8]) -> io::Result<()> {
+    write_text(path, text, 0o600, true)
+}
+
 fn write<T: Serialize>(path: &Path, value: &T, mode: u32, flushed: bool) -> io::Result<()> {
+    let text = serde_json::to_vec(value).map_err(io::Error::other)?;
+    write_text(path, &text, mode, flushed)
+}
+
+fn write_text(path: &Path, text: &[u8], mode: u32, flushed: bool) -> io::Result<()> {
     let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -364,14 +377,13 @@ fn write<T: Serialize>(path: &Path, value: &T, mode: u32, flushed: bool) -> io::
     let writing = dir.join(".writing");
     fs::create_dir_all(&writing)?;
     let beside = writing.join(beside);
-    let text = serde_json::to_vec(value).map_err(io::Error::other)?;
     let mut file = fs::OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(true)
         .mode(mode)
         .open(&beside)?;
-    file.write_all(&text)?;
+    file.write_all(text)?;
     if flushed {
         file.sync_all()?;
     }
