@@ -596,6 +596,9 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// A count that moves with each change to presence this store made,
     /// saw or was told of, so what judges a reading made away from the
     /// node's thread can tell whether presence moved while it was made.
+    /// A change to the leases a session holds, and to nothing of its
+    /// presence, of itself leaves it, though it is told by the word a
+    /// change of presence is ([`Change::Presence`]).
     /// A call that finds no presence to let go leaves it where it
     /// was, as [`Self::remove_presence`] of a session `machine`
     /// doesn't carry does, and one that lets a presence go has moved
