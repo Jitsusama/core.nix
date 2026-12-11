@@ -125,13 +125,14 @@ fn an_end_that_may_have_landed_has_the_same_record_kept_again_given_anew() {
         ),
         (
             Some(json!("asking")),
-            Some(Value::Null),
+            Some(json!({})),
             Some(json!(5_000)),
             Some((false, AHEAD + 1))
         ),
-        "the room is noted as asked while its end is put, and as holding the stop \
-         or not once that failed where it may have landed; its node holds the end, \
-         resumed as the clock read and sent after the copy it held"
+        "the room is noted as asked while its end is put, and as holding a copy no \
+         record equals, the stop or its end, once that failed where it may have \
+         landed; its node holds the end, resumed as the clock read and sent after \
+         the copy it held"
     );
     keep(&state, NAME, &record);
     let mut here = here.machine;
@@ -170,12 +171,12 @@ fn an_end_a_node_refuses_as_sent_before_the_copy_it_holds_is_asked_again_until_i
         (
             vec![refused(5_000)],
             Some((true, AHEAD)),
-            Some(Value::Null),
+            Some(json!({})),
             Some(AGAIN_MS)
         ),
         "the node holds a copy sent later, so it refuses the end, which is told; \
-         the room is noted as holding the stop or not, the note not knowing the \
-         copy its node holds, and its end is due in a minute"
+         the room is noted as holding a copy no record equals, the note not knowing \
+         the one its node holds, and its end is due in a minute"
     );
     let again = look(&mut carrier, &named, &state, 5_000 + AGAIN_MS, &mut here);
     assert_eq!(

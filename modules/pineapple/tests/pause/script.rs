@@ -214,7 +214,10 @@ fn a_login_id_cant_name_is_looked_past_and_told_only_where_none_is_found() {
     let fake = "#!/bin/sh\necho \"$@\" >>\"$HOME/asked\"\ncase \"$2\" in\n\
                 list) echo '{\"Ok\":{\"Starts\":{\"stopped\":false,\"newest\":[]}}}';;\n\
                 *) echo '{\"Ok\":{\"Starts\":{\"stopped\":true,\"newest\":[]}}}';;\nesac\n";
-    crate::shell_written::program(&profile.join("mycelium"), fake);
+    {
+        let _held = FORKS.lock().unwrap_or_else(PoisonError::into_inner);
+        crate::shell_written::program(&profile.join("mycelium"), fake);
+    }
     let stop = script_bare_with(&home, &said, "stop", None, &[("id", nameless)]);
     assert_eq!(
         (stop.asked.as_str(), stop.ended, stop.told()),

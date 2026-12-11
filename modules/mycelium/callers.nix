@@ -5,7 +5,9 @@
 # row, so a lock that refuses their words passes. Each row gives the
 # file it's in, its marks (its text, each as that file writes it, so a call
 # that changes fails until its row does), the command it means, and its
-# words as it hands them over, a stand-in for each value. omni's routes,
+# words as it hands them over, a stand-in for each value. A row may hold
+# words a line tells a person to type, too, since the lock must take
+# those as much as a call's. omni's routes,
 # the node's own flags, the link key's and the changes reader's are held
 # by their own checks, and quickshell's bare `cells` by omni's, though not
 # the launcher's `-o json` after it.
@@ -18,6 +20,17 @@
 let
   # The portal's join by host, whose words its formatter parts by lines.
   joinsByHost = "\"attach\",\n            \"--host\",";
+  # How the portal's sprout and its places name the node they ask: its
+  # socket, then its realm, each where the window was given one.
+  portalNames = [
+    "asks.socket.map(|socket| [\"--socket\", socket])"
+    "asks.realm.map(|realm| [\"--realm\", realm])"
+    "let named = socket.into_iter().chain(realm).flatten();"
+  ];
+  socket = [
+    "--socket"
+    "/run/somewhere"
+  ];
   holds = file: marks: command: words: {
     inherit
       file
@@ -145,6 +158,46 @@ in
       "machine=somewhere"
     ]
   ))
+  # pineapple's stop script, run on a machine as its own, which asks the
+  # same three of that machine's node, the realm after the command as its
+  # `set --` lays it. Each mark runs to what ends the call's words, so a
+  # word added after them fails it, and the two lists are marked apart.
+  (holds ../pineapple/src/pause/stop.sh
+    [
+      ''set -- --realm "$realm"''
+      ''o=$("$m" starts "$@" 2>&3''
+      "ask stop \"$@\"\n"
+    ]
+    "starts"
+    (
+      [
+        "starts"
+        "stop"
+      ]
+      ++ realm
+    )
+  )
+  (holds ../pineapple/src/pause/stop.sh [ "ask resume \"$@\"\n" ] "starts" (
+    [
+      "starts"
+      "resume"
+    ]
+    ++ realm
+  ))
+  (holds ../pineapple/src/pause/stop.sh
+    [
+      ''l=$("$m" starts list "$@" 2>/dev/null)''
+      ''n=$("$m" starts list "$@" 2>/dev/null)''
+    ]
+    "starts"
+    (
+      [
+        "starts"
+        "list"
+      ]
+      ++ realm
+    )
+  )
   # pineapple's keep of a stop on a machine's own node, which is how it
   # ends one there too. The machine and the copy follow a `--`, which
   # help doesn't read.
@@ -173,6 +226,46 @@ in
       "drop"
     ]
   ))
+  # A machine left out of a stop is told the same drop, for the copy it
+  # may still hold: bare where its line can't tell the names whole, else
+  # the realm first, then the machine and the stop after a `--`, which
+  # help doesn't read. Each mark is the command alone, up to the comma
+  # that ends it, so the prose after it may be reworded or wrapped anew.
+  (holds ../pineapple/src/pause/carry/left.rs [ "{stands} mycelium stops drop," ] "stops drop" [
+    "stops"
+    "drop"
+  ])
+  (holds ../pineapple/src/pause/carry/left.rs
+    [
+      "{stands} mycelium{realm} stops drop -- {} {},"
+      "format!(\" --realm {}\", typed(realm))"
+    ]
+    "stops drop"
+    (
+      realm
+      ++ [
+        "stops"
+        "drop"
+      ]
+    )
+  )
+  # The resume pineapple tells a person to type for starts another stop
+  # refused. A resume's line tells it with `--realm` and no place for
+  # it, asked here realm first, as the drop is told; pineapple's own
+  # call above asks it after. Where a stop's record is gone the line
+  # writes no flag, so it is asked bare, and its mark takes the word
+  # after the command so a longer command's name fails it.
+  (holds ../pineapple/src/pause/typed.rs [ "mycelium starts resume, with --realm" ] "starts" (
+    realm
+    ++ [
+      "starts"
+      "resume"
+    ]
+  ))
+  (holds ../pineapple/src/pause/undoing.rs [ "mycelium starts resume does" ] "starts" [
+    "starts"
+    "resume"
+  ])
   # elsewhere's run of a job, and its placing of one.
   (holds ../elsewhere/src/main.rs [ "[\"run\", \"--need\", &need]" ".arg(\"--folder\")" ] "run" (
     [
@@ -225,6 +318,46 @@ in
       "c1"
     ]
   ))
+  # The portal's new work on a cloud machine, in a place where one is
+  # given, and its listing of the places work may start in, each after
+  # the socket and the realm it was given. The work's own words follow
+  # the place and a `--`, which help doesn't read.
+  (holds ../portal/src/sprout.rs
+    (
+      portalNames
+      ++ [
+        "const NEEDS: &str = \"--need=cloud\";"
+        "named.chain([\"sprout\", \"-o\", \"json\", NEEDS])"
+        "format!(\"--in={place}\")"
+        "let work = [\"--\".to_owned(), sprout.words.clone()];"
+        "asked.chain(place).chain(work).collect()"
+      ]
+    )
+    "sprout"
+    (
+      socket
+      ++ realm
+      ++ [
+        "sprout"
+        "-o"
+        "json"
+        "--need=cloud"
+        "--in=somewhere"
+      ]
+    )
+  )
+  (holds ../portal/src/places.rs (portalNames ++ [ ".chain([\"places\", \"-o\", \"json\"])" ])
+    "places"
+    (
+      socket
+      ++ realm
+      ++ [
+        "places"
+        "-o"
+        "json"
+      ]
+    )
+  )
   # The shell's sessions: a hold, a join, a placing and a start.
   (holds ../quickshell/Sessions.qml [ "\"holds\", \"add\", \"--\"" ] "holds" (
     realm

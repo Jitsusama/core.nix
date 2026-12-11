@@ -41,10 +41,11 @@ and the Ways Into It.
   read: a row keeps its facts beside its title, not at the window's far edge;
   prose keeps its measure. One row grammar for the same thing everywhere.
   Teaching aids, key hints and legends sit a step away, shown on approach, not
-  at rest on the working surface. The one key line in a page's head is no
-  such hint: it's said once, above the work and apart from it, so a reader
-  who wasn't told learns ? exists, and it wins over this rule there alone.
-  Beside a row, a chart or a control, a hint still waits to be approached.
+  at rest on the working surface. A line of key help in a page's head was
+  once the exception; since 11 December 2026 it's a hint like any other
+  (`rulings.md`, The First Screen), and one quiet "?" is how a reader who
+  wasn't told learns the keys exist. The live sites' head draws the line
+  until the kit moves it (`sites.md`).
 - **Layers kept apart.** Places always show, at the top, at every width, never
   behind a menu or in a bottom bar: "ANY WINDOW WIDTH!" (2026-11-04). A way of
   seeing (list or chart) is a layer below places, secondary pages a quieter

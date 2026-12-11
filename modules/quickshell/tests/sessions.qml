@@ -308,6 +308,7 @@ ShellRoot {
         expect("a call held until he's back rings the want bell while he's marked here",
             JSON.stringify(callsHeard) === "[4,5]", JSON.stringify(callsHeard));
         bellAsksTheFocus(live, bells, heardAnew);
+        answerSoundsSofter(live, bells, marked);
         // One he puts off stays put off while its session stands on that
         // ask, though the daemon, whose hour for it is over or never began,
         // says nothing of it (this stand-in never does): among those put off,
@@ -688,6 +689,50 @@ ShellRoot {
         Niri.current = kept.current;
         Sessions.kittyPidRead = kept.pid;
         shownInKitty.setText("");
+    }
+
+    // An answer he didn't wait for, a reply the harness files as a want and
+    // marks, makes its own softer sound in the bell's place (Joel,
+    // 2026-12-11: "softer sound makes sense, and a slightly different
+    // one"): the bell stays silent for it, the sound is held as the bell is
+    // while his desktop marks him away, and a want whose mark is anything
+    // but true, or that says none, rings as an ask does, as does one whose
+    // presence speaks of another moment than the want the daemon rang for;
+    // and while notices are held neither sounds. Each row is the bells
+    // and the softer sounds one hearing adds; `marked` says the mark and
+    // tells the ask as new, and "quiet" holds notices for that row.
+    function answerSoundsSofter(live, bells, marked) {
+        const softer = () => Niri.spawns
+            .filter(one => one === "ring --volume=0.5 answer.oga").length;
+        const reply = { kind: "question", since: Sessions.rang(live).since,
+            said: "Answered you: it's on main", answer: true };
+        const rows = [
+            ["for an answer he didn't wait for", reply, "here", [0, 1]],
+            ["for an answer while he's marked away", reply, "away", [0, 0]],
+            ["for an ask that says no mark", { kind: "question", since: reply.since }, "here",
+                [1, 0]],
+            ["for a want whose mark isn't true", Object.assign({}, reply, { answer: "true" }),
+                "here", [1, 0]],
+            ["for an ask for his yes that says the mark",
+                Object.assign({}, reply, { kind: "approval" }), "here", [1, 0]],
+            ["for an ask for his yes that says the mark, while he's marked away",
+                Object.assign({}, reply, { kind: "approval" }), "away", [0, 0]],
+            ["for an answer of another moment than the want that rang",
+                Object.assign({}, reply, { since: "2026-12-11T00:00:00.000Z" }), "here", [1, 0]],
+            ["for an answer while notices are held", reply, "quiet", [0, 0]]
+        ];
+        const got = rows.map(([, wants, mark]) => {
+            live.presence.wants = wants;
+            const before = [bells(), softer()];
+            Quiet.on = mark === "quiet";
+            marked(Quiet.on ? "here" : mark, "changed");
+            Quiet.on = false;
+            return [bells() - before[0], softer() - before[1]];
+        });
+        live.presence.wants = undefined;
+        rows.forEach(([what, , , wanted], at) => expect(`the bell and the softer sound, ${what}`,
+            JSON.stringify(got[at]) === JSON.stringify(wanted),
+            `${JSON.stringify(got[at])} more, wanted ${JSON.stringify(wanted)}`));
     }
 
     // Whether the window with the keys shows a session (Sessions' focusCell

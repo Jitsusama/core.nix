@@ -48,11 +48,13 @@ mod placing;
 mod registered;
 mod rows;
 mod selecting;
+mod suggests;
 mod wheel;
 mod yanking;
 
 pub use jumping::Jump;
 pub use selecting::{Object, Of, Span};
+pub use suggests::{Row, Suggested};
 pub use yanking::Taken;
 
 /// How soon after the Return that gave a cell the keys another is the
@@ -465,6 +467,13 @@ pub enum Does {
         back: bool,
         every: bool,
     },
+    /// What could finish the name being typed after a command is
+    /// listed over the command line, none of it written: every
+    /// cell, or the buffers alone.
+    Lists {
+        said: String,
+        every: bool,
+    },
     /// What could finish the place being typed for new work is
     /// offered to the line that asks for it, which writes the first
     /// of them, or the last: what's typed so far, and whether he
@@ -578,6 +587,8 @@ pub struct Modes {
     /// The lines he ran on the command line, which its keys go
     /// back through (modes/history.rs).
     history: history::History,
+    /// What he sought on the search line, gone back through there.
+    sought: history::History,
     /// The work whose place the command line is asking for, while
     /// it asks (modes/placing.rs).
     placing: Option<String>,
@@ -587,6 +598,9 @@ pub struct Modes {
     /// Whether rows of the finder's list are being selected, from
     /// the one `V` was pressed on to the chosen one.
     rows: bool,
+    /// What the window last listed as able to finish the name typed
+    /// after a command (modes/suggests.rs).
+    listed: Option<suggests::Listed>,
     /// Until when what was last copied stays lit, where it still is.
     flash: Option<Instant>,
     /// What a `y` that waits for what to copy was pressed with,
@@ -624,9 +638,11 @@ impl Default for Modes {
             over: None,
             completing: None,
             history: history::History::default(),
+            sought: history::History::default(),
             placing: None,
             selects: None,
             rows: false,
+            listed: None,
             flash: None,
             yank: (None, None),
             register: None,
@@ -1167,7 +1183,7 @@ impl Modes {
     }
 
     /// Takes a figure as the start of a count or as more of one, said
-    /// at the line's right as Vim says one.
+    /// on the row under the line, where Vim says one.
     fn counts_on(&mut self, figure: char, count: Option<u32>) {
         let counted = count.unwrap_or(0).saturating_mul(10);
         let counted = counted.saturating_add(figure.to_digit(10).unwrap_or(0));
@@ -1302,9 +1318,9 @@ impl Modes {
                 self.waits_on(pair, count, now);
                 vec![]
             }
-            // A figure begins a count or goes on with one, said at the
-            // line's right as Vim says one; 0 begins none, since alone
-            // it's the key to a line's start.
+            // A figure begins a count or goes on with one, said on the
+            // row under the line, where Vim says one; 0 begins none,
+            // since alone it's the key to a line's start.
             (_, KeyCode::Char(figure @ '0'..='9'))
                 if plain && (figure != '0' || count.is_some()) =>
             {
@@ -1359,6 +1375,9 @@ impl Modes {
     /// sought anew at each key as his editor's `incsearch` seeks it,
     /// keeps it at Return, or gives the search up.
     fn search(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
+        if let Some(does) = self.sought_before(key) {
+            return does;
+        }
         let Mode::Search { typed, back } = &mut self.mode else {
             return vec![];
         };
@@ -2413,6 +2432,16 @@ mod tests {
             );
             assert_eq!(modes.mode, Mode::Normal);
         }
+        // Both read while the cell opened are typed ahead and no
+        // more: what's typed on from them is nobody's, as from any.
+        let mut modes = chose(now);
+        for ahead in [&first, &second] {
+            modes.waited(ahead, answered);
+        }
+        modes.answered(answered);
+        modes.keep();
+        assert_eq!(modes.mode, Mode::Normal);
+        assert!(modes.still_held(&letter('x'), soon), "x typed on was a key");
         // Ctrl+\ typed on from what was typed ahead is nobody's as
         // the rest is, and is sent to no cell once one has the keys.
         let mut modes = typed_ahead_of(now, answered);
@@ -2436,9 +2465,9 @@ mod tests {
         assert_eq!(modes.note, None, "the note outlived the count it said");
         // A key's own note takes its place and says nothing of them.
         modes.stand_on_the_counts(&counts);
-        modes.take(&letter(':'), pi(), Instant::now());
+        modes.take(&letter('x'), pi(), Instant::now());
         modes.counted();
-        assert_eq!(noted(&modes)[..2], ["q closes", "noh unlights"]);
+        assert_eq!(noted(&modes)[..2], ["x not here", "i types"]);
         // Nor does a note the window stands on the cell after it.
         let mut modes = normal();
         modes.stand_on_the_counts(&counts);
@@ -2792,13 +2821,16 @@ mod tests {
         assert_eq!(pressed(&mut modes, &[letter('Z')]), []);
         assert_eq!(modes.mode, Mode::Normal, "Z Z left the finder up");
         // So does :q, where the same line in normal closes the window,
-        // and the line says which of the two it closes here.
+        // and the menu over the line says which of the two it closes
+        // here.
         let mut modes = list();
         assert_eq!(pressed(&mut modes, &[letter(':')]), []);
         assert_eq!(modes.under(), Some("ga"), "the list left with the line");
-        assert_eq!(noted(&modes)[..2], ["q closes the finder", "noh unlights"]);
+        assert_eq!(modes.note, None, "the line named the commands");
         pressed(&mut modes, &[letter('q'), letter('u')]);
-        assert_eq!(noted(&modes), ["quit closes the finder"]);
+        let menu = modes.suggested().expect("a menu over the line");
+        let quit = (menu.rows[0].word.as_str(), menu.rows[0].about.as_str());
+        assert_eq!(quit, ("quit", "closes the finder"));
         pressed(&mut modes, &[key(KeyCode::Backspace, NONE)]);
         pressed(&mut modes, &[key(KeyCode::Backspace, NONE)]);
         let quit = [letter('q'), key(KeyCode::Enter, NONE)];
@@ -2885,7 +2917,10 @@ mod tests {
         modes.stand(&["no room to find"]);
         let quit = [letter(':'), letter('q'), key(KeyCode::Enter, NONE)];
         assert_eq!(pressed(&mut modes, &quit[..1]), [], "the line didn't open");
-        assert_eq!(noted(&modes)[..2], ["q closes", "noh unlights"]);
+        assert_eq!(
+            modes.note, None,
+            "what was said outlived the line's opening"
+        );
         assert_eq!(
             pressed(&mut modes, &quit[1..]),
             [Does::Leave],

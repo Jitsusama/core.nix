@@ -11,11 +11,14 @@
 //! and nothing here that moves a cursor. The cell stays joined under
 //! it, and what it says meanwhile is answered as ever.
 //!
-//! The program reads the log of a session on this machine alone. A
-//! cell whose session's log is on another goes back to its cell at
-//! once, and the line says so.
+//! The program reads the log of a session on this machine, and asks
+//! the window's own node for a session with no log here, at the
+//! socket it's named. A record nobody gave goes back to its cell at
+//! once, and the line says why in what the program said last: the
+//! node's refusal, in the node's words.
 
 use std::io::{self, Write};
+use std::path::Path;
 use std::time::Instant;
 
 use terminal_kit::Exit;
@@ -61,17 +64,24 @@ struct Shown {
     says: Vec<String>,
 }
 
-impl Default for Recorded {
+impl Recorded {
     /// The program is the one beside the portal's own, as the two
     /// are installed, so the record is read by the code the window
-    /// was built with, whatever his path names.
-    fn default() -> Self {
+    /// was built with, whatever his path names. It is named the
+    /// socket of the node the window's cells are read from, to ask
+    /// for a session whose log isn't on this machine: a socket whose
+    /// path is no text can't be named in words, and none is.
+    pub(super) fn of(socket: &Path) -> Self {
         let beside = std::env::current_exe().ok().and_then(|portal| {
             let program = portal.with_file_name(PROGRAM);
             program.to_str().map(str::to_owned)
         });
+        let mut program = vec![beside.unwrap_or_else(|| PROGRAM.to_owned())];
+        if let Some(socket) = socket.to_str() {
+            program.extend(["--socket".to_owned(), socket.to_owned()]);
+        }
         Self {
-            program: vec![beside.unwrap_or_else(|| PROGRAM.to_owned())],
+            program,
             shown: None,
             count: 0,
         }
@@ -84,12 +94,23 @@ impl<Out: Write> Window<Out> {
     /// closes the window and what goes to the cell before this one
     /// go back to the cell instead: `:q` closes what he's in, as it
     /// closes the finder, and the cell is what he was in before.
+    ///
+    /// What is sent goes to the cell under the record: its Escape
+    /// cancels what pi is doing though the record is what he reads,
+    /// and the record's program takes nothing typed, so its terminal
+    /// would only write the bytes back over the page. They are spelt
+    /// as the record's screen asks, which is as a terminal asked for
+    /// nothing is sent them.
     pub(super) fn recording(&mut self, does: Vec<Does>) -> Vec<Does> {
         let mut rest = Vec::with_capacity(does.len());
         for does in does {
             match does {
                 Does::Record => self.records(),
                 Does::Leave | Does::Back if self.recorded.shown.is_some() => self.unrecords(),
+                Does::Send(bytes) => match &self.recorded.shown {
+                    Some(shown) => shown.under.write(bytes),
+                    None => rest.push(Does::Send(bytes)),
+                },
                 other => rest.push(other),
             }
         }
@@ -186,15 +207,17 @@ impl<Out: Write> Window<Out> {
             Said::Exit => {
                 let ended = shown.ended;
                 let name = cut(&self.cell.name, NAMED);
+                // The program ends so for a session with no log here
+                // whose node gave none, having written why last: the
+                // node's own sentence where it refused, which names
+                // the machine the session runs on.
                 let note = if ended == Some(i32::from(Exit::NotFound.code())) {
-                    // A KNOWN WRONG, said as one: the node knows
-                    // which machine holds the session and the cell
-                    // doesn't carry it, so no machine is named.
-                    let elsewhere = format!("{name}'s record isn't on this machine");
-                    vec![elsewhere, "not read from here yet".to_owned()]
+                    format!("{name}'s record isn't on this machine")
                 } else {
-                    vec![format!("the record of {name} ended"), self.last_said()]
+                    format!("the record of {name} ended")
                 };
+                let mut note = vec![note, self.last_said()];
+                note.retain(|part| !part.is_empty());
                 self.unrecords();
                 let parts: Vec<&str> = note.iter().map(String::as_str).collect();
                 self.modes.stand(&parts);
@@ -231,10 +254,40 @@ impl<Out: Write> Window<Out> {
         }
     }
 
+    /// Whether what he looks at is a record and not the cell under
+    /// it: one is shown over the cell the window is on, and the keys
+    /// are the window's. The shell is then told no cell is looked
+    /// at, so a cell that comes to want him under its record rings
+    /// as one he can't see does. Keys given back show the cell as
+    /// the same key is heard, so it's said looked at from that key.
+    pub(super) fn reads_a_record(&self) -> bool {
+        let shown = self.recorded.shown.as_ref();
+        shown.is_some_and(|shown| shown.cell == self.join) && self.modes.mode != Mode::Cell
+    }
+
     /// What the line says of the record shown, while it says nothing
     /// else: that it is one, of which cell, and what goes back.
     pub(super) fn record_says(&self) -> Option<&[String]> {
         let shown = self.recorded.shown.as_ref()?;
         Some(shown.says.as_slice())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    use super::*;
+
+    #[test]
+    fn the_program_is_named_the_socket_of_the_window_s_own_node() {
+        let socket = "/run/user/1000/mycelium/home.sock";
+        let program = Recorded::of(Path::new(socket)).program;
+        assert!(program[0].ends_with(PROGRAM), "the program: {program:?}");
+        assert_eq!(program[1..], ["--socket", socket], "its node's socket");
+        // A path that is no text can't be a word of the program's.
+        let odd = Path::new(OsStr::from_bytes(b"/run/\xff.sock"));
+        assert_eq!(Recorded::of(odd).program.len(), 1, "no socket named");
     }
 }

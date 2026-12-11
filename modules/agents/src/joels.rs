@@ -53,6 +53,14 @@ impl JoelCan {
 /// shell's and the locked node's to one spelling (checks.nix).
 const SECRET_ASK: &str = "secret-ask";
 
+/// Whether a want asks for a secret. Its whole ask is then no words of
+/// its session's but what the node reads to release it, the item it
+/// names and the command it's for, so nothing that draws a want's
+/// whole ask may draw this one's (drawer.rs).
+pub fn asks_a_secret(wants: &Value) -> bool {
+    wants.get("kind").and_then(Value::as_str) == Some(SECRET_ASK)
+}
+
 /// Whether a session's want is truly on Joel (the shell's Waiting.asksJoel). A yes it
 /// waits for, or a run stuck without him, only his keys answer. An action
 /// stands only while its quest, or the session itself, has something he

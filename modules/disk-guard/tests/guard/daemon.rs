@@ -1,3 +1,4 @@
+use crate::waiting::Waited;
 use disk_guard::band::Band;
 use disk_guard::clock::Tick;
 use disk_guard::config::Config;
@@ -501,24 +502,20 @@ fn a_call_stops_a_measure_of_what_holds_the_disks_until_it_ends() {
         "a measure of what holds the disks began while a call was on: {kept:?}"
     );
     calls_heard(&runtimes, "off", 0);
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while walks(&home, "holders").is_empty() && std::time::Instant::now() < deadline {
+    let mut waited = Waited::pausing(std::time::Duration::from_millis(50));
+    while walks(&home, "holders").is_empty() {
         guard.step(&tick_at(at), &CALM).unwrap();
         at += 5.0;
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        waited.pauses(|| "a measure once the call ended".to_owned());
     }
     let walked = walks(&home, "holders");
-    assert_eq!(
-        walked.len(),
-        1,
-        "no measure came once the call ended: {walked:?}"
-    );
+    assert_eq!(walked.len(), 1, "one measure and no more: {walked:?}");
 }
 
 #[test]
 fn a_call_begun_under_a_measure_of_what_holds_the_disks_cuts_it_short() {
     use std::os::unix::fs::OpenOptionsExt;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
     // On 8 December a measure read 20 GB in nine minutes at 70 MB a
     // second, and a call begun under it would have had it read on.
     let home = Home::new();
@@ -532,29 +529,28 @@ fn a_call_begun_under_a_measure_of_what_holds_the_disks_cuts_it_short() {
     guard.step(&tick_at(0.0), &CALM).unwrap();
     calls_heard(&runtimes, "on", 0);
     guard.step(&tick_at(5.0), &CALM).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(10);
     let writing = || {
         fs::File::options()
             .write(true)
             .custom_flags(libc::O_NONBLOCK)
             .open(&kept)
     };
-    while writing().is_err() && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    crate::waiting::until("the measure's thread to read the pipe", || {
+        writing().is_ok()
+    });
     let mut at = 10.0;
     let mut stepped_until = |says: &str, lines: usize| {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while walks(&home, "holders").len() < lines && Instant::now() < deadline {
+        let mut waited = Waited::pausing(Duration::from_millis(50));
+        while walks(&home, "holders").len() < lines {
             calls_heard(&runtimes, says, 0);
             guard.step(&tick_at(at), &CALM).unwrap();
             at += 5.0;
-            std::thread::sleep(Duration::from_millis(50));
+            waited.pauses(|| format!("{lines} measures journaled with a call {says}"));
         }
         walks(&home, "holders")
     };
     let walked = stepped_until("on", 1);
-    assert_eq!(walked.len(), 1, "the measure never ended: {walked:?}");
+    assert_eq!(walked.len(), 1, "one measure and no more: {walked:?}");
     assert_eq!(
         walked[0]["cut_short"], true,
         "a measure read on through a call begun under it: {walked:?}"
@@ -566,11 +562,7 @@ fn a_call_begun_under_a_measure_of_what_holds_the_disks_cuts_it_short() {
         "a guard started again wouldn't take a measure cut short for unfinished: {memory}"
     );
     let walked = stepped_until("off", 2);
-    assert_eq!(
-        walked.len(),
-        2,
-        "no measure came once the call ended: {walked:?}"
-    );
+    assert_eq!(walked.len(), 2, "one more and no more: {walked:?}");
     assert!(
         walked[1]["cut_short"].is_null() && walked[1]["spared"].is_u64(),
         "the measure begun again wasn't whole: {walked:?}"
@@ -1461,16 +1453,16 @@ fn a_measure_of_what_holds_the_disks_journals_what_it_read() {
     let home = Home::new();
     home.cold_scratch("build");
     let mut guard = home.guard(home.config("100%", "100%"));
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let mut waited = Waited::pausing(std::time::Duration::from_millis(50));
     let mut at = 0.0;
     let mut walls = Vec::new();
-    while walks(&home, "holders").is_empty() && std::time::Instant::now() < deadline {
+    while walks(&home, "holders").is_empty() {
         let tick = tick_at(at);
         walls.push(tick.wall);
         guard.step(&tick, &CALM).unwrap();
         at += 5.0;
         // Its thread is joined at the next step that finds it done.
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        waited.pauses(|| "the measure to be journaled".to_owned());
     }
     let walked = walks(&home, "holders");
     assert_eq!(
@@ -1565,17 +1557,16 @@ fn a_guard_started_again_with_a_source_gone_waits_to_measure() {
 fn measured_by_a_first_guard(home: &Home, config: &Config) -> (f64, serde_json::Value) {
     // A scratch gives the measure a folder to size.
     home.cold_scratch("build");
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let mut waited = Waited::pausing(std::time::Duration::from_millis(50));
     let mut at = 0.0;
     let finished = |home: &Home| home.memory()["holders_measured"]["took"].as_f64() > Some(0.0);
     let mut guard = home.guard(config.clone());
     // The memory reads only once a step has saved it, which the first does.
-    while !(at > 0.0 && finished(home)) && std::time::Instant::now() < deadline {
+    while !(at > 0.0 && finished(home)) {
         guard.step(&tick_at(at), &CALM).unwrap();
         at += 5.0;
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        waited.pauses(|| "the first guard to finish a measure".to_owned());
     }
-    assert!(finished(home), "the first guard didn't finish a measure");
     let began = home.memory()["holders_measured"]["at"].clone();
     assert!(began.is_f64(), "the measure wasn't kept");
     (at, began)
@@ -6581,19 +6572,21 @@ fn measured_and_resting(home: &Home, manager: &Manager) -> Guard {
     guard.freeze_with(Box::new(manager.clone()));
     home.writer(700, &app(uid()), 0);
     // The measure runs at idle, which on a loaded builder has taken past
-    // 30 s to start; the wait ends as soon as it's seen to finish.
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(300);
+    // 30 s to start; the wait ends as soon as it's seen to finish. It
+    // had five minutes before waits were judged by what an idle thread
+    // is given, and a disk that holds it up is measured by none of that.
+    let mut waited = Waited::pausing(std::time::Duration::from_millis(50))
+        .outlasting(std::time::Duration::from_mins(5));
     let measured = |home: &Home| home.memory()["holders_measured"]["took"].as_f64() > Some(0.0);
     let mut stepped = false;
     // The step's monotonic clock, which times the rests, stays put however
     // long the measure takes, so the rest its first pass began holds over
     // every step a test takes next.
-    while !(stepped && measured(home)) && std::time::Instant::now() < deadline {
+    while !(stepped && measured(home)) {
         guard.step(&tick(), &CALM).unwrap();
         stepped = true;
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        waited.pauses(|| "the measure of holders to end".to_owned());
     }
-    assert!(measured(home), "the measure of holders never ended");
     guard
 }
 
@@ -6894,17 +6887,18 @@ fn the_opens_a_watch_hears_are_kept_and_its_own_marks_heard() {
             ..tick()
         }
     };
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    // Each look moves the guard's wall clock on, so they are few: a
+    // tenth of a second apart at first and a quarter further each time.
+    let mut waited = Waited::pausing(std::time::Duration::from_millis(100));
     let kept = loop {
         guard.step(&later(), &CALM).unwrap();
         let kept: Uses = disk_guard::state::load(&home.root.join("state/uses.json"))
             .unwrap()
             .unwrap_or_default();
-        let heard = kept.opened.contains_key(&rlib) && kept.opened.contains_key(&lock);
-        if heard || std::time::Instant::now() > deadline {
+        if kept.opened.contains_key(&rlib) && kept.opened.contains_key(&lock) {
             break kept;
         }
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        waited.pauses(|| format!("both opens heard and kept: {kept:?}"));
     };
     assert!(kept.watched.contains_key(&deps), "{kept:?}");
     assert!(
@@ -6981,14 +6975,6 @@ fn listening(reads: &'static [Read]) -> Listening {
     }
 }
 
-/// Waits up to `seconds` for `done`.
-fn within(seconds: u64, mut done: impl FnMut() -> bool) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
-    while !done() && std::time::Instant::now() < deadline {
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-}
-
 #[test]
 fn a_guard_hears_through_failed_reads_that_pass_before_five() {
     // A read can fail and pass, as running short of memory does, so only
@@ -7000,14 +6986,16 @@ fn a_guard_hears_through_failed_reads_that_pass_before_five() {
     ];
     let started = wall();
     let listening = listening(&READS);
-    // Eight failed reads pause a second each; the rest of the wait is
-    // for a loaded builder, where twenty seconds saw seven reads.
-    within(120, || listening.read.load(Ordering::SeqCst) >= READS.len());
-    assert!(
-        listening.read.load(Ordering::SeqCst) >= READS.len(),
-        "the listener stopped reading after {} reads, though none failed five in a row",
-        listening.read.load(Ordering::SeqCst)
-    );
+    // Eight failed reads pause a second each, and a loaded builder has
+    // seen seven reads in twenty seconds: a listener that stopped
+    // reading, though none failed five in a row, is taken as hung
+    // here, which says how many reads it made.
+    let made = || listening.read.load(Ordering::SeqCst);
+    let mut waited = Waited::begun();
+    while made() < READS.len() {
+        let stopped = || format!("each of the listener's reads: it made {}", made());
+        waited.pauses(stopped);
+    }
     let hears = listening.guard.hears();
     assert!(
         hears.contains(&listening.deps),
@@ -7024,15 +7012,12 @@ fn a_guard_hears_through_failed_reads_that_pass_before_five() {
 /// many reads it made once they turned.
 fn ends_deaf(reads: &'static [Read]) -> usize {
     let mut listening = listening(reads);
-    let tries = u64::from(disk_guard::daemon::LISTEN_TRIES);
-    // A failed read pauses a second; the rest of the wait is for a
-    // loaded builder, where three seconds over fell short.
-    within(tries + 60, || listening.guard.hears().is_empty());
-    let hears = listening.guard.hears();
-    assert!(
-        hears.is_empty(),
-        "a guard whose listener ended ({reads:?}) still heard {hears:?}"
-    );
+    // A failed read pauses a second, and longer on a loaded builder.
+    let mut waited = Waited::begun();
+    while !listening.guard.hears().is_empty() {
+        let hears = listening.guard.hears();
+        waited.pauses(|| format!("a guard whose listener ended ({reads:?}) deaf: {hears:?}"));
+    }
     let later = Tick {
         wall: wall() + 3700.0,
         monotonic: 7300.0,
@@ -7089,21 +7074,21 @@ fn a_deps_made_anew_is_marked_again_within_the_hour() {
         .arg(&rlib)
         .output()
         .unwrap();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    // Few looks, as each moves the guard's wall clock on.
+    let mut waited = Waited::pausing(std::time::Duration::from_millis(100));
     let mut seconds = 3601.0;
-    let kept = loop {
+    loop {
         // Each step late enough after the last that the guard saves.
         seconds += 400.0;
         guard.step(&at(seconds), &CALM).unwrap();
         let kept: Uses = disk_guard::state::load(&home.root.join("state/uses.json"))
             .unwrap()
             .unwrap_or_default();
-        if kept.opened.contains_key(&rlib) || std::time::Instant::now() > deadline {
-            break kept;
+        if kept.opened.contains_key(&rlib) {
+            break;
         }
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    };
-    assert!(kept.opened.contains_key(&rlib), "{kept:?}");
+        waited.pauses(|| format!("the open heard and kept: {kept:?}"));
+    }
 }
 
 #[test]

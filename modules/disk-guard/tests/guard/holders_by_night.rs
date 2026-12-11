@@ -21,7 +21,6 @@ use std::fs;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 /// Half a day, in seconds.
 const HALF: f64 = 12.0 * 3600.0;
@@ -84,6 +83,7 @@ fn heard_first(heard: &Mutex<Vec<String>>, said: &[&str]) {
 /// which ends once the journal holds the measure's walk.
 /// A measure reads the sizes the last kept before it sizes a place, so
 /// a pipe in their place holds its thread until the hold has begun.
+#[track_caller]
 fn cut_short(home: &Home, guard: &mut Guard, mark: &Path, wall: f64) {
     let kept = home.root.join("state/sized.json");
     crate::collecting::silent_pipe(&kept);
@@ -100,10 +100,9 @@ fn cut_short(home: &Home, guard: &mut Guard, mark: &Path, wall: f64) {
             .custom_flags(libc::O_NONBLOCK)
             .open(&kept)
     };
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while writing().is_err() && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    crate::waiting::until("the measure's thread to read the pipe", || {
+        writing().is_ok()
+    });
     until(guard, wall + 60.0, &|| !walks(home, "holders").is_empty());
     let walked = walks(home, "holders");
     assert_eq!(

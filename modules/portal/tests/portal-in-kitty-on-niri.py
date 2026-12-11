@@ -134,6 +134,9 @@ second kitty runs the portal as the first did, with no cell named. It fails
 unless the window is titled by the cell he chose in the first, the portal's
 line saying Normal and no finder over it, which takes the portal keeping
 where he was;
+unless `:` and Up, before any line is run in it, give the line the first
+window ran last, which takes the portal keeping the lines he ran in a file
+the realm's next window opens with;
 unless `:Sprout`, some work and Return have the line say the machine that
 work started on, and then, no key pressed, the window titled by the cell of
 that work, which takes the portal running the node's command with the work
@@ -191,9 +194,10 @@ SOUGHT = "waits on"
 # That line from its second word, with the end of line a yank by letters
 # takes where it ends on the square past the line's last letter.
 TO_ITS_END = "on  rooms link to rooms\n"
-# What the portal's line opens with in Normal, while whole lines are
-# selected, and while letters are.
+# What the portal's line opens with in Normal, while a command is typed,
+# while whole lines are selected, and while letters are.
 NORMAL = "NOR"
+COMMANDING = "CMD"
 LINES = "V-L"
 LETTERS = "VIS"
 # What the stand-in node says the cell that needs Joel does now: the first
@@ -254,12 +258,23 @@ UNLISTS = "jdd"
 UNLISTED = "buffer 2 deleted"
 KEPT = "1 #h"
 COME_TO = "2 %a"
+# The line the first window ran last, which closed it, as the command line
+# of the next says it once Up has gone back to it.
+RAN_LAST = ":q"
+# A row of the list over the command line once `:bu` is typed, which is a
+# command that name could be and what it does, and a row of it once `:b `
+# is, which is the second buffer by its address and its name.
+COULD_BE = "buffers  lists"
+FITS = "STEWRD  The Steward Keeps"
 # The chosen cell's name as a row of a list says it.
 CHOSEN_NAMED = "The Steward Keeps What Waits on Joel"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
-CELL = "Esc"
+CELL = "INS"
 FINDER = "Cells"
+# Every word the portal's line may open with, which tells the line from the
+# row under it, where a note or what's typed stands only for a moment.
+MODES = (NORMAL, LINES, LETTERS, CELL, COMMANDING)
 # The list a level out names the list of what needs Joel by this, and in
 # that list the stand-in node's one cell that needs him asks this.
 NEEDING = "Needs you"
@@ -491,7 +506,7 @@ class Desk:
         press("-k", "Escape")
         self.held(lambda: self.opens(NORMAL), "Escape hadn't given Normal")
         press(":q")
-        self.held(lambda: ":q" in line(self.listening), "the line didn't hold the command typed")
+        self.held(lambda: ":q" in under(self.listening), "the line didn't hold the command typed")
         press("-k", "Return")
         self.held(lambda: not titles(), "the window stayed open after :q", closing=True)
 
@@ -534,10 +549,21 @@ def copied() -> list[str]:
     return [yanked.strip() for yanked in clipboard().splitlines()]
 
 
-def line(listening: str) -> str:
-    """Give the last row of kitty's screen that holds anything, which is the portal's line."""
+def under(listening: str) -> str:
+    """Give the last row of kitty's screen that holds anything: what's typed, a note or the line."""
     rows = [row.strip() for row in screen(listening).splitlines() if row.strip()]
     return rows[-1] if rows else ""
+
+
+def line(listening: str) -> str:
+    """Give the portal's line, which a note or what's typed may stand under for a moment.
+
+    The row under the line is blank but for that moment, so the line is the last row that
+    holds anything or the one before it: whichever opens with a mode's name, as only the
+    line does.
+    """
+    rows = [row.strip() for row in screen(listening).splitlines() if row.strip()]
+    return next((row for row in reversed(rows[-2:]) if row.split()[0] in MODES), "")
 
 
 def until(
@@ -639,7 +665,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: opens(NORMAL), "Escape hadn't given Normal")
     shot(pictures, "2-escape")
     press(f"/{SOUGHT}")
-    held(lambda: f"/{SOUGHT}" in line(desk.listening), "the line didn't hold the search typed")
+    held(lambda: f"/{SOUGHT}" in under(desk.listening), "the line didn't hold the search typed")
     press("-k", "Return")
     held(lambda: opens(NORMAL), "Return hadn't ended the search")
     shot(pictures, "3-slash-a-pattern-return")
@@ -709,6 +735,35 @@ def listed_as_buffers(desk: Desk) -> None:
     )
 
 
+def by_what_fits(desk: Desk, pictures: Path) -> None:
+    """List what a command's name could be as it's typed, and the buffers after `:b`.
+
+    And hold the line to saying of the cells what Normal's says while a command is typed.
+    """
+    held, shows = desk.held, desk.shows
+    press(":bu")
+    held(lambda: shows(COULD_BE), "a name typed after : hadn't listed the commands it could be")
+    shot(pictures, "29c3-commands-listed")
+    press("-k", "Escape")
+    held(lambda: not shows(COULD_BE), "the list of commands outlived the line it was over")
+    press(":b ")
+    held(lambda: shows(FITS), ":b and a space hadn't listed the buffers a name could be")
+    shot(pictures, "29c4-buffers-listed")
+    press("-k", "Escape")
+    held(lambda: not shows(FITS), "the list of buffers outlived the line it was over")
+    held(lambda: desk.opens(NORMAL), "Escape on the command line hadn't given Normal")
+    # While a command is typed the line says of the cells what it says
+    # in Normal, and names no command.
+    of_cells = line(desk.listening).split()[1:]
+    press(":")
+    held(lambda: under(desk.listening) == ":", ": hadn't opened the command line")
+    said = "the line said otherwise of the cells while a command was typed than in Normal"
+    held(lambda: line(desk.listening).split() == [COMMANDING, *of_cells], said)
+    shot(pictures, "29c5-nothing-typed")
+    press("-k", "Escape")
+    held(lambda: desk.opens(NORMAL), "Escape on an empty command line hadn't given Normal")
+
+
 def among_buffers(desk: Desk, pictures: Path, title: str, left: str) -> None:
     """Go back a buffer, list the two, leave the list and come back, unlist one and browse.
 
@@ -732,6 +787,7 @@ def among_buffers(desk: Desk, pictures: Path, title: str, left: str) -> None:
     shot(pictures, "29c2-bracket-capital-b")
     press(TO_THE_FIRST)
     held(lambda: titles() == [title], "[ and B hadn't opened the first buffer")
+    by_what_fits(desk, pictures)
     listed_as_buffers(desk)
     press(UNLISTS)
     held(lambda: shows(UNLISTED), "j, d and d hadn't said the second buffer taken off the list")
@@ -1397,6 +1453,16 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     shot(pictures, "30-bare-again")
     press("-k", "Escape")
     desk.held(lambda: desk.opens(NORMAL), "Escape hadn't taken the keys from the cell")
+    # Nothing is run in this window yet, so what Up gives is another's.
+    press(":")
+    press("-k", "Up")
+    desk.held(
+        lambda: under(desk.listening) == RAN_LAST,
+        "Up on the command line hadn't given the line the window before ran last",
+    )
+    shot(pictures, "30-the-line-ran-last")
+    press("-k", "Escape")
+    desk.held(lambda: desk.opens(NORMAL), "Escape hadn't put the command line away")
     press(":ls")
     press("-k", "Return")
     desk.held(
