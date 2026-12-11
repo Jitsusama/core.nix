@@ -126,6 +126,11 @@ async fn a_carry_whose_session_began_nowhere_sends_no_trees_on_alone() {
         (json!("failed"), json!("start-unsent")),
         "its carry stands failed by the step of a start that began nothing"
     );
+    assert_eq!(
+        arose_kept(&skiff),
+        json!("there"),
+        "tern refused its session, and trees left alone after that say nothing wider"
+    );
 }
 
 // The trees' start so left alone says nothing of its own of where
