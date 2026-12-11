@@ -80,22 +80,22 @@
 //! the slice as it is read, every program reclaims for itself during
 //! a give-up, the giver of ended work's cache (`src/leftovers.rs`)
 //! asks the same cgroups for the same pages on a thread of its own,
-//! and a cgroup under the slice with a floor of its own keeps what
-//! the slice's figure counts. Where the kernel gives less, or takes
-//! no such ask, the whole ask is made the plain way, held as said
-//! further down, so no give-up is left with less than the plain ask
-//! gave it, only later: the plain ask waits for the kernel to answer
-//! the one for cache, and the line says how long that took. For
-//! [`AGAIN`] after the kernel says idle cache gave less, every ask
-//! of the same trouble goes the plain way:
+//! and, where the jobs slice's own count sizes the ask, a cgroup
+//! under it with a floor of its own keeps what that count takes in.
+//! Where the kernel gives less, or takes no such ask, the whole ask
+//! is made the plain way, held as said further down, so no give-up is
+//! left with less than the plain ask gave it, only later: the plain
+//! ask waits for the kernel to answer the one for cache, and the line
+//! says how long that took. For [`AGAIN`] after the kernel says idle
+//! cache gave less, every ask of the same trouble goes the plain way:
 //! the give-up's own asks, and those of one come back within
 //! [`AGAIN`] of its end. So a give-up asked every few seconds, or
 //! come straight back, pays that wait once, and one that lasts for
 //! hours is asked for its cache again, since what made an answer
-//! short (running work, the giver's own ask) may pass. Where it
-//! never does, each short answer in a row doubles how long the cache
-//! is left alone, up to [`ALONE`], so a give-up of six hours waits on
-//! a short answer under thirty times, not at each of its eighty or so
+//! short (running work, the giver's own ask) may pass. Where it never
+//! does, each short answer in a row doubles how long the cache is
+//! left alone, up to [`ALONE`], so a give-up of six hours waits on a
+//! short answer under thirty times, not at each of its eighty or so
 //! asks; one whose cache meets an ask now and then waits more often,
 //! since a met ask ends the row. A row lasts as long as the trouble,
 //! however far apart its asks fall and whatever each was for. It
@@ -103,11 +103,10 @@
 //! meets and at the first ask of a give-up that begins [`AGAIN`] or
 //! more after the last ended: that one is asked for its cache first,
 //! as every give-up was before, and a short answer to it is the first
-//! of a row. Left alone, an ask gets what the plain way gives and
-//! no more: the
-//! part a short cache ask would have given besides is gone. Its line
-//! says how long ago the kernel's short answer came, counted from
-//! that answer, and how long from then the cache is left alone.
+//! of a row. Left alone, an ask gets what the plain way gives and no
+//! more: the part a short cache ask would have given besides is gone.
+//! Its line says how long ago the kernel's short answer came, counted
+//! from that answer, and how long from then the cache is left alone.
 //!
 //! The idle cache is asked of each group right under the user's
 //! service: the group that holds the jobs slice and every slice
@@ -266,9 +265,9 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
-/// The most that is asked back at once, of the groups under the user's
-/// service and the jobs slice between them, in bytes: a gibibyte, more than the high
-/// watermark of about 375 MB.
+/// The most that is asked back at once, of the groups under the
+/// user's service and the jobs slice between them, in bytes: a
+/// gibibyte, more than the high watermark of about 375 MB.
 pub const WHOLE: u64 = 1 << 30;
 
 /// The least that is asked back at once, in bytes: where free memory is
