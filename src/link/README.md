@@ -57,7 +57,9 @@ note names it. What else a move must see to:
   what they alone name.
 - A doc's link that named a module of `mod.rs` no longer resolves
   from the new file, and nothing the gate runs says so: the head gives
-  the link its full path at the doc's end, in a commit of its own.
+  the link its full path at the doc's end, in a commit of its own. A
+  link left behind in `mod.rs` to a name that moved, and that `mod.rs`
+  no longer names in a `use`, is given its path the same way.
 - Cases of `tests/sources.rs` open `dial.rs`, `copies.rs`,
   `hyphae.rs`, `hyphae/counted.rs` and `mod.rs` by path, and fail
   when one is gone: the head that moves one, or moves out of `mod.rs`
