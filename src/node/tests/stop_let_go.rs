@@ -24,7 +24,7 @@ pub(super) fn eased(dir: &Path) -> (Shared<Memory>, Session, jiff::Timestamp) {
 
 /// What [`eased`] makes of skiff as `carried`, a carry it carries on
 /// for its own node.
-fn eases(
+pub(super) fn eases(
     dir: &Path,
     (mut skiff, session, began): (Shared<Memory>, Session, jiff::Timestamp),
 ) -> (Shared<Memory>, Session, jiff::Timestamp) {
@@ -243,6 +243,15 @@ async fn a_start_the_limits_paced_is_kept_as_a_failure_arisen_here() {
 // that brings it back is that session's own resume, its first this
 // hour, which the limits pacing new work leave uncounted, and its
 // holder is given it though agents started their most this hour.
+// That the limits stood in the way is shown by the pacing start's
+// own assert, before the carry fails. The presence says the folder
+// its session ran in, as a session's own does, and the carry's line
+// keeps that folder, as a running node has both: the resume is
+// given in that folder, whichever of the two gave it, within the
+// fence the agent asking here declares, and the book says it
+// reopens the listed row, which the case before this one has none
+// of. Our council on this (000304, 11 December 2026) found nothing
+// read after the failure that told the two cases apart.
 #[tokio::test]
 async fn a_paced_starts_session_still_listed_as_ended_is_resumed_past_the_limits() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -255,10 +264,19 @@ async fn a_paced_starts_session_still_listed_as_ended_is_resumed_past_the_limits
     let why = paced_at_its_start(&skiff).await;
     let failing = carry_fails(&skiff, (&session, began), "node@skiff", ("start", &why));
     let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
-    assert_eq!(
-        given[given.len() - 3..],
-        ["pi", "--session", "s-harbour"],
+    assert!(
+        given.ends_with(&["pi", "--session", "s-harbour"].map(str::to_owned)),
         "its holder is given pi's resume of the session: {given:?}"
+    );
+    let harbour = dir.path().join("harbour");
+    assert_eq!(
+        Path::new(given_after(&given, "--folder")),
+        harbour,
+        "in the folder it ran in: {given:?}"
+    );
+    assert!(
+        given_after(&given, "--within").contains("\"PI_SANDBOX=fence\""),
+        "within the fence the agent asking declares: {given:?}"
     );
     let back = booked_last(dir.path());
     let of = &back["left_with_no_starter"];
@@ -266,6 +284,11 @@ async fn a_paced_starts_session_still_listed_as_ended_is_resumed_past_the_limits
         (of, &back["resumes"], &back["refused"]),
         (&json!("s-harbour"), &json!("s-harbour"), &Value::Null),
         "the book's newest line is that resume, which no limit refused: {back}"
+    );
+    assert_eq!(
+        back["reopens"],
+        json!("s-harbour"),
+        "and it reopens the row skiff lists: {back}"
     );
     assert_eq!(
         arose_kept(&skiff),
