@@ -252,7 +252,18 @@
 # each session begun once, through the node, as it was, 18 of them for
 # the reopen under orchestrators saying what the shell and its node said
 # where ten given back began none, which only that machine's journal
-# holds, and waiting for its node to list them no more before the press.
+# holds, and waiting for its node to list them no more before the press,
+# then raised by 10 that day to the 48070 counted, for the removal
+# stopped by itself: only an account's own manager shows the
+# clipboard's unit having it started again, and what is copied after
+# that stop gone with the session,
+# then raised by 121 that day to the 48191 counted, for a second boot
+# inside the first's minute: only a machine powered off again before any
+# session of the boot before said itself shows the node's kept lines
+# standing through it, and each session back once after it,
+# then raised by 5 that day to the 48196 counted, for the ask Deal With
+# It names: only the agents daemon serving its row to the shell that
+# reads it shows the field one writes being the field the other reads.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -269,7 +280,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 48060;
+    vm-test-lines = 48196;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

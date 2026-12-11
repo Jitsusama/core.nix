@@ -78,11 +78,19 @@ impl Cell {
     /// creates"), so the name he was given finds it for its whole
     /// life. An id shorter than that is no session's the mesh named.
     pub fn was_present_as(&self, said: &str) -> bool {
-        let plain: Vec<char> = self.session.chars().filter(|one| *one != '-').collect();
-        let own = plain.len().checked_sub(8).map(|from| &plain[from..]);
-        let own = own.map(|own| own.iter().collect::<String>());
-        own.is_some_and(|own| own.eq_ignore_ascii_case(said))
+        present_as(&self.session, said)
     }
+}
+
+/// Whether `said` is the address the session of id `session` was
+/// first present as (`Cell::was_present_as`), which a session the
+/// node holds no cell for is still known by.
+#[must_use]
+pub fn present_as(session: &str, said: &str) -> bool {
+    let plain: Vec<char> = session.chars().filter(|one| *one != '-').collect();
+    let own = plain.len().checked_sub(8).map(|from| &plain[from..]);
+    let own = own.map(|own| own.iter().collect::<String>());
+    own.is_some_and(|own| own.eq_ignore_ascii_case(said))
 }
 
 /// A window's title as the name of what it works on: the words between

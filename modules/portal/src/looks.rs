@@ -18,7 +18,9 @@
 //! never run by the portal. An address on the web is opened, on his
 //! Return, by the desktop's own opener (opener.rs), and so is a file
 //! of words or a picture that lies on the machine the portal runs
-//! on (here.rs); anything else is only ever said.
+//! on (here.rs), or a copy of one that lies on another, where its
+//! look names one (whole.rs); anything else is only ever said, or
+//! leads to the cell of the session that points at it.
 
 use serde_json::Value;
 use terminal_kit::layout::one_line;
@@ -27,10 +29,12 @@ use crate::cells;
 
 pub mod answer;
 mod here;
+pub mod offers;
 mod web;
 pub mod whole;
 
 pub use answer::Answer;
+pub use offers::Offers;
 use web::{on_the_web, plain};
 pub use whole::Whole;
 
@@ -107,6 +111,9 @@ pub struct Look {
     /// Whether it asks him to pick something: it offers more than
     /// having been seen, which a look that asks nothing offers alone.
     pub asks: bool,
+    /// What it offers him and says of itself, kept apart so a look
+    /// stays near the size of the finder's other rows.
+    pub offers: Box<Offers>,
     /// What tells its session he saw it, where seeing it is all it
     /// asks and the node holds its cell: its want named, or the
     /// look itself where only a presence says it.
@@ -148,6 +155,7 @@ struct Stood {
     /// Its whole file, where it names a copy of one (whole.rs).
     whole: Option<Whole>,
     asks: bool,
+    offers: Offers,
     at: Option<String>,
     /// What tells its session he saw it, less the session's cell.
     seen: Option<Answer>,
@@ -157,7 +165,8 @@ struct Stood {
 /// (`presence.looks`), as far as the most a harness says. One with
 /// no id or no title is none. It carries no file's words, so a file
 /// is on its machine unless a want of the session's carries them,
-/// and is opened only where that machine is this one (here.rs).
+/// and is opened where that machine is this one (here.rs) or by
+/// the copy it names (whole.rs).
 fn standing(session: &Value) -> Vec<Stood> {
     let text = |field: &Value| one_line(field.as_str().unwrap_or("")).trim().to_owned();
     let stood = |given: &Value| {
@@ -178,6 +187,7 @@ fn standing(session: &Value) -> Vec<Stood> {
             target,
             whole: whole::named(&given["copy"]),
             asks: given["asks"] == Value::Bool(true),
+            offers: offers::stood(given),
             at: cells::instant(given["at"].as_str().unwrap_or("")),
             seen: answer::stood(given),
         })
@@ -290,6 +300,7 @@ pub fn among(
             text,
             cut,
             asks: asking(wants),
+            offers: Box::new(offers::wanted(wants)),
             ago: ago(&at),
             at,
         })
@@ -315,6 +326,7 @@ pub fn among(
                 text: None,
                 cut: false,
                 asks: stood.asks,
+                offers: Box::new(stood.offers),
                 answer: (address.clone().zip(stood.seen))
                     .map(|(address, seen)| Answer { address, ..seen }),
                 ago: ago(&stood.at),

@@ -4,7 +4,11 @@
 //! own (`firmware:host`), its security level as fwupd rates it and each
 //! attribute that level is made of. main.rs
 //! asks fwupd over the system bus and hands its answers here as plain
-//! JSON, so a record is a function of what fwupd said.
+//! JSON, so a record is a function of what fwupd said. One round of
+//! asking it, what an ask of what's offered came to, and what is kept
+//! of its answers from one round to the next, are in `answers`.
+
+pub mod answers;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -559,7 +563,7 @@ mod tests {
         // one that names none forgets none said before it.
         assert!(
             unknown_first(mask, &said).is_empty(),
-            "a bit said is said again once a mask without it came between"
+            "a bit said stays said once a mask without it came between"
         );
     }
 

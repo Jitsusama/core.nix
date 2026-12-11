@@ -311,3 +311,58 @@ fn a_record_the_node_refuses_ends_it_as_not_found_in_the_node_s_words_alone() {
     assert!(said.starts_with(&unasked), "what it said: {said:?}");
     assert_eq!(said.lines().count(), 1, "one line: {said:?}");
 }
+
+/// The program given `notes` as its words after the one that names
+/// them so, with nothing in its environment but the zone its clock
+/// reads the time in.
+fn told(notes: &[&str]) -> Command {
+    let mut program = Command::new(env!("CARGO_BIN_EXE_portal-record"));
+    program.arg("--notes").args(notes).env_clear();
+    program.env("TZ", "UTC");
+    program
+}
+
+#[test]
+fn notes_are_written_as_a_page_into_a_pipe_and_it_ends_with_no_log_looked_for() {
+    let notes = [
+        ["1797000362", "the gate", "no command foo"],
+        ["1797000400", "walk", "nothing sent"],
+    ];
+    let ran = told(&notes.concat()).output().expect("the program runs");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(0), "how it ended: {said}");
+    let page = String::from_utf8_lossy(&ran.stdout);
+    let rows = [
+        " Fri 11 Dec",
+        " 14:46:02  the gate  no command foo",
+        " 14:46:40  walk      nothing sent",
+    ];
+    for row in rows {
+        assert!(page.contains(row), "no row {row:?}: {page:?}");
+    }
+    // With none to write the page says so, and is still a page.
+    let none = told(&[]).output().expect("the program runs");
+    assert_eq!(none.status.code(), Some(0), "no notes at all");
+    let page = String::from_utf8_lossy(&none.stdout);
+    assert!(page.contains("told you nothing yet"), "the page: {page:?}");
+}
+
+#[test]
+fn notes_that_aren_t_three_words_each_or_come_with_a_session_are_asked_wrongly() {
+    let ran = told(&["1797000362", "the gate"]).output();
+    let ran = ran.expect("the program runs");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(64), "two words: {said}");
+    assert!(
+        said.contains("three words a note"),
+        "what it said: {said:?}"
+    );
+    assert_eq!(ran.stdout, b"", "it wrote a page of no notes");
+    let ran = told(&["noon", "the gate", "said"]).output();
+    let ran = ran.expect("the program runs");
+    assert_eq!(ran.status.code(), Some(64), "a when that is no count");
+    let folder = Folder::of("notes-and-a-session");
+    let ran = asked(&folder, "s1").arg("--notes").output();
+    let ran = ran.expect("the program runs");
+    assert_eq!(ran.status.code(), Some(64), "a session and notes");
+}

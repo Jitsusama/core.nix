@@ -155,11 +155,25 @@ unless, once a cell opened there is closed and the node says it brings that
 cell's session back, `:ls` says of its buffer that it waits to start and
 `:b` with its number says it isn't up yet and why, in the node's words,
 which takes the portal reading what the node says of a session's return;
-unless `:Sprout`, some work and Return have the line say the machine that
-work started on, and then, no key pressed, the window titled by the cell of
-that work, which takes the portal running the node's command with the work
-as its last word, here the stand-in for it (mycelium-standing-in.py),
-finding the cell by the hold that command answered, and opening it;
+unless `:Sprout`, some work and Return, which the node's command refuses
+for want of a place to begin in, have the row under the line ask for one;
+unless letters no place holds have the line say no place matches them,
+and the line emptied have it ask again; unless the letters of a zone's
+last step list that zone over the one that only begins with them, though
+the command lists it after, Tab writes it, and Return has the line say the
+machine that work started on, and then, no key pressed, the window titled
+by the cell of that work, which takes the portal running the node's command
+with the work as its last word, here the stand-in for it
+(mycelium-standing-in.py), asking it where work can begin, putting first
+the place named whole, giving it the zone he chose by its name, finding
+the cell by the hold that command answered, and opening it;
+unless, back on the cell shown before it, `:Looks` and Return list the
+screen that work's session points him at in its presence, which nothing
+here opens, Return on its row has the window titled by that work's cell
+again with the list gone, nothing more handed to the desktop's opener, and
+`:Looks` lists it still, which takes the portal leading a look at something
+on its session's own machine to that session's cell and telling the
+session nothing;
 unless `:Looks` and Return list the page the cell that needs him points at,
 Return on its row hands that page's address, once, to the desktop's opener,
 here a stand-in that keeps what it is handed and opens nothing, the row
@@ -170,9 +184,17 @@ takes the portal asking the node for each session's want, running the
 opener, answering the want as Joel once it ends well, and asking the node
 for the list again; unless Return on that row hands the file's whole path
 to the opener after the page, the row under the line says that session is
-told he saw it, and the list, no key pressed, says no look has come, which
-takes the portal reading a look off a presence, opening a file of a
-session here, and answering by the look's own id;
+told he saw it, and the list, no key pressed, keeps the last look alone, a
+file of a session on another machine, which takes the portal reading a
+look off a presence, opening a file of a session here, and answering by
+the look's own id; unless Return on that last row hands the opener a copy
+of that file, made in the login's runtime folder and named by the sum of
+its bytes, that says what the quest's folder here holds of it, the row
+under the line says that session is told he saw it, and the list, no key
+pressed, says no look has come, which takes the portal running the
+program that copies a look's whole file out of its quest's folder, here
+the one his launcher runs, and handing the opener the copy and never the
+path the look names;
 and unless Escape, `:q` and Return close that window as well.
 
 Then a third portal is run in a kitty of its own, with no name, and the walk
@@ -210,6 +232,7 @@ picture. Long because it is one walk of one desktop from the window's
 opening to its close, each step standing on the screen the last one left.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -280,7 +303,23 @@ LEFT = "\u03c0 - The Steward Keeps What Waits on Joel - core.nix"
 # that node gives the cell of that work.
 SPROUTS = ":Sprout Tidy the Old Room"
 SPROUTED_ON = "sprouted on kestrel"
+# What the line says once the stand-in for the node's command has refused
+# that work for want of a place, and what the row under it opens with while
+# one is typed; letters no place the stand-in lists holds, and what the line
+# says of them; the last step of the one zone the stand-in starts work in,
+# that zone, and the zone it lists before it, which only begins with that
+# step.
+ASKS_WHERE = "it needs a place"
+PLACING = "in: "
+NO_SUCH_PLACE = "zz"
+NO_PLACE = "no place matches zz"
+NAMES_A_PLACE = "reef"
+PLACE = "//system/reef"
+BEGINS_WITH_IT = "//system/reef-build"
 SPROUTED = "\u03c0 - Tidy the Old Room - core.nix"
+# What `:Looks` lists of that work's session once it is among the cells,
+# which is the title of the look its presence says: its own screen.
+ITS_SCREEN = "The old room, as it is tidied"
 # That cell's name as the portal says it over a cell it has just come to
 # show, which stands there a moment.
 LARGE = "T h e   S t e w a r d   K e e p s   W h a t   W a i t s   o n   J o e l"
@@ -373,6 +412,19 @@ NOTED = "Notes on linking the rooms"
 NOTES = "notes-on-the-rooms.md"
 NOTES_SAY = "The first pair of rooms links. The second waits on its keys.\n"
 SAW_THEM = "Rooms Link to Rooms is told you saw it"
+# What `:Looks` lists of the session that runs on another machine, which is
+# the title of a file there; the quest whose folder holds a copy of it on
+# every machine, the file's place in that folder and what it says, as the
+# stand-in node sums it; where the harness keeps each quest's folder under
+# his home, and the portal its copies under the login's runtime folder;
+# and what the row under the line says once that session is told he saw it.
+FROM_AFAR = "How the gate ran on its room"
+ITS_QUEST = "QEST-20261204-RM5LNK"
+ITS_PLACE = "attachments/the-gate-s-run.md"
+AFAR_SAYS = "The gate ran on the room it built. Every check it names went green.\n"
+QUEST_FOLDERS = ".local/share/pi/agentic-harness.pi/quest-workflow/quests"
+COPIES = "portal/looks"
+SAW_AFAR = "Gate on a Room, Run in the Sandbox It Builds is told you saw it"
 # The address of the cell the fourth window is asked for, whose session's
 # log is written here, and the title the stand-in node gives that cell; its
 # name as the portal says it over a cell it has just opened and as the
@@ -397,7 +449,7 @@ FINDER = "Cells"
 # while something is typed there: a command, a search either way, or a place
 # asked for.
 NAMES = (CELL, LETTERS, LINES)
-PROMPTS = (COMMANDING, "/", "?", "in: ")
+PROMPTS = (COMMANDING, "/", "?", PLACING)
 # The list a level out names the list of what needs Joel by this, and in
 # that list the stand-in node's one cell that needs him asks this.
 NEEDING = "Needs you"
@@ -577,6 +629,8 @@ CTRL_O = ("-M", "ctrl", "o", "-m", "ctrl")
 # Ctrl held around 6, the key his editor goes to the buffer before by, as
 # a terminal says Ctrl+^ where no Shift is told beside it.
 CTRL_6 = ("-M", "ctrl", "6", "-m", "ctrl")
+# Ctrl held around u, the key his editor empties its command line by.
+CTRL_U = ("-M", "ctrl", "u", "-m", "ctrl")
 # How far in from the screen's corner the pointer goes, which is over the
 # cell, and how far its wheel turns each way, in the dots a touchpad counts:
 # a few of kitty's rows.
@@ -947,15 +1001,19 @@ def to_a_cell_chosen(desk: Desk, pictures: Path, left: str) -> None:
 
 
 def through_his_looks(desk: Desk, pictures: Path) -> None:
-    """List what cells point him at, open the page and the file, and hold each cell to being told.
+    """List what cells point him at, open the page and each file, and hold each cell to being told.
 
-    The page is a want's and the file a presence's alone, so each is answered
-    by its own name; the page is the newer, so it is the row Return is on first.
+    The page is a want's and each file a presence's alone, so each is answered
+    by its own name; the page is the newest, so it is the row Return is on
+    first, and the file of a session on another machine the oldest.
     """
     held, opens, shows = desk.held, desk.opens, desk.shows
     pages = Path(os.environ["HOME"]) / PAGES
     notes = Path(os.environ["HOME"]) / NOTES
     notes.write_text(NOTES_SAY)
+    whole = Path(os.environ["HOME"]) / QUEST_FOLDERS / ITS_QUEST / ITS_PLACE
+    whole.parent.mkdir(parents=True)
+    whole.write_text(AFAR_SAYS)
 
     def handed() -> list[str]:
         return pages.read_text().splitlines() if pages.exists() else []
@@ -964,6 +1022,7 @@ def through_his_looks(desk: Desk, pictures: Path) -> None:
     press("-k", "Return")
     held(lambda: shows(POINTED_AT), ":Looks hadn't listed the page the cell that needs him says")
     held(lambda: shows(NOTED), ":Looks hadn't listed the file a session's presence alone says")
+    held(lambda: shows(FROM_AFAR), ":Looks hadn't listed the file a session elsewhere says")
     shot(pictures, "28c1-looks")
     press("-k", "Return")
     held(
@@ -990,19 +1049,54 @@ def through_his_looks(desk: Desk, pictures: Path) -> None:
         "the session wasn't told he saw the file that opened, or the row under the line didn't say",
     )
     held(
-        lambda: shows(NO_LOOK) and not shows(NOTED),
-        "a look a presence alone says was listed still once its session was told he saw it",
+        lambda: shows(FROM_AFAR) and not shows(NOTED),
+        "a look a presence alone says was listed still, its session told, or the last had gone",
     )
     shot(pictures, "28c3-return-on-a-file-s-look")
     held(
         lambda: handed() == [ITS_PAGE, str(notes)],
         "something was handed to the opener that he never asked for",
     )
+    a_file_from_afar(desk, pictures, handed)
     press(":q")
     press("-k", "Return")
     held(
         lambda: not shows(NO_LOOK) and opens(NORMAL),
         ":q and Return hadn't put the list of no looks away",
+    )
+
+
+def a_file_from_afar(desk: Desk, pictures: Path, handed: Callable[[], list[str]]) -> None:
+    """Open the one look left, a file on another machine, and hold the opener to its copy.
+
+    The copy is the one `look-whole` makes out of the quest's folder under
+    his home, which the walk wrote as the node's share would have brought it.
+    """
+    held, shows = desk.held, desk.shows
+    before = handed()
+    summed = hashlib.sha256(AFAR_SAYS.encode()).hexdigest()
+    copy = Path(os.environ["XDG_RUNTIME_DIR"]) / COPIES / f"{summed}.md"
+    press("-k", "Return")
+    held(
+        lambda: handed() == [*before, str(copy)],
+        "Return on a file on another machine hadn't handed its copy, once, to the desktop's opener",
+    )
+    held(
+        lambda: copy.read_text() == AFAR_SAYS,
+        "the copy handed to the opener didn't say what the quest's folder here holds of the file",
+    )
+    held(
+        lambda: SAW_AFAR in under(desk.listening),
+        "the session wasn't told he saw the file a copy opened, or the row under didn't say so",
+    )
+    held(
+        lambda: shows(NO_LOOK) and not shows(FROM_AFAR),
+        "a look opened by its copy was listed still once its session was told he saw it",
+    )
+    shot(pictures, "28c4-return-on-a-file-from-afar")
+    held(
+        lambda: handed() == [*before, str(copy)],
+        "something was handed to the opener that he never asked for",
     )
 
 
@@ -1835,11 +1929,59 @@ def a_buffer_that_returns(desk: Desk, pictures: Path, before: str) -> None:
     held(lambda: desk.opens(NORMAL), "a buffer not up yet asked for hadn't left Normal")
 
 
+def to_a_place_asked_for(desk: Desk, pictures: Path) -> None:
+    """Start work that has nowhere to begin, and name its place from those the node lists.
+
+    The row under the line asks where. Letters no place holds have the line say so, the
+    place named whole is listed over the one that only begins with what's typed, Tab writes
+    that first one, and Return starts the work in it.
+    """
+    held, shows = desk.held, desk.shows
+    press(SPROUTS)
+    press("-k", "Return")
+    held(
+        lambda: shows(ASKS_WHERE) and under(desk.listening) == PLACING.strip(),
+        ":Sprout of work with nowhere to begin hadn't asked him for a place",
+    )
+    shot(pictures, "30c-asks-where")
+    press(NO_SUCH_PLACE)
+    held(lambda: shows(NO_PLACE), "letters no place holds hadn't had the line say none matches")
+    press(*CTRL_U)
+    held(
+        lambda: shows(ASKS_WHERE) and not shows(NO_PLACE),
+        "the line emptied hadn't asked him for a place again",
+    )
+
+    def listed() -> bool:
+        # The longer name opens with the shorter, so the shorter read
+        # first on the screen is a row of its own over the longer's.
+        drawn = screen(desk.listening)
+        return 0 <= drawn.find(PLACE) < drawn.find(BEGINS_WITH_IT)
+
+    press(NAMES_A_PLACE)
+    held(
+        listed,
+        "a zone's last step typed hadn't listed that zone over the one that begins with it",
+    )
+    shot(pictures, "30c1-places-listed")
+    press("-k", "Tab")
+    held(
+        lambda: under(desk.listening) == f"{PLACING}{PLACE}",
+        "Tab hadn't written the first place listed on the line",
+    )
+    press("-k", "Return")
+    held(
+        lambda: shows(SPROUTED_ON),
+        "Return on the place hadn't had the line say the machine the work started on",
+    )
+    shot(pictures, "30c2-sprouted")
+
+
 def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     """Hold a portal given no name, with no cell needing Joel, to the cell he was in last.
 
     And hold its Ctrl and 6 to the cell the window before showed last, titled `before`,
-    and its `:Sprout` to the cell of the work it starts.
+    and its `:Sprout` to the cell of the work it starts, in the place he names.
     """
     desk.held(lambda: titles() == [left], f"no window was titled by the cell he left, {left!r}")
     desk.held(lambda: desk.shows(SOUGHT), "the cell he left hadn't drawn what it printed")
@@ -1885,20 +2027,55 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     desk.held(lambda: desk.opens(NORMAL), "Escape hadn't left the keys the window's")
     a_buffer_left_behind(desk, pictures)
     a_buffer_that_returns(desk, pictures, before)
-    press(SPROUTS)
-    press("-k", "Return")
-    desk.held(
-        lambda: desk.shows(SPROUTED_ON),
-        ":Sprout, its work and Return hadn't said the machine the work started on",
-    )
-    shot(pictures, "30c-sprouted")
+    to_a_place_asked_for(desk, pictures)
     sprouted = before.replace(NAMED, SPROUTED)
     desk.held(
         lambda: titles() == [sprouted],
         "the window hadn't opened the cell of the work it started once the node held it",
     )
     shot(pictures, "30d-sprout-opens-its-cell")
+    to_a_look_s_cell(desk, pictures, before, sprouted)
     desk.closed()
+
+
+def to_a_look_s_cell(desk: Desk, pictures: Path, before: str, led_to: str) -> None:
+    """Go back a cell, and hold Return on a look nothing here opens to showing its session's cell.
+
+    The look is at its session's own screen, so no opener is handed anything
+    and its session is told nothing: it is listed still once its cell is shown.
+    """
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    pages = Path(os.environ["HOME"]) / PAGES
+    handed = pages.read_text()
+    press("-k", "Escape")
+    held(lambda: opens(NORMAL), "Escape hadn't left the keys the window's over the work's cell")
+    press(*CTRL_6)
+    held(lambda: titles() == [before], "Ctrl and 6 hadn't gone back from the cell of the work")
+    press(":Looks")
+    press("-k", "Return")
+    held(lambda: shows(ITS_SCREEN), ":Looks hadn't listed the screen the work's session says")
+    shot(pictures, "30e-a-look-at-a-screen")
+    press("-k", "Return")
+    held(
+        lambda: titles() == [led_to],
+        "Return on a look at its session's own screen hadn't shown that session's cell",
+    )
+    held(
+        lambda: not shows(ITS_SCREEN) and opens(NORMAL),
+        "the list of looks was still over the cell a look led to, or the keys weren't the window's",
+    )
+    held(lambda: pages.read_text() == handed, "a look nothing here opens was handed to the opener")
+    shot(pictures, "30f-a-look-led-to-its-cell")
+    press(":Looks")
+    press("-k", "Return")
+    held(
+        lambda: shows(ITS_SCREEN),
+        "a look that led to its session's cell had left the list, its session told nothing",
+    )
+    held(lambda: pages.read_text() == handed, "a look that led to a cell was handed on afterwards")
+    press(":q")
+    press("-k", "Return")
+    held(lambda: not shows(ITS_SCREEN) and opens(NORMAL), ":q and Return hadn't put the looks away")
 
 
 def asked_for_at_once(desk: Desk, pictures: Path, left: str) -> None:

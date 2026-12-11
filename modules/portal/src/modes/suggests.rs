@@ -68,12 +68,18 @@ impl Modes {
     /// that asks. None is written: Tab asks for them again and
     /// writes its first. Those that come once the line reads
     /// otherwise, or asks no more, are of something he no longer
-    /// asks, and one that can't be read lists none, which Tab says.
+    /// asks, and change no word said of the line as it reads now.
+    /// None that fit, and none that can be read, list nothing and
+    /// say so as Tab would; places that fit have the line ask again.
     pub fn places_fit(&mut self, typed: &str, found: Result<Vec<String>, String>) {
         let stands = matches!(&self.mode, Mode::Command(line) if line == typed);
         if !stands || !self.places() {
             return;
         }
+        self.note = match &found {
+            Ok(places) if !places.is_empty() => self.asking(),
+            none => self.unoffered(typed, none.as_ref().err().map(String::as_str)),
+        };
         let row = |word| Row {
             word,
             about: String::new(),
@@ -122,12 +128,19 @@ impl Modes {
         if let Some(Completing {
             typed: before,
             from,
+            tail,
             offered,
             at,
         }) = &self.completing
         {
+            // The word each wrote ends where the caret stands: what
+            // followed the caret follows it still, and is no part.
+            let word = |line: &str| {
+                let ends = line.len().saturating_sub(*tail);
+                line.get(*from..ends).unwrap_or_default().to_owned()
+            };
             let row = |Offer { writes, about, .. }: &Offer| Row {
-                word: writes.get(*from..).unwrap_or_default().to_owned(),
+                word: word(writes),
                 about: about.clone(),
             };
             return Some(Suggested {
@@ -136,7 +149,7 @@ impl Modes {
                 from: *from,
                 // What he typed before a key of the menu's wrote
                 // one: the line reads as the row written by now.
-                sought: before.get(*from..).unwrap_or_default().to_owned(),
+                sought: word(before),
             });
         }
         if self.caret.behind() > 0 {
@@ -176,7 +189,7 @@ impl Modes {
 mod tests {
     use crossterm::event::KeyCode;
 
-    use super::super::tests::{letter, normal};
+    use super::super::tests::{letter, normal, noted};
     use super::*;
     use crate::modes::Does;
     use crate::pressed::{CONTROL, NONE, SHIFT, key, pressed};
@@ -245,7 +258,7 @@ mod tests {
         pressed(&mut modes, &[key(KeyCode::Tab, NONE)]);
         let (rows, chosen) = listed(&modes);
         assert_eq!(rows.first().map(String::as_str), Some("quit closes"));
-        assert_eq!((rows.len(), chosen), (15, Some(0)));
+        assert_eq!((rows.len(), chosen), (16, Some(0)));
     }
 
     #[test]
@@ -338,12 +351,81 @@ mod tests {
         assert_eq!(sought(&modes), "co");
         modes.places_fit(" co", Ok(places[..1].to_vec()));
         assert_eq!(listed(&modes), (places[..1].to_vec(), None));
-        // None that fit, or none that can be read, lists nothing.
+        // None that fit, or none that can be read, lists nothing and
+        // says so on the line as Tab would, so no list is no puzzle.
+        let asks = ["it needs a place: a zone as //PATH, or none", FOR, LEAVES];
+        assert_eq!(noted(&modes), asks);
         modes.places_fit(" co", Ok(Vec::new()));
         assert_eq!(modes.suggested(), None, "nothing fit, and a menu stood");
+        assert_eq!(noted(&modes), ["no place matches co", FOR, LEAVES]);
+        // Places that fit it after all have the line ask again.
         modes.places_fit(" co", Ok(places.to_vec()));
+        assert_eq!(noted(&modes), asks);
         modes.places_fit(" co", Err("the node didn't answer".to_owned()));
         assert_eq!(modes.suggested(), None, "none was read, and a menu stood");
+        let unread = ["no places to offer", "the node didn't answer", LEAVES];
+        assert_eq!(noted(&modes), unread);
+    }
+
+    const FOR: &str = "for: mend the gate";
+    const LEAVES: &str = "Esc leaves it";
+
+    #[test]
+    fn what_comes_for_a_line_he_has_typed_past_changes_no_word_said_of_the_line_as_it_reads() {
+        let mut modes = normal();
+        assert!(modes.asks_where("mend the gate"), "the ask wasn't opened");
+        pressed(&mut modes, &[letter('z'), letter('z')]);
+        let asks = ["it needs a place: a zone as //PATH, or none", FOR, LEAVES];
+        // The first letter's answer comes after the second was typed.
+        modes.places_fit("z", Err("the node didn't answer".to_owned()));
+        assert_eq!(noted(&modes), asks, "an older ask's answer was said");
+        modes.places_fit("zz", Ok(Vec::new()));
+        let none = ["no place matches zz", FOR, LEAVES];
+        assert_eq!(noted(&modes), none);
+        // And one that comes later still for the line as it read
+        // before doesn't take the newer one's words.
+        modes.places_fit("z", Ok(vec!["~/src/zinc".to_owned()]));
+        assert_eq!(noted(&modes), none, "an older ask's answer was said");
+        assert_eq!(modes.suggested(), None, "an older ask's places were listed");
+    }
+
+    #[test]
+    fn what_was_said_of_no_places_stays_under_the_next_letter_until_its_answer_comes() {
+        let mut modes = normal();
+        assert!(modes.asks_where("mend the gate"), "the ask wasn't opened");
+        let asks = ["it needs a place: a zone as //PATH, or none", FOR, LEAVES];
+        pressed(&mut modes, &[letter('z')]);
+        modes.places_fit("z", Ok(Vec::new()));
+        let none = ["no place matches z", FOR, LEAVES];
+        assert_eq!(noted(&modes), none);
+        // As the menu stays under the next letter, so do the words
+        // that stand where it would: they don't go and come back.
+        pressed(&mut modes, &[letter('i')]);
+        assert_eq!(noted(&modes), none, "the words left before the answer came");
+        modes.places_fit("zi", Err("the node didn't answer".to_owned()));
+        let unread = ["no places to offer", "the node didn't answer", LEAVES];
+        assert_eq!(noted(&modes), unread);
+        pressed(&mut modes, &[letter('n')]);
+        assert_eq!(
+            noted(&modes),
+            unread,
+            "the words left before the answer came"
+        );
+        modes.places_fit("zin", Ok(vec!["~/src/zinc".to_owned()]));
+        assert_eq!(noted(&modes), asks);
+        // A key that asks for nothing, the line emptied or the caret
+        // gone inside it, has nothing coming to say otherwise.
+        modes.places_fit("zin", Ok(Vec::new()));
+        pressed(&mut modes, &[key(KeyCode::Left, NONE)]);
+        assert_eq!(
+            noted(&modes),
+            asks,
+            "words of the line's end stood inside it"
+        );
+        pressed(&mut modes, &[key(KeyCode::End, NONE)]);
+        modes.places_fit("zin", Ok(Vec::new()));
+        pressed(&mut modes, &[key(KeyCode::Char('u'), CONTROL)]);
+        assert_eq!(noted(&modes), asks, "words of a line stood over none");
     }
 
     #[test]

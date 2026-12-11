@@ -123,7 +123,10 @@ onLinux {
   # the desktop's opener, standing in too, and tells the cell he saw it,
   # reaches a cell as kitty spells it, [ and b open the cell over the
   # one shown in that list, and :q closes the window; then, opened again with no cell named and
-  # none needing him, it is on the cell he left, no finder over it
+  # none needing him, it is on the cell he left, no finder over it;
+  # a third so opened is on the work `:Sprout` started in the second,
+  # and a fourth, asked for a cell, reads its session's record by
+  # `:Record` and leaves it by `:q`
   # (tests/portal-in-kitty-on-niri.py). The
   # screen after each step is its output, a picture each at the scale of
   # his laptop's screen, for a person to look at: the check holds no step
@@ -162,6 +165,9 @@ onLinux {
         nativeBuildInputs = [
           graphical.config.programs.niri.package
           (pkgs.callPackage ./package.nix { })
+          # What copies a look's whole file out of its quest's folder,
+          # the one his launcher runs: the walk has the portal run it.
+          (pkgs.callPackage ../looks/package.nix { })
           pkgs.dbus
           pkgs.grim
           pkgs.kitty

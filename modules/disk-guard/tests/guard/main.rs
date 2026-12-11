@@ -148,6 +148,8 @@ mod units;
 #[cfg(target_os = "linux")]
 mod unread;
 mod unregistered;
+#[cfg(target_os = "linux")]
+mod uses_kept;
 mod variants;
 mod vouch;
 mod waiting;

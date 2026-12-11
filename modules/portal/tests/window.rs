@@ -9,7 +9,8 @@
 mod support;
 
 use std::cell::{Cell, RefCell};
-use std::os::unix::net::UnixDatagram;
+use std::io::{Read, Write};
+use std::os::unix::net::{UnixDatagram, UnixListener};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
@@ -239,6 +240,16 @@ fn at_home(
 /// in for the journal's.
 const JOURNAL: &str = "journal";
 
+/// The name of the socket, in the test's runtime folder, that the
+/// terminal standing in says its kitty listens on. Nobody listens there
+/// but in the case that stands a kitty in (`kitty_in`), so no case asks
+/// anything of a kitty these cases are run in.
+const KITTY: &str = "kitty";
+
+/// What a command a pi session ran carries in its environment, and
+/// so these cases too where a session runs them.
+const A_SESSION_S: [&str; 3] = ["PI_BASH_CALL", "SUBAGENT_SUPERVISOR", "SUBAGENT_RUN_ID"];
+
 fn started(term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
     let runtime = home.0.join("run");
     let tools = home.0.join("bin");
@@ -257,6 +268,15 @@ fn started(term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
         &after,
         "sh",
         "env",
+        // A session that runs these cases marks all it starts, and the
+        // portal opens no cell of its choosing for one: here it's run
+        // as Joel runs it.
+        "-u",
+        A_SESSION_S[0],
+        "-u",
+        A_SESSION_S[1],
+        "-u",
+        A_SESSION_S[2],
         &format!("HOME={}", home.0.display()),
         &format!("PATH={}:{path}", tools.display()),
         &format!("SOCKET_GIVEN={}", node.socket.display()),
@@ -273,6 +293,10 @@ fn started(term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
         // What the portal says of itself goes to a socket of the
         // test's own, never to the journal of the machine it runs on.
         &format!("PORTAL_JOURNAL={}", runtime.join(JOURNAL).display()),
+        // The kitty it runs in, as kitty names its socket and the
+        // window to every program in one.
+        &format!("KITTY_LISTEN_ON=unix:{}", runtime.join(KITTY).display()),
+        "KITTY_WINDOW_ID=7",
         &format!("TERM={term}"),
         PORTAL,
     ]
@@ -641,6 +665,76 @@ fn its_terminal_is_titled_by_the_theme_s_mark_and_the_cell_and_gets_its_own_titl
     // The title the terminal had before is the one it's given back.
     running.until_said("its title back", titled(ITS_OWN));
     assert_eq!(running.ended(), Some(0), "closing it isn't a failure");
+}
+
+/// The kitty the portal runs in, standing in at the socket `started`
+/// names in `home`: it gives each thing it is asked, whole, and answers
+/// as kitty does each that wants an answer.
+fn kitty_in(home: &Folder) -> Receiver<String> {
+    let listener = UnixListener::bind(home.0.join("run").join(KITTY)).expect("kitty's socket");
+    let (tell, told) = mpsc::channel();
+    std::thread::spawn(move || {
+        for asking in listener.incoming() {
+            let mut asking = asking.expect("kitty's socket takes who asks");
+            let mut sent = Vec::new();
+            let mut part = [0; 256];
+            while !sent.ends_with(b"\x1b\\") {
+                match asking.read(&mut part) {
+                    Ok(read) if read > 0 => sent.extend_from_slice(&part[..read]),
+                    _ => break,
+                }
+            }
+            let sent = String::from_utf8_lossy(&sent).into_owned();
+            let answers = sent.contains("\"no_response\":false");
+            if tell.send(sent).is_err() {
+                return;
+            }
+            if answers {
+                let _ = asking.write_all(b"\x1bP@kitty-cmd{\"ok\":true}\x1b\\");
+            }
+        }
+    });
+    told
+}
+
+#[test]
+fn it_takes_the_band_under_its_window_from_its_kitty_and_gives_it_back_as_it_closes() {
+    let cells = json!([cell("GATE01", "π - Gate on a Room - core.nix", "moving")]);
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "echo the cell; cat"]});
+    let (node, home) = at_home(cells, session, None);
+    let told = kitty_in(&home);
+    let socket = node.socket.display().to_string();
+    let words = ["--socket", &socket, "gate", "room"];
+    let running = started("xterm-kitty", &words, node, home);
+    running.until("the cell shown", |rows| rows[0] == "the cell");
+    let asked = told
+        .recv_timeout(PATIENCE)
+        .expect("its kitty was asked as the window opened");
+    assert!(
+        asked.contains(r#""settings":{"padding-bottom":2.25}"#),
+        "a row less of padding under it: {asked:?}"
+    );
+    assert!(
+        asked.contains(r#""match_window":"id:7""#),
+        "of its own window alone: {asked:?}"
+    );
+    assert!(
+        told.try_recv().is_err(),
+        "nothing more was asked while the window stood"
+    );
+    running.closes();
+    let back = told
+        .recv_timeout(PATIENCE)
+        .expect("its kitty was asked again as the window closed");
+    assert!(
+        back.contains(r#""settings":{"padding-bottom":null}"#),
+        "kitty's own padding back: {back:?}"
+    );
+    assert!(
+        back.contains(r#""match_window":"id:7""#),
+        "of the same window: {back:?}"
+    );
 }
 
 #[test]
@@ -1566,12 +1660,18 @@ fn the_leader_s_verbs_float_once_it_has_waited_and_one_of_them_closes_the_window
 
 /// Runs the portal with no terminal, and gives its code and what it said.
 fn typed_blind(words: &[&str]) -> (Option<i32>, String) {
-    let ran = Command::new(PORTAL)
-        .args(words)
-        .env("NO_COLOR", "1")
-        .stdin(Stdio::null())
-        .output()
-        .expect("the portal runs");
+    typed_blind_by(words, None)
+}
+
+/// Runs the portal with no terminal as a command of a pi session's
+/// does, one of its names set to a value, or with none as Joel does.
+fn typed_blind_by(words: &[&str], set: Option<(&str, &str)>) -> (Option<i32>, String) {
+    let mut portal = Command::new(PORTAL);
+    portal.args(words).env("NO_COLOR", "1").stdin(Stdio::null());
+    for carried in A_SESSION_S {
+        portal.env_remove(carried);
+    }
+    let ran = portal.envs(set).output().expect("the portal runs");
     (
         ran.status.code(),
         String::from_utf8_lossy(&ran.stderr).into_owned(),
@@ -1601,5 +1701,25 @@ fn it_refuses_a_line_it_can_t_open_a_window_for() {
             !said.contains("Return closes"),
             "{words:?} held its end with no terminal: {said}"
         );
+    }
+}
+
+#[test]
+fn it_chooses_no_cell_for_a_command_a_pi_session_ran() {
+    for mark in A_SESSION_S {
+        // The launcher's own line, run by a session's command.
+        let (code, said) = typed_blind_by(&["--hold", "--wait"], Some((mark, "1")));
+        assert_eq!(code, Some(64), "{mark} ended otherwise: {said}");
+        assert!(
+            said.contains("names no cell") && said.contains(mark),
+            "{mark} said: {said}"
+        );
+        assert!(!said.contains("Return closes"), "{mark} held it: {said}");
+        // A cell named is past that, at what it's refused for next.
+        let (_, said) = typed_blind_by(&["gate"], Some((mark, "1")));
+        assert!(said.contains("draws on a terminal"), "{mark} said: {said}");
+        // A name set to nothing is one not set.
+        let (_, said) = typed_blind_by(&[], Some((mark, "")));
+        assert!(said.contains("draws on a terminal"), "{mark} said: {said}");
     }
 }

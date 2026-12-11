@@ -2616,13 +2616,17 @@ in
         PartOf = [ "graphical-session.target" ];
         After = [ "graphical-session.target" ];
         Before = [ "quickshell.service" ];
-        # Whatever starts what writes the copies starts what removes
-        # them after it: wanted by the session alone, the removal ran
-        # only where the session's start had started it, and a session
-        # a switch brought it to, or one it was stopped in, ended with
-        # the copies left (a council, 2026-12-11). A want passes no
-        # stop on, so a restart of this leaves that one be.
-        Wants = [ "copies-go-with-the-session.service" ];
+        # What writes the copies keeps what removes them up for as long
+        # as it runs: wanted by the session alone, the removal ran only
+        # where the session's start had started it, and a session a
+        # switch brought it to ended with the copies left. Wanted by
+        # this as it starts, one stopped by itself stayed down while
+        # this went on keeping copies, in the directory it makes again,
+        # and they stood past the session with nothing to remove them
+        # (two councils, 2026-12-11). Upholding starts it again whenever
+        # it is down under this one running, and passes no stop on, so
+        # a restart of this leaves that one be.
+        Upholds = [ "copies-go-with-the-session.service" ];
       };
       Service = {
         ExecStart = lib.concatStringsSep " " (
@@ -2654,10 +2658,12 @@ in
     # would take his copies from under him; one that removes it stops it,
     # and so does a stop of it by hand, under a clipboard still running:
     # the copies kept go once, a kept picture chosen after gives nothing
-    # and says so, and the next copy makes the directory again
-    # (clipboard/src/files.rs). Of the two switch cases only the first
-    # rests on something run, sd-switch honouring the word for another
-    # unit (the desktop's switch test); no switch has removed this one.
+    # and says so, the clipboard's unit has this one started again, and
+    # the next copy makes the directory again (clipboard/src/files.rs)
+    # for this to remove as the session ends. Of the two switch cases
+    # only the first rests on something run, sd-switch honouring the
+    # word for another unit (the desktop's switch test); no switch has
+    # removed this one.
     systemd.user.services.copies-go-with-the-session = {
       Unit = {
         Description = "Removes the copies kept once the session has ended";
