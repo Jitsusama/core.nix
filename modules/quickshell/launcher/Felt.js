@@ -236,7 +236,11 @@ function heldSaid(felt, from, ranInto) {
 // the three that may open that part as its KNOWN, and in `known` the
 // order of all four and each time's `N ms` or `N ms in`: a word moved
 // on either side of that `;` moves its reader in the same change, and
-// tests/pacing.qml holds every form.
+// tests/pacing.qml holds every form. What follows the watch's part
+// (`how.tail`) is the collector's, the thread's and the loop's turns'
+// to word, and holds no `;` but the one each opens with: a span's name
+// said there has its own taken out (Thread.js's turned), since the
+// reader takes the last part that opens as the watch's for the watch's.
 function said(felt, how) {
     const ticks = told(felt);
     const since = at => Math.round(at - how.from);

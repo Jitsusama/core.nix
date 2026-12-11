@@ -1,4 +1,4 @@
-use disk_guard::anchor::{Counted, Dir};
+use disk_guard::anchor::{Counted, Dir, NoSize};
 use std::fs;
 use std::io;
 use std::os::unix::fs::{PermissionsExt, symlink};
@@ -136,7 +136,10 @@ fn a_size_told_to_stop_ends_there() {
     let sized = Dir::open(root.path())
         .unwrap()
         .size_until(&mut Counted::default(), &stop);
-    assert_eq!(sized.unwrap_err().kind(), io::ErrorKind::Interrupted);
+    assert!(
+        matches!(sized, Err(NoSize::Stopped)),
+        "a walk told to stop didn't end as stopped: {sized:?}"
+    );
     assert_eq!(asked.get(), 4, "it ends at the first ask that says stop");
 }
 

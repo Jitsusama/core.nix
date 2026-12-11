@@ -221,9 +221,14 @@ mod tests {
             let pressed = rows.iter().filter_map(|row| row.pressed.clone());
             pressed.map(|(chord, _)| chord).collect()
         };
-        assert_eq!(chords(&found("shift+escape")), ["Shift+Escape"]);
+        // The cell's own Escape is listed where the cell has the keys
+        // and in Normal, a key in each.
+        assert_eq!(
+            chords(&found("shift+escape")),
+            ["Shift+Escape", "Shift+Escape"]
+        );
         let leaving = found("TAKE the keys from");
-        assert_eq!(chords(&leaving), ["Shift+Escape", "Ctrl+\\ Ctrl+N"]);
+        assert_eq!(chords(&leaving), ["Escape", "Ctrl+\\ Ctrl+N"]);
         // Only the place they work in is a row over them, and it
         // counts the keys that answer, not all it holds.
         assert_eq!(leaving[0].says, "While the cell has the keys");
@@ -240,13 +245,13 @@ mod tests {
 
     #[test]
     fn return_on_a_row_says_where_its_key_is_pressed_since_it_opens_nothing() {
-        let rows = answering("shift+escape");
+        let rows = answering("ctrl+\\ ctrl+n");
         let said: Vec<String> = rows.iter().map(Row::only_read).collect();
         assert_eq!(
             said,
             [
                 "nothing to open: the keys under it work while the cell has the keys",
-                "nothing to open: Shift+Escape is pressed while the cell has the keys",
+                "nothing to open: Ctrl+\\ Ctrl+N is pressed while the cell has the keys",
             ]
         );
     }

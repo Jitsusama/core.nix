@@ -3810,7 +3810,7 @@ fn a_holder_whose_name_isnt_utf8_is_told_by_its_text_and_its_bytes() {
         (place(&plain, "plain"), 1 << 30),
     ];
     let rested = std::collections::BTreeMap::new();
-    disk_guard::ledger::record(&home.root.join("state"), 1000.0, &measured, &rested)
+    disk_guard::ledger::record(&home.root.join("state"), 1000.0, &measured, &[], &rested)
         .unwrap_or_else(|error| panic!("the ledger was refused: {error}"));
     let mut config = home.config("0%", "0%");
     config.holders.roots.push(home.root.join("piles"));

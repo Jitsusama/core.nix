@@ -6,7 +6,9 @@ Listens on SOCKET and answers what the portal asks a node, a line of JSON for
 each line asked: its hello, the watch of its cells, the watch of what Joel
 said to cells from outside them, the get of a session by
 its key, whose words to join are COMMAND, run as given, the list of its
-sessions with since when each wants Joel, the list of what its cells
+sessions with since when each wants Joel, the list of them with how each
+stands, which says ended one a steer closed and the one whose session
+ended, and idle every other, the list of what its cells
 murmured, a recall of what sessions wrote, which it answers for one cell as
 a reader on another machine would, with the lines of that cell's that hold
 the words asked and a count of older ones, and says every other session
@@ -30,7 +32,13 @@ the launcher's, which ran strict. The stand-in for the desktop's shell
 fence it started each under, by an ask no node has, as nothing in a check
 starts a session again: a moment later each that came back under the fence
 it ran under is among the cells once more, and every watch of cells still
-open is told so, as a session started again registers. Once a file is there beside SOCKET, named as
+open is told so, as a session started again registers. The stand-in for
+the node's command (mycelium-standing-in.py) says here what new work it was
+asked to start, by another ask no node has, and is answered the machine and
+the hold its session runs under: a moment later a cell named by that work
+is among the cells, every watch of cells still open is told so, and the
+list of sessions cut to each one's hold and machine names its session by
+that hold, as a session just started registers. Once a file is there beside SOCKET, named as
 it is but ending .answered, Joel has answered that cell and none needs him,
 so a portal given no name has only where he was to go by. It serves until
 it's ended.
@@ -137,6 +145,11 @@ REOPENED = "standing-in-reopened"
 # returns.
 RUNS = 6.0
 # Where the one session that works outside a worktree does.
+# What the stand-in for the node's command asks, which no node is asked: it
+# was told to start the work it names. And the address the cell of that
+# work is present at, a moment later.
+SPROUTED = "standing-in-sprouted"
+SPROUT = "SPROUT"
 FOLDERS = {"STEWRD": "/home/joel/notes"}
 # The fence the one fenced session ran under, which is the cell the check
 # closes and brings back, and how a session's record says it ran under none.
@@ -186,7 +199,7 @@ DID = (
 
 def turned(address: str) -> str:
     """Give the instant a cell last took a turn, as the node's record of it says one."""
-    at = STARTED - dt.timedelta(minutes=TURNS[address])
+    at = STARTED - dt.timedelta(minutes=TURNS.get(address, 0))
     return at.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -331,6 +344,40 @@ def waits(*, needing: bool) -> list[dict[str, object]]:
     ]
 
 
+def holds() -> list[dict[str, object]]:
+    """Give each session with its hold and machine, as the node lists them cut to those."""
+    held = [address for address, _, _, _ in CELLS if address not in CLOSED and address != ENDED]
+    records: list[dict[str, object]] = []
+    for address in held:
+        record: dict[str, object] = {"key": f"{SESSION}{address}", "kind": "session"}
+        records.append(record | {"held": f"h-{address}", "machine": MACHINE})
+    return records
+
+
+def states() -> list[dict[str, object]]:
+    """Give each session with how it stands, as the node lists them cut to that.
+
+    A session keeps its record once its cell has gone, so one a steer closed is
+    listed still, ended as of now, as the one whose session ended is.
+    """
+    now = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    records: list[dict[str, object]] = []
+    for address, _, _, _ in CELLS:
+        state = "ended" if address in CLOSED or address == ENDED else "idle"
+        record: dict[str, object] = {"key": f"{SESSION}{address}", "kind": "session"}
+        records.append(record | {"state": state, "machine": MACHINE, "at": now})
+    return records
+
+
+def listed(fields: object, *, needing: bool) -> list[dict[str, object]]:
+    """Give the node's sessions cut to `fields`: lines, holds, states, or their waits."""
+    if fields == ["presence.strip", "events"]:
+        return lines()
+    if fields == ["state", "machine", "at", "presence.unreachableSince"]:
+        return states()
+    return holds() if fields == ["held", "machine"] else waits(needing=needing)
+
+
 def words(named: object) -> list[str]:
     """Give the words a recall names for a session, none where it names no list of them."""
     return [word for word in named if isinstance(word, str)] if isinstance(named, list) else []
@@ -369,6 +416,8 @@ def besides(asked: dict[str, object]) -> dict[str, object]:
         return recalled(asked.get("sessions"))
     if asked.get("ask") == REOPENED:
         return {"reopened": len(shut(asked.get("sessions")))}
+    if asked.get("ask") == SPROUTED and isinstance(asked.get("work"), str):
+        return {"sprouted": {"machine": MACHINE, "held": f"h-{SPROUT}"}}
     return {"error": "not here"}
 
 
@@ -392,8 +441,7 @@ def answered(asked: dict[str, object], command: list[str], quiet: Path) -> dict[
             ]
         }
     elif asked.get("ask") == "list" and asked.get("kind") == "session":
-        kept = asked.get("fields") == ["presence.strip", "events"]
-        said |= {"records": lines() if kept else waits(needing=needing)}
+        said |= {"records": listed(asked.get("fields"), needing=needing)}
     elif (asked.get("ask"), asked.get("kind")) == ("list", "murmur"):
         said |= {"records": murmurs(asked.get("fields"))}
     elif asked.get("ask") == "steer" and asked.get("address") == ENDED:
@@ -449,6 +497,16 @@ def reopened(sessions: object, quiet: Path) -> None:
             stream.sendall((json.dumps(said) + "\n").encode())
 
 
+def present(work: object, quiet: Path) -> None:
+    """Hold a cell of the work asked for, named by it, and tell every watch of cells."""
+    CELLS.append((SPROUT, str(work), "moving", ""))
+    record = cell(CELLS[-1], needing=not quiet.exists())
+    for stream, watch in WATCHING:
+        said = {"id": watch, "changed": [record]}
+        with contextlib.suppress(OSError):
+            stream.sendall((json.dumps(said) + "\n").encode())
+
+
 def serve(stream: socket.socket, command: list[str], quiet: Path) -> None:
     """Answer each line one connection asks, until it closes."""
     with stream, stream.makefile("r") as lines:
@@ -470,6 +528,10 @@ def serve(stream: socket.socket, command: list[str], quiet: Path) -> None:
                 runs = threading.Timer(RUNS, reopened, args=(asked.get("sessions"), quiet))
                 runs.daemon = True
                 runs.start()
+            if "sprouted" in said:
+                starts = threading.Timer(RUNS, present, args=(asked.get("work"), quiet))
+                starts.daemon = True
+                starts.start()
 
 
 def main() -> None:
