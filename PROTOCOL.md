@@ -16800,7 +16800,9 @@ is, and a node older than it says none.
 A start may carry `zone`, where within the checkout it was asked in its
 work lies, as `home/someone/dotfiles`: a sprout a `prefers_in` rule
 moves out of a zone below its checkout's top carries it, beside the
-words telling its session that zone. A start relayed carries it whole.
+words telling its session that zone, and so does one asked in a zone
+by its place that isn't checked out where it was judged. A start
+relayed carries it whole.
 A machine declaring `trees` begins a start carrying one in a tree cut
 for it, within the launcher that runs it, where the zone is a path of
 plain parts, each of ASCII letters, digits, `-`, `_` and `.` and none
@@ -17443,7 +17445,17 @@ are. A
 zone checked out begins in it; one not checked out begins at its
 checkout's top, the session told to work in a tree of its own that has
 the zone, since checking it out there changes the tree for everyone in
-it. With no folder named, a link to a repository no checkout under
+it. Where a `prefers_in` rule moves such a sprout out of that checkout
+(Declarations), it never begins there: it carries the zone as one
+checked out does (a start's `zone`), and its session is told where it
+was asked to begin and where to work, as for a zone checked out, and
+nothing of the checkout's top. `mycelium sprout` asks for such a
+zone's own folder in its checkout, as `"Places"` lists it, in place of
+its name, where the sprout names a machine or a need, so another
+machine's to judge, and a rule the command's own machine declares
+moves it: a node from before the zone rode its start moves a folder
+below a checkout with its zone, on its disk or not. With no folder
+named, a link to a repository no checkout under
 `~/src` holds begins in the one place's checkout whose `origin` is its
 host, owner and name, or a path of groups ending in the owner and name,
 and is refused as `several_places` naming each checkout where several
