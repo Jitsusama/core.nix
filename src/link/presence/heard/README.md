@@ -20,14 +20,18 @@ on its machine, a file for each part of it.
   worker's lists that counts, whether the starter it says is kept,
   the keeping itself, and the sessions held here that the other
   end's word says live there too. The stamping of the held id and
-  the starter into a presence stays in the end's file: a test of
-  the sources names that file as the one that sets a presence's
-  time, and no test changes in a move.
+  the starter into a presence stays in the end's file: it takes a
+  stub's time off, a test of the sources lists the end's file among
+  those that read or lay another's `at` (`READS_ANOTHERS_AT` in
+  `tests/sources.rs`), and no test changes in a move.
 - `left.rs`: the ends a link still held as it ended. The handing of
   them to the one watch a machine has, which outlives its links, and
   that watch's looks until each is carried out, taken back or given
-  up. What lets go all that waited for a machine, its messages
-  among it, stays in the end's file, where the node names it.
+  up. The same watch lets go each message a link left waiting as
+  its time comes, and the time a leaving link marks its machine's
+  sessions out of reach by is made here. What lets go at once all
+  that waited for a machine stays in the end's file, where the node
+  names it.
 - `moving.rs`: a worker's word of a session that still stands
   through another worker. How long it waits for that one's end, and
   what becomes of it past that.

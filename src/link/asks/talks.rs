@@ -116,7 +116,7 @@ impl<S: Store> End<S> {
     /// the next look. So while the writing fails in more talks than
     /// are counted, a look still asks for one or two of them.
     ///
-    /// [`UNSETTLED_LOOKS_MOST`]: crate::link::UNSETTLED_LOOKS_MOST
+    /// [`UNSETTLED_LOOKS_MOST`]: crate::link::presence::heard::unkept::UNSETTLED_LOOKS_MOST
     pub(in crate::link) fn keep_replies(&mut self, replies: &Replies) {
         let Some(inboxes) = self.inboxes.as_deref() else {
             return;

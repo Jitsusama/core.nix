@@ -1,6 +1,9 @@
 //! The ends a link still held as it ended: the handing of them to
 //! the one watch a machine has, which outlives its links, and that
 //! watch's looks until each is carried out, taken back or given up.
+//! The same watch lets go each message a link left waiting as its
+//! time comes, and the time a leaving link marks its machine's
+//! sessions out of reach by is made here.
 
 use crate::link::presence::heard::ended::{ENDS_AFTER, RETURN_WATCHED};
 use crate::link::presence::heard::unkept::looks_after;
