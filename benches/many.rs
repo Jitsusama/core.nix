@@ -424,11 +424,11 @@ fn session(
     let quest_id = format!("QEST-20261114-{quest}");
     let title = format!("A Quest Worked On by {address} and Others Who Share It");
     let landings = json!([
-        {"at": "2026-11-14T14:49:29.591Z", "ref": "world#2448790",
-         "url": "https://example.com/world/pull/2448790",
+        {"at": "2026-11-14T14:49:29.591Z", "ref": "basin#1000002",
+         "url": "https://example.com/basin/pull/1000002",
          "what": "Give the Nightly Repack Its Own Gate"},
-        {"at": "2026-11-13T23:29:29.884Z", "ref": "world#2445775",
-         "url": "https://example.com/world/pull/2445775",
+        {"at": "2026-11-13T23:29:29.884Z", "ref": "basin#1000001",
+         "url": "https://example.com/basin/pull/1000001",
          "person": "Nothing to try: a stalled fetch now gives up within half an hour and tries again, rather than hanging",
          "what": "Give Up a Stalled Prefetch After Ten Minutes"},
     ]);
@@ -509,7 +509,7 @@ fn team(address: &str, lead: &str, members: &[&String], within: Option<&str>) ->
         "heard": 1_794_694_453_319_u64,
         "key": format!("team:{address}"),
         "kind": "team",
-        "landed": {"at": "2026-11-14T17:52:59.468Z", "ref": "world#2447848", "session": lead, "what": "Carry Up to Their Live Releases"},
+        "landed": {"at": "2026-11-14T17:52:59.468Z", "ref": "basin#1000003", "session": lead, "what": "Carry Up to Their Live Releases"},
         "lead": lead,
         "liaisons": [],
         "members": members,
