@@ -2977,6 +2977,32 @@ mod tests {
         );
     }
 
+    // A room's ask handed to a dialled link with each unit's fence
+    // says the fences beside the rest; one with none says none, as
+    // the case above holds.
+    #[tokio::test]
+    async fn the_fence_of_each_unit_a_rooms_node_asks_of_crosses_to_a_dialled_link() {
+        let asks = Asks::default();
+        let mut link = Link::carried_by(&asks).await;
+        let (mut handed, _) = senses_handed();
+        let unit = "threads/harbour/rooms/1";
+        handed["asked"]["Senses"]["fences"] = json!({unit: "strict"});
+        let fences =
+            std::collections::BTreeMap::from([(unit.to_owned(), crate::declared::Kind::Strict)]);
+        let units = vec![unit.to_owned()];
+        let mut asking = std::pin::pin!(asks.senses("tern", "threads", units, 7, fences));
+        let crossed = tokio::select! {
+            biased;
+            crossed = link.heard() => crossed,
+            reply = &mut asking => panic!("the link was handed nothing: {reply:?}"),
+        };
+        assert_eq!(
+            serde_json::from_str::<Value>(&crossed).ok(),
+            Some(handed),
+            "each unit's fence crosses as it was asked, beside the rest"
+        );
+    }
+
     #[tokio::test]
     async fn a_dialled_link_says_it_carries_senses_and_asks_what_its_node_hands_it() {
         let folder = tempfile::tempdir().expect("a folder");
@@ -3010,10 +3036,14 @@ mod tests {
         write(&mut writing, &Reply::Ok(Response::Carrying))
             .await
             .expect("the node answers");
-        let (handed, answer) = senses_handed();
+        let (mut handed, answer) = senses_handed();
+        let unit = "threads/harbour/rooms/1";
+        handed["asked"]["Senses"]["fences"] = json!({unit: "fence"});
         write(&mut writing, &handed)
             .await
             .expect("the node hands it");
+        let fenced =
+            std::collections::BTreeMap::from([(unit.to_owned(), crate::declared::Kind::Fence)]);
         let Some(Ask {
             asked, answer: to, ..
         }) = tokio::time::timeout(PATIENCE, asked.recv())
@@ -3025,10 +3055,11 @@ mod tests {
         assert!(
             matches!(
                 &asked,
-                Asked::Senses { source, units, after: 7, .. }
-                    if source == "threads" && units == &["threads/harbour/rooms/1"]
+                Asked::Senses { source, units, after: 7, fences }
+                    if source == "threads" && units == &[unit] && fences == &fenced
             ),
-            "the link is asked what its node handed it, word for word"
+            "the link is asked what its node handed it, word for word, each unit's \
+             fence with it"
         );
         to.send(answer.clone()).expect("the link answers");
         let line = tokio::time::timeout(PATIENCE, node.next_line())
