@@ -2,7 +2,7 @@
 // under a quest's folder (the harness's look-want.ts `copy`, said where the look's words were
 // cut or it has none, as a picture hasn't): the node's share brings a quest's folder home, so
 // the file is here under a path this machine makes itself, and Now.qml's Open copies it out
-// through look-whole.sh and opens that. A room's look carried only the start of a long file
+// through look-whole and opens that. A room's look carried only the start of a long file
 // and nothing of a picture, and four pictures a room made were carried home by hand (WCJQSG,
 // 2026-12-11). What the want says is a session's word, so each part is held to its shape
 // here before any is joined to a path, and the bytes are held to their sum by the script.
@@ -113,7 +113,7 @@ function summed(one) {
     return one;
 }
 
-// What became of an Open of a look's whole file, by how look-whole.sh ended (`code`) and
+// What became of an Open of a look's whole file, by how look-whole ended (`code`) and
 // whether the look carries words of its own (`worded`): "whole" where the file opened;
 // "start" where it didn't and the carried words open in its place, which are only its
 // start where the look was cut; and "none" where nothing can open.
@@ -124,7 +124,7 @@ function fellTo(code, worded) {
     return worded ? "start" : "none";
 }
 
-// Why look-whole.sh left a file unopened, by how it ended, for the journal's line.
+// Why look-whole left a file unopened, by how it ended, for the journal's line.
 function whySaid(code) {
     return { 3: "it isn't in the quest's folder here yet", 4: "a part of its path is a link",
         5: "it is past 5 MiB", 6: "its bytes aren't the ones the look named",

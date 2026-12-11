@@ -5,6 +5,7 @@
   account,
   copied,
   graphical,
+  lib,
   noFonts,
   nowShown,
   pkgs,
@@ -108,19 +109,28 @@
     '';
 
   # The whole file a look from another machine names is copied out of its
-  # quest's folder by the script the shell links only where no part of its
+  # quest's folder by look-whole (modules/looks) only where no part of its
   # path is a link, it is a plain file of at most 5 MiB and its bytes are
   # the ones the look named, through each of those
-  # (modules/quickshell/tests/look-whole-doors.sh), and a copy an earlier
-  # Open made is left as it was where it isn't. The whole is cut at a
-  # minute.
+  # (modules/looks/look-whole-doors.sh), and a copy an earlier Open made is
+  # left as it was where it isn't. The program run through them is the one
+  # the shell's Options name and the account's path holds, so the launcher
+  # and a program in a terminal take a file by the one rule. The whole is
+  # cut at a minute.
   a-looks-whole-file-is-copied-through-no-link =
     let
-      linked = (account graphical).xdg.configFile."quickshell/look-whole.sh".source;
+      home = account graphical;
+      program = lib.getExe (pkgs.callPackage ../../looks/package.nix { });
+      shells = lib.hasInfix "\"${program}\"" home.xdg.configFile."quickshell/Options.qml".text;
+      his = lib.any (package: "${lib.getExe package}" == program) (
+        lib.filter (package: (package.meta.mainProgram or "") == "look-whole") home.home.packages
+      );
     in
     pkgs.runCommandLocal "a-looks-whole-file-is-copied-through-no-link" { } ''
+      ${lib.optionalString (!shells) "echo 'the shell runs another than ${program}'; exit 1"}
+      ${lib.optionalString (!his) "echo 'the account has no ${program} on its path'; exit 1"}
       ${pkgs.coreutils}/bin/timeout 60 ${pkgs.bash}/bin/bash \
-        ${../tests/look-whole-doors.sh} ${pkgs.bash}/bin/sh ${linked}
+        ${../../looks/look-whole-doors.sh} ${program}
       touch $out
     '';
 

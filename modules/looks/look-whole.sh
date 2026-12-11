@@ -1,16 +1,18 @@
-#!/bin/sh
+# shellcheck shell=bash
 # Copies the whole file a look from another machine names, out of a
-# quest's folder here and into the shell's runtime folder, for Now.qml's
-# Open to open: a room's look carries only the start of a long file and
+# quest's folder here to where its caller says, for whatever lists looks
+# on this machine to open: the launcher's Open (modules/quickshell's
+# launcher/Now.qml) and a program in a terminal alike, so both take a
+# file by the one rule. A room's look carries only the start of a long file and
 # none of a picture, and four pictures a room had made were carried home
 # by hand because nothing here could show them (WCJQSG, 2026-12-11). The
 # node's share brings a quest's folder home, so the file lies here under
 # a path of this machine's own making, and the look's want says only
 # which quest, where within it and the bytes' sum (the harness's
-# look-want.ts `copy`; launcher/LookCopies.js holds each to its shape
-# before this is run).
+# look-want.ts `copy`; the launcher's LookCopies.js holds each to its
+# shape before it runs this, which trusts none of it all the same).
 #
-# usage: look-whole.sh QUESTS QUEST PATH SUM DEST
+# usage: look-whole QUESTS QUEST PATH SUM DEST
 #
 # The want's words are a session's, so nothing here trusts them past
 # their shape. The file is taken only where its true path is the one the
@@ -30,7 +32,8 @@
 # its path is a link or it is no plain file; 5 where it is too big; 6
 # where its bytes aren't the ones the want named, as once it's written
 # again; and 7 where the copy couldn't be made. Each but 0 says why in
-# one line, which the shell's journal keeps, and leaves DEST as it was:
+# one line on its error stream, which the launcher's journal keeps, and
+# leaves DEST as it was:
 # a copy an earlier Open made is replaced only by a whole one, since its
 # viewer may be opening it yet. Nothing of this run's is left behind,
 # whatever ends it.

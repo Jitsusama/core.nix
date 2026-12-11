@@ -3424,7 +3424,7 @@ ShellRoot {
         // copied out and opened, a long file whole and a picture at all, where its want
         // carried only the file's start or nothing (LookCopies.js; four pictures a room
         // made were carried home by hand, WCJQSG, 2026-12-11). The copier is stood in:
-        // its own doors are look-whole-doors.sh's.
+        // its own doors are modules/looks/look-whole-doors.sh's.
         const wholeAsks = [];
         const copierStood = now.copiesWhole;
         now.copiesWhole = (command, then) => wholeAsks.push({ command, then });
@@ -3470,14 +3470,14 @@ ShellRoot {
         const wholeAt = `${runtime}/quickshell-look-want-ROOMW1-approval-2026-11-08T15-00-00.000Z`;
         const longWhole = wholeOpened(longLook, 0);
         expect("a cut look naming its whole file has that copied out of its quest's folder, "
-            + "by the script beside the shell's files, ended if it takes past its patience, "
+            + "by the program its Options name, ended if it takes past its patience, "
             + "nothing opened or answered before it ends and no walk told anything",
             longWhole.began === true && JSON.stringify(longWhole.before) === "[0,0]"
                 && longWhole.walk === null && longWhole.asks.length === 1
-                && longWhole.asks[0].slice(0, 3).join(" ") === "timeout 20 sh"
-                && longWhole.asks[0][3].endsWith("/look-whole.sh")
-                && longWhole.asks[0][4].endsWith("/pi/agentic-harness.pi/quest-workflow/quests")
-                && JSON.stringify(longWhole.asks[0].slice(5)) === JSON.stringify([wholeQuest,
+                && longWhole.asks[0].slice(0, 2).join(" ") === "timeout 20"
+                && longWhole.asks[0][2].endsWith("/bin/look-whole")
+                && longWhole.asks[0][3].endsWith("/pi/agentic-harness.pi/quest-workflow/quests")
+                && JSON.stringify(longWhole.asks[0].slice(4)) === JSON.stringify([wholeQuest,
                     "attachments/looks/0123456789ab-long.md", wholeSum, `${wholeAt}-whole.txt`]),
             JSON.stringify(longWhole));
         expect("copied, the whole file opens and its look is answered as seen",

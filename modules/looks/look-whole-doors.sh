@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Runs modules/quickshell/look-whole.sh through each door it can take, over
+# Runs look-whole, built from look-whole.sh beside this, through each door it can take, over
 # a quests folder made here: the file copied whole and no other way than
 # by its bytes' sum, at the most it may be and a byte past; one not here
 # yet, or whose quest isn't; a link at its name, at a folder on its way
@@ -12,11 +12,10 @@
 # alone where it copied and the copy an earlier Open made, untouched,
 # where it didn't, with no file of its own run's beside either, and to
 # saying why in a line where it copied nothing.
-# usage: look-whole-doors.sh <sh> <look-whole.sh>
+# usage: look-whole-doors.sh <look-whole>
 set -euo pipefail
 
-sh=$1
-script=$2
+program=$1
 work=$(mktemp -d)
 quests=$work/quests
 quest=QEST-20261109-XY9H5C
@@ -63,7 +62,7 @@ door() {
     local name=$1 ends=$2 from=$3 code=0 left said
     shift 3
     printf 'an earlier copy\n' > "$to/out"
-    "$sh" "$script" "$quests" "$@" "$to/out" 2> "$work/said" || code=$?
+    "$program" "$quests" "$@" "$to/out" 2> "$work/said" || code=$?
     left=$(ls -A "$to")
     said=$(< "$work/said")
     if [ "$code" != "$ends" ]; then
@@ -102,7 +101,7 @@ door "a name led by a dash" 0 "$inside/-n.md" "$quest" attachments/looks/-n.md "
 # A folder to copy to that can't be written ends 7, said, with nothing
 # laid there.
 code=0
-"$sh" "$script" "$quests" "$quest" attachments/looks/a.md "$whole" "$work/shut/out" \
+"$program" "$quests" "$quest" attachments/looks/a.md "$whole" "$work/shut/out" \
     2> "$work/said" || code=$?
 [ "$code" = 7 ] || fail "a folder that can't be written: it ended $code, where 7 is wanted"
 [ -s "$work/said" ] || fail "a folder that can't be written: it said nothing of why"

@@ -2152,6 +2152,11 @@ in
               // charger.
               readonly property bool lidSleeps: ${lib.boolToString lidSleeps}
               readonly property var margin: ${object config.jitsusama.quickshell.margin}
+              // What copies out the whole file a look from another machine
+              // names (modules/looks), the one the account's path holds.
+              readonly property string lookWhole: ${
+                builtins.toJSON (lib.getExe (pkgs.callPackage ../looks/package.nix { }))
+              }
               // The sound a want makes, an answer he didn't wait for makes and
               // a message to Joel makes, what plays them, and what says a call
               // is on; "" for none.
