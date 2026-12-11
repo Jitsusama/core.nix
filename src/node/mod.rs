@@ -109,6 +109,7 @@ pub use hub::{
 mod braked;
 mod business;
 mod link_end;
+mod maker_reads;
 mod network;
 mod nowhere;
 mod once;
@@ -3266,6 +3267,7 @@ where
     let telling = tokio::spawn(shared.clone().tell_nowhere());
     let feeding = tokio::spawn(shared.clone().feed_cells());
     let sensing = tokio::spawn(shared.clone().gather_senses());
+    let reading_through_maker = tokio::spawn(shared.clone().read_through_maker());
     let indexing = tokio::spawn(shared.clone().index_hyphae());
     let judging_twice = tokio::spawn(shared.clone().judge_on_twice());
     // Before a link takes a room's asks, so one that links while the
@@ -3437,6 +3439,7 @@ where
     telling.abort();
     feeding.abort();
     sensing.abort();
+    reading_through_maker.abort();
     indexing.abort();
     judging_twice.abort();
     shared.rooms.unwatched();

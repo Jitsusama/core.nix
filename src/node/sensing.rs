@@ -149,7 +149,7 @@ const STOOD_AT_MOST: i64 = 60_000;
 const UNSHOWN_AT_MOST: i64 = 30_000;
 
 /// The most said of why a gathering stopped, in bytes once escaped.
-const LONGEST_WHY: usize = 200;
+pub(super) const LONGEST_WHY: usize = 200;
 
 /// Why a gathering stopped where the store's reading of the presences
 /// wasn't whole: a cell it left out may stand as it did.
@@ -258,7 +258,7 @@ pub(super) fn fenced(presence: &Value, shown: Option<Kind>, seen: Option<Kind>) 
 }
 
 /// What one cell is taken to sense, and what of its saying isn't taken.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Cell {
     /// Its address, as its presence says it: its own word.
     pub address: String,
@@ -271,6 +271,22 @@ pub(super) struct Cell {
     /// fence, where the fence it claims and was seen in would open
     /// them. They wait on a look that tells ([`look_waited`]).
     pub unshown: Vec<Refused>,
+    /// The fence it was held to as its senses were judged: the
+    /// strictest where none could be told.
+    pub fence: Kind,
+}
+
+impl Default for Cell {
+    /// One that says nothing, held as strictly fenced as any.
+    fn default() -> Self {
+        Self {
+            address: String::new(),
+            taken: Vec::new(),
+            refused: Vec::new(),
+            unshown: Vec::new(),
+            fence: Kind::Strict,
+        }
+    }
 }
 
 /// Whether `session` is one whose senses `here` gathers: one running on
@@ -352,6 +368,7 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
         taken: Vec::new(),
         refused: asked.refused,
         unshown: Vec::new(),
+        fence: fence.kind(),
     };
     for wanted in asked.taken {
         let unit = wanted.sense.unit();
@@ -478,6 +495,7 @@ pub(super) fn shut(sessions: &[Session], here: &str) -> BTreeMap<String, Cell> {
             taken: Vec::new(),
             refused: asked.refused,
             unshown: Vec::new(),
+            fence: Kind::Strict,
         };
         for wanted in asked.taken {
             let unit = wanted.sense.unit();
@@ -491,6 +509,16 @@ pub(super) fn shut(sessions: &[Session], here: &str) -> BTreeMap<String, Cell> {
         (session.id.clone(), cell)
     });
     keyed(refused)
+}
+
+/// What a room asks its maker to read of one source for it
+/// ([`Sensing::asked_of_maker`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct ToMaker {
+    /// Each unit, lowest first.
+    pub units: Vec<String>,
+    /// The fence each is asked at.
+    pub fences: BTreeMap<String, Kind>,
 }
 
 /// What the cells of this machine are taken to sense, as last gathered.
@@ -849,6 +877,32 @@ impl Sensing {
         self.tell(moved, moved);
     }
 
+    /// What a room asks the machine that made it to read for it, by
+    /// source: each unit its cells sense, lowest first, with the
+    /// strictest fence of the cells that sense it, which is the
+    /// node's own judgement and never a cell's word. At most
+    /// [`SENSES_MOST`](crate::link::SENSES_MOST) units a source, the
+    /// lowest, since that end takes no more in one ask.
+    pub(super) fn asked_of_maker(&self) -> BTreeMap<String, ToMaker> {
+        let held = self.lock();
+        let mut fences: BTreeMap<&Unit, Kind> = BTreeMap::new();
+        for cell in held.cells.values() {
+            for wanted in &cell.taken {
+                let fence = fences.entry(wanted.sense.unit()).or_insert(cell.fence);
+                *fence = (*fence).max(cell.fence);
+            }
+        }
+        let mut asked: BTreeMap<String, ToMaker> = BTreeMap::new();
+        for (unit, fence) in fences {
+            let to = asked.entry(unit.source().to_owned()).or_default();
+            if to.units.len() < crate::link::SENSES_MOST {
+                to.units.push(unit.to_string());
+                to.fences.insert(unit.to_string(), fence);
+            }
+        }
+        asked
+    }
+
     /// What receptors are asked to read as the daemon interface holds
     /// it: the cover and what rooms ask of beside it
     /// ([`Self::rooms_asked`]), a record a unit, saying the unit and
@@ -1184,7 +1238,7 @@ fn named(address: &str) -> String {
 
 /// `word` as a line of the node's says it where it may be long:
 /// escaped, and cut to `most` bytes with `...` after.
-fn cut(word: &str, most: usize) -> String {
+pub(super) fn cut(word: &str, most: usize) -> String {
     let mut said = String::new();
     for letter in word.chars() {
         let next = escaped(letter.encode_utf8(&mut [0; 4]));

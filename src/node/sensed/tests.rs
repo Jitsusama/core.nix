@@ -43,6 +43,7 @@ fn cell(address: &str, said: &[&str]) -> Cell {
         taken: taken.collect(),
         refused: Vec::new(),
         unshown: Vec::new(),
+        fence: crate::declared::Kind::Strict,
     }
 }
 
