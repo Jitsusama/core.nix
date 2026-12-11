@@ -640,6 +640,13 @@ impl Seats {
         (self.lock().seats.get(session)).is_some_and(|seat| seat.hold == hold)
     }
 
+    /// The hold that is the seat of `session`, and whether it last
+    /// said there that it is a conversation a host runs.
+    #[must_use]
+    pub fn seat_of(&self, session: &str) -> Option<(String, bool)> {
+        (self.lock().seats.get(session)).map(|seat| (seat.hold.clone(), seat.hosted))
+    }
+
     /// Whether `hold` is the seat of `session` and of no other
     /// session this record keeps, running there or not, whatever
     /// either says of a host: a book names one starter of a hold,

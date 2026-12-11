@@ -59,6 +59,10 @@ use serde_json::{Value, json};
 use crate::forage;
 use crate::record::Session;
 
+pub mod how;
+
+pub use how::Ending;
+
 /// The kind of the records of sessions ended for good.
 pub const KIND: &str = "end";
 
@@ -226,6 +230,11 @@ impl Leaving {
 /// leaving said so, and is read as an hour before `until`; it is
 /// written as `until` beside it, so a node taken back to the build
 /// that reads `left` alone keeps each that left as having left.
+/// `how`, `code`, `signal` and `how_from` say how the hold one that
+/// ended did so in ended ([`Ending`]), where the node knew one; a node
+/// taken back to a build from before them reads the line without
+/// them and writes it so, and what reads a `how` that doesn't read
+/// takes the line as saying none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Line {
     session: String,
@@ -246,6 +255,8 @@ struct Line {
     /// than they are wrote.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     by: Vec<String>,
+    #[serde(flatten)]
+    how: Option<Ending>,
 }
 
 impl Line {
@@ -486,6 +497,7 @@ impl Ends {
                 {
                     line.until = Some(*until);
                     line.by.clear();
+                    line.how = None;
                 }
             }
             kept.looked = true;
@@ -538,6 +550,7 @@ impl Ends {
                 to: went.to.or_else(|| kept.and_then(|line| line.to.clone())),
                 refused,
                 by: Vec::new(),
+                how: None,
             });
         }
         // It left, and nothing says so any more: it went on all the
@@ -573,6 +586,7 @@ impl Ends {
                 .chain(watched.then_some(LEAVING))
                 .map(str::to_owned)
                 .collect(),
+            how: None,
         })
     }
 
@@ -600,12 +614,13 @@ impl Ends {
                 let why = line.why.as_deref()?;
                 let since = line.since.as_millisecond();
                 (line.settled(now, settled_after) && still(&line.session, &line.at)).then(|| {
-                    let fields = json!({
+                    let mut fields = json!({
                         "session": line.session,
                         "since": line.since.to_string(),
                         "at": line.at,
                         "why": why,
                     });
+                    how::told(line.how.as_ref(), &mut fields);
                     (line.session.clone(), since, fields)
                 })
             })
