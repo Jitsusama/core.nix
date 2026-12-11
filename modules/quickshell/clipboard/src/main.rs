@@ -2353,6 +2353,24 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    /// A text copy on file already is left as it is when a start takes
+    /// it up: written anew each time, a full disk would say a copy lost
+    /// that stands whole. A directory where its making goes would
+    /// refuse the write.
+    #[test]
+    fn a_text_copy_on_file_is_not_written_again() {
+        let dir = directory("on-file");
+        run_in(&dir, "s", 10).copied(text("one"));
+        fs::create_dir(dir.join("1.txt.making")).unwrap();
+        let after = run_in(&dir, "s", 10);
+        assert_eq!(keys(&after), ["row:copies:1"]);
+        assert!(
+            !after.unkept,
+            "a copy on file was written again as it was taken up"
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
     /// A list that can't be written is said, and one written after it
     /// lets the next failure be said anew.
     #[test]
