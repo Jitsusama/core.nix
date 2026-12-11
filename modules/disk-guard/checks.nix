@@ -468,39 +468,120 @@
   # No scenario is part of the guard a machine these checks run for is
   # given, nor what only scenarios read. With them in its source, a
   # change to one alone made a new guard, which every machine built again
-  # and restarted both its guards for at its next switch. A system no
-  # check runs on is given them still, and runs them as it builds: a
-  # reading that found none anywhere passed on a path that named nothing.
+  # and restarted both its guards for at its next switch. A machine no
+  # check runs for is given them still, a Mac and an ARM Linux machine
+  # among them, and runs them as it builds; one built where its code
+  # can't be run is given none, since nothing would run them. Each is
+  # read of the guard a machine of that system is given, and of every
+  # place the machine names one: a reading of the package's own choice
+  # under a made-up system held no machine to it, and one of the guard
+  # on the machine's path alone left the account's guard, and the guard
+  # each config file is refused by, free to be another.
   disk-guard-is-built-without-its-scenarios =
     let
-      lean = pkgs.callPackage ./package.nix { };
-      # As a machine of `system` builds it, by the package's own choice.
+      linux = machine: {
+        inherit machine;
+        # The first word of each command, which an account's unit says
+        # as a list of one.
+        started = map (command: builtins.head (lib.splitString " " command)) (
+          lib.flatten [
+            machine.config.systemd.services.disk-guard.serviceConfig.ExecStart
+            (account machine).systemd.user.services.disk-guard.Service.ExecStart
+          ]
+        );
+      };
       on =
-        system:
-        pkgs.callPackage ./package.nix {
-          stdenv = pkgs.stdenv // {
-            hostPlatform = pkgs.stdenv.hostPlatform // {
-              inherit system;
-            };
-          };
+        platforms:
+        linux (bareNixos [
+          self.nixosModules.workstation
+          { nixpkgs = platforms; }
+        ]);
+      arm = on { hostPlatform = "aarch64-linux"; };
+      # An ARM machine built on x86_64-linux, which can't run its code.
+      crossed = on {
+        buildPlatform = "x86_64-linux";
+        hostPlatform = "aarch64-linux";
+      };
+      mac = {
+        machine = macWorkstation;
+        started = [
+          (builtins.head macWorkstation.config.launchd.daemons.disk-guard.serviceConfig.ProgramArguments)
+          (builtins.head (account macWorkstation).launchd.agents.disk-guard.config.ProgramArguments)
+        ];
+      };
+      guards = lib.filter (package: (package.pname or "") == "disk-guard");
+      # Every guard a machine names: on its path, on its account's, the
+      # one each daemon starts and the one each config file is refused by.
+      named =
+        { machine, started }:
+        let
+          home = account machine;
+          given = guards machine.config.environment.systemPackages ++ guards home.home.packages;
+          files = [
+            machine.config.jitsusama.disk-guard.configFile
+            home.xdg.configFile."disk-guard/config.json".source
+          ];
+        in
+        {
+          inherit given;
+          # None is named but the one guard.
+          one =
+            builtins.length given == 2
+            && lib.all (
+              guard:
+              let
+                # Only read as text here, so nothing is built to read it.
+                exe = builtins.unsafeDiscardStringContext (lib.getExe guard);
+              in
+              guard.drvPath == (builtins.head given).drvPath
+              && lib.all (command: command == exe) started
+              && lib.all (file: lib.hasInfix "${exe} check-config " file.buildCommand) files
+            ) given;
         };
-      runs = guard: guard.doCheck && builtins.pathExists "${guard.src}/disk-guard/tests/guard";
-      given = lib.findFirst (
-        package: (package.pname or "") == "disk-guard"
-      ) null workstation.config.environment.systemPackages;
+      each = { one, given }: says: one && lib.all says given;
+      under = guard: folder: builtins.attrNames (builtins.readDir "${guard.src}/${folder}");
+      # What a guard is built from, said whole: a path this named that
+      # the source never held would otherwise pass as left out.
+      crate = [
+        "Cargo.lock"
+        "Cargo.toml"
+        "src"
+      ];
+      # How scenarios run, by each name a package says it under. No
+      # reading closes this: one said under a name not here is not seen.
+      ran = [
+        "cargoTestFlags"
+        "checkFlags"
+        "checkInputs"
+        "checkPhase"
+        "nativeCheckInputs"
+        "postCheck"
+        "preCheck"
+      ];
+      lean =
+        guard:
+        !guard.doCheck
+        && !(guard.doInstallCheck or false)
+        && !lib.any (name: guard ? ${name}) ran
+        && under guard "disk-guard" == crate
+        && under guard "test-pace" == [ "Cargo.toml" ];
+      whole =
+        guard:
+        guard.doCheck
+        && under guard "disk-guard" == crate ++ [ "tests" ]
+        &&
+          under guard "test-pace" == [
+            "Cargo.toml"
+            "src"
+          ];
     in
     holds "disk-guard-is-built-without-its-scenarios"
-      "The disk guard a workstation is given holds its scenarios, what only they read or how they run, so a change to those alone makes a new guard for every machine to restart; or a system no check runs on is given a guard that runs none."
+      "A machine's guard holds its scenarios, what only they read or how they run, where a check runs them or nothing could, so a change to those alone makes a new guard for it to restart; a system no check runs on is given a guard that runs none; or a machine names a second guard."
       (
-        given.drvPath == lean.drvPath
-        && !lean.doCheck
-        && !(lean.doInstallCheck or false)
-        && !(lean ? preCheck)
-        && builtins.pathExists "${lean.src}/disk-guard/src"
-        && !builtins.pathExists "${lean.src}/disk-guard/tests"
-        && !builtins.pathExists "${lean.src}/test-pace/src"
-        && runs (on "aarch64-darwin")
-        && runs (on "aarch64-linux")
+        each (named (linux workstation)) lean
+        && each (named crossed) lean
+        && each (named arm) whole
+        && each (named mac) whole
       );
 
   # clippy finds nothing in the guard, its scenarios included.
