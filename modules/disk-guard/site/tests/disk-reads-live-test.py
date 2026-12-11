@@ -67,10 +67,9 @@ CRATES = 20
 # feed's declaration leaves out, and one inside a field the feed passes whole.
 UNDECLARED = "/home/someone/undeclared"
 NESTED = "/home/someone/nested"
-# What the daemon adds to the account as it serves a record that a feed must declare to
-# pass (`record`, modules/disk-account/src/serve.rs): when the disk was read. Its key
-# every feed passes, and its kind no page reads from a record.
-ADDED = {"read_at"}
+# What a record as served has that no feed declares: its key, which every feed passes,
+# and its kind, which a page watches by and reads from no record.
+UNDECLARED_BY_ANY = {"key", "kind"}
 # Words that are markup, and a quote that would break out of an attribute.
 HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>"
 # What the page counts of its own layout shift from when this runs, in a tab whose
@@ -120,7 +119,7 @@ def the_day() -> Record:
 
 
 def the_daemons_record() -> Record:
-    """Give what the daemon's own suite has a record tell, from the file both suites read."""
+    """Give the record the daemon's own suite has it serve, from the file both suites read."""
     told: Record = json.loads(Path(__file__).with_name("daemons-record.json").read_text())
     return told
 
@@ -537,7 +536,7 @@ def stray(day: Record) -> Record:
 
 def test_the_feed_declares_each_field_the_daemons_record_has_and_no_other() -> None:
     declared = set(json.loads(os.environ["DISK_KINDS"])["disk-account"]["fields"])
-    told = set(the_daemons_record()) | ADDED
+    told = set(the_daemons_record()) - UNDECLARED_BY_ANY
     assert not told - declared, (
         f"the feed drops {sorted(told - declared)}, which the daemon's record tells, so the "
         "page would never hear it: disk.nix declares each field that record has"

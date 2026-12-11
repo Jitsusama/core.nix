@@ -1,4 +1,7 @@
 {
+  "key": "disk-account:/",
+  "kind": "disk-account",
+  "read_at": 100.0,
   "size_bytes": 100,
   "free_bytes": 40,
   "used_bytes": 60,

@@ -1,7 +1,8 @@
-// The record the disk-account daemon's own suite tells, read here from the
-// one file both suites read (daemons-record.json, which a case in
-// modules/disk-account/src/serve/tests/tells.rs holds to what the daemon
-// tells): that the page reads it whole, that each part of the page it feeds
+// The record the disk-account daemon's own suite has it serve, read here as
+// it is from the one file both suites read (daemons-record.json, which a
+// case in modules/disk-account/src/serve/tests/tells.rs holds to what the
+// daemon serves, its key, its kind and when it was read among its fields):
+// that the page reads it whole, that each part of the page it feeds
 // is drawn from it, and that the day the other tests read is in its shape,
 // field for field. So a field the daemon comes to tell another way, or to
 // leave out, fails here rather than drawing a page that looks whole. Its

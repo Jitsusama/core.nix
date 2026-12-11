@@ -77,8 +77,8 @@ fn account() -> Value {
     })
 }
 
-/// What a record tells of `account()`: the fixture a page is drawn
-/// against.
+/// What a record tells of `account()`, before the daemon adds what it
+/// serves a record with: its key, its kind and when it was read.
 fn tells() -> Value {
     let chunks = json!({"chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2});
     json!({
@@ -136,10 +136,45 @@ fn tells() -> Value {
     })
 }
 
-/// What `tells()` builds, kept as a file where the disk's page's own
-/// tests read it, so the page is drawn against what this suite holds a
-/// record to and not against a record made by hand beside it.
+/// The record the daemon serves of `account()` for the root, read at a
+/// hundred seconds, kept as a file where the disk's page's own tests
+/// read it: the page is drawn against a record as it is served, its
+/// key, its kind and when it was read among its fields, and not
+/// against one made by hand beside it.
 const DRAWN: &str = include_str!("../../../../disk-guard/site/tests/daemons-record.json");
+
+/// That file, read.
+fn drawn() -> Value {
+    match serde_json::from_str(DRAWN) {
+        Ok(kept) => kept,
+        Err(why) => panic!("the record the page's tests draw isn't JSON: {why}"),
+    }
+}
+
+/// The record the daemon holds of the root once a whole read at a
+/// hundred seconds answers `account()`: made by the daemon's own read,
+/// as every record it serves is, so what it adds to the account, and
+/// under which names, is what `serve.rs` adds and nothing written here.
+fn served_of_the_root() -> Value {
+    let folder = tempfile::tempdir().expect("the case has a folder");
+    let set = Arc::new(Mutex::new(Set {
+        now: 100.0,
+        step: 0.0,
+        used: Some(HELD),
+        answer: Some(account()),
+        fails: false,
+        writes: None,
+        reads: 0,
+    }));
+    let root = vec![PathBuf::from("/")];
+    let (_shared, holder, _wakes) = serving(places(folder.path()), root, reads(&set));
+    holder.read();
+    let records = locked(&holder.last).records.clone();
+    let [record] = records.as_slice() else {
+        panic!("one disk read whole is one record, not {records:?}");
+    };
+    record.clone()
+}
 
 /// Each place `told` and `kept` differ, by the field's path and what
 /// each says there, so a failure names the field to mend.
@@ -173,20 +208,18 @@ fn differs(told: &Value, kept: &Value, at: &str, into: &mut Vec<String>) {
 }
 
 // The disk's page is drawn, in its own tests, against the record this
-// suite holds the daemon to: one file both read. A field the table
-// comes to tell, or to tell another way, fails here until the file says
-// it too, and the page's tests then read it.
+// suite holds the daemon to: one file both read, which is the record
+// as served. A field the table comes to tell, or to tell another way,
+// and one the daemon comes to add as it serves, or to add under
+// another name, fails here until the file says it too, and the page's
+// tests then read it.
 #[test]
-fn the_record_the_pages_tests_draw_is_the_one_told_here() {
-    let kept: Value = match serde_json::from_str(DRAWN) {
-        Ok(kept) => kept,
-        Err(why) => panic!("the record the page's tests draw isn't JSON: {why}"),
-    };
+fn the_record_the_pages_tests_draw_is_the_one_served_here() {
     let mut differing = Vec::new();
-    differs(&tells(), &kept, "", &mut differing);
+    differs(&served_of_the_root(), &drawn(), "", &mut differing);
     assert!(
         differing.is_empty(),
-        "what a record tells isn't what the page's tests draw, in \
+        "what the daemon serves isn't what the page's tests draw, in \
          modules/disk-guard/site/tests/daemons-record.json: {}",
         differing.join("; ")
     );

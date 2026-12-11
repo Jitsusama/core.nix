@@ -8,12 +8,15 @@ sites build the page, and the built page read live in a browser.
 
 The disk-account daemon is a module of its own (`modules/disk-account`),
 answering the kind `disk-account` with a record keyed
-`disk-account:<mount>` for each disk. Its own suite builds the record it
-tells of an account that says every field (`tells`, in
+`disk-account:<mount>` for each disk. Its own suite has it serve the
+record of an account that says every field, for the root's disk read at
+a fixed moment (`served_of_the_root`, in
 `modules/disk-account/src/serve/tests/tells.rs`), and that record is kept
-here as `daemons-record.json`, the one file both suites read: a case
-there fails, saying which field, once the daemon tells otherwise, and
-`daemon.test.ts` here reads it whole and draws it. The day the other
+here as `daemons-record.json`, as served: the `key`, `kind` and `read_at`
+the daemon adds are in it, under the names the daemon gives them. It is
+the one file both suites read: a case there fails, saying which field,
+once the daemon serves otherwise, and `daemon.test.ts` here reads it as
+it is, adding nothing, and draws it. The day the other
 tests read (`disk-account.json`) is made by hand, for figures a disk
 might hold, and is held to that record's fields: each one, in its shape,
 and no other. The shape is `disk-guard account --json` with `key`, `kind`
@@ -67,7 +70,8 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   yes to that left stale; the count's notes as how many; a record it
   can't read said; two disks with `/` first; and each drive kept under
   its name.
-- `daemon.test.ts` tries the record the daemon's own suite tells: read
+- `daemon.test.ts` tries the record the daemon's own suite has it
+  serve: read
   whole, with nothing unread, each class a row, the rows summing to the
   disk's use and each figure where the record says it; each part of the
   page it feeds drawn from it, the sentence, the lede, a class's row and
@@ -114,9 +118,9 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
 - `day.ts` is no test: it gives those tests the day in
   `disk-account.json`, read as the daemon tells it or as an account, and
   moves it on to a day more was written or cleared on since the count.
-- `daemons-record.json` is the record the daemon's own suite tells, a
-  few bytes to a field. Nothing here shapes it: the daemon's case fails
-  until it says what `tells` builds.
+- `daemons-record.json` is the record the daemon's own suite has it
+  serve, a few bytes to a field. Nothing here shapes it or adds to it:
+  the daemon's case fails until it says what the daemon serves.
 - `disk-account.json` is a day's account in the shape above: a laptop's
   1 TB disk on 10 December 2026 at 69.2% full with four classes past
   what they may hold, under made-up names for the classes and kinds its

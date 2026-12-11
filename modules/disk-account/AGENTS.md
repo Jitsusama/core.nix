@@ -91,10 +91,14 @@ held for them.
   list of them and in `told.rs` too, told or left out, or it's in no
   record: the guard's suite fails until the first and this one until
   the second.
-- The record the cases build of an account that says every field
-  (`tells`, in `src/serve/tests/tells.rs`) is kept as a file too,
+- The record the daemon serves of an account that says every field,
+  for the root read at a fixed moment (`served_of_the_root`, in
+  `src/serve/tests/tells.rs`), is kept as a file too,
   `modules/disk-guard/site/tests/daemons-record.json`, which the
-  disk's page's tests read and draw. A case fails, saying which field,
+  disk's page's tests read as it is and draw. It is the record as
+  served, made by the daemon's own whole read, so the key, the kind
+  and the `read_at` that `record` adds in `src/serve.rs` are in it
+  under the names given there. A case fails, saying which field,
   until the two agree, so change them together. The page's feed
   declares each field at that record's top
   (`modules/local-sites/disk.nix`), read from the guard's list, so a

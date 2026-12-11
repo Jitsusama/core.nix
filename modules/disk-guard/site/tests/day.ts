@@ -7,8 +7,8 @@
 // has been written or cleared than the count knows. The names of the
 // classes and kinds its machine declared are made up, since core names
 // nothing built on it. Beside it is the record the daemon's own suite
-// tells (daemons-record.json), which no hand here shapes: daemon.test.ts
-// draws it and holds the day to its fields.
+// has it serve (daemons-record.json), which no hand here shapes or adds
+// to: daemon.test.ts draws it and holds the day to its fields.
 
 import { readFileSync } from "node:fs";
 import { Held } from "../../../local-sites/kit/records.ts";
@@ -29,19 +29,16 @@ function theDay(): Told {
   return day.kinds["disk-account"][0];
 }
 
-/** When the daemon's own suite has its record read, in seconds since 1970. */
-const READ_AT = 100;
-
 /**
- * The record the disk-account daemon's own suite tells of an account that says every
- * field (`tells`, modules/disk-account/src/serve/tests/tells.rs), from the one file both
- * suites read: a case there fails once the daemon tells otherwise. With it is what the
- * daemon adds as it serves a record (`record`, modules/disk-account/src/serve.rs): its
- * key, here the root's, its kind and when it was read.
+ * The record the disk-account daemon's own suite has it serve of an account that says
+ * every field (modules/disk-account/src/serve/tests/tells.rs), from the one file both
+ * suites read: a case there fails once the daemon serves otherwise. It is the record as
+ * served, of the root's disk, with the key, the kind and the moment it was read that the
+ * daemon adds to the account (`record`, modules/disk-account/src/serve.rs), so nothing is
+ * added to it here: a field the daemon comes to add under another name reads as that.
  */
 function theDaemons(): Told {
-  const tells = JSON.parse(readFileSync(new URL("./daemons-record.json", import.meta.url), "utf8"));
-  return { ...tells, key: "disk-account:/", kind: "disk-account", read_at: READ_AT };
+  return JSON.parse(readFileSync(new URL("./daemons-record.json", import.meta.url), "utf8"));
 }
 
 /** A Btrfs disk's lines as a record tells them, and each kind of chunk in them. */
