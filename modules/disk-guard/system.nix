@@ -2,7 +2,8 @@
 # its config, which nixos.nix and darwin.nix each fill with that system's
 # sources, and the file the guard reads it from. The file is rendered as the
 # config is, its null sources, classes and budgets dropped, and the build
-# refuses one the guard's check-config refuses.
+# refuses one the guard's check-config refuses. A machine whose builder
+# can't run its code is warned that nothing ran its guard's scenarios.
 {
   config,
   lib,
@@ -10,7 +11,11 @@
   ...
 }:
 let
-  package = pkgs.callPackage ./package.nix { };
+  # The guard that refuses the config as it is built, which is the
+  # builder's to run: one made for the machine that builds this one,
+  # the machine's own guard wherever it is built by its own kind.
+  refuser = pkgs.buildPackages.callPackage ./package.nix { };
+  inherit (pkgs.stdenv) buildPlatform hostPlatform;
   json = pkgs.formats.json { };
   settings = config.jitsusama.disk-guard.settings;
 
@@ -63,14 +68,25 @@ in
     };
   };
 
+  # A guard built where its code can't be run holds no scenario
+  # (package.nix), and no check runs them for its system either: the
+  # machine is told that the guard that clears its disk is unproven.
+  config.warnings = lib.optional (!buildPlatform.canExecute hostPlatform) (
+    "the disk guard's scenarios were run by nothing for this machine: "
+    + "${buildPlatform.system}, which builds it, can't run ${hostPlatform.system}'s code, "
+    + "so the guard that clears its disk is one no build tried first; build the machine on "
+    + "${hostPlatform.system} to have them run"
+  );
+
   config.jitsusama.disk-guard.configFile =
     pkgs.runCommandLocal "disk-guard-system.json"
       {
         text = builtins.toJSON rendered;
         passAsFile = [ "text" ];
+        passthru = { inherit refuser; };
       }
       ''
-        ${lib.getExe package} check-config "$textPath"
+        ${lib.getExe refuser} check-config "$textPath"
         cp "$textPath" $out
       '';
 }
