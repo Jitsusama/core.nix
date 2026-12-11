@@ -6054,4 +6054,135 @@ mod tests {
             "so each cell senses it again"
         );
     }
+
+    #[test]
+    fn a_unit_shut_again_after_its_maker_let_it_go_is_kept_once_and_shuts_no_other() {
+        let sensing = Sensing::at(None);
+        let (twelve, three) = (format!("{TERN}/12"), format!("{TERN}/3"));
+        let one = || {
+            BTreeMap::from([(
+                "aaaaaa".to_owned(),
+                taken("AAAAAA", &[&twelve, &three], Kind::Strict),
+            )])
+        };
+        let fences = BTreeMap::from([
+            (twelve.clone(), Kind::Strict),
+            (three.clone(), Kind::Strict),
+        ]);
+        let shut = [twelve.clone()];
+        assert_eq!(
+            units(&refused_by(&sensing, one())["aaaaaa"]),
+            [twelve.clone(), three.clone()],
+            "the gathering asked of both"
+        );
+        assert!(
+            sensing.shut_by_maker("osprey", &shut, &fences),
+            "one of them shut is kept"
+        );
+        let cells = refused_by(&sensing, one());
+        assert_eq!(
+            units(&cells["aaaaaa"]),
+            std::slice::from_ref(&three),
+            "the cell still senses the unit its maker didn't shut"
+        );
+        assert_eq!(
+            cells["aaaaaa"].refused.len(),
+            1,
+            "and is refused the one it did, alone"
+        );
+        assert_eq!(
+            sensing.let_go_of_maker("osprey"),
+            1,
+            "its maker answering again lets go of it"
+        );
+        assert!(
+            sensing.shut_by_maker("osprey", &shut, &fences),
+            "shut again, it is kept again"
+        );
+        assert!(
+            !sensing.shut_by_maker("osprey", &shut, &fences),
+            "and kept once, as the first time"
+        );
+        assert_eq!(
+            sensing.let_go_of_maker("osprey"),
+            1,
+            "so one is let go of, not two"
+        );
+        assert_eq!(sensing.let_go_of_maker("osprey"), 0, "and none after it");
+    }
+
+    #[test]
+    fn a_shut_unit_is_let_go_as_its_cell_comes_back_after_a_gathering_that_found_none() {
+        let sensing = Sensing::at(None);
+        let twelve = format!("{TERN}/12");
+        let one = || {
+            BTreeMap::from([(
+                "aaaaaa".to_owned(),
+                taken("AAAAAA", &[&twelve], Kind::Strict),
+            )])
+        };
+        let fences = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
+        assert_eq!(
+            units(&refused_by(&sensing, one())["aaaaaa"]),
+            std::slice::from_ref(&twelve),
+            "the gathering asked"
+        );
+        assert!(
+            sensing.shut_by_maker("osprey", std::slice::from_ref(&twelve), &fences),
+            "kept"
+        );
+        assert!(
+            refused_by(&sensing, BTreeMap::new()).is_empty(),
+            "a gathering that found no cell sensing"
+        );
+        assert_eq!(
+            units(&refused_by(&sensing, one())["aaaaaa"]),
+            std::slice::from_ref(&twelve),
+            "the cell sensing it again after that lets it go, so it is asked of again"
+        );
+    }
+
+    #[test]
+    fn no_more_shut_units_than_the_most_are_kept_and_one_past_them_is_still_sensed() {
+        let sensing = Sensing::at(None);
+        let all: Vec<String> = (0..=SHUT_BY_MAKER_MOST)
+            .map(|at| format!("{TERN}/{at}"))
+            .collect();
+        let (first, past) = (&all[0], &all[SHUT_BY_MAKER_MOST]);
+        let one = || {
+            BTreeMap::from([(
+                "aaaaaa".to_owned(),
+                taken("AAAAAA", &[first, past], Kind::Strict),
+            )])
+        };
+        let strict: BTreeMap<String, Kind> = all
+            .iter()
+            .map(|unit| (unit.clone(), Kind::Strict))
+            .collect();
+        assert_eq!(
+            units(&refused_by(&sensing, one())["aaaaaa"]).len(),
+            2,
+            "asked"
+        );
+        assert!(
+            sensing.shut_by_maker("osprey", &all, &strict),
+            "one past the most shut at once"
+        );
+        assert_eq!(
+            units(&refused_by(&sensing, one())["aaaaaa"]),
+            std::slice::from_ref(past),
+            "the first is kept and refused; the one past the most isn't kept, so it is \
+             still sensed and asked of again"
+        );
+        let loose = BTreeMap::from([(first.clone(), Kind::None)]);
+        assert!(
+            sensing.shut_by_maker("osprey", std::slice::from_ref(first), &loose),
+            "a kept unit shut at a looser fence moves while the most are kept"
+        );
+        assert_eq!(
+            sensing.let_go_of_maker("osprey"),
+            SHUT_BY_MAKER_MOST,
+            "and the most, no more, are let go of"
+        );
+    }
 }
