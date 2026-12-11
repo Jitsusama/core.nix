@@ -53,6 +53,7 @@ use crate::far::{self, Far};
 use crate::finder;
 use crate::frame::{Caret, Frame, Shape};
 use crate::handed::Handed;
+use crate::journal::{self, Journal, Weight};
 use crate::keys;
 use crate::last::Last;
 use crate::line::{self, Says};
@@ -62,6 +63,7 @@ use crate::node::Heard;
 use crate::reach::{self, Answered, Asked, Reach, Sprouting};
 use crate::seen::Seen;
 use crate::shell::{self, Back};
+use crate::shows::Shows;
 use crate::theme::Theme;
 use crate::verbs;
 use crate::wrote::Written;
@@ -141,6 +143,9 @@ pub struct Opens {
     /// Where the cell he was in last is kept, for the next bare
     /// portal to open on.
     pub last: Last,
+    /// Where the cell shown is said to the desktop's shell, so its
+    /// bell stays quiet for a cell he is looking at.
+    pub shows: Shows,
     /// What he has seen of each cell, by which the finder lists the
     /// ones that changed since.
     pub seen: Seen,
@@ -222,6 +227,9 @@ pub struct Window<Out: Write> {
     /// How that end is said to the shell, where it wasn't a good one
     /// (shell.rs, `cut`).
     cut: Option<i32>,
+    /// Where what the window shows him is said to the login's journal,
+    /// which is nowhere until the window is held on a terminal.
+    journal: Journal,
     /// Which join this is of the window's, counted from its first, so
     /// what a join left behind says is told from what this one does.
     join: u64,
@@ -320,6 +328,13 @@ pub struct Window<Out: Write> {
     /// Where the cell he was in last is kept: each cell this window
     /// gives the keys to, as it's given them.
     where_he_was: Last,
+    /// Where the cell shown is said to the desktop's shell while the
+    /// window's terminal has the focus.
+    shows: Shows,
+    /// Whether the window's terminal has the focus, as far as it has
+    /// said: it says nothing as the window opens, when it's taken to
+    /// have it.
+    looked_at: bool,
     /// What he has seen of each cell: the turn each had last taken
     /// as this window showed it.
     seen: Seen,
@@ -419,6 +434,7 @@ impl<Out: Write> Window<Out> {
             pointer: mouse::Asked::Nothing,
             went: None,
             cut: None,
+            journal: Journal::default(),
             join: 0,
             tell,
             asks,
@@ -448,8 +464,16 @@ impl<Out: Write> Window<Out> {
             unread: matches!(opens.came, Came::Needing | Came::Back),
             leaves: chords::leaving(opens.tells),
             where_he_was: opens.last,
+            shows: opens.shows,
+            looked_at: true,
             seen: opens.seen,
         };
+        if opens.came == Came::Named {
+            window.shows.begun_on(&window.cell.address);
+        }
+        // Before the first frame, so a bell rung as the window opens
+        // on a cell finds it said.
+        window.shows.keep(&window.cell.address);
         window.takes_up_buffers();
         window.sees();
         window.read_waits();
@@ -497,7 +521,19 @@ impl<Out: Write> Window<Out> {
             Told::Terminal(Event::FocusGained, at) => Some(*at),
             _ => None,
         };
+        match &told {
+            Told::Terminal(Event::FocusLost, _) => self.looked_at = false,
+            Told::Terminal(Event::FocusGained, _) => self.looked_at = true,
+            _ => {}
+        }
         let ended = self.heard(told);
+        // The cell shown is said for as long as he looks at a window
+        // still open on one, and whichever cell that has come to be.
+        if self.looked_at && matches!(ended, Ok(None)) {
+            self.shows.keep(&self.cell.address);
+        } else {
+            self.shows.gone();
+        }
         if matches!(ended, Ok(Some(Ended::Went { .. }))) {
             self.where_he_was.forget(&self.cell.address);
         } else {
@@ -950,6 +986,9 @@ impl<Out: Write> Window<Out> {
             self.pointer = pointer;
         }
         let frame = self.frame();
+        // What this frame tells him that the last didn't is kept where
+        // it can be read once the line has moved on.
+        self.journal.drawn(&self.cell, self.modes.note.as_deref());
         frame.draw_over(self.last.as_ref(), &mut self.out)?;
         self.last = Some(frame);
         Ok(())
@@ -1141,7 +1180,41 @@ pub fn run(
 ) -> (String, io::Result<Ended>) {
     let mut shown = opens.cell.address.clone();
     let ended = hold(opens, tell, told, &mut shown);
+    let (weight, how) = journalled(&ended);
+    Journal::login(std::env::var_os(journal::ELSEWHERE)).ended(&shown, weight, &how);
     (shown, ended)
+}
+
+/// How a window's end is said to the journal, and how much it matters
+/// there: an end he asked for is said as any day's, a join that ended
+/// by itself other than well is odd, and a window that broke or lost
+/// its terminal failed.
+fn journalled(ended: &io::Result<Ended>) -> (Weight, String) {
+    match ended {
+        Ok(Ended::Left) => (Weight::Said, "he closed it".to_owned()),
+        Ok(Ended::Stopped) => (Weight::Said, "a signal stopped it".to_owned()),
+        Ok(Ended::Lost) => {
+            let how = "its terminal could no longer be read";
+            (Weight::Failed, how.to_owned())
+        }
+        Ok(Ended::Broke) => {
+            let how = "one of the portal's own threads broke";
+            (Weight::Failed, how.to_owned())
+        }
+        Ok(Ended::Went { code, said }) => {
+            let weight = if *code == Some(0) {
+                Weight::Said
+            } else {
+                Weight::Odd
+            };
+            let with = code.map_or_else(|| "by a signal".to_owned(), |code| format!("with {code}"));
+            (
+                weight,
+                format!("its join ended {with}, last saying: {said}"),
+            )
+        }
+        Err(why) => (Weight::Failed, format!("it couldn't be held: {why}")),
+    }
 }
 
 /// The next thing the window hears: that its time came, where it asked
@@ -1237,6 +1310,8 @@ fn hold(
     let outs = (hands.frames, hands.asides);
     let reach = opens.reach.clone();
     let mut window = Window::open(outs, opens, size, square(), tell.clone())?;
+    window.journal = Journal::login(std::env::var_os(journal::ELSEWHERE));
+    window.journal.opened(&window.cell);
     stops(tell.clone())?;
     let _hooked = Hooked::set(tell.clone());
     let _terminal = Terminal::take()?;
@@ -1523,6 +1598,7 @@ mod tests {
             // The mirror, which needs him from the start, says no time.
             waits: Some(Waits::new()),
             last: Last::default(),
+            shows: Shows::default(),
             seen: Seen::default(),
             logs: None,
         }
@@ -6893,6 +6969,7 @@ mod tests {
             tells: true,
             waits: Some(Waits::new()),
             last: Last::default(),
+            shows: Shows::default(),
             seen: Seen::default(),
             logs: None,
         };
@@ -7011,6 +7088,110 @@ mod tests {
     /// was.
     fn kept_under(state: &State) -> Option<String> {
         state.last("home").read()
+    }
+
+    /// What a window on the gate opens on that says the cell it shows
+    /// under a runtime folder of the test's own, in a terminal of
+    /// process 4242, and that folder.
+    fn showing(test: &str, script: &str, came: Came) -> (Opens, State) {
+        let state = State::of(&format!("window-{test}"));
+        let folder = state.0.to_str().expect("a folder named in letters");
+        let shows = Shows::of(|name| match name {
+            "XDG_RUNTIME_DIR" => Some(folder),
+            "KITTY_PID" => Some("4242"),
+            _ => None,
+        });
+        let opens = Opens {
+            shows,
+            ..opens_on(script, came)
+        };
+        (opens, state)
+    }
+
+    /// The cell the file `name` says a portal shows, or none where
+    /// there's no such file.
+    fn shown_under(state: &State, name: &str) -> Option<String> {
+        let said = std::fs::read_to_string(state.0.join("portal/shows").join(name)).ok()?;
+        let (cell, pid) = said.trim_end().split_once(' ').expect("two words");
+        assert_eq!(pid, std::process::id().to_string(), "the portal's own");
+        Some(cell.to_owned())
+    }
+
+    #[test]
+    fn the_cell_shown_is_said_from_the_window_s_opening_and_only_while_he_looks_at_it() {
+        let (opens, state) = showing("shows-looked", "echo ready; sleep 30", Came::Named);
+        let mut opened = window_on(opens, (60, 8));
+        // Before anything is heard: the shell may ask as it opens.
+        assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("GATE01"));
+        assert_eq!(shown_under(&state, "GATE01").as_deref(), Some("GATE01"));
+        opened.until("ready");
+        let lost = Told::Terminal(Event::FocusLost, Instant::now());
+        opened.window.hear(lost).expect("it hears");
+        assert_eq!(
+            shown_under(&state, "kitty-4242"),
+            None,
+            "said while unlooked at"
+        );
+        assert_eq!(
+            shown_under(&state, "GATE01"),
+            None,
+            "said while unlooked at"
+        );
+        // What the cell says meanwhile doesn't say he is back.
+        opened.window.joined.write(b"echo more\n".to_vec());
+        opened
+            .window
+            .hear(Told::Node(Heard::Silent))
+            .expect("it hears");
+        assert_eq!(
+            shown_under(&state, "kitty-4242"),
+            None,
+            "said by what it heard"
+        );
+        let gained = Told::Terminal(Event::FocusGained, Instant::now());
+        opened.window.hear(gained).expect("it hears");
+        assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("GATE01"));
+        assert_eq!(shown_under(&state, "GATE01").as_deref(), Some("GATE01"));
+    }
+
+    #[test]
+    fn a_cell_he_didn_t_name_is_said_under_the_terminal_s_name_alone_as_is_the_next_shown() {
+        let (opens, state) = showing("shows-moved", "echo ready; sleep 30", Came::Listed);
+        let mut opened = window_on(opens, (60, 14));
+        opened.until("ready");
+        assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("GATE01"));
+        assert_eq!(shown_under(&state, "GATE01"), None, "a cell he didn't name");
+        // Typed once he could have read the list.
+        typed_at(
+            &mut opened,
+            "mirror",
+            Instant::now() + Duration::from_secs(60),
+        );
+        opened.hears_joined("MIRROR", "echo the mirror; sleep 30");
+        assert_eq!(
+            opened.window.cell.address, "MIRROR",
+            "the finder opened none"
+        );
+        assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("MIRROR"));
+        assert_eq!(shown_under(&state, "MIRROR"), None, "nor is this one named");
+    }
+
+    #[test]
+    fn a_window_whose_join_ends_by_itself_says_no_cell_shown() {
+        let script = "echo ready; read -r go; exit 3";
+        let (opens, state) = showing("shows-ended", script, Came::Named);
+        let mut opened = window_on(opens, (60, 8));
+        opened.until("ready");
+        assert_eq!(shown_under(&state, "GATE01").as_deref(), Some("GATE01"));
+        opened.window.joined.write(b"\n".to_vec());
+        let (_, ended) = opened.until("what no cell says");
+        assert!(ended.is_some(), "the join didn't end");
+        assert_eq!(
+            shown_under(&state, "kitty-4242"),
+            None,
+            "an ended one was said"
+        );
+        assert_eq!(shown_under(&state, "GATE01"), None, "an ended one was said");
     }
 
     #[test]
@@ -10330,5 +10511,92 @@ mod tests {
         );
         let (rows, _) = opened.until("heard[");
         assert_eq!(rows[0], "heard[]", "the clipboard was read out to the cell");
+    }
+
+    #[test]
+    fn each_note_its_line_shows_him_is_in_the_journal_once_its_frame_is_drawn() {
+        let (heard, journal, folder) = journal::tests::listening("window");
+        let mut opened = among_turns();
+        opened.window.journal = journal;
+        opened.window.journal.opened(&opened.window.cell);
+        let began = journal::tests::next(&heard).expect("the opening");
+        assert!(
+            began.starts_with("MESSAGE=opened on GATE01 (Gate on a Room)\n"),
+            "the window's opening was said as {began:?}"
+        );
+        // A frame that says nothing new of the line tells the journal
+        // nothing.
+        opened.window.draw().expect("it draws");
+        assert_eq!(journal::tests::next(&heard), None, "a frame with no note");
+        // A command that is none says so on the line, and those words
+        // are the journal's once the frame that shows them is drawn,
+        // however many frames show them after.
+        runs(&mut opened, "nonesuch");
+        notes(&opened, &["no command nonesuch", ":q closes"]);
+        assert_eq!(
+            journal::tests::next(&heard),
+            None,
+            "said before it was shown"
+        );
+        opened.window.draw().expect("it draws");
+        opened.window.draw().expect("it draws");
+        let said = journal::tests::next(&heard).expect("the note");
+        assert!(
+            said.ends_with("\nPORTAL_SAID=no command nonesuch \u{b7} :q closes\n"),
+            "the line's note was said as {said:?}"
+        );
+        assert_eq!(journal::tests::next(&heard), None, "a note said twice");
+        journal::tests::gone(&folder);
+    }
+
+    #[test]
+    fn a_window_s_end_is_weighed_for_the_journal_by_whether_he_asked_for_it() {
+        let went = |code, said: &str| {
+            Ok(Ended::Went {
+                code,
+                said: said.to_owned(),
+            })
+        };
+        let ends: [(io::Result<Ended>, Weight, &str); 8] = [
+            (Ok(Ended::Left), Weight::Said, "he closed it"),
+            (Ok(Ended::Stopped), Weight::Said, "a signal stopped it"),
+            (
+                Ok(Ended::Lost),
+                Weight::Failed,
+                "its terminal could no longer be read",
+            ),
+            (
+                Ok(Ended::Broke),
+                Weight::Failed,
+                "one of the portal's own threads broke",
+            ),
+            (
+                went(Some(0), "bye"),
+                Weight::Said,
+                "its join ended with 0, last saying: bye",
+            ),
+            (
+                went(Some(7), "no session answers"),
+                Weight::Odd,
+                "its join ended with 7, last saying: no session answers",
+            ),
+            (
+                went(None, ""),
+                Weight::Odd,
+                "its join ended by a signal, last saying: ",
+            ),
+            (
+                Err(io::Error::other("no terminal")),
+                Weight::Failed,
+                "it couldn't be held: no terminal",
+            ),
+        ];
+        for (ended, weight, how) in ends {
+            assert_eq!(
+                journalled(&ended),
+                (weight, how.to_owned()),
+                "for {ended:?}"
+            );
+        }
     }
 }

@@ -12,6 +12,7 @@
 //! - `cell`: a cell joined, its screen held here.
 //! - `watched`: that screen, and how it's left between looks at it.
 //! - `pty`: the pseudo-terminal its join runs on, read to its last word.
+//! - `journal`: what a window showed him, said to the login's journal.
 //! - `keys`: a key as the cell's own terminal would send it.
 //! - `language`: the key language's waits, read as it builds.
 //! - `modes`: where a key goes, and what it does there.
@@ -35,6 +36,7 @@
 //! - `seen`: the turn he last saw of each cell, by which one has changed.
 //! - `select`: what Vim's `v` and `V` select on a cell's screen.
 //! - `shell`: the desktop shell's door that brings a closed cell back.
+//! - `shows`: the cell a window shows, said to the shell while it's looked at.
 //! - `sprout`: the node's command that starts new work in a cell.
 //! - `theme`: the account's roles and marks.
 //! - `verbs`: the float that names the leader's verbs.
@@ -53,6 +55,7 @@ pub mod folds;
 pub mod frame;
 mod handed;
 pub mod help;
+pub mod journal;
 mod jumps;
 pub mod keys;
 pub mod language;
@@ -79,6 +82,7 @@ pub mod seek;
 pub mod seen;
 pub mod select;
 pub mod shell;
+pub mod shows;
 pub mod sprout;
 pub mod talks;
 pub mod theme;
