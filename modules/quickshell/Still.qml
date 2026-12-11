@@ -14,12 +14,17 @@ pragma Singleton
 // It says so in $XDG_RUNTIME_DIR/quickshell-still, one JSON line written
 // whole by rename at each change and again each minute, for what outside
 // the shell asks whether he's at the machine: {"word":"still","since":S,
-// "said":N} once ten minutes have passed with no key, S his last; or
-// {"word":"here","since":T,"still_from":S,"said":N}, T his first key
-// after such a stillness and S when it began, both 0 in a shell that has
-// seen none. Each time is in milliseconds since 1970. A reader takes a
-// line said over three minutes ago, missing or unreadable as unheard. It
-// holds the word and its times and nothing of what he typed or where.
+// "said":N,"locked":L} once ten minutes have passed with no key, S his
+// last; or {"word":"here","since":T,"still_from":S,"said":N,"locked":L},
+// T his first key after such a stillness and S when it began, both 0 in a
+// shell that has seen none. Each time is in milliseconds since 1970. L is
+// whether the lock is asked for or up, Lock.qml's `held`, the same word
+// the want bell reads (shell.qml binds both): keys at a locked screen are
+// a password being typed, by him or not, so a reader takes a "here" said
+// locked as ending no absence; a line without it, as a shell before this
+// wrote, reads as not locked. A reader takes a line said over three
+// minutes ago, missing or unreadable as unheard. It holds the word, its
+// times and the lock's word, and nothing of what he typed or where.
 //
 // The compositor counts a monitor's time from its making, so a shell a
 // switch restarted an hour into a stillness would say him here for an
@@ -50,6 +55,10 @@ Singleton {
     // The shell before said his keys still, and this one's first second
     // hasn't yet said whether they still are.
     property bool owed: false
+    // Whether the lock is asked for or up, which shell.qml binds to
+    // Lock.qml's `held`. The line says it at each change.
+    property bool locked: false
+    onLockedChanged: say()
 
     Component.onCompleted: {
         const was = Stillness.read(kept.text());
@@ -62,7 +71,7 @@ Singleton {
 
     function say(): void {
         said = Date.now();
-        kept.setText(Stillness.line(state, said));
+        kept.setText(Stillness.line(state, said, locked));
     }
 
     // A second with no key, or a key after one. The first second without
