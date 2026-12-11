@@ -15,6 +15,7 @@
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixStream;
 
+use super::super::worker::tests::presence;
 use super::*;
 
 /// How long a word that waits is watched saying nothing.
@@ -133,6 +134,21 @@ impl Asking {
     }
 }
 
+/// A line `7WRKR1` sends to a peer, as its harness writes one.
+fn line_sent() -> Value {
+    let now = jiff::Timestamp::now().as_millisecond();
+    json!({
+        "v": 1,
+        "id": format!("{now}-7WRKR1-4242-ab12cd"),
+        "at": jiff::Timestamp::from_millisecond(now).expect("a time").to_string(),
+        "from": "7WRKR1",
+        "to": ["@P9R1KI"],
+        "text": "hello",
+        "intent": "fyi",
+        "pid": 4242,
+    })
+}
+
 /// Stops the node `running` and waits for its end.
 async fn stopped(
     running: (
@@ -143,6 +159,101 @@ async fn stopped(
     let (stop, node) = running;
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
+}
+
+// The loss itself: a seat that ran across its node's start says its
+// presence, and its row stands in the store, where an end of a link
+// reads who lives, while the node still reads its messages. What the
+// seat sends on that connection waits for the read, in its turn.
+#[tokio::test]
+async fn a_seat_says_its_presence_and_stands_while_its_node_reads_its_store() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let worker = dir.path().join("worker").join("socket");
+    let (store, held) = read_for_long();
+    let running = alone_with(&store, &socket, a_room(&socket, &worker));
+    tokio::task::spawn_blocking(move || {
+        let mut seat = Asking::of(&worker);
+        seat.say(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        assert_eq!(
+            seat.next("its presence is taken while the store is read"),
+            json!({"Ok": "Present"})
+        );
+        let row = (store.presences().into_iter()).find(|kept| kept.session == "01b2");
+        assert!(
+            row.is_some_and(|row| row.lives && row.elsewhere.is_none()),
+            "its row stands for an end of a link to read"
+        );
+        seat.say(&json!({"Send": {"message": line_sent()}}));
+        assert_eq!(seat.answer(QUIET), None, "what it sends waits for the read");
+        seat.say(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        assert_eq!(
+            seat.answer(QUIET),
+            None,
+            "and a presence behind what waits is taken after it"
+        );
+        held.let_go();
+        let answered = seat.next("what it sent is answered once the store is read");
+        assert!(answered["Ok"]["Sent"].is_object(), "{answered}");
+        assert_eq!(
+            seat.next("then the presence behind it"),
+            json!({"Ok": "Present"})
+        );
+    })
+    .await
+    .expect("the seat's run");
+    stopped(running).await;
+}
+
+// A session at home, and any process that says it is present on the
+// node's own socket, is counted while the store is read.
+#[tokio::test]
+async fn a_process_is_counted_present_while_its_node_reads_its_store() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let (store, held) = read_for_long();
+    let running = alone(&store, "skiff", &socket);
+    tokio::task::spawn_blocking(move || {
+        let mut present = Asking::of(&socket);
+        present.say(&json!("Present"));
+        assert_eq!(
+            present.next("it is counted present while the store is read"),
+            json!({"Ok": "Present"})
+        );
+        held.let_go();
+    })
+    .await
+    .expect("the process's run");
+    stopped(running).await;
+}
+
+// An end of a link asks its node who started the sessions it says
+// and how their returns stand, each for five seconds at most: a
+// node that read its store for longer left both unanswered.
+#[tokio::test]
+async fn a_links_end_is_answered_while_its_node_reads_its_store() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let (store, held) = read_for_long();
+    let running = alone(&store, "skiff", &socket);
+    tokio::task::spawn_blocking(move || {
+        let mut starters = Asking::of(&socket);
+        starters.say(&json!({"StartedBy": ["5e551011"]}));
+        assert_eq!(
+            starters.next("who started its sessions is said while the store is read"),
+            json!({"Ok": {"StartedBy": {}}})
+        );
+        let mut returns = Asking::of(&socket);
+        returns.say(&json!({"Returns": ["01b2"]}));
+        assert_eq!(
+            returns.next("how their returns stand is said while the store is read"),
+            json!({"Ok": {"Returns": {}}})
+        );
+        held.let_go();
+    })
+    .await
+    .expect("the end's run");
+    stopped(running).await;
 }
 
 // The words left off the list: each reads the node's messages, or

@@ -1117,3 +1117,46 @@ fn a_file_that_reads_a_sessions_at_is_named_here_with_what_it_reads_it_for() {
         );
     }
 }
+
+// On 11 December 2026 a room's rows ended where its machine was made
+// at each start of its node: the node read its store's messages for
+// half a minute and took no session's presence until it had. It now
+// answers a few words while that read runs, and every other word
+// waits for it, so none reads a part of the node's messages. The
+// few are named in one file, and each socket reads its list at the
+// one place it takes a line: a word added to either list, or a line
+// taken past them, changes what is counted here.
+#[test]
+fn the_words_a_node_answers_before_its_store_is_read_are_named_once() {
+    let node = src().join("node");
+    let read = |file: &str| std::fs::read_to_string(node.join(file)).expect("a source of the node");
+    let named = read("before_read.rs");
+    let lists: Vec<&str> = (named.lines())
+        .filter(|line| line.starts_with("pub(super) const "))
+        .collect();
+    assert_eq!(
+        lists,
+        [
+            "pub(super) const NODE: [&str; 3] = [\"Present\", \"StartedBy\", \"Returns\"];",
+            "pub(super) const WORKER: [&str; 1] = [\"Presence\"];",
+        ],
+        "the words answered before the read, on the node's socket and on a worker's"
+    );
+    let taken = |file: &str, list: &str| {
+        let source = code(&read(file));
+        (
+            source.matches("at_start.unless(").count(),
+            source.matches(list).count(),
+        )
+    };
+    assert_eq!(
+        taken("mod.rs", "before_read::NODE"),
+        (1, 1),
+        "the node's socket holds each line to its list, once"
+    );
+    assert_eq!(
+        taken("worker/mod.rs", "before_read::WORKER"),
+        (2, 2),
+        "a worker's socket holds its first line and each after a presence to its list"
+    );
+}
