@@ -448,12 +448,7 @@ pub fn addresses(said: &Value) -> Vec<String> {
 /// address it signs with first, then each older one in the order it
 /// took them up, and its own last (the harness's `addressesOf`, read
 /// 11 December 2026), so the ones let go past the most are the oldest,
-/// never the one a session is named by. The list is read as the node
-/// holds it: in the order said, or sorted where it holds the session
-/// only as a stub (`link::stubs` lists a stub's addresses by their
-/// spelling), so there the first is the first by spelling and the rest
-/// kept are the last by spelling, whichever were said last. What a
-/// worker may not take,
+/// never the one a session is named by. What a worker may not take,
 /// what a session is reached by and what a cell is found by
 /// ([`crate::networks`]) are all read of this one list.
 #[must_use]
