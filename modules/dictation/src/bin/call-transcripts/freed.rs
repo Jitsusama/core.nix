@@ -5,9 +5,9 @@
 //! charged for, as fast as the driver allocates it. Memory that's only
 //! available, idle cache the kernel counts in `MemAvailable`, reaches
 //! the driver through direct reclaim, which every program allocating
-//! meanwhile waits in. On 11 December a summary's load took 15 GB in
-//! 48 s as a call ended: 12.4 GB of idle cache went in 17 s, with 10,761
-//! allocation stalls and the Normal zone 2 MiB above its floor.
+//! meanwhile waits in. On 11 December, in the first 33 s of a summary's
+//! load as a call ended, 12.3 GB of idle cache went, 19,686 allocations
+//! waited in reclaim, and the Normal zone fell to 74 MiB free.
 //!
 //! So the room is made first, by this process alone and a step at a
 //! time. While `MemFree` is short of what the model takes, the group of
