@@ -100,5 +100,6 @@ pub mod talks;
 pub mod tell;
 pub mod top;
 pub mod tree;
+pub mod unjoined;
 pub mod wants;
 pub mod windows;

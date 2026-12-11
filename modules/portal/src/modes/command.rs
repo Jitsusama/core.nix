@@ -63,6 +63,10 @@ enum Runs {
     /// from the talk's first word: no command of Vim's, so it's
     /// named by a capital as a command of his own is there.
     Records,
+    /// Lists what cells point him at, the finder's list of them,
+    /// the keys its own: no command of Vim's, so it's named by a
+    /// capital as a command of his own is there.
+    Looks,
 }
 
 /// A command the line knows.
@@ -111,7 +115,7 @@ const fn known(whole: &'static str, short: &'static str, says: &'static str, run
 /// The commands the command line knows, in the order its menu lists
 /// them. Two that do one thing are Vim's two names for it, and the
 /// menu lists the first alone.
-const COMMANDS: [Known; 19] = [
+const COMMANDS: [Known; 20] = [
     known("quit", "q", "closes", Runs::Closes),
     known("nohlsearch", "noh", "unlights", Runs::Unlights),
     known("ls", "ls", "lists", Runs::Lists),
@@ -131,6 +135,7 @@ const COMMANDS: [Known; 19] = [
     known("Sprout", "Sp", "sprouts", Runs::Sprouts),
     known("sprout", "sprout", "sprouts", Runs::Sprouts),
     known("Record", "Rec", "shows history", Runs::Records),
+    known("Looks", "Lo", "lists looks", Runs::Looks),
 ];
 
 /// What names the folder or place new work begins in, before its
@@ -553,6 +558,7 @@ impl Modes {
             // of, as the keys' own does.
             Some(Runs::Lists) => self.floated(Does::Buffers),
             Some(Runs::Browses) => self.floated(Does::Browse),
+            Some(Runs::Looks) => self.floated(Does::Looks),
             Some(Runs::Steps { back }) => vec![Does::Along { back }],
             Some(Runs::Ends { last }) => vec![Does::Edge { last }],
         }
@@ -664,7 +670,9 @@ mod tests {
         both("Ex", "Explore", &[Does::Browse]);
         // A letter more than a name, or fewer than its short form, is
         // no command, as in Vim.
-        for line in ["qx", "no", "l", "bnx", "LS", "E", "ex", "bdx", "edits"] {
+        for line in [
+            "qx", "no", "l", "bnx", "LS", "E", "ex", "bdx", "edits", "L", "looks",
+        ] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let unknown = format!("no command {line}");
@@ -761,6 +769,9 @@ mod tests {
             ("ls", Does::Buffers),
             ("Ex", Does::Browse),
             ("e .", Does::Browse),
+            ("Looks", Does::Looks),
+            ("Lo", Does::Looks),
+            ("Look", Does::Looks),
         ] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), from_ref(&floats), ":{line}");
@@ -914,11 +925,11 @@ mod tests {
             let mut modes = typed_on("");
             // Back from the line as typed is the menu's last.
             pressed(&mut modes, from_ref(&before));
-            assert_eq!(line(&modes), "Record", "{before:?} from nothing");
+            assert_eq!(line(&modes), "Looks", "{before:?} from nothing");
             pressed(&mut modes, from_ref(&before));
-            assert_eq!(line(&modes), "Sprout", "{before:?} again");
+            assert_eq!(line(&modes), "Record", "{before:?} again");
             pressed(&mut modes, from_ref(&next));
-            assert_eq!(line(&modes), "Record", "Tab after");
+            assert_eq!(line(&modes), "Looks", "Tab after");
             pressed(&mut modes, from_ref(&next));
             assert_eq!(line(&modes), "quit", "Tab past the last");
         }

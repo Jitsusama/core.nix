@@ -4,6 +4,7 @@
 //! before, so it never grows without end.
 
 use crate::band::Band;
+use crate::holders::Taken;
 use crate::pass::{Outcome, Reclaimer};
 use crate::plan::Candidate;
 use serde_json::{Value, json};
@@ -445,10 +446,12 @@ fn cleared(line: &Value) -> Option<Cleared> {
     })
 }
 
-/// What a journal line says a clear may have taken from, and when: an
-/// action whose outcome `Outcome::took` says so of.
-fn took(line: &Value) -> Option<(PathBuf, f64)> {
-    if line["event"] != "action" {
+/// What a journal line says a clear may have taken, and when: an
+/// action whose outcome `Outcome::took` says so of, as its kind names
+/// what it took. A writer frozen or let go on is journalled as an
+/// action too and took nothing, so its line is none.
+fn took(line: &Value) -> Option<(Taken, f64)> {
+    if line["event"] != "action" || matches!(line["kind"].as_str(), Some("freeze" | "thaw")) {
         return None;
     }
     let taken = match line["outcome"].as_str()? {
@@ -457,7 +460,8 @@ fn took(line: &Value) -> Option<(PathBuf, f64)> {
         _ => false,
     };
     let at = line["at"].as_f64().filter(|_| taken)?;
-    Some((path_at(line, "path")?, at))
+    let kind = line["kind"].as_str().unwrap_or_default();
+    Some((Taken::of(kind, &path_at(line, "path")?), at))
 }
 
 /// A reclaimer that journals each candidate as it's taken: a directory
@@ -536,7 +540,7 @@ pub struct Journal {
     cleared: VecDeque<Cleared>,
     /// Where each clear an earlier run journalled may have taken from,
     /// and when, until the guard starting takes them.
-    took: Vec<(PathBuf, f64)>,
+    took: Vec<(Taken, f64)>,
 }
 
 impl Journal {
@@ -572,10 +576,10 @@ impl Journal {
         journal
     }
 
-    /// Where each clear an earlier run journalled may have taken from,
-    /// and when, in wall seconds, by the end of each file as `new` read
+    /// What each clear an earlier run journalled may have taken, and
+    /// when, in wall seconds, by the end of each file as `new` read
     /// it: given once, to the guard starting.
-    pub fn took(&mut self) -> Vec<(PathBuf, f64)> {
+    pub fn took(&mut self) -> Vec<(Taken, f64)> {
         std::mem::take(&mut self.took)
     }
 
