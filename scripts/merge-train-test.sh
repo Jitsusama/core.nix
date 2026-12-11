@@ -3953,13 +3953,21 @@ git add src
 git commit -q -m owes-tests
 owing_head=$(git rev-parse HEAD)
 owing=$(trained "${many_on}" "${owing_head}")
+# What follows is dated by this clock read and judged by the
+# landing's own, some pushes and a train's making later: the word
+# ahead stays over thirty minutes ahead for an hour of that, and
+# the one too old to ride stays under thirty minutes back for 290
+# seconds, the script's two bounds being 300 apart. Until the
+# change after 11 December 2026's twelfth they were dated 1900
+# ahead and 1600 back, so the case went red, by a room's load
+# alone, where 100 seconds passed between the two reads.
 many_at=$(date +%s)
 aged_head=$(adds_more "${many_on}" aged)
-aged=$(trained "${many_on}" "${aged_head}" "$((many_at - 1600))")
+aged=$(trained "${many_on}" "${aged_head}" "$((many_at - 1510))")
 spent_head=$(adds_more "${many_on}" spent)
 spent=$(trained "${many_on}" "${spent_head}" "$((many_at - 1900))")
 ahead_head=$(adds_more "${many_on}" dated-ahead)
-ahead_word=$(trained "${many_on}" "${ahead_head}" "$((many_at + 1900))")
+ahead_word=$(trained "${many_on}" "${ahead_head}" "$((many_at + 5400))")
 misnamed_head=$(adds_more "${many_on}" misnamed)
 misnamed=$(trained "${many_on}" "${misnamed_head}")
 for each in "${clashes}" "${owing}" "${aged}" "${spent}" "${theirs}" \
@@ -4038,7 +4046,7 @@ fi
 for each in \
   "origin's branch landing/${spent:0:12}, a landing's word, is dated " \
   "seconds back by this clock, over thirty minutes from it, so it is taken down as spent." \
-  "origin's branch landing/${ahead_word:0:12}, a landing's word, is dated 1" \
+  "origin's branch landing/${ahead_word:0:12}, a landing's word, is dated " \
   "seconds ahead of this clock, over thirty minutes from it, so it is taken down as spent." \
   "origin's branch landing/old-and-misnamed stands at ${spent:0:12}, a train's tip dated "; do
   if [[ ${said} != *"${each}"* ]]; then
@@ -4047,21 +4055,29 @@ for each in \
     failed=1
   fi
 done
-# Each dated back is said so by four digits of seconds, which is
-# over thirty minutes and under three hours. Until the change
-# after 11 December 2026's eleventh three lines here read `dated
-# 19`, true of the case's first hundred seconds alone, and the one
-# then loosened read no way a tip was dated.
+# Each dated back is said so by four digits of seconds, the first
+# no nought, which is over a thousand seconds and under three
+# hours. Until the change after 11 December 2026's eleventh three
+# lines here read `dated 19`, true of the case's first hundred
+# seconds alone, and the one then loosened read no way a tip was
+# dated; until the one after its twelfth four noughts passed too.
 for each in \
   "origin's branch landing/${spent:0:12}, a landing's word, is" \
   "isn't said here, stands at ${spent:0:12}, a train's tip" \
   "landing/old-and-misnamed stands at ${spent:0:12}, a train's tip"; do
-  if [[ ${said} != *"${each} dated "[0-9][0-9][0-9][0-9]" seconds back by"* ]]; then
+  if [[ ${said} != *"${each} dated "[1-9][0-9][0-9][0-9]" seconds back by"* ]]; then
     echo "FAIL and each dated back is said so, in seconds (${each}):" \
       "${said}" >&2
     failed=1
   fi
 done
+# The word dated ahead is said so by four digits too, from the 5400
+# it was dated at down to the 1801 it is last taken down at.
+ahead_said="landing/${ahead_word:0:12}, a landing's word, is dated"
+if [[ ${said} != *"${ahead_said} "[1-5][0-9][0-9][0-9]" seconds ahead of"* ]]; then
+  echo "FAIL and the word dated ahead is said so, in seconds: ${said}" >&2
+  failed=1
+fi
 points "refs/heads/landing/${spent}" "" \
   "a word past the thirty minutes a pass carries for is taken down"
 points "refs/heads/landing/${ahead_word}" "" \
