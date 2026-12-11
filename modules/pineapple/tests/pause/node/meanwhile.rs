@@ -523,6 +523,67 @@ fn a_stop_whose_pause_is_undone_is_none_a_held_lock_keeps_its_road_from() {
     let _ = fs::remove_dir_all(&state);
 }
 
+/// One look at a stop on everything the press's road asks of `bare`,
+/// the pause folder's lock swapped while `bare` is asked for one that
+/// names itself, which nothing opens, after a resume typed then where
+/// `resumed_at` says when. Answers what the look gave.
+fn asked_under_a_lock_that_then_shuts(state: &Path, resumed_at: Option<u64>) -> Vec<Carried> {
+    let (fake, mut carrier) = pressed_alone(state, 1);
+    let mut here = Meanwhile {
+        machine: fake,
+        then: Some(Box::new(|| {
+            if let Some(at) = resumed_at {
+                resumed(state, at);
+            }
+            let lock = state.join("paused/.lock");
+            fs::remove_file(&lock).expect("the lock the press made");
+            symlink(".lock", &lock).expect("a lock that names itself, which nothing opens");
+        })),
+        rested: None,
+    };
+    let gives = look_through(&mut carrier, &naming(&["bare"]), state, 1_000, &mut here);
+    assert_eq!(
+        (runs_on(&here.machine, "bare"), pressed(state, "bare")),
+        (1, Some(true)),
+        "asked once, and named as asked from before its run"
+    );
+    gives
+}
+
+#[test]
+fn a_stop_resumed_while_a_machine_is_asked_is_told_of_no_more_though_its_lock_then_shuts() {
+    let state = scratch("node-meanwhile-resumed-shut");
+
+    let gives = asked_under_a_lock_that_then_shuts(&state, Some(2_000));
+
+    assert_eq!(
+        gives,
+        vec![],
+        "a stop resumed while the machine is asked has nothing more noted of it, \
+         so a lock that can't be asked for once it answers is told of no more \
+         than one still held is: nothing asks the machine again"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_lock_that_shuts_while_a_machine_is_asked_a_standing_stop_is_told_of() {
+    let state = scratch("node-meanwhile-shut-after");
+
+    let gives = asked_under_a_lock_that_then_shuts(&state, None);
+
+    let told = gives[0].failed.as_deref().map(|why| {
+        why.starts_with("couldn't note how it took the stop, so it stays named as asked")
+    });
+    assert_eq!(
+        (gives.len(), told, holding(&state)),
+        (1, Some(true), vec!["mac".to_owned()]),
+        "of a stop that still stands the same lock is told, the machine staying \
+         named as asked and not as holding the stop: {gives:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
 #[test]
 fn a_lock_that_cant_be_opened_is_told_once_a_look_however_many_machines_are_owed() {
     let state = scratch("node-meanwhile-shut");

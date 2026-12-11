@@ -150,7 +150,7 @@ fn a_stop_that_cannot_note_whom_it_reached_still_stops_and_resumes_each() {
     assert_eq!(
         paused["machines"][0]["asked"],
         Value::Bool(true),
-        "the note from before the asks stands, so the Mac is resumed until it can be: {paused}"
+        "the note from before the asks stands, so a resume undoes the stop on the Mac: {paused}"
     );
     let _ = fs::remove_dir_all(&state);
 }

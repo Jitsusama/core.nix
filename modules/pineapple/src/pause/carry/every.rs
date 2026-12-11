@@ -276,9 +276,17 @@ fn pressed(state: &Path, name: &str) -> Option<Value> {
 }
 
 /// The machines the press of the stop kept under `name` names as
-/// holding it, so that the stop and its resume there are the press's.
+/// holding it, so that the stop and its resume there are the press's;
+/// none where its pause is undone, whose resume has been and gone: a
+/// stop that stands beside such a record is the press's no longer,
+/// and each machine it names is asked by its node as any other.
 fn left_to_press(state: &Path, name: &str) -> BTreeSet<String> {
-    held_in(&pressed(state, name).unwrap_or_default())
+    let pressed = pressed(state, name).unwrap_or_default();
+    if pressed["undone"].is_null() {
+        held_in(&pressed)
+    } else {
+        BTreeSet::new()
+    }
 }
 
 /// The machines `pressed`, a press's record, names as holding its

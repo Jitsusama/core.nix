@@ -229,11 +229,17 @@ fn end(
     runs: &mut dyn Runs,
 ) -> Result<bool, String> {
     let retaken = retake(&mut || try_lock(state), &mut || runs.rest(RETAKE_EVERY));
-    let Some(_held) = retaken.map_err(|why| why.to_string())? else {
-        if standing(state, name).is_none() {
-            return Ok(false);
+    let _held = match retaken {
+        Ok(Some(held)) => held,
+        unheld => {
+            // Read before either is told: a stop resumed meanwhile has
+            // nothing more noted of it, whatever became of the lock.
+            if standing(state, name).is_none() {
+                return Ok(false);
+            }
+            let held_still = || "the pause's folder is held by another".to_owned();
+            return Err(unheld.err().map_or_else(held_still, |why| why.to_string()));
         }
-        return Err("the pause's folder is held by another".to_owned());
     };
     let Some((_, mut paused)) = standing(state, name) else {
         return Ok(false);
