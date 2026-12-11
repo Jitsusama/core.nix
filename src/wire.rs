@@ -1923,7 +1923,9 @@ pub struct Started {
     /// Its held id there.
     pub held: String,
     /// The folder it began in there, which is its home when the one
-    /// asked for isn't a folder there.
+    /// asked for isn't a folder there; or, of a sprout asked for no
+    /// repository where the machine's launcher makes its own folder,
+    /// that folder, answered before the launcher has made it.
     #[serde(default)]
     pub folder: PathBuf,
     /// The words that join it, run from a terminal on this machine.

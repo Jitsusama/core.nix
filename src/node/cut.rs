@@ -139,27 +139,28 @@ const CUTS_OR_ENDS: &str = cuts_or!(
 /// isn't cut, held strict and naming a sprout's own folder, goes
 /// within the words that make that folder, where the launcher runs it
 /// as another account (`runs_as`) and this machine declares how
-/// ([`within_own`]).
+/// ([`within_own`]). Last it answers the folder those words make,
+/// named within its sessions' home as the start names it, where they
+/// make one: what the start's asker is answered it begins in.
 pub(super) fn within_as_declared(
     declared: Option<&Declared>,
     (start, nowhere): (&Start, bool),
     (within, launched, runs_as): (Vec<String>, bool, Option<u32>),
     kept: Option<&str>,
-) -> (Vec<String>, Option<Tree>) {
-    match cuts_for(declared, start.zone.as_deref(), launched) {
-        Some((cut, zone)) => {
-            let name = kept.map_or_else(crate::sprout::sprout_id, str::to_owned);
-            let cutting = if nowhere {
-                cut_by(CUTS_OR_ENDS, (cut, &name, zone), &[])
-            } else {
-                begun_in_a_tree_cut(cut, &name, zone, &[])
-            };
-            let zone = zone.to_owned();
-            let within = within.into_iter().chain(cutting).collect();
-            (within, Some(Tree { name, zone }))
-        }
-        None => (within_own(declared, start, runs_as, within), None),
-    }
+) -> (Vec<String>, Option<Tree>, Option<std::path::PathBuf>) {
+    let Some((cut, zone)) = cuts_for(declared, start.zone.as_deref(), launched) else {
+        let (within, own) = within_own(declared, start, runs_as, within);
+        return (within, None, own.map(Path::to_owned));
+    };
+    let name = kept.map_or_else(crate::sprout::sprout_id, str::to_owned);
+    let cutting = if nowhere {
+        cut_by(CUTS_OR_ENDS, (cut, &name, zone), &[])
+    } else {
+        begun_in_a_tree_cut(cut, &name, zone, &[])
+    };
+    let zone = zone.to_owned();
+    let within = within.into_iter().chain(cutting).collect();
+    (within, Some(Tree { name, zone }), None)
 }
 
 /// Whether a start carrying `zone` has its tree cut, as
@@ -217,8 +218,10 @@ fn cut_by(words: &str, (cut, name, zone): (&Path, &str, &Path), command: &[Strin
 /// that is a whole path, and run the command there; or, where it
 /// fails or prints none, say so and run the command where they began,
 /// which is where it began before a machine declared the program. The
-/// program reads nothing from the session's terminal, and the folder
-/// is entered where it ends, never by a link on the way.
+/// program reads nothing from the session's terminal. The folder is
+/// entered where it ends: a link in what the program printed is
+/// followed, so it is the program that must make each part itself
+/// and follow none.
 const OWN_AND_ENTERS: &str = "here=$(\"$1\" \"$2\" </dev/null) && [ \"${here#/}\" != \"$here\" ] \
      && cd -P -- \"$here\" || printf 'mycelium: no folder of its own was made for %s, so it \
      begins in %s\\n' \"$2\" \"$PWD\" >&2; shift 2; exec \"$@\"";
@@ -236,25 +239,32 @@ const OWN_AND_ENTERS: &str = "here=$(\"$1\" \"$2\" </dev/null) && [ \"${here#/}\
 /// itself. A machine that declares none, a start that names no folder
 /// of its own, and one this node's own account runs, whose folder the
 /// node makes, go within the launcher's words alone, as before.
-pub(super) fn within_own(
+/// Beside the words it answers the folder `start` names, where they
+/// make it: the one the program is to make, which the node can't
+/// look at, so it is answered whether or not the program then makes
+/// it.
+pub(super) fn within_own<'a>(
     declared: Option<&Declared>,
-    start: &Start,
+    start: &'a Start,
     runs_as: Option<u32>,
     within: Vec<String>,
-) -> Vec<String> {
-    let named = start.folder.as_deref().filter(|_| start.strict);
-    let named = named.and_then(crate::sprout::own_id);
+) -> (Vec<String>, Option<&'a Path>) {
+    let folder = start.folder.as_deref().filter(|_| start.strict);
+    let named = folder.and_then(crate::sprout::own_id);
     let own = declared
         .and_then(|declared| declared.trees.as_ref())
         .and_then(|trees| trees.own.as_deref());
     let node = rustix::process::geteuid().as_raw();
     match (own, named, runs_as) {
-        (Some(own), Some(named), Some(theirs)) if theirs != node => within
-            .into_iter()
-            .chain(["sh", "-c", OWN_AND_ENTERS, "own"].map(str::to_owned))
-            .chain([own.display().to_string(), named.to_owned()])
-            .collect(),
-        _ => within,
+        (Some(own), Some(named), Some(theirs)) if theirs != node => {
+            let within = within
+                .into_iter()
+                .chain(["sh", "-c", OWN_AND_ENTERS, "own"].map(str::to_owned))
+                .chain([own.display().to_string(), named.to_owned()])
+                .collect();
+            (within, folder)
+        }
+        _ => (within, None),
     }
 }
 

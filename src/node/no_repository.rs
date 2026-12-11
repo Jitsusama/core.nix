@@ -24,12 +24,17 @@
 //! begins each session with no tree in that home whatever folder it
 //! names. There this node makes nothing. Where the machine declares
 //! the program that makes a sprout's own folder
-//! ([`crate::declared::Trees::own`]), the start's launcher runs it as
-//! that account before the command, which begins in the folder made
-//! ([`super::cut::within_own`]); where it declares none, or the program
-//! fails, the start begins in that home, as its sessions with no tree
-//! do. Any other machine that can't make the folder refuses the start,
-//! saying why: begun in the person's home, a session's fence would
+//! ([`crate::declared::Trees::own`]), the launcher of a start held
+//! strict that names one runs it as that account before the command,
+//! which begins in the folder made ([`super::cut::within_own`]), and
+//! the start's asker is answered that folder. Where the machine
+//! declares none, or the program fails, prints no whole path or
+//! prints a folder that can't be entered, the start begins in that
+//! home, as its sessions with no tree do; of a program that so fails
+//! only the session's error output says so, the asker having been
+//! answered before it ran. Any other machine that can't make the
+//! folder refuses the start, saying why: begun in the person's home,
+//! a session's fence would
 //! open all of it.
 //!
 //! Nothing takes the folder away when its session ends.
