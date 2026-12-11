@@ -1968,9 +1968,10 @@ or launchd, and [`home.nix`][2] the account's.
   its JSON holds every day as `written`. `src/written.rs` holds it, and
   `src/cli/written.rs` its words.
 - **The ledger.** Each measurement of the holders goes in the state
-  folder's `ledger.json`, kept two days. A holder's `grew` is how much it
-  grew since the measurement nearest a day old, of those at least an
-  hour old, over the time between the two, which its sentence says:
+  folder's `ledger.json`, kept two days and an hour. A holder's `grew`
+  is how much it grew since the measurement nearest a day old, of those
+  at least an hour old and still kept, over the time between the two,
+  which its sentence says:
   measures by night begin seconds earlier or later than the night
   before's, and after a night with none the growth is two days'. It
   is said in its sentence from a gibibyte, and one that grew
