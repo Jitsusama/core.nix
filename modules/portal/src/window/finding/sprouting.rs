@@ -12,7 +12,10 @@
 //! the cell. One from before that says the hold alone, and the cell
 //! is the one whose session's record names that hold: the node is
 //! asked which that is as it starts and again as its cells move,
-//! one ask at a time, until it says.
+//! one ask at a time, until it says. An address that names no cell
+//! once the node's cells have moved is no reason to wait for good:
+//! the session is asked after then as well, and whichever names a
+//! cell first shows it.
 
 use std::io::Write;
 
@@ -40,14 +43,17 @@ pub(in crate::window) struct Awaited {
 }
 
 impl Awaited {
-    /// Its cell among those the node holds, once it holds it.
+    /// Its cell among those the node holds, once it holds it: the
+    /// one of the address the node said, or the one whose session
+    /// holds it, since a cell may go by another address than the one
+    /// its session was present as and would else be awaited for good.
     fn cell<'a>(&self, all: &'a [Cell]) -> Option<&'a Cell> {
-        all.iter()
-            .find(|cell| match (&self.started.address, &self.session) {
-                (Some(address), _) => cell.address.eq_ignore_ascii_case(address),
-                (None, Some(session)) => cell.session == *session,
-                (None, None) => false,
-            })
+        let named = |cell: &&Cell| {
+            let address = self.started.address.as_deref();
+            address.is_some_and(|address| cell.address.eq_ignore_ascii_case(address))
+        };
+        let held = |cell: &&Cell| self.session.as_ref() == Some(&cell.session);
+        all.iter().find(named).or_else(|| all.iter().find(held))
     }
 }
 
@@ -76,13 +82,17 @@ impl<Out: Write> Window<Out> {
             }
         };
         let on = format!("sprouted on {}", cut(&started.machine, NAMED));
+        let unnamed = started.address.is_none();
         self.notes(&[&on, "its cell opens once it's here"]);
         self.awaited.push(Awaited {
             started,
             from: from.address.clone(),
             session: None,
             asked: false,
-            moved: true,
+            // An address names its cell without the node being asked
+            // more: only once its cells have moved and still hold no
+            // such cell is the session that holds it asked after.
+            moved: unnamed,
         });
         self.awaits();
     }
@@ -113,8 +123,9 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Shows each cell awaited that the node now holds, and has the
-    /// node asked which session holds one it gave no address for,
-    /// where its cells have moved since it was last asked that.
+    /// node asked which session holds one not among them, where its
+    /// cells have moved since it was last asked that, or since it
+    /// said the address that should have named one.
     fn awaits(&mut self) {
         let all = cells::sessions(&self.held);
         let mut waiting = Vec::new();
@@ -123,8 +134,7 @@ impl<Out: Write> Window<Out> {
                 self.shows_sprouted(cell.clone(), &awaited.from);
                 continue;
             }
-            let unnamed = awaited.started.address.is_none() && awaited.session.is_none();
-            if unnamed && awaited.moved && !awaited.asked {
+            if awaited.session.is_none() && awaited.moved && !awaited.asked {
                 let find = Sprouting::Find(awaited.started.clone());
                 // A thread that has gone finds none, and the cell
                 // stays his to open by name.
