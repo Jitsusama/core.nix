@@ -41,8 +41,8 @@ pub enum Level {
     Minutes,
     Hour,
     Hours,
-    /// The cap couldn't be read lately, while it was close: said in the
-    /// row, never raised as a notice.
+    /// The cap couldn't be read lately, while its count stands close:
+    /// said in the row, never raised as a notice.
     Unread,
 }
 
@@ -64,7 +64,8 @@ const LEAVE: f64 = 30.0 * 60.0;
 /// How old the cap's reading may be before it's taken as not read: two
 /// runs missed.
 const STALE: f64 = 2.5 * HOUR;
-/// How much of the cap must be used before a stale reading is said.
+/// How much of the cap its count must stand at now before a stale
+/// reading is said.
 const UNREAD_FROM: f64 = 0.75;
 /// How many runs ahead are looked at for the cap to be reached, or left.
 const AHEAD: usize = 7 * 24;
@@ -142,6 +143,10 @@ pub struct Inputs {
     /// the figure says where it's from: the feed's name until the daemon
     /// gives the label.
     pub counter: String,
+    /// Where the cap's count stands now, once its reading is stale: the
+    /// reading, with what its budget was billed since and without what
+    /// has left its window since. The reading itself until then.
+    pub stands: f64,
 }
 
 /// What a cap is read against: the budget it limits, and every budget's
@@ -278,6 +283,45 @@ fn billed(
     Ok(out)
 }
 
+/// Where a cap's count stands in the hour `hour`: its reading, with what
+/// its budget was billed in the hours wholly after it, each by whichever
+/// of the warehouse and the meter says more, since the warehouse's newest
+/// hours come late; and, for a window that rolls, without what the
+/// warehouse billed it in the hours that have left the window since.
+/// Never less than nothing, and the reading itself while it's of this
+/// hour. It's the estimate the cap's row under Budgets draws
+/// (`picture.rs`, `spent_now`), taken at the whole of the budget's bill
+/// as the runs ahead are: a period that reset since isn't started again,
+/// so it stands no lower than it should.
+fn stands(history: &History, capped: &Capped, cap: &Cap, hour: i64) -> Result<f64, String> {
+    let after = hour_of(cap.at) + 1;
+    if after > hour {
+        return Ok(cap.spent);
+    }
+    let settled = billed(history, capped, "warehouse", after, hour + 1)?;
+    let metered = billed(history, capped, "meter", after, hour + 1)?;
+    let since: f64 = settled
+        .iter()
+        .zip(&metered)
+        .map(|(settled, metered)| settled.max(*metered))
+        .sum();
+    let left: f64 = if cap.resets.is_none() {
+        let window = i64::from(cap.window_hours);
+        billed(
+            history,
+            capped,
+            "warehouse",
+            after - window,
+            hour - window + 1,
+        )?
+        .iter()
+        .sum()
+    } else {
+        0.0
+    };
+    Ok((cap.spent + since - left).max(0.0))
+}
+
 /// The session that spent most of the cap's budget over the last hour,
 /// and its quest.
 fn top(
@@ -382,6 +426,11 @@ pub fn read(
     let rises = rises(history, &cap, now)?;
     let refused = refused(history, &capped, &cap, now)?;
     let counter = cap.feed.clone();
+    let stands = if now - cap.at > STALE {
+        stands(history, &capped, &cap, hour)?
+    } else {
+        cap.spent
+    };
     Ok(Some(Inputs {
         cap,
         rate,
@@ -390,6 +439,7 @@ pub fn read(
         rises,
         refused,
         counter,
+        stands,
     }))
 }
 
@@ -537,7 +587,11 @@ pub fn outlook(inputs: &Inputs, before: Option<Level>, zone: &Zone, now: f64) ->
     let read_over = cap.state == "refused" || cap.spent >= allowance;
     let over = read_over || inputs.refused.is_some();
     if !over && now - cap.at > STALE {
-        return (used >= UNREAD_FROM).then(|| unread(inputs, zone, now));
+        // A reading this old is judged by where its count stands now: a
+        // feed's job may write no count for an account clear of its cap,
+        // so the reading says nothing of a week that rolled out since.
+        let near = inputs.stands / allowance >= UNREAD_FROM;
+        return near.then(|| unread(inputs, zone, now));
     }
     // The run at which it's reached, and the first after it and after now
     // back under if nothing more is spent from then. A refusal the cap's
@@ -699,6 +753,7 @@ mod tests {
             rises: Vec::new(),
             refused: None,
             counter: "the AI proxy".into(),
+            stands: spent,
         }
     }
 
@@ -861,6 +916,33 @@ mod tests {
         );
     }
 
+    // A feed's job may write no count for an account clear of its cap, so
+    // a reading goes days old while the week it counted rolls out: on 11
+    // December 2026 a reading five days old at 83% of the cap was said
+    // as not read, over a count standing at 24% of it.
+    #[test]
+    fn a_stale_reading_is_judged_by_where_its_count_stands_now() {
+        let days = AT + 5.0 * 24.0 * HOUR;
+        let rolled = Inputs {
+            stands: 3_600.0,
+            ..inputs(12_400.0, 30.0, 0.0)
+        };
+        assert_eq!(
+            outlook(&rolled, None, &toronto(), days),
+            None,
+            "a count far under its cap now was said as not read"
+        );
+        let risen = Inputs {
+            stands: 12_000.0,
+            ..inputs(9_000.0, 30.0, 0.0)
+        };
+        assert_eq!(
+            outlook(&risen, None, &toronto(), days).map(|tokens| tokens.level),
+            Some(Level::Unread),
+            "a count risen near its cap since a far reading wasn't said as not read"
+        );
+    }
+
     /// The columns a cap's reading had before budgets.
     const CAPS: &str = "(feed, name, at, label, allowance, window_hours, spent, warn, \
         fallback, state, ends, ends_known, resets)";
@@ -937,6 +1019,69 @@ mod tests {
             (read.rolling[0] - 90.0).abs() < 1e-9,
             "rolling out {}, not 90",
             read.rolling[0]
+        );
+        // The reading is of this hour, so it stands as it was read.
+        assert!(
+            (read.stands - 14_000.0).abs() < 1e-9,
+            "a fresh reading stands at {}, not 14000",
+            read.stands
+        );
+    }
+
+    // A stale reading stands with what its own budget was billed in the
+    // hours wholly after it, each by whichever of the warehouse and the
+    // meter says more, and without what left its window in those hours.
+    #[test]
+    fn a_stale_reading_stands_with_what_came_and_went_since() {
+        let history = History::memory();
+        history
+            .db
+            .execute_batch(&format!(
+                "INSERT INTO caps {CAPS} VALUES ('proxy', 'weekly', {AT}, 'weekly cap', 15000,
+                 168, 14000, 0.9, NULL, 'ok', NULL, 0, NULL);"
+            ))
+            .unwrap();
+        let read_hour = hour_of(AT);
+        let hour = read_hour + 72;
+        let bill = |source: &str, hour: i64, dollars: f64, budget: &str| {
+            history
+                .db
+                .execute(
+                    "INSERT INTO billed VALUES ('proxy', ?1, ?2, 'pi', 'm', 'v', 's', 'a', 't',
+                     0, 0, 0, 0, ?3, 0, 0, ?4)",
+                    rusqlite::params![source, hour, dollars, budget],
+                )
+                .unwrap();
+        };
+        // The reading's own hour is the reading's, coming or going.
+        bill("warehouse", read_hour, 5_000.0, "");
+        bill("warehouse", read_hour - 168, 5_000.0, "");
+        // Since: an hour the warehouse has, one only the meter has yet,
+        // and the hour now, where both say and the meter says more.
+        bill("warehouse", read_hour + 1, 200.0, "");
+        bill("meter", hour - 1, 70.0, "");
+        bill("warehouse", hour, 10.0, "");
+        bill("meter", hour, 30.0, "");
+        // Gone from the week since: its first and its last hour to leave.
+        bill("warehouse", read_hour + 1 - 168, 9_000.0, "");
+        bill("warehouse", hour - 168, 1_000.0, "");
+        // Still in the week, and another budget's: neither moves it.
+        bill("warehouse", hour + 1 - 168, 700.0, "");
+        bill("warehouse", read_hour + 2, 4_000.0, "delta");
+        let now = hour_start(hour) + 1800.0;
+        let read = read(&history, &Budgets::implicit(), now, Rate::Live)
+            .unwrap()
+            .unwrap();
+        // 14,000 and 200, 70 and 30 since, less 9,000 and 1,000 gone.
+        assert!(
+            (read.stands - 4_300.0).abs() < 1e-9,
+            "a stale reading stands at {}, not 4300",
+            read.stands
+        );
+        assert_eq!(
+            outlook(&read, None, &toronto(), now),
+            None,
+            "a reading at 93% of a cap its count is now at 29% of was said as not read"
         );
     }
 }
