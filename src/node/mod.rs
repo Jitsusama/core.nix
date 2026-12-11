@@ -24073,7 +24073,13 @@ impl<S: Store> Shared<S> {
         let run = run_held_as(&asked.command);
         asked.may_cost &= !dropped;
         let fence = if dropped { None } else { fence_of(by) };
-        let resumes = Self::brought_there(reopened, on, &mut asked, whither);
+        // The node's own bringing back resumes its session whether or
+        // not a row of it stands: on a machine whose node keeps the
+        // presences none does once a carry closed the session, and
+        // until 11 December 2026 that start was booked as new work,
+        // which the limits paced and left closed.
+        let resumes = Self::brought_there(reopened, on, &mut asked, whither)
+            .or_else(|| Some(self.brought_back(&asked)?.session.clone()));
         let carried = self.carried_by_order(by, started_by.as_deref(), &asked, whither);
         let kept = starts::Kept {
             started_by,

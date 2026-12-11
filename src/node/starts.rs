@@ -189,7 +189,10 @@ pub struct Kept {
     /// in the hour counts toward no number, since it begins no new work,
     /// so every session a restarted machine held comes back at once. The
     /// person's stop still holds it. A second within the hour counts as
-    /// new work, so bringing one back again and again is bounded.
+    /// new work, so bringing one back again and again is bounded;
+    /// but the node's own bringing back of a session that stood on
+    /// its machine, which no asker chose, says it of each, row or
+    /// no row of that session, up to [`RESUMED_AN_HOUR`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resumes: Option<String>,
     /// The session it brings back, counted or not, as [`brings_back`]
@@ -505,6 +508,23 @@ impl Kept {
             && !self.again
             && self.resumes.is_none()
             && self.carried.is_none()
+    }
+
+    /// Whether it is the node's own bringing back of a session that
+    /// stood on its machine, after a carry of it failed with nothing
+    /// started or after a boot: it brings a session back, came by no
+    /// link, is shaped as no carry's arrival, and says what the
+    /// node's own line kept of who started that session
+    /// ([`Kept::left_started_by`], [`Kept::left_with_no_starter`]),
+    /// which the node says of such a start alone beside a carry's
+    /// arrival, and never on an asker's word.
+    ///
+    /// What it gives: the book tells the node's own return of a
+    /// session from an asker's resume of one by words it already
+    /// keeps.
+    fn returns_by_the_node(&self) -> bool {
+        let says_who_left = self.left_started_by.is_some() || self.left_with_no_starter.is_some();
+        self.resumes.is_some() && self.relayed_from.is_none() && !self.arrives && says_who_left
     }
 
     /// Whether it was asked under the name `once`, by an asker like `by`
@@ -1146,6 +1166,13 @@ impl Starts {
     /// where agents have brought back [`RESUMED_AN_HOUR`] uncounted in
     /// that hour already. So too for one starting a session a carry
     /// took, as [`Kept::carried`] says, the two sharing that ceiling.
+    /// The node's own bringing back of a session
+    /// ([`Kept::returns_by_the_node`]) is held to that ceiling and to
+    /// no session's hour: the session stood here until its carry or
+    /// a boot closed it, and no asker chose that it be asked. Until
+    /// 11 December 2026 the second in an hour counted as new work, so
+    /// one whose carry failed twice inside an hour agents had filled
+    /// was paced and left closed.
     fn once_an_hour(book: &Book, asked: &mut Kept) {
         let since = asked.at - HOUR;
         if asked.resumes.is_none() && asked.carried.is_none() {
@@ -1172,7 +1199,8 @@ impl Starts {
             })
         };
         let full = free.len() >= RESUMED_AN_HOUR;
-        let resumed_again = full || again(|one| one.resumes.as_ref());
+        let resumed_again =
+            full || (!asked.returns_by_the_node() && again(|one| one.resumes.as_ref()));
         let carried_again = full || again(|one| one.carried.as_ref());
         if resumed_again {
             asked.resumes = None;
