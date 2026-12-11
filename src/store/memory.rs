@@ -158,7 +158,8 @@ struct Held {
     ended: BTreeSet<i64>,
     told: Vec<mpsc::UnboundedSender<Change>>,
     /// How many changes to presence have been told, as the folders count
-    /// their generation.
+    /// their generation: a change of the leases a session holds, told
+    /// by the same word, is not counted ([`Held::tell_leases`]).
     presence_moved: u64,
     /// Whether each reading made away from the node's thread moves
     /// presence as it is made, as a session here parking while a link's
@@ -397,7 +398,7 @@ impl Memory {
     pub fn hold_here(&self, session: &str, holding: Value) {
         let mut held = self.held();
         held.holdings.insert(session.to_owned(), holding);
-        held.tell(&Change::Presence);
+        held.tell_leases();
     }
 
     /// Sends a message from this machine, as a session here would.
@@ -702,6 +703,19 @@ impl Held {
         if matches!(change, Change::Presence | Change::Rescan) {
             self.presence_moved += 1;
         }
+        self.say(change);
+    }
+
+    /// Tells that the leases a session holds changed, by the word a
+    /// change of presence is told by, and leaves the count of
+    /// presence where it was, as the folders' store does: it counts
+    /// a change of leases apart.
+    fn tell_leases(&mut self) {
+        self.say(&Change::Presence);
+    }
+
+    /// Says `change` to whoever still listens for this store's.
+    fn say(&mut self, change: &Change) {
         self.told
             .retain(|sender| sender.send(change.clone()).is_ok());
     }
@@ -1539,7 +1553,7 @@ impl Store for Memory {
             }
             held.holdings.insert(session.to_owned(), holding);
         }
-        held.tell(&Change::Presence);
+        held.tell_leases();
         Ok(())
     }
 
@@ -1570,7 +1584,7 @@ impl Store for Memory {
         if leases.is_empty() {
             if standing.is_some_and(|standing| super::own_holding(session, standing)) {
                 held.holdings.remove(session);
-                held.tell(&Change::Presence);
+                held.tell_leases();
             }
             return Ok(());
         }
@@ -1583,7 +1597,7 @@ impl Store for Memory {
             session.to_owned(),
             serde_json::json!({"session": session, "leases": leases}),
         );
-        held.tell(&Change::Presence);
+        held.tell_leases();
         Ok(())
     }
 
@@ -1595,7 +1609,7 @@ impl Store for Memory {
         });
         if stands {
             held.holdings.remove(session);
-            held.tell(&Change::Presence);
+            held.tell_leases();
         }
         Ok(())
     }

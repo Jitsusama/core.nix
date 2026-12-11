@@ -11841,7 +11841,7 @@ mod tests {
     // In a closed leases folder, here one another account may write
     // in, a holding heard three times more as it stands has neither
     // the file there nor the node's own copy of it written. The mode
-    // is judged there: a file made loose is left one no other
+    // is judged there: a file made loose ends as one no other
     // account may write in place, as the case of a file or copy that
     // fell holds.
     #[test]
@@ -11908,37 +11908,198 @@ mod tests {
         }
     }
 
-    // The store's fake, as far as these rows go: by the count it
-    // moves at each change it tells ([`Store::presence_moved`]), a
-    // hearing of leases tells none where the holding it would keep is
-    // the one kept, nor where it says no leases and none is kept. It
-    // tells one for another list, for a holding let go, and for a
-    // holding of this machine's own heard with the very list from the
-    // machine its session is now carried from, which then names that
-    // machine.
+    // With no watch standing, no change of leases here moves the
+    // count of presence ([`Store::presence_moved`]). Each row says
+    // too whether it moves the store's count of leases
+    // (`leases_moved`), which a kept reading of leases goes by once a
+    // watch stands. A carried holding first kept, heard with another
+    // list and let go each move it; that list heard again doesn't,
+    // nor do no leases where none is kept: the fixture of the
+    // store's own folder has opened it, and the shared one is found
+    // closed at its first opening here, which moves nothing. The
+    // leases of a session of the node's own, once its presence is
+    // kept, move it where they are kept, said again as they stand
+    // (they are written anew), changed, let go by an empty list,
+    // kept again and let go as written, and not where an empty list
+    // finds none kept or what is let go is another list than the
+    // one kept. Each in a folder the store doesn't close and in one
+    // it closes.
+    #[test]
+    fn with_no_watch_no_change_of_leases_moves_the_count_of_presence() {
+        type Put<'a> = &'a dyn Fn(&Folders) -> io::Result<()>;
+        let flake = json!({"kind": "change", "subject": "core.nix:flake.nix"});
+        let lock = json!({"kind": "change", "subject": "core.nix:flake.lock"});
+        let both = vec![flake.clone(), lock];
+        let heard = [
+            (Vec::new(), false, "no leases, where none is kept"),
+            (vec![flake.clone()], true, "a holding first kept"),
+            (both.clone(), true, "another list"),
+            (both.clone(), false, "the very list again"),
+            (Vec::new(), true, "a holding let go"),
+        ];
+        let (_own, own, _) = own_leases();
+        let (_room, shared, _, _) = room();
+        for (store, folder) in [(&own, "its own"), (&shared, "shared")] {
+            let presence = store.presence_moved();
+            for (list, moves, what) in &heard {
+                let leases = leases_moved(store);
+                (store.put_leases("s-far", "osprey", list))
+                    .unwrap_or_else(|error| panic!("{folder}, {what}: not heard: {error}"));
+                assert_eq!(
+                    (store.presence_moved(), leases_moved(store) != leases),
+                    (presence, *moves),
+                    "{folder}, {what}: the count of presence, and whether that of leases moved"
+                );
+            }
+        }
+
+        let (kept, written) = (vec![flake.clone()], vec![flake]);
+        let said: [(Put, bool, &str); 8] = [
+            (
+                &|store| store.put_own_leases("s-own", &[]),
+                false,
+                "none, where none is kept",
+            ),
+            (&|store| store.put_own_leases("s-own", &kept), true, "kept"),
+            (
+                &|store| store.put_own_leases("s-own", &kept),
+                true,
+                "said again as they stand",
+            ),
+            (
+                &|store| store.put_own_leases("s-own", &both),
+                true,
+                "changed",
+            ),
+            (
+                &|store| store.put_own_leases("s-own", &[]),
+                true,
+                "let go by an empty list",
+            ),
+            (
+                &|store| store.put_own_leases("s-own", &kept),
+                true,
+                "kept again",
+            ),
+            (
+                &|store| store.let_go_own_leases("s-own", &both),
+                false,
+                "another list let go",
+            ),
+            (
+                &|store| store.let_go_own_leases("s-own", &written),
+                true,
+                "let go as written",
+            ),
+        ];
+        for (store, folder) in [(&own, "its own"), (&shared, "shared")] {
+            (store.put_own_presence("s-own", &json!({"session": "s-own"})))
+                .unwrap_or_else(|error| panic!("{folder}: its presence not kept: {error}"));
+            let presence = store.presence_moved();
+            for (put, moves, what) in &said {
+                let leases = leases_moved(store);
+                put(store)
+                    .unwrap_or_else(|error| panic!("{folder}, its own leases {what}: {error}"));
+                assert_eq!(
+                    (store.presence_moved(), leases_moved(store) != leases),
+                    (presence, *moves),
+                    "{folder}, its own leases {what}: the count of presence, and whether that of leases moved"
+                );
+            }
+        }
+    }
+
+    // With the store's watch standing, as a link holds it: a carried
+    // holding first kept is told by the word a change of presence is
+    // told by, and once it is told the count of presence is where it
+    // was, since the watch moves its counts before it tells. In a
+    // folder the store doesn't close and in one it closes. On Linux,
+    // where the watch says nothing of what stood before it began; a
+    // watch that fails or overflows moves the count, and this case
+    // then says what it was told.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_watched_store_tells_a_carried_holding_kept_and_leaves_the_count_of_presence() {
+        let flake = json!({"kind": "change", "subject": "core.nix:flake.nix"});
+        let (_own, own, _) = own_leases();
+        let (_room, shared, _, _) = room();
+        for (store, folder) in [(&own, "its own"), (&shared, "shared")] {
+            let mut changes = store.changes().expect("the store tells its changes");
+            let presence = store.presence_moved();
+            (store.put_leases("s-far", "osprey", std::slice::from_ref(&flake)))
+                .unwrap_or_else(|error| panic!("{folder}: not heard: {error}"));
+            let mut told = Vec::new();
+            let heard = async {
+                while let Some(change) = changes.changes.recv().await {
+                    told.push(change);
+                    if told.last() == Some(&Change::Presence) {
+                        break;
+                    }
+                }
+            };
+            let waited = tokio::time::timeout(PATIENCE, heard).await;
+            assert_eq!(
+                (waited.is_ok(), told.as_slice()),
+                (true, [Change::Presence].as_slice()),
+                "{folder}: whether the holding kept was told within {PATIENCE:?}, and all told"
+            );
+            assert_eq!(
+                store.presence_moved(),
+                presence,
+                "{folder}: the count of presence once it is told"
+            );
+        }
+    }
+
+    // The store's fake, as far as these rows go: by the words its
+    // changes carry ([`Store::changes`]), a hearing of leases tells
+    // none where the holding it would keep is the one kept, nor where
+    // it says no leases and none is kept. It tells one, the word a
+    // change of presence is told by, for a holding first kept, for
+    // another list, for a holding let go, and for a holding of this
+    // machine's own heard with the very list from the machine its
+    // session is now carried from, which then names that machine.
+    // And through each of those hearings it leaves the count of
+    // presence ([`Store::presence_moved`]) where it was. The folders
+    // store is held to the count for a carried holding with no watch
+    // standing, where it tells no one, and to the word and the count
+    // together for one first kept alone (the two cases above). For
+    // its own holding heard from the machine that carries it, no case
+    // here holds the folders store to either.
     #[test]
     fn the_fake_tells_no_one_of_a_carried_holding_heard_again_as_it_stands() {
         let store = crate::store::memory::Memory::default();
+        let mut changes = store.changes().expect("the fake tells its changes");
         let flake = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         let lock = json!({"kind": "change", "subject": "core.nix:flake.lock"});
-        let hear = |session: &str, list: &[Value]| {
+        // What the fake tells for one hearing, and nothing told before it.
+        let mut hear = |session: &str, list: &[Value]| {
+            while changes.changes.try_recv().is_ok() {}
             (store.put_leases(session, "osprey", list)).expect("heard");
-            store.presence_moved()
+            std::iter::from_fn(|| changes.changes.try_recv().ok()).collect::<Vec<_>>()
         };
-        let told = hear("s-far", std::slice::from_ref(&flake));
+        let none: [Change; 0] = [];
+        let was = store.presence_moved();
+        let first = hear("s-far", std::slice::from_ref(&flake));
+        assert_eq!(first, [Change::Presence], "a holding first kept is told");
         for _ in 0..3 {
-            let after = hear("s-far", std::slice::from_ref(&flake));
-            assert_eq!(after, told, "the list that stands tells no one");
+            let again = hear("s-far", std::slice::from_ref(&flake));
+            assert_eq!(again, none, "the list that stands tells no one");
         }
         assert_eq!(
             hear("s-none", &[]),
-            told,
+            none,
             "no leases, and none kept, tells no one"
         );
         let other = hear("s-far", &[flake.clone(), lock]);
-        assert_ne!(other, told, "another list is told");
+        assert_eq!(other, [Change::Presence], "another list is told");
         let gone = hear("s-far", &[]);
-        assert_ne!(gone, other, "a holding let go is told");
+        assert_eq!(gone, [Change::Presence], "a holding let go is told");
+        assert_eq!(
+            store.presence_moved(),
+            was,
+            "and none of those hearings moved the count of presence"
+        );
 
         store.hold_here(
             "s-own",
@@ -11947,10 +12108,16 @@ mod tests {
         (store.put_presence("s-own", "osprey", &json!({"session": "s-own"})))
             .expect("carried from osprey");
         let before = store.presence_moved();
-        let after = hear("s-own", std::slice::from_ref(&flake));
-        assert_ne!(
-            after, before,
-            "its own holding, heard from the machine that carries it"
+        let own = hear("s-own", std::slice::from_ref(&flake));
+        assert_eq!(
+            own,
+            [Change::Presence],
+            "its own holding, heard from the machine that carries it, is told"
+        );
+        assert_eq!(
+            store.presence_moved(),
+            before,
+            "and that hearing moved the count of presence no more"
         );
         let kept = store.holdings();
         let names: Vec<_> = kept.iter().map(|holding| &holding["machine"]).collect();
@@ -11958,6 +12125,74 @@ mod tests {
             names,
             [&json!("osprey")],
             "and it names that machine: {kept:?}"
+        );
+    }
+
+    // And for the leases of a session the fake's own node holds: it
+    // tells the same word for a holding kept, for the list said again
+    // as it stands, for another list, for one let go by an empty list
+    // and for one let go as written, and tells no one where an empty
+    // list finds none kept or what is let go is another list than the
+    // one kept, which stays. Through each it leaves the count of
+    // presence where it was, as the folders store does with no watch
+    // standing (the case above with none holds it to each of these
+    // rows); what the folders store tells for them no case here
+    // holds. A holding laid by the fake's own maker of one
+    // ([`Memory::hold_here`]), which no other store has, is told by
+    // that word and leaves the count as well.
+    #[test]
+    fn the_fake_tells_of_its_own_leases_and_leaves_its_count_of_presence() {
+        let store = crate::store::memory::Memory::default();
+        (store.put_own_presence("s-own", &json!({"session": "s-own"}))).expect("its presence kept");
+        let mut changes = store.changes().expect("the fake tells its changes");
+        let flake = json!({"kind": "change", "subject": "core.nix:flake.nix"});
+        let lock = json!({"kind": "change", "subject": "core.nix:flake.lock"});
+        let was = store.presence_moved();
+        let mut said = |what: &str, tells: &[Change], put: &dyn Fn() -> io::Result<()>| {
+            while changes.changes.try_recv().is_ok() {}
+            put().unwrap_or_else(|error| panic!("{what}: {error}"));
+            let told: Vec<_> = std::iter::from_fn(|| changes.changes.try_recv().ok()).collect();
+            assert_eq!(told, tells, "{what}: what the fake tells");
+            assert_eq!(store.presence_moved(), was, "{what}: the count of presence");
+        };
+        let both = [flake.clone(), lock];
+        said("none, where none is kept", &[], &|| {
+            store.put_own_leases("s-own", &[])
+        });
+        let mut told = |what: &str, put: &dyn Fn() -> io::Result<()>| {
+            said(what, &[Change::Presence], put);
+        };
+        told("kept", &|| {
+            store.put_own_leases("s-own", std::slice::from_ref(&flake))
+        });
+        told("said again as they stand", &|| {
+            store.put_own_leases("s-own", std::slice::from_ref(&flake))
+        });
+        told("changed", &|| store.put_own_leases("s-own", &both));
+        told("let go by an empty list", &|| {
+            store.put_own_leases("s-own", &[])
+        });
+        told("kept again", &|| {
+            store.put_own_leases("s-own", std::slice::from_ref(&flake))
+        });
+        said("another list let go", &[], &|| {
+            store.let_go_own_leases("s-own", &both)
+        });
+        assert_eq!(store.holdings().len(), 1, "which leaves the holding kept");
+        said("let go as written", &[Change::Presence], &|| {
+            store.let_go_own_leases("s-own", std::slice::from_ref(&flake))
+        });
+        assert!(store.holdings().is_empty(), "and no holding is left");
+        said(
+            "laid by the fake's maker of one",
+            &[Change::Presence],
+            &|| {
+                store.hold_here(
+                    "s-laid",
+                    json!({"session": "s-laid", "leases": [flake.clone()]}),
+                );
+                Ok(())
+            },
         );
     }
 
@@ -11979,7 +12214,8 @@ mod tests {
         let whole = fs::read(&file).expect("the holding as written");
         let heard_plain = |fell: &str| {
             hear().unwrap_or_else(|error| panic!("{fell}: not heard: {error}"));
-            let found = fs::symlink_metadata(&file).expect("the file there");
+            let found = fs::symlink_metadata(&file)
+                .unwrap_or_else(|error| panic!("{fell}: no file there: {error}"));
             let (plain, names) = (found.is_file(), found.nlink());
             assert!(
                 plain && names == 1,
