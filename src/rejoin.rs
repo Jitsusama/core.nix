@@ -3460,6 +3460,9 @@ mod tests {
         prompt: bool,
         /// When its test began, which its clock counts from.
         began: Option<Instant>,
+        /// How many times what was typed and not yet heard was
+        /// dropped, as a line was said that asks.
+        dropped: usize,
     }
 
     impl Scripted {
@@ -3554,6 +3557,7 @@ mod tests {
         }
 
         fn asks(&mut self, line: &str) {
+            self.dropped += 1;
             self.say(line);
             if let Some(key) = self.keys.as_mut().and_then(VecDeque::pop_front) {
                 let unpressed = self.unpressed.take().expect("a key is waited for");
@@ -3850,6 +3854,30 @@ mod tests {
         );
         assert_eq!(joining.asked, 0, "its node is asked nothing of the session");
         assert_eq!(joining.tried.len(), 1, "and it is joined no more");
+    }
+
+    // What was typed at a join that has ended was meant for the
+    // program joined, and a window that stays drops it before it
+    // says anything. One that closed on a release dropped nothing,
+    // so what was typed at the session as its host let it go was
+    // left for what ran in the window next to read (our council
+    // 000015 of 11 December 2026).
+    #[tokio::test(start_paused = true)]
+    async fn a_join_that_ended_as_a_release_does_drops_what_was_typed_at_it() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            ..Scripted::ending(&[(3, 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(ended.expect("it ends"), 3, "as its join ended");
+        assert_eq!(joining.dropped, 1, "dropped once, as its line is said");
+        assert_eq!(
+            joining.told,
+            ["(reset)", RELEASED],
+            "and the line is said as it was"
+        );
     }
 
     // A join nobody is at ends with 3 as with any code, saying
