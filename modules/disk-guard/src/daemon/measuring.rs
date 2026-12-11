@@ -40,15 +40,16 @@ impl Again {
 
     /// As `took`, saying its line to `log`.
     fn took_to(&mut self, log: &mut dyn std::io::Write, path: &Path, at: f64) {
-        if let Some(stand) = crate::holders::took(&mut self.cleared, path, at) {
-            let most = crate::holders::CLEARS;
+        if let Some(folded) = crate::holders::took(&mut self.cleared, path, at) {
+            let (most, kept) = (crate::holders::CLEARS, folded.kept);
+            let shallowest = crate::quoted(&folded.shallowest);
             crate::tell(
                 log,
                 format_args!(
                     "disk-guard: clears took from more than {most} paths within a day, so \
-                     the folders holding them stand for them, {stand} kept in all: no place \
-                     in or over such a folder rests on a walk older than the newest clear \
-                     beneath it"
+                     each folder holding more than one of them stands for them, the \
+                     shallowest {shallowest}, {kept} kept in all: no place in or over such \
+                     a folder rests on a walk older than the newest clear beneath it"
                 ),
             );
         }
@@ -459,7 +460,8 @@ mod tests {
         assert!(
             said.lines().count() == 1
                 && said.contains("more than 4096 paths within a day")
-                && said.contains("the folders holding them stand for them, 1 kept in all")
+                && said.contains("each folder holding more than one of them stands for them")
+                && said.contains("the shallowest \"/proc/trees\", 2 kept in all")
                 && said.ends_with("older than the newest clear beneath it\n"),
             "the log doesn't say once that folders stand for the clears: {said}"
         );

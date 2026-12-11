@@ -208,11 +208,11 @@ pub type Clears = BTreeMap<PathBuf, f64>;
 /// the path lies with its links resolved, as a place's is. A command's
 /// candidate is named for its folder and its source (`survey::named`),
 /// so the folder is noted beside the name as it stands. Where the most
-/// kept was reached, says how many paths are kept once folders stand
-/// for those before.
-pub fn took(clears: &mut Clears, path: &Path, at: f64) -> Option<usize> {
+/// kept was reached, says what the fold left once this clear is noted
+/// too.
+pub fn took(clears: &mut Clears, path: &Path, at: f64) -> Option<Folded> {
     let folder = unnamed(path);
-    let mut stand = None;
+    let mut shallowest = None;
     for taken in std::iter::once(path).chain(folder.as_deref()) {
         let lies = resolved(taken);
         // A path kept already is no more to keep, whatever is kept.
@@ -224,39 +224,74 @@ pub fn took(clears: &mut Clears, path: &Path, at: f64) -> Option<usize> {
             forget(clears, at);
         }
         if full(clears) {
-            fold(clears);
-            stand = Some(clears.len());
+            shallowest = fold(clears).or(shallowest);
         }
         let known = clears.entry(lies).or_insert(at);
         *known = known.max(at);
     }
-    stand
+    let kept = clears.len();
+    shallowest.map(|shallowest| Folded { kept, shallowest })
 }
 
-/// Has the deepest paths of `clears` give way to the folders holding
-/// them, each folder at the newest of its clears' times, a level at a
-/// time until half the most are kept or fewer: a day's clears lie
-/// mostly beside one another, so the folders a few levels up are few,
-/// and a place elsewhere keeps its rest. The root stands for them all
-/// where the folding reaches it, every place lying under the root.
-fn fold(clears: &mut Clears) {
-    let depth = |path: &Path| path.components().count();
-    while clears.len() > CLEARS / 2 {
-        let deepest = clears.keys().map(|path| depth(path)).max().unwrap_or(0);
+/// What a fold left: how many paths are kept, the clear that brought
+/// it among them, and the shallowest of the folders that came to stand
+/// for the clears beneath them, the one the most places lie in or over.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Folded {
+    pub kept: usize,
+    pub shallowest: PathBuf,
+}
+
+/// Has the folders that hold more than one path of `clears` stand for
+/// those paths, each at the newest of their times, the deepest such
+/// folders first and a level at a time until half the most are kept
+/// or fewer: a day's clears lie mostly beside one another, so a few
+/// folders hold nearly all, and a place elsewhere keeps its rest. A
+/// path alone in its folder stays as it is, however deep, until a
+/// folder further up holds another too: a fold by depth alone carried
+/// each lone clear up beside the crowded ones, to a folder over places
+/// nothing took from. Gives the shallowest folder that came to stand.
+fn fold(clears: &mut Clears) -> Option<PathBuf> {
+    let names = |path: &Path| path.components().count().saturating_sub(1);
+    let mut shallowest: Option<PathBuf> = None;
+    let mut level = clears.keys().map(|path| names(path)).max().unwrap_or(0);
+    while clears.len() > CLEARS / 2 && level > 0 {
+        level -= 1;
+        let mut holds: BTreeMap<PathBuf, usize> = BTreeMap::new();
+        for folder in clears.keys().filter_map(|path| above(path, level)) {
+            *holds.entry(folder).or_default() += 1;
+        }
+        holds.retain(|_, held| *held > 1);
         let mut folded = Clears::new();
         for (path, at) in std::mem::take(clears) {
-            let above = match path.parent() {
-                Some(above) if depth(&path) == deepest && path.has_root() => above.to_owned(),
-                // A path that names no folder from the root has none
-                // above it that a place could lie in.
-                _ if !path.has_root() || deepest <= 1 => PathBuf::from("/"),
-                _ => path,
-            };
-            let known = folded.entry(above).or_insert(at);
+            let stands = above(&path, level).filter(|above| holds.contains_key(above));
+            let known = folded.entry(stands.unwrap_or(path)).or_insert(at);
             *known = known.max(at);
         }
         *clears = folded;
+        // Each level's folders are shallower than the last's, and of
+        // one level the first by name is said.
+        shallowest = holds.into_keys().next().or(shallowest);
     }
+    if clears.len() > CLEARS / 2 {
+        // Only paths that name no folder from the root are left this
+        // many, each alone under its first name: none has a folder
+        // above it a place could lie in, so the root stands for all.
+        let newest = clears.values().copied().fold(f64::MIN, f64::max);
+        *clears = Clears::from([(PathBuf::from("/"), newest)]);
+        shallowest = Some(PathBuf::from("/"));
+    }
+    shallowest
+}
+
+/// The folder `level` names below the root that `path` lies in, or
+/// none for a path with no more names than that: its first parts, the
+/// root being one. A path that names no folder from the root is taken
+/// the same way, a level out: what stands for such paths is no folder
+/// a place lies in, and ends no rest.
+fn above(path: &Path, level: usize) -> Option<PathBuf> {
+    let deeper = path.components().count() > level + 1;
+    deeper.then(|| path.components().take(level + 1).collect())
 }
 
 /// The folder a command's candidate runs in, where `path` is named as
