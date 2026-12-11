@@ -161,6 +161,10 @@ async fn a_passing_dials_no_machine_standing_aside() {
 #[tokio::test(start_paused = true)]
 async fn a_take_waits_for_a_link_let_rest_though_another_way_to_it_says_stopped_again() {
     let at_rest = link::at_rest::AtRest::default();
+    // Two ways to wren are kept: the one whose link rests, and the
+    // one that stands aside.
+    let _rests = at_rest.kept(|| Some("wren".to_owned()));
+    let _stands = at_rest.kept(|| Some("wren".to_owned()));
     at_rest.ask("wren", "nothing is on it");
     at_rest.taken("wren", 7).expect("wren is at rest");
     let aside = at_rest.aside().stands("wren");
@@ -173,7 +177,9 @@ async fn a_take_waits_for_a_link_let_rest_though_another_way_to_it_says_stopped_
     };
     // The take has the way aside dialled once more, and its way in
     // says the machine is stopped again at once.
-    aside.named().await;
+    tokio::time::timeout(PATIENCE, aside.named())
+        .await
+        .expect("the take has the way aside dialled once more");
     let _again = at_rest.aside().stands("wren");
 
     assert_eq!(
@@ -186,4 +192,125 @@ async fn a_take_waits_for_a_link_let_rest_though_another_way_to_it_says_stopped_
         "it waits for the link let rest as long as any ask of it does: {:?}",
         began.elapsed()
     );
+}
+
+// Council 000138 (F1, F7, F11, F15) on the head that had a take wait
+// for a link let rest: that wait was held by the rest's dial alone,
+// which is remembered a minute. With one way to a machine, its link
+// let rest and the machine stopped meanwhile, an ask dialled the
+// rest, the way said stopped and stood aside, and a take inside that
+// minute then waited the whole of its patience for a link no way
+// was left to bring.
+#[tokio::test(start_paused = true)]
+async fn a_take_waits_no_longer_for_a_link_let_rest_once_its_only_way_says_stopped_again() {
+    let at_rest = link::at_rest::AtRest::default();
+    let _way = at_rest.kept(|| Some("wren".to_owned()));
+    at_rest.ask("wren", "nothing is on it");
+    at_rest.taken("wren", 7).expect("wren is at rest");
+    assert!(
+        at_rest.dial("wren", "a start names it"),
+        "an ask dials it out of its rest"
+    );
+    // Its way dialled, and its way in said the machine is stopped.
+    let aside = at_rest.aside().stands("wren");
+    let asks = Asks::default().resting(at_rest.clone());
+
+    let began = tokio::time::Instant::now();
+    let taking = {
+        let asks = asks.clone();
+        tokio::spawn(async move { asks.take("wren", take()).await })
+    };
+    tokio::time::timeout(PATIENCE, aside.named())
+        .await
+        .expect("the take has its way dialled once more");
+    let _again = at_rest.aside().stands("wren");
+
+    assert_eq!(
+        taking.await.expect("the take is answered"),
+        unreached(),
+        "its only way says stopped again, so it is answered as of any machine none reaches"
+    );
+    assert!(
+        began.elapsed() < link::starts::DIALLED_WITHIN,
+        "and waits no longer than its way in takes to say so: {:?}",
+        began.elapsed()
+    );
+}
+
+// The same minute, of an ask that is no take and dials no way aside:
+// it waited the whole of its patience too, for a link whose only way
+// stood aside and was dialled by nothing.
+#[tokio::test(start_paused = true)]
+async fn an_ask_waits_for_no_link_let_rest_whose_only_way_stands_aside() {
+    let at_rest = link::at_rest::AtRest::default();
+    let _way = at_rest.kept(|| Some("wren".to_owned()));
+    at_rest.ask("wren", "nothing is on it");
+    at_rest.taken("wren", 7).expect("wren is at rest");
+    assert!(
+        at_rest.dial("wren", "a start names it"),
+        "an ask dials it out of its rest"
+    );
+    let _aside = at_rest.aside().stands("wren");
+    let asks = Asks::default().resting(at_rest.clone());
+
+    let began = tokio::time::Instant::now();
+    let stood = asks.stood("wren").await;
+    assert!(
+        stood.is_err(),
+        "no link reaches it, so it is answered as of any machine none reaches: {stood:?}"
+    );
+    assert!(
+        began.elapsed() < link::starts::DIALLED_WITHIN,
+        "and waits for no link that no way is left to bring: {:?}",
+        began.elapsed()
+    );
+}
+
+// Council 000138 (F6): the pages say a way standing aside waits the
+// wait after a node's start again where a rest of its machine's link
+// ends with the way's word of it kept, and is dialled by that clock
+// though the node never stopped. Nothing held it.
+#[tokio::test(start_paused = true)]
+async fn a_way_aside_waits_the_starts_wait_again_as_a_rest_of_its_machines_link_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (dialled, mut dials) = mpsc::unbounded_channel();
+    let way = Saying {
+        named: true,
+        ..stopped(dialled)
+    };
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let refusals = Refusals::kept_in(dir.path().join("refused"));
+    let (_naming, named) = link::discovery::naming(1);
+    let keeping = tokio::spawn(keep_linked(
+        Arc::new(way),
+        Memory::default(),
+        membership,
+        (None, starting_in(dir.path()), refusals.clone()),
+        Whose::Given(named),
+        || false,
+    ));
+    dials.recv().await.expect("the link is dialled");
+    // Time stands still, so this only lets what the dial said be
+    // heeded and kept before the rest is asked.
+    tokio::time::sleep(Duration::from_secs(1)).await;
+
+    refusals.at_rest.ask("wren", "nothing is on it");
+    // And this lets the way hear the rest and drop what it kept up.
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let ended = tokio::time::Instant::now();
+    refusals.at_rest.dial("wren", "a start names it");
+
+    let at = tokio::time::timeout(Duration::from_secs(30 * 60), dials.recv())
+        .await
+        .expect("nothing names it afresh, and it is still dialled once")
+        .expect("the link is kept");
+    assert!(
+        at.duration_since(ended) >= REDIAL_MOST * 4,
+        "and not as the rest ends: {:?} on",
+        at.duration_since(ended)
+    );
+    keeping.abort();
 }

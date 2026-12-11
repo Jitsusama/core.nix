@@ -5128,16 +5128,20 @@ Three seams shape a link:
   than once a minute. The take waits for the link until the way in
   says the machine is stopped again, 25 seconds at most, and is then
   answered as of any machine no link reaches; where the machine's
-  link was let rest as well, by another way to it, the take waits
-  for that link as any ask of a machine at rest does. A take the node
-  passes on by itself is no such take, and dials none. While its way
-  in goes on saying stopped, such a machine is dialled by no ask but
-  a take of it, and by no clock but the one wait after a node's
-  start, below, which a way waits again where a rest of its machine's
-  link ends with the way's word of it kept. A way whose dial for a
-  take ends any other way stands aside no longer, and is from then
-  what any way given is whose dial ended so, its machine reading
-  stopped no more. One whose way in said
+  link was dialled out of a rest as well, within the minute, the
+  take waits for that link as any ask of such a machine does, 25
+  seconds at most and only while a way kept to the machine is not
+  standing aside: once each is, no dial is on its way. A take the
+  node passes on by itself is no such take, and dials none. While
+  its way in goes on saying stopped, such a machine is dialled by no
+  ask but a take of it, and by no clock but the one wait after a
+  node's start, below, which a way waits again where a rest of its
+  machine's link ends with the way's word of it kept; a way whose
+  word was not kept, as one given by `--via`, is dialled at once as
+  such a rest ends. A way whose dial for a take ends any other way
+  stands aside no longer, and is from then what any way given is
+  whose dial ended so, its machine reading stopped no more. One
+  whose way in said
   nothing the node heeds, as where its provider erred or the machine
   is starting, is dialled as any way whose link dropped, 2 seconds
   doubling to 60, or to 600 where no link over it has come up, which
@@ -5150,7 +5154,9 @@ Three seams shape a link:
   afresh. No take dials these three. A take within the minute of a
   take's dial has nothing dialled, and waits for the link only where
   no way in has said stopped since: until one does or that minute
-  ends, 25 seconds at most, whether or not a way dials still.
+  ends, 25 seconds at most, whether or not a way dials still; or,
+  where the machine's link was dialled out of a rest within the
+  minute, for that link as said above.
   The log says `MACHINE, which its way in said is stopped, is
   dialled once more: a take names it`, and the line that says such a
   way isn't dialled again names the take too; of a way whose machine
@@ -5168,10 +5174,12 @@ Three seams shape a link:
   afresh. A node that starts again and finds one kept doesn't dial
   that way as it starts: on 8 December 2026 one dialled 29 stopped and
   7 gone rooms so, four programs at a time, ahead of rooms that were
-  up. Its log says `WAY said before this node started that its machine
-  is stopped (WORDS), so it isn't dialled until the text of the file
-  that names it changes, a take names its machine or N seconds on,
-  whichever is first`, `gone` for one gone, with no word of a take;
+  up. Its log says `WAY said earlier that its machine is stopped
+  (WORDS), which is kept, so it isn't dialled until the text of the
+  file that names it changes, a take names its machine or N seconds
+  on, whichever is first`, `gone` for one gone, with no word of a
+  take, and says it so too of a way that waits this wait again as a
+  rest of its machine's link ends, with the node never stopped;
   one said stopped reads stopped from then on the words kept. It is
   dialled once it is named afresh, as a take names it where it was
   said stopped, or N seconds on, 300 to 600 by its way so that such
@@ -11876,8 +11884,15 @@ own link is kept names it in `stands`, it has rested an hour, or fewer
 than three rooms stand linked as ground, the one that rested longest
 first. For a minute after it is dialled so, each start, run, carry or
 ask that names it waits for its link as the first did, and the log's
-one line is not said again. No rest is asked of it in that minute
-either, and its row counts toward one only from the minute's end:
+one line is not said again. What is asked of it over its link
+waits only while a way may yet bring the link: where every way kept
+to the machine stands aside, its way in having said the machine is
+stopped, nothing dials one but a take, so that wait ends and what
+was asked is answered as of any machine no link reaches. The wait
+as a start, a run or a carry names it reads nothing of which ways
+stand aside, and ends as it did. No rest is asked of it in that
+minute either, and its row counts toward one only from the minute's
+end:
 its link comes up before its next word is read, and until then its
 row says what it said before the rest, which a look between the two
 took for a row that rests. The minute runs from the dial being asked

@@ -3507,7 +3507,9 @@ enum Whose {
     /// The node was given it, so its link ends once what named it no
     /// longer does. After its provider says it is stopped it is dialled
     /// again once it is named afresh or a take names it, since dialling
-    /// it before only fails again; so is one a file names after its
+    /// it before only fails again, no take dialling one whose machine
+    /// no link has named or that is named as the machine that keeps
+    /// copies ([`stood_aside`]); so is one a file names after its
     /// provider says it is gone, once named afresh, while one named
     /// for good is dialled again as a link that dropped, since nothing
     /// would name it afresh and the node can't let it go.
@@ -4457,12 +4459,13 @@ async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[Stri
     }
 }
 
-/// Waits, where the way in `dial` dials by `words` said before this
-/// node started that its machine is stopped or gone, a machine `whose`
-/// says a file names, until what names it names it afresh, a take
-/// names one said stopped or [`refused::looked_after`] has passed,
-/// saying so first: what [`linking`] does before its first dial,
-/// once any refusal kept is
+/// Waits, where the way in `dial` dials by `words` said earlier that
+/// its machine is stopped or gone, before this node started or before
+/// a rest of the machine's link that dropped the way with that word
+/// kept, a machine `whose` says a file names, until what names it
+/// names it afresh, a take names one said stopped or
+/// [`refused::looked_after`] has passed, saying so first: what
+/// [`linking`] does before its first dial, once any refusal kept is
 /// withdrawn ([`turned_away_before`]). So a
 /// node that starts dials none of them with the ways that are up, and
 /// each is still dialled once, since it may have been started again
@@ -4491,7 +4494,7 @@ async fn rested_before(
         refused::Rests::Gone(_) => "",
     };
     said!(
-        "{} said before this node started that its machine is {} ({}), so it isn't dialled \
+        "{} said earlier that its machine is {} ({}), which is kept, so it isn't dialled \
          until {}{or_a_take} or {} seconds on, whichever is first",
         dial.describe(),
         rests.word(),
@@ -5210,7 +5213,8 @@ async fn stood_aside(
     };
     let (at, by) = (jiff::Timestamp::now(), refused::stopped_by(said));
     let kept = || dial.lasting().and_then(|way| store.named_over(&way));
-    let Some(machine) = dial.machine().or_else(kept) else {
+    let linked = dial.machine();
+    let Some(machine) = linked.clone().or_else(kept) else {
         said!(
             "{} is said stopped, but no link over it has named its machine, so it reads as \
              it did, and no take has it dialled",
@@ -5247,7 +5251,14 @@ async fn stood_aside(
             said!("{machine} is said stopped, but another link holds it, so it stays");
         }
     }
-    let aside = at_rest.aside().stands(&machine);
+    // A way no link named its machine over in this run is counted
+    // among those kept to no machine, so it isn't counted among
+    // those kept to this one that stand aside.
+    let aside = if linked.is_some() {
+        at_rest.aside().stands(&machine)
+    } else {
+        at_rest.aside().stands_unlinked(&machine)
+    };
     tokio::select! {
         () = named.afresh(write) => {}
         () = aside.named() => {}
