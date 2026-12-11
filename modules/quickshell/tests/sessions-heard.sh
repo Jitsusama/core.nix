@@ -48,7 +48,9 @@ heard "a hand-over's word to open none left, for the one above and no other" 1 \
   "was handed over to open no window, but"
 heard "the want bell held each time his desktop marks him away" 2 \
   "sessions: held the want bell for LIVE01 (a want), since his desktop marks him away"
-heard "the want bell rung, as first heard and each time he's marked here again" 3 \
+# Three as first heard and as he's marked here again, and four where the
+# window with the keys shows another cell, no running portal's, or none.
+heard "the want bell rung, as first heard, marked here again and not looked at" 7 \
   "sessions: rang the want bell for LIVE01 (a want)"
 heard "the want bell rung for a call held until he's back, him marked here, its kind said" 2 \
   "sessions: rang the want bell for LIVE01 (approval)"
@@ -61,6 +63,8 @@ heard "a portal's line whose pid runs nothing" 1 \
 heard "a portal's line whose pid runs under a name that only holds the portal's" 1 \
   "running portal-portal, no portal, so its window shows no cell"
 heard "a portal's line whose cell is no address" 1 "${unbelieved}its cell being no address, so"
+heard "a portal's line the bell asked of, whose pid runs no portal, said as any is" 1 \
+  "sessions: the portal's file kitty-900 isn't believed, pid 1 running bash, no portal, so"
 heard "a window opened as a portal's while the sessions terminal's pid isn't known, once" 1 \
   "sessions: window 77, opened as a portal's, is read for no cell, the sessions' terminal's pid"
 heard "no other window said unread, that pid known or the line said already" 1 \
@@ -71,7 +75,8 @@ heard "a file rewritten wrongly and rightly nine times over, eight lines and no 
   "sessions: the portal's file kitty-4242 isn't believed, its line being no cell, a space, a pid"
 heard "the last of a file's lines saying it is the last" 1 \
   "shows no cell; no more is said of this file until the shell starts again"
-heard "a portal's file not believed, once for each kind of reason and no more" 15 \
+# Fifteen of the rows that hold what is said of a file, and one of the bell's.
+heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
 

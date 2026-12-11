@@ -25,6 +25,7 @@
 //! the list is read on a thread of the caller's and a case runs
 //! neither `mycelium` nor `git`.
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -39,6 +40,30 @@ use crate::shell::{self, Unanswered};
 const MYCELIUM: &str = "mycelium";
 
 const GIT: &str = "git";
+
+/// The answer that asks for work with no repository (Joel,
+/// 2026-12-10: "it is possible that I will something need to sprout
+/// something with no repo associated with it"): no place of the
+/// node's list, and offered after every one of them.
+pub const NOWHERE: &str = "none";
+
+/// Where such work begins: the folder pi's quests keep their scratch
+/// folders under, which is no repository and is below home on each
+/// of his machines once a session has run there. The node begins
+/// work in any folder named but home itself (mycelium's `begins` in
+/// src/sprout.rs), and has no word of its own for no repository yet.
+const UNHOUSED: &str = "~/.cache/pi/agentic-harness.pi/quest-workspace";
+
+/// The place an answer names: the folder work with no repository
+/// begins in for `NOWHERE`, whatever its case, and the answer itself
+/// for any other.
+pub fn housed(answer: &str) -> &str {
+    if answer.trim().eq_ignore_ascii_case(NOWHERE) {
+        UNHOUSED
+    } else {
+        answer
+    }
+}
 
 /// How long the node has to list its places: it reads each
 /// checkout's manifest to do so, and is asked off the keys' thread.
@@ -137,7 +162,8 @@ impl Places {
     /// typed before one that only holds it. Where what he typed is
     /// a place's name and a `/`, they are the folders of its trunk
     /// one level down from the last `/`, read from git; else they
-    /// are the places, matched by their name or its last step.
+    /// are the places, matched by their name or its last step, and
+    /// after them `NOWHERE` where it begins with what he typed.
     ///
     /// # Errors
     ///
@@ -145,10 +171,14 @@ impl Places {
     /// line. That nothing matches is no error, and gives none.
     pub fn complete(&self, typed: &str) -> Result<Vec<String>, String> {
         let typed = typed.trim_start();
-        match self.at(typed) {
-            Some((place, Some(below))) => self.folders(place, below),
-            _ => Ok(self.named(typed)),
+        if let Some((place, Some(below))) = self.at(typed) {
+            return self.folders(place, below);
         }
+        let mut named = self.named(typed);
+        if NOWHERE.starts_with(&typed.to_ascii_lowercase()) {
+            named.push(NOWHERE.to_owned());
+        }
+        Ok(named)
     }
 
     /// What the node's `--in` is given for an answer he chose or
@@ -311,6 +341,34 @@ fn rank(name: &str, typed: &str) -> Option<u8> {
     name.find(&typed).map(|at| u8::from(at > 0))
 }
 
+/// The node's places, read the first time they are wanted and kept
+/// from then on: he asks for them at a key, and the node reads each
+/// checkout's manifest to list them. A list that couldn't be read
+/// is none kept, so the next asking reads for it again.
+#[derive(Default)]
+pub struct Kept(RefCell<Option<Places>>);
+
+impl Kept {
+    /// Does `does` with the places, which `read` reads where none
+    /// are kept yet.
+    ///
+    /// # Errors
+    ///
+    /// Why no places were read, in words for the line.
+    pub fn with<Did>(
+        &self,
+        read: impl FnOnce() -> Result<Places, String>,
+        does: impl FnOnce(&Places) -> Did,
+    ) -> Result<Did, String> {
+        let mut kept = self.0.borrow_mut();
+        let places = match kept.take() {
+            Some(places) => places,
+            None => read()?,
+        };
+        Ok(does(kept.insert(places)))
+    }
+}
+
 /// The places the node's answer lists: the last line it wrote that
 /// is JSON, as the command answers `-o json`.
 fn listed(answered: &str) -> Result<Vec<Place>, String> {
@@ -437,6 +495,23 @@ mod tests {
         (places, asked)
     }
 
+    #[test]
+    fn places_are_read_once_and_kept_and_read_for_again_where_they_couldn_t_be() {
+        let kept = Kept::default();
+        let named = |places: &Places| places.said("~/src/core");
+        // A node that didn't answer leaves none kept.
+        let unread = kept.with(|| Err("the node didn't answer".to_owned()), named);
+        assert_eq!(unread, Err("the node didn't answer".to_owned()));
+        let (places, asked) = places(unasked);
+        let read = kept.with(|| Ok(places), named);
+        assert_eq!(read.as_deref(), Ok("/home/joel/src/core"));
+        // Once read they are kept, and nothing reads them again.
+        let again = kept.with(|| panic!("the places were read twice"), named);
+        assert_eq!(again.as_deref(), Ok("/home/joel/src/core"));
+        let asked = asked.lock().expect("what was asked");
+        assert_eq!(asked.len(), 1, "the node was asked {asked:?}");
+    }
+
     /// A git that is never to be asked.
     fn unasked(words: &[&str]) -> Result<String, String> {
         Err(format!("git was asked to {}", words[0]))
@@ -459,6 +534,7 @@ mod tests {
             "//system",
             "//system/reef",
             "//areas/core/kelp",
+            "none",
         ];
         assert_eq!(
             places.complete("").as_deref(),
@@ -491,6 +567,17 @@ mod tests {
         // outside every place, find nothing.
         assert_eq!(found("//areas/scm/delta"), [""; 0]);
         assert_eq!(found("/home/joel/Documents"), [""; 0]);
+        // No repository is an answer too, after every place and only
+        // where it begins with what he typed, whatever its case; it
+        // names the folder such work begins in, and no other does.
+        assert_eq!(found("n"), ["~/src/core.nix", "none"]);
+        assert_eq!(found("NO"), ["none"]);
+        assert_eq!(found("one"), [""; 0]);
+        assert_eq!(found("none/"), [""; 0]);
+        let scratch = "~/.cache/pi/agentic-harness.pi/quest-workspace";
+        assert_eq!(housed(" None "), scratch);
+        assert_eq!(housed("nones"), "nones");
+        assert_eq!(housed("~/src/core"), "~/src/core");
         let asked = asked.lock().expect("what was asked");
         assert_eq!(*asked, ["mycelium None --realm work places -o json"]);
     }

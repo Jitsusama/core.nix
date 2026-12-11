@@ -220,6 +220,11 @@ class Boot:
             f"<(tail -c +33 /tmp/held.psf) <(tail -c +33 {self.font})",
         )
 
+    def goes_on(self) -> None:
+        """Let a boot plymouth.nix's job holds go on to its end."""
+        self.machine.succeed("systemctl stop held.service")
+        self.machine.wait_for_unit("multi-user.target")
+
     def bare(self) -> None:
         """Leave the first console in front with nothing graphical holding it.
 
@@ -268,11 +273,19 @@ def asking(machine: BaseMachine, values: dict[str, Any]) -> Boot:
 
 
 @pytest.fixture(scope="module")
-def opened(asking: Boot) -> Boot:
-    """Give the machine with its disk opened by the passphrase and its boot gone on."""
+def held(asking: Boot) -> Boot:
+    """Give the machine with its disk opened by the passphrase and its boot held there."""
+    # The splash is the one the initrd started, on the disk's system now, and plymouth.nix's job
+    # keeps the greeter from taking the screen from it.
     asking.machine.send_chars(f"{asking.passphrase}\n")
-    asking.machine.wait_for_unit("multi-user.target")
     return asking
+
+
+@pytest.fixture(scope="module")
+def opened(held: Boot) -> Boot:
+    """Give the machine with its disk opened and its boot let go on to the end."""
+    held.goes_on()
+    return held
 
 
 @pytest.fixture(scope="module")
@@ -316,6 +329,19 @@ def test_a_wrong_one_is_refused_in_the_alert_frame(asking: Boot) -> None:
         lambda _: asking.alerting(asking.shoot("wrong")) >= FRAMED,
         timeout=READING,
     )
+
+
+def test_what_the_boot_waits_on_is_said_once_the_disk_is_open(held: Boot) -> None:
+    """What the boot waits on is said once the disk is open, by the splash the initrd started."""
+    # That splash read its fonts in the initrd and holds their folder's name, and without the
+    # folder on the disk's system too it drew each letter as an empty box. Read off this
+    # screen, the last two words have come out run together, so the space between them may
+    # be missing. The screen is shot whether or not the words are read, since boxes are judged
+    # by eye.
+    try:
+        held.machine.wait_for_text("waiting on something to ?start", timeout=READING)
+    finally:
+        held.shoot("waiting-after-the-disk")
 
 
 def test_the_right_one_opens_the_disk_and_the_boot_goes_on(opened: Boot) -> None:
@@ -737,7 +763,7 @@ def test_a_restart_names_a_slow_stop_and_keeps_its_screen_to_the_end(opened: Boo
     machine.start()
     machine.wait_for_text("disk is locked", timeout=timedelta(seconds=180))
     machine.send_chars(f"{opened.passphrase}\n")
-    machine.wait_for_unit("multi-user.target")
+    opened.goes_on()
     machine.succeed("rm /nix/var/nix/profiles/system-1-link /nix/var/nix/profiles/system-2-link")
 
 

@@ -6,7 +6,9 @@
   as the node's own ask for the shell to send, lays
   sessions under their orchestrators with the waiting folded, and words each row's side, each
   drawer, what matters first, where it stands leading in the three lines it pins, each with
-  when it said it, and a landing newer than its own line said in its place, and the sessions
+  when it said it, on one line and cut where its writer cut none, a landing newer than its
+  own line said in its place, the step and the landing its own words took the place of
+  folded, a landing with no words taking no place, and the sessions
   together as the launcher's vocabulary says them;
   it makes them again only once what a source holds reads otherwise, a file, the inboxes or
   the windows at rest as they were making none, what the fleet moves by itself made at most

@@ -12,6 +12,14 @@
 //! repository, else in that folder. `++in=PLACE` before the words
 //! names a folder or a place instead, as the command's `--in` does.
 //!
+//! The work is asked to need a cloud machine (`--need=cloud`), since
+//! the window has no word for a machine: the node weighs how new a
+//! room's image is only for work that needs a cloud machine, so a
+//! start that named neither a machine nor a need landed on whichever
+//! room had room, one of an old image among them, and failed there
+//! (2026-12-10). Where no room takes it the node says each machine
+//! and why, and the line says that as it says any refusal.
+//!
 //! The command answers one line of JSON (`-o json`): that it
 //! started, with the machine and the hold it runs under, or why not,
 //! in the node's words, which the line under the cell says as they
@@ -40,6 +48,20 @@ const ANSWERS: Duration = Duration::from_secs(180);
 /// What a refusal's code is where the work has no repository to
 /// begin in (mycelium's src/flow.rs, `Code::NeedsFolder`).
 const NEEDS_FOLDER: &str = "needs_folder";
+
+/// What the line says of work that has no repository to begin in
+/// and named no place, where the window can't ask him for one.
+const UNPLACED: [&str; 2] = [
+    "not sprouted: it needs a repository to work in",
+    ":Sprout ++in=FOLDER WORDS names one",
+];
+
+/// Whether `why` nothing started is that the work has no repository
+/// to begin in, which naming a place for it mends: the window asks
+/// him for one rather than have him type the work again.
+pub fn unplaced(why: &[String]) -> bool {
+    why == UNPLACED.as_slice()
+}
 
 /// New work, as he typed it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,6 +93,10 @@ pub fn folder(session: &Value) -> Option<PathBuf> {
     (!shell::elsewhere(session)).then(|| PathBuf::from(whole))
 }
 
+/// What has the node start the work on a cloud machine, one word
+/// with its `=` as the place is.
+const NEEDS: &str = "--need=cloud";
+
 /// The words after the command's name that ask for `sprout`, of the
 /// node the window reads its cells from.
 fn words(asks: Asks, sprout: &Sprout) -> Vec<String> {
@@ -80,7 +106,8 @@ fn words(asks: Asks, sprout: &Sprout) -> Vec<String> {
     // the option's value and never an option.
     let place = sprout.place.as_ref().map(|place| format!("--in={place}"));
     let named = socket.into_iter().chain(realm).flatten();
-    let asked = named.chain(["sprout", "-o", "json"]).map(str::to_owned);
+    let asked = named.chain(["sprout", "-o", "json", NEEDS]);
+    let asked = asked.map(str::to_owned);
     let work = ["--".to_owned(), sprout.words.clone()];
     asked.chain(place).chain(work).collect()
 }
@@ -158,10 +185,7 @@ fn answer(answered: &str, erred: &str) -> Result<Started, Vec<String>> {
     }
     let refused = &said["Refused"];
     if refused["code"].as_str() == Some(NEEDS_FOLDER) {
-        return Err(vec![
-            "not sprouted: it needs a repository to work in".to_owned(),
-            ":Sprout ++in=FOLDER WORDS names one".to_owned(),
-        ]);
+        return Err(UNPLACED.map(str::to_owned).to_vec());
     }
     let why = refused["why"].as_str().or_else(|| said["Err"].as_str());
     Err(unsprouted(why.unwrap_or("the node answered no start")))
@@ -223,6 +247,7 @@ mod tests {
                 "sprout",
                 "-o",
                 "json",
+                "--need=cloud",
                 "--",
                 "mend the gate's hinge"
             ]
@@ -245,6 +270,7 @@ mod tests {
                 "sprout",
                 "-o",
                 "json",
+                "--need=cloud",
                 "--in=-odd",
                 "--",
                 "--join the two halves"
@@ -259,8 +285,8 @@ mod tests {
         let folder = std::env::temp_dir();
         let stands = folder.canonicalize().expect("the folder is there");
         let reads = format!(
-            "[ \"$0 $1 $2 $3 $4 $5\" = '--realm work sprout -o json --' ] \
-             && [ \"$6\" = \"mend the gate's hinge\" ] && [ \"$(pwd -P)\" = '{}' ] \
+            "[ \"$0 $1 $2 $3 $4 $5 $6\" = '--realm work sprout -o json --need=cloud --' ] \
+             && [ \"$7\" = \"mend the gate's hinge\" ] && [ \"$(pwd -P)\" = '{}' ] \
              && echo '{{\"Ok\":{{\"Started\":{{\"machine\":\"kestrel\",\
              \"held\":\"fc4a5671\"}}}}}}'",
             stands.display()
@@ -354,13 +380,18 @@ mod tests {
         );
         let unplaced = "{\"Refused\":{\"code\":\"needs_folder\",\"why\":\"it needs a \
                         repository to work in: say which, as `mycelium sprout --in`\"}}";
+        let why = answer(unplaced, "").expect_err("it has nowhere to begin");
         assert_eq!(
-            answer(unplaced, ""),
-            Err(vec![
-                "not sprouted: it needs a repository to work in".to_owned(),
-                ":Sprout ++in=FOLDER WORDS names one".to_owned()
-            ])
+            why,
+            [
+                "not sprouted: it needs a repository to work in",
+                ":Sprout ++in=FOLDER WORDS names one"
+            ]
         );
+        // That one alone is mended by naming a place.
+        assert!(super::unplaced(&why), "{why:?} isn't for want of a place");
+        let over = unsprouted("kestrel is over its room for now");
+        assert!(!super::unplaced(&over), "{over:?} is for want of a place");
         // With no line of JSON, the first thing it wrote aside is why.
         let wrote = "\n  error: no node answers at /run/x.sock\nmore\n";
         assert_eq!(

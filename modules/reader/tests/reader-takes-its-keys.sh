@@ -19,6 +19,10 @@
 # filling it, as a busy machine's does, so the reader has to look again
 # by itself: nothing else comes to wake a window that hasn't shown yet.
 #
+# READER_SET_AFTER names a pipe that holds the reloader before a set
+# while a case holds it open, and lets every set by while there is no
+# such pipe. It ships, so the reader says once that it is set.
+#
 # usage: reader-takes-its-keys.sh <presses.sh> <file> <photo> <heading colour> <cursor> <cursor text> <accent>
 #
 # The markdown a copy is held to holds backticks and dollars, meant as
@@ -35,7 +39,8 @@ cursor_text=$6
 accent=$7
 : > said
 
-READER_KEYS_LOG=1 READER_LATE_FENCE=1 reader "$file" > said 2>&1 &
+READER_KEYS_LOG=1 READER_LATE_FENCE=1 READER_SET_AFTER=$PWD/set-after \
+  reader "$file" > said 2>&1 &
 
 # The library is handed in by its store path; shellcheck reads it from here.
 # shellcheck source=SCRIPTDIR/presses.sh
@@ -981,16 +986,37 @@ logged "$asking" $((asks + 1))
 logged "$unread" 1
 mv theirs/words.away theirs/words.md
 
-# An ask still standing as another file is opened ends there, and he is
-# told so then. The page's file is a pipe held open with nothing written,
-# so whatever set the reloader is on reads it and waits: the ask can't
-# be taken before the other file is asked for, however slow the keys.
-# The file put back and the pipe let go, the set ends and the other
-# file opens.
-left='^said: No picture asked for: another page was opened first$'
+# A page whose name becomes a pipe nobody writes is no page: its set
+# says it is no regular file and ends. Read by its name alone, the pipe
+# held the reloader for good, and the file opened next never came.
+no_file="^reader: can't set .*theirs/words.md: .*it is no regular file"
+unset=$(how_many "$no_file")
 mv theirs/words.md theirs/words.away
 mkfifo theirs/words.md
-exec 8<> theirs/words.md
+asks=$(how_many "$asking")
+press ':pic'
+press -k Return
+logged "$asking" $((asks + 1))
+logged "$no_file" $((unset + 1))
+rm theirs/words.md
+mv theirs/words.away theirs/words.md
+
+# An ask still standing as another file is opened ends there, and he is
+# told so then. The reloader is held before its next set by a pipe this
+# holds open with nothing written (READER_SET_AFTER), so the ask can't
+# be taken before the other file is asked for, however slow the keys.
+# The pipe taken away and let go, the set goes on and the other file
+# opens. Each line is counted from where the log stood: one said
+# earlier would pass for this one's, and it is said once, with none of
+# the lines for an ask a set had ended (web.rs's cases hold how those
+# open).
+left='^said: No picture asked for: another page was opened first$'
+by_a_set='^said: No picture asked for on the page left: '
+lefts=$(how_many "$left")
+sets_said=$(how_many "$by_a_set")
+logged '^reader: each set first reads .*/set-after \(READER_SET_AFTER\)$' 1
+mkfifo set-after
+exec 8<> set-after
 asks=$(how_many "$asking")
 seconds=$(how_many '^opened: (.*/)?second.md, ')
 press ':pic'
@@ -998,12 +1024,15 @@ press -k Return
 logged "$asking" $((asks + 1))
 press ':e second.md'
 press -k Return
-logged "$left" 1
-mv theirs/words.away theirs/words.md
+logged "$left" $((lefts + 1))
+rm set-after
 exec 8>&-
 logged '^opened: (.*/)?second.md, ' $((seconds + 1))
-said_left=$(how_many '^said: No picture asked for on the page left')
-((said_left == 0)) || fail "an ask that stood as he left was said ended by a set"
+said_left=$(how_many "$left")
+((said_left == lefts + 1)) \
+  || fail "an ask that stood as he left was said ended $((said_left - lefts)) times"
+said_by_a_set=$(how_many "$by_a_set")
+((said_by_a_set == sets_said)) || fail "an ask that stood as he left was said ended by a set"
 
 # :q closes it.
 press ':q'

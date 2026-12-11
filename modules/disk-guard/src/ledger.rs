@@ -1,5 +1,5 @@
 //! The disk guard's ledger: each measurement of what holds the disks, kept
-//! for two days, so a holder can say how much it grew in a day. A leak
+//! for two days, so a holder can say how much it grew in about a day. A leak
 //! nobody configured then shows by name before it's big, rather than as a
 //! disk filling for no reason anyone can give.
 
@@ -16,7 +16,8 @@ pub const FILE: &str = "ledger.json";
 /// How long a measurement is kept, in seconds.
 const KEPT: f64 = 2.0 * DAY;
 
-/// How far back growth is read from, in seconds.
+/// How far back growth is read from where a measurement lies there, in
+/// seconds.
 const DAY: f64 = 24.0 * 3600.0;
 
 /// How old a measurement must be before growth is read from it, in
@@ -165,18 +166,25 @@ pub fn last(state: &Path, places: Vec<Place>) -> Option<Measure> {
 }
 
 /// How much each place in `measured`, taken at `at`, grew since the
-/// earliest measurement within the last day that's at least an hour
-/// old. A place that measurement didn't size has nothing to grow from,
-/// so a place newly named isn't said to have grown from nothing. The
+/// measurement nearest a day old, of those kept that are at least an
+/// hour old. One within the day alone was read from until measures
+/// kept to the night: each begins at the first step of its hours, a
+/// few seconds earlier or later than the last, so every other night
+/// the last lay seconds past the day and no holder said it grew. A
+/// place that measurement didn't size has nothing to grow from, so a
+/// place newly named isn't said to have grown from nothing. The
 /// growth is over the time between the two walks its sizes are of,
-/// which for a place this measure `rested`, or that one did, is other
-/// than between the measurements: a day's growth read as a rest ends
-/// isn't said to have happened since the measure before.
+/// which a holder says with it: for a place this measure `rested`, or
+/// that one did, it is other than between the measurements, so a
+/// day's growth read as a rest ends isn't said to have happened since
+/// the measure before, and after a night with no measure it is two
+/// days' and said as that.
 pub fn grown(entries: &[Entry], at: f64, measured: &[(Place, u64)], rested: &Rested) -> Grown {
+    let from_a_day = |entry: &&Entry| (at - entry.at - DAY).abs();
     let Some(then) = entries
         .iter()
-        .filter(|entry| at - entry.at <= DAY && at - entry.at >= HOUR)
-        .min_by(|one, other| one.at.total_cmp(&other.at))
+        .filter(|entry| at - entry.at >= HOUR)
+        .min_by(|one, other| from_a_day(one).total_cmp(&from_a_day(other)))
     else {
         return Grown::new();
     };

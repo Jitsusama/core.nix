@@ -734,12 +734,13 @@ fn status_says_how_hard_each_disk_is_written_and_how_worn() {
 fn status_says_what_holds_the_most_in_words() {
     let machine = Machine::new();
     let at = wall() - 5.0;
+    let measured = at - 3.0 * 3600.0;
     let holder = |says: &str| format!(r#"{{ "bytes": 1, "says": "{says}" }}"#);
     write_file(
         &machine.env.status,
         &format!(
             r#"{{ "version": 2, "heartbeat": {at}, "filesystems": [],
-                 "holders_at": {at}, "holders": [ {}, {}, {}, {} ] }}"#,
+                 "holders_at": {measured}, "holders": [ {}, {}, {}, {} ] }}"#,
             holder("The worktree a holds 40.0 GiB; a build is using it (process 7)."),
             holder("~/b holds 20.0 GiB, of which 2.0 GiB can be cleared now."),
             holder("~/c holds 10.0 GiB."),
@@ -749,7 +750,7 @@ fn status_says_what_holds_the_most_in_words() {
     let (code, out, _) = machine.run("status");
     assert_eq!(code, 0);
     let said = [
-        "  HOLDS THE MOST",
+        "  HOLDS THE MOST  measured 3 h ago",
         "  The worktree a holds 40.0 GiB; a build is using it (process 7).",
         "  ~/b holds 20.0 GiB, of which 2.0 GiB can be cleared now.",
         "  ~/c holds 10.0 GiB.",
@@ -757,6 +758,61 @@ fn status_says_what_holds_the_most_in_words() {
     .join("\n");
     assert!(out.contains(&said), "{out}");
     assert!(!out.contains("~/d"), "three at most: {out}");
+}
+
+// The measure keeps to the night, so by day each holder says a size up
+// to a day old, and on a machine asleep through every night one older
+// still, or none: only the guard's log said so.
+#[test]
+fn status_says_how_old_the_measure_of_what_holds_the_most_is_or_that_none_was_made() {
+    let machine = Machine::new();
+    let at = wall() - 5.0;
+    let says = |holders: &str, band: &str| {
+        let status = format!(
+            r#"{{ "version": 2, "heartbeat": {at},
+                 "filesystems": [ {{ "band": "{band}", "free": 1, "total": 2 }} ],
+                 {holders} }}"#
+        );
+        write_file(&machine.env.status, &status);
+        let (code, out, _) = machine.run("status");
+        assert_eq!(code, 0, "status failed: {out}");
+        out.lines()
+            .find(|line| line.contains("HOLDS THE MOST"))
+            .map(str::to_owned)
+    };
+    let held = r#"[ { "bytes": 1, "says": "~/a holds 1.0 GiB." } ]"#;
+    let said = |days: f64| {
+        let measured = at - days * 86_400.0;
+        says(
+            &format!(r#""holders_at": {measured}, "holders": {held}"#),
+            "healthy",
+        )
+    };
+    assert_eq!(
+        said(3.0),
+        Some("  HOLDS THE MOST  measured 3 d ago: none has ended whole since".to_owned()),
+        "a measure three days old"
+    );
+    assert_eq!(
+        said(1.5),
+        Some("  HOLDS THE MOST  measured 1 d 12 h ago".to_owned()),
+        "a measure a day and a half old, as after one night slept through"
+    );
+    assert_eq!(
+        says(r#""holders_at": null, "holders": []"#, "filling"),
+        Some("  HOLDS THE MOST  not measured yet".to_owned()),
+        "a guard of a filling disk that has measured nothing"
+    );
+    assert_eq!(
+        says(r#""holders_at": null, "holders": []"#, "healthy"),
+        None,
+        "a guard of healthy disks measures nothing, and says nothing of it"
+    );
+    assert_eq!(
+        says(r#""holders": []"#, "filling"),
+        None,
+        "a guard that tells no holders"
+    );
 }
 
 // Why a cleanup command isn't run was said once in the guard's log, at

@@ -1,0 +1,206 @@
+//! What of the guard's account a record tells: its sizes, its days and
+//! the words the machine's config or the guard itself chose, and no
+//! path and no folder's name. The command is run by an account that
+//! could list those folders itself. A record is read by whoever may
+//! open the socket and by any page a feed hands it to, and a folder
+//! beneath a home is named after the work in it.
+//!
+//! So a record is built from the answer field by field, by name, rather
+//! than by taking out what is known to name a place: a field the guard
+//! adds to its answer reaches no reader here until `ACCOUNT` names it.
+//! The guard's suite and this one read one list of the answer's fields
+//! (../../../disk-guard/tests/guard/account_fields.txt), so a field
+//! added there at any depth fails a case until it's decided here.
+
+use serde_json::{Map, Value};
+
+/// How one field of the answer is told.
+pub(super) enum Told {
+    /// A number, a yes or no, or nothing, as the answer says it: a size,
+    /// a count or a time. Text said in its place is told as nothing, so
+    /// no sentence passes under a size's name.
+    Figure,
+    /// A word the machine declared, the guard chose or the kernel gave,
+    /// or nothing, as the answer says it. One holding a `/` is told as
+    /// nothing: none of those words is a path, and a path that came to
+    /// stand under a word's name would be. A list or an object is told
+    /// by `Each` or `Fields` alone, so none passes whole.
+    Word,
+    /// An object, by the fields named here and no other.
+    Fields(&'static [(&'static str, Told)]),
+    /// A list, each of its members told alike.
+    Each(&'static Told),
+    /// A list, as how many it holds.
+    Count,
+    /// As whether the answer says it at all, and so as no where it
+    /// leaves the field out, says nothing, says no or says no words.
+    Whether,
+}
+
+use Told::{Count, Each, Fields, Figure, Whether, Word};
+
+/// One kind of Btrfs chunk.
+const CHUNKS: Told = Fields(&[
+    ("chunks_bytes", Figure),
+    ("stored_bytes", Figure),
+    ("empty_bytes", Figure),
+]);
+
+/// A class: its name and who makes it and what for are the machine's
+/// own declared words. Its roots are paths, and each folder counted
+/// apart is told by its sizes, largest first as the answer has them,
+/// without its name.
+const CLASS: Told = Fields(&[
+    ("name", Word),
+    ("own_bytes", Figure),
+    ("shared_bytes", Figure),
+    ("made_by", Word),
+    ("for", Word),
+    (
+        "items",
+        Each(&Fields(&[("own_bytes", Figure), ("shared_bytes", Figure)])),
+    ),
+]);
+
+/// A day's writing, each drive by the kernel's name for it.
+const DAY: Told = Fields(&[
+    ("day", Word),
+    ("swapped_out_bytes", Figure),
+    (
+        "disks",
+        Each(&Fields(&[
+            ("name", Word),
+            ("written_bytes", Figure),
+            ("discarded_bytes", Figure),
+            ("used_percent", Figure),
+            ("written_in_life_bytes", Figure),
+            ("hours_on", Figure),
+        ])),
+    ),
+]);
+
+/// What keeps the store: a kind by its declared name, and a root no
+/// kind names, which is a link's path, by what it keeps alone. Where
+/// the store is goes untold.
+const STORE: Told = Fields(&[
+    ("at", Figure),
+    ("paths", Figure),
+    ("bytes", Figure),
+    (
+        "kinds",
+        Each(&Fields(&[
+            ("name", Word),
+            ("roots", Figure),
+            ("alone_bytes", Figure),
+            ("shared_bytes", Figure),
+            ("made_by", Word),
+            ("for", Word),
+        ])),
+    ),
+    (
+        "other_roots",
+        Each(&Fields(&[
+            ("roots", Figure),
+            ("alone_bytes", Figure),
+            ("shared_bytes", Figure),
+        ])),
+    ),
+    ("more_roots", Figure),
+    ("more_alone_bytes", Figure),
+    ("unrooted_paths", Figure),
+    ("unrooted_bytes", Figure),
+    ("shared_bytes", Figure),
+    ("keeps_outputs", Figure),
+]);
+
+/// One thing held to a budget: what it is on and its class, and for a
+/// folder past what each of its class may hold, not which folder.
+const BUDGET: Told = Fields(&[
+    ("on", Word),
+    ("class", Word),
+    ("bytes", Figure),
+    ("budget_bytes", Figure),
+    ("over_bytes", Figure),
+    ("last_within", Word),
+    ("days_past_since", Figure),
+    ("days_past", Figure),
+    ("past_each_day_since", Word),
+    ("oldest_day_kept", Word),
+]);
+
+/// The account as a record tells it. The disk's own path goes untold,
+/// since the record's key says where it's mounted, and so does the
+/// command's schema word: a record is known by its kind, and two of its
+/// fields are of another type than that schema's. A count's notes are
+/// sentences that name folders, so they're told as how many there are,
+/// and why the budgets weren't read opens with the config's path, so
+/// it's told as whether they weren't: the command says each in full.
+pub(super) const ACCOUNT: Told = Fields(&[
+    ("size_bytes", Figure),
+    ("free_bytes", Figure),
+    ("used_bytes", Figure),
+    ("lines", Each(&Fields(&[("name", Word), ("bytes", Figure)]))),
+    (
+        "btrfs",
+        Fields(&[
+            ("devices_bytes", Figure),
+            ("unallocated_bytes", Figure),
+            ("data", CHUNKS),
+            ("metadata", CHUNKS),
+            ("system", CHUNKS),
+        ]),
+    ),
+    ("divided_bytes", Figure),
+    ("classes", Each(&CLASS)),
+    ("counted_at", Figure),
+    ("count_notes", Count),
+    ("shared_between_classes_bytes", Figure),
+    ("uncounted_bytes", Figure),
+    (
+        "swap_files",
+        Each(&Fields(&[("bytes", Figure), ("used_bytes", Figure)])),
+    ),
+    (
+        "swap_peaks",
+        Each(&Fields(&[
+            ("day", Word),
+            ("used_bytes", Figure),
+            ("on_disk_bytes", Figure),
+            ("programs_bytes", Figure),
+        ])),
+    ),
+    ("written", Each(&DAY)),
+    ("store", STORE),
+    ("budgets", Each(&BUDGET)),
+    ("budgets_unread", Whether),
+    ("holders_measured_at", Figure),
+]);
+
+/// What a record tells of `answer`, told as `how` says. What the answer
+/// says in another shape than `how` names is told as nothing.
+pub(super) fn told(answer: &Value, how: &Told) -> Value {
+    match (how, answer) {
+        (Figure, Value::Number(_) | Value::Bool(_)) => answer.clone(),
+        (Word, Value::String(word)) if !word.contains('/') => answer.clone(),
+        (Fields(named), Value::Object(fields)) => {
+            let mut tells = Map::new();
+            for (name, how) in *named {
+                let said = match (fields.get(*name), how) {
+                    (Some(said), _) => told(said, how),
+                    (None, Whether) => Value::Bool(false),
+                    (None, _) => continue,
+                };
+                tells.insert((*name).to_owned(), said);
+            }
+            Value::Object(tells)
+        }
+        (Each(how), Value::Array(members)) => {
+            members.iter().map(|member| told(member, how)).collect()
+        }
+        (Count, Value::Array(members)) => members.len().into(),
+        (Whether, Value::Null | Value::Bool(false)) => false.into(),
+        (Whether, Value::String(why)) => (!why.is_empty()).into(),
+        (Whether, _) => true.into(),
+        (Figure | Word | Fields(_) | Each(_) | Count, _) => Value::Null,
+    }
+}

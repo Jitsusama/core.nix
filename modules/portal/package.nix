@@ -1,4 +1,6 @@
-# portal, built from this directory's crate. Its tests run as it builds:
+# portal, built from this directory's crate, and portal-record beside
+# it, which the window runs to write a session's record as a page and
+# finds by being beside it. Its tests run as it builds:
 # the command itself on a pseudo-terminal, against a node standing in and
 # a cell that is a shell. It follows the node's cells through the serving
 # side every daemon shares (../daemon-serve) and takes its shape from the

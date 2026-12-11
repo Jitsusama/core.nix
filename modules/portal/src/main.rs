@@ -305,8 +305,7 @@ fn open(
     let (cell, words, came, shut, waits) = if let Some(named) = &asked.cell {
         let cell = cells::found(&held, named)?;
         let words = reach.words(&cell)?;
-        // A cell he named is shown without the waits, which the
-        // window reads once it's open.
+        // A cell he named is shown without the waits: the window reads them once open.
         (cell, words, Came::Named, Vec::new(), None)
     } else {
         // The cell that has waited on him longest is the one to open,
@@ -337,6 +336,7 @@ fn open(
         tells: keys::tells_shift_escape(context.environment.var("TERM")),
         waits,
         last,
+        shows: portal::shows::Shows::of(|name| std::env::var(name).ok()),
         seen,
         logs: asked.logs,
     };

@@ -66,7 +66,9 @@
   the cell shown before and comes back by the same key, opens at ] and B the last buffer
   and at [ and B the first, takes the second off the list at
   d and d on its row, nothing asked, and finds it still among every cell at :Ex, and
-  closes the window at :q with it and kitty ending well; and opened again with no cell named
+  closes the window at :q with it and kitty ending well, the socket that stands in for the
+  login's journal then holding what the portal said of that window under its own name, that
+  it opened, a note its line showed him and that he closed it; and opened again with no cell named
   once none needs him, it is on the cell he chose, the keys that cell's and no finder over it,
   lists at :ls the buffer the window before kept, marked as the one to go back to, then
   the cell it opened on, and opens at Ctrl and 6 that buffer, the cell that window showed last;

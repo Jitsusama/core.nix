@@ -1,0 +1,109 @@
+# disk-account
+
+Each disk's account held ready on a socket, as `disk-guard account --json`
+says it, so a page watches where a disk's bytes are rather than running
+the command. It's a daemon of the shell's interface
+([`docs/daemons.md`][daemons]) and nothing else: it counts nothing, walks
+nothing and clears nothing.
+
+## What It Serves
+
+- **Where:** `$XDG_RUNTIME_DIR/daemons/disk-account.sock`, held by systemd
+  ([`home.nix`][home]). Nothing wants the service at login: the first ask
+  at the socket starts it. Where cadence is imported that ask is
+  cadence's, which asks every socket in the daemons folder how it is, so
+  the daemon runs from then on and sleeps: health reads no disk.
+  `serve` must be told its socket (`--socket`), as the unit tells it:
+  it takes none as meant, so one started by hand never puts a socket of
+  its own in the place of systemd's.
+- **What:** domain and kind `disk-account`, one record a disk, keyed
+  `disk-account:<mount>`, so the laptop's is `disk-account:/`. A record is
+  what `disk-guard.account/2` says less what names a place (below), with
+  `key`, `kind` and `read_at`: the wall's seconds at the whole read that
+  first found the disk saying what the record says. It's known by its
+  kind and says no `schema`, since two of its fields are of another type
+  than the command's. A whole read that finds it
+  saying the same to the byte keeps the record and its time, so a watch
+  is told a record only when it moved; health's `read_at` dates the last
+  whole read.
+- **By whose code:** the guard's own (`disk_guard::cli::account_answer`,
+  [`../disk-guard/src/cli/accounting.rs`][accounting]), which the command
+  answers with too, so the two never say a disk differently.
+- **No path and no folder's name:** the command is run by an account that
+  could list its folders itself; a record is read by whoever may open
+  the socket and by any page a feed hands it to, and a folder beneath a
+  home is named after the work in it. So a record is built field by
+  field, by name ([`src/serve/told.rs`][told]), and leaves out the
+  disk's `path` (the key says the mount), a class's `roots`, each
+  item's `name` (its sizes stay, largest first), a swap file's `path`,
+  the store's `store`, the `name` of each of its `other_roots` and the
+  `item` of a budget. `count_notes` is how many notes the count left and
+  `budgets_unread` is true or false, where the command says sentences.
+  Class names, `made_by`, `for`, the store's kinds and the drives' names
+  stay: they're the machine's declared words and the kernel's. A word
+  that holds a `/` is told as nothing, as is text under a size's name.
+  A field added to the command's answer is in no record until `told.rs`
+  names how it's told, and one added at any depth fails a case until
+  then: the guard's suite holds its answer to one list of fields
+  (`modules/disk-guard/tests/guard/account_fields.txt`), and this
+  suite holds the table to that list.
+- **Which disks:** each mount named after the socket, or `/` alone. A
+  mount is `/` or one the kernel lists (`/proc/self/mountinfo`), and
+  the key is the kernel's spelling of it. A folder within a mount is
+  refused as usage: a path in a home is never a key. A mount's own path
+  is its key and is said in health, so name none after the socket whose
+  path says more than a page may read; the unit names none.
+- **Health:** daemon-serve's own fields, `sources` keyed by each disk's
+  path (`answering`, or `not answering` with the kind of failure and
+  the kernel's number for it; a disk that won't read has no record that
+  round), with `read_at`, `looked_at`, `watched` and `disks`. The
+  guard's own words for a failure may name a file or a folder, so they
+  go to the daemon's log and never to health.
+
+## What It Costs
+
+It reads as much as it's asked ([`src/serve.rs`][serve]):
+
+- Before a get, a list or a watch is answered it reads each disk whole,
+  as the command does, though at most once a second however many ask.
+- While a watch of a disk it serves is open it looks once a minute: one
+  `statvfs` a disk, the kernel's list of swap files, and the time, size
+  and identity of the eight files the answer reads (what the guards
+  kept, and the machine's declared classes, a link into a store where
+  every file is dated the same). It reads whole again only where a file
+  moved, what a disk or swap holds moved a tenth of a GiB from the last
+  whole read, or a disk that answers the look gave that read nothing.
+- A look reads no Btrfs chunk, so a record's chunk lines are as fresh as
+  the last whole read, which health's `read_at` dates: chunks cut or
+  given back while under a tenth of a GiB moved show at the next one.
+- With nobody watching it sleeps and reads nothing.
+
+So what a guard keeps is seen within a minute while watched, not as it's
+written; those files move a few times a day, and no inotify watch is
+held for them.
+
+## Working on It
+
+- Neither guard serves the account, on purpose: root answers no page, and
+  a guard busy clearing holds up none. Keep it so.
+- What the account says belongs to the guard: change a field there, with
+  the command's schema. A field added there is named in the guard's
+  list of them and in `told.rs` too, told or left out, or it's in no
+  record: the guard's suite fails until the first and this one until
+  the second.
+- The cases ([`src/serve/tests.rs`][tests]) ask over a real socket, each
+  with a folder of its own for a disk, and set what the daemon reads:
+  the time, what a disk holds at a glance and, where a case is of when
+  a disk is read, the account itself. None waits on the wall but the one
+  proving the loop looks by itself.
+- The guard's own suite holds that each of the eight files moves a field
+  of the account
+  (`modules/disk-guard/tests/guard/account_kept_files.rs`): add a file
+  the account reads to `cli::account_kept_files`, and to that case.
+
+[accounting]: ../disk-guard/src/cli/accounting.rs
+[daemons]: ../../docs/daemons.md
+[home]: home.nix
+[serve]: src/serve.rs
+[told]: src/serve/told.rs
+[tests]: src/serve/tests.rs
