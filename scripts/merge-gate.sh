@@ -31,7 +31,7 @@ trap '
 #   merge-gate.sh --after SHA
 #   merge-gate.sh --asks
 #   merge-gate.sh --asks --after
-#   merge-gate.sh --remade PASSED SHA
+#   merge-gate.sh --remade PASSED SHA [RIDING...]
 #   merge-gate.sh --owes SHA
 #
 # A merge waits for the checks that prove the join, and no longer for the
@@ -134,6 +134,15 @@ trap '
 # train tells a writer to build the checks only on 3. Until 7 December 2026 it ended 1 for both, and
 # every such writer was sent to build. Any other end is no answer of
 # the gate's, as said where it is made, below.
+#
+# Each RIDING is the passed tip of another landing, one that has
+# said on origin that it has begun: SHA may lay that tip's heads too,
+# after PASSED's own, so that one landing's push lands them all. On
+# 11 December 2026 every main that landed stopped every other
+# landing's type-check, one head landed per check, and two landings
+# on loaded rooms were made again six times each, a quarter hour
+# both. What must hold of each is said where it is read, below; the
+# pass of a tip that rides is not kept here, and the gate says so.
 #
 # --owes asks of SHA, a train's tip nothing is built at yet, only
 # whether it owes the tests a change under a folder named below waits
@@ -240,7 +249,9 @@ holds() {
 usage="Name the commit by its whole sha: merge-gate.sh SHA, or merge-gate.sh --after SHA"
 usage+="; or ask for the checks by name, and no commit: merge-gate.sh --asks, or"
 usage+=" merge-gate.sh --asks --after; or name a passed tip made again on a main that"
-usage+=" moved, both whole: merge-gate.sh --remade PASSED SHA; or ask only whether a"
+usage+=" moved, both whole, and after them each passed tip that rides with it,"
+usage+=" whole: merge-gate.sh --remade PASSED SHA [RIDING...]; or ask only"
+usage+=" whether a"
 usage+=" tip owes tests, before anything is built at it: merge-gate.sh --owes SHA"
 asks=0
 if [[ ${1:-} == --asks ]]; then
@@ -255,13 +266,26 @@ fi
 # The tip whose checks passed, where the commit asked of is that tip
 # made again; asked only of a merge.
 passed_at=""
+# The passed tips of other landings whose heads the tip made again
+# lays after its own, each named whole; none where it rides alone.
+rode_tips=()
 if ((!asks && !after_landing)) && [[ ${1:-} == --remade ]]; then
-  if (($# != 3)) || [[ ! $2 =~ ^[0-9a-f]{40}$ ]]; then
+  if (($# < 3)) || [[ ! $2 =~ ^[0-9a-f]{40}$ ]]; then
     echo "merge-gate: ${usage}" >&2
     end_as 1
   fi
   passed_at=$2
   shift 2
+  if (($# > 1)); then
+    for rode_tip in "${@:2}"; do
+      if [[ ! ${rode_tip} =~ ^[0-9a-f]{40}$ ]]; then
+        echo "merge-gate: ${usage}" >&2
+        end_as 1
+      fi
+    done
+    rode_tips=("${@:2}")
+    set -- "$1"
+  fi
 fi
 # Whether only the tests a tip owes are asked of it, before anything
 # is built there; asked of a tip alone, never of a landing or of a
@@ -387,6 +411,22 @@ if ! git cat-file -e "${sha}^{commit}" 2> /dev/null; then
 fi
 if [[ -n ${passed_at} ]] && ! git cat-file -e "${passed_at}^{commit}" 2> /dev/null; then
   git fetch -q origin "${passed_at}"
+fi
+# A tip that rides and can't be had is no word against the tip made
+# again, whose own pass may yet carry: it is refused as one whose
+# pass doesn't, and laid again without it.
+if ((${#rode_tips[@]} > 0)); then
+  for rode_tip in "${rode_tips[@]}"; do
+    git cat-file -e "${rode_tip}^{commit}" 2> /dev/null ||
+      git fetch -q origin "${rode_tip}" || {
+      echo "merge-gate: ${rode_tip:0:12}, named as riding with" \
+        "${passed_at:0:12}, is no commit this checkout has or origin gives," \
+        "as git says above," \
+        "so nothing says what heads it laid: lay ${passed_at:0:12}'s heads" \
+        "again without it." >&2
+      end_as 3
+    }
+  done
 fi
 # What the keeper kept as passed at the commit, and which of the checks
 # named aren't among it, left in missing. A check counts only as built
@@ -717,6 +757,28 @@ fi
 #   quarter hour of its landing. Thirty bounds a landing that lays
 #   again and again as main moves; what main gains under the pass
 #   meanwhile is type-checked at each laying.
+#
+# After its own heads the tip made again may lay the heads of other
+# passed tips, each named to the gate, where all of these hold of
+# each, read here too:
+#
+# - origin's branch landing/TIP, named by the tip's whole id, stands
+#   at that tip: its own landing pushes that only once its own gate
+#   has read its own kept pass, and takes it down as it ends;
+# - the tip is a line of merges onto a main of main's own line, as
+#   above, and lays a head;
+# - the tip is dated within the thirty minutes a pass carries for,
+#   which no pass of it comes before;
+# - the tip made again lays those heads, whole and in their order,
+#   after the heads before them, each merge the tree git itself
+#   makes.
+#
+# The branch is a word: whoever can push it can push main, so it
+# gives nobody a power it lacks, but the pass it speaks of is kept
+# on another machine and is not read here, and the yes says so by
+# count and by tip. A head that owes tests is refused with its tip
+# made again as any is, above, since the tests kept where its writer
+# built them aren't kept here.
 #
 # What that leaves unbuilt is the join of those heads with what main
 # gained since: nothing compiled or read it, so a main landed this way
@@ -1790,10 +1852,75 @@ if [[ -n ${passed_at} ]]; then
       "and build the checks there." >&2
     end_as 3
   fi
-  if [[ ${relaid} != "${carried}" ]]; then
+  # The heads of each tip that rides, after the passed tip's own. A
+  # tip refused here ends 3 as a pass that doesn't carry does: the
+  # landing lays its own heads again without those that ride.
+  rode=""
+  rode_said=""
+  rode_heads=0
+  if ((${#rode_tips[@]} > 0)); then
+    now=$(date +%s)
+    for rode_tip in "${rode_tips[@]}"; do
+      word=refs/heads/landing/${rode_tip}
+      no_word=0
+      listed=$(git ls-remote origin "${word}") || no_word=$?
+      if ((no_word != 0)); then
+        echo "merge-gate: git couldn't read origin's branch" \
+          "landing/${rode_tip:0:12}, ending ${no_word} as it says above, so" \
+          "the gate judged nothing. Ask once more." >&2
+        exit 4
+      fi
+      stands=""
+      while read -r at name; do
+        [[ ${name} != "${word}" ]] || stands=${at}
+      done <<< "${listed}"
+      if [[ ${stands} != "${rode_tip}" ]]; then
+        echo "merge-gate: origin's branch landing/${rode_tip} doesn't" \
+          "stand at ${rode_tip:0:12}, so no landing of it is said to have" \
+          "begun and" \
+          "nothing answers for the heads it laid: lay ${passed_at:0:12}'s" \
+          "heads again without them." >&2
+        end_as 3
+      fi
+      its_line=$(git rev-list --first-parent "${rode_tip}")
+      rode_on=$(awk 'FNR == NR { on[$0] = 1; next } $0 in on { print; exit }' \
+        <(printf '%s\n' "${line}") <(printf '%s\n' "${its_line}"))
+      rode_laid=no
+      if [[ -n ${rode_on} ]]; then
+        rode_laid=$(laid "${rode_on}" "${rode_tip}")
+      fi
+      [[ ${rode_laid} != failed ]] || line_unread "${rode_tip}"
+      if [[ ${rode_laid} == no || -z ${rode_laid} ]]; then
+        echo "merge-gate: ${rode_tip:0:12}, named as riding, ${not_merges}," \
+          "onto a main of main's own line, or lays no head there, so" \
+          "nothing of it rides: lay ${passed_at:0:12}'s heads again without" \
+          "it." >&2
+        end_as 3
+      fi
+      made=$(git log -1 --no-show-signature --format=%ct "${rode_tip}")
+      since=$((now - made))
+      if ((since < 0 || since > 1800)); then
+        echo "merge-gate: ${rode_tip:0:12}, named as riding, is dated" \
+          "${since} seconds ago, not within the thirty minutes a pass" \
+          "carries for," \
+          "so its heads ride on no pass: lay ${passed_at:0:12}'s heads again" \
+          "without them." >&2
+        end_as 3
+      fi
+      rode+=$'\n'"${rode_laid}"
+      rode_count=$(wc -l <<< "${rode_laid}")
+      rode_heads=$((rode_heads + rode_count))
+      rode_said+="${rode_said:+, }${rode_tip}"
+    done
+  fi
+  if [[ ${relaid} != "${carried}${rode}" ]]; then
+    also=""
+    [[ -z ${rode} ]] ||
+      also=", and after them those of each tip named as riding, whole,"
+    [[ -z ${rode} ]] || also+=" in theirs"
     echo "merge-gate: ${sha:0:12} doesn't lay the heads ${passed_at:0:12} laid, in their" \
-      "order, so no pass at one carries to the other: build the checks at" \
-      "${sha:0:12}." >&2
+      "order${also}, so no pass at one carries to the other:" \
+      "build the checks at ${sha:0:12}." >&2
     end_as 3
   fi
   kept=""
@@ -2058,10 +2185,19 @@ printf '%s' "${let_rise}"
 if [[ -n ${passed_at} ]]; then
   plural=s
   ((heads != 1)) || plural=""
+  rides=""
+  if ((rode_heads > 0)); then
+    rides=" After them it lays ${rode_heads} more, the heads of"
+    rides+=" ${#rode_tips[@]} passed tips whose own landings origin says"
+    rides+=" have begun, each dated within the thirty minutes a pass"
+    rides+=" carries for: ${rode_said}. Their passes are said on origin,"
+    rides+=" not kept in ${kept_in}, and none was read here."
+  fi
   echo "merge-gate: ${sha:0:12} holds main and is ${passed_at:0:12} made again there:" \
     "the same ${heads} head${plural} in the same order, each merge the tree git" \
     "itself makes, and every check a merge waits for passed at ${passed_at:0:12}, by" \
-    "what ${kept_in} kept ${age} seconds ago. None was built at ${sha:0:12}." \
+    "what ${kept_in} kept ${age} seconds ago." \
+    "None was built at ${sha:0:12}.${rides}" \
     "No Mac built it: say so in the Validation, and build" \
     "checks.aarch64-darwin.mycelium before a Mac takes it."
   kept=${own}

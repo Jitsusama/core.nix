@@ -121,6 +121,37 @@
 # that, and names no tip to build at. A push that fails with main
 # unreadable after it leaves the landing unknown, and land says so.
 #
+# A tip made again carries, after its own heads, those of every
+# other landing that has begun: on 11 December 2026 each main that
+# landed stopped every other landing's type-check, so one head
+# landed per check, the landing on the slowest room lost each time,
+# and two were made again six times, a quarter hour each. A landing
+# says it has begun as origin's branch landing/TIP, at its passed
+# tip and named by that tip's whole id, once the gate has said yes
+# to its own kept pass and before cargo is asked; it takes the
+# branch down as it ends. Each making reads those branches and lays
+# their tips' heads after its own, oldest tip first, each tip whole
+# or not at all: none dated ahead or more than twenty-five minutes
+# back, none with a head main holds, none the gate's --owes doesn't
+# answer for here, none that clashes with a head before it; each
+# left out is said, and stops nothing. The gate is asked of the tip
+# with each such tip named (--remade PASSED SHA RIDING...), and one
+# type-check answers for the join. What rides so rides on its own
+# landing's word, not on a pass kept here: the last line says so by
+# count and by head, and whoever pushed the tip builds its checks
+# once and says how they end to each rider's writer. Each merge is
+# made, and signed where the checkout signs, by the checkout that
+# lands it, a carried head's among them. A tip that carries and
+# gets no yes of the gate, or doesn't type-check, is laid once more
+# with none carried, as every tip of that landing is from then on.
+# A landing whose heads another carried finds main holding them and
+# ends well, naming the merge that laid each and the train it was
+# of: its writer's landing line is of that merge.
+# MERGE_TRAIN_RIDES_ALONE=1 has a landing neither say its word nor
+# carry another's. A landing ended outright leaves its word, which
+# the next landing to read it past thirty minutes takes down; until
+# then its heads may still be carried on it.
+#
 # The push is held to the main the tip was made on, which this
 # checkout keeps beside each tip it made, in merge-trains-on in its
 # git folder, or, where main has gone on since to a commit the tip
@@ -815,9 +846,195 @@ riders_of() {
   printf '%s' "${heads}"
 }
 
+# One landing carries every head whose own landing has begun. On 11
+# December 2026 each main that landed stopped every other landing's
+# type-check, so one head landed per check and the landing on the
+# slowest room lost each time: two were made again six times, a
+# quarter hour each. A landing that has had its own gate's yes of
+# its own kept pass, and is about to type-check a tip made again,
+# says so on origin: the branch landing/TIP, named by its passed
+# tip's whole id and standing at that tip, whose merges name its
+# heads. It takes the branch down as it ends, however it ends; one
+# ended outright leaves it, and it is taken down by whichever
+# landing next reads it past the thirty minutes a pass carries for.
+# `said_begun` is the tip so said, or nothing.
+#
+# The branch is a word and no pass: whoever can push it can push
+# main, so it gives nobody a power it lacks, but the pass it speaks
+# of is kept on another machine. `MERGE_TRAIN_RIDES_ALONE=1` has a
+# landing neither say it nor read another's.
+said_begun=""
+rides_alone=""
+[[ ${MERGE_TRAIN_RIDES_ALONE:-} != 1 ]] || rides_alone=1
+# Said once a tip of this landing's that carried other landings'
+# heads got no yes: it carries none from then on, and still says
+# its own word.
+carries_none=""
+# The passed tips whose heads the tip made last carries after its
+# own, and those heads, in the order they ride.
+carried_tips=()
+carried_heads=()
+# A tip that rides is held to this many seconds from its own date,
+# five minutes inside what the gate holds it to: the gate reads it
+# a moment later and would refuse the whole tip for one that aged
+# out between the two reads.
+rides_within=1500
+takes_down() {
+  local was=${said_begun}
+  trap - EXIT
+  [[ -n ${was} ]] || return 0
+  said_begun=""
+  drop "landing/${was}" "${was}" \
+    "merge-train: couldn't delete landing/${was:0:12}, this landing's word."
+}
+says_begun() {
+  [[ -z ${rides_alone} && -z ${said_begun} ]] || return 0
+  if git push -q origin "$1:refs/heads/landing/$1"; then
+    said_begun=$1
+    trap takes_down EXIT
+    return 0
+  fi
+  echo "merge-train: origin wouldn't take landing/${1:0:12}, the word that" \
+    "this landing has begun, as git says above, so no other landing" \
+    "carries its heads. It goes on." >&2
+}
+
+# Which landings' heads ride after this one's own: `$1` is its passed
+# tip, the rest its own heads in their order, and `carried_tips` and
+# `carried_heads` are left saying which. The words are read as each
+# tip is made again, oldest tip first, since a branch holds no time
+# of its push and the oldest pass runs out first. A tip rides whole
+# or not at all, and none rides that:
+#
+# - isn't named by its own whole id, or is this landing's own;
+# - is dated ahead of this clock or more than `rides_within` seconds
+#   back (past thirty minutes its word is taken down as spent);
+# - lays no head onto a main of main's own line, or one main holds
+#   or that rides already (where main holds them all, its own
+#   landing says so and takes its word down, and nothing is said);
+# - main's gate, asked what tests it owes, doesn't answer for: its
+#   tests are kept where its writer built them, not here;
+# - doesn't merge clean after those before it.
+#
+# Each left out is said, with why, and is no stop for the rest. A
+# read of origin that fails leaves this landing riding alone for
+# this making.
+rides_with() {
+  local own_tip=$1 at try tree head heads sha ref now made age gate owed
+  local held why words spent
+  local -a theirs
+  shift
+  carried_tips=()
+  carried_heads=()
+  [[ -z ${rides_alone} && -z ${carries_none} ]] || return 0
+  if ! git fetch -q --no-tags --prune origin \
+    '+refs/heads/landing/*:refs/remotes/origin/landing/*' 2> /dev/null; then
+    echo "merge-train: origin's landing/ branches couldn't be read, so this" \
+      "tip carries no head but its own." >&2
+    return 0
+  fi
+  words=$(git for-each-ref --sort=committerdate \
+    --format='%(objectname) %(refname)' refs/remotes/origin/landing) || return 0
+  [[ -n ${words} ]] || return 0
+  gate=$(git show "${main_ref}:scripts/merge-gate.sh" 2> /dev/null) || return 0
+  # Each head is laid here as the making will lay it, unsigned and
+  # pushed nowhere, to say whether the next merges clean after it.
+  at=$(git rev-parse "${main_ref}")
+  now=$(date +%s)
+  for head in "$@"; do
+    tree=$(merged "${at}" "${head}")
+    [[ -n ${tree} ]] || return 0
+    at=$(merge_of "${tree}" "${at}" "${head}" "${now}")
+  done
+  while read -r sha ref; do
+    [[ ${ref} == "refs/remotes/origin/landing/${sha}" ]] || continue
+    [[ ${sha} != "${own_tip}" ]] || continue
+    made=$(git log -1 --no-show-signature --format=%ct "${sha}" 2> /dev/null) ||
+      continue
+    age=$((now - made))
+    if ((age > 1800)); then
+      spent="merge-train: couldn't delete landing/${sha:0:12}, a word"
+      spent+=" past the thirty minutes a pass carries for."
+      drop "landing/${sha}" "${sha}" "${spent}"
+      continue
+    fi
+    why=""
+    ((age >= 0 && age <= rides_within)) ||
+      why="it is dated ${age} seconds ago, not within ${rides_within}"
+    heads=$(riders_of "${main_ref}" "${sha}")
+    [[ -n ${why} || -n ${heads} ]] ||
+      why="it lays no head onto a main of main's own line"
+    if [[ -z ${why} ]]; then
+      mapfile -t theirs <<< "${heads}"
+      held=0
+      for head in "${theirs[@]}"; do
+        if git merge-base --is-ancestor "${head}" "${main_ref}"; then
+          held=$((held + 1))
+        elif [[ " $* ${carried_heads[*]:-} " == *" ${head} "* ]]; then
+          why="${head:0:12}, a head of its, rides already"
+        fi
+      done
+      ((held != ${#theirs[@]})) || continue
+      ((held == 0)) || why="main holds ${held} of its ${#theirs[@]} heads"
+    fi
+    if [[ -z ${why} ]]; then
+      owed=0
+      bash -s -- --owes "${sha}" <<< "${gate}" > /dev/null 2>&1 || owed=$?
+      ((owed == 0)) ||
+        why="main's gate, asked what tests it owes, ended ${owed} of it here"
+    fi
+    if [[ -z ${why} ]]; then
+      try=${at}
+      for head in "${theirs[@]}"; do
+        tree=$(merged "${try}" "${head}")
+        if [[ -z ${tree} ]]; then
+          why="${head:0:12}, a head of its, doesn't merge clean after"
+          why+=" those before it"
+          break
+        fi
+        try=$(merge_of "${tree}" "${try}" "${head}" "${now}")
+      done
+    fi
+    if [[ -n ${why} ]]; then
+      echo "merge-train: ${sha:0:12}, whose landing origin says has begun," \
+        "isn't carried: ${why}." >&2
+      continue
+    fi
+    at=${try}
+    carried_tips+=("${sha}")
+    carried_heads+=("${theirs[@]}")
+  done <<< "${words}"
+}
+
+# The merge on `main`'s own line that laid `head`, and after a space
+# the tip of the train that merge is of: the last merge above it on
+# that line dated as it is and worded as the making words its own.
+# Nothing where no merge on that line laid the head.
+landed_as() {
+  local main=$1 head=$2 merge="" tip dated said words each above
+  merge=$(git rev-list --first-parent --parents "${main}" |
+    awk -v head="${head}" '$3 == head && !found { print $1; found = 1 }') ||
+    return 0
+  [[ -n ${merge} ]] || return 0
+  tip=${merge}
+  dated=$(git log -1 --no-show-signature --format=%ct "${merge}")
+  above=$(git rev-list --first-parent --reverse --parents "${merge}..${main}")
+  while read -r each _ head; do
+    [[ -n ${each} && -n ${head} ]] || break
+    words="Merge ${head:0:12} on the merge train"
+    said=$(git log -1 --no-show-signature --format='%at %ct %s' "${each}")
+    [[ ${said} == "${dated} ${dated} ${words}" ]] || break
+    tip=${each}
+  done <<< "${above}"
+  echo "${merge} ${tip}"
+}
+
 # Main moved again under `tip`, the passed tip `passed_at` made again,
 # while it was judged, type-checked or pushed: its heads are laid onto
-# main once more. A round that ended in a push main refused, which
+# main once more. Where `$4` is said nothing moved: the tip carried
+# other landings' heads and was refused, or didn't type-check, so it
+# is laid once more with none carried, as it is for the rest of this
+# landing. A round that ended in a push main refused, which
 # `$3` says, cost the landing a whole check and is counted: three at
 # most in one landing, so a main that never rests ends it, told to
 # land again rather than to build what passed. A round that ended
@@ -854,7 +1071,11 @@ lay_once_more() {
   fi
   # A tip that passed as it is says so of itself in the landing's own
   # words, as any tip main moved under does.
-  if [[ ${passed_at} != "${tip}" ]]; then
+  if [[ -n ${4:-} ]]; then
+    carries_none=1
+    echo "merge-train: so the heads of ${passed_at:0:12} are laid once more," \
+      "none carried with them from here on." >&2
+  elif [[ ${passed_at} != "${tip}" ]]; then
     echo "merge-train: main moved again under ${tip:0:12}, so the heads of" \
       "${passed_at:0:12} are laid once more." >&2
   fi
@@ -1055,7 +1276,7 @@ holds_check() {
     fi
     sleep 1
   done
-  trap lets_go EXIT
+  trap 'lets_go; takes_down' EXIT
 }
 # Ends the process group `$1`, all of it: asked to end, and where any
 # of it still lives five seconds on, killed. A group already gone is
@@ -1158,7 +1379,7 @@ lets_go() {
   rm -f "${checks_laid}/moved.${holds_as}" 2> /dev/null || :
   by=$(readlink "${checks_laid}/held" 2> /dev/null) || by=""
   [[ ${by} != "${holds_as}" ]] || rm -f "${checks_laid}/held"
-  trap - EXIT
+  trap takes_down EXIT
 }
 
 # Whether `tip`, the passed tip `passed_at` made again, type-checks:
@@ -1189,10 +1410,13 @@ lets_go() {
 # refuses, as before that change, and the read saves the asking
 # only where the other's push is in first.
 main_moved=""
+# Said where a tip carrying other landings' heads didn't type-check.
+unjoined=""
 type_checks() {
   local passed_at=$1 tip=$2 tree="${checks_laid}/tree" said="" ended=0 first place
   local heard="${checks_laid}/said"
   main_moved=""
+  unjoined=""
   holds_check
   if [[ -n ${waited_turn} ]] && git fetch -q --no-tags origin "${main_fetched}" &&
     ! git merge-base --is-ancestor "${main_ref}" "${tip}"; then
@@ -1235,6 +1459,16 @@ type_checks() {
     first=$(grep -m 1 -E '^error(\[E[0-9]+\])?:' <<< "${said}") || first=""
     place=$(grep -m 1 -E '^ *--> ' <<< "${said}") || place=""
     place=${place##*--> }
+    # With other landings' heads in it, whose it is isn't known: it
+    # is laid once more with none of them, and a no there is its own.
+    if ((${#carried_heads[@]} > 0)); then
+      echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again" \
+        "and carries ${#carried_heads[@]} heads of other landings, doesn't" \
+        "type-check. Cargo's first word of it:" \
+        "${first}${place:+, at ${place}}." >&2
+      unjoined=1
+      return 0
+    fi
     echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again," \
       "doesn't type-check, so nothing landed. Cargo's first word of it:" \
       "${first}${place:+, at ${place}}. What main gained since" \
@@ -1298,8 +1532,21 @@ land_train() {
       git merge-base --is-ancestor "${head}" "${main_ref}" || held=no
     done
     if [[ ${held} == yes ]]; then
+      # Which merge of main's laid each, and of which train: where
+      # another landing carried it, that merge is the one its writer
+      # names, and the train is one this checkout has no record of.
+      local as where="" whose
+      for head in "${riding[@]}"; do
+        as=$(landed_as "${main_ref}" "${head}")
+        [[ -n ${as} ]] || continue
+        whose="which this checkout made"
+        grep -qxF "${as##* }" "${trains_made}" 2> /dev/null ||
+          whose="which another checkout made, carrying it"
+        where+=" ${head} is the rider of main's merge ${as%% *}, of the"
+        where+=" train ${as##* }, ${whose}."
+      done
       echo "merge-train: main already holds each head ${tip:0:12} laid, so" \
-        "there's nothing to land."
+        "there's nothing to land.${where}"
       return
     fi
     # The record is read from here on, so its word is judged here,
@@ -1317,13 +1564,33 @@ land_train() {
     # made is for one who builds it, and is said here only where the
     # pass doesn't carry.
     laying_again=${tip}
-    make_train "${riding[@]}" > /dev/null
+    # After its own heads, those of each landing origin says has
+    # begun, read anew at each making.
+    rides_with "${tip}" "${riding[@]}"
+    local meant=${heads}
+    if ((${#carried_heads[@]} > 0)); then
+      echo "merge-train: after them it lays ${#carried_heads[@]} more, the" \
+        "heads of ${#carried_tips[@]} landings origin says have begun:" \
+        "${carried_heads[*]}." >&2
+      for head in "${carried_heads[@]}"; do
+        meant+=$'\n'"${head}"
+      done
+      make_train "${riding[@]}" "${carried_heads[@]}" > /dev/null
+    else
+      make_train "${riding[@]}" > /dev/null
+    fi
     laying_again=""
     made_again=$((made_again + 1))
     passed_at=${tip}
     tip=${last_train}
     again=$(riders_of "${main_ref}" "${tip}")
-    if [[ ${again} != "${heads}" ]]; then
+    if [[ ${again} != "${meant}" ]] && ((${#carried_heads[@]} > 0)); then
+      echo "merge-train: ${tip:0:12} doesn't lay each head as it was read to" \
+        "ride (above says which was left off)." >&2
+      lay_once_more "${passed_at}" "${tip}" "" alone
+      return
+    fi
+    if [[ ${again} != "${heads}" ]] && ((${#carried_heads[@]} == 0)); then
       echo "merge-train: main moved under ${passed_at:0:12}, and not each of its" \
         "heads rides on main now (above says which was left off), so its pass" \
         "doesn't carry: build the checks at ${tip:0:12}, pushed as" \
@@ -1364,7 +1631,11 @@ land_train() {
   # What the gate says of the tip is kept as well as how it ended, and
   # said on as it was.
   local refused=0 gate_said=""
-  if [[ -n ${passed_at} ]]; then
+  if [[ -n ${passed_at} ]] && ((${#carried_tips[@]} > 0)); then
+    gate_said=$(git show "${main_ref}:scripts/merge-gate.sh" |
+      bash -s -- --remade "${passed_at}" "${tip}" "${carried_tips[@]}") ||
+      refused=$?
+  elif [[ -n ${passed_at} ]]; then
     gate_said=$(git show "${main_ref}:scripts/merge-gate.sh" |
       bash -s -- --remade "${passed_at}" "${tip}") || refused=$?
   else
@@ -1378,6 +1649,21 @@ land_train() {
   # the gate's own no, and a tip made again was told no build would
   # change it and to make the train again. The gate ends 4 where what
   # failed under it ended as its refusals do, so a 1 or a 3 is its own.
+  # A tip that carries other landings' heads and gets no yes is laid
+  # once more with none of them, whatever the gate's end: what it
+  # refused may be theirs, and this landing's own pass is asked of
+  # again alone, where a no is its own.
+  if ((refused != 0 && ${#carried_tips[@]} > 0)); then
+    git fetch -q --no-tags origin "${main_fetched}"
+    if ! git merge-base --is-ancestor "${main_ref}" "${tip}"; then
+      lay_once_more "${passed_at}" "${tip}"
+      return
+    fi
+    echo "merge-train: the gate gave no yes of ${tip:0:12}, which carries" \
+      "${#carried_heads[@]} heads of other landings." >&2
+    lay_once_more "${passed_at}" "${tip}" "" alone
+    return
+  fi
   if ((refused != 0 && refused != 1 && refused != 3)); then
     echo "merge-train: the gate ended ${refused} without judging ${tip:0:12}," \
       "so nothing landed, and nothing is said of its checks. What stopped" \
@@ -1429,10 +1715,17 @@ land_train() {
   fi
   # The gate's yes of a tip made again is that its pass carries, and
   # the pass was kept before main gained what the tip now holds.
+  # The yes is of this landing's own kept pass too, so here it says
+  # on origin that it has begun, for whichever landing lands first.
   if [[ -n ${passed_at} ]]; then
+    says_begun "${passed_at}"
     type_checks "${passed_at}" "${tip}"
     if [[ -n ${main_moved} ]]; then
       lay_once_more "${passed_at}" "${tip}"
+      return
+    fi
+    if [[ -n ${unjoined} ]]; then
+      lay_once_more "${passed_at}" "${tip}" "" alone
       return
     fi
   fi
@@ -1506,6 +1799,16 @@ land_train() {
     carried+=" type-checked its every target for this machine, so build every"
     carried+=" check there, as the gate names them above."
   fi
+  # What rode on another's word is said by count and by head, with
+  # what its lander owes them: the checks at the tip are laid once,
+  # by whoever pushed it.
+  if [[ -n ${passed_at} ]] && ((${#carried_heads[@]} > 0)); then
+    carried+=" ${#carried_heads[@]} riders on passes said on origin, not kept"
+    carried+=" here: ${carried_heads[*]}, of the passed tips"
+    carried+=" ${carried_tips[*]}. Build the checks once, at ${tip:0:12}, and"
+    carried+=" say how they end to each of those riders' writers."
+  fi
+  takes_down
   echo "merge-train: main is now ${tip:0:12}, each rider's head in it as" \
     "made, ${signed_as}.${only}${carried}"
 }
