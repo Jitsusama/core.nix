@@ -191,6 +191,33 @@ impl Holdings {
             .filter(|one| (one.holding.as_ref()).is_some_and(|its| its.session == session));
         holds.next()?.wake.clone()
     }
+
+    /// The wake each session held here was presented in, as
+    /// [`Self::presented_in`] tells one, read for them all under the
+    /// one lock. A session is left out where the process that
+    /// presented it ran in no hold, and where two connections that
+    /// hold it name different holds, since nothing then says which
+    /// hold it is of: a presence is taken through one connection
+    /// alone (`Holdings::hold`), so the socket lays no such two.
+    pub(super) fn presented(&self) -> BTreeMap<String, String> {
+        let held = self.lock();
+        let mut told: BTreeMap<String, Option<String>> = BTreeMap::new();
+        for one in held.connections.values() {
+            let Some(holding) = one.holding.as_ref() else {
+                continue;
+            };
+            told.entry(holding.session.clone())
+                .and_modify(|wake| {
+                    if *wake != one.wake {
+                        *wake = None;
+                    }
+                })
+                .or_insert_with(|| one.wake.clone());
+        }
+        (told.into_iter())
+            .filter_map(|(session, wake)| Some((session, wake?)))
+            .collect()
+    }
 }
 
 /// The fence this node itself said it started `hold` in

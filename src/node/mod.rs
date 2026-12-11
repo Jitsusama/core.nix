@@ -3256,7 +3256,6 @@ where
     if let Some(starter) = given.starter.as_mut() {
         starter.worker_socket = serving.as_ref().and_then(Worker::told_to_starts);
     }
-    let holdings = worker::Holdings::default();
     let (to_dial, mut made) = mpsc::unbounded_channel();
     redial_standing(&given.book, &given.providers, &store, &to_dial);
     let eases = given.eases.clone();
@@ -3271,6 +3270,7 @@ where
         given,
         to_dial,
     );
+    let holdings = shared.lanes.clone();
     let seeing_fences = tokio::spawn(shared.clone().see_fences());
     let signalling = tokio::spawn(shared.clone().signal_receptors());
     let telling = tokio::spawn(shared.clone().tell_nowhere());
@@ -7221,6 +7221,10 @@ struct Shared<S> {
     /// the worker's, so none of them reaches its own socket, which only
     /// its own account opens ([`Worker::keeps_starts_apart`]).
     starts_apart: bool,
+    /// The presences held through its worker socket, by connection,
+    /// which tell the hold a session's presence was taken in
+    /// ([`Self::seats_fenced`]).
+    lanes: worker::Holdings,
     /// What it keeps toward waking its parked seats for lines that
     /// land ([`worker::rouse`]).
     rousing: Arc<worker::rouse::Rousing>,
@@ -10714,6 +10718,7 @@ impl<S: Store> Shared<S> {
                 said: Mutex::default(),
             }),
             starts_apart,
+            lanes: worker::Holdings::default(),
             rousing: Arc::default(),
             asks,
             said,
@@ -32254,6 +32259,8 @@ mod tests {
     pub(in crate::node) mod carried;
     // And a carry a room's seat asks of itself.
     mod carries_itself;
+    // And the fence such a seat is judged by for what it senses.
+    mod lane_fenced;
     // And one the person asks of a room's seat, for the room beside.
     mod carried_beside;
     // And one a program on the room's maker asks of that seat.

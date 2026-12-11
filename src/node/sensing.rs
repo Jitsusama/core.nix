@@ -23,7 +23,11 @@
 //! an earlier look; a fence it shows is raised into the node's record
 //! of fences seen, as the node's own look every two seconds is, and
 //! the fence each process began in is remembered between looks, since
-//! a process's environment never changes.
+//! a process's environment never changes. On a machine whose sessions
+//! run as another account than the node the look tells nothing of
+//! them, so there one it leaves out is told by the hold the node took
+//! its presence in ([`Shared::seats_fenced`]): a word read at each
+//! gathering, and never raised into the fences seen.
 //!
 //! A look leaves a session out for a moment as it starts or loads
 //! again, its presence naming a process not yet proved. So a sense
@@ -1580,7 +1584,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// What each cell of `standing` that is this machine's is taken
     /// to sense under `open`, before its maker's word is heard: none
     /// where no cell senses, each refused where no unit is open, and
-    /// otherwise as the look made here shows its fence.
+    /// otherwise as the look made here shows its fence, or, for one
+    /// the look tells nothing of, as the hold it is seated in tells
+    /// it where this node's sessions run as an account of their own
+    /// ([`Self::seats_fenced`]).
     fn cells_judged(&self, open: &Open, standing: &[store::Presence]) -> BTreeMap<String, Cell> {
         let sessions = standing_here(standing, &self.machine);
         if sensing(&sessions, &self.machine).is_empty() {
@@ -1594,9 +1601,22 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .filter_map(|presence| asker::Claim::of(&presence.session, &presence.body))
             .collect();
         let began = &self.sensing.began;
-        let shown = asker::shown_fences(&claims, &self.processes, &self.hosts, &self.logs, began);
+        let mut shown =
+            asker::shown_fences(&claims, &self.processes, &self.hosts, &self.logs, began);
         if self.fences.raise(&shown) {
             self.said.sessions_said();
+        }
+        // After the raise: a hold's word is no fence a session was
+        // seen in, so it moves nothing a carry is held to. While two
+        // presences name one session no hold tells any cell, as the
+        // look tells none: the second is none of the first's hold.
+        let mut named = BTreeSet::new();
+        if sessions.iter().all(|session| named.insert(&session.id)) {
+            let untold: Vec<&str> = (sensing(&sessions, &self.machine).iter())
+                .map(|(session, _)| session.id.as_str())
+                .filter(|session| !shown.contains_key(*session))
+                .collect();
+            shown.extend(self.seats_fenced(untold));
         }
         let seen: BTreeMap<String, Kind> = sessions
             .iter()
