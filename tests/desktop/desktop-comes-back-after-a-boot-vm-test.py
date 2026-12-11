@@ -181,7 +181,13 @@ def begins_none(desktop: Desktop) -> bool:
 
 
 def cleared(desktop: Desktop) -> None:
-    """End each stand-in a test before left, with its record and the harness's list."""
+    """End each stand-in a test before left, with its record, its window and the harness's list.
+
+    No window is left at all, so the next lay-down opens on the first workspace as a desktop
+    just started does: one left behind held the first, and the sessions laid down after it
+    sat a workspace further on than a boot could bring them back to.
+    """
+    desktop.launcher_left_closed()
     # A pattern its own shell's words don't match, so pkill ends only the stand-ins.
     desktop.as_account(
         f"rm -f {PI_PRESENCE}/boot*.json ~/.local/state/pi/restore.json;"
@@ -189,7 +195,9 @@ def cleared(desktop: Desktop) -> None:
     )
 
     def gone(last: bool) -> bool:
-        left = [one for one in desktop.windows() if "pi --session 0b0" in (one["title"] or "")]
+        left = desktop.windows()
+        for window in left:
+            desktop.close(window)
         held = desktop.as_account("mycelium --realm harbour holds")
         ended = not left and '"0b0' not in held
         assert ended or not last, f"a test before left sessions: windows {left}, holds {held}"
@@ -217,6 +225,16 @@ def booted_again(desktop: Desktop) -> None:
     desktop.start()
 
 
+def packed(sits: dict[str, Sits]) -> dict[str, Sits]:
+    """Give where each sits with its workspace counted among those that hold a session.
+
+    The compositor keeps no empty workspace between two, so a window comes back on the same
+    workspace among the sessions', with the same neighbours, and not always under its number.
+    """
+    spaces = sorted({sat[0] for sat in sits.values()})
+    return {one: (spaces.index(sat[0]), sat[1], sat[2]) for one, sat in sits.items()}
+
+
 def came_back(
     desktop: Desktop, windowed: tuple[str, ...], quiet: tuple[str, ...], sat: dict[str, Sits]
 ) -> str:
@@ -232,7 +250,11 @@ def came_back(
     while True:
         says_its_record(desktop, every, said)
         now = sitting(desktop, prefix)
-        if said >= listed and now == sat and SETTLED in (read := journalled(desktop)):
+        if (
+            said >= listed
+            and packed(now) == packed(sat)
+            and SETTLED in (read := journalled(desktop))
+        ):
             return read
         assert time.monotonic() < deadline, (
             f"not each back as it was: begun {sorted(said)} of {sorted(listed)}, sitting {now},"
@@ -260,6 +282,7 @@ def test_a_boot_brings_each_session_back_once_as_it_was_and_tells_none(desktop: 
     windowed = ("0b01-lead", FENCED, "0b01-beside", "0b01-aside")
     quiet = ("0b01-quiet", UNLISTED)
     every = tuple(one for one in windowed + quiet if one != UNLISTED)
+    cleared(desktop)
     sat = laid_down(desktop, windowed, quiet)
     booted_again(desktop)
     read = came_back(desktop, windowed, quiet, sat)
@@ -321,8 +344,9 @@ def test_a_boot_that_kept_no_places_begins_none_unasked_and_his_press_brings_eac
 
     Which session had a window isn't known then, and each would get one. With the node told
     to begin none, nothing runs until Reopen Them All, which begins each once, in a window.
-    With that word off the node's look begins each with no window, and his press then gives
-    each a window joined to its hold and begins none a second time.
+    With that word off the node's look begins each with no window: they are then none to
+    reopen, each is a row of Agents, and Go To on it opens a window joined to its hold and
+    begins none a second time.
     """
     cleared(desktop)
     sessions = ("0b02-one", "0b02-two")
@@ -365,14 +389,34 @@ def test_a_boot_that_kept_no_places_begins_none_unasked_and_his_press_brings_eac
     assert not sitting(desktop, "0b02-"), (
         f"a boot that kept no places opened a window unasked: {sitting(desktop, '0b02-')}"
     )
-    ran = desktop.as_account(f"qs ipc call launcher run {shlex.quote(REOPEN_ALL)}; true")
+    # His press: Reopen Them All where none runs; where the node began each with no window
+    # they are none to reopen, and each is a row of Agents whose Go To opens its window.
+    presses = (
+        [REOPEN_ALL]
+        if word
+        else [f"collection:agents\u203aagent:BOOT{at:02}\u203averb:agent:switch" for at in (0, 1)]
+    )
+    ran = []
+    for press in presses:
+
+        def listed(last: bool, press: str = press) -> bool:
+            rows = desktop.as_account("qs ipc call launcher list")
+            there = f'"{press}"' in rows
+            assert there or not last, (
+                f"the launcher never offered {press}, its node having begun {sorted(said)};"
+                f" it offers: {[row for row in rows.split('},{') if 'agent' in row]}"
+            )
+            return there
+
+        retry(listed, timeout=dt.timedelta(seconds=120))
+        ran.append(desktop.as_account(f"qs ipc call launcher run {shlex.quote(press)}").strip())
 
     def in_windows(last: bool) -> bool:
         says_its_record(desktop, sessions, said)
         now = sitting(desktop, "0b02-")
         whole = set(sessions) <= set(now)
         assert whole or not last, (
-            f"Reopen Them All, answered {ran.strip()!r}, gave no window to each of {sessions}:"
+            f"his press of {presses}, answered {ran}, gave no window to each of {sessions}:"
             f" {now}; the launcher offered {offered}; the shell said:\n{journalled(desktop)}"
         )
         return whole
