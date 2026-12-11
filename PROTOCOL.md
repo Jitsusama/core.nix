@@ -12641,9 +12641,10 @@ node lists, as a join of a host on this machine does: what runs in
 the window next reads a release by that code alone, and a window
 that stayed on such a join kept the code from it until a key (11
 December 2026). Where its input and its standard error are a
-terminal it first puts the terminal modes back and says `The join
-on MACHINE ended with 3, which says its pi host let the conversation
-go back to plain pi, so this window isn't kept to join it again.`,
+terminal it first puts the terminal modes back and says `The pi
+host on MACHINE let the conversation go back to plain pi, so this
+window isn't kept to join it again: its join ended with 3, which is
+how the host says so.`,
 having dropped what was typed and not yet read, which was meant for
 the program joined and not for what runs in the window next;
 elsewhere it says nothing. A join that is its hold's own has by then

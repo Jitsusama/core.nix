@@ -637,12 +637,14 @@ fn staying(title: &str, on: &str, code: i32) -> String {
 
 /// What a window says as it closes on a join on `on` that ended as
 /// one does whose pi host let the conversation go back to plain pi
-/// ([`hold::holder::RELEASED`]). Nothing but the code says the host
-/// did, so the line says it of the code.
+/// ([`hold::holder::RELEASED`]). What happened is said first, for
+/// the person who reads it, and the code last: nothing but the code
+/// says the host did, so the line says whose word it is (the lead's
+/// word of 11 December 2026).
 fn released(on: &str) -> String {
     format!(
-        "The join on {on} ended with {}, which says its pi host let the conversation go back \
-         to plain pi, so this window isn't kept to join it again.",
+        "The pi host on {on} let the conversation go back to plain pi, so this window isn't \
+         kept to join it again: its join ended with {}, which is how the host says so.",
         hold::holder::RELEASED
     )
 }
