@@ -481,7 +481,7 @@ NO_LOOK = "no look has come from the node"
 CELL = "insert"
 FINDER = "Cells"
 # The other keys his editor begins typing with on a line, each as it is typed.
-TYPES = ("I", "A", "gi")
+TYPES = ("I", "A", "gi", "gI")
 # Every mode the portal's line names, and what the row under it opens with
 # while something is typed there: a command, a search either way, or a place
 # asked for.
