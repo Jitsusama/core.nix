@@ -26,6 +26,8 @@ ACCOUNT = "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service"
 BACKGROUND = f"{ACCOUNT}/background.slice"
 AGENTS = f"{ACCOUNT}/agents.slice"
 MIB = 2**20
+# Where the tests' files are kept: on the machine's disk, so that reading one fills file cache.
+FILES = "/var/lib/asked-cache"
 # The file cache a unit leaves idle in a slice before the account asks the slice for some.
 IDLE = 64 * MIB
 # How long a unit may take to start or to read its file, and its cgroup to go once it has ended.
@@ -58,10 +60,10 @@ class Asked:
     @contextlib.contextmanager
     def files(self, *names: str) -> Iterator[None]:
         """Keep a file of the idle size for each name, in no cache, and remove them after."""
-        paths = " ".join(f"/var/tmp/{name}" for name in names)
+        paths = " ".join(f"{FILES}/{name}" for name in names)
         try:
             for name in names:
-                self.machine.succeed(f"head -c {IDLE} /dev/urandom > /var/tmp/{name}")
+                self.machine.succeed(f"head -c {IDLE} /dev/urandom > {FILES}/{name}")
             self.machine.succeed("sync && echo 1 > /proc/sys/vm/drop_caches")
             yield
         finally:
@@ -74,7 +76,7 @@ class Asked:
         The file was in no cache, so its pages are charged to the unit and sit unused. With no
         floor the unit ends, its cgroup going with it; with a soft floor it stays, holding them.
         """
-        read = f"{self.values['cat']} /var/tmp/{name} > /dev/null"
+        read = f"{self.values['cat']} {FILES}/{name} > /dev/null"
         unit = f"{slice_of}/{name}.service"
         run = f"systemd-run -M alice@ --user --collect --slice={slice_of.rsplit('/', 1)[1]}"
         if floor:
@@ -113,6 +115,7 @@ def asked(machine: BaseMachine, values: dict[str, Any]) -> Asked:
     machine.wait_for_unit("user@1000.service")
     # Which kernel answers, and whether it sorts pages by generation, for reading a failure.
     machine.succeed("uname -r >&2; cat /sys/kernel/mm/lru_gen/enabled >&2 || true")
+    machine.succeed(f"mkdir -p {FILES}")
     for name in ["background", "agents"]:
         machine.succeed(
             f"systemd-run -M alice@ --user --slice={name}.slice --unit=held-{name}"

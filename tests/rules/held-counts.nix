@@ -276,7 +276,7 @@
 # gone to the shell before Reopen Them All is pressed: the case pressed
 # once the node listed none, the shell still read all ten as running
 # here and began none, and only the shell's own word says it reads none,
-# then raised by 157 that day to the 48359 counted, for an account's own
+# then raised by 159 that day to the 48361 counted, for an account's own
 # asks of its slices for idle cache: only a real kernel, handed the
 # account's cgroups by its manager, shows what it answers such an ask,
 # what a floor keeps from one and when its count of a floor taken from
@@ -298,7 +298,7 @@
   held = {
     duplicated-lines = 10771;
     suppressions = 564;
-    vm-test-lines = 48359;
+    vm-test-lines = 48361;
   };
   setOn = {
     duplicated-lines = "2026-12-11";
