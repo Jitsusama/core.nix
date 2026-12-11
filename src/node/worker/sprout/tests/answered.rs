@@ -126,3 +126,63 @@ async fn a_lane_below_with_no_session_present_in_time_is_answered_as_it_began() 
     );
     assert!(said.contains(&line), "and the log says so: {said:?}");
 }
+
+// Pinned so the wait moves none of it: a lane nothing of whose hold
+// lies here, or whose program has ended, is answered at once and says
+// no address, since no session of it will be present. How soon
+// is read off the paused clock, which a start takes none of, so load
+// beside the tests can't red it.
+#[tokio::test(start_paused = true)]
+async fn a_lane_below_whose_hold_is_gone_or_ended_is_answered_at_once() {
+    for ended in [false, true] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (room, _, _) = a_room(dir.path(), "skiff");
+        if ended {
+            holds_as_one_that_lives(dir.path(), true);
+        }
+        let began = tokio::time::Instant::now();
+        let started = tokio::time::timeout(PATIENCE, sprouts(&room, asked()))
+            .await
+            .expect("it answers")
+            .expect("it sprouts here");
+        let waited = began.elapsed();
+        assert!(
+            waited < Duration::from_secs(1),
+            "it answers at once, ended {ended}: {waited:?}"
+        );
+        assert_eq!(
+            started.address, None,
+            "it says no address, ended {ended}: {started:?}"
+        );
+        assert_eq!(started.machine, "skiff", "on its asker's machine");
+    }
+}
+
+// Pinned too: where two sessions say they run in the lane's hold,
+// which is the lane's own can't be told from what each says, so
+// neither is answered, as a person's sprout is answered none there.
+#[tokio::test(start_paused = true)]
+async fn a_lane_below_whose_hold_two_sessions_say_is_answered_no_address() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _, _) = a_room(dir.path(), "skiff");
+    holds_as_one_that_lives(dir.path(), false);
+    let sprouting = sprouts(&room, asked());
+    tokio::pin!(sprouting);
+    let early = tokio::time::timeout(Duration::from_millis(500), &mut sprouting).await;
+    let answered = if let Ok(answered) = early {
+        answered
+    } else {
+        // Both say the held program's process before it looks again.
+        present_in_its_hold(&room, "01c3", "LANE01");
+        present_in_its_hold(&room, "01d4", "OTHER1");
+        room.read_sessions();
+        tokio::time::timeout(PATIENCE, sprouting)
+            .await
+            .expect("it answers once any is present")
+    };
+    let started = answered.expect("it sprouts here");
+    assert_eq!(
+        started.address, None,
+        "two say they are its session, so neither is named: {started:?}"
+    );
+}
