@@ -962,7 +962,9 @@ impl Sensing {
     /// there, and nothing of any other unit. A unit a cell senses that
     /// it didn't at the last gathering is let go of first, so it is
     /// asked of that machine again, as often as cells here come to
-    /// sense it.
+    /// sense it. Anew is the gathering's word, not the cell's ask: a
+    /// sense said all along is new where the last gathering took it
+    /// from no cell, as where it found none sensing or no unit open.
     fn refused_by_maker(&self, cells: &mut BTreeMap<String, Cell>) {
         let sensed: BTreeSet<(String, String)> = cells
             .iter()
@@ -1554,8 +1556,11 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// stops, saying so. The look is made once for them all, and only
     /// where a cell says a sense and a unit is open; what it shows is
     /// raised into the fences seen before they are read, so a fence
-    /// shown now still counts at the next gathering. It reads files
-    /// and processes, so it runs off the node's thread.
+    /// shown now still counts at the next gathering. Whatever it
+    /// judges, what its cells sense is kept as the last gathering's
+    /// ([`Sensing::refused_by_maker`]), so a cell that comes back
+    /// after one where it sensed nothing is a cell sensing anew. It
+    /// reads files and processes, so it runs off the node's thread.
     fn senses_judged(&self, open: &Open) -> Judged {
         let reading = self.store.reading_away();
         if !reading.whole {
@@ -1567,12 +1572,22 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .filter(|presence| stands_here(presence))
             .cloned()
             .collect();
-        let sessions = standing_here(&standing, &self.machine);
+        let mut cells = self.cells_judged(open, &standing);
+        self.sensing.refused_by_maker(&mut cells);
+        Ok(cells)
+    }
+
+    /// What each cell of `standing` that is this machine's is taken
+    /// to sense under `open`, before its maker's word is heard: none
+    /// where no cell senses, each refused where no unit is open, and
+    /// otherwise as the look made here shows its fence.
+    fn cells_judged(&self, open: &Open, standing: &[store::Presence]) -> BTreeMap<String, Cell> {
+        let sessions = standing_here(standing, &self.machine);
         if sensing(&sessions, &self.machine).is_empty() {
-            return Ok(BTreeMap::new());
+            return BTreeMap::new();
         }
         if open.opens_nothing() {
-            return Ok(shut(&sessions, &self.machine));
+            return shut(&sessions, &self.machine);
         }
         let claims: Vec<asker::Claim> = standing
             .iter()
@@ -1590,9 +1605,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 Some((session.id.clone(), seen))
             })
             .collect();
-        let mut cells = gathered(&sessions, &self.machine, open, &shown, &seen);
-        self.sensing.refused_by_maker(&mut cells);
-        Ok(cells)
+        gathered(&sessions, &self.machine, open, &shown, &seen)
     }
 }
 
