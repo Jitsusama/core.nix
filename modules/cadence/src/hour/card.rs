@@ -114,6 +114,10 @@ pub struct Kept {
     /// it judged them, else where it counted from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heavy_through: Option<i64>,
+    /// When the hour of his apps this hour read was written, so the hour
+    /// after reads one not written again since as no new reading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apps_at: Option<i64>,
     /// Why what the last hour kept couldn't be read, so this hour says
     /// its hold unread, and Asked For keeps each pain with a fix named
     /// rather than drop it on open misses nobody kept. Never kept: the
@@ -399,6 +403,7 @@ pub fn compose(
         with_cells: kept.with_cells.clone(),
         sends: kept.sends,
         heavy_through: kept.heavy_through,
+        apps_at: kept.apps_at,
         unread: None,
         left: false,
         absent: false,
@@ -1188,6 +1193,7 @@ mod tests {
                 since: Some(1_796_000_000),
             },
             heavy_through: Some(1_796_459_200),
+            apps_at: Some(1_796_455_300),
             ..Kept::default()
         };
         let none_open = measure("misses", Class::Miss, 0.0, Some(0.0));
@@ -1211,6 +1217,11 @@ mod tests {
         );
         let written = serde_json::to_string(&next).expect("the hour is written");
         let read: Kept = serde_json::from_str(&written).expect("the hour is read back");
+        assert_eq!(
+            (next.apps_at, read.apps_at),
+            (kept.apps_at, kept.apps_at),
+            "the hour, or hour.json, forgot when the hour of his apps it read was written"
+        );
         assert_eq!(
             (
                 &read.core_held,
