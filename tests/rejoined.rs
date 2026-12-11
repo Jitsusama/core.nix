@@ -2739,3 +2739,158 @@ fn a_join_nobody_is_at_of_a_hold_gone_ends_with_its_code_whatever_its_node_lists
     );
     assert_eq!(asked(dir.path()).lines().count(), 1, "one try");
 }
+
+// Seen on a room on 11 December 2026: a join from another machine by
+// the id of a hold a boot had ended said nothing is held as it and
+// closed its window, though its session was back in another hold and
+// its row said both. The join there runs as the provider's account,
+// which that machine's node leads nowhere; this machine's node says
+// the row, so the window is led on here: it says where, and joins
+// the hold the session stands in by the words its node says join it.
+/// What a window says as it is led on from [`WAS`] to [`NOW`] on
+/// skiff, the session Harbour work.
+const LED_ON: &str = "Joining 7bf12940 on skiff in place of 0e500e50: \"Harbour work\" stood in \
+                      0e500e50 before, and this machine's node says it is held as 7bf12940 now.";
+
+#[test]
+fn a_window_on_a_hold_gone_joins_the_hold_its_node_says_its_session_stands_in_now() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_holding_it_no_more(dir.path());
+    let node = dir.path().join("work.sock");
+    node_listing(
+        &node,
+        &serde_json::json!([harbour_work_back(
+            "skiff",
+            NOW,
+            Some(&served_by_ssh("skiff", NOW))
+        )]),
+    );
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", WAS]));
+
+    assert!(
+        window.says(LED_ON),
+        "it says where it is led, by both ids: {:?}",
+        window.said
+    );
+    assert!(
+        window.says("joined by --realm work attach 7bf12940"),
+        "and joins that hold: {:?}",
+        window.said
+    );
+    // What is typed from then is that join's, whole: nothing of the
+    // window that waited on a key reads the terminal still.
+    window.press("aye aye\r");
+    assert!(
+        window.says("heard aye aye"),
+        "the join is typed at whole: {:?}",
+        window.said
+    );
+    assert_eq!(window.ends(), Some(0), "ending as that join did");
+    let asked = asked(dir.path());
+    assert_eq!(asked.lines().count(), 2, "one try of each hold: {asked}");
+    assert!(
+        asked
+            .lines()
+            .last()
+            .is_some_and(|words| words.ends_with("-- skiff mycelium --realm work attach 7bf12940")),
+        "the second by the words its node says: {asked}"
+    );
+}
+
+// From the line that leads it on, it is the hold it was led to that
+// the window joins, and asks its node of: where the join there
+// fails, the session listed in that hold, the window stays as any
+// does on a session still listed, and is led nowhere again.
+#[test]
+fn a_window_led_on_stays_on_the_hold_it_was_led_to_where_its_join_there_fails() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_holding_it_no_more(dir.path());
+    program(
+        dir.path(),
+        "mycelium",
+        "case \"$*\" in\n\
+         *0e500e50) echo 'mycelium: nothing is held as 0e500e50' >&2; exit 1;;\n\
+         esac\n\
+         echo \"joined by $*\"\n\
+         exit 9\n",
+    );
+    let node = dir.path().join("work.sock");
+    node_listing(
+        &node,
+        &serde_json::json!([harbour_work_back(
+            "skiff",
+            NOW,
+            Some(&served_by_ssh("skiff", NOW))
+        )]),
+    );
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", WAS]));
+
+    let first = window
+        .said_before("\"Harbour work\" is still listed on skiff, and its join ended with 9.")
+        .unwrap_or_default();
+    assert_eq!(
+        first.matches(LED_ON).count(),
+        1,
+        "led on once, it stays on the session, listed in the hold it was led to: {first:?}, \
+         then {:?}",
+        window.said
+    );
+    window.press("\u{3}");
+    assert_eq!(window.ends(), Some(130), "closed by its person");
+    assert!(
+        !window.said.contains(LED_ON),
+        "and led nowhere again: {:?}",
+        window.said
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 2, "one try of each hold");
+}
+
+// The node here is told which window a join of a session elsewhere
+// runs in, by the hold joined (9 December 2026). A window led on is
+// in the hold it was led to from then, so its node is told that
+// hold: told the old one still, a talk line for the session would
+// find no window.
+#[test]
+fn a_window_led_on_tells_its_node_the_hold_it_was_led_to() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_holding_it_no_more(dir.path());
+    let node = dir.path().join("work.sock");
+    let (heard, _closed) = node_hearing_windows_of(
+        &node,
+        &serde_json::json!([harbour_work_back(
+            "skiff",
+            NOW,
+            Some(&served_by_ssh("skiff", NOW))
+        )]),
+    );
+    let mut attach = attaching(dir.path(), &node, &["--on", "skiff", WAS]);
+    attach
+        .env("KITTY_WINDOW_ID", "7")
+        .env("KITTY_LISTEN_ON", "unix:@kitty-41")
+        .env("MYCELIUM_APP_ID", "portal-1");
+
+    let mut window = Window::on(attach);
+
+    // The join it was led to waits for a line, so the window stands
+    // until the node has heard of it.
+    let told = loop {
+        let told = heard
+            .recv_timeout(Duration::from_secs(60))
+            .expect("the node is told the hold it was led to");
+        if told.contains(NOW) {
+            break told;
+        }
+    };
+    let told: serde_json::Value = serde_json::from_str(&told).expect("JSON");
+    assert_eq!(
+        told,
+        serde_json::json!({"Joined": {"on": "skiff", "held": NOW, "window": {
+            "terminal": "kitty", "id": "7", "within": "unix:@kitty-41", "app_id": "portal-1",
+        }}}),
+        "the same window, in the hold it joins now"
+    );
+    window.press("\r");
+    assert_eq!(window.ends(), Some(0), "ending as that join did");
+}

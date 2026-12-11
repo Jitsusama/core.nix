@@ -12854,7 +12854,12 @@ host on MACHINE let the conversation go back to plain pi, so this
 window isn't kept to join it again: its join ended with 3, which is
 how the host says so.`,
 having dropped what was typed and not yet read, which was meant for
-the program joined and not for what runs in the window next;
+the program joined and not for what runs in the window next, though
+it drops nothing where that terminal controls it and another group
+than its own is in the terminal's foreground: a terminal stops a
+group behind it for such a drop, and a join put behind its terminal
+was stopped so where it had ended, its line unsaid (11 December
+2026);
 elsewhere it says nothing. A join that is its hold's own, where it
 saw its session, has by then asked of a carry of it, as after every
 code but 255 and 130 (below), and where one takes the session it
@@ -12878,7 +12883,31 @@ wider than 40 columns, so what the keys do reads whole in a window
 however narrow and however long the names before them (on 9 December
 2026 a window 76 columns wide, its wrap left off by a join that was
 killed, showed a session's name and neither act, all being one line
-then). Each line
+then). Where an answer doesn't list the session so, or none comes,
+a join that named a hold by its id, and is no hold's own program
+nor opened through a room, asks `Sessions` once more, given 5
+seconds, a key or Ctrl+C heard before the answer. It is led on
+where that answer comes as this account's, as words are taken
+above; lists no session on `MACHINE` in the hold named; and lists
+one alone there that says that id among its `held_before`, is `held`
+in a hold whose id a holder could have, and says `attach` words that
+are a join of that hold on `MACHINE`, as above. It then has the
+terminal read for a key no more, a key heard until then closing the
+window still, puts the terminal modes back and says `Joining NEW on
+MACHINE in place of OLD: "TITLE" stood in OLD before, and this
+machine's node says it is held as NEW now.`, the title quoted as
+above, or `NEW` so quoted where it has none. From then it is the
+hold `NEW` it joins, asks of and tells its window of, and the try
+that follows, begun at once and no key asked for, takes that row's
+words as the node's words of now are taken above, saying so, the
+words it ran last standing where they start nothing here. So a
+window that kept the id of a hold from before its session's machine
+booted joins the hold the session came back in: the join on that
+machine runs as the account its way reaches, which that machine's
+node leads nowhere (seen on a room, 11 December 2026). It is led on
+no more than three times running with no try between that ran 45
+seconds. Any other answer leads nowhere, and it exits with the code
+as before. Each line
 it says at a terminal starts with a carriage return, since a join
 that was killed leaves the terminal going down at a new line and not
 back, and with an erase to the end of the row, so nothing a join
