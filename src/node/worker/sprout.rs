@@ -91,7 +91,9 @@ pub(super) async fn sprout<S: Store>(
     // Told to the lane in a command it runs, so held to a cell's name.
     let from = asked.from.as_deref();
     let from = from.map(crate::sprout::origin_cell).transpose()?;
-    let hold = own::asker_hold(&shared.held, client, &shared.processes)?;
+    // Read once: what finds the asker's hold is what says how it stood.
+    let record = own::asker_record(&shared.held, client, &shared.processes)?;
+    let hold = record.id.clone();
     let session = asking_in(shared, &hold)?;
     let begins = begins(shared, &hold, asked)?;
     let fence = fenced_as(shared, &hold, matches!(begins, Begins::Beside { .. }))?;
@@ -119,7 +121,7 @@ pub(super) async fn sprout<S: Store>(
         strict: true,
         asked: stood(
             shared,
-            (&hold, &session.address),
+            (&record, &session.address),
             &first,
             client,
             asked.typed.clone(),

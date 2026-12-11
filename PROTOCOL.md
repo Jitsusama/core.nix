@@ -2383,7 +2383,14 @@ The lines are:
    most: the address it always has where it lists that one, and
    of the rest those it lists last, since a session lists the
    address it signs with first and its older ones oldest first,
-   whether its body reads as a session or not. Until 11 December
+   whether its body reads as a session or not. The list is read
+   as the node holds it: in the order said, or, where it holds
+   the session only as a stub another node passed on of it
+   (`relayedFrom`, below), sorted, since such a stub lists its
+   addresses by their spelling. There the first is the first by
+   spelling and those kept of more than 64 the last by spelling,
+   whichever were said last, so the address a session signs with
+   may be let go there and a worker take it. Until 11 December
    2026 the first 64 were held, so a session that listed more
    lost its newest to a worker that named itself so. The
    refusal is made as a worker says its presence, so a worker
@@ -5850,7 +5857,8 @@ Three seams shape a link:
   of a worker's. Never one machine's that is no worker to another such,
   which link each other themselves. A stub is built field by field:
   `session`, the `addresses` no other session living, parked or woken
-  goes by, which may be none, `relayedFrom` naming the machine it lives
+  goes by, in upper case, each once and in the order of their spelling,
+  which may be none, `relayedFrom` naming the machine it lives
   on, and `state` and `title` shown as a log line shows them, cut
   to 120 characters, with `fence` where it is `none`, `fence` or
   `strict` and the machine told isn't linked as a worker, so a
@@ -8433,8 +8441,8 @@ A change found while hearing the other end is said at the next look:
   it ends that by closing its front matter within its first
   262,144 bytes as it lands here, or by ending its first line
   sooner. The log says a refusal once a link a quest for each
-  reason, and again where it is not taken rather than put beside.
-  Whose
+  reason, and once more for the other of put beside and not
+  taken. Whose
   end it is is forgotten as a worker's README saying the quest live
   is taken, and at the first look that reads the README here as
   text saying it live, never one that finds none or can't read it,
@@ -12024,7 +12032,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach"}}` |
 | `{"Takes": {"starts", "ordered", "proven"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "model"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "model", "typed"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
@@ -16730,7 +16738,17 @@ COUNT` is how many terminals were joined to the hold the asking
 session runs in as the sprout was asked, and `"unjoined_since":
 TIME` since when none was, an RFC 3339 time, only where that hold's
 record says one: both read from the record the hold's own holder
-keeps of it. `"typed": {"line": HASH, "at": MILLISECONDS,
+keeps of it where that holder counts, and of a hold held since
+before holders did, counted from the marks its joins keep beside
+that record, a file each join locks for as long as it lives. Such a
+mark is any process's to make that may write that folder, so there
+the count is worth what that folder's keeping is. A cell's sprout at
+a node's own socket (`"Sprout"`), where every session of a machine
+whose sessions run as its node's account asks, hands its lane a
+seed, so its `asked` says `by`, `at` and `words` as any start's
+does, `words` the hash of that seed; from 11 December 2026 it says
+these keys among them too, on the same terms, read of the one hold
+the asking process runs in. `"typed": {"line": HASH, "at": MILLISECONDS,
 "changes": [CHANGE, ...]}` is what the asking session said the
 person typed to it, only where it said so: the SHA-256 of the typed
 line in 64 lowercase hex digits, when it was typed, and one to eight
@@ -16745,8 +16763,10 @@ may say which, and what each is worth:
 Both are left out, and the start begins as it would with neither:
 where the asking hold's record can't be read or counts no terminals,
 as one whose holder is from before the count; where the start was
-asked any other way than by such a sprout, at a node's own socket
-among them, whose asker's hold the node doesn't read yet; where the
+asked any other way than by a cell's sprout, a `"Start"` a client
+asks itself among them, and of the person's own sprout; where a
+sprout at a node's own socket comes of a process the node can't
+place in one hold there; where the
 node the start is relayed to doesn't take it as its maker's, as
 above, so on a room a room beside relayed it to; where either node is
 from before these keys, an older one passing over them inside an
@@ -16755,9 +16775,9 @@ hold the node has marked (`StartedOwn`). They are read only of a
 cell's ask, and an `unjoined_since` that is no time or is said twice
 costs an `asked` all three keys, as a `joined` said twice or as no
 count does. A room keeps them on its line by the very rule it keeps
-`asked` by, and a node that counts such a sprout keeps on its line
-the `asked` it said, which it keeps of no other start it counts
-itself.
+`asked` by, and a node that counts such a sprout, at either socket,
+keeps on its line the `asked` it said where that says how the hold
+stood, which it keeps of no other start it counts itself.
 
 A start a node relays for a carry's arrival may carry `starter`, the
 cell that node's book of starts names the starter of the hold the
@@ -17363,7 +17383,34 @@ machine it starts on chooses. A node from before `model` refuses a
 sprout naming one, as any field it doesn't know, and a machine whose
 node is from before reads the command as no sprout's own, so a room
 there keeps no agent fence for it. A worker's sprout names one too
-([The Worker Socket](#the-worker-socket)). The person's sprout
+([The Worker Socket](#the-worker-socket)). `typed` is what the
+person typed to the session that asks, as a worker's sprout says it
+and on its terms (The Worker Socket): its shape, that no start is
+refused for it, and that the node keeps it only of a process its
+session's pi started by itself and fenced in nothing. The node reads
+the one hold the asking process runs in by the kernel's word, as a
+worker socket does of its own, and says how that hold stood, and
+what was typed, in the `asked` of the start it makes (`"Start"`),
+which says them only of a cell's sprout: of the person's own, and of
+an agent's that counts toward no cell, it keeps none, and says
+nothing of that. What else it drops it says in
+its log, once the sprout is judged one that starts, and the sprout
+starts all the same: `the asker in HOLD, at the node's own socket,`
+and then the words a worker socket's node says after `ADDRESS in
+HOLD` of a hold that counts no terminals, or of a process it can't
+tell is its pi's own; and, where the node took no process for its
+asker, or that process runs in no one hold here or can't be told
+from one that took its number, `a sprout at the node's own socket
+said what was typed, and none of it is kept: WHY; it goes on as one
+that said nothing typed`. A node from before `typed` refuses a
+sprout that says it, as any field it doesn't know, and begins
+nothing; `mycelium sprout --typed` then asks once more without it,
+at once and on no other refusal, saying on its error stream what it
+says of a worker's node from before it. Words after `--typed` that
+are no JSON, or are JSON none a harness says, the command leaves out
+before anything is asked, saying `mycelium sprout: --typed is left
+out, since WHY: the lane is asked all the same and is told nothing
+of what was typed`. The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A room takes the start
 relayed to it as an agent's, and
@@ -22792,10 +22839,16 @@ of a kernel that says nothing of privileges, of a pi that is itself
 barred, as one a fence started whole, and on a machine with no
 kernel's folder of processes, as a Mac, `typed` is dropped, the lane
 starts all the same with the node's own reading alone, and the
-node's log says `ADDRESS in HOLD said what was typed, but the node
-can't tell the asking process is one its pi started itself that may
-still gain privileges, as no fenced command is, so none of it is
-kept: its sprout starts all the same`. A session whose commands run
+node's log says `ADDRESS in HOLD said what was typed, and none of it
+is kept: the node can't tell the asking process is one its pi
+started itself that may still gain privileges, which it can tell of
+no fenced command, and of no process where the kernel doesn't say;
+its sprout goes on as one that said nothing typed`. Of a hold that
+counts no terminals it says `ADDRESS in HOLD asked a sprout from a
+hold that counts no terminals joined to it, as one whose holder is
+from before the count, so nothing is kept of how that hold stood`,
+and before that line's end `, nor of what it said was typed` where
+the sprout said so. A session whose commands run
 in no fence is held by nothing here: a command of it that takes its
 shell's place reads as its pi's own. A node from before it took the
 key
@@ -22805,9 +22858,9 @@ without it, at once, and on no other refusal, saying on its error
 stream `mycelium sprout: the node here is from before a sprout said
 what was typed, so it is asked once more without it: the lane is
 told nothing of what was typed`. Words after `--typed` that are no
-JSON are left out before anything is asked, and said so there, as
-they are where the sprout goes to the node's own socket, which takes
-no such word yet. Any other field
+JSON are left out before anything is asked, and said so there. A
+sprout at the node's own socket says `typed` on these terms too
+(`"Sprout"`, [The Socket](#the-socket)). Any other field
 refuses it, so it names no machine but such a room, and no fence,
 variable or setting. It is refused where the process runs in no
 hold here or in more than one or can't be told from one that took
@@ -27739,7 +27792,9 @@ in either case. Where the name is no cell's address, a cell is named
 by another address its session's presence says it goes by, of those
 its presence is judged by, which a worker may not take (sixty-four
 at most, its own address among them, and of more the ones it says
-last), or by
+last, as the node holds its list: in the order said, or sorted
+where it holds the session only as a stub another node passed on,
+`relayedFrom`), or by
 words of its title. Whatever else is named so, a cell is named by
 the last eight letters of its session's id too, in either case. One
 cell named so is picked; two or more are several, said as below,
