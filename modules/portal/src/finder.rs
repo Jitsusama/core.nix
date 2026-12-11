@@ -51,6 +51,12 @@ const LEAST: (u16, u16) = (26, 1);
 /// The fewest squares across the float's words that hold the list and
 /// the preview side by side.
 const BESIDE: u16 = 100;
+/// The fewest that hold a list of looks and a look's side by side. A
+/// look's title is a sentence, and half a narrower float cut it short
+/// (Joel, 2026-12-11, of `:Looks`: "most of the text is cut off"), so
+/// under this the list has the float's whole width and the side
+/// stands under it.
+const BESIDE_A_LOOK: u16 = 200;
 /// The squares of shade between a list and the preview beside it.
 const GUTTER: u16 = 4;
 /// The rows a preview takes: the cell's name, how it stands, a row of
@@ -719,8 +725,10 @@ struct Laid {
 /// fifths of each, centred, with the cell showing on every side. A wide
 /// float holds its preview beside its list and a narrow one under it; a
 /// short one gives up its preview, then rows of its list, and none is
-/// laid where not even one row of list would fit.
-fn laid(columns: u16, rows: u16) -> Option<Laid> {
+/// laid where not even one row of list would fit. What it `lists` says
+/// how wide is wide: a list of looks takes twice the width to be laid
+/// beside its preview.
+fn laid(columns: u16, rows: u16, lists: Lists) -> Option<Laid> {
     let room = (
         columns.checked_sub(2 * (AROUND.0 + STEP.0))?,
         rows.checked_sub(2 * (AROUND.1 + STEP.1) + HEAD)?,
@@ -742,7 +750,12 @@ fn laid(columns: u16, rows: u16) -> Option<Laid> {
     let first = left + STEP.0;
     // Beside the list a preview starts at the title's row, so it has
     // the head's rows and the list's to be said in.
-    let (list, preview) = if within >= BESIDE && HEAD + inside >= PREVIEW {
+    let beside = if lists == Lists::Looks {
+        BESIDE_A_LOOK
+    } else {
+        BESIDE
+    };
+    let (list, preview) = if within >= beside && HEAD + inside >= PREVIEW {
         let list = (within - GUTTER) / 2;
         let from = first + list + GUTTER;
         (
@@ -768,13 +781,15 @@ fn laid(columns: u16, rows: u16) -> Option<Laid> {
 /// Whether a window of `columns` whose cell has `rows` has room for the
 /// float at all.
 pub fn fits(columns: u16, rows: u16) -> bool {
-    laid(columns, rows).is_some()
+    laid(columns, rows, Lists::default()).is_some()
 }
 
 /// How many rows of list the float shows in such a window: a page of
-/// it, by which the keys that scroll his editor move the choice.
-pub fn page(columns: u16, rows: u16) -> u16 {
-    laid(columns, rows).map_or(0, |laid| laid.list.1)
+/// it, by which the keys that scroll his editor move the choice, as
+/// it is laid for what it `lists`.
+#[must_use]
+pub fn page(columns: u16, rows: u16, lists: Lists) -> u16 {
+    laid(columns, rows, lists).map_or(0, |laid| laid.list.1)
 }
 
 /// A count as it's read, its thousands apart.
@@ -849,7 +864,7 @@ impl Inks {
 /// Draws the float over the cell's `rows` rows of the frame, and says
 /// where its caret stands; nothing where the window has no room for it.
 pub fn draw(frame: &mut Frame, rows: u16, shows: &Shows, theme: &Theme) -> Option<Caret> {
-    let laid = laid(frame.columns, rows)?;
+    let laid = laid(frame.columns, rows, shows.lists)?;
     let inks = Inks::of(theme);
     frame.shade(laid.float, inks.shade);
     let first = laid.float.left + STEP.0;
@@ -938,7 +953,7 @@ pub fn draw(frame: &mut Frame, rows: u16, shows: &Shows, theme: &Theme) -> Optio
 /// where the row is narrow, and not at all where what's typed leaves
 /// it no room, which is never cut for it.
 pub fn unsearched(frame: &mut Frame, rows: u16, shows: &Shows, cells: usize, theme: &Theme) {
-    let Some(laid) = laid(frame.columns, rows).filter(|_| cells > 0) else {
+    let Some(laid) = laid(frame.columns, rows, shows.lists).filter(|_| cells > 0) else {
         return;
     };
     let across = usize::from(laid.list.0);
@@ -1038,9 +1053,10 @@ fn worded(found: &Found) -> (Option<Standing>, &str, String) {
             let holds = row.pressed.is_none().then(|| counted(row.holds));
             (None, &row.says, holds.unwrap_or_default())
         }
-        // A look waits on him as a cell that needs him does, and
-        // its row ends in the cell that points him at it.
-        Found::Look(look) => (Some(Standing::NeedsYou), &look.title, cut(&look.by, TO)),
+        // A look waits on him as a cell that needs him does. Its
+        // row is its title, which keeps the squares the name of the
+        // cell that points him at it took: the side says that whole.
+        Found::Look(look) => (Some(Standing::NeedsYou), &look.title, String::new()),
     }
 }
 
@@ -1060,7 +1076,7 @@ fn row<'a>(found: &'a Found, shows: &Shows<'a>) -> Row<'a> {
         // How long ago he said them stands before the cell they
         // went to.
         Found::Said(talk) => (Some(talk.ago.as_str()).filter(|ago| !ago.is_empty()), None),
-        // As how long a look has waited stands before its cell.
+        // As how long a look has waited ends its row.
         Found::Look(look) => (Some(look.ago.as_str()).filter(|ago| !ago.is_empty()), None),
         _ => (None, None),
     };
@@ -2515,7 +2531,8 @@ mod tests {
             caret.map(|caret| (Some(usize::from(caret.column)), caret.row, caret.shape)),
             Some((before, 7, Shape::Block))
         );
-        assert_eq!(page(34, 11), 3, "a page isn't the rows of list shown");
+        let page = page(34, 11, Lists::Cells);
+        assert_eq!(page, 3, "a page isn't the rows of list shown");
     }
 
     #[test]
@@ -3164,18 +3181,16 @@ mod tests {
         };
         let (rows, _) = drawn(80, 24, &shows);
         // Each row is what the look is, marked as what waits on him
-        // is, and ends in how long it has and the cell that wants it.
+        // is, and ends in how long it has: the cell that wants it is
+        // the side's to say, so a title has the row.
         let across = |words: &str, end: &str| {
             let gap = " ".repeat(60 - words.len() - end.len());
             format!("{words}{gap}{end}")
         };
         let row = |at: usize| rows[at].trim().to_owned();
-        assert_eq!(
-            row(6),
-            across("W Mirror rebuilt", "2 min  The Mirror Builds")
-        );
-        assert_eq!(row(7), across("W The plan", "30 min  s2"));
-        assert_eq!(row(8), across("W Keep the old bar?", "1 h  s3"));
+        assert_eq!(row(6), across("W Mirror rebuilt", "2 min"));
+        assert_eq!(row(7), across("W The plan", "30 min"));
+        assert_eq!(row(8), across("W Keep the old bar?", "1 h"));
         // The side says what the chosen one is, its kind and how
         // long it has stood, its cell, and the address it points at,
         // whole, where a preview stands: on the float's last six rows.
@@ -3233,6 +3248,67 @@ mod tests {
     }
 
     #[test]
+    fn a_list_of_looks_has_the_float_s_width_until_half_of_it_holds_a_title() {
+        let title = "The trunk's branches: 7,595 of them, and which of them are whose to prune";
+        let look = json!({"id": "L1", "title": title, "kind": "page",
+            "target": "https://tern.example/branches", "state": "waiting",
+            "at": "2026-12-08T11:00:00Z"});
+        let by = "A Session Whose Name Is as Long as the Names of His Sessions Are";
+        let session = json!({"key": "session:s1", "presence": {"looks": [look]}});
+        let looks = crate::looks::among(&[session], 1_796_731_200, |_| {
+            Some(("TRUNK1".to_owned(), by.to_owned()))
+        });
+        let found: Vec<Found> = looks.into_iter().map(Found::Look).collect();
+        let shows = Shows {
+            lists: Lists::Looks,
+            all: 1,
+            chosen: 0,
+            ..resting(&found, None)
+        };
+        // At the width of half his screen the list has the float's
+        // whole width, so the row is the title whole and how long it
+        // has waited, and the side under it names the session whole.
+        assert_eq!(
+            laid(140, 40, Lists::Looks).map(|laid| laid.list.0),
+            Some(108)
+        );
+        let (rows, _) = drawn(140, 40, &shows);
+        let row = rows[8].trim();
+        assert!(
+            row.starts_with(&format!("W {title}  ")) && row.ends_with("  1 h"),
+            "a look's row at 140 squares was {row:?}"
+        );
+        assert!(
+            !row.contains("A Session"),
+            "the row named its session: {row:?}"
+        );
+        let side = rows[9..].iter().any(|row| row.trim() == by);
+        assert!(
+            side,
+            "the side under the list didn't name the session whole: {rows:?}"
+        );
+        // A page of it is the rows the list has over its side.
+        assert_eq!(page(140, 40, Lists::Looks), 20, "a page of looks");
+        assert_eq!(page(140, 40, Lists::Cells), 27, "a page of cells");
+        // Any other list that wide has its preview beside it still.
+        assert_eq!(
+            laid(140, 40, Lists::Cells).map(|laid| laid.list.0),
+            Some(52)
+        );
+        // And a float whose half holds a title lays looks so too.
+        assert_eq!(
+            laid(260, 40, Lists::Looks).map(|laid| laid.list.0),
+            Some(100)
+        );
+        let (rows, _) = drawn(260, 40, &shows);
+        let row: String = rows[8].chars().take(128).collect();
+        assert!(
+            row.trim().starts_with(&format!("W {title}  ")) && row.trim().ends_with("  1 h"),
+            "a look's row beside its side was {row:?}"
+        );
+    }
+
+    #[test]
     fn a_look_s_side_has_the_float_s_rows_beside_the_list_and_says_how_many_more_under_it() {
         let pull = "https://git.example/tern/nest/pull/12";
         let look = json!({"id": "L7", "title": "The bar at narrow widths", "kind": "pr",
@@ -3268,8 +3344,8 @@ mod tests {
         ];
         // Beside the list it starts on the title's row, as a
         // preview does, and has every row of the float under that.
-        let (rows, _) = drawn(140, 24, &shows);
-        let beside = |row: &String| row.chars().skip(72).collect::<String>().trim().to_owned();
+        let (rows, _) = drawn(260, 24, &shows);
+        let beside = |row: &String| row.chars().skip(132).collect::<String>().trim().to_owned();
         let side: Vec<String> = rows[3..17].iter().map(beside).collect();
         assert_eq!(side, whole);
         // Under a list of one row it has the twelve rows from the
