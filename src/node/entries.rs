@@ -38,6 +38,18 @@
 //! reader again and keeps nothing of an ask or of what was said.
 //! Its log says that a reader failed and how, and never a session
 //! named or a line said.
+//!
+//! An ask may follow ([`Entries::follow`]): the reader is handed
+//! the word and is what stays, and the node answers it under the
+//! bounds any ask has, so a follow is one answer among many that
+//! its asker asks again. While the node has sent such an asker
+//! nothing for [`QUIET_EVERY`] it says so ([`Entered::Quiet`]),
+//! since a session that writes nothing and an answer that died
+//! look the same otherwise. A follow that reaches its time having
+//! been sent no entry is cut, never failed, since its session
+//! wrote none ([`cut`]). Follows take turns of their own
+//! ([`FOLLOWS_HERE_AT_ONCE`], [`FOLLOWS_AFAR_AT_ONCE`]), since
+//! each holds one for as long as an ask is answered.
 
 use std::process::Stdio;
 use std::sync::Arc;
@@ -82,6 +94,43 @@ fn afar_busy() -> String {
          here already, the most at once: ask again once one has ended"
     )
 }
+
+/// How many asks that follow this node answers at once, of their
+/// own and apart from [`HERE_AT_ONCE`]: a follow holds its turn
+/// for as long as an ask is answered, so counted with the rest a
+/// few pages left open would have every read refused.
+pub const FOLLOWS_HERE_AT_ONCE: usize = 8;
+
+/// What an ask that follows past [`FOLLOWS_HERE_AT_ONCE`] is
+/// refused with, at once: its asker reads without the word, which
+/// takes a turn of the others.
+fn follows_here_busy() -> String {
+    format!(
+        "{FOLLOWS_HERE_AT_ONCE} asks to follow a session's entries are being answered here \
+         already, the most at once: ask without following, and follow again once one has ended"
+    )
+}
+
+/// How many asks that follow made over links this node answers at
+/// once, apart from [`AFAR_AT_ONCE`] as [`FOLLOWS_HERE_AT_ONCE`] is
+/// from [`HERE_AT_ONCE`].
+pub const FOLLOWS_AFAR_AT_ONCE: usize = 8;
+
+/// What an ask that follows made over a link past
+/// [`FOLLOWS_AFAR_AT_ONCE`] is refused with, at once.
+fn follows_afar_busy() -> String {
+    format!(
+        "{FOLLOWS_AFAR_AT_ONCE} asks to follow a session's entries made over links are being \
+         answered here already, the most at once: ask without following, and follow again \
+         once one has ended"
+    )
+}
+
+/// How long the node sends an ask that follows nothing before it
+/// says so ([`Entered::Quiet`]), and how long after that it says
+/// so again. The node's tests wait none of it out, as with
+/// [`LONGEST`].
+pub const QUIET_EVERY: Duration = Duration::from_secs(15);
 
 /// The bytes of a reader's lines past which the node ends it at the
 /// next entry it has said whole.
@@ -159,17 +208,114 @@ fn unasked(asked: &Entries) -> Result<(), String> {
     }
 }
 
-/// How an ask the node ended at `bound`, a bound of its own said
-/// whole, ends: cut after `last`, the last entry sent whole, or
-/// failed where none was. A line it was sending then is cut short,
-/// which its asker drops.
-fn cut(last: Option<String>, bound: &str) -> Entered {
-    match last {
+/// How the answer to `asked` that the node ended at `bound`, a
+/// bound of its own said whole, ends: cut after `last`, the last
+/// entry sent whole. Where none was, an ask that follows nothing
+/// failed; one that follows is cut after the entry it named, or
+/// naming none where it named none, since a session that wrote
+/// nothing is no failure and its asker asks again by this word
+/// alone. A line the node was sending then is cut short, which its
+/// asker drops.
+fn cut(last: Option<String>, asked: &Entries, bound: &str) -> Entered {
+    let named = || asked.after.clone().filter(|_| asked.follow);
+    match last.or_else(named) {
         Some(after) => Entered::Cut {
-            after,
+            after: Some(after),
             why: format!("{bound}: ask again after this entry"),
         },
+        None if asked.follow => Entered::Cut {
+            after: None,
+            why: format!("{bound}: ask again"),
+        },
         None => Entered::Failed(format!("{bound}, and the reader had said no entry whole")),
+    }
+}
+
+/// The bound an ask's time is, said whole.
+fn late() -> String {
+    format!(
+        "an ask for entries is answered for {} seconds at most",
+        LONGEST.as_secs()
+    )
+}
+
+/// Why an answer is left before its reader has ended.
+enum Left {
+    /// The ask's time is up ([`LONGEST`]).
+    Late,
+    /// Its asker let go.
+    Gone,
+}
+
+impl Left {
+    /// How the answer to `asked` ends for it, `last` the last entry
+    /// sent whole: cut at its time, or with nothing where there is
+    /// nobody to tell.
+    fn ended(self, last: Option<String>, asked: &Entries) -> Option<Entered> {
+        match self {
+            Self::Late => Some(cut(last, asked, &late())),
+            Self::Gone => None,
+        }
+    }
+}
+
+/// What paces one answer: when its time is up and, of an ask that
+/// follows, when the node next says it has sent nothing.
+struct Pace {
+    /// Whether the ask follows, and so is said [`Entered::Quiet`].
+    follows: bool,
+    /// When the ask's time is up.
+    by: Instant,
+    /// When [`QUIET_EVERY`] has passed since the node last sent
+    /// anything, or since the answer began.
+    quiet: Instant,
+}
+
+impl Pace {
+    /// The pace of an answer that begins now, to an ask that
+    /// `follows` or doesn't.
+    fn begun(follows: bool) -> Self {
+        let now = Instant::now();
+        Self {
+            follows,
+            by: now + LONGEST,
+            quiet: now + QUIET_EVERY,
+        }
+    }
+
+    /// Sends `entered` to `said`, and counts the quiet from then.
+    async fn tell(&mut self, said: &mpsc::Sender<Entered>, entered: Entered) -> Result<(), Left> {
+        tokio::select! {
+            biased;
+            () = tokio::time::sleep_until(self.by) => return Err(Left::Late),
+            sent = said.send(entered) => sent.map_err(|_| Left::Gone)?,
+        }
+        self.quiet = Instant::now() + QUIET_EVERY;
+        Ok(())
+    }
+
+    /// What `doing` answers, or why the answer was left first: its
+    /// time came, which is looked at before anything, or `said`'s
+    /// reader let go. While `doing` goes on, an ask that follows is
+    /// told [`Entered::Quiet`] each time [`QUIET_EVERY`] has passed
+    /// with nothing sent; `doing` is kept as it stands across each,
+    /// so a line half read loses nothing.
+    async fn wait<T>(
+        &mut self,
+        doing: impl Future<Output = T>,
+        said: &mpsc::Sender<Entered>,
+    ) -> Result<T, Left> {
+        tokio::pin!(doing);
+        loop {
+            tokio::select! {
+                biased;
+                () = tokio::time::sleep_until(self.by) => return Err(Left::Late),
+                () = said.closed() => return Err(Left::Gone),
+                done = &mut doing => return Ok(done),
+                () = tokio::time::sleep_until(self.quiet), if self.follows => {}
+            }
+            self.tell(said, Entered::Quiet).await?;
+        }
     }
 }
 
@@ -209,7 +355,9 @@ async fn tell(
 /// Hands `child`, the reader `program` started, `asked` on its
 /// input, a line, and sends each line it prints to `said`, a piece
 /// at a time, until it ends, a bound of the node's is reached or
-/// `said`'s reader lets go, which answers nothing.
+/// `said`'s reader lets go, which answers nothing. An ask that
+/// follows is told besides each time nothing was sent for a while
+/// ([`Pace::wait`]).
 async fn follow(
     program: &str,
     child: &mut tokio::process::Child,
@@ -223,21 +371,17 @@ async fn follow(
     // A reader that ended before it took its ask is judged by what
     // it said and how it ended.
     let _ = input.write_all(format!("{handed}\n").as_bytes()).await;
-    let by = Instant::now() + LONGEST;
-    let late = format!(
-        "an ask for entries is answered for {} seconds at most",
-        LONGEST.as_secs()
-    );
+    let mut pace = Pace::begun(asked.follow);
     let mut output = BufReader::with_capacity(PIECE, output);
     let (mut last, mut bytes) = (None, 0_usize);
     loop {
         let mut line = Vec::new();
         let longest = u64::try_from(LINE_LONGEST).unwrap_or(u64::MAX) + 1;
         let mut within = (&mut output).take(longest);
-        let read = tokio::select! {
-            read = within.read_until(b'\n', &mut line) => read,
-            () = tokio::time::sleep_until(by) => return Some(cut(last, &late)),
-            () = said.closed() => return None,
+        let reading = within.read_until(b'\n', &mut line);
+        let read = match pace.wait(reading, said).await {
+            Ok(read) => read,
+            Err(left) => return left.ended(last, asked),
         };
         match read {
             Err(error) => {
@@ -257,9 +401,8 @@ async fn follow(
         }
         for piece in line.chunks(PIECE) {
             let piece = Entered::Out(STANDARD.encode(piece));
-            tokio::select! {
-                sent = said.send(piece) => sent.ok()?,
-                () = tokio::time::sleep_until(by) => return Some(cut(last, &late)),
+            if let Err(left) = pace.tell(said, piece).await {
+                return left.ended(last, asked);
             }
         }
         bytes = bytes.saturating_add(line.len());
@@ -269,13 +412,12 @@ async fn follow(
         last = Some(entry);
         if bytes >= SAID_MOST {
             let most = format!("an ask for entries is answered {SAID_MOST} bytes at most");
-            return Some(cut(last, &most));
+            return Some(cut(last, asked, &most));
         }
     }
-    let ended = tokio::select! {
-        ended = child.wait() => ended,
-        () = tokio::time::sleep_until(by) => return Some(cut(last, &late)),
-        () = said.closed() => return None,
+    let ended = match pace.wait(child.wait(), said).await {
+        Ok(ended) => ended,
+        Err(left) => return left.ended(last, asked),
     };
     Some(match ended {
         Ok(ended) if ended.success() => Entered::Ended,
@@ -295,6 +437,8 @@ impl<S: Store> Shared<S> {
     /// its own reader. That ask holds one of this node's own turns
     /// ([`HERE_AT_ONCE`]) until its answer is let go, so the
     /// person's login has no more answered across links than here.
+    /// An ask that follows takes its turn of the follows' own
+    /// instead ([`FOLLOWS_HERE_AT_ONCE`]), here and across links.
     /// Letting what is answered go ends the reader, wherever it
     /// runs.
     ///
@@ -302,23 +446,30 @@ impl<S: Store> Shared<S> {
     ///
     /// From any other asker; where the ask names what is no id
     /// ([`unasked`]); in [`here_busy`]'s words while
-    /// [`HERE_AT_ONCE`] are being answered; of a session here,
+    /// [`HERE_AT_ONCE`] are being answered, or in
+    /// [`follows_here_busy`]'s of an ask that follows while
+    /// [`FOLLOWS_HERE_AT_ONCE`] are; of a session here,
     /// where this node was given no reader; and of one on another
     /// machine, naming that machine and why its link wasn't asked
     /// or didn't answer that it was.
     async fn entries(&self, asked: Entries) -> Result<Begun, String> {
         self.persons_own_alone("read a session's entries").await?;
         unasked(&asked)?;
+        let (turns, busy): (_, fn() -> String) = if asked.follow {
+            (&self.follows_here, follows_here_busy)
+        } else {
+            (&self.entries_here, here_busy)
+        };
         let Some(machine) = self.runs_elsewhere(&asked.session) else {
-            let said = self.read_by(asked, &self.entries_here, here_busy)?;
+            let said = self.read_by(asked, turns, busy)?;
             return Ok(Begun {
                 machine: self.machine.clone(),
                 said,
                 turn: None,
             });
         };
-        let Ok(turn) = Arc::clone(&self.entries_here).try_acquire_owned() else {
-            return Err(here_busy());
+        let Ok(turn) = Arc::clone(turns).try_acquire_owned() else {
+            return Err(busy());
         };
         let said = (self.asks.entries(&machine, asked).await)
             .map_err(|why| format!("that session runs on {machine}: {why}"))?;
@@ -341,7 +492,8 @@ impl<S: Store> Shared<S> {
     /// asked over a link is ([`Shared::makers_alone`]), and the log
     /// says once while the node runs that that machine was
     /// answered. These asks take turns of their own
-    /// ([`AFAR_AT_ONCE`]), so whatever says a link's words takes
+    /// ([`AFAR_AT_ONCE`], and [`FOLLOWS_AFAR_AT_ONCE`] of those
+    /// that follow), so whatever says a link's words takes
     /// none from the person's own login here.
     ///
     /// # Errors
@@ -352,7 +504,9 @@ impl<S: Store> Shared<S> {
     /// where the ask names what is no id ([`unasked`]) or a session
     /// the record shows on another machine; where this node was
     /// given no reader; or in [`afar_busy`]'s words while
-    /// [`AFAR_AT_ONCE`] are being answered.
+    /// [`AFAR_AT_ONCE`] are being answered, or in
+    /// [`follows_afar_busy`]'s of an ask that follows while
+    /// [`FOLLOWS_AFAR_AT_ONCE`] are.
     async fn entries_for(&self, asked: EntriesFor) -> Result<mpsc::Receiver<Entered>, String> {
         let EntriesFor {
             from,
@@ -369,7 +523,11 @@ impl<S: Store> Shared<S> {
                  of its own machine's sessions alone"
             ));
         }
-        let heard = self.read_by(asked, &self.entries_afar, afar_busy)?;
+        let heard = if asked.follow {
+            self.read_by(asked, &self.follows_afar, follows_afar_busy)?
+        } else {
+            self.read_by(asked, &self.entries_afar, afar_busy)?
+        };
         self.makers_answered("entries", &from);
         Ok(heard)
     }

@@ -4015,6 +4015,7 @@ mod tests {
         Entries {
             session: "0190a7c4-3b6e-7d52-8a11-5c0e9f2b4d67".to_owned(),
             after: None,
+            follow: false,
         }
     }
 

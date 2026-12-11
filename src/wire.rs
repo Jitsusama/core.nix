@@ -1406,6 +1406,13 @@ pub struct Entries {
     /// what was written after it is said. Left out for the whole.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after: Option<String>,
+    /// Whether its asker stays for each entry written after those
+    /// the log holds, for as long as one ask is answered. The
+    /// reader is handed the word and is what stays. Left out when
+    /// not, so a node from before the word reads an ask that
+    /// follows nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub follow: bool,
 }
 
 /// What a node says of a session's entries as its reader says them,
@@ -1417,20 +1424,33 @@ pub enum Entered {
     /// [`Self::Failed`], what was sent after the last line break is
     /// no line.
     Out(String),
-    /// The reader ended well, having said all it had to.
+    /// Nothing was sent for a while to an ask that follows
+    /// ([`Entries::follow`]), said by the node that runs the
+    /// reader, and nothing ended: more may follow. An ask that
+    /// follows nothing is never said it.
+    Quiet,
+    /// The reader ended well, having said all it had to. To an ask
+    /// that follows, it says the entries were not followed: a
+    /// reader that follows doesn't end of itself, and a node or
+    /// a reader from before the word reads none of it.
     Ended,
     /// The node ended the reader at a bound of its own, and why:
-    /// `after` is the id of the last entry it sent whole, the one
-    /// to ask again after.
+    /// `after` is the id of the entry to ask again after, the last
+    /// it sent whole or, of an ask that follows to which it sent
+    /// none, the one that ask named.
     Cut {
-        /// The last entry said whole, by its id.
-        after: String,
+        /// The entry to ask again after, by its id. Left out of an
+        /// ask that follows which named none and was sent none:
+        /// the whole is asked again.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<String>,
         /// Which bound, in a line that says to ask again.
         why: String,
     },
     /// The reader couldn't be run, said a line past what the node
-    /// holds, ended badly or was ended at a bound before the node
-    /// had sent an entry whole, and why.
+    /// holds, ended badly or, of an ask that follows nothing, was
+    /// ended at a bound before the node had sent an entry whole,
+    /// and why.
     Failed(String),
 }
 
@@ -1438,7 +1458,7 @@ impl Entered {
     /// Whether nothing follows it.
     #[must_use]
     pub fn ends(&self) -> bool {
-        !matches!(self, Self::Out(_))
+        !matches!(self, Self::Out(_) | Self::Quiet)
     }
 }
 
