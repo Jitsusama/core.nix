@@ -2,9 +2,9 @@
 // command says them (`shown`, modules/disk-guard/src/units.rs), in binary
 // units to a tenth with no comma and a tie rounded to the even digit, so
 // the page and `disk-guard account` agree to the digit and a budget set as
-// 135 GiB reads as 135; the moments its figures were read and counted; and
-// the sentence that opens the page. Nothing here touches the page, so every
-// case is proven in node.
+// 135 GiB reads as 135; the moments its figures were read and counted; the
+// sentence that opens the page; and which disk the page's address names.
+// Nothing here touches the page, so every case is proven in node.
 
 import {
   type Account,
@@ -354,6 +354,50 @@ function listed(names: readonly string[]): string {
   return names.length < 2 ? last : `${names.slice(0, -1).join(", ")} and ${last}`;
 }
 
+/** The part of the page's address that names a disk, before its mount. */
+const DISK = "#disk=";
+/**
+ * The longest name the address may give a disk, in the units a string counts. A path is
+ * 4,096 bytes at the most where the kernel takes one, and each such unit is a byte of it
+ * or more, so no mount is refused for its length, and one test bounds what every later
+ * reading of the name costs.
+ */
+const NAME_MOST = 4096;
+/**
+ * What no name the address gives a disk may hold: a control, a mark of format, the
+ * overrides and isolates of direction among them, or a line break. None shows as itself,
+ * and a mark of direction would turn the page's own words round it.
+ */
+const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+
+/**
+ * The mount `hash` names, or nothing where it names no disk or one that can't be read. A
+ * disk is mounted at a path from the root, so a name names one only where it opens on
+ * `/`, is no longer than a path can be and holds nothing a reader can't see. The address
+ * is anyone's to write, and these bound what a link can do with it. They refuse no link
+ * its words: a name that passes them is a link's choosing all the same, and where the
+ * daemon tells no disk of it the page says it back under its title, cut (`mountSaid`),
+ * with the account off the page until the reader follows a link to a disk that is told.
+ * Any other name leaves the page as it is, with none named.
+ */
+function namedBy(hash: string): string | undefined {
+  if (!hash.startsWith(DISK)) {
+    return undefined;
+  }
+  try {
+    const mount = decodeURIComponent(hash.slice(DISK.length));
+    const names = mount.startsWith("/") && mount.length <= NAME_MOST && !UNSEEN.test(mount);
+    return names ? mount : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The page's address for the disk at `mount`. */
+function addressOf(mount: string): string {
+  return `${DISK}${encodeURIComponent(mount)}`;
+}
+
 /**
  * The most characters of a mount the page's address names that the lede says back. The
  * name is whatever follows `#disk=` in a link from anywhere, of any length, and it is said
@@ -444,6 +488,7 @@ function unheardStands(reason = UNSAID): string {
 
 export type { Headline, Standing };
 export {
+  addressOf,
   capital,
   counted,
   dayOf,
@@ -453,6 +498,7 @@ export {
   lede,
   listed,
   mountSaid,
+  namedBy,
   runsNone,
   setPoint,
   share,

@@ -1274,10 +1274,16 @@ or launchd, and [`home.nix`][2] the account's.
   trying again. A page whose address names a disk not told still shows
   the other disks' figures as places to go, so it keeps the kit's
   line, since when and how it stood. The address names a disk as
-  `#disk=` and its mount, and only by a name that opens on `/`: the
-  address is anyone's to write, so any other words in it name no disk
-  and are drawn nowhere, and a mount it does name is said back cut to
-  64 characters. Where the daemon's record of the disk asked for came
+  `#disk=` and its mount, and only by a name that opens on `/`, runs
+  to 4,096 characters at the most and holds no control, mark of format
+  or line break; any other leaves the page as it is and is drawn
+  nowhere. The address is anyone's to write, and that rule bounds what
+  a link can do with it without refusing a link its words: a name that
+  passes is a link's choosing all the same, and where the daemon tells
+  no disk of it the page says it back under its title, cut to 64
+  characters and isolated from the page's own sentence, with the
+  account off the page until the reader follows a link to a disk that
+  is told. Where the daemon's record of the disk asked for came
   and read into no account, the page says it couldn't read that
   account, and never that the daemon tells nothing of the disk or that
   it may be unmounted. What a page holding no account

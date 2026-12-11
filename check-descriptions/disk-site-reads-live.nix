@@ -40,11 +40,16 @@
   97%, with four disks and with nine, a second disk kept through the skip
   link's address, words in the address that open on no slash naming no disk and drawn
   nowhere with the account left drawn, on the page as it opens and, read while they are
-  still its address, on the page open on a second disk, a mount of any length said back cut to 64 characters
-  and three stops, a disk asked for whose record came and couldn't be read said as unread,
-  pointing at no other line, and never as one the daemon tells nothing of, a disk
-  asked for and no longer told said so with no other in its place, and said as how it stood
-  while the daemon is away and while the sites' server is, the web-design skill's page
+  still its address, on the page open on a second disk, where a name holding an override
+  of direction, a line break or a space of no width, or longer than 4,096 characters, names
+  none either, a name that does open on a slash and that no disk has, a link's to choose,
+  said back under the title all the same, isolated and cut to 64 characters and three
+  stops, with the account off the page until the link to a disk that is told is followed,
+  which is a bound on the address and no refusal, a disk asked for whose record came and
+  couldn't be read said as unread, pointing at no other line, and never as one the daemon
+  tells nothing of, a disk asked for and no longer told said so with no other in its place,
+  and said as how it stood while the daemon is away and while the sites' server is, the
+  web-design skill's page
   checks passing at a phone's width and a desk's in both looks, a first visit within its
   budget of files, bytes and elements, both visits reaching only the sites' server and the
   second answered unchanged, and nothing logged

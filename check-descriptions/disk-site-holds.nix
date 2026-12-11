@@ -17,8 +17,11 @@
   past its line counted and never named, a path or a folder's name an older daemon tells read
   into no account and drawn nowhere, a disk off Btrfs promised no count, one not yet counted
   or held to no line, a record it can't read said; its sizes as the guard's command writes
-  them to the digit, the moments it was read and counted, a mount its address names said back
-  whole to 64 characters and cut past them, a daemon never heard said by why,
+  them to the digit, the moments it was read and counted, its address naming a disk only by
+  a name that opens on a slash, runs no longer than a path can and holds no control, mark of
+  format or line break, words from the root a link chose naming one all the same, a mount
+  its address names said back whole to 64 characters and cut past them, a daemon never heard
+  said by why,
   as none on this machine only by the server's own line for a socket that isn't there, its
   standing line saying why and no socket's path, and nothing twice where no reason was given,
   the sentence's turns, the lede counting classes alone as classes and naming a row beside

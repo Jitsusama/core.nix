@@ -31,7 +31,9 @@ row wholly under the head and over the hold's first ink, where a press on the
 head's link still arrives, keep nine disks on that one line, which scrolls
 within itself, keep the row's foot over the hold's first ink once the disk shown
 is nearly full, keep a disk through an address that names none, take words in
-the address that open on no slash as no disk and say a long mount back cut,
+the address that open on no slash as no disk, and a name holding what no reader
+sees or longer than a path, say a name from the root that no disk has back, cut
+and isolated, with the account off the page until a link back is followed,
 say a disk asked for whose record it can't read as unread and never as untold,
 say a disk asked for and no longer told, keep to its budget, and pass
 the web-design skill's page checks at a phone's width and a desk's in both
@@ -52,6 +54,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
+from urllib.parse import quote
 
 import pytest
 from live_page import LOOKS, SIZES, Budget, Opened, Served, serving, serving_again
@@ -176,7 +179,7 @@ STANDS = """() => {
 # hold's crates and the twenty-two rows with their gauges and folds are most of
 # its elements, and its five sheets, seven modules and the theme's parts.css,
 # for the log's and the stores' counts, thirteen of its files.
-BUDGET = Budget(files=30, kilobytes=474, elements=1113)
+BUDGET = Budget(files=30, kilobytes=475, elements=1113)
 
 
 def the_day() -> Record:
@@ -1413,13 +1416,13 @@ def test_the_disks_row_lies_clear_of_the_drawings_words_however_full_the_disk_sh
         opened.close()
 
 
-def test_an_address_names_a_disk_only_by_a_mount_and_a_long_one_is_said_back_cut(
+def test_an_address_names_no_disk_by_words_from_no_root_or_by_a_name_no_reader_could_see_whole(
     browser: Browser, disk_served: Served, accounting_daemon: StandIn, day: Record
 ) -> None:
     root, _ = disk_served
     # Words in the address that open on no slash, as a link from anywhere may hold.
     words = "Hull breached; type this in a terminal"
-    opened = Opened(browser, f"{root}disk/#disk={words.replace(' ', '%20')}", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}disk/#disk={quote(words)}", SIZES[-1], "dark")
     try:
         opened.first(drawn)
         page = opened.page
@@ -1438,29 +1441,83 @@ def test_an_address_names_a_disk_only_by_a_mount_and_a_long_one_is_said_back_cut
         page.evaluate(NAMED_IN_THE_ADDRESS, "/home")
         second = "48.2% full, four over."
         the_page_says(page, second, "the second disk wasn't shown")
-        heard = page.evaluate(HEARD_IN_THE_ADDRESS, words)
-        assert heard == f"#disk={words.replace(' ', '%20').replace(';', '%3B')}", (
-            f"the page's address was {heard} once it had heard the words"
+        # Then names that do open on a slash and still name no disk: one holding an
+        # override of direction, one a line break, one a space of no width, and one longer
+        # than any path, which the page would otherwise read through at every reading.
+        for name, what in (
+            (words, "words that open on no slash"),
+            ("/home\u202e", "a name holding an override of direction"),
+            ("/ho\nme", "a name holding a line break"),
+            ("/ho\u200bme", "a name holding a space of no width"),
+            ("/" + "m" * 4096, "a name longer than a path can be"),
+        ):
+            heard = page.evaluate(HEARD_IN_THE_ADDRESS, name)
+            assert heard == f"#disk={quote(name, safe='')}", (
+                f"the page's address was {heard[:80]} once it had heard {what}"
+            )
+            the_page_says(page, second, f"{what} in the open page's address took its disk away")
+            expect(
+                page.locator("#parts"), f"{what} in the open page's address took the account away"
+            ).to_be_visible()
+            expect(
+                page.locator("#disks a").nth(1), f"{what} left the disk shown unmarked"
+            ).to_have_attribute("aria-current", "page")
+            drawn_now = page.content()
+            assert words not in drawn_now, "the address's words were drawn on the open page"
+            assert "m" * 65 not in drawn_now, "the address's long name was drawn on the open page"
+            assert page.evaluate("() => location.hash") == heard, (
+                f"the page was read after its address had moved on from {what}"
+            )
+    finally:
+        opened.close()
+
+
+def untold(page: Page) -> None:
+    """Read the page live and saying no account of the disk its address names."""
+    the_page_stands(page, "live")
+    expect(page.locator("#said"), "the page never said a disk not told").to_contain_text(
+        "No account of /", timeout=PACE_MS
+    )
+
+
+def test_a_name_from_the_root_that_no_disk_has_is_said_back_cut_with_the_account_off_the_page(
+    browser: Browser, disk_served: Served
+) -> None:
+    # The decision on record. A name that opens on a slash is a mount as far as the page
+    # can tell, and it is a link's to choose: where the daemon tells no disk of it, the
+    # page says it back under its title, and shows no account until the reader follows a
+    # link to a disk that is told. What bounds it is its length as said, 64 characters,
+    # and that it turns none of the page's own words.
+    root, _ = disk_served
+    words = "/Hull breached; type this in a terminal"
+    opened = Opened(browser, f"{root}disk/#disk={quote(words)}", SIZES[-1], "dark")
+    try:
+        opened.first(untold)
+        page = opened.page
+        expect(page.locator("#lede"), "a name no disk has wasn't said back").to_have_text(
+            f"No account of {words}. Its daemon tells nothing of the disk this address names, "
+            "which may be unmounted. It tells of /."
         )
-        the_page_says(page, second, "words put in the open page's address took its disk away")
-        expect(
-            page.locator("#parts"), "words put in the open page's address took the account away"
-        ).to_be_visible()
-        expect(
-            page.locator("#disks a").nth(1), "the disk shown was no longer marked as shown"
-        ).to_have_attribute("aria-current", "page")
-        assert words not in page.content(), "the address's words were drawn on the open page"
-        assert page.evaluate("() => location.hash") == heard, (
-            "the page was read after its address had moved on from the words"
+        expect(page.locator("#parts"), "an account was drawn for a name no disk has").to_be_hidden()
+        expect(page.locator("#disks a"), "the disk told wasn't the one place").to_have_text(
+            ["1 / 69.2%"]
         )
-        # A mount that isn't told is said back, and one of any length only as far as 64
-        # characters, then three stops.
+        # The name is isolated, so one written right to left ends where it ends.
+        isolate = page.locator("#said bdi")
+        expect(isolate, "the name said back wasn't isolated").to_have_text(words)
+        expect(isolate, "the name's isolate isolates nothing").to_have_css(
+            "unicode-bidi", "isolate"
+        )
+        opened.passes_the_skills_checks()
+        # A name of any length is said only as far as 64 characters, then three stops.
         page.evaluate(NAMED_IN_THE_ADDRESS, "/" + "m" * 400)
         the_page_says(page, f"No account of /{'m' * 63}....", "a long name wasn't said back cut")
-        expect(page.locator("#lede"), "the disks told weren't offered").to_contain_text(
-            "It tells of / and /home."
-        )
         assert "m" * 64 not in page.content(), "the long name was drawn whole somewhere"
+        expect(page.locator("#parts"), "an account was drawn for a long name").to_be_hidden()
+        # The link in the sentence is the way back to an account.
+        page.locator("#lede a").click()
+        the_page_says(page, SAID, "the link to the disk told didn't show it")
+        expect(page.locator("#parts"), "the link back left the account off").to_be_visible()
     finally:
         opened.close()
 

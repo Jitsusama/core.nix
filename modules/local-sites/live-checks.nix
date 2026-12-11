@@ -246,8 +246,11 @@ onLinux {
   # one told later moving nothing with the disks' row under the head and
   # over the hold's first ink, nine on that one line, which scrolls within
   # itself, the row clear of the drawing's words however full the disk
-  # shown, an address naming a disk only by a mount and a long one said
-  # back cut, a disk asked for and unread said as that, one no longer told
+  # shown, an address naming no disk by words from no root or by a name
+  # no reader could see whole, a name from the root that no disk has said
+  # back cut with the account off the page, which bounds what a link can
+  # do and refuses it nothing, a disk asked for and unread said as that,
+  # one no longer told
   # said so, within its budget, and the web-design skill's page checks passing
   # at two widths in both looks with nothing logged. The feed is the one
   # disk.nix declares,

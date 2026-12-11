@@ -10,7 +10,6 @@ import {
   headline,
   lede,
   listed,
-  mountSaid,
   setPoint,
   share,
   sinceSaid,
@@ -418,17 +417,6 @@ it("a line passed says since when, as far as the days kept say", () => {
     "Last within it on 2 Dec, and past it on each of the 7 days kept since.",
     "a line last kept says the day, and the days kept since",
   );
-});
-
-it("a mount the address names is said back whole to 64 characters and cut past them", () => {
-  const whole = `/run/media/someone/${"a".repeat(45)}`;
-  assert.equal(whole.length, 64, "the mount tried is the longest said whole");
-  assert.equal(mountSaid(whole), whole, "a mount of 64 characters was cut");
-  assert.equal(mountSaid(`${whole}b`), `${whole}...`, "one of 65 wasn't cut to 64 and stops");
-  assert.equal(mountSaid("/home"), "/home", "a short mount was changed");
-  // A character past the first plane is two of JavaScript's units, and is cut as one.
-  const wide = `/${"\u{1F6A2}".repeat(70)}`;
-  assert.equal(mountSaid(wide), `/${"\u{1F6A2}".repeat(63)}...`, "a character was cut in two");
 });
 
 it("names are listed as a sentence lists them", () => {

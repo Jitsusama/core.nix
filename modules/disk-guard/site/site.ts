@@ -22,10 +22,12 @@ import { caveatOf, linesOf, logOf, notesOf, rowOf, storesOf, sumOf } from "./dra
 import { escaped, holdOf } from "./hold.ts";
 import { type Account, accountsOf, type Cargo, overOf, pastALine, wentUnread } from "./model.ts";
 import {
+  addressOf,
   headline,
   lede,
   listed,
   mountSaid,
+  namedBy,
   runsNone,
   share,
   stamps,
@@ -51,8 +53,6 @@ function found<T extends Element>(selector: string, kind: new () => T): T {
 function unheard(reason: string): string {
   return `<span id="said">Not hearing the disk's account.</span> ${escaped(unheardSaid(reason))}`;
 }
-/** The part of the page's address that names a disk, before its mount. */
-const DISK = "#disk=";
 /** Where the disk the page is of by default is mounted: the one it needn't name. */
 const ROOT = "/";
 /** A minute, in milliseconds: how often what's said against the clock is said again. */
@@ -112,24 +112,6 @@ function now(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-/**
- * The mount `hash` names, or nothing where it names no disk or one that can't be read. A
- * disk is mounted at a path from the root, so only a name that opens on `/` names one:
- * the address is anyone's to write, and any other words in it name no disk, leaving the
- * page as it is with none named.
- */
-function namedBy(hash: string): string | undefined {
-  if (!hash.startsWith(DISK)) {
-    return undefined;
-  }
-  try {
-    const mount = decodeURIComponent(hash.slice(DISK.length));
-    return mount.startsWith(ROOT) ? mount : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 // The disk the reader last asked for by the page's address. It is kept apart from the
 // address, which goes on to name other things, as the skip link's #main does, and those
 // leave the disk on screen as it is.
@@ -160,18 +142,15 @@ function placed(): boolean {
   return accounts.length > 0 && (accounts.length > 1 || other || unread.length > 0 || missing());
 }
 
-/** The page's address for the disk at `mount`. */
-function addressOf(mount: string): string {
-  return `${DISK}${encodeURIComponent(mount)}`;
-}
-
 /**
  * What the page says of a disk asked for that it holds no account of, in the sentence's
  * place, then the disks it does hold, each a place to go. Where the daemon tells nothing
  * of the disk, it says so. Where the daemon's record of it came and read into no account,
  * it says the page couldn't read it, and points at no other line: the standing line says
- * what couldn't be read on its own. The mount is the address's words, so it is said back
- * cut to a bound.
+ * what couldn't be read on its own. The mount is the address's words, a link's to choose
+ * within what `namedBy` bounds, so it is said back cut and isolated, as the sibling pages
+ * isolate words from outside: a name written right to left turns none of the page's own
+ * words round it.
  */
 function unheardOf(mount: string): string {
   const told = listed(
@@ -179,7 +158,7 @@ function unheardOf(mount: string): string {
       (each) => `<a href="${addressOf(each.mount)}"><code>${escaped(each.mount)}</code></a>`,
     ),
   );
-  const asked = `<code>${escaped(mountSaid(mount))}</code>`;
+  const asked = `<bdi><code>${escaped(mountSaid(mount))}</code></bdi>`;
   return wentUnread(unread, mount)
     ? `<span id="said">Couldn't read the account of ${asked}.</span> Its daemon tells of the disk this address names, in a record this page couldn't read. It tells of ${told} too.`
     : `<span id="said">No account of ${asked}.</span> Its daemon tells nothing of the disk this address names, which may be unmounted. It tells of ${told}.`;

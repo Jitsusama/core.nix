@@ -109,16 +109,22 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   alone and after them; a disk off Btrfs promised no count; a count that
   missed a night; the two stamps; a row's state as a word with by how
   much, or at its line, in MiB where its line is far under a GiB, and
-  as told no line where its class is told no name; a mount the page's
-  address names said back whole to 64 characters and cut past them,
-  never inside one; names listed as a sentence lists them; and what is
-  said of a daemon never heard, by the server's reason: that none runs
+  as told no line where its class is told no name; names listed as a
+  sentence lists them; and what is said of a daemon never heard, by the
+  server's reason: that none runs
   on this machine, only where that reason is the server's own line for a
   socket that isn't there, or that one isn't answering, as for a
   daemon's refusal that merely holds those words; and that page's standing line,
   which says why without the socket's path and never how anything stood,
   and nothing twice where the kit gives the reason for a watch that
   gave none.
+- `address.test.ts` tries what the page's address names: a disk by its
+  mount from the root, and no disk by other words, by a name longer
+  than a path can be or by one holding a control, a mark of format or a
+  line break; words from the root that a link chose naming one all the
+  same, since the rule bounds an address and refuses it nothing; and a
+  mount the address names said back whole to 64 characters and cut past
+  them, never inside one.
 - `hold.test.ts` tries the hold: each crate's area its share of the disk,
   the cargo standing to where the disk's use is and never over the water
   once more has gone than the count knows, the filesystem's own across
@@ -206,7 +212,12 @@ Each of those needs no browser and no daemon.
   line at 97%, a second disk
   kept through an address that names none, an address whose words open
   on no slash naming no disk and drawn nowhere, as the page opens and
-  once it is open on a second disk, a long mount said back cut, a disk
+  once it is open on a second disk, where a name holding an override of
+  direction, a line break or a space of no width names none either, nor
+  one longer than a path can be, a name from the root that no disk has
+  said back all the same, isolated and cut at 64 characters, with the
+  account off the page until the link to a disk that is told is
+  followed, which is the decision left and held as one, a disk
   asked for whose record can't be read said as unread and never as
   untold, a disk asked for and no longer told, said as how it
   stood while the daemon and then the sites' server are away, its
