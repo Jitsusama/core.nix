@@ -687,7 +687,10 @@ fn held_before_as(body: &Value) -> Vec<String> {
 /// shaped as no hold's id. The hold that resumes it is left out
 /// where it is shaped as none, why is one line cut to
 /// [`WHY_MOST`] bytes, and the node's own sentence is never read:
-/// it is for a hand on that machine. To be drawn and never weighed.
+/// it is for a hand on that machine. Nor is who begins it, why or
+/// the fence it ran in: those are for one that begins sessions on
+/// that machine, and a presence another machine wrote is believed
+/// of none. To be drawn and never weighed.
 fn returning_as(body: &Value) -> Option<Box<Returning>> {
     let said = Returning::deserialize(body.get(RETURNING_AS)?).ok()?;
     if !crate::hold::is_an_id(&said.was) {
@@ -703,6 +706,9 @@ fn returning_as(body: &Value) -> Option<Box<Returning>> {
         hold: said.hold.filter(|id| crate::hold::is_an_id(id)),
         why,
         said: None,
+        begins: None,
+        cause: None,
+        ran: None,
         ..said
     }))
 }
@@ -1690,6 +1696,34 @@ mod tests {
             own.get("joined"),
             None,
             "its own machine's holders are read where they run, never from a presence"
+        );
+    }
+
+    // A presence another machine wrote may say who begins its
+    // session again, why and in what fence it ran: a link's end
+    // from before those were cut may have kept them, and a writer
+    // of this machine's presence folder can lay any. The row made
+    // of it says none of the three, so nothing here begins a far
+    // session by a far word.
+    #[test]
+    fn a_session_elsewhere_says_no_word_of_who_begins_it_again() {
+        let returning = json!({"state": "waits", "was": "57fceab9", "why": "it waits its turn",
+            "begins": "hand", "cause": "begins-none", "ran": "none"});
+        let body = json!({"session": "01a1", "addresses": ["KESTRL"],
+            "at": "2026-12-11T04:00:00Z", "returningAs": returning});
+        let presence = Presence {
+            session: "01a1".to_owned(),
+            body: body.into(),
+            elsewhere: Some("kestrel".to_owned()),
+            lives: true,
+            unreachable_since: None,
+        };
+        let read = session(&presence, "skiff").expect("a presence reads");
+        let said = serde_json::to_value(read).expect("a record");
+        assert_eq!(
+            said["returning"],
+            json!({"state": "waits", "was": "57fceab9", "why": "it waits its turn"}),
+            "how its return stands and why, and no word of who begins it"
         );
     }
 

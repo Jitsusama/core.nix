@@ -179,3 +179,87 @@ async fn a_mark_an_earlier_boot_left_ends_no_first_look() {
     let kept = fs::read_to_string(kept).expect("the mark");
     assert_eq!(kept.trim(), boot, "and the mark names this boot now");
 }
+
+// The mark is written under another name and renamed. Where it
+// can't be written, as where that name is taken by a folder, the
+// node says so once in its log and its first look is over all the
+// same: only a node started again in this boot waits its own out.
+#[tokio::test]
+async fn a_mark_that_cant_be_kept_is_said_and_the_first_look_is_over_all_the_same() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = booted(dir.path());
+    skiff.after_boot = AfterBoot::BeginsNone;
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "u1", ("s-one", "LANE01"), &none);
+    let kept = dir.path().join("comes-back");
+    fs::create_dir(kept.join(".first-look.new")).expect("a folder where the mark is written");
+    skiff.settle_carries();
+    is_over(&skiff).await;
+    let said = crate::lines::said();
+    let told = |line: &&String| line.contains("is over can't be kept in");
+    assert_eq!(
+        said.iter().filter(told).count(),
+        1,
+        "the log says once that it can't be kept: {said:?}"
+    );
+    assert!(!kept.join("first-look").exists(), "and no mark is kept");
+}
+
+// A mark half written, as where a node was stopped between its
+// write and its rename, is no mark: a node started again in the
+// same boot waits its own first look out, and then writes the mark
+// over what was left.
+#[tokio::test]
+async fn a_mark_half_written_ends_no_first_look_and_is_written_over() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = booted(dir.path());
+    skiff.after_boot = AfterBoot::BeginsNone;
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "h1", ("s-one", "LANE01"), &none);
+    let boot = store::folders::boot_id().expect("this boot's id");
+    let kept = dir.path().join("comes-back");
+    fs::write(kept.join(".first-look.new"), format!("{boot}\n")).expect("half a mark");
+    assert_eq!(over(&skiff), json!(false), "not over by half a mark");
+    skiff.settle_carries();
+    is_over(&skiff).await;
+    let mark = fs::read_to_string(kept.join("first-look")).expect("the mark is kept");
+    assert_eq!(mark.trim(), boot, "this boot's id");
+    assert!(
+        !kept.join(".first-look.new").exists(),
+        "and nothing is left under the name it was written by"
+    );
+}
+
+// The word waits on a judgement of the sessions, so the rows say
+// each return before it turns. A node that never judged its
+// sessions holds no row at all: where it is started to begin none,
+// its first look's minute asks that judgement, and once the record
+// says the look is over the row of a session a line is kept of is
+// there and says it waits. A node that said the word without that
+// judgement would say it over rows that say nothing.
+#[tokio::test]
+async fn the_first_look_is_over_only_once_the_rows_were_judged() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let folder = dir.path().join("comes-back");
+    fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&folder)
+        .expect("the folder its lines are kept in");
+    let line = json!({"id": "j1", "boot": "an-earlier-boot", "since": "2026-12-09T05:00:00Z",
+                      "folder": dir.path().join("harbour"), "cwd": dir.path().join("harbour"),
+                      "session": "s-one", "address": "LANE01", "ran": "none"});
+    fs::write(folder.join("j1.json"), line.to_string()).expect("its line");
+    let mut skiff = booted(dir.path());
+    skiff.after_boot = AfterBoot::BeginsNone;
+    assert!(
+        skiff.lock().state.sessions().is_empty(),
+        "no session is judged before its node first looks"
+    );
+    skiff.settle_carries();
+    is_over(&skiff).await;
+    assert_eq!(
+        returns(&skiff, "s-one")["state"],
+        "waits",
+        "its row is there and says it by the time the look is over"
+    );
+}

@@ -1077,7 +1077,11 @@ areas sharing one would hide one from a reader:
   once it ends, the rows saying each return and the watches told; a
   node that begins none says it once its rows say each return; one
   started again in the same boot says it before its own look ends;
-  and a mark an earlier boot left ends none.
+  a mark an earlier boot left ends none; one that can't be kept is
+  said once in the log, the look over all the same; one half
+  written ends none and is written over; and the look is over only
+  once the rows were judged, so a node that never judged its
+  sessions says it with their rows there.
 - `returning.rs`: what a session's row says of its return after a
   boot. One a line is kept of says it waits, the hold the boot ended
   and why, from the node's first judgement and before any look; one
@@ -1093,7 +1097,11 @@ areas sharing one would hide one from a reader:
   for one that ran in a fence no launcher here runs, until the
   machine declares that launcher again. One a hold resumes while it
   still waits names that hold, and `holds kept` says the same of
-  each.
+  each. A word of who begins it that can't be read is read as none,
+  and the fence is the cause said first, before a node that begins
+  none. A row that says who begins it says the fence it ran in,
+  strict where its line says none, as `holds kept` does; one let
+  go says neither, and a node asked of its sessions leaves it out.
 - `held_before.rs`: the holds a session stood in before, said on its
   row once it is back. What an old hold held is kept before its line
   is taken away, where the node began the session and where a hand

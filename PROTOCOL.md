@@ -2404,7 +2404,10 @@ The lines are:
    stood in before the one it is held by now, their ids alone, newest
    first, and `returning` how bringing it back after a boot stands,
    each as that node's row of the session says it (The Socket), the
-   return without that node's own sentence, its `said`. The other end
+   return without that node's own sentence, its `said`, and without
+   `begins`, `cause` and `ran`, which are for one that begins
+   sessions on that machine: an end that hears one of the three
+   keeps none, since no end is believed of them. The other end
    writes them into the presence as `heldBeforeAs` and `returningAs`,
    in place of anything the presence says under those names, which
    it drops first as it drops a `heldAs`. The holds are kept only
@@ -12543,7 +12546,8 @@ asking it (below).
 
 A session a boot ended says `returning` while its own machine's
 node keeps a line of the hold the boot ended it in (A Held Session),
-`{"state", "was", "hold", "why", "said", "begins", "cause"}`, and
+`{"state", "was", "hold", "why", "said", "begins", "cause", "ran"}`,
+and
 says none where that node brings nothing back for it. `state` is
 `waits`, not begun yet;
 `asked`, the node asked a start of it in this boot and the start
@@ -12574,11 +12578,23 @@ for good in this boot. `begins-none`: its node was started to begin
 no session after a boot. Where more than one holds, `fence` is said
 before `refused`, and that before `begins-none`. One let go says
 neither word, and one asked says `node` whatever the machine
-declares since. Both are the session's own machine's words, for one
-that brings sessions back on that machine, as a shell does: a node
-answers `"Returns"` without them, so no link carries them, and a
-reader of another machine's row acts on neither. A word of either
-that a reader doesn't know is read as none. Until 11 December 2026
+declares since. `ran` is the fence it ran in as its line keeps it,
+`none`, `fence` or `strict`, and `strict` where the line says none,
+as its node would begin it: said wherever `begins` is. One that
+begins a session a hand begins lays that fence on its start, or a
+stricter one, and never a looser. A READER THAT READS NO `ran`
+beside `hand`, or a word of it that it doesn't know, BEGINS NOTHING
+BY ITSELF: it leaves the row to its node, or to a hand at the node.
+All three are the session's own machine's words, for one that
+brings sessions back on that machine, as a shell does. A node
+answers `"Returns"` without them; an end of a link that hears one
+beside a presence keeps none of them; and a row made of another
+machine's presence says none, whatever that presence holds. So no
+link carries them, and nothing begins a far session by a far
+machine's word: a lent machine's node is whoever runs on it, and
+`hand` kept on a row here would say «somebody else begin this» of
+its session. A word of `begins` or `cause` that a reader doesn't
+know is read as none. Until 11 December 2026
 a row said neither, and a shell that waited out a node that gave
 no answer began a session by itself that its node then began again.
 It is read from the kept lines at the node's first judgement of its
@@ -12595,8 +12611,9 @@ then reads `ended` with no `returning`, and a reader that waited on
 its return ends by what the row says then. It is the session's own
 machine's node's word alone. Of another machine's session a row says
 what a link wrote into its presence as `returningAs`, that machine's
-node's word without `said`, its `why` one line of 160 bytes at the
-most; never what a presence says of itself, and never of a presence
+node's word without `said`, `begins`, `cause` or `ran`, its `why`
+one line of 160 bytes at the most; never what a presence says of
+itself, and never of a presence
 of this machine's. KNOWN WRONG: that holds only of a presence a link
 wrote. A presence file laid in this machine's own folder that names
 another machine was on no link, and is read as that machine's all
@@ -23683,7 +23700,8 @@ for the one before to say it is here, so 28 sessions may take near
 four minutes, and a session that says no `returning` waits that
 out; one that says `returning` is acted on by what it says, at
 once. A node from before the word says neither `true` nor `false`,
-and a reader that finds none tells nothing by it. A watch of the
+and a reader that finds none is on such a node: it does as it did
+before the word, and waits on nothing for it. A watch of the
 machines is told the change at once. It is this machine's word on
 this record alone: no link carries it, and no other machine's
 record says it. The `message` kind holds each group's latest 100
@@ -29227,8 +29245,9 @@ begun yet, being not asked in this boot, or refused for a cause that
 may pass and asked again while the boot lasts. `failed`: its start
 was refused for good in this boot, so nothing begins it again before
 the machine next boots. Each of the three says `begins`, who begins
-it again, and `cause` where that is a hand, as the session's row
-says them (The Socket); and one that `waits` or `failed` names in
+it again, `cause` where that is a hand, and `ran`, the fence it ran
+in, as the session's row says them (The Socket); and one that
+`waits` or `failed` names in
 `hold` the one hold here that names the session so, where another
 began it. `again` is what the line keeps of the node's
 last ask, whole, with `why` where it began nothing. A line not asked

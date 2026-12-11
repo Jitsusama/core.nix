@@ -302,7 +302,7 @@ async fn a_node_asked_of_its_sessions_says_each_ones_return_without_its_own_sent
     let asks = json!({"Returns": ["s-waits", "s-other", "s-unheard-of"]});
     let asks: Request = serde_json::from_value(asks).expect("an ask this node reads");
     let told = serde_json::to_value(skiff.answer(asks)).expect("an answer in JSON");
-    for stays in ["said", "begins", "cause"] {
+    for stays in ["said", "begins", "cause", "ran"] {
         says.as_object_mut().expect("an object").remove(stays);
     }
     assert_eq!(
@@ -453,5 +453,146 @@ async fn each_hold_a_boot_ended_is_told_with_who_begins_it() {
     assert!(
         fenced["begins"] == "hand" && fenced["cause"] == "fence" && fenced["hold"].is_null(),
         "a hand begins the fenced one, since nothing here runs its fence: {fenced}"
+    );
+}
+
+// A later build may say a word of who begins a session, or why,
+// that this one can't read. It costs a reader that word and not
+// the return: the row still says how the return stands.
+#[test]
+fn a_word_of_who_begins_a_session_that_cant_be_read_is_read_as_none() {
+    let said = json!({"state": "waits", "was": "w1", "begins": "later", "cause": 7});
+    let read: record::Returning =
+        serde_json::from_value(said).expect("a return is read all the same");
+    assert_eq!(
+        serde_json::to_value(read).expect("a return in JSON"),
+        json!({"state": "waits", "was": "w1"}),
+        "each word it can't read is none, and the rest stands"
+    );
+}
+
+// Where more than one cause holds, the fence is said first: a wait
+// mends neither, but only the fence says that no hand may begin
+// the session outside it. So a fenced session on a node started to
+// begin none, where nothing runs its fence, says the fence.
+#[tokio::test]
+async fn a_fenced_session_on_a_node_that_begins_none_says_the_fence_first() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = booted(dir.path());
+    skiff.after_boot = AfterBoot::BeginsNone;
+    fs::remove_file(&skiff.declared).expect("it declares nothing now");
+    left_by_a_boot(&skiff, dir.path(), "w1", ("s-fenced", "LANE01"), &json!({}));
+    let says = row(&skiff, "s-fenced")["returning"].clone();
+    assert!(
+        says["state"] == "waits" && says["begins"] == "hand" && says["cause"] == "fence",
+        "the fence is its cause, though its node begins none: {says}"
+    );
+}
+
+/// Lays in `dir`, before any node reads it there, the line an
+/// earlier boot left of the hold `id`, which held `session`, saying
+/// of the fence it ran in what `ran` says, or nothing where that is
+/// null.
+fn kept_ran(dir: &Path, id: &str, session: &str, ran: &Value) {
+    kept_before(dir, id, session);
+    let file = dir.join("comes-back").join(format!("{id}.json"));
+    let mut line: Value =
+        serde_json::from_slice(&fs::read(&file).expect("its line")).expect("a line in JSON");
+    let fields = line.as_object_mut().expect("an object");
+    if ran.is_null() {
+        fields.remove("ran");
+    } else {
+        fields.insert("ran".to_owned(), ran.clone());
+    }
+    fs::write(file, line.to_string()).expect("its line");
+}
+
+// A hand that begins a session its node won't must begin it in no
+// looser fence than it ran in, and on 11 December 2026 a row said
+// that fence only where it was the cause: on a node started to
+// begin none every row read alike, fenced or not. So a row that
+// says who begins its session says the fence it ran in beside it,
+// as its line keeps it, and strict where the line says none, as
+// the node itself would begin it.
+#[tokio::test]
+async fn a_row_that_says_who_begins_its_session_says_the_fence_it_ran_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let lines = [
+        ("r1", "s-plain", json!("none")),
+        ("r2", "s-fenced", json!("fence")),
+        ("r3", "s-strict", json!("strict")),
+        ("r4", "s-unsaid", Value::Null),
+    ];
+    for (id, session, ran) in &lines {
+        kept_ran(dir.path(), id, session, ran);
+    }
+    let mut skiff = booted(dir.path());
+    skiff.after_boot = AfterBoot::BeginsNone;
+    skiff.read_sessions();
+    for (session, ran) in [
+        ("s-plain", "none"),
+        ("s-fenced", "fence"),
+        ("s-strict", "strict"),
+        ("s-unsaid", "strict"),
+    ] {
+        let says = row(&skiff, session)["returning"].clone();
+        assert_eq!(says["ran"], ran, "the fence {session} ran in: {says}");
+        assert_eq!(says["begins"], "hand", "beside who begins it: {says}");
+    }
+}
+
+// One let go is begun by nothing, so its row says no fence, as it
+// says no word of who begins it.
+#[tokio::test]
+async fn a_session_let_go_says_no_fence_it_ran_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "g1", ("s-away", "AWAY01"), &none);
+    ended_here(&skiff, "s-away", "AWAY01");
+    let says = row(&skiff, "s-away")["returning"].clone();
+    assert_eq!(
+        says["ran"], "none",
+        "while it waits it says its fence: {says}"
+    );
+    let carry = json!({"at": jiff::Timestamp::now().to_string(), "by": "person",
+                       "session": "s-away", "address": "AWAY01",
+                       "quest": "QEST-20261115-HARBOR", "from": "skiff", "to": "tern",
+                       "why": "it goes to tern", "fence": "none"});
+    ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
+    skiff.settle_carries();
+    let says = returning(&skiff, "s-away", "let-go").await;
+    assert!(
+        says["ran"].is_null() && says["begins"].is_null(),
+        "one let go says neither: {says}"
+    );
+}
+
+// `holds kept` says the fence beside who begins each, as the row
+// does, for a hand that reads it.
+#[tokio::test]
+async fn each_hold_a_boot_ended_is_told_with_the_fence_it_ran_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "k1", ("s-plain", "LANE01"), &none);
+    left_by_a_boot(&skiff, dir.path(), "k2", ("s-unsaid", "LANE02"), &json!({}));
+    let asks: Request = serde_json::from_value(json!("HoldsKept")).expect("an ask");
+    let told = serde_json::to_value(skiff.answer(asks)).expect("an answer in JSON");
+    let told = told["Ok"]["HoldsKept"].as_array().expect("a list").clone();
+    let of = |session: &str| {
+        let one = told.iter().find(|one| one["session"] == session);
+        one.unwrap_or_else(|| panic!("{session} among {told:?}"))
+            .clone()
+    };
+    let plain = of("s-plain");
+    assert_eq!(
+        plain["ran"], "none",
+        "the one that ran in no fence: {plain}"
+    );
+    let unsaid = of("s-unsaid");
+    assert_eq!(
+        unsaid["ran"], "strict",
+        "one whose line says none is told as strictly fenced: {unsaid}"
     );
 }
