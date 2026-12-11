@@ -35,7 +35,7 @@
 //! whatever a later ask comes to: an ask that can't have landed says
 //! nothing of the one before it, which may have.
 
-use std::fs::{self, File};
+use std::fs;
 use std::io;
 use std::path::Path;
 use std::time::Duration;
@@ -203,7 +203,8 @@ fn end(
     one: &Took,
 ) -> Result<bool, String> {
     let mut wait = || std::thread::sleep(RETAKE_EVERY);
-    let Some(_held) = retake(state, &mut wait).map_err(|why| why.to_string())? else {
+    let retaken = retake(&mut || try_lock(state), &mut wait);
+    let Some(_held) = retaken.map_err(|why| why.to_string())? else {
         return Err("the pause's folder is held by another".to_owned());
     };
     let Some((_, mut paused)) = standing(state, name) else {
@@ -227,12 +228,15 @@ fn end(
         .map_err(|why| why.to_string())
 }
 
-/// The pause folder under `state` held, asked for [`RETAKES`] times
-/// with a `wait` between two; none where another holds it through
-/// them all.
-fn retake(state: &Path, wait: &mut dyn FnMut()) -> io::Result<Option<File>> {
+/// What `take` gives of a lock held, asked for [`RETAKES`] times with
+/// a `wait` between two; none where another holds it through them
+/// all, and why at once where it can't be asked for.
+fn retake<Held>(
+    take: &mut dyn FnMut() -> io::Result<Option<Held>>,
+    wait: &mut dyn FnMut(),
+) -> io::Result<Option<Held>> {
     for left in (0..RETAKES).rev() {
-        if let Some(held) = try_lock(state)? {
+        if let Some(held) = take()? {
             return Ok(Some(held));
         }
         if left > 0 {
@@ -311,7 +315,9 @@ fn hold(paused: &mut Value, machine: &str) {
 
 #[cfg(test)]
 mod tests {
-    use std::fs::{self, File};
+    use std::cell::Cell;
+    use std::fs;
+    use std::io;
     use std::path::PathBuf;
 
     use serde_json::json;
@@ -321,50 +327,65 @@ mod tests {
     use crate::pause::reach::Reached;
 
     /// A state folder of this test's own, named after `test`, holding
-    /// a pause's folder and its lock.
+    /// a pause's folder and one of stops.
     fn state_of(test: &str) -> PathBuf {
         let state = std::env::temp_dir().join(format!("pineapple-{test}-{}", std::process::id()));
         fs::create_dir_all(state.join(PAUSED)).expect("a pause's folder");
         fs::create_dir_all(state.join("stops")).expect("a folder of stops");
-        fs::write(state.join(PAUSED).join(".lock"), "").expect("a lock");
         state
     }
 
     #[test]
     fn a_lock_another_holds_is_asked_for_until_it_is_let_go_and_no_more_than_its_times() {
-        let state = state_of("later-retake");
-        let held_by = || {
-            let lock = File::open(state.join(PAUSED).join(".lock")).expect("the lock");
-            lock.try_lock().expect("free for another to hold");
-            lock
-        };
-        let mut other = Some(held_by());
-        let mut waits = 0;
+        // No lock of the file system's stands in for it: a program
+        // another case starts holds a copy of every file open here
+        // until it runs, a lock just let go among them.
+        let (asks, waits) = (Cell::new(0_u32), Cell::new(0_u32));
+        let count = |counted: &Cell<u32>| counted.set(counted.get() + 1);
 
-        let taken = retake(&state, &mut || {
-            waits += 1;
-            if waits == 3 {
-                other = None;
-            }
-        });
+        let taken = retake(
+            &mut || {
+                count(&asks);
+                Ok((waits.get() == 3).then_some("held"))
+            },
+            &mut || count(&waits),
+        );
 
-        assert!(
-            matches!(taken, Ok(Some(_))) && waits == 3,
+        assert_eq!(
+            (taken.ok(), asks.get(), waits.get()),
+            (Some(Some("held")), 4, 3),
             "a lock let go during the third wait is had at the ask after it, \
-             with no wait more: {waits} waits, {taken:?}"
+             with no wait more"
         );
-        drop(taken);
-        let _other = held_by();
-        let mut waits = 0;
+        asks.set(0);
+        waits.set(0);
 
-        let never = retake(&state, &mut || waits += 1);
+        let never = retake(
+            &mut || {
+                count(&asks);
+                Ok(None::<&str>)
+            },
+            &mut || count(&waits),
+        );
 
-        assert!(
-            matches!(never, Ok(None)) && waits == RETAKES - 1,
+        assert_eq!(
+            (never.ok(), asks.get(), waits.get()),
+            (Some(None), RETAKES, RETAKES - 1),
             "one held throughout is asked for each of its times, a wait between \
-             two and none after the last: {waits} waits, {never:?}"
+             two and none after the last"
         );
-        let _ = fs::remove_dir_all(&state);
+        waits.set(0);
+
+        let shut = retake(
+            &mut || Err::<Option<&str>, _>(io::Error::other("shut")),
+            &mut || count(&waits),
+        );
+
+        assert_eq!(
+            (shut.map_err(|why| why.to_string()), waits.get()),
+            (Err("shut".to_owned()), 0),
+            "and one that can't be asked for is waited on no more"
+        );
     }
 
     #[test]
