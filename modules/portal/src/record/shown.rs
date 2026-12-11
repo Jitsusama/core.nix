@@ -38,13 +38,28 @@
 //! before, so the top of what's kept is never read as the talk's
 //! first word.
 //!
+//! What a page says of itself under its last line (`Page::foot`)
+//! is no row of the talk's: it is written under a row of nothing,
+//! taken off before each row the page gains and written again
+//! under them, so it stands where he reads as a long page comes.
+//! It is taken off by clearing from its first row down and nothing
+//! above: a screen cleared whole is read by the window as a cell
+//! that began again, and would move what he reads under him.
+//! While it stands, the page's newest rows, as many as it takes,
+//! are kept unwritten, and are written in its place once it goes:
+//! taken off with nothing to write there, it would leave rows of
+//! nothing under a page that may never gain another.
+//!
+//! Long because how each kind of line is drawn is tested here
+//! beside it, a row's bytes being all a case can hold it to.
+//!
 //! A line's words are the log's, which another may have written:
 //! each is held to what prints, so nothing in it is acted on by the
 //! screen it's written to.
 
 use std::io::{self, Write};
 
-use crossterm::cursor::MoveTo;
+use crossterm::cursor::{MoveTo, MoveToPreviousLine};
 use crossterm::queue;
 use crossterm::style::{
     Attribute, Color, Print, ResetColor, SetAttribute, SetBackgroundColor, SetForegroundColor,
@@ -163,6 +178,23 @@ pub struct Shown {
     /// How many rows the terminal has been written since it was
     /// last cleared.
     rows: usize,
+    /// What the page said under its last line as it was written.
+    foot: Foot,
+}
+
+/// What a page says of itself under its last line, as a terminal
+/// was last written it.
+#[derive(Debug, Default)]
+struct Foot {
+    /// Its words, where the page said any.
+    said: Option<&'static str>,
+    /// How many rows of the terminal it stands on, the row of
+    /// nothing over it one: none until the page holds as many for
+    /// it to stand in the place of.
+    stands: u16,
+    /// The page's newest rows, unwritten while it says anything:
+    /// as many as it stands on, which take its place once it goes.
+    kept: Vec<u8>,
 }
 
 /// The squares a row is set in by at each of its ends.
@@ -222,8 +254,68 @@ impl Shown {
             queue!(out, MoveTo(0, 0), all, scrolled)?;
         }
         self.rows += rows(&drawn);
+        let foot = page.foot();
+        if !drawn.is_empty() || foot != self.foot.said {
+            drawn = self.footed(foot, drawn, inks)?;
+        }
         out.write_all(&drawn)?;
         out.flush()
+    }
+
+    /// How many squares a row's words have between the page's two
+    /// edges, where the terminal's width is known.
+    fn room(&self) -> Option<usize> {
+        self.wide.map(|wide| wide.saturating_sub(2 * EDGE).max(1))
+    }
+
+    /// What a terminal is written for the rows `drawn` of a page
+    /// that says `foot` under its last line: what it said there is
+    /// taken off, then come the rows kept from under it and those
+    /// drawn, but for the newest the foot now stands in the place
+    /// of, and the foot. The cursor is left under the last row
+    /// written, as it is with nothing said there, so the window's
+    /// own cursor rides it to the same place each time. Into a
+    /// pipe, where nothing says a width, it says nothing.
+    fn footed(
+        &mut self,
+        foot: Option<&'static str>,
+        drawn: Vec<u8>,
+        inks: &Inks,
+    ) -> io::Result<Vec<u8>> {
+        let was = std::mem::take(&mut self.foot);
+        let mut written = Vec::new();
+        if was.stands > 0 {
+            let down = Clear(ClearType::FromCursorDown);
+            queue!(written, MoveToPreviousLine(was.stands), down)?;
+        }
+        let mut newest = was.kept;
+        newest.extend(drawn);
+        let Some((said, room)) = foot.zip(self.room()) else {
+            written.extend(newest);
+            return Ok(written);
+        };
+        let mut under = Vec::new();
+        queue!(under, Print("\r\n"))?;
+        let marked = Marked::plain(said);
+        for piece in broken(&marked.text, room) {
+            row(Kind::Missing, &marked, piece, inks, &mut under)?;
+        }
+        let takes = rows(&under);
+        let ends: Vec<usize> = ends(&newest).collect();
+        // Fewer rows than it takes are kept with no foot written:
+        // taken off them, it would leave rows of nothing.
+        let stands = ends.len() >= takes;
+        let over = ends.len().saturating_sub(takes).checked_sub(1);
+        let kept = newest.split_off(over.map_or(0, |last| ends[last]));
+        written.extend(newest);
+        if stands {
+            written.extend(under);
+        }
+        let stands = if stands { takes } else { 0 };
+        let stands = u16::try_from(stands).unwrap_or(u16::MAX);
+        let said = Some(said);
+        self.foot = Foot { said, stands, kept };
+        Ok(written)
     }
 
     /// Writes `out` what stands in the page's place while none of
@@ -235,7 +327,7 @@ impl Shown {
     ///
     /// The terminal couldn't be written to.
     pub fn waits(&mut self, said: &[&str], inks: &Inks, out: &mut impl Write) -> io::Result<()> {
-        let Some(room) = self.wide.map(|wide| wide.saturating_sub(2 * EDGE).max(1)) else {
+        let Some(room) = self.room() else {
             return Ok(());
         };
         let mut drawn = Vec::new();
@@ -256,7 +348,7 @@ impl Shown {
     /// Draws what the page says of itself, `said`, as a line that
     /// is none of the talk's, cut to a row where a width is known.
     fn noted(&self, said: &str, inks: &Inks, out: &mut Vec<u8>) -> io::Result<()> {
-        let room = self.wide.map(|wide| wide.saturating_sub(2 * EDGE).max(1));
+        let room = self.room();
         let said = Marked::plain(&room.map_or(said.to_owned(), |room| cut(said, room)));
         for piece in broken(&said.text, room.unwrap_or(0)) {
             row(Kind::Missing, &said, piece, inks, out)?;
@@ -269,6 +361,7 @@ impl Shown {
         self.lines.clear();
         self.fenced = false;
         self.rows = 0;
+        self.foot = Foot::default();
     }
 
     /// The newest rows of a page `drawn` from its top, as many as
@@ -297,7 +390,7 @@ impl Shown {
     /// Draws the lines of the page that weren't drawn yet, each row
     /// ended as `row` ends one, and takes them as written.
     fn draw(&mut self, lines: &[Line], inks: &Inks, out: &mut Vec<u8>) -> io::Result<()> {
-        let room = self.wide.map(|wide| wide.saturating_sub(2 * EDGE).max(1));
+        let room = self.room();
         let mut above = self.lines.last();
         let gained = &lines[self.lines.len()..];
         for (at, line) in gained.iter().enumerate() {
@@ -710,6 +803,85 @@ mod tests {
         let whole = format!("{CLEARED}{first}\r\n It failed.{END}");
         assert_eq!(written(&mut shown, &talk, &INKS), whole, "the page whole");
         assert_eq!(written(&mut shown, &talk, &INKS), "", "nothing new again");
+    }
+
+    #[test]
+    fn what_a_page_says_under_its_last_line_stands_in_its_newest_rows_place_as_it_gains() {
+        let said = |nth: usize| replied(&format!("e{nth}"), &format!("reply {nth}"));
+        let rows = |from: usize, to: usize| -> String {
+            let rows = (from..=to).map(|nth| format!(" reply {nth}{END}"));
+            rows.collect::<Vec<_>>().concat()
+        };
+        let mut talk = page(&[said(1), said(2), said(3), said(4)]);
+        talk.comes_whole(true);
+        let mut shown = Shown::default();
+        let piped = written(&mut shown, &talk, &INKS);
+        assert_eq!(piped, rows(1, 4), "into a pipe, the talk alone");
+        let mut shown = Shown::default();
+        shown.to(Some(60));
+        // A row of nothing, then its words broken as any line's.
+        let muted = "\u{1b}[38;5;7m";
+        let foot = format!(
+            "\r\n{muted} This talk is still being read, oldest first: a machine it{END}\
+             {muted} comes through can't give its newest first yet.{END}"
+        );
+        // Up to the row of nothing, and all from there down gone.
+        let off = "\u{1b}[3F\u{1b}[J";
+        // Its three rows stand where the page's newest three will.
+        let first = format!("{}{foot}", rows(1, 1));
+        assert_eq!(written(&mut shown, &talk, &INKS), first, "under the talk");
+        assert_eq!(written(&mut shown, &talk, &INKS), "", "nothing new");
+        talk.take(&said(5).to_string());
+        let gained = format!("{off}{}{foot}", rows(2, 2));
+        let wrote = written(&mut shown, &talk, &INKS);
+        assert_eq!(wrote, gained, "under what it gained");
+        // A terminal of another width is written the page again, and
+        // nothing stands there to be taken off.
+        shown.to(Some(61));
+        let again = written(&mut shown, &talk, &INKS);
+        let whole = format!("{CLEARED}{}{foot}", rows(1, 2));
+        assert_eq!(again, whole, "written anew");
+        talk.comes_whole(false);
+        let read = format!("{off}{}", rows(3, 5));
+        let wrote = written(&mut shown, &talk, &INKS);
+        assert_eq!(wrote, read, "read, so its newest rows in its place");
+        talk.take(&said(6).to_string());
+        let wrote = written(&mut shown, &talk, &INKS);
+        assert_eq!(wrote, rows(6, 6), "and off for good");
+    }
+
+    #[test]
+    fn what_a_page_says_under_itself_waits_for_as_many_rows_as_it_stands_in_the_place_of() {
+        let said = |nth: usize| replied(&format!("e{nth}"), &format!("reply {nth}"));
+        let row = |nth: usize| format!(" reply {nth}{END}");
+        let mut talk = page(&[said(1)]);
+        talk.comes_whole(true);
+        let mut shown = Shown::default();
+        // At his width its words are one row under a row of nothing.
+        shown.to(Some(139));
+        let foot = format!(
+            "\r\n\u{1b}[38;5;7m This talk is still being read, oldest first: a machine it \
+             comes through can't give its newest first yet.{END}"
+        );
+        let off = "\u{1b}[2F\u{1b}[J";
+        // Taken off a page of fewer rows than its own, it would
+        // leave rows of nothing under the page's last.
+        let wrote = written(&mut shown, &talk, &INKS);
+        assert_eq!(wrote, "", "one row is none to stand in the place of");
+        talk.take(&said(2).to_string());
+        assert_eq!(written(&mut shown, &talk, &INKS), foot, "two rows are");
+        talk.take(&said(3).to_string());
+        let gained = format!("{off}{}{foot}", row(1));
+        let wrote = written(&mut shown, &talk, &INKS);
+        assert_eq!(wrote, gained, "under the row it gained");
+        let mut short = page(&[said(1)]);
+        short.comes_whole(true);
+        let mut shown = Shown::default();
+        shown.to(Some(139));
+        assert_eq!(written(&mut shown, &short, &INKS), "", "kept, as before");
+        short.comes_whole(false);
+        let wrote = written(&mut shown, &short, &INKS);
+        assert_eq!(wrote, row(1), "read, so written with nothing to take off");
     }
 
     #[test]

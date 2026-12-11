@@ -29,7 +29,7 @@
 //! The record is asked for from its newest, and the talk before
 //! that behind it (`newest`). A node from before the words that
 //! ask so says the whole log from its first entry, which is read
-//! as it comes, under a first line that says why its newest is
+//! as it comes, over a last line that says why its newest is
 //! last.
 //!
 //! Each wait is for a whole line of the node's, counted from a
