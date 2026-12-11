@@ -2210,8 +2210,8 @@ mod tests {
             );
             assert_eq!(
                 dialled.hello_within,
-                Some(NAMED_HELLO_WITHIN),
-                "so its hello is bounded as a named machine's is, at its {dial} dial"
+                Some(UNNAMED_HELLO_WITHIN),
+                "and its hello keeps the longer bound while nothing is heard, at its {dial} dial"
             );
         }
         let pinned_elsewhere = Program {
@@ -2278,31 +2278,45 @@ mod tests {
         );
     }
 
+    /// Has the far end of `connection`, a program that says back
+    /// what it is told, say a line this end reads.
+    async fn said_back(connection: &mut Connection) {
+        connection
+            .writing
+            .write_all(b"hello\n")
+            .await
+            .expect("the link takes words");
+        let mut said = [0; 6];
+        connection
+            .reading
+            .read_exact(&mut said)
+            .await
+            .expect("the far end says them back");
+    }
+
     // Council 000002 of 9 December 2026 (F16, F23): a program that
     // had named no machine this run had no bound on its hello, and
     // on a node just started every way is such a one but the way
     // its node dials a machine it made by, so a tunnel that
     // wedged silently then was waited on for good: nothing ended its
-    // program and nothing dialled its machine again.
+    // program and nothing dialled its machine again. The sooner
+    // bound came with the machine's name until the change after 11
+    // December 2026, and comes now once the far end is first heard
+    // over the way in this run of its node.
     #[tokio::test]
-    async fn a_program_bounds_the_hello_of_a_machine_not_yet_named_and_sooner_once_it_is() {
+    async fn a_program_bounds_the_hello_of_a_machine_not_yet_heard_and_sooner_once_it_is() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let program = Program {
-            program: provider(dir.path(), "exec cat\n"),
-            place: "sandbox-1".to_owned(),
-            named: Arc::default(),
-            booked: None,
-            worker: true,
-        };
+        let mut program = Program::parse("link:sandbox-1").expect("a program and a place");
+        program.program = provider(dir.path(), "exec cat\n");
 
-        let making = program.dial("work").await.expect("the program starts");
+        let mut making = program.dial("work").await.expect("the program starts");
         assert_eq!(
             making.hello_within,
             Some(Duration::from_secs(900)),
-            "a machine not yet named may be met for the first time, so its hello has \
+            "a machine not yet heard may be met for the first time, so its hello has \
              fifteen minutes, and no longer"
         );
-        program.named.set("skiff".to_owned()).expect("named once");
+        said_back(&mut making).await;
         let made = program
             .dial("work")
             .await
@@ -2310,7 +2324,64 @@ mod tests {
         assert_eq!(
             made.hello_within,
             Some(NAMED_HELLO_WITHIN),
-            "a machine named is dialled afresh when it doesn't say hello in time"
+            "a machine heard is dialled afresh when it doesn't say hello in time"
+        );
+    }
+
+    // The way a node dials a machine it made by is named from its
+    // book before any link, so the five minutes of a machine named
+    // bounded its first dial: the one whose program may first read
+    // the key its machine is proved by, which takes five to eight
+    // minutes the once (9R6RA6 34ab0aa0), and was so ended once and
+    // dialled again (KP0L6A 2b4621f7). The longer bound stands until
+    // the far end is first heard over the way in this run, whatever
+    // name the way holds, and a way that closed unheard heard nothing.
+    #[tokio::test]
+    async fn a_way_named_ahead_has_the_long_hello_until_its_far_end_is_heard() {
+        let named_ahead = |dir: &std::path::Path, body: &str| {
+            let mut way = Program::parse("link:sandbox-1").expect("a program and a place");
+            way.program = provider(dir, body);
+            way.named = Arc::new(OnceLock::from("skiff".to_owned()));
+            way.booked = Some("skiff".to_owned());
+            way
+        };
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let way = named_ahead(dir.path(), "exec cat\n");
+        let copied = way.clone();
+        for dial in ["first", "second"] {
+            let unheard = way.dial("work").await.expect("the program starts");
+            assert_eq!(
+                unheard.hello_within,
+                Some(UNNAMED_HELLO_WITHIN),
+                "a way named ahead and not yet heard over has fifteen minutes, at its {dial} dial"
+            );
+        }
+        let mut heard = way.dial("work").await.expect("the program starts");
+        said_back(&mut heard).await;
+        for (way, which) in [(&way, "the way"), (&copied, "a copy of it made before")] {
+            let after = way.dial("work").await.expect("the program starts");
+            assert_eq!(
+                after.hello_within,
+                Some(NAMED_HELLO_WITHIN),
+                "once its far end is heard, {which} is bounded sooner"
+            );
+        }
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let way = named_ahead(dir.path(), "exit 0\n");
+        let mut closed = way.dial("work").await.expect("the program starts");
+        let mut said = Vec::new();
+        closed
+            .reading
+            .read_to_end(&mut said)
+            .await
+            .expect("its output closes");
+        assert_eq!(said, b"", "the program said nothing");
+        let after = way.dial("work").await.expect("the program starts");
+        assert_eq!(
+            after.hello_within,
+            Some(UNNAMED_HELLO_WITHIN),
+            "a way that closed with nothing said was not heard over"
         );
     }
 
