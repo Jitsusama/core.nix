@@ -71,6 +71,7 @@ use crate::verbs;
 use crate::wrote::Written;
 
 mod finding;
+mod focus;
 mod named;
 mod recording;
 mod seeking;
@@ -351,10 +352,9 @@ pub struct Window<Out: Write> {
     /// Where the cell shown is said to the desktop's shell while the
     /// window's terminal has the focus.
     shows: Shows,
-    /// Whether the window's terminal has the focus, as far as it has
-    /// said: it says nothing as the window opens, when it's taken to
-    /// have it.
-    looked_at: bool,
+    /// Whether the window's terminal has the focus, and what the
+    /// cell shown has been told of it (focus.rs).
+    focus: focus::Focus,
     /// What he has seen of each cell: the turn each had last taken
     /// as this window showed it.
     seen: Seen,
@@ -525,7 +525,7 @@ impl<Out: Write> Window<Out> {
             leaves: chords::leaving(opens.tells),
             where_he_was: opens.last,
             shows: opens.shows,
-            looked_at: true,
+            focus: focus::Focus::taken(),
             seen: opens.seen,
             recorded,
             opener: opener::here(|name| std::env::var(name).ok()),
@@ -598,11 +598,12 @@ impl<Out: Write> Window<Out> {
             _ => None,
         };
         match &told {
-            Told::Terminal(Event::FocusLost, _) => self.looked_at = false,
-            Told::Terminal(Event::FocusGained, _) => self.looked_at = true,
+            Told::Terminal(Event::FocusLost, _) => self.focus.has = false,
+            Told::Terminal(Event::FocusGained, _) => self.focus.has = true,
             _ => {}
         }
         let ended = self.heard(told);
+        self.says_the_focus();
         // A join that ended with its session ends the window after
         // all where the buffer asked for in its place didn't open:
         // the node refused it, its join failed or Escape left it.
@@ -615,7 +616,7 @@ impl<Out: Write> Window<Out> {
         // The cell shown is said for as long as he looks at a window
         // still open on one, and whichever cell that has come to be.
         // A record over it is what he looks at, and its cell isn't.
-        if self.looked_at && matches!(ended, Ok(None)) && !self.reads_a_record() {
+        if self.focus.has && matches!(ended, Ok(None)) && !self.reads_a_record() {
             self.shows.keep(&self.cell.address);
         } else {
             self.shows.gone();
@@ -8400,6 +8401,62 @@ mod tests {
         opened.window.hear(gained).expect("it hears");
         assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("GATE01"));
         assert_eq!(shown_under(&state, "GATE01").as_deref(), Some("GATE01"));
+    }
+
+    #[test]
+    fn a_cell_that_asks_is_told_where_the_focus_is_as_it_asks_and_once_as_it_changes() {
+        let hears = |opened: &mut Opened, event: Event| {
+            let told = Told::Terminal(event, Instant::now());
+            opened.window.hear(told).expect("it hears");
+        };
+        // Asked with the focus the window's all along, which no
+        // terminal says again: the cell is told all the same. What
+        // it is told its own terminal echoes, a control spelt out.
+        let asks = "printf '\\033[?1004h'; sleep 30";
+        let mut opened = window_on(opens_on(asks, Came::Named), (60, 9));
+        opened.until("^[[I");
+        // The terminal saying what it said last is nothing new.
+        for event in [
+            Event::FocusGained,
+            Event::FocusLost,
+            Event::FocusLost,
+            Event::FocusGained,
+        ] {
+            hears(&mut opened, event);
+        }
+        let (rows, _) = opened.until("^[[I^[[O^[[I");
+        let twice = |row: &String| row.contains("^[[I^[[I") || row.contains("^[[O^[[O");
+        assert!(!rows.iter().any(twice), "told twice over: {rows:?}");
+        // One that hasn't asked is told nothing, and is told where
+        // the focus is as it asks: gone, here.
+        let later = "read -r go; printf '\\033[?1004h'; echo asked; sleep 30";
+        let mut opened = window_on(opens_on(later, Came::Named), (60, 9));
+        hears(&mut opened, Event::FocusLost);
+        opened.window.joined.write(b"go\n".to_vec());
+        let (rows, _) = opened.until("^[[O");
+        assert!(
+            !rows.iter().any(|row| row.contains("^[[I")),
+            "told of a focus it never had: {rows:?}"
+        );
+        // One that stops asking and asks again, as a harness begun
+        // again does, is told again though nothing changed.
+        let again = "printf '\\033[?1004h'; read -r go; printf '\\033[?1004l'; echo off; \
+                     read -r go; printf '\\033[?1004h'; echo on; read -r told; \
+                     echo heard ${#told}; sleep 30";
+        let mut opened = window_on(opens_on(again, Came::Named), (60, 9));
+        opened.until("^[[I");
+        opened.window.joined.write(b"go\n".to_vec());
+        opened.until("off");
+        hears(&mut opened, Event::FocusGained);
+        opened.window.joined.write(b"go\n".to_vec());
+        opened.until("on");
+        hears(&mut opened, Event::FocusGained);
+        // Three letters say the focus is its terminal's: its line
+        // ended, it says how many it was told.
+        opened.window.joined.write(b"\n".to_vec());
+        let (rows, _) = opened.until("heard");
+        let told = rows.iter().any(|row| row.contains("heard 3"));
+        assert!(told, "not told as it asked again: {rows:?}");
     }
 
     #[test]

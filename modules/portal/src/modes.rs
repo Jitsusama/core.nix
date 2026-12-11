@@ -731,9 +731,9 @@ impl Modes {
                 typed.insert_str(self.caret.at(typed), line);
                 return self.pasted();
             }
-            // A paste is the cell's only while the keys are; focus is
-            // told to it always, since the window is its terminal.
-            let passes = self.mode == Mode::Cell || !matches!(event, Event::Paste(_));
+            // A paste is the cell's only while the keys are. Where
+            // the focus is the window tells it (window/focus.rs).
+            let passes = self.mode == Mode::Cell && matches!(event, Event::Paste(_));
             return keys::typed(event, cell)
                 .filter(|_| passes)
                 .map(Does::Send)

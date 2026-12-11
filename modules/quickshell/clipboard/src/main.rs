@@ -928,7 +928,9 @@ impl History {
     /// A picture as it's kept: the one kept already when it's the same
     /// picture, or else a new one in its own file. None when it's empty, as
     /// one is whose program closed before handing it over, when pictures
-    /// aren't kept, or when its file can't be written.
+    /// aren't kept, or when its file can't be written, which is said as
+    /// a text copy's is (`keep_text`): unsaid, a picture copied was
+    /// listed nowhere with no word why (a council, 2026-12-11).
     fn picture(&mut self, kind: &'static str, bytes: &[u8]) -> Option<Content> {
         if bytes.is_empty() {
             return None;
@@ -948,7 +950,17 @@ impl History {
             .files
             .as_ref()?
             .join(format!("{id}.{}", extension(kind)));
-        files::written(&path, bytes).ok()?;
+        let kept = files::written(&path, bytes);
+        if let Err(error) = &kept
+            && !self.unkept
+        {
+            eprintln!(
+                "A picture copied can't be kept as {}: {error}. It isn't listed.",
+                path.display()
+            );
+        }
+        self.unkept = kept.is_err();
+        kept.ok()?;
         self.next += 1;
         Some(Content::Picture(Picture {
             id,
@@ -1380,11 +1392,18 @@ impl Dispatch<ExtDataControlSourceV1, ()> for State {
                         Some(Content::Text(text)) => {
                             let _ = file.write_all(text.as_bytes());
                         }
-                        Some(Content::Picture(picture)) => {
-                            if let Ok(mut kept) = File::open(&picture.path) {
+                        // One whose file went from under this run,
+                        // as its directory removed does, gives
+                        // nothing, and says so.
+                        Some(Content::Picture(picture)) => match File::open(&picture.path) {
+                            Ok(mut kept) => {
                                 let _ = io::copy(&mut kept, &mut file);
                             }
-                        }
+                            Err(error) => eprintln!(
+                                "A kept picture can't be given back from {}: {error}.",
+                                picture.path.display()
+                            ),
+                        },
                         None => {}
                     }
                 });
@@ -2358,6 +2377,56 @@ mod tests {
             "a restart didn't leave out just the copy with no file"
         );
         assert_eq!(keys(&after), ["row:copies:2"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// The copies' directory removed under a run, as the unit that
+    /// removes it at the session's end does where it is stopped by
+    /// itself: the copies kept go once, and each copy after is kept and
+    /// listed again, so a restart takes those up.
+    #[test]
+    fn a_directory_removed_under_a_run_is_made_again_at_the_next_copy() {
+        let dir = directory("removed-under");
+        let mut kept = run_in(&dir, "s", 10);
+        kept.copied(text("one"));
+        fs::remove_dir_all(&dir).unwrap();
+        kept.copied(picture(b"two"));
+        kept.copied(text("three"));
+        assert!(
+            !kept.unkept && !kept.unlisted,
+            "a copy after its directory went wasn't kept, or its list not written"
+        );
+        assert_eq!(names(&dir), ["2.png", "3.txt", files::LIST]);
+        assert_eq!(
+            keys(&kept),
+            ["row:copies:3", "row:copies:2", "row:copies:1"],
+            "this run lost a row it holds in memory"
+        );
+        assert_eq!(
+            keys(&run_in(&dir, "s", 10)),
+            ["row:copies:3", "row:copies:2"],
+            "a restart didn't take up the copies kept since the directory went"
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A picture whose file can't be written is said, as a text copy's
+    /// is, and isn't listed. A directory under its name refuses the file.
+    #[test]
+    fn a_picture_that_cant_be_written_is_said_and_not_listed() {
+        let dir = directory("unwritten-picture");
+        let mut kept = run_in(&dir, "s", 10);
+        fs::create_dir(dir.join("1.png")).unwrap();
+        assert_eq!(
+            kept.copied(picture(b"one")),
+            None,
+            "a picture not kept was a copy"
+        );
+        assert!(
+            kept.unkept,
+            "a picture that couldn't be written wasn't said"
+        );
+        assert!(keys(&kept).is_empty(), "a picture not kept is listed");
         fs::remove_dir_all(dir).unwrap();
     }
 
