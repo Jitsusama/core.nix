@@ -3848,3 +3848,137 @@ fn what_is_read_of_a_receptor_keeps_how_many_units_are_wanted_of_it() {
     let shown = cells(&mycelium, &look(), false, &[]);
     assert!(shown.contains(" · 3 units wanted"), "{shown}");
 }
+
+/// The harbour with `more` sessions beside its own.
+fn harbour_with(more: Vec<Value>) -> Mycelium {
+    let [teams, mut sessions, machines] = records();
+    sessions.extend(more);
+    Mycelium::of("work", &teams, &sessions, &machines)
+}
+
+/// A session of `address` whose presence says it goes by each of
+/// `also` too, in that order.
+fn saying(address: &str, n: u8, also: &[&str]) -> Value {
+    let mut session = session(address, n, address, "idle", &[]);
+    let mut addresses = vec![address];
+    addresses.extend(also);
+    session["presence"] = json!({"addresses": addresses});
+    session
+}
+
+/// A session of `address` whose id ends in `tail`.
+fn ending_in(address: &str, n: u8, tail: &str) -> Value {
+    let mut session = session(address, n, address, "idle", &[]);
+    session["id"] = json!(format!("01a1d045-d5{:02x}-7000-8000-0000{tail}", 0x80 + n));
+    session
+}
+
+/// What `asked` names in `mycelium`: its cell's name, or why none.
+fn named<'a>(mycelium: &'a Mycelium, asked: &str) -> Result<&'a str, String> {
+    mycelium.named_cell(asked).map(|each| each.name.as_str())
+}
+
+// A session says the addresses it goes by, and each session of a
+// quest may say its quest's address, which is one cell's name. So
+// the cell of a name is found before one that says it among its own.
+#[test]
+fn a_cell_is_found_by_its_name_before_any_that_says_it_among_its_addresses() {
+    let mycelium = harbour_with(vec![saying("CLAIM1", 5, &["BUSY01"])]);
+
+    for asked in ["BUSY01", "busy01"] {
+        assert_eq!(
+            named(&mycelium, asked),
+            Ok("BUSY01"),
+            "{asked} found another than the cell of that name, or neither"
+        );
+    }
+}
+
+// A session with no quest is named as its id ends, and ten of the
+// 129 rows of the owner's realm were so on 11 December 2026: it is
+// one cell, however many ways it goes by the word.
+#[test]
+fn a_cell_named_as_its_own_id_ends_is_one() {
+    let mycelium = harbour_with(vec![ending_in("EBA482F1", 5, "eba482f1")]);
+
+    for asked in ["EBA482F1", "eba482f1"] {
+        assert_eq!(
+            named(&mycelium, asked),
+            Ok("EBA482F1"),
+            "{asked} is one cell's name and the end of its own id"
+        );
+    }
+}
+
+// A presence is a session's own text. What it says as an address
+// names its cell only where it could be one, so a word of another
+// shape, as a title's may be, is never taken by saying it.
+#[test]
+fn a_word_that_could_be_no_address_finds_no_cell_that_says_it_as_one() {
+    let long = "a".repeat(33);
+    let mycelium = harbour_with(vec![saying("KELP02", 5, &["far-join", &long])]);
+
+    for asked in ["far-join", long.as_str()] {
+        assert_eq!(
+            named(&mycelium, asked),
+            Err(format!("no cell is named {asked}")),
+            "{asked} is no address, and found the cell that says it as one"
+        );
+    }
+}
+
+/// A session of `address` that says seventy more, `PAST0000` first and
+/// `PAST0069` last, as a session says its older addresses first.
+fn saying_seventy(address: &str) -> Value {
+    let past: Vec<String> = (0..70).map(|n| format!("PAST{n:04}")).collect();
+    let past: Vec<&str> = past.iter().map(String::as_str).collect();
+    saying(address, 5, &past)
+}
+
+// Seen in the owner's realm on 11 December 2026: of 129 sessions one
+// said 106 addresses, each an older one of its own. A cell keeps the
+// sixty-four said last, so the oldest past them find none.
+#[test]
+fn the_oldest_addresses_a_session_says_past_sixty_four_find_no_cell() {
+    let mycelium = harbour_with(vec![saying_seventy("MANY01")]);
+
+    for asked in ["PAST0000", "PAST0005"] {
+        assert_eq!(
+            named(&mycelium, asked),
+            Err(format!("no cell is named {asked}")),
+            "{asked} is older than the sixty-four a cell keeps"
+        );
+    }
+}
+
+// A room lane reads another lane's record cut (`node::worker::cells`):
+// no id, and of its presence its folder alone. So there a cell is
+// named by its name or its title's words, and by nothing else it
+// said before the cut.
+#[test]
+fn a_record_cut_for_another_lane_is_found_by_its_name_and_title_alone() {
+    let mut cut = saying("CUT002", 5, &["EF5B865E"]);
+    cut["title"] = json!("Sliced thin");
+    cut["id"] = json!("01a1d045-d585-7000-8000-0000eba482f1");
+    let whole = cut.clone();
+    cut.as_object_mut()
+        .and_then(|cut| cut.remove("id"))
+        .expect("its id");
+    cut["presence"] = json!({"cwd": "/basin/trees/other"});
+    let mycelium = harbour_with(vec![cut]);
+
+    for asked in ["CUT002", "cut002", "sliced"] {
+        assert_eq!(
+            named(&mycelium, asked),
+            Ok("CUT002"),
+            "{asked} missed the cut record's cell"
+        );
+    }
+    for asked in ["EF5B865E", "eba482f1"] {
+        assert_eq!(
+            named(&mycelium, asked),
+            Err(format!("no cell is named {asked}")),
+            "{asked} found a cell by what {whole} said before it was cut"
+        );
+    }
+}
