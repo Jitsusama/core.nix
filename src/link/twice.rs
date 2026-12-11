@@ -168,6 +168,5 @@ impl Refused {
 /// its teller's own word.
 fn lives<T>((body, _): &(Value, T)) -> bool {
     let parked = body.get("state").and_then(Value::as_str) == Some("parked");
-    let ended = body.get("ended").is_some_and(|ended| !ended.is_null());
-    !parked && !ended
+    !parked && !super::says_ended(body)
 }

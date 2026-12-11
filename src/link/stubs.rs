@@ -820,7 +820,8 @@ pub fn linked(presences: &[Presence], there: &str) -> Vec<String> {
 /// What a room tells the machine that made it, `maker`, of who lives
 /// on the machines it links itself ([`super::shown`]): a stub, as a
 /// worker is told one, with no fence, of each session among
-/// `presences` living in reach by its own machine's word, on a machine
+/// `presences` living in reach by its own machine's word, which says
+/// of none told that it ended ([`super::says_ended`]), on a machine
 /// that is neither `maker` nor among `theirs`, those the maker said
 /// its own links reach too. No more than [`MOST_FROM`] of one machine,
 /// the first by their ids, with how many were left over that.
@@ -831,6 +832,7 @@ pub fn beside(
 ) -> (BTreeMap<String, Value>, usize) {
     let told = |presence: &&Presence| {
         presence.lives
+            && !super::says_ended(&presence.body)
             && presence.unreachable_since.is_none()
             && presence.body.get(RELAYED_FROM).is_none()
             && (presence.elsewhere.as_deref())
@@ -1217,9 +1219,12 @@ fn asked_once(linked: impl Fn(&str) -> Option<i64>) -> impl Fn(&str) -> Option<i
 }
 
 /// Whether `presence` lives and a link carries it at `now`, or a stub
-/// of it told still stands ([`stands_until`]).
+/// of it told still stands ([`stands_until`]): never one whose own
+/// word says it ended ([`super::says_ended`]), since a stub holds no
+/// `ended` and reads where it lands as a session there to send to.
 fn living(presence: &Presence, now: i64, linked: impl Fn(&str) -> Option<i64>) -> bool {
     presence.lives
+        && !super::says_ended(&presence.body)
         && presence.unreachable_since.is_none_or(|since| {
             let machine = presence.elsewhere.as_deref().unwrap_or_default();
             stands_until(since, machine, now, linked).is_some()

@@ -16080,9 +16080,11 @@ impl<S: Store> End<S> {
     /// Whether `presence` is of a session of this machine's own that
     /// lives, as this link says its sessions ([`Self::living`]): one
     /// living, one a host here woke, or, to an end that keeps a
-    /// parked session as parked, one parked since `boot`.
+    /// parked session as parked, one parked since `boot`, and none
+    /// whose own word says it ended ([`says_ended`]).
     fn lives_here(&self, presence: &store::Presence, boot: Option<&str>) -> bool {
         presence.elsewhere.is_none()
+            && !says_ended(&presence.body)
             && (presence.lives
                 || woken_here(presence)
                 || (self.said.parks && parked_in(&presence.body, boot)))
@@ -16287,10 +16289,25 @@ fn carried_in(told: &io::Result<Vec<Value>>, other: &str, session: &str) -> io::
 
 /// Whether `presence` stands for a session: one living, or one parked this
 /// boot, here or, as its machine says, on another, or one its pi host
-/// here woke ([`woken_here`]).
+/// here woke ([`woken_here`]), and none whose own word says it ended
+/// ([`says_ended`]).
 pub(crate) fn stands(presence: &store::Presence) -> bool {
     let boot = store::folders::boot_id();
-    presence.lives || parked_in(&presence.body, boot.as_deref()) || woken_here(presence)
+    !says_ended(&presence.body)
+        && (presence.lives || parked_in(&presence.body, boot.as_deref()) || woken_here(presence))
+}
+
+/// Whether the word `body` says its session ended: it names an `ended`
+/// that isn't null. A pi that goes on to another session, a new one,
+/// one resumed or one it rolls over to, says so of the one it left, as
+/// that session's last word, and runs on; and the store reads a word
+/// of this machine's as living while the process that wrote it runs,
+/// and another machine's as living whatever it says. So a link reads
+/// the word itself: a session that says it ended is said to no end as
+/// living, has no stub told of it and holds no name, whatever the
+/// store makes of its writer.
+fn says_ended(body: &Value) -> bool {
+    body.get("ended").is_some_and(|ended| !ended.is_null())
 }
 
 /// How long this node may see a session's machine out of reach before
