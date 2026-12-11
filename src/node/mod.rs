@@ -70,6 +70,7 @@ mod asker;
 mod asks_carry;
 pub use asker::Processes;
 mod begins_again;
+mod begun_died;
 mod begun_memory;
 mod cell;
 mod comes_back;
@@ -32384,6 +32385,8 @@ mod tests {
     mod comes_back;
     // And the sessions a boot ended, begun again.
     mod begins_again;
+    // And one begun whose hold ended before it was here.
+    mod begun_died;
     // And a return that can't be begun at the boot's first look.
     mod begun_later;
     // And every one begun at that look, by the agent declared.

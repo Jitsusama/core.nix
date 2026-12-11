@@ -816,6 +816,37 @@ up owing eighteen starts at once.
    refusal for its line or its folder (item 3); and the boot's end.
    No count ends it. Where no presence of the session is here the
    look can't tell, says so once and asks nothing.
+8. A HOLD THAT ENDED BEFORE ITS SESSION WAS HERE IS ASKED AGAIN, ON
+   ITEM 5's WAIT. A start is answered once its holder holds, so a
+   session begun again whose program then exits reads as begun
+   (`src/node/begun_died.rs`). The minute's look that keeps the
+   lines marks such a line as item 5 marks a refusal, with one wait
+   more than it was so marked before, only on word that the session
+   never said it was here: the hold kept how it ended and that is a
+   failure, the session doesn't run here, no hold here resumes it,
+   and no presence of it here was written since the begin. Where
+   the hold kept no end, a line with no tree is marked ten minutes
+   after the begin, on the word item 7 takes. NO NEW CLOCK: the
+   mark is the minute's look's and the ask item 1's look's. WHAT
+   BOUNDS IT: ONE SESSION COSTS ONE START each time item 5's wait
+   is over after a mark: 1, 2, 4, 8 and then 16 minutes after each
+   mark, and a mark comes at the first minute's look after the
+   hold's end, so never two starts of one session inside a minute
+   and, once doubled out, one each 17 minutes or so. WHAT ONE MORE
+   ASK COSTS: one start judged and held by this node, one login
+   shell, and whatever the program does before it ends; and at each
+   minute's look, for each line begun and not here, one listing of
+   the ends kept on this machine, 512 read at the most. THE HERD:
+   such lines are begun by item 1's look with every other, one
+   after another, none while memory is short or the person's stop
+   holds. NOTHING ENDS IT FOR GOOD while the boot lasts but the
+   session running here, a presence of it written since a begin, a
+   hold here that resumes it while it lies, its line let go, or a
+   refusal for its line or its folder (item 3). No count ends it: a
+   program that fails at every start is begun again each 17 minutes
+   or so until the machine boots, and the log says why once each
+   time. A HOLD ENDED AS ASKED, or whose program ended well, is
+   asked nothing.
 
 Red cases, in `src/node/tests/begins_again.rs`: three lines make
 three starts, in order, and none at the next look; a start that
@@ -843,4 +874,11 @@ asked are all begun at one look. In
 is left as begun while a hold here resumes it, marked once none
 does, told as waiting and asked again at the look that finds its
 wait over; and one whose presence was written since its begin is
-neither marked nor said.
+neither marked nor said. In `src/node/tests/begun_died.rs`: a
+session begun again whose hold kept a failing end is marked at the
+next look with the hold, the program it was begun as and how it
+ended, told as waiting, its last line said once, and asked again at
+the look that finds its wait over; and one with no tree whose hold
+kept no end is left as begun for ten minutes and marked after. A
+pin there: one whose hold was ended as asked, and one whose
+presence was written since its begin, are not marked.

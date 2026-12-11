@@ -27570,6 +27570,43 @@ which resumes it. Until 10 December 2026 the look read no presence,
 asked nothing again, and said that nothing ran of any such session
 that later ended.
 
+The same is asked of any session begun again, tree or none, whose
+hold ended before it said it was here. Each minute's look reads,
+for a line begun in this boot whose session isn't running here and
+that no hold here resumes, how the hold it was begun in ended: the
+newest end kept here of a hold that resumed the session and ended
+later than a minute before the begin. Where that end is a failure
+(not ended as asked, and not its program ending well) and no
+presence of the session here was written at or after the begin,
+the line is marked as a refusal that may pass, why `its hold HOLD,
+begun as PROGRAM, exited CODE before its session said it was here`
+(or `was killed by signal N`, or `ended before its program
+started`), and the log also says once `the hold HOLD that SESSION
+was begun again in showed last: LINE`, at most 200 characters of
+the last line the hold showed, where it showed one. PROGRAM is the
+word the holder was given, at most 120 characters of it: on a
+machine that declares what starts a session it is the declared
+word, so a machine whose declared word can't run where its holds
+run reads that word here. A hold ended as asked, or whose program
+ended well, is asked nothing: it is its person's. Where no end was
+kept, as of a holder that was killed, a line with a tree is judged
+as above, and a line with none the same way ten minutes after the
+begin, why `ten minutes after it was begun again it isn't here, no
+hold here resumes it and its presence here was last written before
+that, so it never said it was here`; where no presence of it is
+here, that look marks and says nothing. The count is the line's
+`"uncut"`, as above, and the line is asked again a minute after
+the first mark, doubling to sixteen. Meanwhile the session's row
+says `returning` as `waits`, why `it was begun and never said it
+was here, so it is begun once more`, which it says of a tree that
+wasn't entered too. No count ends it: a session
+whose program dies at every start is begun once each time that
+wait is over for as long as the boot lasts. Until 11 December 2026
+a line with no tree was never looked at again once begun: on a
+room booted that day three sessions were each begun in a hold that
+exited within a second, and each read `asked` for the rest of the
+boot, with nothing said.
+
 A line whose session was carried from here since its hold began,
 runs here or stands on another machine, or whose address another
 session stands by, begins nothing and is taken away, which the log

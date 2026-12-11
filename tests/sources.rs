@@ -952,6 +952,11 @@ const READS_A_SESSIONS_AT: &[(&str, &str)] = &[
         "lays it on the session from what its presence says",
     ),
     (
+        "node/begun_died.rs",
+        "whether a session of this machine's, begun again in a hold that ended, was \
+         written since that begin",
+    ),
+    (
         "node/ended/asked.rs",
         "an end is the one asked of while its time is the same",
     ),

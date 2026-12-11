@@ -572,7 +572,7 @@ impl<S: Store> Shared<S> {
                 continue;
             }
             if line.boot != boot {
-                self.tree_unentered(&folder, line, &boot, sessions, now);
+                self.begun_gone(&folder, line, &boot, sessions, now);
                 continue;
             }
             let carried = (away.get_or_insert_with(|| self.carried_since())).get(&line.session);

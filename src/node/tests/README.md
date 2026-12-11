@@ -874,6 +874,12 @@ areas sharing one would hide one from a reader:
   hold began is begun as any other, a session two lines keep is
   begun by neither, and a start that fails, as one whose folder is
   gone does, is kept on its line and asked no more that boot.
+- `begun_died.rs`: a session begun again whose hold ended before it
+  said it was here. One whose hold kept a failing end is marked as
+  waiting at the next look, with the hold, the program it was begun
+  as and how it ended, and is asked again once its wait is over; one
+  with no tree whose hold kept no end is marked ten minutes on; one
+  whose hold was ended as asked, or that ran since, is left as begun.
 - `begun_whole.rs`: every session a boot ended, begun at the node's
   first look. Five are begun at one look; a line refused for good
   costs no other its turn; a machine that declares its agent by a

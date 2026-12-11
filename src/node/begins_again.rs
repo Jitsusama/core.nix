@@ -100,7 +100,7 @@ const UNMODELLED: &str = "which is no one model's plain name, so no start of it 
 /// asked again after its first such refusal, where nothing this
 /// machine declares or lacks changes first: a look comes each
 /// minute, so the next look but one at the soonest.
-const WAITS_FIRST: i64 = 60;
+pub(super) const WAITS_FIRST: i64 = 60;
 
 /// The most seconds such a line waits, sixteen minutes, which the
 /// wait doubles to and stays at for as long as the boot lasts: no
