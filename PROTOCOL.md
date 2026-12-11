@@ -5860,9 +5860,10 @@ Three seams shape a link:
   as a worker's refusal reads them, those no other session living,
   parked or woken goes by, which may be none, in upper case, each once
   and in the order its session said them, so the node told judges the
-  session by the list its own node does and names it by the one it
-  signs with; until 11 December 2026 a stub listed every address by
-  its spelling, and of more than 64 the two nodes went by other names.
+  session by no address its own node doesn't, and names it by the one
+  it signs with unless another session goes by that one; until 11
+  December 2026 a stub listed every address by its spelling, and of
+  more than 64 the two nodes went by other names.
   Then `relayedFrom` naming the machine it lives
   on, and `state` and `title` shown as a log line shows them, cut
   to 120 characters, with `fence` where it is `none`, `fence` or
