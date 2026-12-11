@@ -9,7 +9,7 @@ use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 use serde_json::Value;
 use terminal_kit::layout::{cut, width};
 
-use super::{By, Told, Window};
+use super::{By, Told, UNDER, Window};
 use crate::cell::Joined;
 use crate::cells::{self, Cell, Order, Standing};
 use crate::finder::{self, Choice, Found, Lists, Shows};
@@ -159,7 +159,7 @@ impl<Out: Write> Window<Out> {
                 }
             }
             Step::Pages(halves) => {
-                let page = finder::page(self.columns, self.rows.saturating_sub(1));
+                let page = finder::page(self.columns, self.rows.saturating_sub(UNDER));
                 let rows = (i32::from(page) * halves / 2).abs().max(1) * halves.signum();
                 choice.by(rows, found);
             }
@@ -180,7 +180,7 @@ impl<Out: Write> Window<Out> {
         if self.sought().is_none() {
             return false;
         }
-        let fits = finder::fits(self.columns, self.rows.saturating_sub(1));
+        let fits = finder::fits(self.columns, self.rows.saturating_sub(UNDER));
         if !fits {
             // The first part is all a narrow line has room to say.
             self.modes
@@ -671,7 +671,7 @@ impl<Out: Write> Window<Out> {
             lit: self.rows_lit(),
             moving: matches!(self.modes.mode, Mode::Listed(_)),
         };
-        let rows = self.rows.saturating_sub(1);
+        let rows = self.rows.saturating_sub(UNDER);
         let caret = finder::draw(frame, rows, &shows, &self.theme);
         finder::unsearched(frame, rows, &shows, self.finding.unsearched, &self.theme);
         caret

@@ -25,9 +25,11 @@ use support::{Folder, StandIn, cell, start};
 use test_pace::Timed;
 
 const PORTAL: &str = env!("CARGO_BIN_EXE_portal");
+/// A terminal's eighty by twenty-four over the row under the line,
+/// so the line is the row it was: the twenty-fourth.
 const SIZE: Size = Size {
     columns: 80,
-    rows: 24,
+    rows: 25,
     square: (0, 0),
 };
 /// How long an idle host may take over any one step.
@@ -249,7 +251,7 @@ impl Running {
         self.press(KeyCode::Esc, KeyModifiers::NONE);
         self.until("normal mode named", |rows| names_normal(&rows[23]));
         self.type_in(":q");
-        self.until("the command typed", |rows| rows[23].starts_with("CMD :q"));
+        self.until("the command typed", |rows| rows[24] == ":q");
         self.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(self.ended(), Some(0), "closing it isn't a failure");
     }
@@ -496,7 +498,7 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         names_normal(&rows[23]) && !rows[23].contains("Gate on a Room")
     });
     running.type_in(":q");
-    running.until("the command typed", |rows| rows[23].starts_with("CMD :q"));
+    running.until("the command typed", |rows| rows[24] == ":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(running.ended(), Some(0), "closing it isn't a failure");
     assert_eq!(
