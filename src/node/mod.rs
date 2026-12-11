@@ -6106,6 +6106,13 @@ const HELD_HERE_WITHIN: Duration = Duration::from_secs(5);
 #[cfg(test)]
 const HELD_HERE_WITHIN: Duration = through::HELD_ASKED;
 
+/// What a carry this node carries on is answered for the start of
+/// its quest's own trees where it asked a start before and none it
+/// asked began anywhere ([`Shared::asked_there`]): the trees are
+/// asked of no machine.
+const TREES_ALONE: &str = "each start this carry asked before it began nowhere, so its \
+                           quest's own trees aren't laid there alone";
+
 /// What became of the starts a carry asked of this node as it was
 /// carried on, counted as each is answered, so a carry that fails at
 /// its start step with no start of it begun anywhere is told from
@@ -6128,8 +6135,9 @@ struct StartsCame {
     asked: u32,
     /// Those of them that didn't start and began nowhere: this node
     /// refused it as it admitted it, placement here answered nowhere,
-    /// or the link it went to answered that nothing began where it
-    /// goes.
+    /// the link it went to answered that nothing began where it
+    /// goes, or it was the quest's own trees' and this node asked it
+    /// of no machine ([`TREES_ALONE`]).
     nowhere: u32,
     /// Whether the start being asked now began nowhere by what is
     /// known of it so far: placement here answered nowhere for it,
@@ -6265,7 +6273,9 @@ impl CarryStarts {
     /// placement answering nowhere, or by the link it went to in
     /// words that prove nothing began where it goes
     /// ([`Shared::start_went`]), and none went to a link that
-    /// answered otherwise or not at all. A start refused otherwise
+    /// answered otherwise or not at all; or it was its quest's own
+    /// trees', which this node asks of no machine once the starts
+    /// before it read so ([`Shared::asked_there`]). A start refused otherwise
     /// proves nothing, as one asked again under a name an earlier
     /// ask went out by, so one such leaves this unsaid. Until 10
     /// December 2026 one refused as it was admitted left it unsaid
@@ -23076,7 +23086,10 @@ impl<S: Store> Shared<S> {
     /// there again, counting nothing more.
     ///
     /// One asked as a carry this node carries on is counted as it is
-    /// answered ([`CarryStarts`]).
+    /// answered ([`CarryStarts`]). Such a carry's start of its
+    /// quest's own trees is asked of no other machine where the
+    /// carry asked a start before it and none it asked began
+    /// anywhere ([`Self::asked_there`]).
     async fn start(&self, asked: Start) -> Reply {
         if let Some(starts) = &self.carry_starts {
             starts.asking();
@@ -24210,7 +24223,10 @@ impl<S: Store> Shared<S> {
     /// sessions it told first, and one whose every start this
     /// node's placement answered nowhere has its session brought
     /// back here ([`Self::carry_failed`]), where trees sent on
-    /// alone would leave it closed here and started nowhere. Until
+    /// alone would leave it closed here and started nowhere; where
+    /// each start it asked before began nowhere by any reading,
+    /// its trees' start is asked of no link, though placed
+    /// ([`Self::asked_there`]). Until
     /// our council read it the trees went on as soon as a start
     /// went to a link, so into the room that had just refused
     /// their session.
@@ -27069,9 +27085,12 @@ impl<S: Store> Shared<S> {
             let reply = self.start_on(machine.clone(), asked.clone(), fenced).await;
             // Refused by its machine's own hold, alone or as a relay taken
             // as an agent's, it began nothing there, so it weighs there no
-            // longer (followups 454 and 495).
+            // longer (followups 454 and 495). Nor do a carry's trees this
+            // node asked of no link.
             if let Err(why) = &reply
-                && (held_there_already(why, &machine, &named) || self.asker_hung_up(why))
+                && (held_there_already(why, &machine, &named)
+                    || self.asker_hung_up(why)
+                    || why == TREES_ALONE)
             {
                 self.lock().starts.unplaced(&machine, weighed);
             }
@@ -28153,6 +28172,21 @@ impl<S: Store> Shared<S> {
     /// judges one is asked. One under a name that may have landed there is
     /// asked there again, as its lead holds it. Its answer is waited on
     /// no longer than `within` ([`relayed_within`]).
+    ///
+    /// The start of a quest's own trees ([`crate::carry::lays`])
+    /// that a carry this node carries on asks is asked of no link
+    /// where the carry asked a start before it and none it asked
+    /// began anywhere ([`CarryStarts::none_left`]): it is refused
+    /// here and counted as begun nowhere ([`TREES_ALONE`]), so the
+    /// carry still reads as one of which nothing left. Placement
+    /// weighs such trees as any start first, and refuses them a
+    /// machine this node counts full in its own words
+    /// ([`Self::counts_arriving`]). Until 11 December 2026 trees it
+    /// placed went to the link, and a room that had refused the
+    /// session before it began it still began the trees, which
+    /// take no session's room there: a start of the carry had then
+    /// begun, and the session stayed closed here and started
+    /// nowhere.
     async fn asked_there(
         &self,
         machine: &str,
@@ -28161,6 +28195,12 @@ impl<S: Store> Shared<S> {
         within: Duration,
     ) -> Reply {
         self.asker_stands(&asked, machine)?;
+        if let Some(starts) = (self.carry_starts.as_ref()).filter(|starts| starts.none_left())
+            && crate::carry::lays(&asked.command).is_some()
+        {
+            starts.refused_unbegun();
+            return Err(TREES_ALONE.to_owned());
+        }
         let (there, folder) = (asked.once.clone(), asked.folder.clone());
         let answered = if reopens {
             self.asks.reopen_within(machine, asked, within).await
@@ -32179,6 +32219,8 @@ mod tests {
     mod starter_said;
     // And a quest's own trees arriving where all the sessions are held.
     mod trees_laid;
+    // And those trees where no start their carry asked before began.
+    mod trees_alone;
     // And those trees waiting for a link that dropped.
     mod trees_waited;
     // And what the log says of trees a room weighed as any start.

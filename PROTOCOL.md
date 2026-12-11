@@ -9497,7 +9497,7 @@ ordered it and in its log, with the step.
 
 One `start` step began none. Where every start the carry asked
 began nowhere, nothing of the carry runs where it went. A start
-began nowhere by one of four readings and no other. This node's own
+began nowhere by one of six readings and no other. This node's own
 placement answered it `nowhere`: so it is when the machine it goes
 to was stopped after the share. No link took the ask. The end of
 the link it went to refused it in words that open
@@ -9510,7 +9510,14 @@ it takes none now, or lacks what would begin one. By then its end
 had marked the quest's handover as taken from this machine, which
 lets that end take what this machine holds under its own folder of
 that handover and nothing more, and stands until a person takes the
-quest back there. The node keeps that
+quest back there. This machine's own node refused it as it admitted
+it, before it placed it anywhere: for the person's stop of agents'
+starts, or where whether that stop stands can't be told, or by the
+limits pacing agents. Or it is the start of the quest's own trees,
+which a whole carry asks after those of the sessions it told, and
+each start the carry asked before it began nowhere: the node asks
+it of no machine, since trees laid alone where the carry went
+would be a start of it begun there. The node keeps that
 failure by a step of its own, `start-unsent`, and does of it what it
 does at a `push` or `share` step, the word saying
 `"step": "start-unsent"`. A cell is told the carry's own `start`
@@ -11121,11 +11128,21 @@ node's refusal of a later one proves nothing. Until 10
 December 2026 such a start was counted among no starts that began
 nowhere, so a stop made while a session left closed it for good. A
 whole carry asks a
-start of the quest's own trees too, placed as any start is until a
-start of the carry began: where this node's own count still reads a
-place on `to` and that one begins there, as a room holding all it
-may still begins it, a start began and the session is not brought
-back. Where a start's answer was lost or
+start of the quest's own trees too, after those of the sessions it
+told. Where it asked a start before that one and each it asked
+began nowhere, the node asks the trees' start of no machine and
+counts it as begun nowhere, so the session is brought back as
+above and the trees stay in the handover: it is placed as any
+start is, refused in placement's own words where this node's count
+reads no place on `to`, and where placement gives it `to` it goes
+to no link and weighs there no longer. Until 11 December 2026 it
+went to the link where this node's own count still read a place on
+`to`, and began there, as a room holding all it may still begins
+it: a start had begun and the session was not brought
+back. Asked before any other start of the carry, or after
+one that doesn't read as begun nowhere, the trees' start is placed
+as any start is until a start of the carry began. Where a start's
+answer was lost or
 says anything else, where this node refused it otherwise, as for a
 session already coming back, and at any step after its start, it
 is brought back by nobody, since a start asked may have landed or
@@ -14972,7 +14989,9 @@ any start is; and so, at the node
 that carries a carry on, are that carry's trees until a start of it
 began there: a carry asks the starts of the sessions it told first,
 then its trees', then those of sessions it didn't tell, and one of
-which nothing began still ends `start-unsent`. While the trees'
+which nothing began still ends `start-unsent`: where each start
+asked before the trees' began nowhere, the trees' is asked of no
+machine (A Machine Easing Itself). While the trees'
 start runs, its machine's node counts it among the sessions it
 holds, so a start asked there meanwhile may be refused as full. The
 room a
