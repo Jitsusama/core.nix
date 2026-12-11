@@ -396,6 +396,26 @@ case, and none of it by knowing who asks:
    A turn asked at the socket is not counted, since the node can't see a
    window's program; ending a dial early is a rule of its own, not made.
 
+An end of a link asks at its own machine's node's socket too, and on no
+clock: who started the holds it says (`src/link/started.rs`) and, from
+the change after 11 December 2026, how its held sessions return after a
+boot and the holds they stood in before (`src/link/returns.rs`). Each
+asks inside a pass something else woke, as a store's change, an answer
+to the other ask, the pace's own due time or the minute's keep, with
+one ask of each kind out at a time for a link, its answer given 5 s.
+A hold named no starter
+is due again no sooner than 30 s on; a held session is due again no
+sooner than that whatever was said of it, and at once where another
+hold keeps it; a node that can't answer is asked of the same ones no
+sooner than that. The 30 s is a floor under passes other things wake
+and never a timer, so a link with nothing to say and no keep due asks
+nothing. An ask of returns names 1024 sessions at the most, those never
+asked about first and then those asked about longest ago, and none the
+link leaves untold, as a worker that tells another few does. It costs
+the node one read of its rows; the far end then hears, at once, the
+presence of each session a word of which moved, and nothing where none
+did.
+
 ## 9. A Start Asked While a Room's Node Restarts
 
 A take of a build restarts a room's node, and for those seconds no node

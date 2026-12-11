@@ -1,0 +1,174 @@
+//! What this machine's node says of the return after a boot of each of
+//! its held sessions, and of the holds each stood in before, which an
+//! end of a link says beside their presences so the other machine's rows
+//! say them too. A session no hold keeps has neither word: a boot
+//! brings back what a hold's line kept, into a hold.
+//!
+//! An end asks the node over its socket, as it asks who started its held
+//! sessions ([`super::started`]) and for the same cause: an end SSH
+//! started runs apart from the node, and reads no row. The ask runs in a
+//! task of its own, so a node slow to answer holds back none of the
+//! link's frames: presences go out with what is known so far, and again
+//! once an answer moves a word.
+//!
+//! Unlike a starter, either word moves while its session lives: another
+//! hold comes to keep it, and its return is asked, refused or let go. So
+//! a held session is asked about again, but no oftener than
+//! [`ASKED_AGAIN_AFTER`], with the next presence or the next minute's
+//! keep, whichever comes first, and at once where the hold that keeps it
+//! is no longer the one it was asked about under. The pace is a floor
+//! under passes other things wake, never a clock of its own. Where the
+//! node can't say, what it last said of a session stands until it says
+//! again, since a node away for a breath has taken no word back.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::time::Duration;
+
+use tokio::sync::mpsc;
+use tokio::time::Instant;
+
+use super::started::{self, Told, Unasked};
+use crate::wire::{Request, Response, Returned};
+
+/// How long a held session waits before its node is asked about it
+/// again. Its row's two words move seldom, at a boot and as a hold
+/// changes hands, and a hold that changed is asked about at once, so
+/// this bounds only how late a return's own steps cross.
+const ASKED_AGAIN_AFTER: Duration = Duration::from_secs(30);
+
+/// A held session of this machine as an ask names it: its id, and the
+/// id its holder keeps it by.
+type Held = (String, String);
+
+/// What one ask of the node found: the sessions it asked about, each
+/// with the hold that kept it then, and what the node said of each it
+/// said anything of, or why it said nothing.
+#[derive(Debug)]
+pub(super) struct Learned {
+    due: Vec<Held>,
+    answer: Result<BTreeMap<String, Returned>, Unasked>,
+}
+
+/// What an end knows its node to say of its machine's held sessions.
+#[derive(Debug)]
+pub(super) struct Returns {
+    /// What the node last said of each session it said anything of.
+    said: BTreeMap<String, Returned>,
+    /// When each held session was last asked about, answered or not,
+    /// and the hold that kept it then.
+    asked: BTreeMap<String, (Instant, String)>,
+    /// Whether an ask is out, so no second one goes while it is.
+    asking: bool,
+    /// Why asks found nothing since the node last answered, each kind
+    /// told once.
+    told: BTreeSet<Unasked>,
+    /// Where each ask's answer goes, for the link's loop.
+    learning: mpsc::UnboundedSender<Learned>,
+}
+
+impl Returns {
+    /// Nothing known yet, and where the answers to asks come out.
+    pub(super) fn new() -> (Self, mpsc::UnboundedReceiver<Learned>) {
+        let (learning, learned) = mpsc::unbounded_channel();
+        let returns = Self {
+            said: BTreeMap::new(),
+            asked: BTreeMap::new(),
+            asking: false,
+            told: BTreeSet::new(),
+            learning,
+        };
+        (returns, learned)
+    }
+
+    /// Forgets every session not among `held`, each there with the
+    /// hold that keeps it, and says which of them are due an ask at
+    /// `now`, as many as one ask names ([`Returned::MOST`]): those never
+    /// asked about, those whose hold has changed since they were, and
+    /// those asked about at least [`ASKED_AGAIN_AFTER`] before. Past
+    /// that many, those never asked about go first and then those
+    /// asked about longest ago, so none waits behind the same ones at
+    /// every ask; one left out for the count is due still at the next.
+    fn due(&mut self, held: &BTreeMap<&str, &str>, now: Instant) -> Vec<Held> {
+        self.said
+            .retain(|session, _| held.contains_key(session.as_str()));
+        self.asked
+            .retain(|session, _| held.contains_key(session.as_str()));
+        let mut due: Vec<(Option<Instant>, &str, &str)> = held
+            .iter()
+            .filter_map(|(session, by)| match self.asked.get(*session) {
+                None => Some((None, *session, *by)),
+                Some((at, under)) => (under.as_str() != *by
+                    || now.duration_since(*at) >= ASKED_AGAIN_AFTER)
+                    .then_some((Some(*at), *session, *by)),
+            })
+            .collect();
+        due.sort_unstable();
+        due.truncate(Returned::MOST);
+        due.into_iter()
+            .map(|(_, session, by)| (session.to_owned(), by.to_owned()))
+            .collect()
+    }
+
+    /// Asks the node on `node` what it says of those of the `held`
+    /// sessions that are due an ask, each there with the hold that keeps
+    /// it, in a task of its own, unless an ask is out already; its
+    /// answer comes out where [`Self::new`] said.
+    pub(super) fn ask(&mut self, node: &Path, held: &BTreeMap<&str, &str>) {
+        if self.asking {
+            return;
+        }
+        let due = self.due(held, Instant::now());
+        if due.is_empty() {
+            return;
+        }
+        self.asking = true;
+        let node = node.to_owned();
+        let learning = self.learning.clone();
+        tokio::spawn(async move {
+            let sessions = due.iter().map(|(session, _)| session.clone()).collect();
+            let said = |answer: Response| match answer {
+                Response::Returns(said) => Some(said),
+                _ => None,
+            };
+            let answer = started::answered(&node, &Request::Returns(sessions), said).await;
+            // The link has ended once nothing hears this.
+            let _ = learning.send(Learned { due, answer });
+        });
+    }
+
+    /// Keeps what one ask found, at `now`: what the end tells of it, as
+    /// of an ask of who started what ([`Told`]), and whether it moved
+    /// what the node says of any session, so its presence is owed again.
+    /// An ask the node didn't answer moves nothing: what it last said
+    /// stands.
+    pub(super) fn learned(&mut self, learned: Learned, now: Instant) -> (Option<Told>, bool) {
+        self.asking = false;
+        let Learned { due, answer } = learned;
+        let (said, told) = match answer {
+            Ok(said) => {
+                let again = !self.told.is_empty();
+                self.told.clear();
+                (Some(said), again.then_some(Told::Again))
+            }
+            Err(why) => (None, self.told.insert(why).then_some(Told::Unasked(why))),
+        };
+        let mut moved = false;
+        for (session, by) in due {
+            if let Some(said) = &said {
+                let before = match said.get(&session) {
+                    Some(now_said) => self.said.insert(session.clone(), now_said.clone()),
+                    None => self.said.remove(&session),
+                };
+                moved |= before.as_ref() != said.get(&session);
+            }
+            self.asked.insert(session, (now, by));
+        }
+        (told, moved)
+    }
+
+    /// What the node last said of `session`, where it said anything.
+    pub(super) fn of(&self, session: &str) -> Option<&Returned> {
+        self.said.get(session)
+    }
+}

@@ -84,6 +84,7 @@ mod paced;
 mod patch;
 mod reached;
 pub mod refused;
+mod returns;
 mod runs;
 mod said_again;
 pub(crate) mod secret;
@@ -2087,6 +2088,7 @@ async fn run_paced(
     let (answering, mut answered) = mpsc::unbounded_channel();
     let (runs, mut run_said) = Runs::new();
     let (starters, mut learned) = started::Starters::new();
+    let (returns, mut returns_learned) = returns::Returns::new();
     let inboxes = starting.as_ref().map(|starting| starting.steers.clone());
     let gates = gates_of(starting.as_ref());
     // Only an end the node keeps hears which links it lets rest.
@@ -2281,6 +2283,7 @@ async fn run_paced(
         refused_since: twice::Refused::default(),
         ended_here: twice::Ended::default(),
         starters,
+        returns,
         answering,
         marks: Arc::new(tokio::sync::Semaphore::new(MARKS_AT_ONCE)),
         marks_in_hand: Arc::new(tokio::sync::Semaphore::new(MARKS_IN_HAND)),
@@ -2428,6 +2431,9 @@ async fn run_paced(
                 }
                 Some(said) = run_said.recv() => end.run_said(said, &mut writing).await,
                 Some(found) = learned.recv() => end.learned(found, &mut writing).await,
+                Some(found) = returns_learned.recv() => {
+                    end.learned_returns(found, &mut writing).await
+                }
                 Some(answer) = next(&mut fared_heard) => {
                     end.fared_answered(answer);
                     Ok(())
@@ -5524,6 +5530,26 @@ pub fn taken_over_by(error: &io::Error) -> Option<&str> {
 /// once its node names one.
 type Sent = paced::Said;
 
+/// The holds `said`'s session stood in before and how its return
+/// stands, as its machine's node said them when it went
+/// ([`returns`]), each as a frame carries it: the return without
+/// its node's own sentence, which that node leaves out of its answer
+/// and this end would not pass on had it not.
+fn returned_of(said: &Sent) -> (Vec<String>, Option<Box<Returning>>) {
+    said.returned.as_ref().map_or((Vec::new(), None), |said| {
+        let unsaid = |returning: &Returning| {
+            Box::new(Returning {
+                said: None,
+                ..returning.clone()
+            })
+        };
+        (
+            said.held_before.clone(),
+            said.returning.as_ref().map(unsaid),
+        )
+    })
+}
+
 /// This machine's living sessions by id, each with its presence and the id
 /// a holder here keeps it by, if one does.
 type Living = BTreeMap<String, (Arc<Value>, Option<String>)>;
@@ -5757,6 +5783,10 @@ struct End<S: Store> {
     /// Who started this machine's held sessions, as its node's book says,
     /// said beside their presences.
     starters: started::Starters,
+    /// What this machine's node says of the return of its held
+    /// sessions, and of the holds each stood in before, said beside
+    /// their presences.
+    returns: returns::Returns,
     /// Where the answers to starts asked of this machine go, to be sent.
     answering: mpsc::UnboundedSender<(u64, Reply)>,
     /// The turns of the arrivals whose marks this end makes at once
@@ -14258,7 +14288,15 @@ impl<S: Store> End<S> {
     }
 
     /// Asks this machine's node, away from the link's loop, who started
-    /// those of the `living` sessions held here that are due an ask.
+    /// those of the `living` sessions held here that are due an ask,
+    /// and what it says of the return of each, and of the holds each
+    /// stood in before, that is due one ([`returns`]). A session no
+    /// hold here keeps is asked about in neither, so none another
+    /// machine's is, and one this link leaves untold, as a worker
+    /// that tells another few does ([`Self::fewer`]), is asked about
+    /// in the second not at all: the keep is handed every living
+    /// session and a pass only those told, and what the one asked of
+    /// an untold session the other would forget, each minute anew.
     fn ask_starters(&mut self, living: &BTreeMap<String, (Arc<Value>, Option<String>)>) {
         if let Some(node) = self.node.as_deref() {
             let held: Vec<&str> = living
@@ -14266,7 +14304,46 @@ impl<S: Store> End<S> {
                 .filter_map(|(_, held)| held.as_deref())
                 .collect();
             self.starters.ask(node, &held);
+            let held: BTreeMap<&str, &str> = living
+                .iter()
+                .filter(|(session, _)| !self.untold.contains(*session))
+                .filter_map(|(session, (_, held))| Some((session.as_str(), held.as_deref()?)))
+                .collect();
+            self.returns.ask(node, &held);
         }
+    }
+
+    /// Keeps what an ask of this machine's node found of the return of
+    /// its held sessions and of the holds each stood in before, telling
+    /// once of each way it couldn't say until it says again, and sends
+    /// the presences of those it moved a word of. What the node last
+    /// said of a session stands while it can't say, and the line says
+    /// so: on a link its node has yet to answer that is nothing.
+    async fn learned_returns(
+        &mut self,
+        found: returns::Learned,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let (told, moved) = (self.returns).learned(found, tokio::time::Instant::now());
+        match told {
+            Some(started::Told::Unasked(why)) => said!(
+                "{}'s node can't say how its held sessions return or the holds they stood in \
+                 before, so {} is told what it last said of each, where it said anything: {why}",
+                self.here,
+                self.other
+            ),
+            Some(started::Told::Again) => said!(
+                "{}'s node says again how its held sessions return and the holds they stood \
+                 in before, so {} is told what it says now",
+                self.here,
+                self.other
+            ),
+            None => {}
+        }
+        if moved {
+            self.send_presence(writing).await?;
+        }
+        Ok(())
     }
 
     /// Keeps what an ask of this machine's node found of who started its
@@ -15791,11 +15868,19 @@ impl<S: Store> End<S> {
             let joined = (held.as_deref())
                 .and_then(|held| self.joined.get(held))
                 .cloned();
-            let mut said = Sent::of(body, read, leases, held, started_by).joined(joined);
+            // What its node says of its return goes only beside a hold.
+            let returned = (held.as_deref())
+                .and_then(|_| self.returns.of(&session))
+                .cloned();
+            let mut said = Sent::of(body, read, leases, held, started_by)
+                .joined(joined)
+                .returned(returned);
             said.judge(&whole, pass);
             // A session new, or whose leases, holder or starter moved,
-            // goes at once; one whose far read moved goes when its pace
-            // allows, and one that only ticked when a minute does, or ten
+            // or what its node says of its return or of the holds it
+            // stood in before, goes at once; one whose far read moved
+            // goes when its pace allows, and one that only ticked when
+            // a minute does, or ten
             // to a worker, which reads a far `at` older by that much more
             // (`paced` says what by it), each as it then reads; one the
             // same as sent goes not.
@@ -15832,6 +15917,7 @@ impl<S: Store> End<S> {
             .filter(|_| self.said.patches)
             .map(|before| claimed(&before.body, before.joined.as_ref()))
             .and_then(|before| patch::between(&before, &body));
+        let (held_before, returning) = returned_of(said);
         match moved {
             Some(moved) => Frame::Patch {
                 session: session.to_owned(),
@@ -15840,8 +15926,8 @@ impl<S: Store> End<S> {
                 leases: Some(said.leases.clone()),
                 held: said.held.clone(),
                 started_by: said.started_by.clone(),
-                held_before: Vec::new(),
-                returning: None,
+                held_before,
+                returning,
             },
             None => Frame::Presence {
                 session: session.to_owned(),
@@ -15849,8 +15935,8 @@ impl<S: Store> End<S> {
                 leases: Some(said.leases.clone()),
                 held: said.held.clone(),
                 started_by: said.started_by.clone(),
-                held_before: Vec::new(),
-                returning: None,
+                held_before,
+                returning,
             },
         }
     }
@@ -15891,13 +15977,15 @@ impl<S: Store> End<S> {
     }
 
     /// Whether `session` was judged in this `pass`'s number by the
-    /// very `body` it says now, held as it is now and started by
-    /// whom its node names now, so nothing it is told by has moved;
-    /// one that wasn't is marked as judged so now, before it is.
+    /// very `body` it says now, held as it is now, started by whom
+    /// its node names now and returning as that node says now, so
+    /// nothing it is told by has moved; one that wasn't is marked as
+    /// judged so now, before it is.
     /// One never sent is judged, as is one whose last send was
     /// forgotten so that it is said again.
     fn judged(&mut self, session: &str, body: &Arc<Value>, held: Option<&str>, pass: u64) -> bool {
         let started_by = held.and_then(|held| self.starters.of(held));
+        let returned = held.and_then(|_| self.returns.of(session));
         let Some(before) = self.sent.get_mut(session) else {
             return false;
         };
@@ -15905,6 +15993,7 @@ impl<S: Store> End<S> {
         let same = before.judged(body, pass)
             && before.held.as_deref() == held
             && before.started_by.as_deref() == started_by
+            && before.returned.as_ref() == returned
             && before.joined.as_ref() == joined;
         if !same {
             before.judge(body, pass);
@@ -16378,14 +16467,15 @@ impl<S: Store> End<S> {
             if *said.body == *body {
                 continue;
             }
+            let (held_before, returning) = returned_of(said);
             let last = Frame::Presence {
                 session: presence.session,
                 body: claimed(&body, said.joined.as_ref()),
                 leases: Some(said.leases.clone()),
                 held: said.held.clone(),
                 started_by: said.started_by.clone(),
-                held_before: Vec::new(),
-                returning: None,
+                held_before,
+                returning,
             };
             send(writing, &last).await?;
         }
@@ -18438,6 +18528,7 @@ mod tests {
     mod nodes_own;
     mod other_words_narrowed;
     mod other_words_paced;
+    mod returns_said;
     mod stands;
     mod started_keys;
     mod starts_of;

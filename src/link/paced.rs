@@ -91,6 +91,7 @@ use tokio::time::{Duration, Instant};
 
 use crate::mesh;
 use crate::networks::kept::{self, Kept};
+use crate::wire::Returned;
 
 /// The least time between two sends of one session's presence over a
 /// link, when what a far end reads of it has moved.
@@ -161,8 +162,9 @@ const JUDGED: [&str; 2] = ["addresses", "groups"];
 const ACTED_ON: [&str; 3] = ["wake", "fence", "quest"];
 
 /// A living session's presence as last sent: its body, what of it far
-/// readers read, the leases it holds, the id its holder keeps it by and
-/// who started it, as its node names them.
+/// readers read, the leases it holds, the id its holder keeps it by,
+/// who started it, as its node names them, and what that node says of
+/// its return and of the holds it stood in before.
 #[derive(Debug)]
 pub struct Said {
     /// Its body, shared with the store's reading of it, so one unchanged
@@ -179,6 +181,9 @@ pub struct Said {
     /// What its holder counts of the terminals joined to it, as it
     /// goes under the link's own field of its body.
     pub joined: Option<Value>,
+    /// What its machine's node says of its return after a boot and of
+    /// the holds it stood in before, where it says either.
+    pub returned: Option<Returned>,
     /// Whether its leases moved as it went, so the next change a far end
     /// reads goes at once rather than on the pace.
     leases_moved: bool,
@@ -206,6 +211,7 @@ impl Said {
             held,
             started_by,
             joined: None,
+            returned: None,
             leases_moved: false,
             judged: None,
         }
@@ -215,6 +221,14 @@ impl Said {
     #[must_use]
     pub fn joined(mut self, joined: Option<Value>) -> Self {
         self.joined = joined;
+        self
+    }
+
+    /// This, its machine's node saying `returned` of its return and of
+    /// the holds it stood in before.
+    #[must_use]
+    pub fn returned(mut self, returned: Option<Returned>) -> Self {
+        self.returned = returned;
         self
     }
 
@@ -257,6 +271,7 @@ impl Said {
                 if before.leases != self.leases
                     || before.held != self.held
                     || before.started_by != self.started_by
+                    || before.returned != self.returned
                     || before.joined != self.joined
                     || (!Arc::ptr_eq(&before.body, &self.body)
                         && ROUTED
@@ -284,8 +299,10 @@ impl Said {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Going {
     /// Now, since it is new, or its leases, holder or starter moved, or
-    /// what a far end routes messages by, wakes it by or authorises by,
-    /// or it is the first change read since its leases moved.
+    /// what its node says of its return or of the holds it stood in
+    /// before, or what a far end routes messages by, wakes it by or
+    /// authorises by, or it is the first change read since its leases
+    /// moved.
     AtOnce,
     /// When its pace allows, since only what it says moved.
     Paced,
