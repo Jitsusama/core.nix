@@ -10,8 +10,8 @@
 # workstation role does for every account of a NixOS machine: systemd then
 # holds the socket from login and starts the daemon at the first ask
 # there. A machine that imports the sites without that module, which the
-# workstation role brings beside them, or one whose socket is gone, has
-# the page mounted and listed all the same, and the page says that no
+# workstation role brings to every account, or one whose socket is gone,
+# has the page mounted and listed all the same, and the page says that no
 # disk-account daemon runs on this machine; where one runs and doesn't
 # answer it says so, or, where it has heard the account, keeps what it
 # drew and says since when that isn't live.
@@ -69,7 +69,10 @@ in
     # as the daemon tells it, with when its own figures were read. Any page
     # here and any process on the machine can read a feed, and its list of
     # fields is the one gate between them and the daemon that doesn't
-    # depend on the daemon. It is a gate at a record's top and no deeper:
+    # depend on the daemon. It gates records alone: the daemon's health
+    # passes through the feed whole, and there the daemon itself is the
+    # only gate, saying a failure as its kind and the kernel's number and
+    # never a place. It is a gate at a record's top and no deeper:
     # the server trims a record by the names of its top fields, and passes
     # each field the list names whole, as the daemon told it. So the list
     # is written by hand (disk-fields.nix): the fields the page reads off a

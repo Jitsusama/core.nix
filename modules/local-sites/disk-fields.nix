@@ -13,8 +13,11 @@
 # comes to tell inside it reaches every reader undecided, and there the
 # daemon's own table (modules/disk-account/src/serve/told.rs, held to the
 # guard's list) is still the only gate. The daemon tells no path and no
-# folder's name there. A record's key is in neither list: every feed
-# passes it, whatever it declares.
+# folder's name there. The lists gate records alone: the daemon's health
+# passes through the feed whole, and there the daemon itself is the only
+# gate, saying a failure as its kind and the kernel's number and never a
+# place. A record's key is in neither list: every feed passes it,
+# whatever it declares.
 {
   # Each field the disk's page reads off a record's top
   # (modules/disk-guard/site/model.ts and kept.ts), and no other. Each is

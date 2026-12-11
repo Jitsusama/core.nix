@@ -54,7 +54,7 @@ so does the murmurs page ([`modules/mycelium/murmurs`][murmurs]), served at
 gigabyte on a disk, fed by the disk-account daemon. It is declared on
 every machine that imports the local sites, in [`disk.nix`][disk-nix],
 as the network page is: one that imports them without the daemon's
-module, which the workstation role brings beside them, or one whose
+module, which the workstation role brings to every account, or one whose
 socket is gone, has the page all the same, and the page says no such
 daemon runs there.
 

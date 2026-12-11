@@ -51,7 +51,7 @@ function using(used: number) {
   return day({ used_bytes: used, free_bytes: 952.9 * GIB - used });
 }
 
-/** A disk off Btrfs that was never counted, as a Mac's or a second disk's is told. */
+/** A disk off Btrfs that was never counted, as a second disk on another filesystem is told. */
 function offBtrfs() {
   const lines = (theDay()["budgets"] as { on: string }[]).filter(
     (each) => each.on === "healthy" || each.on === "used",

@@ -131,7 +131,7 @@ What holds it together:
    draws nothing says in its own words what is missing, as the disk's
    says no disk-account daemon runs on this machine: one that imports
    the sites without the daemon's module, which the workstation role
-   brings beside them, or one whose socket is gone. Its feed asks at
+   brings to every account, or one whose socket is gone. Its feed asks at
    the socket its daemon's unit listens on, read from one file where
    the daemon's module keeps one, as the disk's reads
    `modules/disk-account/socket.nix`, never typed a second time.

@@ -1237,14 +1237,15 @@ or launchd, and [`home.nix`][2] the account's.
   workstation role does for every account of a NixOS machine: systemd
   then holds that socket from login and starts the daemon at the first
   ask there. On a machine that imports the sites without that module,
-  which the workstation role brings beside them, or one whose socket is
-  gone, the page says no disk-account daemon runs on this machine and
-  draws no disk, and the line under its head says only that the account
-  shows on a machine that runs its daemon: it names no command, since
-  such a machine needn't have the guard's. The page tells that machine
-  by the server's own line for a socket it couldn't reach, ending in the
-  kernel's number for one that isn't there, so a daemon that was reached
-  and refused in words holding the same is one that isn't answering.
+  which the workstation role brings to every account, or one whose
+  socket is gone, the page says no disk-account daemon runs on this
+  machine and draws no disk, and the line under its head says only that
+  the account shows on a machine that runs its daemon: it names no
+  command, since such a machine needn't have the guard's. The page
+  tells that machine by the server's own line for a socket it couldn't
+  reach, ending in the kernel's number for one that isn't there, so a
+  daemon that was reached and refused in words holding the same is one
+  that isn't answering.
   Where a daemon runs and doesn't answer, the page says it isn't
   answering, or, where it has heard the account, keeps what it drew and
   says since when that isn't live. A page with no account heard says

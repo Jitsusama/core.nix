@@ -385,8 +385,9 @@ function runsNone(reason: string | undefined): boolean {
  * from the server's reason for it. Systemd holds the daemon's socket from login on every
  * machine that runs it, so a socket that isn't there is a machine that runs none: one that
  * imports the local sites without the daemon's module, which the workstation role brings
- * beside them, or one whose socket is gone. The page says so in its own words. Any other
- * reason is a daemon that is there and didn't answer, which the standing line says why of.
+ * to every account, or one whose socket is gone. The page says so in its own words. Any
+ * other reason is a daemon that is there and didn't answer, which the standing line says
+ * why of.
  */
 function unheardSaid(reason: string | undefined): string {
   return runsNone(reason)
