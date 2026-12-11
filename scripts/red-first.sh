@@ -970,10 +970,10 @@ names=$(sort -u <<< "${found}" | sed '/^$/d')
 # one is, and one that passes there may be one weakened, which is
 # its reader's to say. Where nothing is built none is run, and the
 # line says so; a head that adds no test is built for them alone,
-# as is said where that is chosen below. One a `test` commit changed and a later commit laid
-# back as BASE held it is none of them: the head leaves it as it
-# stood. Until the change after 11 December 2026's sixteenth such
-# a test was said and counted.
+# as is said where that is chosen below. One a `test` commit
+# changed and a later commit laid back as BASE held it is none of
+# them: the head leaves it as it stood. Until the change after 11
+# December 2026's sixteenth such a test was said and counted.
 #
 # The lines of the first list the second lacks, and those it holds.
 # No `comm` tells them apart: until that same change three did,
@@ -2112,9 +2112,18 @@ if ((${#targets[@]})) && ((${#unnamed[@]} > ${#gone[@]})); then
   run
   judge
 fi
-# A run made for tests that stood alone may say no result and is
-# judged no less: each is said below as having none.
-if [[ -z ${stood_alone} ]] && ! grep -qE '^test .* \.\.\. ' <<< "${ran}"; then
+# A run made for tests that stood alone may say no result where
+# cargo ran its tests, and is judged no less: each is said below as
+# having none. One in which cargo ran no test at all says nothing
+# of any, and ends here as a run for tests added does: the change
+# of 11 December 2026 that built for them let it through as tests
+# with no result, cargo's own words unsaid.
+no_result=""
+grep -qE '^test .* \.\.\. ' <<< "${ran}" || no_result=1
+if [[ -n ${no_result} && -n ${stood_alone} ]] && grep -q '^test result:' <<< "${ran}"; then
+  no_result=""
+fi
+if [[ -n ${no_result} ]]; then
   echo "Can't judge: the run said no test's result, ending:"
   tail -n 20 <<< "${ran}"
   if grep -q '^test result:' <<< "${ran}"; then
@@ -2227,9 +2236,11 @@ fi
 if ((${#unnamed[@]} + ${#skipped[@]} + ${#unclear[@]})); then
   exit 2
 fi
+# Tests ran here, so the line doesn't say nothing is judged, as it
+# did until the change after the one that built for them.
 if [[ -n ${stood_alone} ]]; then
-  echo "HEAD adds no test over BASE, so there's nothing to judge. ${lone_said}" \
-    "${stood_said}"
+  echo "HEAD adds no test over BASE, so none is judged red first: those that stood" \
+    "and a \`test\` commit changed ran on main's code. ${lone_said} ${stood_said}"
   exit 0
 fi
 plural=pins
