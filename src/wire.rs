@@ -3771,12 +3771,12 @@ mod tests {
             "so an older end reads it: {written}"
         );
         let zoned = Start {
-            zone: Some(PathBuf::from("home/someone/dotfiles")),
+            zone: Some(PathBuf::from("home/someone/harbour")),
             ..start
         };
         let written = serde_json::to_string(&zoned).expect("a start writes");
         assert!(
-            written.contains(r#""zone":"home/someone/dotfiles""#),
+            written.contains(r#""zone":"home/someone/harbour""#),
             "{written}"
         );
         assert_eq!(
