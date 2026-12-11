@@ -446,8 +446,11 @@ let
       # division. An `=` the type itself holds, as a comparison in
       # a generic's braces or a trait's named type does, ends it
       # early: ahead of the `i32` nothing says the declaration, as
-      # nothing says one typed by another name for `i32`, and after
-      # the `i32` the line is said (`unseen`).
+      # nothing says one typed by another name for `i32`. After the
+      # `i32` the line is said (`unseen`) unless a slash stands
+      # flush before that `=`, or declared names alone follow it to
+      # the line's end and so read as a constant of them (`alone`):
+      # nothing says either.
       int = "([^=/]|/[^=/])*i32([^=/]|/[^=/])*";
       # The five marks outside ASCII that Rust's lexer takes as
       # blanks, by their numbers, so each is seen here.

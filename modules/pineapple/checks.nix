@@ -207,14 +207,15 @@ onLinux {
             + " reads rightly. A declaration of no status said to have no such `=` is"
             + " written through its `=` on that line, no comment between; a comment or a"
             + " string said so for words it holds is worded otherwise; a raw borrow said so"
-            + " that is of no path is written so that a semicolon, a comma or a closing"
-            + " bracket follows its name on its line. Change what stop-endings.nix"
+            + " that is of no path and ends no block is written so that a semicolon, a comma"
+            + " or a closing bracket follows its name on its line. Change what stop-endings.nix"
             + " reads, and add its case to stop-endings-cases.nix, only where rustfmt laid a"
             + " declaration out in a shape it doesn't read, as it folds a list that grew by a"
             + " declared name or a long type over lines, and the declaration holds nothing"
             + " else the reading wouldn't take, or where a line said to hold such a keyword"
             + " declares no constant or static of the file's own, as a trait's constant, a"
-            + " generic's or a raw borrow of a path, and can be written no other way."
+            + " generic's or a raw borrow that is of a path or ends a block, and can be written"
+            + " no other way."
           )
           (
             "Where the node is said to open no one `impl Ended` block, to hold a line no"

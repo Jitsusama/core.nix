@@ -1167,6 +1167,16 @@ let
           "const E2BIG: Pair<{ 4 == 4 }, i32> = Pair(66);";
       must = [ ];
     };
+    "a reader holding a status in a type that names a status after its i32, which nothing says" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG: [i32; { let n = UNREACHED;";
+      must = [ ];
+    };
+    "a reader holding a status in a type that divides in place after its i32, which nothing says" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: Pair<i32, { 4 /= 2 }> = Pair(66);";
+      must = [ ];
+    };
     "a reader holding a status by a name it doesn't declare" = {
       gave = stood "reader" "NOT_ITS_MAKER];" "NOT_ITS_MAKER, ELSEWHERE];";
       must = [
