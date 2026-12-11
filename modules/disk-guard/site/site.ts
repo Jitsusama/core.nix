@@ -482,9 +482,9 @@ disks.addEventListener("focusin", (event) => {
   }
 });
 
-// Only an address that names a disk changes the disk shown. Any other, as the skip
-// link's #main, leaves it, so following one never swaps the disk under the reader, and
-// one with no fragment forgets a name that no told disk has (`wantedAt`, words.ts).
+// Only an address that names a disk changes the disk shown. Any other, as the skip link's
+// #main, leaves it, so following one never swaps the disk under the reader, and one with no
+// fragment, or an empty one, forgets a name of no disk the page holds an account of (`wantedAt`).
 addEventListener("hashchange", () => {
   const mount = wantedAt(location.hash, wanted, chosen() !== undefined);
   if (mount === wanted) {

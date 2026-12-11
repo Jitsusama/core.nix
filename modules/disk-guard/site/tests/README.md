@@ -248,7 +248,9 @@ Each of those needs no browser and no daemon.
   the plain address, and said by name with no account once it goes
   under that address, a disk
   asked for whose record can't be read said as unread and never as
-  untold, a disk asked for and no longer told, said as how it
+  untold, and forgotten with the first disk shown once Back leaves
+  the address no fragment, a disk asked for and no longer told, said
+  as how it
   stood while the daemon and then the sites' server are away, its
   budget, and the web-design skill's page checks
   (`disk-site-reads-live`). The sites' server hands the page

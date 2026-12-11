@@ -45,7 +45,8 @@ and isolated, with the account off the page until a link back is followed, forge
 such a name once its address holds no fragment and keep it through the skip link's,
 keep a told disk the one shown through Back to the plain address and say it by name,
 with no account, once it goes under that address,
-say a disk asked for whose record it can't read as unread and never as untold,
+say a disk asked for whose record it can't read as unread and never as untold, and
+forget it, the first disk shown, once Back leaves its address no fragment,
 say a disk asked for and no longer told, keep to its budget, and pass
 the web-design skill's page checks at a phone's width and a desk's in both
 looks. Anything the page logs fails it. The server, the browser and the tab
@@ -1925,10 +1926,12 @@ def test_a_told_disk_stays_through_back_to_the_plain_address_and_is_said_by_name
 
 
 def test_a_disk_asked_for_whose_record_cant_be_read_is_said_as_unread_and_never_as_untold(
-    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+    disk_opened: Opened, disk_served: Served, accounting_daemon: StandIn, day: Record
 ) -> None:
+    root, _ = disk_served
     page = disk_opened.page
     the_page_says(page, SAID, "the page missaid the day's disk")
+    page.evaluate("() => { window.openedOnce = true; }")
     # A second disk told with no size, as a daemon half started tells one, and asked for
     # by the page's address, as a bookmark to it does.
     half: Record = {"key": "disk-account:/home", "read_at": day["read_at"]}
@@ -1939,10 +1942,11 @@ def test_a_disk_asked_for_whose_record_cant_be_read_is_said_as_unread_and_never_
         unread, timeout=PACE_MS
     )
     page.evaluate(NAMED_IN_THE_ADDRESS, "/home")
-    expect(page.locator("#lede"), "a disk told and unread wasn't said so").to_have_text(
+    couldnt = (
         "Couldn't read the account of /home. Its daemon tells of the disk this address names, "
         "in a record this page couldn't read. It tells of / too."
     )
+    expect(page.locator("#lede"), "a disk told and unread wasn't said so").to_have_text(couldnt)
     expect(standing, "the standing line stopped saying what couldn't be read").to_contain_text(
         unread
     )
@@ -1950,6 +1954,25 @@ def test_a_disk_asked_for_whose_record_cant_be_read_is_said_as_unread_and_never_
     expect(page.locator("#parts"), "another disk was drawn in its place").to_be_hidden()
     expect(page.locator("#disks a"), "the disk that reads wasn't the one place").to_have_text(
         ["1 / 69.2%"]
+    )
+    # The page holds no account of that disk, so its name goes with the address that asked
+    # for it, as a name no disk has does: Back to the entry the page opened on shows the
+    # first disk with no load, the standing line still saying what went unread. Held as
+    # the page does it: what keeps a name is an account held, not a record told.
+    assert page.evaluate(MOVED_IN_THE_ADDRESS, "back") == f"{root}disk/"
+    the_page_says(page, SAID, "a disk told and unread outlived the address that asked for it")
+    expect(page.locator("#parts"), "Back left the account off the page").to_be_visible()
+    expect(
+        page.locator("#disks [aria-current]"), "the one place marked after Back wasn't the root's"
+    ).to_have_text(["1 / 69.2%"])
+    expect(standing, "Back took what couldn't be read off the standing line").to_contain_text(
+        unread
+    )
+    assert page.evaluate("() => window.openedOnce"), "the page was loaded anew, which forgets all"
+    # Asked for again, it is said as unread again.
+    page.evaluate(HEARD_IN_THE_ADDRESS, "/home")
+    expect(page.locator("#lede"), "the disk asked for again wasn't said as unread").to_have_text(
+        couldnt
     )
     # Told whole, it is the disk shown, since it is the one asked for.
     accounting_daemon.tell("disk-account", changed=[mounted(day, "/home")])
