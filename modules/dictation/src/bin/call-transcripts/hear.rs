@@ -13,8 +13,9 @@
 //! does and a call never does, it's compiled then and let go.
 //!
 //! Each take of theirs, once Parakeet has heard it, is also given to the
-//! speaker model, loaded and let go with Parakeet and kept compiled where
-//! it is, for an embedding of how each 3 s piece of it sounds
+//! speaker model, loaded and let go with Parakeet and kept compiled
+//! beside Parakeet's models, where a load of Parakeet leaves it, for an
+//! embedding of how each 3 s piece of it sounds
 //! (`dictation::pieces`); once the call is written down whole the pieces
 //! are grouped by voice (voices.rs), unless the record already names
 //! their side, a line is split where its pieces' voice changes
@@ -36,8 +37,9 @@
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use dictation::echo;
 use dictation::mel::RATE;
@@ -659,13 +661,76 @@ fn embed(
     speakers: &mut Speakers,
     samples: &[f32],
 ) -> Result<Option<Vec<f32>>, String> {
+    embed_with(settings, speakers, samples, Voices::load)
+}
+
+/// `embed`, the speaker model loaded by `load` from its file and the
+/// folder it's kept compiled in, which is made first: only a load reads
+/// where that is, not each piece. The journal says how long each load
+/// took and whether a compiled model was kept for it, so a call whose
+/// first take waited for a compile shows.
+fn embed_with(
+    settings: &Settings,
+    speakers: &mut Speakers,
+    samples: &[f32],
+    load: impl FnOnce(&Path, Option<&Path>) -> Result<Voices, String>,
+) -> Result<Option<Vec<f32>>, String> {
     let Some(model) = settings.voices.as_deref() else {
         return Ok(None);
     };
-    let Some(voices) = speakers.get(|| Voices::load(model, settings.cache.as_deref())) else {
+    let loaded = speakers.get(|| {
+        let cache = speakers_folder(settings);
+        let kept = cache.as_deref().map(holds_a_file);
+        let began = Instant::now();
+        let voices = load(model, cache.as_deref())?;
+        eprintln!(
+            "call-transcripts: {}",
+            speakers_loaded(began.elapsed(), kept)
+        );
+        Ok(voices)
+    });
+    let Some(voices) = loaded else {
         return Ok(None);
     };
     voices.embed(samples)
+}
+
+/// The folder the speaker model keeps what it compiles in, made where
+/// it isn't there; none with no cache, or where it can't be made, which
+/// is said. Kept nowhere the model compiles as it loads, in seconds,
+/// and a call's voices are worth more than those.
+fn speakers_folder(settings: &Settings) -> Option<PathBuf> {
+    let cache = settings.voices_cache()?;
+    match std::fs::create_dir_all(&cache) {
+        Ok(()) => Some(cache),
+        Err(why) => {
+            eprintln!(
+                "call-transcripts: the speaker model is kept compiled nowhere: making {}: {why}",
+                cache.display()
+            );
+            None
+        }
+    }
+}
+
+/// Whether `folder` holds a file, as one OpenVINO has compiled into does.
+fn holds_a_file(folder: &Path) -> bool {
+    std::fs::read_dir(folder).is_ok_and(|held| held.flatten().any(|entry| entry.path().is_file()))
+}
+
+/// What the journal says of a load of the speaker model: how long it
+/// took, and whether its folder held a compiled model before, `kept`,
+/// none where it has no folder.
+fn speakers_loaded(took: Duration, kept: Option<bool>) -> String {
+    let kept = match kept {
+        Some(true) => "a compiled model kept for it already",
+        Some(false) => "none kept compiled for it before",
+        None => "compiled as it loaded and kept nowhere",
+    };
+    format!(
+        "the speaker model loaded in {:.1} s, {kept}",
+        took.as_secs_f64()
+    )
 }
 
 /// Gives each of their lines the voice its take was grouped into, unless

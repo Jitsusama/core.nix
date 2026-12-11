@@ -70,7 +70,11 @@ its device, and then for as long as the last answer that listed its
 devices names an update in progress on it, so the launcher opened next
 reads it as this daemon's own; an ask fwupd fails to list its devices
 for judges none, and an fwupd that knows no device lists none, which
-is no failure. What a round of asks fails at is said in the journal
+is no failure. An ask of what a device is offered that fails leaves
+its record `unanswered`, carrying fwupd's last answer of the device's
+version and when that was given; its Install then asks nothing and
+says fwupd isn't answering, and its drawer says Last Answered and Ask
+Failed. What a round of asks fails at is said in the journal
 once, by the ask and its error's name, until that ask fails so no
 longer. Machine's
 (`place` `machine`) are made from the processor, the memory and the
@@ -244,7 +248,7 @@ units, or named here as left out with the reason.
 |                 | fwupd's own words for why an update won't go | the same three, for one it hides with no problem the words name said |
 |                 | the update: version, urgency, size, date, time to install, summary, notes | Offered and its drawer |
 |                 | fwupd's words for offering none              | the drawer's Nothing Offered              |
-|                 | `unanswered`: the ask of what's offered failed, the update and those words then fwupd's last answer of this version, or none and what was said in an answer's place | nothing: the rows read what is carried |
+|                 | `unanswered`: the ask of what's offered failed, the update and fwupd's words for offering none then its last answer of this version, or none; `unanswered_why`, what was said in an answer's place; `answered_at_s`, when a carried answer was given | Install, which then asks nothing and says fwupd isn't answering; the drawer's Last Answered and Ask Failed |
 |                 | the last update's state, version, error      | at the restart, Last Install              |
 |                 | when an update last went in                  | Last Updated                              |
 |                 | flashes left, battery, protocols             | each device's drawer                      |

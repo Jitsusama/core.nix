@@ -166,6 +166,10 @@ pub struct Says<'a> {
     /// verbs are: half of them would name a verb as though it were
     /// the only one. Any other note with no room is cut short.
     pub whole: bool,
+    /// Whether a newer portal is installed than the one drawing this
+    /// line, which it says last at its right until he opens the
+    /// portal again ([`crate::newer`]).
+    pub newer: bool,
 }
 
 /// The squares kept clear between the line's two sides.
@@ -328,17 +332,32 @@ pub(crate) fn separator(theme: &Theme) -> String {
 /// parts keep the separator: they're one sentence, not two facts.
 const APART: &str = "  ";
 
-/// The right side: where he is, then what's told of the cells, two
-/// squares of nothing between them where both are said.
+/// What the line says of a newer portal installed, in so many words
+/// and with what to type about it, since a window runs the program
+/// it was opened with until it's closed or started again
+/// ([`crate::again`]). Muted, which is what tells it
+/// from the counts before it, and unsaid beside a note, which is
+/// what the line is for while one stands there.
+const NEWER: &str = "newer portal: :restart";
+
+fn newer(says: &Says, theme: &Theme) -> Vec<Span> {
+    let said = says.newer && says.note.is_none();
+    let muted = Style::inked(theme.ink("muted"));
+    said.then(|| (NEWER.to_owned(), muted))
+        .into_iter()
+        .collect()
+}
+
+/// The right side: where he is, then what's told of the cells, then
+/// that a newer portal is installed, two squares of nothing between
+/// each two that are said.
 fn right(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
-    let told = told(says, theme, given);
-    let Some(place) = placed(says, theme) else {
-        return told;
-    };
-    let mut spans = vec![place];
-    if !told.is_empty() {
-        spans.push((APART.to_owned(), Style::default()));
-        spans.extend(told);
+    let mut spans: Vec<Span> = placed(says, theme).into_iter().collect();
+    for part in [told(says, theme, given), newer(says, theme)] {
+        if !part.is_empty() && !spans.is_empty() {
+            spans.push((APART.to_owned(), Style::default()));
+        }
+        spans.extend(part);
     }
     spans
 }
@@ -436,6 +455,15 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
         };
         spans_width(left) + gap + spans_width(right) <= room
     };
+    // That a newer portal is installed goes before anything else:
+    // it's as true at his next look, and nothing he does now.
+    if says.newer && !fits(&sides(Given::default())) {
+        let unsaid = Says {
+            newer: false,
+            ..*says
+        };
+        return fitted(&unsaid, theme, room);
+    }
     if !says.named.is_empty() && !fits(&sides(Given::default())) {
         return named_less(says, theme, room);
     }
@@ -708,6 +736,7 @@ mod tests {
             wanting: Some((7, 2)),
             note: None,
             whole: false,
+            newer: false,
             named: "",
         }
     }
@@ -1641,6 +1670,68 @@ mod tests {
             ..says
         };
         assert_eq!(at(80, &resting), "insert");
+    }
+
+    #[test]
+    fn a_newer_portal_installed_is_said_last_and_is_the_first_to_give_way() {
+        let says = Says {
+            newer: true,
+            ..resting(Standing::Moving)
+        };
+        let counts = "W 7 need you  ! 2 stuck";
+        // After the counts, two squares of nothing between them.
+        let wide = format!("{counts}  newer portal: :restart");
+        assert_eq!(parted(&at(139, &says)), ("insert", &*wide));
+        // As wide as the line whole, it's said: 6, 2, 23, 2, 22.
+        assert_eq!(parted(&at(55, &says)), ("insert", &*wide));
+        // A square short, it goes whole and no word of the counts
+        // does.
+        assert_eq!(parted(&at(54, &says)), ("insert", counts));
+        // Nor does a letter of the cell's name go before it.
+        let named = Says {
+            named: "Gate on a Room",
+            ..says
+        };
+        let whole = format!("Gate on a Room  insert  {wide}");
+        assert_eq!(at(71, &named), whole, "as wide as the line whole");
+        let short = at(70, &named);
+        let kept = short.starts_with("Gate on a Room  insert  ") && short.ends_with(counts);
+        assert!(
+            kept && !short.contains("newer"),
+            "{short:?} gave up another"
+        );
+        // And it's said where there are no counts, and with where
+        // he is before it.
+        let alone = Says {
+            wanting: Some((0, 0)),
+            ..says
+        };
+        assert_eq!(
+            parted(&at(80, &alone)),
+            ("insert", "newer portal: :restart")
+        );
+        let placed = Says {
+            mode: Mode::Normal,
+            found: Some(Place { nth: 2, of: 17 }),
+            ..alone
+        };
+        assert_eq!(at(80, &placed).trim(), "2 of 17  newer portal: :restart");
+        // A note at the line's right is what the line is for then.
+        let asked = ["where the new work begins".to_owned()];
+        let noted = Says {
+            mode: Mode::Place(""),
+            note: Some(&asked),
+            ..alone
+        };
+        let line = at(80, &noted);
+        assert!(line.ends_with("where the new work begins"), "{line:?}");
+        assert!(!line.contains("newer"), "said beside a note: {line:?}");
+        // One that isn't installed is never said.
+        let none = Says {
+            newer: false,
+            ..says
+        };
+        assert_eq!(parted(&at(139, &none)), ("insert", counts));
     }
 
     #[test]

@@ -56,7 +56,7 @@ impl<Out: Write> Window<Out> {
     /// What cells point him at, newest first: it is in what the node
     /// last listed of its sessions, each named by its session's cell
     /// among `all` where the node holds one.
-    fn pointed(&self, all: &[Cell]) -> Vec<looks::Look> {
+    pub(super) fn pointed(&self, all: &[Cell]) -> Vec<looks::Look> {
         let by = |id: &str| {
             let cell = all.iter().find(|cell| cell.session == id)?;
             Some((cell.address.clone(), cell.name.clone()))
@@ -66,11 +66,27 @@ impl<Out: Write> Window<Out> {
     }
 
     /// The rows of what cells point him at that answer the words
-    /// typed.
+    /// typed; and a level in from one of them, the rows of that
+    /// look alone: what Return did with it, and each of its choices
+    /// as it offered them when he went in.
     fn pointing(&self, all: &[Cell], typed: &str) -> Vec<Found> {
+        let within = self.finding.lists == Lists::Look;
+        if let Some(look) = self.finding.look.as_ref().filter(|_| within) {
+            let rows = looks::offers::listed(look, typed).into_iter();
+            return rows.map(Found::Offer).collect();
+        }
         let answering = |look: &_| looks::answers(look, typed);
         let answering = self.pointed(all).into_iter().filter(answering);
         answering.map(Found::Look).collect()
+    }
+
+    /// What the float is titled by where its list is one thing's:
+    /// the name of the quest whose cells it lists, or the title of
+    /// the look whose answers it does.
+    pub(super) fn titled(&self) -> Option<&str> {
+        let quest = self.finding.quest.as_ref().map(|(_, name)| name.as_str());
+        let look = self.finding.look.as_ref().map(|look| look.title.as_str());
+        quest.or(look)
     }
 
     /// Finds again over what's typed and what the node now holds, in
@@ -159,7 +175,7 @@ impl<Out: Write> Window<Out> {
             Lists::Search => every().map_or(0, |kept| wrote::could(&ordered(""), &kept, &read)),
             Lists::Keys => help::holds(),
             Lists::Buffers => self.buffers.addresses().count(),
-            Lists::Looks => self.pointed(&all).len(),
+            Lists::Looks | Lists::Look => self.pointing(&all, "").len(),
             Lists::All => Lists::WITHIN.len(),
         };
         let cells = || ordered(typed).into_iter();
@@ -204,7 +220,7 @@ impl<Out: Write> Window<Out> {
             Lists::Search => said(&grouped()).into_iter().flat_map(rows).collect(),
             Lists::Keys => keys(typed),
             Lists::Buffers => self.buffers_answering(typed),
-            Lists::Looks => self.pointing(&all, typed),
+            Lists::Looks | Lists::Look => self.pointing(&all, typed),
         };
         // A quest's name follows its cells, so the title over them
         // does; one whose last cell has gone keeps the name it had.
@@ -234,10 +250,12 @@ impl<Out: Write> Window<Out> {
             self.modes.note = Some(vec!["nothing is further out".to_owned()]);
             return;
         };
-        // A quest's row is known by the quest's id, a list's by its
-        // title.
+        // A quest's row is known by the quest's id, a look's by its
+        // key, a list's by its title.
         let quest = self.finding.quest.take().filter(|_| from == Lists::Quest);
-        let left = quest.map_or_else(|| from.title().to_owned(), |(id, _)| id);
+        let look = self.finding.look.take().filter(|_| from == Lists::Look);
+        let left = quest.map(|(id, _)| id).or(look.map(|look| look.key));
+        let left = left.unwrap_or_else(|| from.title().to_owned());
         let mut outer = std::mem::take(&mut self.finding.outer);
         let typed = outer.pop().unwrap_or_default();
         self.leaves(outer);

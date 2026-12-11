@@ -1371,6 +1371,67 @@ onLinux {
           }) == [ ]
       );
 
+  # A machine may name the mycelium its nodes start as, apart from the
+  # one everything that asks them is built from. The node's start, on
+  # Linux and a Mac, then names that build and not core's; what the
+  # switch reads of a node's source is read there, so a source lacking
+  # the guards is not told to carry, and one that names no mark of the
+  # person's being here is handed none, though core's own has both; and
+  # the command the account is given stays core's. A machine that names
+  # none starts its nodes as core's build. The named build is a
+  # stand-in never built, since a start is only read as text. The two
+  # readers and the taints' file are read there too: a machine that
+  # says all three is told each by core's source and none by a named
+  # one that has no flag of theirs.
+  mycelium-a-node-may-be-named =
+    let
+      named = pkgs.writeShellScriptBin "mycelium" "";
+      from =
+        source:
+        source
+        // {
+          packages = lib.mapAttrs (_: _: { default = named; }) self.inputs.mycelium.packages;
+        };
+      # A build as a start names it: its store path as a word of its own.
+      word = build: " ${builtins.unsafeDiscardStringContext (toString build)} ";
+      # What a source must name the flag of for its node to be told it.
+      read = {
+        recallsWith = [ "${builtins.storeDir}/a-reader" ];
+        entriesWith = [ "${builtins.storeDir}/a-reader" ];
+        viasTaints = "/a/taints";
+      };
+      flags = [
+        "--recalls-with"
+        "--entries-with"
+        "--vias-taints"
+      ];
+      toldBy = start: flag: lib.hasInfix " ${flag} " start;
+      coresStart = toString (linux (easing // read)).systemd.user.services.mycelium.Service.ExecStart;
+      apart = linux (easing // read // { nodeFrom = from (standIn "without"); });
+      apartStart = toString apart.systemd.user.services.mycelium.Service.ExecStart;
+      macApart =
+        (mac (links // { nodeFrom = from self.inputs.mycelium; }))
+        .launchd.agents.mycelium.config.ProgramArguments;
+    in
+    holds "mycelium-a-node-may-be-named"
+      "A machine that names the mycelium its nodes start as has a node start as another build, has the switch read another source to choose a node's words, or is given that build as its command; or a machine that names none no longer starts its nodes as core's build."
+      (
+        lib.hasInfix (word keyedFor) linuxNode
+        && lib.hasInfix (word named) apartStart
+        && !(lib.hasInfix (word keyedFor) apartStart)
+        && lib.head macApart == lib.getExe named
+        && lib.elem keyedFor apart.home.packages
+        && !(lib.elem named apart.home.packages)
+        && carriesIn easingLinux
+        && !(carriesIn apart)
+        && lib.hasInfix " --here-mark " carryingNode
+        && !(lib.hasInfix " --here-mark " apartStart)
+        && lib.all (toldBy coresStart) flags
+        && !(lib.any (toldBy apartStart) flags)
+        && lib.length (warnedOf apart) == 1
+        && lib.hasInfix "(stand-in-without)" (lib.concatStrings (warnedOf apart))
+      );
+
   # A machine in a realm reads each minute how evenly the home realm's
   # machines carry its work, on Linux in the agents' slice, on a Mac as an
   # agent; only the home realm is read, and a machine in none reads nothing.
@@ -1441,88 +1502,28 @@ onLinux {
         && refused (mac (both // named))
       );
 
-  # Only a machine told to acts on the pack verdict its balance keeps: a
-  # loop in the agents' slice, under a name no node's is taken for, keeps
-  # new work off the one machine the watch holds one fewer of, in a file
-  # of its own folder that the home realm's node alone is told to read.
-  # A machine told nothing runs no loop and its node reads no file, and
-  # one told to where no loop can run is refused. The loop's folder is in
-  # the node's state folder, so the loop waits for that folder's move as
-  # the node does, and a further realm named pack, whose node would keep
-  # its state in the loop's folder, is refused beside the loop.
-  mycelium-packs-only-where-told =
-    holds "mycelium-packs-only-where-told"
-      "A machine told to pack doesn't run the loop that keeps new work off the one machine its balance holds one fewer of, runs it outside the agents' slice or with no folder of its own, its home realm's node isn't told to read the loop's file or a further realm's is, a machine not told to runs the loop or reads a file, one told to off Linux or in no realm isn't refused, the loop may start before the node's state folder has moved into its own tree, or a further realm named pack isn't refused beside the loop."
+  # The pack loop's option went with the loop. A machine still naming
+  # it, on or off, is told that and why, where the module system alone
+  # would say only that no such option is, and one that never named it
+  # is told nothing.
+  mycelium-says-the-pack-loop-went =
+    holds "mycelium-says-the-pack-loop-went"
+      "A machine still naming the pack loop's option isn't told that the loop went, or one that never named it is."
       (
         let
-          told = {
-            packs = true;
-          };
-          packing = linux (both // told);
-          units = packing.systemd.user.services;
-          loop = units.packs-paid-machines;
-          folder = "${packing.xdg.stateHome}/mycelium/pack";
-          file = "${folder}/cordon.json";
-          reads = unit: lib.hasInfix " --cordon ${file}" (toString unit.Service.ExecStart);
-          refused =
+          told =
             home:
             lib.any (
-              one: !one.assertion && lib.hasInfix "jitsusama.mycelium.packs " one.message
+              one:
+              !one.assertion
+              && lib.hasInfix "jitsusama.mycelium.packs" one.message
+              && lib.hasInfix "runs no pack loop now" one.message
             ) home.assertions;
-          # The units the move of the node's state folder into a tree of
-          # its own comes before, the loop's folder being in it.
-          movedBefore = home: home.jitsusama.subvolumes.folders.".local/state/mycelium".before;
-          # A further realm named as the loop's folder, whose node would
-          # keep its state in it.
-          sharing =
-            home:
-            lib.any (one: !one.assertion && lib.hasInfix "names a realm pack" one.message) home.assertions;
-          packingBeside = linux (
-            both
-            // told
-            // {
-              alsoJoins = both.alsoJoins // {
-                pack.links = [ "three" ];
-              };
-            }
-          );
         in
-        lib.hasSuffix "/bin/mycelium --realm home pack --cordon ${file} --follow" (
-          toString loop.Service.ExecStart
-        )
-        && lib.hasSuffix "/bin/mkdir -p -m 0700 ${folder}" (toString loop.Service.ExecStartPre)
-        && loop.Service.Slice == "agents.slice"
-        && loop.Service.Restart == "always"
-        && loop.Install.WantedBy == [ "default.target" ]
-        && reads units.mycelium
-        && !(lib.hasInfix "--cordon" (toString units.mycelium-other.Service.ExecStart))
-        && !refused packing
-        && lib.elem "packs-paid-machines.service" (movedBefore packing)
-        && !(lib.elem "packs-paid-machines.service" (movedBefore bothOn))
-        && sharing packingBeside
-        && !sharing packing
-        && !sharing (
-          linux (
-            both
-            // {
-              alsoJoins = both.alsoJoins // {
-                pack.links = [ "three" ];
-              };
-            }
-          )
-        )
-        # No unit of the agents' slice named as a realm's node is.
-        && !(units ? mycelium-pack)
-        && !(units ? mycelium-packs)
-        && !(bothLinux ? packs-paid-machines)
-        && !(lib.hasInfix "--cordon" (toString bothLinux.mycelium.Service.ExecStart))
-        && !refused bothOn
-        && !((linux told).systemd.user.services ? packs-paid-machines)
-        && refused (linux told)
-        && refused (mac (both // told))
-        && !(lib.any (lib.hasInfix "cordon")
-          (mac (both // told)).launchd.agents.mycelium.config.ProgramArguments
-        )
+        told (linux (both // { packs = true; }))
+        && told (linux (both // { packs = false; }))
+        && told (mac (both // { packs = true; }))
+        && !told bothOn
       );
 
   # Only a machine told a reader hands its home realm's node one, as the
@@ -2967,8 +2968,6 @@ onLinux {
           (toString
             (linux (links // { declares = declaring; })).systemd.user.services.mycelium.Service.ExecStart
           )
-          # The node of a machine told to pack, which reads its loop's file.
-          (toString (linux (both // { packs = true; })).systemd.user.services.mycelium.Service.ExecStart)
           # The node of a machine told a reader of what its sessions wrote.
           (toString
             (linux (links // { recallsWith = [ "/bin/reader" ]; }))
@@ -8859,6 +8858,36 @@ onLinux {
             # line proving only where `by_a_ways_line` is `No`. What
             # else of the 109 files of src that change bears on a
             # lend was not read.
+            # At 5e529f18 and at 725f8558, locks core took later,
+            # src/link/dial.rs changes, and this check's comment
+            # asks that what `booked` and `pinned_ahead` hold be
+            # read again at such a lock. No record said so at
+            # 5e529f18. Read at 725f8558, each line of both
+            # changes: at 5e529f18 a program's hello is bounded by
+            # whether its way was heard over in this run (`heard`
+            # of `Program`, set as its program's output brings
+            # anything) where it was by whether the way held a
+            # name; at 725f8558 the two bounds and the reader that
+            # sets `heard` are named anew. The lines of that
+            # file's dial that fill `booked` from the way's own
+            # and pin it before any hello change in neither. At
+            # each of the two, against the lock before it,
+            # `pinned` and `lend_beside` of src/link/mod.rs,
+            # `dials`, `held` and `given` of src/main.rs and
+            # `carried` and `names` of src/link/dial.rs are the
+            # same line for line, and src/link/hands.rs and
+            # src/lend are unchanged. So what was read at
+            # a305ba31 stands at both by that reading, held by no
+            # line more than it was.
+            # At 590427ac, the lock core took after 725f8558,
+            # src/link/dial.rs, src/link/hands.rs and src/lend
+            # are unchanged, and `pinned` and `lend_beside` of
+            # src/link/mod.rs and `dials`, `held` and `given` of
+            # src/main.rs are the same line for line. So what was
+            # read at a305ba31 stands there too by that reading,
+            # held by no line more than it was. Whether another
+            # of the 65 files of src the lock changes fills
+            # `booked` or pins a way was not read.
             && reading (
               codeSays "src/link/mod.rs, above its tests" linkCode "unproved_beside" [
                 "            Lending::NotToIt => Err(self.unproved_beside(format!("
@@ -12315,6 +12344,88 @@ onLinux {
         # that lock was cut, refuse no word they don't know. Not
         # read: what a body kept under those names does once the
         # lock is taken back, who draws them, and the tests.
+        # From 725f8558, the lock core took after 5e529f18, an
+        # end says those two words. The record above says a
+        # presence and a patch say them from 5e529f18, and that
+        # is more than its code held: the frames had the words
+        # there, and the three places of src/link/mod.rs that
+        # lay a presence or a patch of this machine's own
+        # sessions set each empty, which a frame leaves out. So
+        # an end of 5e529f18 says neither, as an older one does.
+        # An end of this lock lays what its own node last
+        # answered an ask of `Returns` (src/link/returns.rs,
+        # new, read whole): asked beside who started each hold,
+        # of a held session alone, of one this link leaves
+        # untold not at all, no oftener than every thirty
+        # seconds unless its hold changed, and the return
+        # without the node's own sentence. An ask the node
+        # didn't answer moves nothing: what it last said stands,
+        # and an end whose node never answered says neither
+        # word. A node too old to know the ask is one such, by
+        # the comment over `Unasked` of src/link/started.rs,
+        # whose `answered` was not read; the end says each
+        # cause once until the node answers. So a machine
+        # linked to an end of this lock whose node answers hears
+        # them, and whether the row core's portal reads shows a
+        # return heard over a link is still not read.
+        # The same lock keeps a lent machine's word of who
+        # started a hold, which the lock before it dropped
+        # whole (`starter_kept` of src/link/mod.rs, which
+        # `stamped` there calls; the run of that name in
+        # src/node/mod.rs is another): kept unless this
+        # machine's rows show that address on a machine other
+        # than the one speaking (`shown_off` of
+        # src/link/usable.rs, read: this machine's living
+        # sessions, another machine's presences, and those of a
+        # machine out of reach too long to count). An address
+        # shown nowhere is kept. One not kept is said once while
+        # a link stands. The hearing end judges it as the
+        # presence is heard. No line of core holds that
+        # condition, and no check of core would fail were it
+        # another. These of core read a row's `started_by` and
+        # weigh nothing of where the node read it:
+        # `started_under` of modules/cadence/src/fan_out/led.rs,
+        # `startedOf` of modules/mycelium/site/lineage.ts,
+        # `ownerOf` of modules/mycelium/site/reach.ts, which
+        # picks whom to tell of a session the map can't name or
+        # group, and `opened_on` of
+        # modules/pain-points/src/hear/route.rs. `madeOf` of
+        # that lineage.ts and `bookedOf` of
+        # modules/mycelium/forage/joins.ts read
+        # `started_by_from` beside it. Twenty files of core
+        # outside its tests and this one say `started_by`; those
+        # five were read, in those runs alone. What
+        # `started_by_from` says of a word so kept was not read,
+        # nor were the tests.
+        # At 590427ac, the lock core took after 725f8558,
+        # src/link/usable.rs and src/link/started.rs are
+        # unchanged, and `starter_kept` and `stamped` of
+        # src/link/mod.rs are the same line for line.
+        # src/link/returns.rs, 48 lines in and 7 out, was read:
+        # a word of a session's return that the node says in a
+        # shape this end can't read is told on as none said,
+        # beside what the end could read; a session left with
+        # neither word is kept as one the node said nothing of;
+        # and the end says the first such word once while its
+        # link stands, by its key and its session and never by
+        # what it said (`kept` and `unread` there, and the one
+        # run of src/link/mod.rs above its tests that changes).
+        # A return gains two words on its own machine: who
+        # begins the session again, and why no look of its node
+        # does (`begins` and `cause` of `Returning` in
+        # src/record.rs). What a node of this lock answers an
+        # ask of `Returns` sets both to none, as it does its
+        # own sentence (src/node/returning.rs, those lines read
+        # and no others of that file), so an end whose node is
+        # this build lays neither by that answer; core lets an
+        # end sit beside a node of another build, and what such
+        # a node answers was not read. An end that hears either
+        # word beside a presence keeps it at this lock, by the
+        # words of a later commit of mycelium (542fbd74, which
+        # drops them on both hearing sides) and by no read made
+        # here. What a machine linked to such an end hears is
+        # otherwise what the record above says, less any word
+        # its end could not read.
         "frame Presence"
         "frame Patch"
         "frame Ended"
@@ -14179,6 +14290,162 @@ onLinux {
         # brings. The change moved no machine's
         # node to that lock, and no Mac had built it
         # as it merged.
+        # At 725f8558, the lock core took after
+        # 5e529f18, 24 mains on: `Frame` of
+        # src/link/mod.rs is the same line for line,
+        # 474 lines and 41 names. What `Presence`
+        # and `Patch` now carry in two words they
+        # had, and whose word of a starter is kept,
+        # is said in the record over
+        # `frame Presence`. src/wire.rs gains 78
+        # lines and loses 4, each read: no word is
+        # added; what a node answers of a session's
+        # return is read word by word
+        # (`holds_before_read`, `return_read`), so
+        # one in a shape this build can't read costs
+        # that word and no other; the rest is a
+        # note over a start's folder and a test. The
+        # command reads a leading `~` of a sprout's
+        # folder as this account's home
+        # (`tilde_as_home` of src/main.rs, read),
+        # which is what the lock was cut for. A
+        # lane sprouted below its asker's hold is
+        # answered the address its session is
+        # present as, once one is, within a hundred
+        # seconds of its ask
+        # (src/node/worker/sprout/below.rs, read).
+        # src/carry and src/share/crossing.rs were
+        # read and move nothing a frame carries.
+        # src/link/dial.rs, 97 lines in and 55 out,
+        # was read in each: the two bounds of a
+        # program's hello and the reader that marks
+        # a way heard over are named anew, and the
+        # rest is comments and tests; what
+        # mycelium-lends-from-the-store asks of a
+        # lock that changes that file is said in its
+        # own comment. Not read: src/rejoin.rs, 427
+        # lines in and 56 out; the rest of
+        # src/main.rs, 189 and 38 in all;
+        # src/node/first_look.rs; the tests; and
+        # whatever else of the 43 files of src that
+        # change, 4,006 lines in and 467 out, this
+        # record and the two it names do not say
+        # was read. The records over `frame Presence`
+        # and `frame Secret` say what was read of
+        # theirs; no other record of this list was
+        # looked at. The net's round at 64b34cf4 of
+        # core's main, which holds the lock before,
+        # had passed, by the line of the room that
+        # keeps the rooms. Run at 8e7acb16, the
+        # commit that moves the lock and its head:
+        # the gate passed, no pin of core's red;
+        # vm-desktop-moves-keep-their-window, 4
+        # passed; vm-a-fenced-run-stays-fenced, 24;
+        # vm-a-switch-paces-a-running-node, 2;
+        # vm-the-locked-node-recalls-by-pi-s-reader,
+        # 1; each whole, once, ahead of the merge.
+        # vm-desktop-comes-back-after-a-boot, 4
+        # passed, ended twenty seconds after it,
+        # and
+        # vm-desktop-comes-back-after-a-boot-the-node-begins,
+        # 4 passed, five minutes after it.
+        # Those runs say core's own cases pass at
+        # the lock; none was read for a case of what
+        # this record says the lock brings. The
+        # change moved no machine's node to that
+        # lock, and no Mac had built it as it
+        # merged.
+        # At 590427ac, the lock core took after
+        # 725f8558, 18 mains on: `Frame` of
+        # src/link/mod.rs is the same line for line,
+        # 474 lines and 41 names. src/wire.rs gains
+        # 182 lines and loses 30, each read: none of
+        # them adds an ask or an answer. What a node
+        # answers of a
+        # session's return is read by hand (`read`
+        # of `Returned`), so an entry that is no map
+        # of words costs its session's words and no
+        # other's, a word left out or said as null
+        # is none said, and what went unread is kept
+        # by its key for the asker to say (`Unread`),
+        # in a field marked to be left out of what
+        # is written. A line a node keeps of a held
+        # session (`KeptHold`) gains `begins` and
+        # `cause`, each read as none where a later
+        # build says a word this one doesn't know
+        # (`word_or_none` of src/record.rs); what a
+        # build from before the lock makes of a line
+        # that has them was not read. The rest is
+        # tests. The
+        # command asks for the zone's own folder in
+        # place of the zone's name where that zone
+        # isn't checked out here, the sprout names
+        # another machine or a need, and a rule here
+        # moved it with that zone (`zones_own_folder`
+        # of src/main.rs, read, and `Out` of
+        # src/sprout.rs, read in its changed lines),
+        # which is what the lock was cut for. The
+        # folder is this account's home joined with
+        # the start's folder and the zone. By the
+        # read of the command's keeper at mycelium's
+        # 6df5b001, sixteen mains past this lock,
+        # not run and not made here, it goes to this
+        # machine's own node, which judges it as it
+        # does a folder its person names, and the
+        # machine that takes the sprout hears a
+        # rule's folder and a zone of plain steps.
+        # By the comment over `zones_own_folder` a
+        # node from before the cure moves such a
+        # folder with its zone; no run here put this
+        # command to a node of an older main. Core's
+        # portal runs this command with a need for
+        # its sprouts (modules/portal/src/sprout.rs),
+        # so it is cured with it. A
+        # sprout naming no machine and no need is
+        # not so asked, and core's launcher builds
+        # its own sprout for the node (`request_of`
+        # of modules/agents/src/sprout.rs) and runs
+        # no command, so neither is cured by this
+        # lock.
+        # The rest of what src/main.rs changes, 49
+        # lines in and 22 out in all and each read,
+        # names its examples anew. src/carry, 44 in
+        # and 21
+        # out, was read in its changed lines: a kept
+        # carry's word of where its failure arose
+        # gains `unplaced`, which by its comment a
+        # build from before it reads as no word. Not
+        # read: src/share/exchange.rs, 1,111 lines
+        # in and 24 out; src/node/worker/hyphae.rs
+        # and the machines.rs beside it;
+        # src/store/folders.rs; src/served;
+        # src/node/sensing.rs; src/rejoin.rs, 223 in
+        # and 2 out; the tests; and whatever else of
+        # the 65 files of src that change, 5,750
+        # lines in and 904 out, this record and the
+        # two it names do not say was read. The
+        # records over `frame Presence` and
+        # `frame Secret` say what was read of
+        # theirs; no other record of this list was
+        # looked at. Run at 755e9761, the commit
+        # that moves the lock and its head: the gate
+        # passed; vm-desktop-moves-keep-their-window,
+        # 4 passed, whole, once, ahead of the merge;
+        # no other VM test ran ahead of it, and the
+        # rest were left to the net's round after
+        # the merge. Those two runs say the cases
+        # they hold pass at the lock; none was read
+        # for a case of what this record says the
+        # lock brings. The lock was named for
+        # commands, yet a machine whose `nodeFrom`
+        # names no build starts its nodes as this
+        # one (modules/mycelium/home.nix), and a
+        # link's key is pinned to run it (`pinned`
+        # of modules/mycelium/system.nix). No check of
+        # core runs this command or that end against
+        # a node of an older main. The change moved
+        # no machine's node to that lock, and no Mac
+        # had built it as it merged.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -15039,6 +15306,33 @@ onLinux {
         # frame is made nowhere outside tests still, the
         # node's refusal of every secret is as it was,
         # and the command still runs nowhere.
+        # At 725f8558, the lock core took after 5e529f18:
+        # src/link/secret.rs, src/node/secret.rs,
+        # src/hidden.rs and src/link/starts.rs are
+        # unchanged; `Frame` of src/link/mod.rs is the
+        # same line for line; the search of src for
+        # `Frame::Secret`, `Request::Secret` and
+        # `Response::Secret` finds fifteen lines at each,
+        # the same counts in the same files; and of the
+        # lines of src the two differ in, none says
+        # `secret` or `Secret`. So the frame is made
+        # nowhere outside tests still, the node's refusal
+        # of every secret is as it was, and the command
+        # still runs nowhere.
+        # At 590427ac, the lock core took after 725f8558:
+        # src/link/secret.rs, src/node/secret.rs,
+        # src/hidden.rs, src/link/starts.rs and src/ssh.rs
+        # are unchanged; `Frame` of src/link/mod.rs is the
+        # same line for line; the search of src for
+        # `Frame::Secret`, `Request::Secret` and
+        # `Response::Secret` finds fifteen lines at each,
+        # the same counts in the same nine files; and of
+        # the lines of src the two differ in, those of
+        # src/wire.rs among them, none says `secret` or
+        # `Secret`. So the frame is made
+        # nowhere outside tests still, the node's refusal
+        # of every secret is as it was, and the command
+        # still runs nowhere.
         "frame Secret"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.

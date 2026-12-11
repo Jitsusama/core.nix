@@ -70,6 +70,9 @@ enum Runs {
     /// Shows what the row under the bar has told him, the oldest
     /// first, as `:messages` shows what his editor has.
     Messages,
+    /// Starts the portal installed now in this window's place, on
+    /// the cell shown, as `:restart` starts his editor again.
+    Restarts,
 }
 
 /// A command the line knows.
@@ -118,7 +121,7 @@ const fn known(whole: &'static str, short: &'static str, says: &'static str, run
 /// The commands the command line knows, in the order its menu lists
 /// them. Two that do one thing are Vim's two names for it, and the
 /// menu lists the first alone.
-const COMMANDS: [Known; 21] = [
+const COMMANDS: [Known; 22] = [
     known("quit", "q", "closes", Runs::Closes),
     known("nohlsearch", "noh", "unlights", Runs::Unlights),
     known("ls", "ls", "lists", Runs::Lists),
@@ -136,6 +139,7 @@ const COMMANDS: [Known; 21] = [
     known("files", "files", "lists", Runs::Lists),
     known("help", "h", "lists keys", Runs::Helps),
     known("messages", "mes", "shows past notes", Runs::Messages),
+    known("restart", "rest", "starts it again", Runs::Restarts),
     known("Sprout", "Sp", "sprouts", Runs::Sprouts),
     known("sprout", "sprout", "sprouts", Runs::Sprouts),
     known("Record", "Rec", "shows history", Runs::Records),
@@ -159,12 +163,23 @@ fn numbered(after: &str) -> Option<u32> {
 /// he says the work (Joel, 11 December 2026, typed a zone first
 /// after `:Sprout` and was asked for a place), so it is where the
 /// work begins and the words stay whole.
-fn zone(words: &str) -> Option<&str> {
+pub(super) fn zone(words: &str) -> Option<&str> {
     let first = words.split(' ').next()?;
     let path = first.strip_prefix("//")?;
     let plain = |letter: char| letter.is_ascii_alphanumeric() || "-_./".contains(letter);
     let named = !path.is_empty() && !path.starts_with('/') && path.chars().all(plain);
     named.then_some(first)
+}
+
+/// What's typed after the command that starts new work, as far as
+/// `before` goes, where that is the command it names: the place a
+/// line names comes first there, which Tab finishes (placed.rs).
+/// A `!` on the command is no part of what follows it.
+pub(super) fn sprouting(before: &str) -> Option<&str> {
+    let (name, rest) = split(before.trim_start());
+    let named = COMMANDS.iter().find(|known| known.named_by(name))?;
+    let after = rest.strip_prefix('!').unwrap_or(rest).strip_prefix(' ')?;
+    (named.runs == Runs::Sprouts).then(|| after.trim_start())
 }
 
 /// New work as typed after the command: the folder or place named
@@ -320,9 +335,10 @@ impl Modes {
 
     /// Writes the next of what could finish the line, or the one
     /// before: a command's whole name while the name is being typed,
-    /// after `:b` or `:bd` a buffer, and after `:e` any cell, which
-    /// the window is asked for since it holds them. Any other line
-    /// has nothing to finish it. What's finished is the word the
+    /// after `:b` or `:bd` a buffer, after `:e` any cell, and after
+    /// `:Sprout` the place it names first, which the window is asked
+    /// for since it holds them. Any other line has nothing to finish
+    /// it. What's finished is the word the
     /// caret stands after, as in his editor: what follows the caret
     /// stays as it was, and the caret is after the word written.
     pub(super) fn completes(&mut self, back: bool) -> Vec<Does> {
@@ -352,6 +368,9 @@ impl Modes {
             let from = lead.len();
             self.offer(from, offered, back);
             return vec![];
+        }
+        if let Some(typed) = self.place_typed() {
+            return vec![Does::Places { typed, back }];
         }
         let Some((said, every)) = self.names_a_cell() else {
             return vec![];
@@ -388,6 +407,12 @@ impl Modes {
     fn fits(&self) -> Vec<Does> {
         let asks = |(said, every)| Does::Lists { said, every };
         let ends = self.caret.behind() == 0;
+        // The place a `:Sprout` line names is listed as it's typed
+        // too, once something of it is (placed.rs).
+        let place = self.place_typed().filter(|typed| ends && !typed.is_empty());
+        if let Some(typed) = place {
+            return vec![Does::Fit { typed }];
+        }
         let named = self.names_a_cell().filter(|_| ends);
         named.map(asks).into_iter().collect()
     }
@@ -510,6 +535,24 @@ impl Modes {
         self.fits()
     }
 
+    /// What `:Sprout` does with what follows it: the work is started,
+    /// or, with a `!` and no place named, he is asked where it begins
+    /// before the node is (placing.rs), which only the window's keys
+    /// at rest can be. With no work said it starts none, and says
+    /// what it takes.
+    fn sprouts(&mut self, asks: bool, after: &str) -> Vec<Does> {
+        let Some(asked) = sprout(after) else {
+            // Vim's own words for it, E471.
+            let takes = ":Sprout WORDS, or ++in=FOLDER WORDS";
+            self.note = Some(parts(&["argument required", takes]));
+            return vec![];
+        };
+        match &asked {
+            Does::Sprout { words, place: None } if asks && self.asks_where(words) => vec![],
+            _ => vec![asked],
+        }
+    }
+
     /// Runs the line at Return. Over the finder's list the command
     /// that closes takes the finder away and leaves the window, as
     /// `:q` in his editor closes the float his cursor is in; any
@@ -562,15 +605,7 @@ impl Modes {
                 self.mode = Mode::Listed(after.to_owned());
                 vec![Does::Keys]
             }
-            Some(Runs::Sprouts) => {
-                let asked = sprout(after);
-                if asked.is_none() {
-                    // Vim's own words for it, E471.
-                    let takes = ":Sprout WORDS, or ++in=FOLDER WORDS";
-                    self.note = Some(parts(&["argument required", takes]));
-                }
-                asked.into_iter().collect()
-            }
+            Some(Runs::Sprouts) => self.sprouts(rest.starts_with('!'), after),
             // A command of the window's own that loses nothing takes
             // no `!`, as one his editor is given with no `-bang`
             // takes none. Vim's own words for it, E477.
@@ -614,6 +649,8 @@ impl Modes {
                 vec![Does::Record(None)]
             }
             Some(Runs::Unlights) => vec![Does::Seek(Seek::Unlights)],
+            // Over a list too, which goes with the window.
+            Some(Runs::Restarts) => vec![Does::Restart],
             // Over a list too, which the one named takes the place
             // of, as the keys' own does.
             Some(Runs::Lists) => self.floated(Does::Buffers),
@@ -659,7 +696,8 @@ mod tests {
     }
 
     /// Types a line on the command line and runs it: what that did,
-    /// apart from the lists a cell's name asks for as it's typed.
+    /// apart from the lists a cell's name, or a place's, asks for
+    /// as it's typed.
     fn ran(modes: &mut Modes, line: &str) -> Vec<Does> {
         let keys: Vec<_> = format!(":{line}")
             .chars()
@@ -667,7 +705,7 @@ mod tests {
             .chain([key(KeyCode::Enter, NONE)])
             .collect();
         let mut did = pressed(modes, &keys);
-        did.retain(|does| !matches!(does, Does::Lists { .. }));
+        did.retain(|does| !matches!(does, Does::Lists { .. } | Does::Fit { .. }));
         did
     }
 
@@ -714,6 +752,9 @@ mod tests {
             }
         };
         both("q", "quit", &[Does::Leave]);
+        // Vim's `:res` is `:resize`, which the portal has none of.
+        both("rest", "restart", &[Does::Restart]);
+        assert_eq!(ran(&mut normal(), "res"), [], "what :res does");
         both("noh", "nohlsearch", &[Does::Seek(Seek::Unlights)]);
         both("bn", "bnext", &[Does::Along { back: false }]);
         both("bp", "bprevious", &[Does::Along { back: true }]);
@@ -750,11 +791,23 @@ mod tests {
         };
         // A command of his own is named by a capital, as in Vim, and
         // this one by its whole word in small letters too.
-        for name in ["Sp", "Spr", "Sprout", "sprout", "Sprout!"] {
+        for name in ["Sp", "Spr", "Sprout", "sprout"] {
             let line = format!("{name}  mend the gate's hinge ");
             let does = ran(&mut normal(), &line);
             assert_eq!(does, sprouts("mend the gate's hinge", None), ":{line}");
         }
+        // A `!` has him asked where it begins before the node is,
+        // where no place is named and the keys are the window's.
+        let mut modes = normal();
+        assert_eq!(ran(&mut modes, "Sprout! mend it"), [], "started unasked");
+        assert!(modes.places(), "a ! asked for no place");
+        assert_eq!(noted(&modes)[1], "for: mend it");
+        let placed = "Sp! //system/reef mend it";
+        let within = sprouts("//system/reef mend it", Some("//system/reef"));
+        assert_eq!(ran(&mut normal(), placed), within, "asked for one named");
+        let mut modes = listing();
+        assert_eq!(ran(&mut modes, "Sp! mend it"), sprouts("mend it", None));
+        assert!(!modes.places(), "asked over a list");
         // What follows is the work whole, whatever it holds.
         let pull = "https://github.com/Jitsusama/core.nix/pull/9488";
         let asked = format!("Sprout {pull}");

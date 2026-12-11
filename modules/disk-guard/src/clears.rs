@@ -7,6 +7,7 @@
 
 use crate::state;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -67,9 +68,20 @@ pub fn asked(state: &Path) -> io::Result<Vec<(PathBuf, Ask)>> {
 
 /// The folders being cleared, for marking holders.
 pub fn clearing(state: &Path) -> Vec<PathBuf> {
+    clearing_but(state, &BTreeSet::new())
+}
+
+/// The folders being cleared but those of the asks in the files
+/// `made`, whose clears a guard made and whose files it couldn't let
+/// go of: marked, their holders said they clear for as long as the
+/// files stood.
+pub fn clearing_but(state: &Path, made: &BTreeSet<PathBuf>) -> Vec<PathBuf> {
+    // Asks that can't be listed mark nothing, and the guard's own step
+    // says why as it takes them.
     asked(state)
         .unwrap_or_default()
         .into_iter()
+        .filter(|(file, _)| !made.contains(file))
         .map(|(_, ask)| ask.path)
         .collect()
 }

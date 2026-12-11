@@ -116,12 +116,33 @@ or launchd, and [`home.nix`][2] the account's.
   surveys walked every candidate afresh for 136 GB. A size known this
   way adds nothing to the survey's shared blocks, nothing about idleness
   or use comes from it, and a walk a stop cut short keeps no size. The
-  record is kept in `sizes.json` after each whole survey, so a restart
-  walks only what changed while the guard was down; a file of another
-  version, or one that can't be read, starts it empty. A size walked more
-  than six hours ago is walked again, oldest first, a tenth of the record
-  or a minute of walking per survey at most, which is what counts a
-  change deeper than the stamp reads.
+  record is kept in `sizes.json` at a guard's first whole survey and then
+  once an hour at most, and only when it differs from what the file
+  holds: on 11 December a laptop's guard wrote its 12.8 MB after each of
+  24 to 208 whole surveys a day. That is the first whole survey an hour
+  or more after the last keeping, and a stop keeps nothing. A restart
+  walks what changed while the guard was down and what the guard before
+  sized since its last keeping. Its first whole survey counts as
+  `sized_unkept` on its `survey` line in the journal, none said as 0,
+  each entry whose stamp moved between the survey kept and the
+  beginning of that guard's last: a part of what the wait costs, which
+  leaves out a size walked again for its age and takes in what a
+  survey a stop cut short never reached. A file of
+  another version, or one that can't be read, starts it empty. A size
+  walked more than six hours ago is walked again, oldest first, a tenth
+  of the record or a minute of walking per survey at most, which is what
+  counts a change deeper than the stamp reads. The last whole survey,
+  which only `disk-guard plan` reads, is kept where it lasts until the
+  next boot and takes no write to the disk, in the folder under `/run`
+  each guard keeps its status in, and beside the memory on a Mac, which
+  has none, or where that folder refuses the write. An account's lasts
+  while the account has a session or lingers.
+  A plan reads the later of that and one beside the memory, as a guard
+  from before leaves after a rollback, and surveys for itself where
+  neither is there, as after a boot. A guard whose `--state` is named by
+  hand keeps none for the boot, so one tried beside the machine's own
+  writes nothing where that one reads; a state moved by the environment
+  alone isn't told from the machine's own.
 - **A tree's stamp is its subvolume's.** A folder that is a Btrfs
   subvolume of its own holding no other, as every tree a broker clones
   is, is stamped by the subvolume's record instead (`subvolume::whole`):
@@ -624,7 +645,9 @@ or launchd, and [`home.nix`][2] the account's.
   the pass's `surveyed` and `survey_read` are the walk's own seconds
   and read again, not a second walk. A whole survey for the passes
   journals a `survey` line as well, where it walked a root or can tell
-  of a read: how many roots it walked for builds (`walked`), how many
+  of a read, and at a guard's first where it has a kept survey to count
+  from (`sized_unkept`, above): how many roots it walked for builds
+  (`walked`), how many
   folders under them it spared (`spared`), what those walks read
   (`walk_read`) and what each source read beside them, by name
   (`reads`), a source that read nothing left out, and how many quests
@@ -1921,13 +1944,15 @@ or launchd, and [`home.nix`][2] the account's.
   before. A clear dated ahead of now, the clock set back since, is
   held to the clock at the next step, and to before the next measure
   as that begins, so the measure ends its mark. An ask whose file
-  can't be let go is taken again at each step, which ends there for
-  as long as the file stays: before its passes, its save and its
-  status. Each guard notes it the once, at its first step with the
-  file, dated as the clear it made then: it owes the measure's hours
-  their one where none is owed, asks for none by day until the file
-  goes, and taken as a measure reads it is asked for again as that
-  one ends whole, as any clear made then is. A guard's
+  can't be let go, as in a state folder gone read-only, is a clear
+  made and asks for its measure as any does: the step goes on to its
+  passes, its save and its status, the guard says the once, as a
+  warning, which file to remove, makes the clear no second time,
+  marks its folder as clearing no longer, and tries the file again
+  at each step, read or not, saying once that it is gone. The file
+  is the ask by itself, so each guard started while it stands makes
+  the clear once more, and on a disk that owes a measure begins one
+  at whatever hour it starts. A guard's
   first step lets go of a measure owed since before the last whole
   one began, which a guard from before this was kept carries through
   its own nights untouched; a clear's ask as old stands. It is the
@@ -1936,7 +1961,11 @@ or launchd, and [`home.nix`][2] the account's.
   the ledger holds whole that the last guard hadn't noted as ended,
   stopped between its thread's end and the next step, is made no
   second time, which the guard's first step says in its log: a disk
-  that filled and eased as that one read is owed nothing for it. A
+  that filled and eased as that one read is owed nothing for it, and
+  one a clear asked for asks for no other. A folder that first step
+  finds kept as cleared with nothing owed or asked for it is asked for
+  then (`Owed::settles`): a guard from before a staying ask was a
+  clear made could leave one so, marked with no measure to come. A
   night's measure rests a
   costly place only on a walk made since its hours began, and no
   place on a disk nearly full; one at any other hour rests on a walk
@@ -1957,8 +1986,17 @@ or launchd, and [`home.nix`][2] the account's.
   took, a hundredth of the day, or twelve hours if that is sooner, and
   while the disks' use has moved less than a gibibyte since the last,
   only every six hours. A clear by hand on healthy disks waits on that
-  spacing as any does, counted as the disks having moved; a disk short
-  of room since the last whole measure still has it read at once. At
+  spacing as any does, counted as the disks having moved, and the log
+  says once, as the clear's ask ends, from when it is measured; a disk
+  short of room since the last whole measure still has it read at
+  once. The clear stays unread, and so counted, until a measure
+  begins after it, whatever is owed since (`Owed::clear_kept`):
+  counted only while a measure was owed for it alone, a disk pressed
+  inside the spacing kept the folder's old size for up to six hours.
+  One made in the step a measure began is made after it, and dated
+  as it is, so it is unread by that measure. The measure that reads
+  it says a clear nothing had read asked for it, and nothing of the
+  disks, one of which may owe its own by then. At
   twenty times, a laptop's guard read 98 GB
   for it in 19.5 hours on 8 December, and a cheaper measure only came
   round sooner.
@@ -2388,7 +2426,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/store_roots.rs`      | the links a tool keeps its builds by, found through Nix  |
 | `src/store_holders.rs`    | what keeps the Nix store, its roots sorted into declared kinds |
 | `src/store_kept.rs`       | the store's holders as read of Nix, kept for every account |
-| `src/surveyed.rs`         | the last pass's survey, kept for `disk-guard plan` to read |
+| `src/surveyed.rs`         | the last pass's survey, kept a boot long for `disk-guard plan` |
 | `src/state.rs`            | what the guard keeps between runs, each file written whole |
 | `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
@@ -2398,6 +2436,8 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
 | `src/holders/walks.rs`    | what each place's last walk cost, and whether it rests   |
 | `src/holders/owed.rs`     | what a guard owes of a measure, as its memory keeps it   |
+| `src/holders/owed/tests.rs` | the cases of what a guard owes                         |
+| `src/holders/spaced.rs`   | how far apart measures are where they keep to no hours   |
 | `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
 | `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |

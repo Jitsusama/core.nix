@@ -1997,7 +1997,7 @@ impl Asked for OnBus<'_> {
 /// which is an fwupd unreached.
 fn fwupd(connection: &zbus::blocking::Connection, answers: &mut Answers) -> Option<Said> {
     let proxy = fwupd_proxy(connection).ok()?;
-    let (said, lines) = answers.round(&OnBus(proxy));
+    let (said, lines) = answers.round(&OnBus(proxy), now_ms() / 1000);
     for line in lines {
         eprintln!("<4>{line}");
     }

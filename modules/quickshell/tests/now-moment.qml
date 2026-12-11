@@ -2758,6 +2758,54 @@ ShellRoot {
                 === JSON.stringify(["on placing the time"]) && !now.timeStale,
             JSON.stringify([theLauncher.felt.map(span => span.name), now.timeStale]));
         theLauncher.wanting = true;
+        // The looks' hour turns as the clock says a minute while the launcher
+        // is shut, to the hour of the minute said, so the first opening of an
+        // hour finds it turned and splits no look again inside what he feels.
+        // The minute said here is this hour's first, and the time is said
+        // placed this minute, so the turn asks no placing. An opening reads
+        // the moment itself, so its split is held only where this hour stands
+        // yet as it opens.
+        const hourTold = Math.floor(Date.now() / 3600000);
+        const minuteTold = hourTold * 3600000;
+        now.timedMinute = now.minuteNow();
+        now.looksHour = hourTold - 1;
+        now.minuteTurned(minuteTold);
+        const hourShut = now.looksHour;
+        const splitShut = now.looksSplit;
+        theLauncher.open = true;
+        const splitOpened = now.looksSplit;
+        const hourOpened = now.looksHour;
+        expect("a minute said shut turns the looks' hour to its own, so the opening after "
+            + "splits none again",
+            hourShut === hourTold && (hourOpened !== hourTold || splitOpened === splitShut),
+            JSON.stringify([hourTold, hourShut, hourOpened, splitOpened === splitShut]));
+        // Open, a minute's turn leaves the hour, so no row moves under his
+        // cursor on a minute; it turns as the launcher shuts, so an opening
+        // within the minute finds it turned.
+        now.looksHour = hourTold - 1;
+        now.minuteTurned(minuteTold);
+        const hourOpen = now.looksHour;
+        theLauncher.open = false;
+        expect("open, a minute's turn leaves the looks' hour, and the shut turns it",
+            hourOpen === hourTold - 1 && now.looksHour >= hourTold,
+            JSON.stringify([hourTold, hourOpen, now.looksHour]));
+        // Drawing its first frame from what it kept, the launcher isn't open
+        // yet and is shut no more: a minute's turn leaves the hour then too.
+        now.looksHour = hourTold - 1;
+        theLauncher.opening = true;
+        now.minuteTurned(minuteTold);
+        const hourKept = now.looksHour;
+        theLauncher.opening = false;
+        expect("a minute's turn inside a kept opening leaves the looks' hour",
+            hourKept === hourTold - 1, JSON.stringify([hourTold, hourKept]));
+        // The clock's timer may fire before its minute and says that minute
+        // all the same: the hour is the said minute's, not the moment's.
+        now.minuteTurned(minuteTold + 3600000);
+        const hourEarly = now.looksHour;
+        now.hourTurnedShut(Date.now());
+        expect("a turn heard before its hour turns the looks' hour to the one it says",
+            hourEarly === hourTold + 1 && now.looksHour >= hourTold,
+            JSON.stringify([hourTold, hourEarly, now.looksHour]));
         // An opening and its shut with no notice read since hold the notices
         // as the very list they were, so nothing that reads them (their
         // join to the cells, what's held of each source) runs again for an
@@ -3293,11 +3341,13 @@ ShellRoot {
         // anything in Now changes while it's held, and each look it lists is
         // kept while its file reads the same: made anew each time, 105 of
         // them made 2,535 rows in one opening on Joel's shell (2026-11-09).
-        const lookAt = (id, title, session) => JSON.stringify({ v: 1, id: id, kind: "page",
-            at: root.lookedAt, target: "https://example.com", title: title,
-            why: "Because.", state: "waiting", session: session ?? "" });
-        now.lookTexts = { "a.json": lookAt("a", "Read A", "s-a"), "b.json": lookAt("b", "Read B"),
-            "c.json": lookAt("c", "Read C") };
+        // The first takes a choice of his, so it's one its session can wait on (Now.qml's
+        // lookThing): one taking nothing blocks none, whoever of its session wants him.
+        const lookAt = (id, title, session, choices) => JSON.stringify({ v: 1, id: id,
+            kind: "page", at: root.lookedAt, target: "https://example.com", title: title,
+            why: "Because.", state: "waiting", session: session ?? "", choices: choices ?? [] });
+        now.lookTexts = { "a.json": lookAt("a", "Read A", "s-a", [{ value: "Keep" }]),
+            "b.json": lookAt("b", "Read B"), "c.json": lookAt("c", "Read C") };
         const looked = () => now.waiting.verbs().find(row => row.key
             === "on:waitingOnYou:kind:look")?.verbs() ?? [];
         const first = looked();
@@ -3801,10 +3851,13 @@ ShellRoot {
         Sessions.running = heldBefore[0].concat([lister, ownOne, { address: "STOOD1",
             title: "Session S", reachable: true, presence: { session: "s-2", wants: null,
                 quest: "QEST-1-ABCDEF", looks: [stoodSaid({}), stoodSaid({ id: "stood-2",
-                    title: "Stood T", choices: [], asks: false })] } }]);
+                    title: "Stood T", choices: [], asks: false }), stoodSaid({ id: "stood-3",
+                    title: "Stood U", choices: [] })] } }]);
         const stoodIs = said => one => one.id === `stood:STOOD1:${said}`;
         const stoodOne = now.looks.waiting.find(stoodIs("stood-1")) ?? null;
         const stoodTwo = now.looks.reading.find(stoodIs("stood-2")) ?? null;
+        // One to look at that takes nothing of his, as a seat's file left for him to read.
+        const stoodThree = now.looks.waiting.find(stoodIs("stood-3")) ?? null;
         // Its session wanting Joel by something else: the one only to read blocks none
         // and its row's side says none, as one of the looks folder's that asks nothing;
         // the one that asks blocks its session still, and its side says so, as before.
@@ -3813,12 +3866,25 @@ ShellRoot {
             presence: { session: "s-2", addresses: [] } }];
         const blocksSaid = one => one === null ? null : [now.lookThing(one).blocks,
             now.lookSide(one, Date.now(), now.forYouSaid(Date.now())).includes("blocks 1")];
-        const blocksOf = asks => now.lookThing({ session: "s-2", address: "STOOD1", asks,
-            since: 1 }).blocks;
-        root.same("a look that asks nothing blocks no session and its side says none, read "
-            + "from a presence or the looks folder, where one that asks blocks its session",
-            [blocksSaid(stoodTwo), blocksSaid(stoodOne), blocksOf(false), blocksOf(true)],
-            [[0, false], [1, true], 0, 1]);
+        // Nor does one that takes nothing of his, no choice and no words, though it's
+        // one to look at: only one he can give a choice or his words can be what its
+        // session waits on.
+        const blocksOf = (asks, more) => now.lookThing(Object.assign({ session: "s-2",
+            address: "STOOD1", asks, since: 1, state: "waiting", offers: [] }, more)).blocks;
+        const aChoice = { offers: [{ value: "Keep", label: "Keep" }] };
+        // What it takes is what he can give it now, as its row says it asks: one whose
+        // every choice is named as an act of the launcher's own offers him none, so it
+        // blocks none, and one that wants a choice it offers none for blocks still.
+        const heldBack = { offers: [{ value: "x", label: now.lookActNames[0] }] };
+        const unoffered = { wants: { choices: ["Keep"] } };
+        root.same("a look that asks nothing, or takes no choice he can press and no words "
+            + "of his, blocks no session and its side says none, read from a presence or "
+            + "the looks folder, where one that takes a choice or his words blocks its session",
+            [blocksSaid(stoodTwo), blocksSaid(stoodOne), blocksSaid(stoodThree),
+                blocksOf(false, aChoice), blocksOf(true, aChoice), blocksOf(true, {}),
+                blocksOf(true, { wants: { words: true } }), blocksOf(true, heldBack),
+                blocksOf(true, unoffered)],
+            [[0, false], [1, true], [0, false], 0, 1, 0, 1, 0, 1]);
         Sessions.wanting = stoodWanting;
         const stoodFrom = Sessions.steered.length;
         const stoodSent = () => Sessions.steered.slice(stoodFrom).map(one => [one.address,
@@ -5081,7 +5147,7 @@ ShellRoot {
         now.lookTexts = { "e.json": JSON.stringify({ v: 1, id: "e", kind: "page",
             at: new Date(Date.now() - 7 * 3600000).toISOString(),
             target: "https://example.com", title: "Read E", why: "Because.",
-            state: "waiting", session: "s-e" }) };
+            state: "waiting", session: "s-e", choices: [{ value: "Keep" }] }) };
         const shown = () => forYou().map(row => [row.key, row.heading === true ? row.name : ""]);
         const read = shown();
         expect("a session's own to-do it asks leads its cell, under its heading",
@@ -5539,7 +5605,8 @@ ShellRoot {
         agents.rows.LEFTC = { key: "agent:LEFTC", name: "Session C", side: "",
             doing: "needs you" };
         WaitingOnYou.now = [toDo("Sign In")];
-        now.lookTexts = { "c.json": lookAt("c", "Read C", "s-c") };
+        // The look takes a choice of his, so its session can wait on it (Now.qml's lookThing).
+        now.lookTexts = { "c.json": lookAt("c", "Read C", "s-c", [{ value: "Keep" }]) };
         const shown = () => forYou().map(row => [row.key, row.heading === true ? row.name : ""]);
         // What stands at For You's own top, read apart from what Agents
         // holds, since forYou() lays both out as one list.
@@ -5557,6 +5624,16 @@ ShellRoot {
                 ["on:waiting:want:LEFTC", ""], ["on:look:c", ""],
                 ["on:waiting:item:Sign In", ""]]),
             JSON.stringify(read));
+        // One that takes nothing of his stays with the looks while its session asks him
+        // something else, as three left To Look At for their seat's row (2026-12-11).
+        now.lookTexts = { "c.json": lookAt("c", "Read C", "s-c") };
+        const unlifted = [shown().map(row => row[0]), top()];
+        expect("a look that takes nothing of his stands with the looks, under no cell's "
+            + "heading, though its session asks him",
+            !unlifted[0].includes("on:look:c")
+                && unlifted[1].includes("on:waitingOnYou:kind:look"),
+            JSON.stringify(unlifted));
+        now.lookTexts = { "c.json": lookAt("c", "Read C", "s-c", [{ value: "Keep" }]) };
         // Two asking stand in Agents, each under its own heading over
         // what it asks and left, and no ask stands loose.
         const asking = { address: "WANTD", title: "Session D", presence: { session: "s-d",
