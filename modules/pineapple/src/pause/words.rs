@@ -184,17 +184,24 @@ fn sequence(from: &str) -> Option<usize> {
 
 /// Whether a character is never drawn though it [`breaks`] nothing: a
 /// soft hyphen, a selector of how the character before it is drawn,
-/// or the filler that stands for a Hangul syllable's vowel, which the
-/// kit lets by to shape that script and which draws nothing after a
-/// letter of another.
+/// a filler that stands for a Hangul letter that isn't there, the
+/// vowel's being one the kit lets by to shape that script and which
+/// draws nothing after a letter of another, or the Braille pattern
+/// of no dots. The kit blanks or splits on each of the last but the
+/// vowel's filler, so naming them here changes nothing [`closed`]
+/// answers: it has a line of nothing else say nothing ([`says`]).
 fn unseen(character: char) -> bool {
     matches!(
         character,
         '\u{AD}'
+            | '\u{115F}'
             | '\u{1160}'
             | '\u{180B}'..='\u{180D}'
             | '\u{180F}'
+            | '\u{2800}'
+            | '\u{3164}'
             | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FFA0}'
             | '\u{E0100}'..='\u{E01EF}'
     )
 }
@@ -389,6 +396,11 @@ mod tests {
                 "\u{ad}\u{fe0f} \u{e0100}\nits node is gone",
                 "its node is gone",
                 "a line of characters never drawn that break nothing is passed over too",
+            ),
+            (
+                "\u{115f}\u{1160} \u{3164}\u{ffa0}\u{2800}\nits node is gone",
+                "its node is gone",
+                "as is one of fillers and a pattern of no dots, each drawn as a blank",
             ),
             (
                 "its\u{1b}[31\nlater",
