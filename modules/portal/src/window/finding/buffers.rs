@@ -108,7 +108,8 @@ impl<Out: Write> Window<Out> {
     /// one that window left him to go back to, where it's a buffer
     /// the node holds still: so Ctrl+^ in a window just opened is
     /// the cell he was last in, as it would be had the last window
-    /// stayed.
+    /// stayed. Where one has no cell the node is asked at once what
+    /// became of it: his first `:ls` or `:b` may be his first key.
     pub(in crate::window) fn takes_up_buffers(&mut self) {
         self.buffers = Buffers::kept(self.where_he_was.beside("buffers"));
         self.buffers.opened(&self.cell.address);
@@ -118,6 +119,7 @@ impl<Out: Write> Window<Out> {
         let listed = before.filter(|address| self.buffers.number(address).is_some());
         self.before = listed.and_then(|address| cells::at(&self.held, &address));
         self.keeps_the_cell_before();
+        self.asks_what_became(false);
     }
 
     /// Notes what the node says of each buffer's cell at each thing

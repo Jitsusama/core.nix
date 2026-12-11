@@ -2780,7 +2780,7 @@ mod tests {
         let saying = |id: &str, here: bool, minute: u8| {
             let look = json!({"id": format!("L{minute}"), "title": "The plan",
                 "kind": "file", "target": plan, "state": "waiting", "asks": true,
-                "at": format!("2026-12-08T11:{minute:02}:00Z")});
+                "raised": 3, "at": format!("2026-12-08T11:{minute:02}:00Z")});
             json!({"key": format!("session:{id}"), "here": here,
                 "presence": {"looks": [look]}})
         };
@@ -2799,7 +2799,9 @@ mod tests {
         let whole = said.trim().starts_with('/') && said.trim().ends_with("/plan.md");
         assert!(whole, "the line doesn't say its path: {said}");
         // On a desk it is handed to the opener by its path, once,
-        // and nothing is asked of the node or told its session.
+        // and nothing is asked of the node. Once it has opened, its
+        // session is told he saw it, by the look's id and raising:
+        // no want stands behind a look only a presence says.
         opened.window.opener = Some("opens-it");
         opened.returns(went + Duration::from_secs(2));
         let sent: Vec<Open> = opened.browsed.try_iter().collect();
@@ -2812,8 +2814,20 @@ mod tests {
             target,
             went: Ok(()),
         });
+        assert_eq!(
+            opened.lowered.try_iter().count(),
+            0,
+            "told before it opened"
+        );
         opened.window.hear(Told::Opened(ended)).expect("it hears");
-        assert_eq!(opened.lowered.try_iter().count(), 0, "its session was told");
+        let answer = answer::Answer {
+            address: "MIRROR".to_owned(),
+            names: answer::Names::Look("L30".to_owned()),
+            raised: Some(3),
+        };
+        let by = "The Mirror Builds".to_owned();
+        let told: Vec<Tell> = opened.lowered.try_iter().collect();
+        assert_eq!(told, [Tell { answer, by }], "its session wasn't told");
         assert_eq!(opened.asked(), [""; 0], "opening a file asked the node");
         // The same file of a session on another machine is none of
         // this machine's: nothing is handed over.
@@ -2878,7 +2892,7 @@ mod tests {
         opened.window.hear(ended(page, Ok(()))).expect("it hears");
         let answer = answer::Answer {
             address: "MIRROR".to_owned(),
-            want: "look@2026-12-08T11:00:00.000Z".to_owned(),
+            names: answer::Names::Want("look@2026-12-08T11:00:00.000Z".to_owned()),
             raised: Some(2),
         };
         let by = "The Mirror Builds".to_owned();
@@ -7075,6 +7089,67 @@ mod tests {
         runs(&mut opened, "b closed");
         let asked = opened.asked();
         assert!(asked.contains(&"join CLOSED".to_owned()), "{asked:?}");
+    }
+
+    #[test]
+    fn the_buffers_a_window_takes_up_say_at_his_first_look_which_come_back_and_which_ended() {
+        let script = "echo ready; sleep 30";
+        let (opens, state) = keeping("buffers-after-a-boot", script, Came::Named);
+        let kept = state.last("home").beside("buffers").expect("a file");
+        let mut opened = window_on(opens, (80, 15));
+        opened.until("ready");
+        opened.window.clock = || NOW;
+        assert_eq!(opened.states(), 0, "asked with every buffer's cell held");
+        // What the window before kept, read just after a boot: the
+        // node holds the gate's cell alone. A test's window is handed
+        // what it asks the node by only once it is open, so the
+        // buffers are taken up again here, as its opening takes them.
+        let was = |address: &str, name: &str, session: &str| {
+            format!(
+                "{address}\tname={name}\tquest=\tsession={session}\tseen={}\n",
+                NOW - 3600
+            )
+        };
+        let before = [
+            was("NEARBY", "lanes Are Woven", "s1"),
+            was("ROOMS1", "Rooms Link", "s2"),
+            was("SPENT1", "spent Rooms Close", "s3"),
+        ];
+        std::fs::write(&kept, before.concat()).expect("it's written");
+        opened.window.takes_up_buffers();
+        assert_eq!(
+            opened.states(),
+            1,
+            "the node wasn't asked how their sessions stand as they were taken up"
+        );
+        // Its answer comes before any key of his can: two it brings
+        // back, one not begun yet and one asked for, and one that
+        // ended by itself.
+        let stand = json!([
+            {"key": "session:s1", "kind": "session", "state": "ended", "machine": "kestrel",
+                "at": "2026-12-08T11:40:00.000Z",
+                "returning": {"state": "waits", "was": "h1", "why": "it waits its turn"}},
+            {"key": "session:s2", "kind": "session", "state": "ended", "machine": "kestrel",
+                "at": "2026-12-08T11:40:00.000Z", "returning": {"state": "asked", "was": "h2"}},
+            {"key": "session:s3", "kind": "session", "state": "ended", "machine": "kestrel",
+                "at": "2026-12-08T11:48:00.000Z"},
+        ]);
+        let heard = Told::Reach(Answered::States(stand.as_array().cloned()));
+        opened.window.hear(heard).expect("it hears");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "ls");
+        assert!(lists(&opened, "Buffers", "4 of 4"), "{:?}", opened.rows());
+        for (address, says) in [
+            ("NEARBY", "waits to start"),
+            ("ROOMS1", "starting again"),
+            ("SPENT1", "ended 12 min"),
+        ] {
+            let row = row_of(&opened, address);
+            assert!(row.contains(&format!("{says}  {address}")), "{row:?}");
+        }
+        // And his look asks nothing more, the answer under a minute
+        // old: no row waits on one to say what it is.
+        assert_eq!(opened.states(), 0, "asked again at his first look");
     }
 
     #[test]

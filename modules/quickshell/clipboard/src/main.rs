@@ -33,7 +33,8 @@
 //! and the clipboard given back what it held. It should be the runtime
 //! directory, since that's memory too, and a list another session left
 //! is removed with its files as a run starts, so no session is shown
-//! another's copies; until that start they stand there unread. A run
+//! another's copies; until that start they stand there, unless its
+//! unit removes them as the session ends (src/files.rs). A run
 //! that keeps none (`--keep 0`) removes what one that kept left. A
 //! picture is a PNG, JPEG, WebP or GIF, read only when the copy offers no
 //! text, as a spreadsheet's cells offer both. Without `--files`, text is
