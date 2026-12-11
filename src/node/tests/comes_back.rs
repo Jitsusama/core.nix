@@ -46,7 +46,7 @@ pub(super) fn holds(dir: &Path, id: &str, more: &Value) {
 
 /// Takes the record and the socket of the hold `id` in `dir` away, as
 /// its holder does as it goes.
-fn goes(dir: &Path, id: &str) {
+pub(super) fn goes(dir: &Path, id: &str) {
     for kept in ["json", "sock"] {
         fs::remove_file(dir.join("held").join(format!("{id}.{kept}"))).expect("it goes");
     }
@@ -869,6 +869,9 @@ async fn a_session_held_as_another_machines_keeps_no_line_of_a_hold_here() {
         Some("t1"),
         "it is read as held in the hold"
     );
+    // A judgement that finds skiff's own in the hold keeps its line,
+    // so one kept by that read is taken away and the look read alone.
+    let _ = fs::remove_file(dir.path().join("comes-back").join("t1.json"));
     let mut sessions = skiff.lock().state.sessions();
     for one in &mut sessions {
         one.machine = "tern".to_owned();
