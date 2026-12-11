@@ -2,6 +2,7 @@
 //! sprout ends with the hold it came from though the book let its line
 //! go, and only what is the node's own word is believed.
 
+use super::own_runtime::on_a_runtime_that_ends;
 use super::*;
 
 /// Keeps `id` in `held` as a hold whose holder runs, by its record and
@@ -95,61 +96,6 @@ fn kept_as(socket: &Path, name: &str, said: &str) {
     fs::write(keeps_of(socket).join(name), said).expect("a file kept of a sprout");
 }
 
-/// How long a runtime's end may take once its case answered, before
-/// the test says what it waits on.
-const ENDS_WITHIN: Duration = Duration::from_secs(60);
-
-/// Runs `case` to its end on a thread and a runtime of their own, and
-/// ends that runtime before it answers. A node that stopped may have
-/// left a sweep running off its thread, or waiting to, and a sweep
-/// believes the book as its node holds it in memory, whatever a case
-/// wrote to the file since. On the test's own runtime such a sweep
-/// still ran while the case laid what the next node was to find, and
-/// ended a sprout that node was to end, or the last one alone (a gate
-/// red by it on 11 December 2026). A runtime's end waits out what runs
-/// off its thread, and what waited to run there has run or been let
-/// go by then, so no sweep of a node run here is left once this
-/// answers. What a node started as a process of its own is not the
-/// runtime's, and is left as the node left it.
-///
-/// `case` is called on the runtime of its own, so what it starts
-/// before it first waits is that runtime's too. A runtime that hasn't
-/// ended [`ENDS_WITHIN`] of its case's answer fails the test saying
-/// so, and its thread is left behind.
-async fn on_a_runtime_that_ends<T, F>(case: impl FnOnce() -> F + Send + 'static) -> T
-where
-    T: Send + 'static,
-    F: Future<Output = T>,
-{
-    let (answered, answers) = tokio::sync::oneshot::channel::<()>();
-    let (ended, ends) = tokio::sync::oneshot::channel::<()>();
-    let ran = std::thread::spawn(move || {
-        // Each is over as it is dropped, last made first, and so too
-        // where the case fails: the answer, then the runtime, whose
-        // end waits, then the end.
-        let _ended = ended;
-        let its_own = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .expect("a runtime of its own");
-        let _answered = answered;
-        its_own.block_on(async move { case().await })
-    });
-    // Neither end is ever sent on: each says it is over by going.
-    let _ = answers.await;
-    let ended = tokio::time::timeout(ENDS_WITHIN, ends).await;
-    assert!(
-        ended.is_ok(),
-        "the case answered, and what it left running off its runtime's thread, as a \
-         stopped node's sweep is, hadn't ended {ENDS_WITHIN:?} on"
-    );
-    match ran.join() {
-        Ok(answered) => answered,
-        // What the case said as it failed is said here as it was.
-        Err(failed) => std::panic::resume_unwind(failed),
-    }
-}
-
 /// Sprouts a lane below hold `5e551011` on a node in `dir` at `socket`
 /// whose holder keeps its record, and stops that node: the folder of
 /// held sessions and the sprout's id. The node runs on a runtime of its
@@ -179,39 +125,6 @@ async fn sprouted_and_stopped(dir: &Path, socket: &Path, store: &Memory) -> (Pat
         (held, child)
     })
     .await
-}
-
-// The cases here that stop a node and lay more rest on one thing of
-// [`on_a_runtime_that_ends`]: it answers only once what its case left
-// running off the runtime's thread is over. A stand-in for a stopped
-// node's sweep runs there, wakes as its case ends and is slow to end,
-// as a sweep on a busy machine is; it is over when the helper answers.
-// Its slowness holds nothing here: with a runtime that ends it passes
-// at any speed, and with one let go in place of ended this reads the
-// word before the stand-in said it.
-#[tokio::test]
-async fn a_runtime_that_ends_answers_once_what_ran_off_its_thread_is_over() {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    let over = Arc::new(AtomicBool::new(false));
-    let says = over.clone();
-    on_a_runtime_that_ends(move || async move {
-        let (started, starts) = tokio::sync::oneshot::channel::<()>();
-        let (_case, case_ends) = std::sync::mpsc::channel::<()>();
-        drop(tokio::task::spawn_blocking(move || {
-            let _ = started.send(());
-            // Nothing is sent: it wakes as the case's own end goes.
-            let _ = case_ends.recv();
-            std::thread::sleep(Duration::from_millis(200));
-            says.store(true, Ordering::SeqCst);
-        }));
-        // It runs before the case ends, so it is none that waits to.
-        starts.await.expect("the stand-in runs");
-    })
-    .await;
-    assert!(
-        over.load(Ordering::SeqCst),
-        "what a case left running off its runtime's thread is over once the helper answers"
-    );
 }
 
 /// A node at `socket` again, holding what is in `held`, with the folder
