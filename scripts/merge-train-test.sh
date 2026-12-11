@@ -3615,6 +3615,47 @@ rode goes "main is now ${kept:0:12}" \
   "and the same tip lands once main is again the one it was made on" \
   land "${kept}"
 
+# A hand merge of main into a branch is no train's merge, though git
+# dates it at one time for its author and its committer and gives it
+# two parents, as the making does each merge of a train: only the
+# making words a merge as naming its rider. So it says nothing of
+# the main it was made on, and its first parent, the branch's own
+# commit, which no main ever held, is not asked of. Main moved past
+# it, it is no train to make again, and nothing is said to have been
+# set back; made on main as it is, it lands, held to main as read.
+by_hand_on=$(git ls-remote origin refs/heads/main | cut -f 1)
+adds_more "${by_hand_on}^1" merged-by-hand > /dev/null
+by_hand_at=$(date +%s)
+GIT_AUTHOR_DATE="${by_hand_at} +0000" GIT_COMMITTER_DATE="${by_hand_at} +0000" \
+  git merge -q --no-ff -m "Merge main by hand" "${by_hand_on}"
+by_hand=$(git rev-parse HEAD)
+pass "${by_hand}"
+by_hand_on=$(peer_moves)
+rode refuses "isn't a train made on a main of main's own line" \
+  "a hand merge of main, which main moved past, is no train to make again" \
+  land "${by_hand}"
+if [[ ${said} == *"set back"* ]]; then
+  echo "FAIL and main isn't said to be set back under a hand merge it" \
+    "moved past: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${by_hand_on}" \
+  "and main stands where the peer moved it"
+git fetch -q origin refs/heads/main
+by_hand_at=$(date +%s)
+GIT_AUTHOR_DATE="${by_hand_at} +0000" GIT_COMMITTER_DATE="${by_hand_at} +0000" \
+  git merge -q --no-ff -m "Merge main by hand again" "${by_hand_on}"
+by_hand=$(git rev-parse HEAD)
+pass "${by_hand}"
+rode goes "main is now ${by_hand:0:12}" \
+  "a hand merge of main as it is lands, main never set back under it" \
+  land "${by_hand}"
+if [[ ${said} == *"set back"* ]]; then
+  echo "FAIL and main isn't said to be set back under a hand merge of" \
+    "it: ${said}" >&2
+  failed=1
+fi
+
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it as itself,
 # and git archives each file of a tip dated as the tip is. Laid so,
