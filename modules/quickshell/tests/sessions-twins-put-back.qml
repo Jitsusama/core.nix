@@ -15,7 +15,10 @@ pragma ComponentBehavior: Bound
 // kept on a screen that's gone goes to the screen in use as its walk
 // began. No walk starts anything. A window noted away from a
 // screen named for a prototype's key, constructor or __proto__, is noted
-// as any other, without a throw. Places.js and
+// as any other, without a throw. The walk a boot runs by itself puts a
+// window back without the keys and never the one he is in, ending once a
+// pass has run after the walk; his own press spends the boot's once; and
+// a shell that finds no boot noted notes this one. Places.js and
 // Reopening.js hold each answer to tests/places.qml; this holds Sessions to
 // passing them on. It exits 0 once that holds, and otherwise 1, saying what
 // didn't.
@@ -172,6 +175,44 @@ ShellRoot {
             root.movedTo(97), [61]);
     }
 
+    // The walk a boot runs by itself puts windows back without the keys:
+    // never the one he is in, which stays where it is, and the rest to
+    // their workspaces with no focus asked; marked to end, as the walk's
+    // end marks it, it ends at the pass that follows.
+    function bootPutsBackQuietly() {
+        Sessions.puttingBack = { boot: "b0", used: [], back: [], seen: [], given: [],
+            kept: [root.keptOn("Virtual-2", "reader"), root.keptOn("Virtual-2", "player")],
+            quiet: true };
+        const before = Niri.acts.length;
+        Niri.current = 101;
+        const his = root.opened(101, "player");
+        Expect.same("the window he is in is left where it is, to be asked of again",
+            [Sessions.putBack(his), root.movedTo(101), Sessions.puttingBack.seen],
+            [false, [], []]);
+        const other = root.opened(102, "reader");
+        Sessions.puttingBack.ends = true;
+        Sessions.putBackOpen();
+        const asked = JSON.stringify(Niri.acts.slice(before));
+        Expect.expect("the rest go to their workspaces with no focus asked, his own still left",
+            root.movedTo(other.id).length === 1 && root.movedTo(101).length === 0
+                && asked.includes("\"focus\":false") && !asked.includes("\"Focus")
+                && !asked.includes("\"focus\":true"), asked);
+        Expect.same("and it ends at the pass after the walk's end", Sessions.puttingBack, null);
+        Niri.current = 90;
+    }
+
+    // His own press of Reopen Them All spends the boot's once, so a start
+    // still undecided takes nothing over from it; and this shell, which
+    // found no boot noted, noted this one as it started.
+    function pressSpendsTheOnce() {
+        Expect.same("a shell that finds no boot noted notes this one and decides nothing",
+            [Sessions.readNow(Quickshell.statePath("started-in-boot")).trim() === Sessions.bootId,
+                Sessions.bootId !== "", Sessions.bootBefore, Sessions.bootOnce.brought],
+            [true, true, "", null]);
+        Sessions.reopenThemAll([]);
+        Expect.same("his press spends the boot's once", Sessions.bootOnce.brought, []);
+    }
+
     // Joel's focus on workspace `id` alone.
     function focusOn(id) {
         const workspaces = {};
@@ -313,6 +354,8 @@ ShellRoot {
             Expect.same("the walk begun on the other twin ends with its folder found gone",
                 walked, ["s-far"]);
             root.prototypesNoted();
+            root.bootPutsBackQuietly();
+            root.pressSpendsTheOnce();
             Expect.same("no walk started anything, its sessions' folders gone", Niri.spawns,
                 []);
             root.stage = "done";

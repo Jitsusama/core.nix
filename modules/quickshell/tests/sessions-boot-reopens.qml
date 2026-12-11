@@ -1,0 +1,326 @@
+pragma ComponentBehavior: Bound
+// Brings the last boot's sessions back as the shell first starts in a boot
+// under Sessions (modules/quickshell/Sessions.qml's bootBrings), with niri
+// stood in (modules/quickshell/tests/stand-ins/hosted-reopen-niri.qml) and
+// the agents daemon and the realm's node stood in here. The boot the shell
+// last started in is written as an earlier one before Sessions is made, so
+// it finds another boot noted than this; the daemon then offers four the
+// boot before ended, one of them with its folder gone and one another
+// machine holds, and one carried here, with the earlier boot's places kept.
+// Nothing is decided, and the boot noted is left as found, until the node
+// has listed its sessions. Then, with no press, Reopen Them All's walk is
+// begun over the two held here that can be reopened: the one that had a
+// window is opened classed as spawned, with no activation token, on its
+// kept screen, niri asked for no focus as it opens, and told nothing;
+// the boot's other windows wait to be put back without the keys; the rest
+// are left, and the shell notes this boot as the one it started in. Then
+// the once itself, put back by hand each time, as a shell that hasn't
+// decided has it: with none of the boot's left it is spent all the same;
+// and with the daemon's list short of its count it is spent once the
+// shell's patience, set short here, runs out, so one the daemon lists as
+// the boot's afterwards is brought by nothing. Which sessions come, and
+// when nothing is decided, is settled as rows in places.qml
+// (SessionStarts.bootsOwn). It exits 0 once that holds, and otherwise 1,
+// saying what didn't.
+import qs
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import "Expect.js" as Expect
+import "screens-cases.js" as ScreensCases
+
+ShellRoot {
+    id: root
+
+    property string stage: "noting"
+    // The boot the shell is found to have last started in: shaped as the
+    // kernel's id for one, and the boot the daemon restores.
+    readonly property string before: "0b0b0b0b-0000-4000-8000-00000000000a"
+    readonly property var laptop: ({ make: "Lark", model: "Book", serial: "1", logical: {} })
+    readonly property var monitor: ({ make: "Gull", model: "Wide", serial: "2", logical: {} })
+    // The line the shell watches the agents daemon on, to tell it changes.
+    property var watched: null
+    // Each hello the node hasn't answered yet, and whether it answers now.
+    property var unanswered: []
+    property bool nodeUp: false
+    // The boot's entry of the one its walk holds queued, as Agents' row
+    // would hand it to his press, and the walk's own entry of it.
+    property var hisEntry: null
+    function queued() {
+        return (Sessions.reopening?.queue ?? []).find(entry => entry.one.id === "s-held");
+    }
+
+    // The file the shell notes its boot in, written here before Sessions
+    // is made, and read afresh at each look at it after (notedNow).
+    FileView {
+        id: noted
+        path: Quickshell.statePath("started-in-boot")
+        preload: false
+        blockLoading: true
+        blockWrites: true
+        printErrors: false
+    }
+
+    function notedNow() {
+        return Sessions.readNow(Quickshell.statePath("started-in-boot")).trim();
+    }
+    function offer(way, id, fields, row, at) {
+        const one = Object.assign({ id, address: id.slice(2).toUpperCase(), title: id,
+            cwd: Quickshell.env("HOME"), lostAt: 1 }, fields);
+        return { key: `reopen:agents:${id}`, kind: "reopen", order: at * 1024, way,
+            session: one, row };
+    }
+    function counted(lastBoot) {
+        return { key: "to-reopen:agents", kind: "to-reopen", toReopen: { side: "", note: "",
+            there: lastBoot, gone: 0, lastBoot, allSide: "", allItems: [] } };
+    }
+    // What the agents daemon serves: the last boot's four, the one
+    // carried, the boot they're of, its places and how many it ended.
+    function records() {
+        const far = { machine: "lighthouse",
+            attach: ["ssh", "-t", "lighthouse", "mycelium", "attach", "s-far"] };
+        return [offer("boot", "s-sat", {}, {}, 1), offer("boot", "s-held", {}, {}, 2),
+            offer("boot", "s-adrift", {}, { gone: true }, 3), offer("boot", "s-far", far, {}, 4),
+            offer("carried", "s-ferry", {}, {}, 5),
+            { key: "restoring:agents", kind: "restoring", restoring: { boot: root.before } },
+            { key: "arrangement:agents", kind: "arrangement", arrangement: { v: 1,
+                boots: { [root.before]: { "s-sat": { output: "Virtual-2", workspace: 1,
+                    column: 1, tile: 1 } } },
+                others: { [root.before]: [{ app: "slack", title: "Slack" }] } } },
+            root.counted(4)];
+    }
+    // A change the daemon tells of what it serves.
+    function tells(changed, gone) {
+        root.watched.write(`${JSON.stringify({ id: "all", changed, gone })}\n`);
+        root.watched.flush();
+    }
+
+    SocketServer {
+        active: true
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
+        handler: Socket {
+            id: asking
+            parser: SplitParser {
+                onRead: line => {
+                    const ask = JSON.parse(line);
+                    if (ask.ask === "watch")
+                        root.watched = asking;
+                    const answer = ask.ask === "hello"
+                        ? { id: ask.id, version: 1, domain: "agents", state: "answering" }
+                        : ask.ask === "watch" ? { id: ask.id, records: root.records() }
+                        : { id: ask.id };
+                    asking.write(`${JSON.stringify(answer)}\n`);
+                    asking.flush();
+                }
+            }
+        }
+    }
+
+    // The realm's node, which greets at once, lists its sessions only once
+    // the case lets it, and holds none, so the shell then knows none
+    // running or parked here.
+    function lists(line, id) {
+        line.write(`${JSON.stringify({ id, records: [] })}\n`);
+        line.flush();
+    }
+    SocketServer {
+        active: true
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/mycelium/harbour.sock`
+        handler: Socket {
+            id: nodeAsking
+            parser: SplitParser {
+                onRead: line => {
+                    const ask = JSON.parse(line);
+                    if (ask.ask === "watch" && root.nodeUp) {
+                        root.lists(nodeAsking, ask.id);
+                        return;
+                    }
+                    if (ask.ask === "watch") {
+                        root.unanswered = root.unanswered.concat([{ line: nodeAsking,
+                            id: ask.id }]);
+                        return;
+                    }
+                    const answer = ask.ask === "hello" ? { id: ask.id, version: 1,
+                        domain: "node", state: "answering" } : { id: ask.id };
+                    nodeAsking.write(`${JSON.stringify(answer)}\n`);
+                    nodeAsking.flush();
+                }
+            }
+        }
+    }
+
+    function check() {
+        try {
+            if (stage === "noting") {
+                noted.setText(`${root.before}\n`);
+                stage = "docked";
+            } else if (stage === "docked") {
+                ScreensCases.docked(Sessions, Niri);
+                stage = "unheard";
+            } else {
+                root[stage]();
+            }
+        } catch (error) {
+            Expect.fail(error.message);
+        }
+    }
+
+    // The daemon's list is whole, the boot it restores named and the node
+    // has greeted, but hasn't listed its sessions: a look later nothing is
+    // decided, and then the node lists them.
+    function unheard() {
+        if (Sessions.lastBoot.length === 4 && Sessions.restoring.boot !== ""
+            && Sessions.node?.state === "answering" && root.unanswered.length > 0)
+            stage = "silent";
+    }
+    function silent() {
+        Expect.same("nothing is decided or begun before the node has listed its sessions, "
+            + "and the boot noted is left as it was found",
+            [Sessions.bootOnce.brought, Niri.spawns, root.notedNow()],
+            [null, [], root.before]);
+        root.nodeUp = true;
+        root.unanswered.forEach(one => root.lists(one.line, one.id));
+        stage = "looked";
+    }
+
+    // niri answers each look at its screens; the walk is begun by none of
+    // this file's doing, once the daemon and the node are heard, and is
+    // looked at once it has begun the one that had a window.
+    function looked() {
+        ScreensCases.answerOutputs(Niri, { "Virtual-1": root.laptop,
+            "Virtual-2": root.monitor });
+        if (Sessions.bootOnce.brought === null || Niri.spawns.length === 0)
+            return;
+        Expect.same("the shell found the boot it last started in", Sessions.bootBefore,
+            root.before);
+        Expect.same("and notes this boot as the one it started in, once it has decided",
+            [root.notedNow() === Sessions.bootId, Sessions.bootId !== ""], [true, true]);
+        Expect.same("the last boot's two held here that can be reopened come back with no "
+            + "press: not the one whose folder is gone, the one another machine holds, nor "
+            + "the one carried here", Sessions.bootOnce.brought, ["s-sat", "s-held"]);
+        const spawned = Niri.spawns;
+        Expect.expect("the one that had a window is opened classed as spawned, with no "
+            + "activation token, which is how niri gives it no focus, and none other is",
+            spawned.length === 1 && spawned[0].startsWith("env -u XDG_ACTIVATION_TOKEN ")
+                && spawned[0].includes(" pi-spawned.") && !spawned[0].includes("pi-session.")
+                && spawned[0].includes(" pi --session s-sat"), JSON.stringify(spawned));
+        Expect.expect("it is told nothing, since nobody pressed",
+            !spawned[0].includes("Automated message") && !spawned[0].includes("Carry on"),
+            spawned[0]);
+        const opens = Niri.acts.filter(act => act.OpenNextWindowOn !== undefined);
+        const asked = JSON.stringify(Niri.acts);
+        Expect.expect("niri is asked to open it on its kept screen, and for no focus as it opens",
+            opens.length === 1
+                && Niri.workspace(opens[0].OpenNextWindowOn.reference?.Id)?.output === "Virtual-2"
+                && !asked.includes("\"Focus") && !asked.includes("\"focus\":true"), asked);
+        Expect.same("the boot's other windows wait to be put back without the keys",
+            [Sessions.puttingBack?.boot, Sessions.puttingBack?.quiet], [root.before, true]);
+        Expect.same("once brought, the shell decides nothing more, so none comes twice",
+            Sessions.bootsOwn, null);
+        root.hisEntry = Sessions.lastBoot.find(one => one.id === "s-held");
+        // None of the boot's is left, as the daemon says once each is back.
+        root.tells([], ["s-sat", "s-held", "s-adrift", "s-far"]
+            .map(id => `reopen:agents:${id}`).concat(["to-reopen:agents"]));
+        stage = "emptied";
+    }
+
+    // The once is put back by hand, which stands this shell where a first
+    // look that finds none of the boot's left stands.
+    function emptied() {
+        if (Sessions.lastBoot.length !== 0)
+            return;
+        Sessions.bootOnce.brought = null;
+        Sessions.bootOnceRevision += 1;
+        stage = "decided";
+    }
+
+    function decided() {
+        if (Sessions.bootOnce.brought === null)
+            return;
+        Expect.same("with none of the boot's left to bring, the once is spent all the same",
+            Sessions.bootOnce.brought, []);
+        // One the daemon lists as the boot's afterwards, as one he stops
+        // hours on is, its list short of its count.
+        root.tells([root.offer("boot", "s-later", { untold: true }, {}, 1),
+            root.counted(2)], []);
+        stage = "listed";
+    }
+
+    // The once is put back by hand again, which stands this shell where
+    // one the daemon never gave a whole list stands.
+    function listed() {
+        if (Sessions.lastBoot.length !== 1 || Sessions.reopenPlace.lastBoot !== 2)
+            return;
+        Sessions.bootOnce.brought = null;
+        Sessions.bootOnceRevision += 1;
+        stage = "undecided";
+    }
+
+    function undecided() {
+        Expect.same("with the list short of its count nothing is decided",
+            Sessions.bootOnce.brought, null);
+        Sessions.bootPatience = 1;
+        stage = "overdue";
+    }
+
+    function overdue() {
+        if (Sessions.bootOnce.brought === null)
+            return;
+        Expect.same("past its patience the once is spent with none brought",
+            Sessions.bootOnce.brought, []);
+        root.tells([root.counted(1)], []);
+        stage = "later";
+    }
+
+    function later() {
+        if (Sessions.reopenPlace.lastBoot === 1)
+            stage = "last";
+    }
+
+    // A look later than the one that heard it, so what it set going ran.
+    function last() {
+        Expect.same("one listed as the boot's after the once is spent is brought by nothing",
+            [Sessions.bootsOwn, Sessions.bootOnce.brought,
+                Niri.spawns.filter(one => one.includes("s-later"))], [null, [], []]);
+        Expect.same("the boot's walk still holds one queued, which it would tell nothing, "
+            + "and an entry's own word to tell it nothing is no word of his press's",
+            [Sessions.toTell(root.queued()), Sessions.lastBoot.map(one => one.untold)],
+            ["", [false]]);
+        Sessions.reopenThemAll([root.hisEntry]);
+        stage = "taken";
+    }
+
+    // His press as the boot's walk still goes, over one that walk holds
+    // queued: the walk's entry of it is his press's from then.
+    function taken() {
+        ScreensCases.answerOutputs(Niri, { "Virtual-1": root.laptop,
+            "Virtual-2": root.monitor });
+        const held = root.queued();
+        if (held === undefined || Sessions.toTell(held) === "")
+            return;
+        Expect.same("his press tells the one the boot's walk held queued to carry on, and "
+            + "opens it as his press opens one", [Sessions.toTell(held), held.one.quiet === true],
+            [Sessions.carryOn, false]);
+        console.log("the shell's first start in a boot reopens what the boot before ended");
+        Qt.exit(0);
+    }
+
+    // The daemon is heard and the screens learned on Sessions' own time, so
+    // each step is looked at often rather than heard.
+    Timer {
+        interval: 100
+        repeat: true
+        running: true
+        onTriggered: root.check()
+    }
+
+    Timer {
+        interval: 20000
+        running: true
+        onTriggered: Expect.fail(`still at ${root.stage}: brought `
+            + `${JSON.stringify(Sessions.bootOnce.brought)}, before ${Sessions.bootBefore}, `
+            + `${Sessions.lastBoot.length} of ${Sessions.reopenPlace.lastBoot}, restoring `
+            + `${Sessions.restoring.boot}, heard ${Sessions.node?.state}, spawns `
+            + `${JSON.stringify(Niri.spawns)}, acts ${JSON.stringify(Niri.acts)}`)
+    }
+}

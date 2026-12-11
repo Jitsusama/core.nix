@@ -31,8 +31,10 @@ use crate::words::Words;
 pub const PLACE: &str = "firmware";
 /// A device fwupd keeps from people, as it does each region of the BIOS's
 /// flash chip and the Secure Boot keys, which it updates only as a whole.
-/// It hides one whose update is in and waits for the restart too, until
-/// the restart flashes it: that one stays listed (`devices_of`).
+/// It hides one for as long as anything holds its update back too, the
+/// charger unplugged or the lid shut, and one whose update is in and
+/// waits for the restart, until the restart flashes it: one with an
+/// update offered or waiting stays listed (`devices_of`).
 const HIDDEN: &str = "updatable-hidden";
 /// An update that finishes only at a restart, as the BIOS's does.
 const AT_RESTART: &str = "needs-reboot";
@@ -183,7 +185,11 @@ fn holds(record: &Value, field: &str, name: &str) -> bool {
 /// the moment its capsule is staged, and left out then, its row went
 /// just as the install ended and the headline read "up to date", which
 /// read as an update that had failed (Joel, 2026-12-10: "a firmware
-/// update failed?").
+/// update failed?"). So is one it hides with an update offered: fwupd
+/// hides a device for anything that holds its update back
+/// (`fu_device_ensure_inhibits`), so on battery an update it offered
+/// would go from the list and read as up to date, where its row says
+/// what holds it.
 fn devices_of(records: &[Value]) -> Vec<Device<'_>> {
     let named = records.iter().filter(|record| {
         record["kind"] == "firmware"
@@ -193,7 +199,7 @@ fn devices_of(records: &[Value]) -> Vec<Device<'_>> {
     });
     let shown = named
         .map(device_of)
-        .filter(|device| device.waits.is_some() || !holds(device.record, "flags", HIDDEN));
+        .filter(|device| device.offered.is_some() || !holds(device.record, "flags", HIDDEN));
     let (mut list, rest): (Vec<Device>, Vec<Device>) =
         shown.partition(|device| device.offered.is_some());
     list.extend(rest);
@@ -414,20 +420,33 @@ impl Say<'_> {
         }
     }
 
-    /// What holds an offered update back, in fwupd's own words, or "":
-    /// the first problem fwupd says once nothing waits for the restart,
-    /// since an update waiting there is held by nothing.
+    /// Each thing that blocks a device, in fwupd's own words, but its own
+    /// update: one pending is that update staged, and while it waits for
+    /// the restart one in progress is it too, which read as another's
+    /// holding it back (a council, 2026-12-11). The one rule the side
+    /// and the drawer both say by; anything else fwupd lists stays said,
+    /// waiting or not.
+    fn blocks(&self, device: &Device) -> Vec<String> {
+        let own = |problem: &str| match problem {
+            "update-pending" => true,
+            "update-in-progress" => device.waits.is_some(),
+            _ => false,
+        };
+        let problems = device.record["problems"].as_array();
+        let said = problems.into_iter().flatten().filter_map(Value::as_str);
+        said.filter(|problem| !own(problem))
+            .map(|problem| self.problem(problem))
+            .collect()
+    }
+
+    /// What holds an offered update back, or "": the first thing that
+    /// blocks it once nothing waits for the restart, since an update
+    /// waiting there is held by nothing.
     fn held(&self, device: &Device) -> String {
         if device.offered.is_none() || device.waits.is_some() {
             return String::new();
         }
-        let problems = device.record["problems"].as_array();
-        problems
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .find(|problem| *problem != "update-pending")
-            .map_or_else(String::new, |problem| self.problem(problem))
+        self.blocks(device).into_iter().next().unwrap_or_default()
     }
 
     fn problem(&self, problem: &str) -> String {
@@ -684,15 +703,7 @@ impl Say<'_> {
         let takes = takes.map_or_else(String::new, |m| {
             self.said("firmware:takes", "minutes", &[("count", &m.to_string())])
         });
-        // One that waits for the restart is held by nothing, as its side
-        // says: what fwupd lists of it then is that very update, pending
-        // or in progress, which read as another's holding it back (a
-        // council, 2026-12-11).
-        let held: Vec<String> = listed("problems")
-            .into_iter()
-            .filter(|_| device.waits.is_none())
-            .map(|problem| self.problem(problem))
-            .collect();
+        let held = self.blocks(device);
         let none = if device.offered.is_none() {
             text(record, "no_update")
         } else {
@@ -1213,12 +1224,10 @@ mod tests {
         let mut held = bios();
         held["problems"] = json!(["update-pending", "require-ac-power"]);
         let ready = read_of(&[held]);
-        assert_eq!(
-            row(&ready, "row:firmware:b10")["side"],
-            json!([
+        let beside = json!([
             { "said": "1.13.0 ready \u{b7} from 1.12.0", "keep": 2 },
-            { "said": "no charger", "keep": 1 }])
-        );
+            { "said": "no charger", "keep": 1 }]);
+        assert_eq!(row(&ready, "row:firmware:b10")["side"], beside);
         let install = row(&ready, "row:firmware:b10:install");
         assert_eq!(
             (install["note"].clone(), install["acts"].clone()),
@@ -1226,11 +1235,22 @@ mod tests {
         );
         let facts = row(&ready, "row:firmware:b10")["drawer"]["facts"].clone();
         assert!(
-            facts
-                .as_array()
-                .is_some_and(|facts| facts.contains(&json!({ "name": "Blocked By",
-                    "said": "an update waiting to go in \u{b7} no charger" }))),
-            "its drawer says each thing that holds it back: {facts}"
+            facts.as_array().is_some_and(
+                |facts| facts.contains(&json!({ "name": "Blocked By", "said": "no charger" }))
+            ),
+            "its drawer says what holds it back, as its side does, and not its own update: {facts}"
+        );
+        // As fwupd says a BIOS with an update offered once the charger
+        // is out: hidden, no longer updatable, and why.
+        let mut unplugged = bios();
+        unplugged["flags"] = json!(["internal", "needs-reboot", "updatable-hidden"]);
+        unplugged["problems"] = json!(["require-ac-power"]);
+        let hidden = read_of(&[unplugged, dock(1)]);
+        let headline = hidden.head.as_ref().map(|said| said["said"].clone());
+        assert_eq!(
+            (row(&hidden, "row:firmware:b10")["side"].clone(), headline),
+            (beside, Some(json!("1 update ready"))),
+            "a device fwupd hides while its offered update is held back stays listed"
         );
     }
 
@@ -1503,7 +1523,7 @@ mod tests {
             let mut record = bios();
             record["update"] = Value::Null;
             record["flags"] = json!(["internal", "needs-reboot", "updatable-hidden"]);
-            record["problems"] = json!(["update-in-progress"]);
+            record["problems"] = json!(["update-in-progress", "require-ac-power"]);
             record["last_update"] = json!({ "state": state, "version": "1.13.0" });
             read_of(&[record, dock(1)])
         };
@@ -1526,14 +1546,21 @@ mod tests {
             "restart to finish",
             "what its install says while it waits"
         );
-        for (ready, how) in [(&waits, "staged"), (&pending, "pending")] {
-            let facts = row(ready, "row:firmware:b10")["drawer"]["facts"].clone();
-            assert!(
-                facts
-                    .as_array()
-                    .is_some_and(|facts| facts.iter().all(|fact| fact["name"] != "Blocked By")),
-                "one {how}, waiting for the restart, is blocked by nothing: {facts}"
-            );
+        // What a row's drawer says blocks it, or nothing.
+        let blocked = |ready: &Ready, key: &str| {
+            let facts = row(ready, key)["drawer"]["facts"].clone();
+            let facts = facts.as_array().into_iter().flatten();
+            let mut blocks = facts.filter(|fact| fact["name"] == "Blocked By");
+            blocks.next().map(|fact| fact["said"].clone())
+        };
+        // Its own update, pending or in progress, blocks nothing while it
+        // waits; anything else fwupd lists of it is still said.
+        for (ready, how, by) in [
+            (&waits, "staged", Some(json!("no charger"))),
+            (&pending, "pending", None),
+        ] {
+            let said = blocked(ready, "row:firmware:b10");
+            assert_eq!(said, by, "what blocks one {how}, waiting for the restart");
         }
         let failed = staged("failed");
         assert!(
@@ -1546,10 +1573,14 @@ mod tests {
         );
         let locked = json!({ "key": "firmware:pk", "kind": "firmware", "id": "pk",
             "name": "Platform Key", "version": "1", "problems": ["firmware-locked"] });
+        let locked = read_of(&[locked]);
         assert_eq!(
-            row(&read_of(&[locked]), "row:firmware:pk")["side"],
-            json!([{ "said": "1" }]),
-            "nothing held back with nothing offered"
+            (
+                row(&locked, "row:firmware:pk")["side"].clone(),
+                blocked(&locked, "row:firmware:pk")
+            ),
+            (json!([{ "said": "1" }]), Some(json!("firmware locked"))),
+            "nothing held back on the side with nothing offered, and what blocks it in its drawer"
         );
     }
 

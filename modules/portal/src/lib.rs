@@ -21,7 +21,8 @@
 //! - `frame`: every square of the window, and the strokes that draw it.
 //! - `handed`: a frame's way to the terminal, on a thread of its own.
 //! - `last`: the cell he was in last, kept for the next bare portal.
-//! - `line`: the one line under the cell.
+//! - `line`: the one line under the cell, and the row under it that
+//!   a command is typed on.
 //! - `lines`: what every cell says of itself, found across them all.
 //! - `far`: what a cell with no log on this machine wrote, asked of
 //!   the node.

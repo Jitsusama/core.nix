@@ -7,6 +7,8 @@ has installed. The VM has no firmware to update, so this answers in fwupd's plac
 files a test writes in FOLDER, each as `fwupdmgr <command> --json` gives it: get-devices.json,
 get-updates.json and get-history.json. With no get-devices.json it says DEVICES, the laptop's
 two. Each time a file there changes it says Changed, as fwupd does once an update goes in.
+A device written as hidden is offered nothing unless whoever asks said first that it shows a
+device's problems (SetFeatureFlags), as fwupd offers one it holds back to no other.
 Its security level is the laptop's four attributes in SECURITY, one failing at level 2 for
 a firmware setting and one about what's running, which lowers it.
 """
@@ -41,6 +43,18 @@ FLAGS = {
     "needs-reboot": 8,
     "updatable-hidden": 37,
 }
+# What keeps fwupd from updating a device, by its bits, for those a test writes.
+PROBLEMS = {
+    "update-pending": 3,
+    "require-ac-power": 4,
+    "lid-is-closed": 5,
+}
+# The fields a test writes as names, which fwupd sends as their bits in one number.
+BITS = {"Flags": FLAGS, "Problems": PROBLEMS}
+# The feature an asker says it has to be offered a hidden device's update: fwupd's ShowProblems.
+SHOWS_PROBLEMS = 1 << 7
+# The flag fwupd puts on a device while something holds its update back.
+HIDDEN = "updatable-hidden"
 # The fields fwupd sends as 32-bit numbers; every other number is 64-bit.
 NARROW = {"UpdateState", "Urgency", "InstallDuration", "VersionFormat"}
 # What fwupd says of itself.
@@ -125,8 +139,8 @@ def say(line: str) -> None:
 
 def variant(key: str, value: object) -> Variant:
     """Give a field of fwupd's as the variant fwupd sends it in."""
-    if key == "Flags" and isinstance(value, list):
-        return ("t", sum(1 << FLAGS[flag] for flag in value if flag in FLAGS))
+    if key in BITS and isinstance(value, list):
+        return ("t", sum(1 << BITS[key][name] for name in value if name in BITS[key]))
     if isinstance(value, bool):
         return ("b", value)
     if isinstance(value, int):
@@ -153,6 +167,8 @@ class Fwupd:
         """Answer from FOLDER, saying DEVICES where the test wrote none."""
         self.folder = folder
         self.devices = devices
+        # Each asker that said it shows a device's problems, by its name on the bus.
+        self.showing: set[str] = set()
 
     def read(self, command: str) -> list[dict[str, object]]:
         """Give the devices a command's answer lists, or none where it isn't written."""
@@ -174,6 +190,14 @@ class Fwupd:
                 return releases
         return []
 
+    def hides(self, device: str) -> bool:
+        """Say whether a device is written as one fwupd hides."""
+        for each in self.read("get-devices"):
+            flags = each.get("Flags")
+            if each.get("DeviceId") == device and isinstance(flags, list):
+                return HIDDEN in flags
+        return False
+
     def seen(self) -> tuple[tuple[str, int, int], ...]:
         """Give what the folder holds, to tell when it changes."""
         if not self.folder.is_dir():
@@ -184,6 +208,33 @@ class Fwupd:
                 for path in self.folder.iterdir()
             )
         )
+
+
+def features(fwupd: Fwupd, asked: Message) -> Message:
+    """Keep whether an asker shows a device's problems, as its SetFeatureFlags says."""
+    sender = str(asked.header.fields.get(HeaderFields.sender))
+    if asked.body[0] & SHOWS_PROBLEMS:
+        fwupd.showing.add(sender)
+    else:
+        fwupd.showing.discard(sender)
+    return new_method_return(asked)
+
+
+def offered(fwupd: Fwupd, asked: Message) -> Message:
+    """Answer what a device is offered, a hidden one's only to an asker that shows problems."""
+    device = asked.body[0]
+    releases = fwupd.upgrades(device)
+    sender = str(asked.header.fields.get(HeaderFields.sender))
+    if fwupd.hides(device) and sender not in fwupd.showing:
+        # As fu_engine_get_releases_for_device refuses one that didn't say it shows problems.
+        return new_error(asked, f"{NAME}.NothingToDo", "s", ("is not updatable",))
+    if releases:
+        return new_method_return(asked, "aa{sv}", ([dictionary(each) for each in releases],))
+    return new_error(asked, f"{NAME}.NothingToDo", "s", ("No releases found",))
+
+
+# What answers each of fwupd's methods that reads who asks.
+BY_ASKER = {"SetFeatureFlags": features, "GetUpgrades": offered}
 
 
 def answer(connection: DBusConnection, fwupd: Fwupd, asked: Message) -> None:
@@ -210,14 +261,8 @@ def answer(connection: DBusConnection, fwupd: Fwupd, asked: Message) -> None:
         history = [dictionary(entry) for entry in fwupd.read("get-history")]
         connection.send(new_method_return(asked, "aa{sv}", (history,)))
         return
-    elif member == "GetUpgrades":
-        releases = fwupd.upgrades(asked.body[0])
-        if releases:
-            offered = [dictionary(release) for release in releases]
-            connection.send(new_method_return(asked, "aa{sv}", (offered,)))
-        else:
-            refused = new_error(asked, f"{NAME}.NothingToDo", "s", ("No releases found",))
-            connection.send(refused)
+    elif member in BY_ASKER:
+        connection.send(BY_ASKER[member](fwupd, asked))
         return
     said = f"{interface}.{member} isn't one fwupd's stand-in answers"
     connection.send(new_error(asked, "org.freedesktop.DBus.Error.UnknownMethod", "s", (said,)))

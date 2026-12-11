@@ -258,7 +258,7 @@ COME_TO = "2 %a"
 CHOSEN_NAMED = "The Steward Keeps What Waits on Joel"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
-CELL = "Esc"
+CELL = "INS"
 FINDER = "Cells"
 # The list a level out names the list of what needs Joel by this, and in
 # that list the stand-in node's one cell that needs him asks this.
@@ -535,7 +535,7 @@ def copied() -> list[str]:
 
 
 def line(listening: str) -> str:
-    """Give the last row of kitty's screen that holds anything, which is the portal's line."""
+    """Give the last row of kitty's screen that holds anything: the line, or what's typed."""
     rows = [row.strip() for row in screen(listening).splitlines() if row.strip()]
     return rows[-1] if rows else ""
 
