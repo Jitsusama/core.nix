@@ -5,7 +5,7 @@
 //! launcher's folder list and a sprout's `--in` read the same places, so
 //! a name found in one is begun in by the other.
 //!
-//! On 24 November 2026 the person asked to start work in a monorepo's
+//! On 24 November 2026 the person asked to start work in a checkout's
 //! zone by its name. The list offered only folders, none of them the
 //! zone, and a sprout from home with no folder named was refused with
 //! nothing begun.

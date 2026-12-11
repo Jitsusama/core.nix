@@ -343,10 +343,10 @@ enum Action {
     #[command(after_help = "Example:\n  mycelium swarm say grow ship it")]
     Swarm {
         /// The team, by its short name or any words of its title, such as
-        /// `part deux`, a leading `team` left out; or an act and its team,
+        /// `tide pool`, a leading `team` left out; or an act and its team,
         /// as `say harbour ship it`, `say harbour now stop that`,
         /// `pause harbour`, or the team's words first, as
-        /// `part deux say ship it`.
+        /// `tide pool say ship it`.
         words: Vec<String>,
         #[command(flatten)]
         output: Output,
@@ -1478,7 +1478,7 @@ struct Node {
     #[arg(long, value_name = "SECS")]
     refused_again_after: Option<u64>,
     /// A machine to keep linked with through a provider's program, as
-    /// `PROGRAM:PLACE`, such as `aquifer-link:sandbox-1`; given again
+    /// `PROGRAM:PLACE`, such as `moorage-link:sandbox-1`; given again
     /// for each. PROTOCOL.md says what the program is asked.
     #[arg(long = "via", value_parser = Program::parse)]
     programs: Vec<Program>,

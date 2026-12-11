@@ -2358,7 +2358,7 @@ fn lasting_reach(machines: &[Machine]) -> BTreeSet<&str> {
 }
 
 /// Whether `work` needs a network none of the person's `lasting` machines
-/// reach, as `aquifer` is, which names the workers that do, or needs a
+/// reach, which names the workers that do, or needs a
 /// cloud machine ([`Need::Cloud`]). Work names a worker otherwise only by
 /// its name, needed or preferred ([`names_by_name`]): tolerating its refusal
 /// isn't naming it, nor is needing a system, an architecture or an
