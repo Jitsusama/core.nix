@@ -6232,9 +6232,11 @@ struct HeldBack {
     /// peer they are for lives there, until one does or a Have asks for
     /// them, each with what this link judges it again by ([`HeldBy`]).
     /// A message from there answering one has it judged again at once.
-    /// Kept in the order of their ids, so those let go together go
-    /// least id first, the same each run, and not as a hash map
-    /// happens to hold them.
+    /// Kept in the order of their ids, so each reading of them gives
+    /// the least id first, the same each run, and not as a hash map
+    /// happens to hold them. A catch-up still sends what is within
+    /// its reach ahead of what was held from before it
+    /// (`reached_or_held`), so there the oldest go last.
     held: BTreeMap<String, HeldBy>,
     /// What the aims kept in `held` count for ([`usable::Aim::weight`]),
     /// never over [`MOST_KEPT_OF_HELD`].
@@ -17099,9 +17101,8 @@ struct LeftToTheirs {
     many: usize,
     /// The first left, by its id, and the name it was said under:
     /// the least id among them, the oldest by its stamp, whatever
-    /// order they were left in, since a sending takes its lines from
-    /// the store's own listing and from what the link held back, each
-    /// in an order of its own.
+    /// order they were left in, since a catch-up sends what is within
+    /// its reach ahead of what the link held back from before it.
     first: Option<(String, String)>,
 }
 
