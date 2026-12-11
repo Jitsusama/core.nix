@@ -61841,8 +61841,12 @@ mod tests {
     async fn a_line_owed_again_whose_sayer_ended_waits_for_its_presence_anew() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = skiff_among_rooms();
-        let ahead = lines_of_ebb(&skiff, 401);
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        // Said once the link stands and its far end reads, since so
+        // many fill the pipe between the two: said before, the link
+        // never opened (the gate of 11 December 2026, and our
+        // council on this case, 000124: F1).
+        let ahead = lines_of_ebb(&skiff, 401);
         let heard = keeps_until_went(&mut lines, &ahead, 401).await;
         assert_eq!(times_in_all(&heard, &ahead), 401, "each went once");
 
@@ -61865,11 +61869,12 @@ mod tests {
         );
 
         skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
-        let heard = keeps_until_went(&mut lines, &ahead, 401 - went).await;
+        let mut heard = keeps_until_went(&mut lines, &ahead, 401 - went).await;
+        heard.extend(through_keeps(&mut lines, 1).await);
         assert_eq!(
             times_in_all(&heard, &ahead),
             401 - went,
-            "each still owed went once behind its sayer's presence, said anew"
+            "each still owed went once behind its sayer's presence, said anew: {heard:?}"
         );
     }
 
