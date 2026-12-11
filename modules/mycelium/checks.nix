@@ -1943,13 +1943,15 @@ onLinux {
         ]
       );
 
-  # A machine whose account declares the desktop's shell tells each of
-  # its nodes to begin no session again after a boot (home.nix's
-  # `bootBeginsNone`), since that shell brings its person's sessions back
-  # itself: the home realm's unit and each further realm's say
-  # MYCELIUM_BOOT_BEGINS_NONE=1 in their environment, and no node's words
-  # hold the flag, which a build from before it would end on. A Mac
-  # whose account runs the sessions-come-back agent says the same in
+  # A machine told that its nodes begin no session again after a boot
+  # (home.nix's `bootBeginsNone`) says so to each: the home realm's unit
+  # and each further realm's say MYCELIUM_BOOT_BEGINS_NONE=1 in their
+  # environment, and no node's words hold the flag, which a build from
+  # before it would end on. A machine whose account declares the
+  # desktop's shell names the variable nowhere unless it is told, since
+  # mycelium's lead took the word off a desktop's nodes (KP0L6A,
+  # 2026-12-11 [595467fc]), so its nodes bring its sessions back. A Mac
+  # whose account runs the sessions-come-back agent says the word in
   # each node's agent, since that agent starts again each pi session it
   # kept from before a boot: the Mac here is in the workstation role,
   # which loads it enabled, and the case reads that it does, so a role
@@ -1963,12 +1965,12 @@ onLinux {
   # mycelium's main.rs names that variable as the one a node's unit says
   # the word in, by the one line that sets it, so a lock whose mycelium
   # renamed it fails here and not as a node that begins sessions beside
-  # the shell. It proves what a unit says and that the locked source
+  # that agent. It proves what a unit says and that the locked source
   # names it, not what a node told so does after a boot, which is
   # mycelium's own.
   mycelium-begins-none-after-a-boot-beside-the-shell =
     holds "mycelium-begins-none-after-a-boot-beside-the-shell"
-      "A machine whose account declares the desktop's shell doesn't tell each of its nodes MYCELIUM_BOOT_BEGINS_NONE=1 in its unit's environment; or a Mac whose account runs the sessions-come-back agent doesn't tell each of its nodes the same, or the workstation role no longer loads that agent enabled, or a Mac whose account turns the agent off names the variable unasked; or a Linux machine without the shell names the variable unasked; or a machine's own word either way isn't taken; or a node's words hold --boot-begins-none; or the locked mycelium's src/main.rs no longer sets BOOT_BEGINS_NONE_SAID to that name, so a node would read past what its unit says."
+      "A machine whose account declares the desktop's shell names MYCELIUM_BOOT_BEGINS_NONE in a node's unit unasked, or told the word doesn't tell each of its nodes MYCELIUM_BOOT_BEGINS_NONE=1 in its unit's environment; or a Mac whose account runs the sessions-come-back agent doesn't tell each of its nodes the same, or the workstation role no longer loads that agent enabled, or a Mac whose account turns the agent off names the variable unasked; or a Linux machine without the shell names the variable unasked; or a machine's own word either way isn't taken; or a node's words hold --boot-begins-none; or the locked mycelium's src/main.rs no longer sets BOOT_BEGINS_NONE_SAID to that name, so a node would read past what its unit says."
       (
         let
           word = "MYCELIUM_BOOT_BEGINS_NONE";
@@ -1994,11 +1996,12 @@ onLinux {
             "mycelium"
             "mycelium-other"
           ];
-          # Each machine once: with the shell, with it and told not to,
-          # without it and told to, a Mac left alone and told not to,
-          # and a Mac whose account turns the agent off, left alone
-          # and told to.
+          # Each machine once: with the shell, with it and told to and
+          # told not to, without it and told to, a Mac left alone and
+          # told not to, and a Mac whose account turns the agent off,
+          # left alone and told to.
           shelled = desktop both;
+          shelledSet = desktop (both // { bootBeginsNone = true; });
           shelledUnset = desktop (both // { bootBeginsNone = false; });
           plainSet = linux (both // { bootBeginsNone = true; });
           macPlain = mac both;
@@ -2019,15 +2022,16 @@ onLinux {
         in
         lib.all (
           name:
-          says shelled name
+          silent shelled name
+          && says shelledSet name
+          && silent shelledUnset name
           && silent bothOn name
           && says plainSet name
-          && silent shelledUnset name
           && macNamed macPlain name == "1"
           && macNamed macUnset name == null
           && macNamed macOff name == null
           && macNamed macOffSet name == "1"
-          && !(flagged (toString (unit shelled name).ExecStart))
+          && !(flagged (toString (unit shelledSet name).ExecStart))
           && !(flagged (toString (unit plainSet name).ExecStart))
           && !(flagged (toString (agent macPlain name).ProgramArguments))
         ) nodes
