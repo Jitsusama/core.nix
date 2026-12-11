@@ -29,12 +29,17 @@
 //! and left once; the shell asks only of the window that has the
 //! focus, so that is wrong only for a tab begun behind another tab
 //! of one terminal.
+//!
+//! That the portal runs at all, and on which cell, is said beside
+//! it from the portal's start to its end, whatever has the focus
+//! (`stands`).
 
 use std::fs;
 use std::path::PathBuf;
 
 use crate::last::write_whole;
 use crate::node;
+use crate::stands::Stands;
 
 /// Where the cell shown is said, and what was last said there.
 #[derive(Debug, Default)]
@@ -47,6 +52,9 @@ pub struct Shows {
     names: Vec<String>,
     /// The line the files hold, or none while none stands.
     said: Option<String>,
+    /// That the portal runs and on which cell, said with the focus
+    /// or without it.
+    stands: Stands,
 }
 
 impl Shows {
@@ -62,6 +70,7 @@ impl Shows {
         let figures = |pid: &Value| pid.as_ref().chars().all(|figure| figure.is_ascii_digit());
         let terminal = var("KITTY_PID").filter(figures);
         Self {
+            stands: Stands::of(folder.as_deref(), terminal.as_ref().map(AsRef::as_ref)),
             folder: folder.map(|folder| folder.join("portal/shows")),
             names: terminal
                 .map(|pid| format!("kitty-{}", pid.as_ref()))
@@ -81,11 +90,18 @@ impl Shows {
         }
     }
 
+    /// Says the window is on the cell at `address`, looked at or
+    /// not.
+    pub fn runs_on(&mut self, address: &str) {
+        self.stands.on(Some(address));
+    }
+
     /// Says the window shows the cell at `address` and that he is
     /// looking at it, written once as it comes to and not again at
     /// each thing the window hears. An address that isn't a plain
     /// one is said by no line, since the line is two words exactly.
     pub fn keep(&mut self, address: &str) {
+        self.runs_on(address);
         if !node::plain(address) {
             self.gone();
             return;
