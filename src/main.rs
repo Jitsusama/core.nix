@@ -10058,10 +10058,17 @@ fn attach_named(
         return attach(held, asked, Joining::Here)
             .map(|()| ExitCode::SUCCESS)
             .or_else(|error| {
-                let unheld = not_found(format!(
-                    "{error}; a word shaped as a hold's id names a hold alone, so no cell was \
-                     looked for"
-                ));
+                // Said after it as a failing of its own kind, which
+                // [`in_its_place`] judges: made one that nothing is
+                // held, as every failing here was, one of another
+                // kind was led on from too (our council 000165, F19).
+                let unheld = io::Error::new(
+                    error.kind(),
+                    format!(
+                        "{error}; a word shaped as a hold's id names a hold alone, so no cell \
+                         was looked for"
+                    ),
+                );
                 in_its_place(unheld, (socket, account), (realm, held), asked)
             });
     }
@@ -10096,7 +10103,8 @@ fn attach_named(
 /// meets. That judge's refusal is said in its own words, and where
 /// they are that nothing is held as the new hold either, what led
 /// there is said after them. Where two rows or more name it none is
-/// chosen, and that is said. Where none does, what the node says of
+/// chosen, and that is said, each by its address and its hold
+/// ([`rows_said`]). Where none does, what the node says of
 /// bringing back the session a boot ended in that hold
 /// ([`mycelium::record::Returning`]) is said after `unheld`: that
 /// the session comes back, and the hold that joins it once one
@@ -10144,8 +10152,9 @@ fn in_its_place(
             })
         }
         Since::InSeveral(rows) => Err(not_found(format!(
-            "{unheld}; {rows} sessions' rows here say they stood in it, so none is joined in \
-             its place"
+            "{unheld}; {} sessions' rows here name it ({}), so none is joined in its place",
+            rows.len(),
+            rows_said(&rows)
         ))),
         Since::Nowhere => Err(match returns_said(&sessions, was) {
             Some(returns) => not_found(format!("{unheld}; {returns}")),
@@ -10158,8 +10167,9 @@ fn in_its_place(
 enum Since<'said> {
     /// To the hold the one session that stood in it is held as now.
     In(&'said mycelium::record::Session, &'said str),
-    /// Nowhere, as this many rows name it and none is chosen.
-    InSeveral(usize),
+    /// Nowhere, as these rows name it, two or more, and none is
+    /// chosen.
+    InSeveral(Vec<&'said mycelium::record::Session>),
     /// Nowhere, as no row leads on from it.
     Nowhere,
 }
@@ -10183,17 +10193,41 @@ fn stands_since<'said>(sessions: &'said [mycelium::record::Session], was: &str) 
     let returns = |session: &&mycelium::record::Session| {
         (session.returning.as_deref()).is_some_and(|returning| returning.was == was)
     };
-    let Some(session) = sessions.iter().find(stood) else {
-        return Since::Nowhere;
-    };
-    let rows = (sessions.iter())
+    let rows: Vec<_> = (sessions.iter())
         .filter(|session| stood(session) || returns(session))
-        .count();
-    match session.held.as_deref() {
-        _ if rows > 1 => Since::InSeveral(rows),
-        Some(now) if shaped_as_a_holds_id(now) => Since::In(session, now),
-        _ => Since::Nowhere,
+        .collect();
+    if !rows.iter().any(stood) {
+        return Since::Nowhere;
     }
+    if let [session] = rows[..] {
+        return match session.held.as_deref() {
+            Some(now) if shaped_as_a_holds_id(now) => Since::In(session, now),
+            _ => Since::Nowhere,
+        };
+    }
+    Since::InSeveral(rows)
+}
+
+/// The most rows that are named where several name one hold
+/// ([`rows_said`]).
+const ROWS_SAID_AT_MOST: usize = 4;
+
+/// `rows` as the line that chooses none of them names them: each by
+/// its address and the hold it says its session is held as, `none`
+/// where that is no hold's id, the first [`ROWS_SAID_AT_MOST`] of
+/// them and then how many more. Said of all alike that they stood in
+/// the hold, one that only returns from it was said to have, and
+/// none was named to look at (our council 000165).
+fn rows_said(rows: &[&mycelium::record::Session]) -> String {
+    let named = rows.iter().take(ROWS_SAID_AT_MOST).map(|session| {
+        let held = (session.held.as_deref())
+            .filter(|held| shaped_as_a_holds_id(held))
+            .unwrap_or("none");
+        format!("{} held as {held}", session.address)
+    });
+    let more = rows.len().saturating_sub(ROWS_SAID_AT_MOST);
+    let more = (more > 0).then(|| format!("and {more} more"));
+    named.chain(more).collect::<Vec<_>>().join(", ")
 }
 
 /// The most letters of a session's title that are said of its
@@ -10207,8 +10241,10 @@ const RETURNS_TITLE_AT_MOST: usize = 80;
 /// so each run of its white space, a line's end and a tab among
 /// them, is said as one space and none at either end, and its
 /// other control characters and its backticks are left out, before
-/// its letters are counted. Left out whole, a line's end ran two
-/// of its words together (our council 000164).
+/// its letters are counted, and a space the count's cut falls on is
+/// left out after. Left out whole, a line's end ran two of its
+/// words together (our council 000164); cut and left, a space was
+/// said at the title's end (000165).
 fn who_said(session: &mycelium::record::Session) -> String {
     let said = |word: &str| -> String {
         let letters = word.chars();
@@ -10223,6 +10259,7 @@ fn who_said(session: &mycelium::record::Session) -> String {
         .filter(|word| !word.is_empty());
     let title = words.collect::<Vec<_>>().join(" ");
     let title: String = title.chars().take(RETURNS_TITLE_AT_MOST).collect();
+    let title = title.trim_end();
     format!("its session {} ({title})", session.address)
 }
 

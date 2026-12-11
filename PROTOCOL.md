@@ -26820,8 +26820,11 @@ asked for in place of OLD: ...` follows them with the same words.
 A row names a hold by saying it stood in it before or by returning
 from it; where two rows or more name the one typed, and one of
 them as stood in before, none is chosen and the line says `N
-sessions' rows here say they stood in it, so none is joined in its
-place`. A row held as what is no hold's id leads nowhere, and
+sessions' rows here name it (ADDRESS held as HOLD, ...), so none is
+joined in its place`: each row by its address and the hold it says
+as `held`, `none` where that is no hold's id, the first four of
+them and then `and M more`. A row held as what is no hold's id
+leads nowhere, and
 what the node says of a return is said as before. Nothing is
 joined so over a link. KNOWN WRONG: a row says what the node read
 of the files it keeps beside its lines, so an old id leads where a
