@@ -399,7 +399,10 @@ impl Kept {
     /// failed: a save that fails is tried again at the next step, which
     /// would write the whole every few seconds, and holds back what is
     /// saved after it. The whole stays owed, so each change is written
-    /// whole, as every save was before the changes were kept.
+    /// whole, as every save was before the changes were kept. A whole
+    /// that doesn't land is owed plainly, the changes' file refused or
+    /// not: taken as refused still, the step after wrote nothing, as
+    /// if the whole before held what this one was to.
     fn writes_whole(&mut self, wall: f64) -> io::Result<()> {
         self.count += 1;
         let whole = Numbered {
@@ -407,6 +410,7 @@ impl Kept {
             whole: self.count,
             written: wall,
         };
+        let refused = std::mem::take(&mut self.refused);
         state::save(&self.whole, &whole)?;
         // A size that can't be read is taken as none, and the whole is
         // written at the next change: what it costs is one write.
@@ -415,7 +419,7 @@ impl Kept {
         self.whole_at = wall;
         let begun = self.begins();
         if let Err(error) = &begun
-            && !self.refused
+            && !refused
         {
             say!(
                 "disk-guard: beginning what changed of what uses each source again: {error}; \

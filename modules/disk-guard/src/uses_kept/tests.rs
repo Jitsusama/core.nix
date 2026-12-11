@@ -685,6 +685,48 @@ fn a_changes_file_that_cant_be_begun_has_each_change_written_whole() {
     );
 }
 
+// Owed with the changes' file refused, the whole is written again
+// only by a change, since the one that landed holds everything. Read
+// so of a whole that didn't land, the step after its failure said
+// nothing to write, with the change on no disk until the next came.
+#[test]
+fn a_whole_that_fails_while_the_changes_file_is_refused_is_written_at_the_next_save() {
+    let dir = tempfile::tempdir().unwrap();
+    let (uses, mut kept) = started(dir.path());
+    busy(&uses);
+    fs::create_dir(dir.path().join(CHANGED)).unwrap();
+    assert_eq!(
+        kept.save(&uses, 100.0).unwrap(),
+        Saved::Whole,
+        "a whole that landed was said failed"
+    );
+    // A file stands where a whole is made before it is renamed in.
+    let making = dir.path().join(".writing");
+    fs::remove_dir_all(&making).unwrap();
+    fs::write(&making, "").unwrap();
+    opened(&uses, LIB0, 9.0);
+    assert!(
+        kept.save(&uses, 400.0).is_err(),
+        "a whole that can't be made was said written"
+    );
+    fs::remove_file(&making).unwrap();
+    assert_eq!(
+        kept.save(&uses, 405.0).unwrap(),
+        Saved::Whole,
+        "the whole that failed wasn't written at the next save, nothing having changed since"
+    );
+    assert_eq!(
+        read(dir.path()).0,
+        *uses.lock().unwrap(),
+        "the whole alone says other than was held"
+    );
+    assert_eq!(
+        kept.save(&uses, 410.0).unwrap(),
+        Saved::Nothing,
+        "the whole was written again with nothing changed, once it had landed"
+    );
+}
+
 #[test]
 fn a_moment_that_is_no_number_is_never_kept_as_a_line() {
     let dir = tempfile::tempdir().unwrap();
