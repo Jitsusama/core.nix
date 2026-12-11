@@ -1454,6 +1454,46 @@ QtObject {
             Wanted.opensKept(true, { now: 3, rows: [hidden] }), false);
         check(failures, "with nothing sharing the card's spell is never asked",
             Wanted.opensKept(false, inSpell({ spell: -1 })), true);
+        check(failures, "a card holding what is no row opens whole",
+            [null, undefined, "copy", 7].map(entry =>
+                Wanted.opensKept(true, inSpell({ rows: [hidden, entry] }))).join(" "),
+            "false false false false");
+        // Each chord that opens whole under a share says which of these
+        // refused its card, so a guard tripping reads apart from a call's
+        // first chord; the spell is asked first, then the rows.
+        check(failures, "a card a share may see says no reason", Wanted.keptUnseen(inSpell({})),
+            "");
+        check(failures, "each card it may not see says why",
+            [inSpell({ spell: -1 }), { now: 3, rows: [hidden] }, undefined, inSpell({ spell: 1 }),
+                inSpell({ spell: 1, rows: [{ key: "ask", shownBy: {} }] }),
+                inSpell({ rows: undefined }), inSpell({ rows: [hidden, null] }),
+                inSpell({ rows: [null, { key: "ask", shownBy: {} }] }),
+                inSpell({ rows: [hidden, { key: "ask", shownBy: {} }] })]
+                .map(card => Wanted.keptUnseen(card)).join("; "),
+            ["kept with nothing sharing, or while shut",
+                "kept with nothing sharing, or while shut",
+                "kept with nothing sharing, or while shut",
+                "kept before the screen last turned", "kept before the screen last turned",
+                "saying no rows", "holding what is no row", "holding what is no row",
+                "holding a row made showing"].join("; "));
+        // Home's rows say the spell they were found in only while they
+        // are the rows an opening found, or the ones the card listed
+        // since with it up: any others kept in their place, as the shell
+        // warms after an early chord, say none.
+        const found = [hidden];
+        const listed = [hidden];
+        const was = { rows: found, spell: 3 };
+        check(failures, "home kept again from the rows an opening found keeps their spell",
+            Wanted.spellKept(found, was, { rows: listed, spell: 5 }), 3);
+        check(failures, "home kept from rows the card listed since says the spell of those",
+            [Wanted.spellKept(listed, was, { rows: listed, spell: 5 }),
+                Wanted.spellKept(listed, was, { rows: listed, spell: -1 })].join(" "), "5 -1");
+        check(failures, "home kept from any other rows says no spell, alike though they read",
+            [Wanted.spellKept([hidden], was, { rows: listed, spell: 5 }),
+                Wanted.spellKept([], was, { rows: null, spell: 5 }),
+                Wanted.spellKept(found, undefined, undefined),
+                Wanted.spellKept(found, { rows: found, spell: -1 }, { rows: found, spell: 5 })]
+                .join(" "), "-1 -1 -1 -1");
         // Every row a kept place draws is read: its own, each step's, whose
         // name the crumb draws, and those held under a step.
         const stepped = [{ row: { key: "place" }, rows: [] },
@@ -1463,10 +1503,11 @@ QtObject {
                 .join(" "), "listed place lead under none");
         check(failures, "one that holds nothing reads as no rows",
             Wanted.keptRows(undefined, undefined).length, 0);
-        // A chord into a kept place draws its kept rows only while nothing may
-        // see the screen, as they predate any share and a shut launcher never
-        // makes them again: Super+V's would show a copy, Super+O's a waiting
-        // ask. A place listed as it stands as it opens draws either way.
+        // A chord into a kept place draws its kept rows while nothing may see
+        // the screen, or where they were kept under the share that does:
+        // kept before it, a shut launcher never makes them again, so
+        // Super+V's would show a copy, Super+O's a waiting ask. A place
+        // listed as it stands as it opens draws either way.
         // A chord into a place that can't draw it as kept says why.
         const keepable = { kept: true, homeHeld: true, parting: "", under: "kitty",
             underNow: "kitty" };
