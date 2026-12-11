@@ -71,6 +71,14 @@ pub fn takes_updates(flags: Option<u64>) -> bool {
     flags.is_some_and(|flags| flags & UPDATABLE != 0)
 }
 
+/// Whether an error fwupd answers its history with, by its name, says
+/// only that there is none: it answers no history with an error and not
+/// with none listed (`fu_engine_get_history`). Any other is a history
+/// unread, and an update waiting for the restart is known by it alone.
+pub fn is_no_history(error: &str) -> bool {
+    error == "org.freedesktop.fwupd.NothingToDo"
+}
+
 /// What keeps fwupd from updating a device, by its bits.
 const PROBLEMS: [(u32, &str); 15] = [
     (0, "system-power-too-low"),
@@ -365,6 +373,13 @@ mod tests {
             assert_eq!(takes_updates(flags), asked, "whether {what} is asked");
         }
         assert_eq!(SHOWS_PROBLEMS, 128, "fwupd's ShowProblems");
+        for (error, none, what) in [
+            ("org.freedesktop.fwupd.NothingToDo", true, "no history"),
+            ("org.freedesktop.fwupd.Internal", false, "one unread"),
+            ("org.freedesktop.DBus.Error.NoReply", false, "no answer"),
+        ] {
+            assert_eq!(is_no_history(error), none, "whether {error} is {what}");
+        }
     }
 
     #[test]

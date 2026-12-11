@@ -4,10 +4,11 @@
 //! cells' own records don't say it, so it comes after them, on a
 //! thread of its own: the first frame is drawn from the cells alone
 //! and waits on nothing, and whatever goes by the waits (the list's
-//! order among the cells that need him, the place the line counts, the
-//! cell next goes to) says in words that they aren't read yet until
-//! they are, and never stands on waits read for other cells as though
-//! they were these (the design's ruling, 2026-12-08).
+//! order among the cells that need him, the cell next goes to) says
+//! in words that they aren't read yet until they are, and never
+//! stands on waits read for other cells as though they were these
+//! (the design's ruling, 2026-12-08). The line counts the cells and
+//! says no order, so nothing on it waits for them.
 
 use std::io::Write;
 

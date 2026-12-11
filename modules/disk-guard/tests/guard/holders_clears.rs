@@ -443,8 +443,9 @@ fn a_guard_starting_reads_from_its_journal_where_earlier_clears_took_from_and_wh
 mod on_a_machine {
     use super::super::holders_rest::on_a_machine::{holder, laid};
     use super::{HOUR, Outcome, action};
-    use crate::counting_by_night::until;
-    use crate::daemon::{Home, walks, wall};
+    use crate::counting_by_night::{until, until_or};
+    use crate::daemon::{Home, fake_system, socket_dir, walks, wall};
+    use disk_guard::daemon::{Guard, Places};
     use disk_guard::journal::{Journal, Line};
     use disk_guard::units::Size;
     use std::fs;
@@ -504,6 +505,57 @@ mod on_a_machine {
             rested_after(walked, &begun),
             0,
             "a place a delete was finished in after its walk rested"
+        );
+    }
+
+    // The collect a user's guard asks of the system's was named for
+    // the filesystem's mount, so its line read as a clear of the mount:
+    // on a laptop one collection of the store ended every place's rest.
+    #[test]
+    fn a_store_collection_asked_of_the_system_ends_no_rest_outside_the_store() {
+        let home = Home::new();
+        // Fresh, so no pass clears it.
+        fs::create_dir_all(home.root.join("scratch/fresh")).unwrap();
+        fs::write(home.root.join("scratch/fresh/out"), "x".repeat(8192)).unwrap();
+        let scratch = home.root.join("scratch");
+        let sockets = socket_dir();
+        let socket = sockets.path().join("system.socket");
+        let _heard = fake_system(&socket, true);
+        let places = Places {
+            system: Some(socket),
+            ..home.places()
+        };
+        let began = wall();
+        // Named for the store, as the guard's own collect is: any
+        // other name that isn't over the scratch would pass too.
+        let store = format!("{}/no-nix/store#garbage", home.root.display());
+        let collected = || {
+            let journal = home.journal();
+            let mut reclaimed = journal
+                .iter()
+                .filter(|line| line["kind"] == "garbage" && line["outcome"] == "reclaimed");
+            reclaimed.any(|line| line["path"] == store.as_str())
+        };
+        let mut asking = Guard::new(crate::unpaced(home.config("100%", "100%")), &places).unwrap();
+        // Its own first measure too, whose thread would otherwise keep
+        // its sizes over the walk laid below, after this guard is gone.
+        let asked = || collected() && !walks(&home, "holders").is_empty();
+        until_or(&mut asking, began, &asked, &|| {
+            let journal = home.journal();
+            format!("no collection named {store} was journalled, or no measure: {journal:?}")
+        });
+        drop(asking);
+        // Walked before the collection, by a guard before this one.
+        laid(&home, &scratch, began - HOUR);
+        let measures = walks(&home, "holders").len();
+        let mut guard = home.guard(home.config("100%", "100%"));
+        until(&mut guard, began + 7.0 * HOUR, &|| {
+            walks(&home, "holders").len() > measures
+        });
+        assert_eq!(
+            walks(&home, "holders")[measures]["rested"],
+            1,
+            "a collection of the store ended the rest of a place outside it"
         );
     }
 

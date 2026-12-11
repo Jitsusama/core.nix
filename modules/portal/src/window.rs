@@ -836,29 +836,16 @@ impl<Out: Write> Window<Out> {
         self.answering.then(|| cells::wanting(&self.held))
     }
 
-    /// Where the cell shown stands among those that need Joel, counted
-    /// from one by how long each has waited, the order next goes
-    /// through them in, none where it isn't one; and whether another of
-    /// them is left that next could show, which a cell that couldn't
-    /// be opened when last asked for isn't until it opens. Neither is
-    /// known while the node isn't answering, nor the place while the
-    /// waits are unread: a place counted without them is one their
-    /// answer would change.
-    fn among(&self) -> (Option<usize>, bool) {
-        if !self.answering {
-            return (None, false);
-        }
-        let needing = finder::needing(&self.held, &self.order.waits);
-        let shown = |cell: &&Cell| cell.address == self.cell.address;
-        let place = needing
-            .iter()
-            .position(|cell| shown(&cell))
-            .filter(|_| !self.unread_waits());
-        let another = needing
-            .iter()
-            .filter(|cell| !shown(cell))
-            .any(|cell| !self.shut.contains(&cell.address));
-        (place.map(|before| before + 1), another)
+    /// Whether another cell that needs Joel is left that next could
+    /// show, which a cell that couldn't be opened when last asked for
+    /// isn't until it opens. It isn't known while the node isn't
+    /// answering.
+    fn another(&self) -> bool {
+        self.answering
+            && finder::needing(&self.held, &self.order.waits)
+                .iter()
+                .filter(|cell| cell.address != self.cell.address)
+                .any(|cell| !self.shut.contains(&cell.address))
     }
 
     /// Titles the window's terminal: the portal's mark, a space and the
@@ -946,7 +933,7 @@ impl<Out: Write> Window<Out> {
         // and that nothing typed does anything, which nothing else
         // would.
         let waits = self.unread.then(|| self.joining());
-        let (place, another) = self.among();
+        let another = self.another();
         let says = Says {
             mode,
             standing: self.cell.standing,
@@ -955,8 +942,6 @@ impl<Out: Write> Window<Out> {
             found: self.joined.found(),
             picked: self.rows_picked().or_else(|| self.joined.picked()),
             wanting: self.counts(),
-            place,
-            unread: self.answering && self.unread_waits(),
             onward: chords::onward().filter(|_| another),
             note: verbs
                 .as_ref()
@@ -7179,12 +7164,12 @@ mod tests {
             .expect("it hears");
         // Neither says since when, so by name the gate is first.
         opened.waits(&[]);
-        // At rest the line says where the cell stands among those that
-        // need him, and once he takes the keys, how many more do.
-        let (rows, _) = opened.until("1 of 2 need you");
+        // The line says how many more need him whoever has the keys,
+        // and while they are the cell's, the chord to the next.
+        let (rows, _) = opened.until("1 more needs you");
         assert_eq!(
             rows[7],
-            format!("INS{}W 1 of 2 need you \u{b7} Alt+n next", " ".repeat(27))
+            format!("INS{}W 1 more needs you \u{b7} Alt+n next", " ".repeat(26))
         );
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         assert_eq!(
@@ -8025,7 +8010,7 @@ mod tests {
     }
 
     #[test]
-    fn the_waits_are_asked_as_who_needs_him_changes_and_said_unread_until_answered() {
+    fn the_waits_are_asked_as_who_needs_him_changes_and_the_list_is_laid_by_them() {
         let mut opened = opened_in(ONCE, (80, 15));
         opened.until("ready");
         opened.gives();
@@ -8038,10 +8023,10 @@ mod tests {
         ];
         node_says(&mut opened, &more);
         assert_eq!(opened.read(), ["GATE01 MIRROR NEARBY"]);
-        // Until the node answers, no place is counted: one would be
-        // counted by an order its answer changes.
-        let unread = "W 3 need you, order not read yet \u{b7} Alt+n next";
-        assert_eq!(at_rest(&opened), unread);
+        // The line counts the others, which no answer of the node's
+        // on how long each has waited changes.
+        let others = "W 2 more need you \u{b7} Alt+n next";
+        assert_eq!(at_rest(&opened), others);
         // A turn taken begins no wait and ends none.
         let turn = [json!({"key": "cell:MIRROR",
             "usage": {"last_turn": "2026-12-08T11:59:00.000Z"}})];
@@ -8054,13 +8039,13 @@ mod tests {
             ("NEARBY", &*lanes),
         ];
         opened.waits(&three);
-        assert_eq!(at_rest(&opened), "W 2 of 3 need you \u{b7} Alt+n next");
+        assert_eq!(at_rest(&opened), others);
         // A cell that titles itself anew has waited no less.
         let titled = [json!({"key": "cell:MIRROR",
             "title": "\u{3c0} - The Mirror Built - world"})];
         node_says(&mut opened, &titled);
         assert_eq!(opened.read(), [""; 0], "a title asked for the waits");
-        assert_eq!(at_rest(&opened), "W 2 of 3 need you \u{b7} Alt+n next");
+        assert_eq!(at_rest(&opened), others);
         // He answers the gate and it comes to need him again: the wait
         // read for it ended, so the three aren't read until the node
         // says since when it has waited now, though they are the
@@ -8073,9 +8058,9 @@ mod tests {
             &[says("GATE01", "Gate on a Room", "needs-you")],
         );
         assert_eq!(opened.read(), ["GATE01 MIRROR NEARBY"]);
-        assert_eq!(at_rest(&opened), unread);
+        assert_eq!(at_rest(&opened), others);
         opened.waits(&three);
-        assert_eq!(at_rest(&opened), "W 2 of 3 need you \u{b7} Alt+n next");
+        assert_eq!(at_rest(&opened), others);
         // Another comes to need him. An answer for the three asked
         // before is old, and one that gives nothing leaves them unread
         // and is asked for again as the cells next change.
@@ -8088,16 +8073,16 @@ mod tests {
             Answered::Waited(now, None),
         ] {
             opened.window.hear(Told::Reach(answered)).expect("it hears");
-            let unread = "W 4 need you, order not read yet \u{b7} Alt+n next";
-            assert_eq!(at_rest(&opened), unread);
+            assert_eq!(at_rest(&opened), "W 3 more need you \u{b7} Alt+n next");
         }
         node_says(&mut opened, &turn);
         assert_eq!(opened.read(), ["GATE01 MIRROR NEARBY ZONES1"]);
         let zones = since("08:00:00");
         let four = [three[0], three[1], three[2], ("ZONES1", &*zones)];
         opened.waits(&four);
-        assert_eq!(at_rest(&opened), "W 3 of 4 need you \u{b7} Alt+n next");
-        // The list is in that order, each row saying how long.
+        assert_eq!(at_rest(&opened), "W 3 more need you \u{b7} Alt+n next");
+        // The list is in the order they have waited, each row saying
+        // how long.
         opened.finds();
         let rows = opened.rows();
         let first = rows.iter().position(|row| row.contains("Zones Open"));
@@ -8220,7 +8205,7 @@ mod tests {
     }
 
     #[test]
-    fn the_place_the_line_counts_is_the_one_next_goes_on_from() {
+    fn next_goes_round_those_that_need_him_and_the_line_counts_the_others_over_each() {
         let chord = (KeyCode::Char('n'), KeyModifiers::ALT);
         let mut opened = opened_in(ONCE, (60, 15));
         opened.until("ready");
@@ -8236,7 +8221,8 @@ mod tests {
         opened.window.hear(heard).expect("it hears");
         // None says since when it has waited, so by name they go.
         opened.waits(&[]);
-        assert_eq!(at_rest(&opened), "W 1 of 3 need you \u{b7} Alt+n next");
+        let others = "W 2 more need you \u{b7} Alt+n next";
+        assert_eq!(at_rest(&opened), others);
         let mut at = Instant::now();
         for (place, next) in [(2, "NEARBY"), (3, "MIRROR")] {
             at += Duration::from_secs(60);
@@ -8252,8 +8238,8 @@ mod tests {
             opened.pressed_at(KeyCode::Char('i'), at);
             assert_eq!(
                 at_rest(&opened),
-                format!("W {place} of 3 need you \u{b7} Alt+n next"),
-                "the place said over {next}, which next went on to"
+                others,
+                "the others said over {next}, which next went on to"
             );
         }
     }
