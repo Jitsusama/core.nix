@@ -402,7 +402,8 @@ impl Inputs {
                 self.keep(paths);
             }
             Heard::Forget(id) => {
-                self.kept.forget(&id, self.restore.as_ref());
+                let offered = self.restore_offered();
+                self.kept.forget(&id, offered.as_ref());
                 self.keep(paths);
             }
             // Kept as the node's own record names it, the ask naming only
@@ -1192,6 +1193,42 @@ mod tests {
             "the boot offered put off, and the one forgotten"
         );
         assert_eq!(Kept::read(&paths.kept), kept, "written for the next start");
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    // A row made of the node's record is one the file names no more, so
+    // forgetting it against the file alone forgot nothing.
+    #[test]
+    fn one_the_node_holds_in_no_window_is_forgotten_as_the_files_own_is() {
+        let folder = std::env::temp_dir().join(format!("agents-forgets-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("a folder");
+        let paths = paths_in(&folder);
+        fs::write(&paths.restore, r#"{"boot": "the-last", "sessions": []}"#)
+            .expect("the restore list");
+        let mut inputs = Inputs::default();
+        inputs.hear(Heard::Files(paths.all()), &paths);
+        inputs.boot = "this-one".into();
+        inputs.arrangement = Arrangement::of(&json!({"v": 1, "boots": {"the-last": {
+            "s-held": {"workspace": 2, "column": 1}
+        }}}));
+        inputs.sessions.took(&json!({"changed": [
+            {"key": "session:h", "standing": "running", "here": true, "held": "hold-7",
+             "presence": {"addresses": ["HELD01"], "session": "s-held", "cwd": "/tmp"}}
+        ]}));
+        let offered = |inputs: &Inputs| {
+            inputs
+                .reopens()
+                .iter()
+                .any(|one| one["key"] == "reopen:agents:s-held")
+        };
+        assert!(offered(&inputs), "offered by the node's record alone");
+        inputs.hear(Heard::Forget("s-held".into()), &paths);
+        assert_eq!(
+            (inputs.kept.forgotten.clone(), offered(&inputs)),
+            (vec!["s-held".to_owned()], false),
+            "he forgets it, and it is offered no more"
+        );
         let _ = fs::remove_dir_all(&folder);
     }
 

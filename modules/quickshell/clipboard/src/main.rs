@@ -26,12 +26,16 @@
 //! the shell reads no list of its own, and answers what's typed in Emoji
 //! with the emoji it finds (src/search.rs), so the shell matches none.
 //!
-//! Text is kept in memory, and pictures in files of their own in the
-//! directory `--pictures` names, only this account's to read, which should
-//! be the runtime directory, since that's memory too and goes when the
-//! session does. A picture is a PNG, JPEG, WebP or GIF, read only when the
-//! copy offers no text, as a spreadsheet's cells offer both. Without
-//! `--pictures`, no picture is kept.
+//! Every copy kept is a file of its own in the directory `--files` names,
+//! only this account's to read, with a list of them beside it
+//! (src/files.rs), so a run started again in the same session takes up
+//! the copies the run before kept, their numbers and times as they were
+//! and the clipboard given back what it held. It should be the runtime
+//! directory, since that's memory too, and a list another session left
+//! is removed with its files, so a copy goes when its session does. A
+//! picture is a PNG, JPEG, WebP or GIF, read only when the copy offers no
+//! text, as a spreadsheet's cells offer both. Without `--files`, text is
+//! kept in memory alone, until this run ends, and no picture is kept.
 //!
 //! A copy a password manager marks as secret is never kept, nor text larger
 //! than `--largest`, nor a picture larger than `--largest-picture`. The
@@ -80,15 +84,15 @@
 
 mod commands;
 mod emoji;
+mod files;
 mod rows;
 mod search;
 
 use std::collections::{HashMap, VecDeque};
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, BufRead, BufReader, PipeReader, PipeWriter, Read, Write};
 use std::os::fd::AsFd;
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -607,29 +611,24 @@ fn hashed(bytes: &[u8]) -> u64 {
     hasher.finish()
 }
 
-/// Writes a file only this account can read, refusing one already there.
-fn written(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(path)?
-        .write_all(bytes)
-}
-
 /// The copies kept, newest first, what the clipboard holds now when it's a
-/// copy kept, where pictures go and how much room they have, what the
-/// clipboard holds as the shell is told it, and how many times what's
-/// served has changed.
+/// copy kept, where their files go and the session their list is kept
+/// for, how much room pictures have, what the clipboard holds as the
+/// shell is told it, and how many times what's served has changed. Then
+/// whether the copies are a run before's and nothing has been heard
+/// since, and whether the list couldn't be written and that was said.
 struct History {
     copies: VecDeque<Copy>,
     keep: usize,
     current: Option<Content>,
-    pictures: Option<PathBuf>,
+    files: Option<PathBuf>,
+    session: Option<String>,
     room: usize,
     next: u64,
     now: Value,
     changes: u64,
+    taken_up: bool,
+    unlisted: bool,
 }
 
 /// What the clipboard holds once a program copies: nothing of a secret,
@@ -646,16 +645,137 @@ fn offered(types: &[String], heard: Option<&Heard>) -> Value {
 }
 
 impl History {
-    fn new(keep: usize, pictures: Option<PathBuf>, room: usize) -> History {
+    fn new(keep: usize, files: Option<PathBuf>, room: usize) -> History {
         History {
             copies: VecDeque::new(),
             keep,
             current: None,
-            pictures,
+            files,
+            session: None,
             room,
             next: 1,
             now: rows::now::<&str>(&[], ""),
             changes: 0,
+            taken_up: false,
+            unlisted: false,
+        }
+    }
+
+    /// Makes its directory and takes up the copies a run before this one
+    /// kept there for the same session, oldest first as they were
+    /// copied, so what it keeps and the room pictures have bound them as
+    /// they bound any copy. One whose file is gone or can't be read is
+    /// left out, and every file it then doesn't keep is removed, another
+    /// session's list and copies among them. With no session to name it
+    /// starts empty and writes no list.
+    fn take_up(&mut self, session: Option<String>) -> io::Result<()> {
+        let Some(dir) = self.files.clone() else {
+            return Ok(());
+        };
+        files::prepared(&dir)?;
+        let list = session
+            .as_deref()
+            .and_then(|session| files::listed(&dir, session));
+        self.session = session;
+        if let Some(list) = list {
+            self.next = self.next.max(list.next);
+            for listed in list.copies.iter().rev() {
+                if let Some(content) = taken_up(&dir, listed) {
+                    self.next = self.next.max(listed.id + 1);
+                    self.add(Copy {
+                        at: listed.at,
+                        id: listed.id,
+                        content,
+                    });
+                }
+            }
+            self.current = list
+                .holds
+                .and_then(|id| self.copies.iter().find(|kept| kept.id == id))
+                .map(|kept| kept.content.clone());
+            self.taken_up = !self.copies.is_empty();
+        }
+        // A list taken up is left where it is, and written over whole
+        // just after, so no stop between the two leaves copies with no
+        // list. Any other is another session's, or names nothing kept.
+        let mut kept: Vec<String> = self.copies.iter().map(file_of).collect();
+        if self.taken_up {
+            kept.push(files::LIST.to_owned());
+        }
+        files::cleared(&dir, &kept)?;
+        self.list();
+        Ok(())
+    }
+
+    /// Writes the list of what it keeps beside the copies, where it has a
+    /// directory and a session to keep it for, and takes the list away
+    /// where it keeps none, so the directory of one that forgot
+    /// everything is empty. A list that can't be written is said once:
+    /// the copies stand in this run, and a restart takes up the last list
+    /// written, or none.
+    fn list(&mut self) {
+        let (Some(dir), Some(session)) = (&self.files, &self.session) else {
+            return;
+        };
+        if self.copies.is_empty() {
+            let _ = fs::remove_file(dir.join(files::LIST));
+            return;
+        }
+        let copies = self
+            .copies
+            .iter()
+            .map(|copy| files::Listed {
+                id: copy.id,
+                at: copy.at,
+                file: file_of(copy),
+                kind: match &copy.content {
+                    Content::Text(_) => None,
+                    Content::Picture(picture) => Some(picture.kind.to_owned()),
+                },
+            })
+            .collect();
+        let holds = self.current.as_ref().and_then(|current| {
+            self.copies
+                .iter()
+                .find(|kept| kept.content.same(current))
+                .map(|kept| kept.id)
+        });
+        let list = files::List {
+            next: self.next,
+            holds,
+            copies,
+        };
+        if let Err(error) = files::save(dir, session, &list)
+            && !std::mem::replace(&mut self.unlisted, true)
+        {
+            eprintln!(
+                "The list of copies can't be written in {}: {error}. A restart won't find \
+                 the copies made from here on.",
+                dir.display()
+            );
+        }
+    }
+
+    /// Keeps a text copy's file, where copies have files. One already
+    /// there is the same text under the same number, copied again.
+    fn keep_text(&self, copy: &Copy) {
+        if let (Some(dir), Some(_), Content::Text(text)) =
+            (&self.files, &self.session, &copy.content)
+        {
+            let _ = files::written(&dir.join(files::text_file(copy.id)), text.as_bytes());
+        }
+    }
+
+    /// Removes the file of a copy no longer kept.
+    fn gone(&self, copy: &Copy) {
+        match (&copy.content, &self.files) {
+            (Content::Picture(picture), _) => {
+                let _ = fs::remove_file(&picture.path);
+            }
+            (Content::Text(_), Some(dir)) => {
+                let _ = fs::remove_file(dir.join(files::text_file(copy.id)));
+            }
+            (Content::Text(_), None) => {}
         }
     }
 
@@ -670,6 +790,9 @@ impl History {
     /// What the clipboard holds once it offers the copy this offers, or
     /// nothing while it offers none.
     fn holds_current(&mut self) {
+        // Emptied, chosen or forgotten: what's heard next is a copy made
+        // now, not the clipboard as a restart found it.
+        self.taken_up = false;
         let now = match &self.current {
             Some(Content::Text(text)) => rows::now(&TEXT, text),
             Some(content @ Content::Picture(_)) => rows::now(&content.types(), ""),
@@ -696,6 +819,7 @@ impl History {
         {
             return false;
         }
+        self.keep_text(&copy);
         self.copies.retain(|kept| !kept.content.same(&copy.content));
         self.copies.push_front(copy);
         let mut gone = Vec::new();
@@ -714,7 +838,7 @@ impl History {
             gone.extend(self.copies.remove(oldest + 1));
         }
         for copy in gone {
-            discard(&copy.content);
+            self.gone(&copy);
         }
         self.changes += 1;
         true
@@ -750,10 +874,10 @@ impl History {
         }
         let id = self.next;
         let path = self
-            .pictures
+            .files
             .as_ref()?
             .join(format!("{id}.{}", extension(kind)));
-        written(&path, bytes).ok()?;
+        files::written(&path, bytes).ok()?;
         self.next += 1;
         Some(Content::Picture(Picture {
             id,
@@ -784,8 +908,20 @@ impl History {
 
     /// What the clipboard now holds: a copy, kept if it can be, or for one
     /// that can't, nothing to give back once its program lets go. Answers
-    /// the copy when it was kept.
+    /// the copy when it was kept. The list is written after either, so a
+    /// restart gives back no copy the clipboard has since let go of.
     fn copied(&mut self, heard: Option<Heard>) -> Option<Copy> {
+        let first = std::mem::take(&mut self.taken_up);
+        let copy = self.heard(heard, first);
+        self.list();
+        copy
+    }
+
+    /// `copied`, but for the list. What a run that took copies up hears
+    /// `first` is the clipboard as it stood through the restart: where
+    /// that is the newest copy kept it is no copy made again, and keeps
+    /// when it came.
+    fn heard(&mut self, heard: Option<Heard>, first: bool) -> Option<Copy> {
         self.current = None;
         if self.keep == 0 {
             return None;
@@ -794,6 +930,13 @@ impl History {
             Heard::Text(text) => Content::Text(text),
             Heard::Picture { kind, bytes } => self.picture(kind, &bytes)?,
         };
+        if first
+            && let Some(newest) = self.copies.front()
+            && newest.content.same(&content)
+        {
+            self.current = Some(content);
+            return Some(newest.clone());
+        }
         let id = self.number(&content);
         let copy = Copy {
             at: now(),
@@ -816,18 +959,21 @@ impl History {
         self.copies.push_front(copy.clone());
         self.current = Some(copy.content.clone());
         self.changes += 1;
+        self.list();
         Some(copy)
     }
 
     /// Forgets every copy, and what the clipboard holds with them, which is
     /// nothing now, since it gives nothing.
     fn forget(&mut self) {
-        for copy in self.copies.drain(..) {
-            discard(&copy.content);
+        let forgotten: Vec<Copy> = self.copies.drain(..).collect();
+        for copy in &forgotten {
+            self.gone(copy);
         }
         self.current = None;
         self.changes += 1;
         self.holds_current();
+        self.list();
     }
 }
 
@@ -860,22 +1006,45 @@ impl Served {
     }
 }
 
-/// Removes a picture's file once it's no longer kept.
-fn discard(content: &Content) {
-    if let Content::Picture(picture) = content {
-        let _ = fs::remove_file(&picture.path);
+/// The name of a kept copy's file in the directory copies are kept in.
+fn file_of(copy: &Copy) -> String {
+    match &copy.content {
+        Content::Text(_) => files::text_file(copy.id),
+        Content::Picture(picture) => picture
+            .path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default(),
     }
 }
 
-/// Makes the pictures' directory, only this account's, and empties it of
-/// any an earlier run left.
-fn prepared(dir: &Path) -> io::Result<()> {
-    fs::create_dir_all(dir)?;
-    fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
-    for entry in fs::read_dir(dir)? {
-        fs::remove_file(entry?.path())?;
+/// A copy a list names, read back from its file: text from the file its
+/// number names, a picture of a type it reads, sized and told apart
+/// again from its bytes. None for a copy the list names any other way.
+fn taken_up(dir: &Path, listed: &files::Listed) -> Option<Content> {
+    let path = dir.join(&listed.file);
+    let Some(kind) = &listed.kind else {
+        if listed.file != files::text_file(listed.id) {
+            return None;
+        }
+        // A copy whose file is gone or torn is left out of what's taken
+        // up, the rest standing: it was his copy, never the list's word.
+        return fs::read_to_string(path).ok().map(Content::Text);
+    };
+    let kind = PICTURE.iter().copied().find(|known| known == kind)?;
+    if listed.file != format!("{}.{}", listed.id, extension(kind)) {
+        return None;
     }
-    Ok(())
+    // As for text: a picture whose file is gone is left out, alone.
+    let bytes = fs::read(&path).ok().filter(|bytes| !bytes.is_empty())?;
+    Some(Content::Picture(Picture {
+        id: listed.id,
+        kind,
+        path,
+        bytes: bytes.len(),
+        hash: hashed(&bytes),
+        size: dimensions(kind, &bytes),
+    }))
 }
 
 /// What the Wayland side needs: the history and what's served of it, the
@@ -1400,9 +1569,11 @@ fn lost(error: impl std::fmt::Display) -> String {
 }
 
 fn run(settings: &Settings, words: Words, emoji: Vec<Value>) -> Result<(), String> {
-    if let Some(dir) = &settings.pictures {
-        prepared(dir).map_err(|e| format!("can't keep pictures in {}: {e}", dir.display()))?;
-    }
+    let mut history = History::new(settings.keep, settings.files.clone(), settings.room);
+    history.take_up(files::session()).map_err(|e| {
+        let dir = settings.files.as_deref().unwrap_or(Path::new(""));
+        format!("can't keep copies in {}: {e}", dir.display())
+    })?;
     let connection = Connection::connect_to_env().map_err(|e| format!("no Wayland: {e}"))?;
     let (globals, mut queue) =
         registry_queue_init::<State>(&connection).map_err(|e| format!("no registry: {e}"))?;
@@ -1438,7 +1609,6 @@ fn run(settings: &Settings, words: Words, emoji: Vec<Value>) -> Result<(), Strin
         emoji,
         changes: None,
     };
-    let history = History::new(settings.keep, settings.pictures.clone(), settings.room);
     served.send(&history);
     serve::accept(shared, listener);
 
@@ -1451,7 +1621,7 @@ fn run(settings: &Settings, words: Words, emoji: Vec<Value>) -> Result<(), Strin
         offers: HashMap::new(),
         largest: settings.largest,
         largest_picture: settings.largest_picture,
-        pictures: settings.pictures.is_some(),
+        pictures: settings.files.is_some(),
         manager,
         device,
         held: None,
@@ -1541,6 +1711,7 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
     use crate::rows::words;
+    use std::os::unix::fs::PermissionsExt;
 
     fn types(names: &[&str]) -> Vec<String> {
         names.iter().map(ToString::to_string).collect()
@@ -1620,11 +1791,29 @@ mod tests {
         assert_eq!(readable(&types(&["text/plain", OURS]), true), None);
     }
 
-    /// A directory of its own for one test's pictures.
+    /// A directory of its own for one test's copies, empty.
     fn directory(name: &str) -> PathBuf {
         let dir = env::temp_dir().join(format!("clipboard-history-{}-{name}", std::process::id()));
-        prepared(&dir).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+        files::prepared(&dir).unwrap();
         dir
+    }
+
+    /// A history as a run starts one: its copies in `dir`, kept for
+    /// `session`, those a run before it left there taken up.
+    fn run_in(dir: &Path, session: &str, keep: usize) -> History {
+        let mut kept = History::new(keep, Some(dir.to_path_buf()), 100);
+        kept.take_up(Some(session.to_owned())).unwrap();
+        kept
+    }
+
+    /// The names of the files in a directory, in order.
+    fn names(dir: &Path) -> Vec<String> {
+        let named: std::collections::BTreeSet<String> = fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        named.into_iter().collect()
     }
 
     fn history(keep: usize) -> History {
@@ -1800,13 +1989,182 @@ mod tests {
     }
 
     #[test]
-    fn an_earlier_runs_pictures_are_cleared() {
-        let dir = directory("earlier");
-        fs::write(dir.join("1.png"), b"left behind").unwrap();
-        prepared(&dir).unwrap();
-        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+    fn a_run_started_again_takes_up_what_the_one_before_kept() {
+        let dir = directory("again");
+        let mut before = run_in(&dir, "s", 10);
+        before.copied(text("one"));
+        before.copied(picture(b"a picture"));
+        before.copied(text("two\nlines"));
+        let (kept, held, next) = (before.copies.clone(), before.current.clone(), before.next);
+        drop(before);
+        let after = run_in(&dir, "s", 10);
+        assert_eq!(
+            after.copies, kept,
+            "its copies, their numbers or their times changed over a restart"
+        );
+        assert_eq!(
+            after.current, held,
+            "the clipboard isn't given back what it held"
+        );
+        assert_eq!(after.next, next, "a number could be given to two copies");
+        assert!(held.is_some(), "nothing was held, so nothing was shown");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn another_sessions_copies_are_removed_and_none_taken_up() {
+        let dir = directory("other");
+        let mut before = run_in(&dir, "one session", 10);
+        before.copied(text("one"));
+        before.copied(picture(b"a picture"));
+        let after = run_in(&dir, "the next", 10);
+        assert!(
+            after.copies.is_empty() && after.current.is_none(),
+            "a copy outlived its session: {:?}",
+            after.copies
+        );
+        assert_eq!(
+            names(&dir),
+            Vec::<String>::new(),
+            "another session's copies or its list were left on file"
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_run_with_no_session_to_name_starts_empty_and_lists_nothing() {
+        let dir = directory("unnamed");
+        run_in(&dir, "s", 10).copied(text("one"));
+        let mut kept = History::new(10, Some(dir.clone()), 100);
+        kept.take_up(None).unwrap();
+        kept.copied(text("two"));
+        assert_eq!(keys(&kept), ["row:copies:1"], "it took up or lost a copy");
+        assert_eq!(
+            names(&dir),
+            Vec::<String>::new(),
+            "copies of no session it can name were put on file"
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_copy_not_kept_is_never_written_nor_given_back_after_a_restart() {
+        let dir = directory("unkept");
+        let mut before = run_in(&dir, "s", 10);
+        before.copied(text("one"));
+        // A secret, or a copy it couldn't read, comes as nothing heard.
+        assert_eq!(before.copied(None), None);
+        assert_eq!(
+            names(&dir),
+            ["1.txt", files::LIST],
+            "a copy not kept left a file"
+        );
+        let after = run_in(&dir, "s", 10);
+        assert_eq!(keys(&after), ["row:copies:1"]);
+        assert_eq!(
+            after.current, None,
+            "a restart gave back a copy the clipboard had let go of"
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_text_copy_is_a_file_of_its_own_that_goes_when_it_does() {
+        let dir = directory("text");
+        let mut kept = run_in(&dir, "s", 2);
+        for said in ["one", "two", "three"] {
+            kept.copied(text(said));
+        }
+        assert_eq!(
+            names(&dir),
+            ["2.txt", "3.txt", files::LIST],
+            "the copy past what it keeps kept its file, or one kept lost its own"
+        );
+        assert_eq!(fs::read_to_string(dir.join("3.txt")).unwrap(), "three");
+        let mode = fs::metadata(dir.join("3.txt"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600, "a copy is another account's to read");
+        kept.forget();
+        assert_eq!(
+            names(&dir),
+            Vec::<String>::new(),
+            "forgetting left a copy or its list on file"
+        );
+        assert!(
+            run_in(&dir, "s", 2).copies.is_empty(),
+            "a restart took up copies that were forgotten"
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn what_the_clipboard_held_through_a_restart_keeps_when_it_came() {
+        let dir = directory("came");
+        let mut before = run_in(&dir, "s", 10);
+        before.copied(text("older"));
+        before.copied(text("held"));
+        before.copies[0].at = 5;
+        before.list();
+        let mut after = run_in(&dir, "s", 10);
+        let found = after.copied(text("held")).unwrap();
+        assert_eq!(
+            found.at, 5,
+            "the clipboard as a restart found it reads as copied just now"
+        );
+        assert_eq!(keys(&after), ["row:copies:2", "row:copies:1"]);
+        let again = after.copied(text("held")).unwrap();
+        assert!(
+            again.at > 5,
+            "a copy made again kept its old time: {again:?}"
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_copy_made_once_the_clipboard_emptied_after_a_restart_is_a_new_one() {
+        let dir = directory("emptied");
+        let mut before = run_in(&dir, "s", 10);
+        before.copied(text("held"));
+        before.copies[0].at = 5;
+        before.list();
+        let mut after = run_in(&dir, "s", 10);
+        after.holds_current();
+        let again = after.copied(text("held")).unwrap();
+        assert!(
+            again.at > 5,
+            "a copy made anew kept its old time: {again:?}"
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_copy_whose_file_is_gone_is_left_out_alone_and_strays_are_cleared() {
+        let dir = directory("gone");
+        let mut before = run_in(&dir, "s", 10);
+        before.copied(text("one"));
+        before.copied(picture(b"a picture"));
+        before.copied(text("three"));
+        fs::remove_file(dir.join("1.txt")).unwrap();
+        fs::write(dir.join("9.png"), b"left behind").unwrap();
+        let after = run_in(&dir, "s", 10);
+        assert_eq!(
+            keys(&after),
+            ["row:copies:3", "row:copies:2"],
+            "one copy's lost file took others with it, or it was kept without one"
+        );
+        assert_eq!(
+            names(&dir),
+            ["2.png", "3.txt", files::LIST],
+            "a file no copy kept is left in the directory"
+        );
         let mode = fs::metadata(&dir).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o700);
+        assert_eq!(
+            mode & 0o777,
+            0o700,
+            "the directory is another account's to read"
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 

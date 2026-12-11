@@ -460,6 +460,8 @@ pub enum Does {
     Buffers,
     /// The finder floats on every cell, as `:Explore` lists a folder.
     Browse,
+    /// The finder floats on what cells point him at.
+    Looks,
     /// What could finish the name being typed after a command is
     /// offered to the command line, which writes the first of them,
     /// or the last: every cell, or the buffers alone.
@@ -482,6 +484,12 @@ pub enum Does {
     Places {
         typed: String,
         back: bool,
+    },
+    /// What could finish the place being typed for new work is
+    /// listed over the line that asks for it, none of it written:
+    /// what's typed so far.
+    Fit {
+        typed: String,
     },
     /// New work is started in a cell of its own, which the window
     /// opens once the node holds it: the work as he typed it, and

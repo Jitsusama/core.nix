@@ -41,7 +41,11 @@
 // counted by its name, for the launcher's census, and begun again once
 // said. While the launcher listens, as an opening is felt, each line's
 // hearing is noted by its daemon, its parsing and comparing inside it, and
-// not otherwise. A going says the asks it left unanswered, said as let go where the
+// not otherwise; and the daemons' lines share the thread then, one past
+// its stretch's room held with those read after it and heard in the order
+// read, a turn apart while the share is spent, a going or an answer owed
+// hearing those held at once, and one that throws holding none back. A
+// going says the asks it left unanswered, said as let go where the
 // shell let the connection go itself. A client holding its wire watches
 // neither its socket nor its folder. A socket that refuses is tried again
 // twice as late each time, a minute at most, counted again from its next
@@ -380,6 +384,45 @@ ShellRoot {
         command: ["noted-child"]
         kind: "row"
         connects: false
+    }
+    // What `unlinked` told of the lines the share's cases gave it, each by
+    // what its record then held and when its line was marked as read; how
+    // the share read by its figures alone; what was heard as the lines
+    // were read, and the clock once they were; how many were still held
+    // at the end of the turn each was heard in; what the opening noted;
+    // how a going went, and what it and an answer owed gave their asks.
+    // Each line told is charged `linesCharge` ms of the share by its
+    // reader here, sixteen stretches' room, so the share is spent
+    // however quick the builder and a case reads what is held, never how
+    // long anything took.
+    property var linesTold: []
+    property string lineShare: ""
+    property string linesAtOnce: ""
+    property real linesRead: 0
+    property var linesLeft: []
+    property var linesNoted: []
+    property real linesCharge: 0
+    property string linesGoing: ""
+    property string linesOwed: ""
+    property string linesThrown: ""
+    Connections {
+        target: unlinked
+
+        function onHeard(changed) {
+            if (!changed.includes("row:p"))
+                return;
+            root.linesTold.push({ n: unlinked.held["row:p"]?.n, at: Hearing.heardAt() });
+            Hearing.linesTook(root.linesCharge);
+            Qt.callLater(() => root.linesLeft.push(unlinked.linesHeld.length));
+        }
+    }
+    function linesSaid(each) {
+        for (const n of each)
+            unlinked.said(`{"changed":[{"key":"row:p","n":${n}}]}`);
+    }
+    function linesStand() {
+        return `${root.linesTold.map(told => told.n).join(" ")} heard, `
+            + `${unlinked.linesHeld.length} held`;
     }
     // What a listener beside the opening's is noted, each line said by its
     // end: alone; begun before an opening listens and ended after it has;
@@ -954,6 +997,148 @@ ShellRoot {
             },
             shows: () => `noted ${JSON.stringify(root.notedOf(true,
                 '{"changed":[{"key":"row:a","n":3}]}').map(span => span.name))}`
+        },
+        {
+            // Every daemon an opening wakes answers within a few ms of the
+            // rest, and their lines ran back to back in one turn of the
+            // shell's loop, 17 ms of it in Joel's opening of 22:52:33, 10
+            // Dec 2026. Each line's reader here charges the share sixteen
+            // stretches' room, so what is held is read, never how long
+            // anything took.
+            what: "while the launcher listens the daemons' lines share the thread: a line past"
+                + " its stretch's room is held with those read after it, each heard in the order"
+                + " read in a turn of its own while the share is spent, marked as heard from"
+                + " its reading and noted from its hearing, a stretch run over paid for by"
+                + " those after it, and none waits while the launcher doesn't listen",
+            run: () => {
+                Hearing.listen(true);
+                const share = [Hearing.linesWait(100)];
+                Hearing.linesTook(5);
+                share.push(Hearing.linesWait(103));
+                Hearing.linesTook(3);
+                share.push(Hearing.linesWait(104), Hearing.linesWait(115.5),
+                    Hearing.linesWait(116));
+                // One line of 20 ms runs its stretch over by 12, which the
+                // next stretch pays before a line is heard in it.
+                Hearing.linesTook(20);
+                share.push(Hearing.linesWait(136), Hearing.linesWait(148));
+                Hearing.listen(false);
+                share.push(Hearing.linesWait(149));
+                Hearing.linesTook(99);
+                share.push(Hearing.linesWait(150));
+                // Listening again begins the share anew, whatever was spent.
+                Hearing.listen(true);
+                share.push(Hearing.linesWait(151));
+                root.lineShare = share.join(" ");
+                Hearing.listen(true);
+                root.linesCharge = 128;
+                root.linesTold = [];
+                root.linesLeft = [];
+                root.linesSaid([11, 12, 13]);
+                root.linesRead = KeyTimes.now();
+                root.linesAtOnce = root.linesStand();
+            },
+            holds: () => {
+                if (unlinked.linesHeld.length > 0 || root.linesLeft.length < 3)
+                    return false;
+                if (root.linesCharge > 0)
+                    root.linesNoted = Hearing.listen(false)
+                        .filter(span => span.name === "hearing a line from noted-child");
+                root.linesCharge = 0;
+                const noted = root.linesNoted;
+                return root.lineShare === "0 0 12 1 0 12 0 0 0 0"
+                    && root.linesAtOnce === "11 heard, 2 held"
+                    && root.linesTold.map(told => told.n).join(" ") === "11 12 13"
+                    && root.linesLeft.join(" ") === "2 1 0"
+                    && root.linesTold.every(told => told.at > 0 && told.at <= root.linesRead)
+                    && noted.length === 3 && noted[0].from <= root.linesRead
+                    && noted[1].from >= root.linesRead && noted[2].from >= noted[1].to;
+            },
+            shows: () => `its share read ${root.lineShare}; at once ${root.linesAtOnce}; told `
+                + `${JSON.stringify(root.linesTold)}, all read by ${root.linesRead}; left held `
+                + `as each turn ended ${root.linesLeft.join(" ")}; noted `
+                + `${JSON.stringify(root.linesNoted)}; ${unlinked.linesHeld.length} still held`
+        },
+        {
+            // An ask's answer read and held is heard by the going before
+            // the asks are given none, so it reaches its ask.
+            what: "a line read while another is held waits behind it though the share has room"
+                + " again, and a going hears those held at once, in the order read, an answer"
+                + " among them given to its ask",
+            holds: () => {
+                Hearing.listen(true);
+                root.linesCharge = 128;
+                root.linesTold = [];
+                root.linesSaid([21, 22]);
+                // The share begins anew, as at the next opening, with one held.
+                Hearing.listen(true);
+                root.linesSaid([23]);
+                unlinked.said('{"id":"ask-9"}');
+                const before = root.linesStand();
+                let gave = "nothing";
+                unlinked.awaited = {
+                    "ask-9": answer => {
+                        gave = answer === null ? "none" : `its answer after ${root.linesStand()}`;
+                    }
+                };
+                unlinked.gone();
+                root.linesGoing = `${before}; gone, ${root.linesStand()}, its ask given ${gave}`;
+                root.linesCharge = 0;
+                Hearing.listen(false);
+                return root.linesGoing === "21 heard, 3 held; gone, 21 22 23 heard, 0 held, its ask"
+                    + " given its answer after 21 22 23 heard, 0 held";
+            },
+            shows: () => root.linesGoing
+        },
+        {
+            // A key typed as the launcher opens is held 8 ms for its
+            // answers, so an answer is never held behind the share.
+            what: "a connection owed an answer hears it as it's read though the share is spent,"
+                + " the lines it held heard first",
+            holds: () => {
+                Hearing.listen(true);
+                root.linesCharge = 128;
+                root.linesTold = [];
+                root.linesSaid([31, 32]);
+                const before = root.linesStand();
+                let gave = "nothing";
+                unlinked.awaited = {
+                    "ask-7": answer => {
+                        gave = answer === null ? "none" : `its answer after ${root.linesStand()}`;
+                    }
+                };
+                unlinked.said('{"id":"ask-7"}');
+                root.linesOwed = `${before}; its ask given ${gave}`;
+                unlinked.awaited = {};
+                root.linesCharge = 0;
+                Hearing.listen(false);
+                return root.linesOwed
+                    === "31 heard, 1 held; its ask given its answer after 31 32 heard, 0 held";
+            },
+            shows: () => root.linesOwed
+        },
+        {
+            // The timer has ended by the time a held line is heard, so one
+            // that threw left those behind it held until the daemon spoke
+            // again. Listening ends with two held, as an opening's does
+            // whatever a connection holds.
+            what: "a held line whose hearing throws holds back none behind it, and those held"
+                + " as the launcher stops listening are heard still",
+            run: () => {
+                Hearing.listen(true);
+                root.linesCharge = 128;
+                root.linesTold = [];
+                root.linesSaid([41]);
+                unlinked.said('{"changed":5}');
+                root.linesSaid([43]);
+                root.linesThrown = root.linesStand();
+                root.linesCharge = 0;
+                Hearing.listen(false);
+            },
+            holds: () => unlinked.linesHeld.length === 0
+                && `${root.linesThrown}; then ${root.linesStand()}`
+                    === "41 heard, 2 held; then 41 43 heard, 0 held",
+            shows: () => `${root.linesThrown}; then ${root.linesStand()}`
         },
         {
             // Joel's Super+N stalled 61, 80 and 161 ms "hearing a line from
