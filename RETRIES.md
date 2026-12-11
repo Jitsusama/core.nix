@@ -948,6 +948,24 @@ it.
    or so until the machine boots, and the log says why once each
    time. A HOLD ENDED AS ASKED, or whose program ended well, is
    asked nothing.
+9. THE FIRST LOOK'S END WAITS ON ONE JUDGEMENT, ASKED AGAIN A
+   MINUTE ON. Once a boot's first look ends, or at once on a node
+   started to begin none, the node asks one judgement of its own
+   sessions and waits for it, 60 seconds at the most
+   (`JUDGED_WITHIN`), before its machine's record says
+   `first_look_over` (`src/node/first_look.rs`; PROTOCOL.md, The
+   Daemon Interface). Where none ends in that time nothing is said,
+   and the look after, a minute on, asks again: ONE JUDGEMENT A
+   MINUTE, of this machine's own sessions, asked of nothing far, and
+   one such wait at a time. WHAT IT COSTS: that judgement, which
+   reads this machine's presences and holds once; and until the word
+   is said, on a node that begins sessions, one read at each look of
+   a file of 256 bytes at the most beside the kept lines. WHAT ENDS
+   IT: the first judgement that ends inside its 60 seconds, after
+   which nothing more is asked for as long as the node runs. NO
+   COUNT ENDS IT: a node whose judgements never end asks one a
+   minute until it is stopped, its record says `false` for as long,
+   and a reader that waits on the word waits with it.
 
 Red cases, in `src/node/tests/begins_again.rs`: three lines make
 three starts, in order, and none at the next look; a start that
