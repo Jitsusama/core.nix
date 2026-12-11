@@ -9991,16 +9991,19 @@ fn attach_named(
         && (hold::socket(held, asked).exists()
             || !matches!(hold::outcome::read(held, asked), Ok(None)));
     if its_own {
-        return attach(held, asked, Joining::Here).map(|()| ExitCode::SUCCESS);
+        return attach(held, asked, Joining::Here)
+            .map(|()| ExitCode::SUCCESS)
+            .map_err(|error| with_its_return(error, socket, asked, account));
     }
     if shaped_as_a_holds_id(asked) {
         return attach(held, asked, Joining::Here)
             .map(|()| ExitCode::SUCCESS)
             .map_err(|error| {
-                not_found(format!(
+                let unheld = not_found(format!(
                     "{error}; a word shaped as a hold's id names a hold alone, so no cell was \
                      looked for"
-                ))
+                ));
+                with_its_return(unheld, socket, asked, account)
             });
     }
     let unheld = format!("nothing is held as {asked}; `mycelium holds` lists what is");
@@ -10015,6 +10018,84 @@ fn attach_named(
             |cell, id, stands| joined(realm, cell, id, stands),
         )?,
     )
+}
+
+/// `unheld`, that nothing is held as `was`, with what this machine's
+/// node says of bringing back the session a boot ended in that hold
+/// ([`mycelium::record::Returning`]), where it says anything: that
+/// the session comes back, and the hold that joins it once one
+/// resumes it. Nothing waits on that return here: the node at
+/// `socket` is asked its sessions once, whole within
+/// [`SWARM_WITHIN`], and only one that runs as `account`
+/// ([`runs_as`]). One that doesn't answer, answers something else or
+/// says no such return leaves `unheld` as it was, as does any
+/// failing that isn't that nothing is held.
+///
+/// Joel, 10 December 2026, of the windows his machine's restart had
+/// ended: «i could not load the buffers with them at all, i got an
+/// error». The error said how the hold ended and nothing of the
+/// session the node was by then bringing back in another.
+fn with_its_return(unheld: io::Error, socket: &Path, was: &str, account: u32) -> io::Error {
+    if unheld.kind() != io::ErrorKind::NotFound || !hold::is_an_id(was) {
+        return unheld;
+    }
+    let asked = Client::connect_whole_within(socket, SWARM_WITHIN, SESSIONS_AT_MOST).and_then(
+        |mut node| {
+            runs_as(&node, account)?;
+            node.ask(&Request::Sessions)
+        },
+    );
+    let Ok(Ok(Response::Sessions(sessions))) = asked else {
+        return unheld;
+    };
+    match returns_said(&sessions, was) {
+        Some(returns) => not_found(format!("{unheld}; {returns}")),
+        None => unheld,
+    }
+}
+
+/// The most letters of a session's title that are said of its
+/// return: a title is its session's own text.
+const RETURNS_TITLE_AT_MOST: usize = 80;
+
+/// What the node's `sessions` say of the one a boot ended in the
+/// hold `was`, as one clause that names the session and says how its
+/// return stands, in the node's own words for why; or nothing, where
+/// no session's row says it returns from that hold. The hold that
+/// resumes it, or that runs one let go, is said as words that join
+/// it only where it is shaped as a hold's id.
+fn returns_said(sessions: &[mycelium::record::Session], was: &str) -> Option<String> {
+    use mycelium::record::Returns;
+    let (session, returning) = sessions.iter().find_map(|session| {
+        let returning = session.returning.as_deref()?;
+        (returning.was == was).then_some((session, returning))
+    })?;
+    let title: String = (session.title.as_deref().unwrap_or("untitled").chars())
+        .take(RETURNS_TITLE_AT_MOST)
+        .collect();
+    let who = format!("its session {} ({title})", session.address);
+    let why = (returning.why.as_deref()).map_or_else(String::new, |why| format!(": {why}"));
+    Some(match (returning.state, returning.hold.as_deref()) {
+        (Returns::Asked, Some(hold)) if shaped_as_a_holds_id(hold) => format!(
+            "{who} was begun again after the boot that ended it and is held as {hold}, which \
+             `mycelium attach {hold}` joins"
+        ),
+        (Returns::Asked, _) => format!(
+            "{who} was begun again after the boot that ended it, and no hold here says yet \
+             that it resumes it{why}"
+        ),
+        (Returns::Waits, _) => {
+            format!("{who} is to be begun again after the boot that ended it and isn't yet{why}")
+        }
+        (Returns::Failed, _) => {
+            format!("{who} isn't begun again after the boot that ended it{why}")
+        }
+        (Returns::LetGo, Some(hold)) if shaped_as_a_holds_id(hold) => format!(
+            "{who} is begun again by nothing on this machine{why}; it is held as {hold}, which \
+             `mycelium attach {hold}` joins"
+        ),
+        (Returns::LetGo, _) => format!("{who} is begun again by nothing on this machine{why}"),
+    })
 }
 
 /// Joins the cell that has needed its person longest, from this
