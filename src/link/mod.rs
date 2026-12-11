@@ -22981,44 +22981,65 @@ mod tests {
     /// nothing started: the clock moves to each thing due in turn
     /// only once all that was due before it is done, a read made
     /// away from the link's thread included, so what a look or a
-    /// keep in that time does is done as this returns. The clock
+    /// keep due before `long` ends does is done as this returns.
+    /// One due at the very instant it ends may be woken and not
+    /// yet run, the case's own body being run first. The clock
     /// waits so for the whole runtime to stand idle and for each
-    /// thread it lent (`spawn_blocking`) to end; a thread started
-    /// any other way holds it back from nothing. A clock moved on
-    /// by hand (`tokio::time::advance`) waits for neither. On a
-    /// clock that runs this panics, where it would sleep `long` out
-    /// for real: moving a clock on by nothing is refused there.
+    /// thread it lent (`spawn_blocking`) to end, on a runtime of
+    /// one thread, and no case of this file asks for another; a
+    /// thread started any other way holds it back from nothing,
+    /// and a lent thread that never ends holds it for good, and
+    /// with it every wait a case bounds by it. A clock moved on by
+    /// hand (`tokio::time::advance`) waits for neither. On a clock
+    /// that runs this panics, where it would sleep `long` out for
+    /// real: moving a clock on by nothing is refused there.
     async fn time_passes(long: Duration) {
         tokio::time::advance(Duration::ZERO).await;
         tokio::time::sleep(long).await;
     }
 
-    // What every case that lets time pass leans on, held by itself.
-    // A task due a look into the time awaits a thread the runtime
-    // lent, as a look's read does, and the thread's work is one
-    // that takes its time and no clock: it starts a thread of its
-    // own and joins it. The time passed is two looks, so the task
-    // is not due at the instant this returns.
+    // What `time_passes` leans on, held by itself; `passes` is
+    // held to it only by calling it. A task due a look into the
+    // time awaits a thread the runtime lent, as a look's read
+    // does, whose work takes its time and no clock: it starts a
+    // thread of its own and joins it. Then it reads the clock,
+    // which stands where the task fell due for as long as that
+    // thread is out. Moved on by hand, all at once or a look at a
+    // time, the clock is past that by then, or the task is not
+    // done. The time passed is eight looks, so the task is not due
+    // at the instant this returns.
     #[tokio::test(start_paused = true)]
     async fn time_that_passes_waits_out_a_thread_lent_to_what_fell_due_in_it() {
-        let done = Arc::new(AtomicBool::new(false));
-        let told = Arc::clone(&done);
-        let due = tokio::spawn(async move {
+        let began = tokio::time::Instant::now();
+        let due = tokio::spawn(async {
             tokio::time::sleep(LOOK_EVERY).await;
             tokio::task::spawn_blocking(|| std::thread::spawn(|| ()).join())
                 .await
                 .expect("lent")
                 .expect("joined");
-            told.store(true, Ordering::Relaxed);
+            tokio::time::Instant::now()
         });
 
-        time_passes(LOOK_EVERY * 2).await;
+        time_passes(LOOK_EVERY * 8).await;
 
         assert!(
-            done.load(Ordering::Relaxed),
-            "the time passed with a thread lent to what fell due in it still out"
+            due.is_finished(),
+            "the time passed with what fell due in it not done"
         );
-        due.await.expect("ended");
+        assert_eq!(
+            due.await.expect("ended") - began,
+            LOOK_EVERY,
+            "the clock moved on with a thread lent to what fell due still out"
+        );
+    }
+
+    // The refusal itself: with the step of nothing gone the helper
+    // sleeps its time out for real on a clock that runs, which for
+    // no time at all is to return at once, with no panic.
+    #[tokio::test]
+    #[should_panic(expected = "time is not frozen")]
+    async fn time_that_passes_refuses_a_clock_that_runs() {
+        time_passes(Duration::ZERO).await;
     }
 
     /// What skiff, a machine that declares what `declared` says,
