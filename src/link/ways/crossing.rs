@@ -28,6 +28,8 @@ use crate::store::Store;
 /// where this node's own dial reached the other end
 /// `by_a_ways_line`, a line of the file written from the ways it
 /// holds ([`ways::Passing::dialled_by_a_ways_line`]).
+///
+/// [`reached::Unheld`]: crate::link::reached::Unheld
 pub(in crate::link) fn ways_of(
     starting: Option<&Starting>,
     membership: &impl Membership,
