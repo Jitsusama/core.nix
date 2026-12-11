@@ -16317,14 +16317,21 @@ presence goes it is asked of once more, with no settle first, at
 the first look at which a cell is yet to be told of it and a link
 reaches its machine or rests, and that cell is told on that
 answer as any lane is told; one whose session's name its machine
-would refuse the whole ask for is then told to no cell more.
-The look that finds that presence gone knows the lane's going
-anew, from then, where a look of this node since it started saw
-the presence stand: but for the word of a machine the presence
-says it was relayed from, another machine's word of the id can
-land only once it is gone, so the going settles again, is asked
-of again whatever was answered before, and is told as any lane
-is, within a day of that look. Not so a lane the node told a
+would refuse the whole ask for is then told to no cell more. It
+is so asked once for each time such a presence comes and goes,
+and nothing but the presence paces that. Where one comes to
+stand again while that ask is out, its answer is read under it:
+`ended` tells it, `runs`, `parked` or `carried` has the log say
+of it what it says of any lane so answered, and any other, or
+none, is let go as the one before was.
+The look that finds such a presence gone knows anew, from then,
+the going of a lane no cell was told of, where a look of this
+node since it started saw the presence stand: but for the word
+of a machine the presence says it was relayed from, another
+machine's word of the id can land only once it is gone, so the
+going settles again, is asked of again whatever was answered
+before, and is told as any lane is, within a day of that look.
+Not so a lane the node told a
 cell of, at a look that saw the presence stand or at one before
 it stood: it keeps the clock it had, so the presence's going
 begins no second day in which to tell it. Until 11 December 2026

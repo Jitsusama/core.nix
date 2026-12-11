@@ -173,7 +173,8 @@ areas sharing one would hide one from a reader:
   before a presence naming this machine came to go by its id, is
   asked of and told no more once that presence goes; and a second
   cell yet to be told of it is told nothing under the presence,
-  and on a fresh answer once it goes.
+  and on a fresh answer once it goes, for which it waits where no
+  link reaches the lane's machine.
 - `starts_of.rs`: a room's starts stopped, resumed or listed from
   where the person works. The node there hands the ask to the link
   that reaches the room now, for the person alone; the room's node
