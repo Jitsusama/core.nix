@@ -6134,24 +6134,46 @@ mod tests {
         opened.window.hear(heard).expect("it hears");
     }
 
-    /// What the line says of work with nowhere to begin where it
-    /// asks for no place.
+    /// What the line says of work with nowhere to begin though a
+    /// place was named for it.
     const UNPLACED: [&str; 2] = [
         "not sprouted: it needs a repository to work in",
         ":Sprout ++in=FOLDER WORDS names one",
     ];
 
     #[test]
-    fn a_sprout_with_nowhere_to_begin_asks_where_and_starts_there_with_the_work_kept() {
+    fn a_sprout_with_nowhere_to_begin_starts_with_no_repository_and_a_bang_asks_where() {
         let mut opened = opened_in("echo ready; sleep 30", (60, 15));
         opened.until("ready");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         runs(&mut opened, "Sprout mend the gate's hinge");
         let unplaced = "start [mend the gate's hinge] in [] from GATE01";
         assert_eq!(sprouts_asked(&opened), [unplaced]);
-        // The node has no repository to begin it in: the line asks
-        // for one, with a prompt of its own and the work beside it.
+        // The node has no repository to begin it in: it is asked
+        // again with none, the line says so, and he is asked nothing.
         hears_unplaced(&mut opened, None);
+        let unhoused = "start [mend the gate's hinge] in [none] from GATE01";
+        assert_eq!(sprouts_asked(&opened), [unhoused]);
+        let says = [
+            "sprouting with no repository",
+            "its cell opens once it's here",
+        ];
+        notes(&opened, &says);
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
+        // A second on, that note gives way to the count, which says
+        // the same.
+        let tick = opened.window.awaited.ticks().expect("it's counted on");
+        opened.window.hear(Told::Woke(tick)).expect("it hears");
+        let counted = "sprouting with no repository \u{b7} 1 s \u{b7} mend the gate's hinge";
+        assert_eq!(under(&opened), counted);
+        // Refused again for want of one, it is said and asked no more.
+        hears_unplaced(&mut opened, Some("none"));
+        notes(&opened, &UNPLACED);
+        assert_eq!(sprouts_asked(&opened), [""; 0], "asked a third time");
+        // A `!` has the line ask where before the node is asked,
+        // with a prompt of its own and the work beside it.
+        runs(&mut opened, "Sprout! mend the gate's hinge");
+        assert_eq!(sprouts_asked(&opened), [""; 0], "the node was asked first");
         assert_eq!(opened.window.modes.mode, Mode::Command(String::new()));
         assert!(!in_normal(&opened), "a place being typed reads as Normal");
         let asks = [
@@ -6185,9 +6207,7 @@ mod tests {
         let mut opened = opened_in("echo ready; sleep 30", (60, 15));
         opened.until("ready");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
-        runs(&mut opened, "Sprout mend the gate's hinge");
-        hears_unplaced(&mut opened, None);
-        assert_eq!(sprouts_asked(&opened).len(), 1, "the work was asked for");
+        runs(&mut opened, "Sprout! mend the gate's hinge");
         opened.type_in("co");
         // Each letter asks for the places that fit the line, which
         // are listed over it as they come, none of them written.
@@ -6227,7 +6247,7 @@ mod tests {
     }
 
     #[test]
-    fn a_sprout_with_nowhere_to_begin_is_said_and_not_asked_under_his_hands() {
+    fn a_sprout_with_nowhere_to_begin_takes_no_line_of_his_whatever_his_hands_are_on() {
         let mut opened = opened_in("echo ready; sleep 30", (60, 15));
         opened.until("ready");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
@@ -6245,25 +6265,28 @@ mod tests {
         hears_sprouted(&mut opened, Err(refused.map(str::to_owned).to_vec()));
         notes(&opened, &refused);
         assert_eq!(opened.window.modes.mode, Mode::Normal);
-        // While another cell is being opened the line is not taken.
+        // While another cell is being opened it is asked again with
+        // no repository all the same, and the line is not taken.
+        let unhoused = "start [mend the gate's hinge] in [none] from GATE01";
         runs(&mut opened, "e ROOMS1");
         hears_unplaced(&mut opened, None);
-        notes(&opened, &UNPLACED);
+        assert_eq!(sprouts_asked(&opened), [unhoused]);
         assert_eq!(opened.window.modes.mode, Mode::Normal);
         asked_for_and_shown(&mut opened, "ROOMS1");
-        // Nor while a command of his is half typed, which stays his.
+        // So it is while a command of his is half typed, which
+        // stays his.
         opened.type_in(":ls");
         hears_unplaced(&mut opened, None);
-        notes(&opened, &UNPLACED);
         assert_eq!(opened.window.modes.mode, Mode::Command("ls".to_owned()));
         assert_eq!(opened.rows()[14], ":ls");
-        // Nor once the keys are the cell's again.
+        // And once the keys are the cell's again.
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("i");
         hears_unplaced(&mut opened, None);
-        notes(&opened, &UNPLACED);
         assert_eq!(opened.window.modes.mode, Mode::Cell);
-        assert_eq!(sprouts_asked(&opened), [""; 0], "work was started");
+        let asked = sprouts_asked(&opened);
+        let from = "start [mend the gate's hinge] in [none] from ROOMS1";
+        assert_eq!(asked, [from, from], "each was asked again");
     }
 
     /// Hears which session the node says holds that start.
