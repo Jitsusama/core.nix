@@ -62492,7 +62492,11 @@ mod tests {
     /// waits until both ends have said what they declare
     /// ([`End::passing`]), and a machine is said apart from a keep
     /// too ([`until_kept_as_held`]), so no count of machines said
-    /// tells that such a line was left (council 000010: F11).
+    /// tells that such a line was left (council 000010: F11). The
+    /// wait under it ends at its sixtieth keep saying nothing, so one
+    /// of `left` not noted by then is a red here that names it
+    /// (council 000011: F2, F8, F12, F15); that `many` went is its
+    /// caller's to hold, by what it asserts went.
     async fn went_until_left(
         skiff: &Memory,
         lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
@@ -62503,7 +62507,15 @@ mod tests {
             own_among(heard, said).len() >= many
                 && left.iter().all(|n| noted_as_left(skiff, far, &said[*n]))
         };
-        let mut went = own_among(&keeps_past(lines, done).await, said);
+        let heard = keeps_past(lines, done).await;
+        for n in left {
+            assert!(
+                noted_as_left(skiff, far, &said[*n]),
+                "sixty keeps on, skiff has not noted {} as {far}'s by another way",
+                said[*n]
+            );
+        }
+        let mut went = own_among(&heard, said);
         went.sort_unstable();
         went
     }
@@ -62630,6 +62642,18 @@ mod tests {
                     .all(|id| noted_as_left(&skiff, far, id))
         };
         let frames = keeps_past(&mut lines, done).await;
+        assert!(
+            done(&frames),
+            "three of its own went and each line left is noted as {far}'s by another way, \
+             the one heard among them, before the sixtieth keep"
+        );
+        let mut went = own_among(&frames, &said);
+        went.sort_unstable();
+        assert_eq!(
+            went,
+            [0, 2, 4],
+            "each of its own goes, once, and neither that heron's session said"
+        );
         assert_eq!(
             own_among(&frames, std::slice::from_ref(&heard)),
             Vec::<usize>::new(),
@@ -62854,14 +62878,24 @@ mod tests {
     /// had heron out of reach for twenty minutes. The lines are
     /// said as skiff's own session, under EBB3D1 and under HER0N7.
     fn skiff_holding_one_ended_beside_one_standing() -> (Memory, [String; 3]) {
+        skiff_holding_one_ended_beside("lane-e2", "HER0N7")
+    }
+
+    /// The skiff of [`skiff_holding_one_ended_beside_one_standing`]
+    /// with gull's session that stands held as `stands_as`, in place
+    /// of `lane-e2`, and the last line said under `last`, in place of
+    /// HER0N7. A store reads the presences it holds in the order of
+    /// their sessions' ids, so an id below `lane-e1` has the one that
+    /// stands read before the one that ended.
+    fn skiff_holding_one_ended_beside(stands_as: &str, last: &str) -> (Memory, [String; 3]) {
         let skiff = skiff_among_rooms();
         let ended = json!({"session": "lane-e1", "addresses": ["EBB3D1"],
                            "ended": "2026-12-11T04:00:00Z"});
-        let stands = json!({"session": "lane-e2", "addresses": ["EBB3D1"]});
+        let stands = json!({"session": stands_as, "addresses": ["EBB3D1"]});
         let far = json!({"session": "lane-7", "addresses": ["HER0N7"]});
         let held = [
             ("lane-e1", "gull", ended),
-            ("lane-e2", "gull", stands),
+            (stands_as, "gull", stands),
             ("lane-7", "heron", far),
         ];
         for (session, machine, body) in held {
@@ -62870,7 +62904,7 @@ mod tests {
                 .expect("a memory store puts");
         }
         store::out_of_reach(&skiff, "heron", now() - 20 * 60_000, None, i64::MAX);
-        let from = ["TIDE01", "EBB3D1", "HER0N7"];
+        let from = ["TIDE01", "EBB3D1", last];
         let said = std::array::from_fn(|n| {
             let (id, body) = SkiffsLines::line(n, from[n]);
             skiff.send_here(&id, body);
@@ -62914,8 +62948,8 @@ mod tests {
             let herons = herons.expect("heron's session is held through the link");
             assert!(
                 long_gone(&herons, now()) && !holds_name(&herons, "HER0N7", now()),
-                "{}: heron isn't read as long out of reach, so nothing here says the \
-                 rule leaves that unweighed",
+                "{}: heron is read here as long out of reach, holding HER0N7 against no \
+                 worker's word, which is what the rule leaves unweighed",
                 far.machine
             );
             let told = format!(
@@ -62932,6 +62966,78 @@ mod tests {
                 ),
                 [told],
                 "{}: the log counts the two left, and names the older",
+                far.machine
+            );
+        }
+    }
+
+    // Our council 000011 (F1, F7), 11 December 2026: the case above
+    // holds gull's session that ended under an id its store reads
+    // before the one that stands, so a rule that took, of the
+    // sessions answering to a name, the word of the last it read
+    // passed every case. The same with the one that stands read
+    // first: the address is held while either stands.
+    #[tokio::test(start_paused = true)]
+    async fn a_catch_up_leaves_such_a_line_though_the_session_that_ended_is_read_last() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for far in [SIBLING, HOME] {
+            let (skiff, said) = skiff_holding_one_ended_beside("lane-e0", "HER0N7");
+            let gulls: Vec<(String, bool)> = (skiff.presences().into_iter())
+                .filter(|one| one.elsewhere.as_deref() == Some("gull"))
+                .map(|one| (one.session.clone(), says_ended(&one.body)))
+                .collect();
+            assert_eq!(
+                gulls,
+                [("lane-e0".to_owned(), false), ("lane-e1".to_owned(), true)],
+                "{}: the store reads the one that stands, then the one that ended",
+                far.machine
+            );
+            let kept = dir.path().join(far.machine);
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&kept, true), far).await;
+            let until = (1, far.machine, &[1, 2][..]);
+            let went = went_until_left(&skiff, &mut lines, &said, until).await;
+            assert_eq!(
+                went,
+                [0],
+                "{}: its own goes, once, and not the line under an address a session \
+                 of gull's still holds, read before the one that ended",
+                far.machine
+            );
+        }
+    }
+
+    // A hand fault the cases above let live, 11 December 2026: with
+    // a session's own id held only while its machine isn't long out
+    // of reach, as another name it answers to is by the end that
+    // refuses ([`holds_name`]), each passed. A session holds its id
+    // for as long as the store keeps it standing, however long its
+    // machine has been out of reach: the end the line goes to
+    // refuses it for that id, so the line is left.
+    #[tokio::test(start_paused = true)]
+    async fn a_catch_up_leaves_a_line_under_the_id_of_a_session_long_out_of_reach() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for far in [SIBLING, HOME] {
+            let (skiff, said) = skiff_holding_one_ended_beside("lane-e2", "lane-7");
+            let kept = dir.path().join(far.machine);
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&kept, true), far).await;
+            let until = (1, far.machine, &[1, 2][..]);
+            let went = went_until_left(&skiff, &mut lines, &said, until).await;
+            assert_eq!(
+                went,
+                [0],
+                "{}: its own goes, once, and not the line under the id of heron's \
+                 session",
+                far.machine
+            );
+            let herons = skiff
+                .presences()
+                .into_iter()
+                .find(|one| one.session == "lane-7");
+            let herons = herons.expect("heron's session is held through the link");
+            assert!(
+                long_gone(&herons, now()) && holds_name(&herons, "lane-7", now()),
+                "{}: heron is read here as long out of reach, and its session holds \
+                 its own id all the same",
                 far.machine
             );
         }
