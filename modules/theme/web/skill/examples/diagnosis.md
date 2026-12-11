@@ -140,9 +140,8 @@ h1 em, h2 em { font-style: italic; font-weight: 400; color: var(--spore); }
 .standing .glyph { width: 0.62em; height: 0.62em; border-radius: 50%;
   background: linear-gradient(90deg, var(--ember) 50%, transparent 50%);
   border: 1px solid var(--ember); }
-/* The thread is the kit's .pages, held to one line that scrolls sideways
-   on a phone rather than wrapping to a third. */
-.pages { flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; }
+/* The thread is the kit's .pages as it stands: one line that scrolls
+   sideways on a phone rather than wrapping to a third. */
 ```
 
 ## Type and Colour

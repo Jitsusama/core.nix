@@ -100,9 +100,31 @@ impl Guard {
                 .cloned()
                 .collect();
             let cleared = self.clear_on(tick, &inside, &mut scan, surveyed);
+            // Kept in the memory, and saved before the ask's file is
+            // let go: a guard started again before the measure begins,
+            // a writers' hold or one under way keeping it, is asked for
+            // it still. Saved at the step's end, as a pass is, a stop
+            // later in the step left neither the file nor the memory
+            // to say a clear was asked for. Where the save is refused,
+            // as on a disk too full to write on, the file goes all the
+            // same and the step's end tries the save again: kept, the
+            // clear would run again at every step until one landed.
+            // Its folder is kept with the ask, as sized before the
+            // clear.
+            let asked = self.memory.holders_owed.asked;
+            self.memory.holders_owed.clears(&ask.path, tick.wall);
+            self.saved_or_told(tick.wall);
             // Ended whatever the pass did, since one that failed would
             // fail again, each step surveying everything to.
-            ended = crate::clears::done(&file).and(cleared);
+            let done = crate::clears::done(&file);
+            // Its file staying, as in a state folder gone read-only,
+            // it is the ask by itself and is taken again at the next
+            // step: kept as asked too, each step asked for a measure,
+            // made back to back by day on a disk that owes one.
+            if done.is_err() {
+                self.memory.holders_owed.asked = asked;
+            }
+            ended = done.and(cleared);
             if ended.is_err() {
                 break;
             }
@@ -111,11 +133,6 @@ impl Guard {
         // the telling, and its disk would say it clears until the next.
         self.end_survey(tick, "clear", surveyed);
         ended?;
-        // Kept in the memory, which the step of a clear saves as one
-        // that passed: a guard started again before the measure
-        // begins, a writers' hold or one under way keeping it, is
-        // asked for it still.
-        self.memory.holders_owed.asked = true;
         Ok(true)
     }
 

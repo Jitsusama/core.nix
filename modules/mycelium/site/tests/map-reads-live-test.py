@@ -3945,6 +3945,37 @@ NUDGE_PLACED = """(() => {
   return !!mark && (mark.getAttribute('transform') !== 'translate(0.5,0.5)'
     || mark.hasAttribute('display'));
 })()"""
+# Where the name MARK_DRAWN nudged stands, None once it is no longer on the
+# map, and where the view stands, for a wait on NUDGE_PLACED that ends unmet.
+NUDGE_STOOD = """() => {
+  const mark = document.querySelector('.labels g[data-kept]');
+  return [mark ? mark.getAttribute('transform') ?? 'no place' : null,
+    document.querySelector('#world').getAttribute('transform')];
+}"""
+
+
+def zoomed_in(page: Page) -> None:
+    """Zoom the map in by its key and wait until the name MARK_DRAWN nudged is placed again.
+
+    The map places the names as it takes the key. A wait that ends unmet says
+    which it was: the marked name gone, as names written again leave it, or the
+    view where it stood, as a key the map never took leaves it.
+    """
+    page.locator("#map-view").focus()
+    _, view_was = page.evaluate(NUDGE_STOOD)
+    page.keyboard.press("+")
+    try:
+        page.wait_for_function(NUDGE_PLACED, timeout=PACE_MS)
+    except PlaywrightTimeoutError as unplaced:
+        name_at, view_at = page.evaluate(NUDGE_STOOD)
+        name = "is no longer on the map" if name_at is None else f"stands at {name_at}"
+        message = (
+            f"a zoom never placed the names again: the marked name {name}, "
+            f"and the view went from {view_was} to {view_at}"
+        )
+        raise AssertionError(message) from unplaced
+
+
 # What TERN03 was in the reading last drawn, for a wait on the one told.
 TERN_USED = "window.tern?.usage?.context?.used === 12000"
 TERN_MOVING = "window.tern?.standing === 'moving'"
@@ -3996,9 +4027,7 @@ def test_a_reading_that_moves_no_shape_is_painted_over_the_map_as_drawn(
     assert label_kept, "a reading that named the same things wrote the map's names again"
     assert label_at == NUDGED, f"a reading that moved no name placed the names again: {label_at}"
     # A zoom moves the view, so the same names are placed again.
-    page.locator("#map-view").focus()
-    page.keyboard.press("+")
-    page.wait_for_function(NUDGE_PLACED, timeout=PACE_MS)
+    zoomed_in(page)
     # TERN03 set moving beside TERN01, which already moves, keeps the shape
     # but not the inks: its nucleus is painted over the marks as drawn.
     mycelium_node.tell("cell", changed=[{"key": "cell:TERN03", "standing": "moving"}])

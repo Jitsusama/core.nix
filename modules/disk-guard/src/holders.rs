@@ -119,6 +119,10 @@ pub struct Holder {
     /// as costly to walk; none where the measure sized it.
     #[serde(default)]
     pub as_of: Option<f64>,
+    /// When a clear was last asked of it, or of part of it, since it
+    /// was sized, in wall seconds: its size is from before that clear.
+    #[serde(default)]
+    pub cleared: Option<f64>,
     pub says: String,
 }
 
@@ -672,6 +676,7 @@ pub fn holders(
                 grew: grew.get(&place.path).copied(),
                 over: over(place, *bytes),
                 as_of: noted.sized_at.get(&place.path).copied(),
+                cleared: None,
                 says: String::new(),
             };
             holder.says = says(&holder, home);
@@ -696,7 +701,8 @@ pub fn mark(holders: &mut [Holder], keeps: &Keeps, clearing: &[PathBuf], home: O
 
 /// What a holder says: whose it is, how much it holds, what keeps it or
 /// how much of it the guard clears, the budget it's past, how much it
-/// grew in a day, and when its size is of where the measure rested it.
+/// grew in a day, when its size is of where the measure rested it, and
+/// that a clear was asked of it since.
 fn says(holder: &Holder, home: Option<&Path>) -> String {
     let said = held(holder, home);
     let said = match holder.over {
@@ -716,13 +722,14 @@ fn says(holder: &Holder, home: Option<&Path>) -> String {
         }
         _ => said,
     };
-    match holder.as_of {
+    let said = match holder.as_of {
         Some(at) => format!(
             "{said} That's its size on {}: costly to size, it's sized at most once a day.",
             dated(at)
         ),
         None => said,
-    }
+    };
+    owed::cleared_since(said, holder.cleared.map(dated))
 }
 
 /// The day and minute `at`, in wall seconds, falls on in UTC, as

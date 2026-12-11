@@ -56,11 +56,12 @@ use crate::journal::{self, Journal, Weight};
 use crate::keys;
 use crate::last::Last;
 use crate::line::{self, Says};
+use crate::looks::answer::{self, Pointed, Tell};
 use crate::menu;
 use crate::modes::{Does, Mode, Modes, Span, Step};
 use crate::mouse;
 use crate::node::Heard;
-use crate::opener::{self, Open, Opened};
+use crate::opener::{self, Open};
 use crate::reach::{self, Answered, Asked, Reach, Sprouting};
 use crate::seen::Seen;
 use crate::shell::{self, Back};
@@ -116,8 +117,9 @@ pub enum Told {
     Deaf,
     /// One of the portal's own threads broke.
     Broke,
-    /// How opening a page a look points at went.
-    Opened(Opened),
+    /// How opening a page a look points at went, or how telling
+    /// its session he saw it did.
+    Opened(Pointed),
 }
 
 /// What a window opens on.
@@ -271,6 +273,10 @@ pub struct Window<Out: Write> {
     /// sent, by id, on a thread that reads this machine's files and
     /// asks the node nothing.
     recalls: Sender<Vec<String>>,
+    /// The folder pi keeps its sessions' logs in on this machine, by
+    /// which a buffer with no cell knows whether its session's
+    /// record is here to read (`finding::became`).
+    logs: Option<PathBuf>,
     /// What each session wrote, as its log was last read: kept while
     /// the window is, since reading it again reads what was added.
     wrote: Written,
@@ -361,6 +367,13 @@ pub struct Window<Out: Write> {
     /// Where a page to open is sent, on a thread that waits on the
     /// opener in the window's place.
     browses: Sender<Open>,
+    /// Where what tells a session he saw its look is sent, on a
+    /// thread that waits on the node in the window's place.
+    lowers: Sender<Tell>,
+    /// Each page handed to the opener that hasn't ended, by its
+    /// address and in the order handed, with what waits on its
+    /// ending well to be sent there (`opened`).
+    lowering: Vec<(String, Option<Tell>)>,
 }
 
 /// What asked for a cell to be opened.
@@ -397,6 +410,18 @@ fn answers(tell: &Sender<Told>) -> impl Fn(Answered) + Send + Sync + 'static {
     let tell = tell.clone();
     move |answered| {
         let _ = tell.send(Told::Reach(answered));
+    }
+}
+
+/// Has the window told what came back of a look he opened, as `of`
+/// names it. A window that has closed hears nothing more.
+fn pointed<Went: 'static>(
+    tell: &Sender<Told>,
+    of: fn(Went) -> Pointed,
+) -> impl Fn(Went) + Send + 'static {
+    let tell = tell.clone();
+    move |went| {
+        let _ = tell.send(Told::Opened(of(went)));
     }
 }
 
@@ -440,16 +465,13 @@ impl<Out: Write> Window<Out> {
         let reads = reach::asking(opens.reach.clone(), answers(&tell));
         let gathers = reach::asking(opens.reach.clone(), answers(&tell));
         let states = reach::asking(opens.reach.clone(), answers(&tell));
-        let recalls = reach::recalling(opens.logs, answers(&tell));
+        let recalls = reach::recalling(opens.logs.clone(), answers(&tell));
         let afar = reach::recalling_afar(opens.reach.clone(), answers(&tell));
         let closing = reach::closing(opens.reach.clone(), answers(&tell));
         let reopening = reach::reopening(answers(&tell));
+        let browses = opener::opening(pointed(&tell, Pointed::Page));
+        let lowers = answer::telling(opens.reach.node.clone(), pointed(&tell, Pointed::Seen));
         let sprouting = reach::sprouting(opens.reach, answers(&tell));
-        let opened = tell.clone();
-        let browses = opener::opening(move |went| {
-            // A window that has closed hears nothing more.
-            let _ = opened.send(Told::Opened(went));
-        });
         let order = Order::of(&opens.held, opens.waits.clone());
         let waiting = Waiting::opened(opens.waits.map(|_| cells::wants(&opens.held)));
         let mut window = Self {
@@ -480,6 +502,7 @@ impl<Out: Write> Window<Out> {
             gathers,
             states,
             recalls,
+            logs: opens.logs,
             wrote: Written::new(),
             afar,
             far: Far::default(),
@@ -507,6 +530,8 @@ impl<Out: Write> Window<Out> {
             recorded,
             opener: opener::here(|name| std::env::var(name).ok()),
             browses,
+            lowers,
+            lowering: Vec::new(),
         };
         if opens.came == Came::Named {
             window.shows.begun_on(&window.cell.address);
@@ -515,9 +540,8 @@ impl<Out: Write> Window<Out> {
         // on a cell finds it said.
         window.shows.keep(&window.cell.address);
         window.takes_up_buffers();
-        let ran = window.where_he_was.beside("history");
-        let sought = window.where_he_was.beside("searches");
-        window.modes.takes_up_lines(ran, sought);
+        let at = |kept: &str| window.where_he_was.beside(kept);
+        window.modes.takes_up_lines(at("history"), at("searches"));
         window.sees();
         window.read_waits();
         if opens.came != Came::Named {
@@ -977,7 +1001,8 @@ impl<Out: Write> Window<Out> {
         };
         let says = Says {
             mode,
-            standing: self.cell.standing,
+            named: self.record_names().unwrap_or(&self.cell.name),
+            standing: self.shown_stands(),
             // A note on the line names the chord to Normal in its own
             // words where it says one, and twice is once too many.
             leaves: self.leaves.as_deref().filter(|_| beside.is_none()),
@@ -1521,7 +1546,7 @@ mod tests {
     use crate::handed::{self, Closes, PART};
     use crate::language;
     use crate::last::State;
-    use crate::line::parted;
+    use crate::line::{NAMED, parted};
     use crate::node::Node;
     use crate::sprout::{Sprout, Started};
 
@@ -1557,6 +1582,8 @@ mod tests {
         sprouted: Receiver<Sprouting>,
         /// Each page it has had opened, which a test opens none of.
         browsed: Receiver<Open>,
+        /// Each session it has had told he saw its look, likewise.
+        lowered: Receiver<Tell>,
     }
 
     fn held(standing: &str) -> Held {
@@ -1646,6 +1673,8 @@ mod tests {
         let (hands, browsed) = mpsc::channel();
         window.browses = hands;
         window.opener = None;
+        let (lowers, lowered) = mpsc::channel();
+        window.lowers = lowers;
         window.clock = || NOW;
         Opened {
             window,
@@ -1661,6 +1690,7 @@ mod tests {
             reopened,
             sprouted,
             browsed,
+            lowered,
         }
     }
 
@@ -1699,21 +1729,43 @@ mod tests {
         Told::Reach(Answered::Words(Box::new(cell), Err(refused)))
     }
 
-    /// The words the line names a mode by, as his editor's does: one
-    /// of a selection's kinds opens with the other's.
-    const NAMED: [&str; 2] = ["insert", "visual"];
-
-    /// Whether a line reads as Normal's: it names no mode, as his
-    /// editor's names none there. A line over a command or a search
-    /// being typed names none either, and is told from Normal's by
-    /// the row under it.
+    /// Whether a line reads as Normal's: it names no mode after the
+    /// cell, as his editor's names none there. A line over a command
+    /// or a search being typed names none either, and is told from
+    /// Normal's by the row under it.
     fn names_normal(line: &str) -> bool {
-        !NAMED.iter().any(|mode| line.starts_with(mode))
+        !NAMED.iter().any(|mode| at_left(line).starts_with(mode))
+    }
+
+    /// Whether the keys are the window's in Normal and its line says
+    /// so by naming no mode. The line alone reads the same over a
+    /// screen not drawn and over a command being typed, so the window
+    /// is asked its mode too.
+    fn in_normal(opened: &Opened) -> bool {
+        let rows = opened.rows();
+        let line = rows.len().checked_sub(2).and_then(|at| rows.get(at));
+        opened.window.modes.mode == Mode::Normal && line.is_some_and(|line| names_normal(line))
+    }
+
+    /// A line's two sides after the cell's name, which opens it and
+    /// which two squares of nothing end, as the line's own cases part
+    /// them. A window with no room for the name is read by its whole
+    /// row instead, and a name holding two squares together would be
+    /// parted at them: no case names a cell so.
+    fn named(line: &str) -> (&str, &str) {
+        let (_, rest) = line.trim_end().split_once("  ").unwrap_or_default();
+        parted(rest.trim_start())
+    }
+
+    /// What a line says at its left after the cell's name: a mode
+    /// where it names one, and how far back the cell is scrolled.
+    fn at_left(line: &str) -> &str {
+        named(line).0
     }
 
     /// What a line says at its right.
     fn at_right(line: &str) -> &str {
-        parted(line).1
+        named(line).1
     }
 
     /// What the row under the line says, the window's last: a note
@@ -1748,12 +1800,12 @@ mod tests {
     }
 
     /// Holds the window to the cell at `address`, with the keys the
-    /// window's and no note said over it. The line names no cell, which
-    /// the cell's own program does, so the window is asked which it
-    /// joined.
+    /// window's and no note said over it. The line names the cell by
+    /// what it works on, which two cells may share, so the window is
+    /// asked which it joined.
     fn shows_in_normal(opened: &Opened, address: &str) {
         let line = &opened.rows()[13];
-        assert!(names_normal(line), "{line:?} doesn't name Normal");
+        assert!(in_normal(opened), "{line:?} doesn't name Normal");
         assert_eq!(
             opened.window.cell.address, address,
             "another cell is the one shown"
@@ -2077,7 +2129,7 @@ mod tests {
         assert_eq!(rows[12], "", "no row of the cell shows over the line");
         assert_eq!(
             rows[13],
-            format!("{}W 1 needs you", " ".repeat(47)),
+            format!("Gate on a Room{}W 1 needs you", " ".repeat(33)),
             "the line names a mode under the finder, or moved"
         );
         assert_eq!(
@@ -2204,7 +2256,7 @@ mod tests {
         }
         let rows = opened.rows();
         assert_eq!(rows[2], "", "a finder floats that had no room");
-        assert!(names_normal(&rows[13]), "{:?}", rows[13]);
+        assert!(in_normal(&opened), "{:?}", rows[13]);
         // The finder is gone, so this :q is the window's.
         opened.type_in(":q");
         assert_eq!(
@@ -2676,7 +2728,7 @@ mod tests {
         // and one that went well leaves the line as it was.
         let ended = |went| {
             let target = pull.to_owned();
-            Told::Opened(opener::Opened { target, went })
+            Told::Opened(Pointed::Page(opener::Opened { target, went }))
         };
         opened.window.hear(ended(Ok(()))).expect("it hears");
         assert_eq!(under(&opened).trim(), format!("opening {pull}"));
@@ -2707,6 +2759,115 @@ mod tests {
         opened.type_in("-");
         let counted = opened.starting("Looks  ");
         assert!(counted.ends_with("  2"), "two looks: {counted}");
+    }
+
+    #[test]
+    fn a_look_that_asks_only_to_be_seen_is_answered_once_its_page_has_opened() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "Looks");
+        // The mirror's look asks only to be seen, and is the newer;
+        // the gate's offers him a choice.
+        let (page, pull) = (
+            "https://tern.example/plan",
+            "https://git.example/t/n/pull/12",
+        );
+        let wanting = |id: &str, hour: u8, target: &str, choices: Value| {
+            let look = json!({"title": "A look", "target": target});
+            json!({"key": format!("session:{id}"), "wants": {"kind": "look",
+                "since": format!("2026-12-08T{hour:02}:00:00Z"),
+                "ask": {"look": look, "choices": choices, "raised": 2}}})
+        };
+        let sessions = vec![
+            wanting("s2", 11, page, json!([{"value": "seen"}])),
+            wanting("s1", 9, pull, json!([{"value": "keep"}, {"value": "drop"}])),
+        ];
+        let heard = Told::Reach(Answered::Lines(Some(sessions)));
+        opened.window.hear(heard).expect("it hears");
+        opened.window.opener = Some("opens-it");
+        let ended = |target: &str, went| {
+            let target = target.to_owned();
+            Told::Opened(Pointed::Page(opener::Opened { target, went }))
+        };
+        let told = |opened: &Opened| opened.lowered.try_iter().collect::<Vec<Tell>>();
+        // Nothing is told while the opener runs, nor where it fails:
+        // he saw nothing, and the look stays his. Each Return is a
+        // press of its own, well after the one that ran the command.
+        let went = Instant::now() + Duration::from_secs(2);
+        opened.returns(went);
+        assert_eq!(
+            opened.browsed.try_iter().count(),
+            1,
+            "the page wasn't opened"
+        );
+        let failed = Err("opens-it ended with 3".to_owned());
+        opened.window.hear(ended(page, failed)).expect("it hears");
+        assert_eq!(told(&opened), [], "told of a page that didn't open");
+        // Once its page has opened its session is told he saw it,
+        // once, as the want the session named and by its cell.
+        opened.returns(went + Duration::from_secs(2));
+        assert_eq!(told(&opened), [], "told before the page opened");
+        opened.window.hear(ended(page, Ok(()))).expect("it hears");
+        let answer = answer::Answer {
+            address: "MIRROR".to_owned(),
+            want: "look@2026-12-08T11:00:00.000Z".to_owned(),
+            raised: Some(2),
+        };
+        let by = "The Mirror Builds".to_owned();
+        assert_eq!(told(&opened), [Tell { answer, by }]);
+        opened.window.hear(ended(page, Ok(()))).expect("it hears");
+        assert_eq!(told(&opened), [], "told twice of one opening");
+        // How telling it went is said by the cell's name.
+        let lowered = |went| {
+            let by = "The Mirror Builds".to_owned();
+            Told::Opened(Pointed::Seen(answer::Lowered { by, went }))
+        };
+        // Told, the list is asked for again, so the row leaves once
+        // the node no longer says it; refused, it stands as it was.
+        let _ = opened.gathers();
+        opened.window.hear(lowered(Ok(()))).expect("it hears");
+        notes(&opened, &["The Mirror Builds is told you saw it"]);
+        assert_eq!(opened.gathers(), 1, "the list wasn't asked for again");
+        let refused = Err("MIRROR asks something else now".to_owned());
+        opened.window.hear(lowered(refused)).expect("it hears");
+        assert_eq!(
+            opened.gathers(),
+            0,
+            "a look not told of was asked for again"
+        );
+        let unsaid = "couldn't tell The Mirror Builds you saw it: MIRROR asks something else now";
+        notes(&opened, &[unsaid]);
+        // A look that offers him a choice waits for it, opened or not.
+        opened.type_in("j");
+        opened.returns(went + Duration::from_secs(4));
+        opened.window.hear(ended(pull, Ok(()))).expect("it hears");
+        assert_eq!(
+            opened.browsed.try_iter().count(),
+            2,
+            "its page wasn't opened"
+        );
+        assert_eq!(told(&opened), [], "a look with choices was answered");
+        // Two presses of one row are two openings, each answered by
+        // its own end: the first's failing tells nothing, though the
+        // second's page has yet to open, and the second's is told.
+        opened.type_in("k");
+        opened.returns(went + Duration::from_secs(6));
+        opened.returns(went + Duration::from_secs(8));
+        let failed = Err("opens-it ended with 3".to_owned());
+        opened.window.hear(ended(page, failed)).expect("it hears");
+        assert_eq!(told(&opened), [], "one opening's end told of another's");
+        opened.window.hear(ended(page, Ok(()))).expect("it hears");
+        assert_eq!(
+            told(&opened).len(),
+            1,
+            "the page that opened wasn't told of"
+        );
+        // And where nothing here opens a page, nothing is told.
+        opened.window.opener = None;
+        opened.returns(went + Duration::from_secs(10));
+        opened.window.hear(ended(page, Ok(()))).expect("it hears");
+        assert_eq!(told(&opened), [], "told of a page only said");
     }
 
     /// Hears the node list its two cells' sessions with the lines
@@ -3461,7 +3622,7 @@ mod tests {
         let rows = opened.rows();
         let floats = rows.iter().any(|row| row.contains("Outline"));
         assert!(!floats, "the finder still floats: {rows:#?}");
-        assert!(names_normal(&rows[23]), "{:?}", rows[23]);
+        assert!(in_normal(&opened), "{:?}", rows[23]);
         let caret = opened.window.frame().caret.expect("a caret");
         assert_eq!((caret.column, caret.row), (1, 3), "the line that holds it");
         // The outline floats again on the part he is in now. `-` goes
@@ -3585,7 +3746,7 @@ mod tests {
         let rows = opened.rows();
         let floats = rows.iter().any(|row| row.contains("Portal"));
         assert!(!floats, "the finder still floats: {rows:#?}");
-        assert!(names_normal(&rows[23]), "{:?}", rows[23]);
+        assert!(in_normal(&opened), "{:?}", rows[23]);
     }
 
     #[test]
@@ -3617,7 +3778,7 @@ mod tests {
         opened.type_in("G");
         assert_eq!(stands(&opened), past, "past the last part");
         let rows = opened.rows();
-        assert!(names_normal(&rows[23]), "{:?}", rows[23]);
+        assert!(in_normal(&opened), "{:?}", rows[23]);
     }
 
     #[test]
@@ -3920,7 +4081,7 @@ mod tests {
         assert_eq!(opened.window.joined.back(), 12, "how far back {was:?}");
         opened.told_until("again");
         // The line under them still says how far back they are.
-        assert!(was[13].starts_with("12 lines back"), "the line: {was:?}");
+        assert_eq!(at_left(&was[13]), "12 lines back", "the line: {was:?}");
         assert_eq!(opened.rows(), was);
     }
 
@@ -4043,8 +4204,8 @@ mod tests {
             "the cell now shown isn't as the node holds it"
         );
         assert_eq!(
-            rows[13], "",
-            "the line said something with no cell needing him"
+            rows[13], "The Mirror Builds",
+            "the line said more than the cell with no cell needing him"
         );
         // Return still held from choosing it is nobody's, by the
         // clock of the keys and not of how long the cell took: it's
@@ -4902,15 +5063,75 @@ mod tests {
         runs(&mut opened, "bn");
         asked_for_and_shown(&mut opened, "ROOMS1");
         // It stays a buffer under its number, which says what it
-        // was and how long ago the node let it go.
+        // was and how long ago the node let it go. Its session's
+        // log is on no disk of this machine, another session's is:
+        // nothing says its record is read here.
+        let folder = crate::wrote::Folder::of("gone-read");
+        let wrote = [crate::wrote::typed("e1", "Weave the lanes")];
+        folder.log("2026-12-09T10-00-00-000Z_ROOMS1.jsonl", None, &wrote);
+        opened.window.logs = Some(folder.0.clone());
         runs(&mut opened, "b 3");
         notes(&opened, &["no cell: lanes Are Woven", "gone 1 min"]);
         assert_eq!(opened.asked(), [""; 0], "a cell the node let go");
+        // With its log here, in a folder of pi's as pi keeps them,
+        // it says how what was said in its session is read still.
+        folder.log(
+            "--src--/2026-12-09T10-00-00-000Z_NEARBY.jsonl",
+            None,
+            &wrote,
+        );
+        runs(&mut opened, "b 3");
+        let reads = ":Record 3 reads it";
+        notes(&opened, &["no cell: lanes Are Woven", "gone 1 min", reads]);
         // And is still his to take off the list, by its address.
         runs(&mut opened, "bd nearby");
         said_in_normal(&opened, "buffer 3 deleted");
         runs(&mut opened, "b 3");
         said_in_normal(&opened, "buffer 3 does not exist");
+    }
+
+    #[test]
+    fn a_buffer_with_no_cell_says_what_its_session_was_for_in_the_room_its_row_leaves() {
+        // What the node still says the lanes' session is for: its
+        // quest's title, which is the buffer's name but for one
+        // letter's case, then what the quest is about.
+        let works = "Lanes Are Woven: the lanes of a room are woven two at a time, \
+            the widest first, each named for its room";
+        let asked_at = |columns: u16| {
+            let mut opened = opened_in("echo ready; sleep 30", (columns, 15));
+            opened.until("ready");
+            let lanes = says("NEARBY", "lanes Are Woven", "quiet");
+            node_says(&mut opened, std::slice::from_ref(&lanes));
+            opened.press(KeyCode::Esc, KeyModifiers::NONE);
+            buffered(&mut opened, &["NEARBY"]);
+            let gone = Told::Node(Heard::Answer(json!({"gone": ["cell:NEARBY"]})));
+            opened.window.hear(gone).expect("it hears");
+            let ended = json!([{"key": "session:NEARBY", "kind": "session",
+                "state": "ended", "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z",
+                "presence": {"worksOn": works}}]);
+            let heard = Told::Reach(Answered::States(ended.as_array().cloned()));
+            opened.window.hear(heard).expect("it hears");
+            runs(&mut opened, "b 2");
+            let note = opened.window.modes.note.clone().unwrap_or_default();
+            (opened.starting("no cell:"), note)
+        };
+        // At his screen's width the row says all of it after why
+        // there is no cell, the name said once.
+        let (row, note) = asked_at(139);
+        let about = "about: the lanes of a room are woven two at a time, the widest first, \
+            each named for its room";
+        assert_eq!(note, ["no cell: lanes Are Woven", "ended 12 min", about]);
+        assert!(row.ends_with(about), "{row:?} at 139 squares");
+        // At eighty it is cut at a whole word to the room the
+        // name and the why leave, and neither gives way to it.
+        let (row, note) = asked_at(80);
+        let cut = "about: the lanes of a room are woven\u{2026}";
+        assert_eq!(note, ["no cell: lanes Are Woven", "ended 12 min", cut]);
+        assert!(row.ends_with(cut), "{row:?} at 80 squares");
+        assert!(width(&row) <= 80, "{row:?} is wider than its row");
+        // With no room to say enough of it, it isn't said.
+        let (_, note) = asked_at(60);
+        assert_eq!(note, ["no cell: lanes Are Woven", "ended 12 min"]);
     }
 
     #[test]
@@ -5314,6 +5535,16 @@ mod tests {
             assert!(opened.rows().iter().any(|is| is.contains(row)), "{row}");
         }
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // The lanes' log and the mirror's are on this machine: one
+        // not brought back says how its record is read, and one
+        // that's coming says what opens it and no more.
+        let folder = crate::wrote::Folder::of("boot-ended-read");
+        let wrote = [crate::wrote::typed("e1", "Weave the lanes")];
+        for session in ["NEARBY", "MIRROR"] {
+            let named = format!("2026-12-09T10-00-00-000Z_{session}.jsonl");
+            folder.log(&named, None, &wrote);
+        }
+        opened.window.logs = Some(folder.0.clone());
         // One that's coming is waited for, with the node's why; one
         // that isn't says so, and is no wait.
         runs(&mut opened, "b 2");
@@ -5326,7 +5557,8 @@ mod tests {
         notes(&opened, &["no cell: Rooms Link", &refused]);
         runs(&mut opened, "b 4");
         let ran = "let go: it runs [2J already";
-        notes(&opened, &["no cell: The Mirror Builds", ran]);
+        let let_go = ["no cell: The Mirror Builds", ran, ":Record 4 reads it"];
+        notes(&opened, &let_go);
         assert_eq!(opened.window.buffers.wanted(), wanted, "another's refusal");
         // It's waited for as long as the node says it's coming,
         // past any five minutes, and the node is asked by the
@@ -5335,11 +5567,14 @@ mod tests {
         opened.window.clock = || NOW + 360;
         node_says(&mut opened, &[]);
         assert_eq!(opened.window.buffers.wanted(), wanted, "given up");
-        notes(&opened, &["no cell: The Mirror Builds", ran]);
+        notes(&opened, &let_go);
         assert_eq!(opened.states(), 1, "what it says of a return is old");
         // The node gives it up: so does the window, and says why.
         says_states(&mut opened, [failed.clone(), failed.clone(), Value::Null]);
-        notes(&opened, &["no cell: lanes Are Woven", &refused]);
+        notes(
+            &opened,
+            &["no cell: lanes Are Woven", &refused, ":Record 2 reads it"],
+        );
         assert_eq!(opened.window.buffers.wanted(), None, "waited for still");
         // Asked of the machine and not here yet, it's coming still;
         // once held it's said by its number, so nothing moves
@@ -5477,6 +5712,7 @@ mod tests {
         // for one, with a prompt of its own and the work beside it.
         hears_unplaced(&mut opened, None);
         assert_eq!(opened.window.modes.mode, Mode::Command(String::new()));
+        assert!(!in_normal(&opened), "a place being typed reads as Normal");
         let asks = [
             "it needs a repository: a folder, a place or none",
             "for: mend the gate's hinge",
@@ -6527,10 +6763,12 @@ mod tests {
         })
     }
 
-    /// The row of the window that holds `name`, or nothing.
+    /// The row over the window's line that holds `name`, or nothing:
+    /// the line names the cell shown, whatever is listed over it.
     fn row_of(opened: &Opened, name: &str) -> String {
         let rows = opened.rows();
-        let found = rows.iter().find(|row| row.contains(name));
+        let over = &rows[..rows.len().saturating_sub(2)];
+        let found = over.iter().find(|row| row.contains(name));
         found.cloned().unwrap_or_default()
     }
 
@@ -7626,13 +7864,32 @@ mod tests {
         let mut opened = opened("stty size; sleep 30");
         let (rows, _) = opened.until("7 60");
         assert_eq!(rows[0], "7 60", "the cell wasn't given all but two rows");
-        // It opens with the keys the window's, and the line names no
-        // mode, as his editor's names none in Normal.
-        assert_eq!(rows[7], format!("{}W 1 needs you", " ".repeat(47)));
+        // It opens with the keys the window's, and the line names the
+        // cell and no mode, as his editor's names none in Normal.
+        assert_eq!(
+            rows[7],
+            format!("Gate on a Room{}W 1 needs you", " ".repeat(33))
+        );
         opened.gives();
         assert_eq!(
             opened.rows()[7],
-            format!("insert{}W 1 needs you", " ".repeat(41))
+            format!("Gate on a Room  insert{}W 1 needs you", " ".repeat(25))
+        );
+    }
+
+    #[test]
+    fn the_line_opens_with_the_cell_s_name_as_the_node_says_it_anew() {
+        // The name is the node's record of the cell, taken again at
+        // each thing the node says: a session named anew is named so
+        // on the line of a window still open on it.
+        let mut opened = opened("echo ready; sleep 30");
+        opened.until("ready");
+        let renamed = json!({"key": "cell:GATE01", "title": "π - Gate Rebuilt - core.nix"});
+        let heard = Told::Node(Heard::Answer(json!({"changed": [renamed]})));
+        opened.window.hear(heard).expect("it hears");
+        assert_eq!(
+            opened.rows()[7],
+            format!("Gate Rebuilt{}W 1 needs you", " ".repeat(35))
         );
     }
 
@@ -7670,12 +7927,12 @@ mod tests {
         let (rows, _) = opened.until("1 more needs you");
         assert_eq!(
             rows[7],
-            format!("insert{}W 1 more needs you", " ".repeat(36))
+            format!("Gate on a Room  insert{}W 1 more needs you", " ".repeat(20))
         );
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         assert_eq!(
             opened.rows()[7],
-            format!("{}W 1 more needs you", " ".repeat(42))
+            format!("Gate on a Room{}W 1 more needs you", " ".repeat(28))
         );
         opened
             .window
@@ -7693,7 +7950,11 @@ mod tests {
             .hear(Told::Node(Heard::Answer(whole)))
             .expect("it hears");
         assert_eq!(opened.window.cell.standing, Standing::Quiet);
-        assert_eq!(opened.rows()[7], "", "a count last heard is still said");
+        assert_eq!(
+            opened.rows()[7],
+            "Gate on a Room",
+            "a count last heard is still said"
+        );
     }
 
     #[test]
@@ -7712,7 +7973,7 @@ mod tests {
         assert_eq!(opened.window.cell.standing, Standing::Unsaid);
         assert_eq!(
             opened.window.frame().row_text(7),
-            format!("insert{}W 1 needs you", " ".repeat(41)),
+            format!("Gate on a Room  insert{}W 1 needs you", " ".repeat(25)),
             "the cell that went is still counted, or the one elsewhere isn't"
         );
     }
@@ -8253,7 +8514,7 @@ mod tests {
         let line = opened.rows()[7].clone();
         assert_eq!(
             line,
-            format!("{}W 1 needs you", " ".repeat(87)),
+            format!("Gate on a Room{}W 1 needs you", " ".repeat(73)),
             "the line says a wait in Normal"
         );
         opened.press(KeyCode::Char('i'), KeyModifiers::NONE);
@@ -8328,7 +8589,7 @@ mod tests {
         opened.window.leaves = chords::leaving(false);
         let line = opened.rows()[7].clone();
         assert!(
-            line.starts_with("insert Ctrl+\\ Ctrl+N normal"),
+            at_left(&line).starts_with("insert Ctrl+\\ Ctrl+N normal"),
             "the line in Insert says {line:?}"
         );
     }
@@ -8769,7 +9030,7 @@ mod tests {
         opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
         opened.until("at MIRROR");
         let line = &opened.rows()[13];
-        assert!(names_normal(line), "the keys aren't the window's: {line:?}");
+        assert!(in_normal(&opened), "the keys aren't the window's: {line:?}");
         assert_eq!(at_right(line), "W 1 more needs you");
     }
 
@@ -8857,7 +9118,7 @@ mod tests {
         assert_eq!((frame.columns, frame.rows), (50, 7));
         assert_eq!(
             frame.row_text(5),
-            format!("insert{}W 1 needs you", " ".repeat(31))
+            format!("Gate on a Room  insert{}W 1 needs you", " ".repeat(15))
         );
         assert_eq!(frame.row_text(6), "", "the row under the line");
     }
@@ -9506,12 +9767,6 @@ mod tests {
             "line 30",
             "G is the newest"
         );
-    }
-
-    /// What a line says at its left: a mode by its word, how far back
-    /// the cell is scrolled, or nothing.
-    fn at_left(line: &str) -> &str {
-        parted(line).0
     }
 
     /// The line's left, where a mode is named, and what's first at its right, before
@@ -11210,10 +11465,7 @@ mod tests {
             .window
             .hear(Told::Terminal(narrower, Instant::now()))
             .expect("it hears");
-        assert!(
-            names_normal(&opened.rows()[7]),
-            "it's named selecting still"
-        );
+        assert!(in_normal(&opened), "it's named selecting still");
         assert_eq!(under(&opened), changed);
         assert!(!opened.window.joined.selects(), "the screen holds it still");
     }
@@ -11565,8 +11817,13 @@ mod tests {
         opened.type_in("gg");
         assert_eq!(opened.window.modes.note, None, "a note is said still");
         let rows = opened.rows();
-        let named = rows[14] == "record of Gate on a Room \u{b7} :q goes back";
-        assert!(names_normal(&rows[13]) && named, "{:?}", &rows[13..]);
+        let named = rows[13].starts_with("Gate on a Room  ");
+        let said = rows[14] == "record \u{b7} :q goes back";
+        assert!(
+            names_normal(&rows[13]) && named && said,
+            "{:?}",
+            &rows[13..]
+        );
         // What closes the window closes the record, as it closes a
         // finder, and the cell is there as it was left.
         opened.type_in(":q");
@@ -11715,6 +11972,35 @@ mod tests {
         assert_eq!(opened.window.record_says(), None, "the record stayed");
     }
 
+    #[test]
+    fn a_cell_under_a_record_is_counted_among_those_that_need_him() {
+        let record = "echo all said in $1; sleep 30";
+        let mut opened = recorded_by("echo the gate; sleep 30", record);
+        let mut gate = says("GATE01", "Gate on a Room", "needs-you");
+        gate["id"] = json!("s1");
+        let needs = Told::Node(Heard::Answer(json!({"changed": [gate]})));
+        opened.window.hear(needs).expect("it hears");
+        // Shown, the cell says on its own screen that it needs him,
+        // and the bar counts the other alone.
+        let counts = |opened: &Opened| at_right(&opened.rows()[13]).to_owned();
+        assert_eq!(counts(&opened), "W 1 more needs you");
+        // Its record says how no cell stands, so the bar counts it.
+        records(&mut opened);
+        assert_eq!(counts(&opened), "W 2 need you");
+        runs(&mut opened, "q");
+        back_at_the_gate(&mut opened, ":q");
+        assert_eq!(counts(&opened), "W 1 more needs you");
+    }
+
+    /// What the bar opens with: the name two squares of nothing end,
+    /// or the row's end where the bar says nothing after it.
+    fn bar_names(opened: &Opened) -> String {
+        let rows = opened.rows();
+        let bar = rows.len().checked_sub(2).and_then(|at| rows.get(at));
+        let named = bar.and_then(|bar| bar.split("  ").next());
+        named.unwrap_or_default().trim_end().to_owned()
+    }
+
     /// What the line says of the record shown while it says nothing
     /// else, its parts as one.
     fn record_said(opened: &Opened) -> String {
@@ -11746,22 +12032,35 @@ mod tests {
         let gate = rows.iter().any(|row| row.contains("at GATE01"));
         assert!(!gate, "the cell is shown with the record: {rows:?}");
         assert_eq!(opened.window.cell.address, "GATE01", "the cell under");
-        let mirror = "record of The Mirror Builds \u{b7} :q goes back";
-        assert_eq!(record_said(&opened), mirror);
+        // The bar opens with the session he reads, not the cell
+        // under it, and the row under says the once that it's a
+        // record.
+        let record = "record \u{b7} :q goes back";
+        assert_eq!(record_said(&opened), record);
+        assert_eq!(bar_names(&opened), "The Mirror Builds");
         // His Escape is for what he reads, and the cell under isn't
-        // it: nothing is sent, and the line says so and whose record
-        // this is. Then it says what the record is again.
+        // it: nothing is sent, and the line says so and why. Then
+        // it says what the record is again.
+        let whose = "the record is another session's";
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
-        notes(
-            &opened,
-            &["nothing cancelled", "record of The Mirror Builds"],
-        );
-        let rest = opened
-            .window
-            .recording(vec![Does::Send(b"this\n".to_vec())]);
-        assert_eq!(rest, [], "what was sent went on");
+        notes(&opened, &["nothing cancelled", whose]);
+        // Anything else sent there goes nowhere too, and is said
+        // as what it is: only an Escape would have cancelled, however
+        // the terminal spells one.
+        for (sent, said) in [
+            (&b"this\n"[..], "nothing sent"),
+            (b"\x1b[27u", "nothing cancelled"),
+            (b"\x1b[27;1:3u", "nothing cancelled"),
+            (b"\x1b[27~", "nothing sent"),
+            (b"\x1b[270u", "nothing sent"),
+            (b"\x1b", "nothing cancelled"),
+        ] {
+            let rest = opened.window.recording(vec![Does::Send(sent.to_vec())]);
+            assert_eq!(rest, [], "what was sent went on");
+            notes(&opened, &[said, whose]);
+        }
         opened.type_in("j");
-        assert_eq!(under(&opened), mirror, "what the line says after");
+        assert_eq!(under(&opened), record, "what the line says after");
         // The number of the cell shown, or none, is that cell's own
         // record, which takes the other's place; what's sent over it
         // is the cell's, which heard nothing sent over the mirror's.
@@ -11770,8 +12069,8 @@ mod tests {
             opened.until("all said in s2");
             runs(&mut opened, own);
             opened.until("all said in s1");
-            let says = "record of Gate on a Room \u{b7} :q goes back";
-            assert_eq!(record_said(&opened), says, ":{own}");
+            assert_eq!(record_said(&opened), record, ":{own}");
+            assert_eq!(bar_names(&opened), "Gate on a Room", ":{own}");
         }
         let rest = opened
             .window
@@ -11799,11 +12098,12 @@ mod tests {
         );
         runs(&mut opened, "Record 2");
         opened.until("all said in s2");
-        let mirror = "record of The Mirror Builds \u{b7} :q goes back";
-        assert_eq!(record_said(&opened), mirror);
+        assert_eq!(record_said(&opened), "record \u{b7} :q goes back");
+        assert_eq!(bar_names(&opened), "The Mirror Builds");
         runs(&mut opened, "q");
         opened.until("at GATE01");
         assert_eq!(opened.window.record_says(), None, ":q kept the record");
+        assert_eq!(bar_names(&opened), "Gate on a Room", "the cell again");
         // A record nobody gave is said by the name of the session
         // asked for, never the cell's under it.
         let refused = "that session runs on kestrel, and no link carries a session's entries yet";

@@ -20,6 +20,19 @@
 //! his: the same command run again, a table's rules. `g v` finds
 //! the last selection the same way (`select::again`).
 //!
+//! Past what the screen keeps there's no count to be nearly right:
+//! the first line kept isn't the first of the talk. There the rows
+//! alone find him, looked for from the line he was on, counted from
+//! the talk's end, at each look while the talk is drawn again.
+//!
+//! A window made another width leaves neither: every row is broken
+//! anew, so none reads as it did and none is as far down. What the
+//! talk reads end to end, blanks out, is the same however it's
+//! broken, so he's found there by the letters his row opened with
+//! (`opening`) and by how many times the talk reads them above him
+//! (`opens`): by the screen's own breaking at once, and again as a
+//! session draws its talk for the width.
+//!
 //! The rows are a session's text, kept here in memory alone and
 //! never written, said or recorded. A cursor on a blank row keeps
 //! none, nor one whose three rows read alike, which a run of such
@@ -74,4 +87,206 @@ pub(super) fn found<T>(screen: &Term<T>, read: &Read, from: i32) -> Option<i32> 
         .flat_map(|by| [from + by, from - by])
         .filter(|row| (top..=bottom).contains(row))
         .find(|row| reads(screen, *row) == read.0[1] && round(screen, *row) == read.0)
+}
+
+/// The letters his line opens with, by which he's found again in
+/// a window made another width. There no row reads as it did: the
+/// screen breaks its rows anew at once, and a session then draws
+/// its talk again broken at its words for the new width. What the
+/// talk reads from end to end, its blanks left out, is the same
+/// however it's broken, so the letters are looked for in that.
+#[derive(Debug)]
+pub(super) struct Opening {
+    /// The letters, blanks out: no more than `OPENS` of them.
+    letters: Vec<char>,
+    /// How many times the talk reads them above the row they open,
+    /// which says which of the places it reads them is his.
+    above: usize,
+    /// How many rows under that row the cursor's own is: none,
+    /// unless his row holds too few letters to be told by.
+    under: i32,
+}
+
+/// How many letters are kept of the row he's found by.
+const OPENS: usize = 32;
+
+/// The fewest letters a row is told by: a brace or a rule's first
+/// few are read all over a talk, and the count of them above him
+/// is then off by any row drawn otherwise at another width.
+const FEW: usize = 8;
+
+/// How far from his own row one with letters enough is looked for.
+const ASIDE: i32 = 3;
+
+/// What the rows from `first` to `last` read as one run of letters,
+/// blanks out, and where in it each row's begin.
+fn run<T>(screen: &Term<T>, first: i32, last: i32) -> (Vec<char>, Vec<usize>) {
+    let mut run = Vec::new();
+    let begins = |row: i32| {
+        let began = run.len();
+        let squares = &screen.grid()[Line(row)];
+        let letters = (0..screen.columns()).map(|column| squares[Column(column)].c);
+        run.extend(letters.filter(|letter| !letter.is_whitespace()));
+        began
+    };
+    let begin = (first..=last).map(begins).collect();
+    (run, begin)
+}
+
+/// Each place in a run where `letters` are read.
+fn places<'a>(run: &'a [char], letters: &'a [char]) -> impl Iterator<Item = usize> + 'a {
+    let reads = move |(_, read): &(usize, &[char])| *read == letters;
+    run.windows(letters.len())
+        .enumerate()
+        .filter(reads)
+        .map(|(place, _)| place)
+}
+
+/// The letters the cursor's row opens with, or the nearest row's
+/// that has enough of them, the one under before one as far over:
+/// a paragraph's first row opens with the same letters at any
+/// width, and its last doesn't end with the same. None where no
+/// row near has enough.
+pub(super) fn opening<T>(screen: &Term<T>) -> Option<Opening> {
+    let (top, bottom) = (screen.topmost_line().0, screen.bottommost_line().0);
+    let his = screen.vi_mode_cursor.point.line.0.clamp(top, bottom);
+    let (all, starts) = run(screen, top, bottom);
+    // A row's own letters, where it has enough to be told by.
+    let told = |row: i32| {
+        let nth = usize::try_from(row - top).ok()?;
+        let began = *starts.get(nth)?;
+        let ends = starts.get(nth + 1).copied().unwrap_or(all.len());
+        let letters = &all[began..ends.min(began + OPENS)];
+        (letters.len() >= FEW).then_some((row, began, letters))
+    };
+    let (row, began, letters) = (0..=ASIDE)
+        .flat_map(|by| [his + by, his - by])
+        .find_map(told)?;
+    Some(Opening {
+        letters: letters.to_vec(),
+        above: places(&all, letters).take_while(|at| *at < began).count(),
+        under: his - row,
+    })
+}
+
+/// The line he was on, where the talk reads the letters his row
+/// opened with as many times above it as it did. `whole` says
+/// whether the screen holds the talk from its first line: one that
+/// has lost lines off its top has lost with them how many times
+/// they read the letters, and only letters read nowhere above him
+/// are his wherever they're read first. None until the cell has
+/// drawn them.
+pub(super) fn opens<T>(screen: &Term<T>, opening: &Opening, whole: bool) -> Option<i32> {
+    if !whole && opening.above > 0 {
+        return None;
+    }
+    let (top, bottom) = (screen.topmost_line().0, screen.bottommost_line().0);
+    let (all, starts) = run(screen, top, bottom);
+    let place = places(&all, &opening.letters).nth(opening.above)?;
+    // The last row to begin no further on than the place: rows of
+    // nothing over it begin where it does.
+    let row = starts
+        .partition_point(|began| *began <= place)
+        .checked_sub(1)?;
+    Some(top + i32::try_from(row).ok()? + opening.under)
+}
+
+/// Whether the row the cursor is told by opens with the letters
+/// still, read on through the rows under it that they're broken
+/// over: what a look asks of a cursor it has put there already,
+/// and reads none of the talk above for.
+pub(super) fn opens_from<T>(screen: &Term<T>, opening: &Opening) -> bool {
+    let (top, bottom) = (screen.topmost_line().0, screen.bottommost_line().0);
+    let row = screen.vi_mode_cursor.point.line.0 - opening.under;
+    let wanted = opening.letters.len();
+    // They're broken over no more rows than there are of them.
+    let last = bottom.min(row.saturating_add(i32::try_from(wanted).unwrap_or(i32::MAX)));
+    (top..=bottom).contains(&row) && run(screen, row, last).0.starts_with(&opening.letters)
+}
+
+#[cfg(test)]
+mod tests {
+    use alacritty_terminal::grid::Dimensions;
+    use alacritty_terminal::index::Line;
+    use alacritty_terminal::term::test::TermSize;
+
+    use super::{opening, opens, opens_from};
+    use crate::written::{goes_on, screen};
+
+    /// The line the cursor is found on again once it's put on
+    /// `line`, the screen made `columns` wide and the cursor taken
+    /// to its last row; `whole` as `opens` is told it.
+    fn found(said: &str, line: i32, columns: usize, whole: bool) -> Option<i32> {
+        let mut screen = screen(said);
+        screen.vi_mode_cursor.point.line = Line(line);
+        let opening = opening(&screen)?;
+        screen.resize(TermSize::new(columns, screen.screen_lines()));
+        screen.vi_mode_cursor.point.line = screen.bottommost_line();
+        opens(&screen, &opening, whole)
+    }
+
+    #[test]
+    fn a_row_s_letters_are_found_where_another_width_breaks_them() {
+        // Twenty squares break the second line in two, and ten in
+        // three: the screen, which keeps its own cursor's row, then
+        // holds the line from the last row that has scrolled off.
+        let said = "first of them\r\nthis is the one he reads\r\nthe last of them";
+        assert_eq!(found(said, 1, 10, true), Some(-1));
+        // Its second row, "eads", is told by the line under it.
+        assert_eq!(found(said, 2, 10, true), Some(1));
+        // And said again under itself, it's the first that's his.
+        let mut twice = screen(said);
+        twice.vi_mode_cursor.point.line = Line(1);
+        let opening = opening(&twice).expect("a row with letters enough");
+        goes_on(&mut twice, "\r\nthis is the one he reads");
+        assert_eq!(opens(&twice, &opening, true), Some(1));
+    }
+
+    #[test]
+    fn letters_read_above_him_too_are_his_only_as_many_times_down() {
+        let said = "the same words\r\nthe same words\r\nthe same words\r\nend";
+        assert_eq!(found(said, 0, 30, true), Some(0));
+        assert_eq!(found(said, 1, 30, true), Some(1));
+        assert_eq!(found(said, 2, 30, true), Some(2));
+        // A screen that has lost lines off its top has lost count of
+        // them: only the first place they're read is known his.
+        assert_eq!(found(said, 0, 30, false), Some(0));
+        assert_eq!(found(said, 1, 30, false), None);
+    }
+
+    #[test]
+    fn a_cursor_on_his_row_is_told_so_by_that_row_and_those_it_s_broken_over() {
+        let said = "first of them\r\nthis is the one he reads\r\nthe last of them";
+        let mut screen = screen(said);
+        screen.vi_mode_cursor.point.line = Line(1);
+        let opening = opening(&screen).expect("a row with letters enough");
+        assert!(
+            opens_from(&screen, &opening),
+            "the row they were taken from"
+        );
+        screen.resize(TermSize::new(10, screen.screen_lines()));
+        let his = opens(&screen, &opening, true).expect("the letters, kept");
+        for (line, on) in [(his - 1, false), (his, true), (his + 1, false)] {
+            screen.vi_mode_cursor.point.line = Line(line);
+            assert_eq!(opens_from(&screen, &opening), on, "at {line}");
+        }
+        // Told by the row under his, it's that row that is read.
+        let mut screen = super::super::super::written::screen("}\r\nunder him here\r\nend");
+        screen.vi_mode_cursor.point.line = Line(0);
+        let opening = super::opening(&screen).expect("a row near with enough");
+        assert!(opens_from(&screen, &opening), "the row over the one read");
+        screen.vi_mode_cursor.point.line = Line(1);
+        assert!(!opens_from(&screen, &opening), "the row read itself");
+    }
+
+    #[test]
+    fn a_row_of_few_letters_is_told_by_one_near_it_that_has_enough() {
+        // The row under before the one over, and none far off.
+        let said = "over him here\r\n}\r\nunder him here\r\nend";
+        assert_eq!(found(said, 1, 30, true), Some(1));
+        let said = "over him here\r\n}\r\n\r\nend";
+        assert_eq!(found(said, 1, 30, true), Some(1));
+        let said = "over him here\r\n\r\n\r\n\r\n}\r\nend";
+        assert_eq!(found(said, 4, 30, true), None);
+    }
 }

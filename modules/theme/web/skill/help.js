@@ -8,39 +8,67 @@
 // what to do, and an empty answer passes:
 //
 // - The Keys list waits for ?, and isn't drawn on the page at rest.
-// - No line of key help is on the page: no keycap naming ?, and none of the
-//   kit's .keys lines. A keycap in the page's own words, naming a key of
-//   what the page is about, is no key help.
+// - No line of key help is on the page. Among what frames it, a head, a
+//   nav, a foot and all outside its main part, that is any keycap and any
+//   of the kit's .keys lines, whatever class it wears. Among the page's own
+//   words it is a line of two keycaps or more that each name a key the
+//   Keys list names, so a page says a tool's keys where it explains them,
+//   "?" among them. A keycap drawn on a control is that control's own key.
 // - One quiet control shows "?", and pressing it opens the Keys list, so a
 //   reader with no keyboard reaches it too.
 // - The switch between the looks is in that list, and not on the page.
+// - The list closes when asked, so the page is left as a reader found it.
 //
 // An interface is asked for the same, the live sites' among them, whose
 // shared head shows the one "?" (sites.md). The probe opens the list and
-// closes it, so run it on a page nobody is reading. It ends without a semicolon, since an eval
-// asked for one expression answers nothing for a statement.
+// closes it, so run it on a page nobody is reading. It ends without a
+// semicolon, since an eval asked for one expression answers nothing for a
+// statement.
 (async () => {
   const missing = [];
   const page = document;
   const shown = (element) =>
     element?.isConnected === true &&
     element.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+  // A heading's name as gate.js reads it, so the two agree on which list is
+  // open: its text nodes each trimmed and joined, leaving out what's
+  // aria-hidden, since a heading drawn once for the eye and once for the
+  // ear is "Keys" and not "Keys Keys".
+  const named = (element) => {
+    const walker = page.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const words = [];
+    while (walker.nextNode()) {
+      if (walker.currentNode.parentElement.closest('[aria-hidden="true"]') === null) {
+        words.push(walker.currentNode.textContent.trim());
+      }
+    }
+    return words
+      .filter((word) => word !== "")
+      .join(" ")
+      .replace(/\s+/gu, " ");
+  };
   // A page may keep a shut fold with a Keys group of its own mounted, so
-  // the heading shown wins over the first in the page, as gate.js reads it.
+  // the heading shown wins over the first in the page, as gate.js has it.
   const keysHeading = () => {
-    const headings = [...page.querySelectorAll("h1, h2, h3, h4")].filter(
-      (heading) => heading.textContent.trim() === "Keys",
+    const headings = [...page.querySelectorAll("h2, h3")].filter(
+      (heading) => named(heading) === "Keys",
     );
     return headings.find(shown) ?? headings[0] ?? null;
   };
   const switches = () =>
     [...page.querySelectorAll('[role="radiogroup"][aria-label="Theme"]')].filter(shown);
-  // What a page draws after a press may come a frame or two later.
-  const wait = 1500;
+  // What a page draws after a press may come a frame or two later, and is
+  // given as long as gate.js gives the key. A tab that isn't drawn is given
+  // no frames, so the clock is read on a timer too and the wait always ends.
+  const wait = 2000;
+  const beat = 50;
   const within = async (met) => {
     const until = performance.now() + wait;
     while (!met() && performance.now() < until) {
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+        setTimeout(resolve, beat);
+      });
     }
     return met();
   };
@@ -51,20 +79,32 @@
     missing.push("a Keys list that waits for ?: it's drawn on the page, where it only takes room");
     return missing;
   }
-  const controls = [...page.querySelectorAll("button, a[href], [role='button']")].filter(
+  const acting = "button, a[href], [role='button']";
+  const controls = [...page.querySelectorAll(acting)].filter(
     (control) => shown(control) && control.textContent.trim() === "?",
   );
-  const helps = [...page.querySelectorAll("kbd, .keys")].filter(
-    (key) =>
-      shown(key) &&
-      (key.matches(".keys") || key.textContent.trim() === "?") &&
-      !controls.some((control) => control.contains(key)),
+  // The page's own words start at its main part, past any head inside it,
+  // as first.js has it: a head, a nav and a foot hold what frames the page.
+  const main = page.querySelector("main");
+  const frames = (element) =>
+    element.closest("header, nav, footer") !== null || main === null || !main.contains(element);
+  // Read at rest, before the list is open and its own keycaps are drawn.
+  const caps = [...page.querySelectorAll("kbd")].filter(
+    (cap) => shown(cap) && cap.closest(acting) === null,
   );
-  if (helps.length > 0) {
-    missing.push(
-      'no line of key help on the page: the keys work unannounced, and one quiet "?" ' +
-        "control opens the Keys list",
-    );
+  const framing =
+    caps.some(frames) || [...page.querySelectorAll(".keys")].some((line) => shown(line) && frames(line));
+  const lineOf = (cap) => cap.closest("p, li, dd, dt, div") ?? cap.parentElement;
+  const worded = new Map();
+  for (const cap of caps.filter((one) => !frames(one))) {
+    const line = lineOf(cap);
+    worded.set(line, [...(worded.get(line) ?? []), cap.textContent.trim()]);
+  }
+  const keyHelp =
+    'no line of key help on the page: the keys work unannounced, and one quiet "?" ' +
+    "control opens the Keys list";
+  if (framing) {
+    missing.push(keyHelp);
   }
   const held =
     'the switch inside the Keys list, not drawn on the page: role="radiogroup" ' +
@@ -88,6 +128,13 @@
     if (!(onThePage || switches().some((group) => list.contains(group)))) {
       missing.push(held);
     }
+    const listed = new Set([...list.querySelectorAll("kbd")].map((cap) => cap.textContent.trim()));
+    const inWords = [...worded.values()].some(
+      (line) => line.length > 1 && line.every((key) => listed.has(key)),
+    );
+    if (inWords && !framing) {
+      missing.push(keyHelp);
+    }
     // A modal <dialog> closes on a real Escape by the browser's own hand,
     // which a made-up key never triggers, so it's asked to close the way
     // that Escape asks it.
@@ -98,7 +145,12 @@
       const pressed = { key: "Escape", code: "Escape", bubbles: true, cancelable: true };
       (page.activeElement ?? page.body).dispatchEvent(new KeyboardEvent("keydown", pressed));
     }
-    await within(() => !shown(heading));
+    if (!(await within(() => !shown(heading)))) {
+      missing.push(
+        "a Keys list that closes when asked: it stayed open, and is over the page for " +
+          "every probe after this one",
+      );
+    }
   } else {
     missing.push('the "?" control opening the Keys list when pressed, as the ? key does');
   }

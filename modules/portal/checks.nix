@@ -118,6 +118,8 @@ onLinux {
   # search, V and y put the line searched for on the desktop's clipboard,
   # and w, v, $ and y the rest of it from its second word with its end,
   # a finder's row says how long ago its cell took a turn, Page Up
+  # `:Looks` lists the page that cell points him at, Return hands it to
+  # the desktop's opener, standing in too, and tells the cell he saw it,
   # reaches a cell as kitty spells it, [ and b open the cell over the
   # one shown in that list, and :q closes the window; then, opened again with no cell named and
   # none needing him, it is on the cell he left, no finder over it
@@ -168,6 +170,11 @@ onLinux {
           '')
           (pkgs.writeShellScriptBin "mycelium" ''
             exec ${lib.getExe pkgs.python3} ${./tests/mycelium-standing-in.py} "$@"
+          '')
+          # The desktop's opener, standing in: it keeps each address it
+          # is handed, for the walk to read, and opens none.
+          (pkgs.writeShellScriptBin "xdg-open" ''
+            printf '%s\n' "$1" >> "$HOME/pages-opened"
           '')
           pkgs.sway-unwrapped
           pkgs.wl-clipboard

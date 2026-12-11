@@ -1,7 +1,15 @@
-//! The portal's one line, under the cell. It says only what the cell's
-//! own program can't know: which cell this is and how it stands are
-//! the cell's own to say, as pi's status line does, and said again
-//! under it they made a second status line (Joel, 2026-12-06). It has
+//! The portal's one line, under the cell. It opens with the cell's
+//! name, strong, as his editor's status line opens with what the
+//! buffer is and names a terminal by the title its program gave it
+//! (modules/neovim/status.lua, `terminal_name`), whoever has the
+//! keys. That is all it says of the cell: how it stands, its folder,
+//! its model and its branch are pi's status line's to say, and the
+//! line says none of them under it again. It named no cell before,
+//! the cell's own program being taken to; but pi's status line
+//! names no session and niri draws no title on a window, so once
+//! the line named no mode in Normal it was an empty row while nobody
+//! needed him, and nothing under the cell said which session he was
+//! in. It has
 //! no ground of its own, whoever has the keys: its words lie on the
 //! terminal's, as the words of his editor's status line lie on
 //! Neovim's, from the row's first square to its last, which are
@@ -33,9 +41,9 @@
 //! chord is still named after the mode, muted, where the terminal
 //! can't tell his Escape from the cell's own and it's another, which
 //! nothing else would say. Once the keys are the window's it says at
-//! the left how far back the cell is scrolled, after the mode where
-//! one is named, and at the right, muted and before all else there as
-//! his editor's line has them, how much is selected or which match
+//! the left how far back the cell is scrolled, after the name and
+//! the mode where one is named, and at the right, muted and before
+//! all else there as his editor's line has them, how much is selected or which match
 //! the cursor is on, then how many others need him and how many are
 //! stuck. The right side says the same of the cells whoever has
 //! the keys, as the right of his editor's line reads alike in every
@@ -60,7 +68,9 @@
 //! only what a place is asked for is still said.
 //!
 //! Short of room it gives way in one order, each thing going without a
-//! trace: the chord to Normal and how far back the cell is scrolled,
+//! trace: the cell's name first, cut at a whole word to the room the
+//! rest leaves it and gone where that's under a dozen squares, then
+//! the chord to Normal and how far back the cell is scrolled,
 //! then the counts' words (their marks and numbers stay), then the
 //! stuck count. The count that needs
 //! him goes last of the counts, then which match or how much is
@@ -127,6 +137,9 @@ pub enum Mode<'a> {
 #[derive(Clone, Copy, Debug)]
 pub struct Says<'a> {
     pub mode: Mode<'a>,
+    /// The cell's name, which opens the line as what a buffer is
+    /// opens his editor's; empty where there's none to say.
+    pub named: &'a str,
     /// How the cell shown stands, so it isn't counted again among the
     /// others that stand so.
     pub standing: Standing,
@@ -215,14 +228,24 @@ const ESCAPE: &str = "Esc";
 
 fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     let muted = Style::inked(theme.ink("muted"));
+    let accent = Style::inked(theme.ink("accent"));
     let mut spans = Vec::new();
+    // The cell by its name, in the ink his editor's line names a
+    // buffer in. What follows it stands two squares off, as the mode
+    // does there.
+    let cell = one_line(says.named);
+    let after = if cell.is_empty() { "" } else { APART };
+    if !cell.is_empty() {
+        spans.push((cell.into_owned(), Style::inked(theme.ink("strong"))));
+    }
+    let mut parted = after;
     match says.mode {
-        // The cell says itself, in its own program's words, and the
-        // line the mode, as his editor's would, with how to leave it
+        // How the cell stands is its own program's to say, and the
+        // line's the mode, as his editor's would, with how to leave it
         // where that isn't his editor's own way. A note there names
         // the chord in its own words, and twice is once too many.
         Mode::Cell => {
-            spans.push(("insert".to_owned(), Style::inked(theme.ink("accent"))));
+            spans.push((format!("{after}insert"), accent));
             let leaves = says
                 .leaves
                 .filter(|chord| *chord != ESCAPE && given.steps < 1 && says.note.is_none());
@@ -243,13 +266,13 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
                 Selects::Letters => "visual",
                 Selects::Lines => "visual line",
             };
-            spans.push((named.to_owned(), Style::inked(theme.ink("accent"))));
+            spans.push((format!("{after}{named}"), accent));
+            // A square of nothing parts the mode from what follows.
+            parted = " ";
         }
     }
     if given.steps < 1 && says.back > 0 {
         let lines = if says.back == 1 { "line" } else { "lines" };
-        // A square of nothing parts it from the mode before it.
-        let parted = if spans.is_empty() { "" } else { " " };
         spans.push((format!("{parted}{} {lines} back", says.back), muted));
     }
     spans
@@ -375,6 +398,32 @@ fn told(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     spans
 }
 
+/// The line's two sides where the whole of them is wider than `room`
+/// and it names the cell. The name gives way before anything else as
+/// the window narrows: it's cut at a whole word to the room all the
+/// rest leaves it, and goes whole where that's too little to say
+/// which cell it is, the rest then fitted as a line naming none is.
+/// Who needs him is never given up for it.
+fn named_less(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
+    let unnamed = Says { named: "", ..*says };
+    let whole = Given::default();
+    let (rest, right) = (left(&unnamed, theme, whole), right(&unnamed, theme, whole));
+    let apart = if rest.is_empty() { 0 } else { APART.len() };
+    let gap = if right.is_empty() { 0 } else { GAP };
+    let taken = spans_width(&rest) + apart + gap + spans_width(&right);
+    let free = room.saturating_sub(taken);
+    if free < LEAST {
+        return fitted(&unnamed, theme, room);
+    }
+    // Cut as it's drawn, on one line, which is how `cut` measures a
+    // name: a break in one is never measured as it lies.
+    let shorter = Says {
+        named: &cut(says.named, free),
+        ..*says
+    };
+    (left(&shorter, theme, whole), right)
+}
+
 /// The line's two sides as they fit `room` squares: whole where they
 /// do, else with the least given up, in the line's one order.
 fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
@@ -387,6 +436,9 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
         };
         spans_width(left) + gap + spans_width(right) <= room
     };
+    if !says.named.is_empty() && !fits(&sides(Given::default())) {
+        return named_less(says, theme, room);
+    }
     // A command line's menu gives up the commands it lists last, one
     // at a time, as his editor's menu lists as many as it has room
     // for: half a menu still says what the first of them do.
@@ -571,19 +623,30 @@ pub fn typed(frame: &mut Frame, row: u16, mode: Mode, at: usize, theme: &Theme) 
 /// bar changes"). It starts on the row's first square in the text's
 /// own ink, as his editor's messages do. With no room for all of it
 /// the parts after its first go, which say what could be done
-/// instead, and then its first is cut at a whole word; one that's
-/// said `whole` or not at all is left unsaid.
+/// instead, the last of them first and one at a time as the line's
+/// menu gives up its commands: a part that says why stays while it
+/// has room, whatever follows it. Then its first is cut at a whole
+/// word; one that's said `whole` or not at all is left unsaid.
 pub fn noted(frame: &mut Frame, row: u16, note: &[String], whole: bool, theme: &Theme) {
     let room = usize::from(frame.columns);
-    let all = one_line(&note.join(&separator(theme))).into_owned();
-    let said = match note {
-        _ if width(&all) <= room => all,
-        [first, ..] if !whole => cut(first, room),
+    let separator = separator(theme);
+    let fewer = (1..=note.len()).rev();
+    let fits = fewer
+        .map(|parts| one_line(&note[..parts].join(&separator)).into_owned())
+        .find(|said| width(said) <= room);
+    let said = match (fits, note) {
+        (Some(said), _) => said,
+        (None, [first, ..]) if !whole => cut(first, room),
         _ => return,
     };
     let text = Style::inked(theme.ink("text"));
     frame.write(0, row, &said, text, frame.columns);
 }
+
+/// The words the line names a mode by, as his editor's does: one of a
+/// selection's kinds opens with the other's.
+#[cfg(test)]
+pub(crate) const NAMED: [&str; 2] = ["insert", "visual"];
 
 /// A line's two sides, for the cases here and the window's, which read
 /// a whole row back. Its left says only a mode by its word and how far
@@ -597,10 +660,7 @@ pub fn noted(frame: &mut Frame, row: u16, note: &[String], whole: bool, theme: &
 pub(crate) fn parted(line: &str) -> (&str, &str) {
     let line = line.trim_end();
     let (left, right) = line.split_once("  ").unwrap_or((line, ""));
-    let lefts = ["insert", "visual"]
-        .iter()
-        .any(|mode| left.starts_with(mode))
-        || left.ends_with(" back");
+    let lefts = NAMED.iter().any(|mode| left.starts_with(mode)) || left.ends_with(" back");
     if lefts {
         (left, right.trim_start())
     } else {
@@ -648,6 +708,7 @@ mod tests {
             wanting: Some((7, 2)),
             note: None,
             whole: false,
+            named: "",
         }
     }
 
@@ -1105,6 +1166,15 @@ mod tests {
         assert_eq!(under(30, &unknown, false), "no command nonesuch");
         assert_eq!(under(19, &unknown, false), "no command nonesuch");
         assert_eq!(under(18, &unknown, false), "no command\u{2026}");
+        // A note of more parts gives up its last first, one at a
+        // time: why a cell is gone stays while it has room, though
+        // how its record is read has none.
+        let gone = ["no cell: Lanes", "ended 12 min", ":Record 2 reads it"];
+        let why = "no cell: Lanes \u{b7} ended 12 min";
+        assert_eq!(under(50, &gone, false), format!("{why} \u{b7} {}", gone[2]));
+        assert_eq!(under(49, &gone, false), why);
+        assert_eq!(under(29, &gone, false), why);
+        assert_eq!(under(28, &gone, false), gone[0]);
         // The leader's verbs are said whole or not at all.
         let verbs = ["b back \u{b7} f find \u{b7} n next"];
         assert_eq!(under(24, &verbs, true), verbs[0]);
@@ -1694,5 +1764,129 @@ mod tests {
             "the words don't start and end where the cell's own line does: {:?}",
             frame.row_text(0)
         );
+    }
+
+    /// The counts the cases over a named cell end on.
+    const COUNTS: &str = "W 7 need you  ! 2 stuck";
+
+    #[test]
+    fn it_opens_with_the_cell_s_name_and_says_the_mode_two_squares_after_it() {
+        let named = |says: Says<'static>| Says {
+            named: "Gate on a Room",
+            ..says
+        };
+        // In Normal the name is all its left says, as his editor's
+        // line says what the buffer is and no mode.
+        let normal = named(standing_on(Standing::Quiet));
+        assert_eq!(
+            at(60, &normal),
+            format!("Gate on a Room{}{COUNTS}", " ".repeat(23))
+        );
+        let insert = named(resting(Standing::Quiet));
+        assert_eq!(
+            at(60, &insert),
+            format!("Gate on a Room  insert{}{COUNTS}", " ".repeat(15))
+        );
+        // How far back he reads stands two squares off the name too,
+        // and one off a mode the line names.
+        let back = Says { back: 12, ..normal };
+        assert!(
+            at(60, &back).starts_with("Gate on a Room  12 lines back  "),
+            "{:?}",
+            at(60, &back)
+        );
+        let selecting = Says {
+            mode: Mode::Selecting(Selects::Lines),
+            back: 40,
+            wanting: Some((0, 0)),
+            ..normal
+        };
+        assert_eq!(
+            at(60, &selecting),
+            "Gate on a Room  visual line 40 lines back"
+        );
+        // Nobody needing him, the name is the whole of the line.
+        let alone = Says {
+            wanting: Some((0, 0)),
+            ..normal
+        };
+        assert_eq!(at(60, &alone), "Gate on a Room");
+        // A name its program broke over lines is said on the one.
+        let broken = Says {
+            named: "Gate on\na Room",
+            ..alone
+        };
+        assert_eq!(at(60, &broken), "Gate on a Room");
+    }
+
+    #[test]
+    fn the_cell_s_name_is_strong_and_the_mode_after_it_keeps_the_accent() {
+        let (strong, accent) = (Color::White, Color::DarkCyan);
+        let theme = Theme::of(&[("strong", strong), ("accent", accent)], &[]);
+        let says = Says {
+            named: "Gate on a Room",
+            ..resting(Standing::Quiet)
+        };
+        let mut frame = Frame::new(60, 1);
+        draw(&mut frame, 0, &says, &theme);
+        let inks = |columns: std::ops::Range<u16>| {
+            columns
+                .map(|column| frame.get(column, 0).style.ink)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(inks(0..14), [strong; 14], "the name's ink");
+        assert_eq!(inks(16..22), [accent; 6], "the mode's ink");
+        // It's told by its ink alone: nothing is painted under it.
+        let grounds: Vec<_> = (0..60u16)
+            .map(|column| frame.get(column, 0).style.ground)
+            .collect();
+        assert_eq!(grounds, [Color::Reset; 60]);
+    }
+
+    #[test]
+    fn the_name_gives_way_first_as_the_window_narrows_and_the_right_never_for_it() {
+        let says = Says {
+            named: "Make the Portal's Bar Flush With Pi's",
+            ..resting(Standing::Quiet)
+        };
+        let unnamed = Says { named: "", ..says };
+        assert_eq!(
+            [70, 69, 45, 44].map(|columns| at(columns, &says)),
+            [
+                // Whole while there's room for all of it.
+                format!("Make the Portal's Bar Flush With Pi's  insert  {COUNTS}"),
+                // Then cut at a whole word, the mode and the counts
+                // staying where they were.
+                format!(
+                    "Make the Portal's Bar Flush\u{2026}  insert{}{COUNTS}",
+                    " ".repeat(10)
+                ),
+                format!("Make\u{2026}  insert{}{COUNTS}", " ".repeat(9)),
+                // And gone where too little of it would be left to
+                // say which cell it is.
+                format!("insert{}{COUNTS}", " ".repeat(15)),
+            ]
+        );
+        // Narrower than that the line gives up what it gave up before
+        // it named a cell, in the same order.
+        for columns in [44, 30, 19, 12, 6] {
+            assert_eq!(
+                at(columns, &says),
+                at(columns, &unnamed),
+                "at {columns} columns"
+            );
+        }
+        // A name broken over lines is cut as it's drawn, on one.
+        let broken = Says {
+            named: "Make the Portal's Bar\nFlush With Pi's",
+            ..says
+        };
+        for columns in 12..=80 {
+            assert_eq!(
+                at(columns, &broken),
+                at(columns, &says),
+                "a broken name at {columns} columns"
+            );
+        }
     }
 }
