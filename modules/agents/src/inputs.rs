@@ -2460,14 +2460,17 @@ mod tests {
         assert_eq!(
             keys,
             [
+                json!("drawer:agents-top:O"),
+                json!("drawer:agents:O"),
                 json!("row:agents-top:O"),
                 json!("row:agents-top:O:close"),
                 json!("row:agents:O"),
                 json!(served::SUMMARY),
                 json!("want:agents:O")
             ],
-            "an orchestrator's own question is Joel's, and moves its rows, its Close, which \
-             costs now that a turn waits on him, the summary and its want"
+            "an orchestrator's own question is Joel's, and moves its drawers, whose name is \
+             whole while it asks, its rows, its Close, which costs now that a turn waits on \
+             him, the summary and its want"
         );
         assert_eq!(
             summary_of(&shown),
