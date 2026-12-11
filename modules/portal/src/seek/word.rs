@@ -53,6 +53,29 @@ pub(super) fn between(said: &str) -> Option<&str> {
     (!between.is_empty()).then_some(between)
 }
 
+/// Vim's mark that what follows it is sought letter for letter: how
+/// `*` writes what it sought while he selected.
+pub(super) const VERBATIM: &str = r"\V";
+
+/// What the screen's search is to find for what was `said` after that
+/// mark, which the search line's history recalls: each letter as
+/// itself. Two backslashes are one, as Vim reads them there; one
+/// before anything else is a form of Vim's the screen's search has
+/// none for, and nothing is nothing to seek, so neither is read.
+pub(super) fn verbatim(said: &str) -> Option<String> {
+    let mut letters = said.chars();
+    let mut text = String::new();
+    while let Some(letter) = letters.next() {
+        let slashed = letter == '\\';
+        let read = if slashed { letters.next()? } else { letter };
+        if slashed && read != '\\' {
+            return None;
+        }
+        text.push(read);
+    }
+    (!text.is_empty()).then(|| written(&text, READ))
+}
+
 /// Whether a match is a whole word: no letter is beside either end of
 /// it on its line.
 pub(super) fn whole<T>(screen: &Term<T>, matched: &Match) -> bool {
@@ -102,7 +125,7 @@ impl Sought {
     pub fn picked(text: &str, back: bool) -> Option<Self> {
         let finds = RegexSearch::new(&written(text, READ)).ok()?;
         Some(Self {
-            said: format!(r"\V{}", written(text, r"\")),
+            said: format!("{VERBATIM}{}", written(text, r"\")),
             back,
             finds,
             whole: false,
@@ -265,6 +288,34 @@ mod tests {
         assert_eq!([lands(capital, 1), lands(capital, 2)], [11, 11]);
         // The marks about nothing are no pattern, nor is one alone.
         for said in [r"\<\>", r"\<gate", r"gate\>"] {
+            assert!(Sought::new(said, false).is_none(), "{said} was read");
+        }
+    }
+
+    #[test]
+    fn what_star_writes_of_a_selection_is_sought_letter_for_letter_from_the_search_line() {
+        let screen = screen("xzy x.y c\\d a/b x.y\r\nGate gate");
+        let lands = |said: &str, times| {
+            let mut sought = Sought::new(said, false).expect("a pattern");
+            let found = super::super::next(&screen, &mut sought, at(0, 0), false, times);
+            let start = *found.expect("a match").0.start();
+            (start.line.0, start.column.0)
+        };
+        // As Neovim 0.12.6 keeps what `*` sought while he selected:
+        // a dot is a dot, so xzy is passed, and a slash is bare.
+        assert_eq!([lands(r"\Vx.y", 1), lands(r"\Vx.y", 2)], [(0, 4), (0, 16)]);
+        assert_eq!(lands(r"\Va/b", 1), (0, 12));
+        // A backslash selected is written twice and sought once.
+        let slashed = Sought::picked(r"c\d", false).expect("a pattern").said;
+        assert_eq!(slashed, r"\Vc\\d");
+        assert_eq!(lands(&slashed, 1), (0, 8));
+        // Whatever its case until it holds a capital, the mark's
+        // own letter aside.
+        assert_eq!([lands(r"\Vgate", 1), lands(r"\Vgate", 2)], [(1, 0), (1, 5)]);
+        assert_eq!([lands(r"\VGate", 1), lands(r"\VGate", 2)], [(1, 0), (1, 0)]);
+        // Vim's other forms after the mark aren't the screen's
+        // search's to read, nor is the mark before nothing.
+        for said in [r"\V", r"\Vx\.y", r"\V\<gate\>", r"\Vgate\"] {
             assert!(Sought::new(said, false).is_none(), "{said} was read");
         }
     }
