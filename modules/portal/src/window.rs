@@ -417,6 +417,7 @@ impl<Out: Write> Window<Out> {
             // A window that has closed hears nothing more.
             let _ = says.send(Told::Cell(0, said));
         })?;
+        let recorded = Recorded::of(&opens.reach.node.socket);
         let asks = reach::asking(opens.reach.clone(), answers(&tell));
         let looks = reach::looking(opens.reach.clone(), answers(&tell));
         let reads = reach::asking(opens.reach.clone(), answers(&tell));
@@ -479,7 +480,7 @@ impl<Out: Write> Window<Out> {
             shows: opens.shows,
             looked_at: true,
             seen: opens.seen,
-            recorded: Recorded::default(),
+            recorded,
         };
         if opens.came == Came::Named {
             window.shows.begun_on(&window.cell.address);
@@ -11192,14 +11193,23 @@ mod tests {
     #[test]
     fn a_record_that_can_t_be_shown_says_why_over_its_cell() {
         let notes = |opened: &Opened| opened.window.modes.note.clone().unwrap_or_default();
-        // The program that reads a log ends so where the session has
-        // none on this machine (`Exit::NotFound`).
-        let mut opened = recorded_by("echo the gate; sleep 30", "exit 66");
+        // The program that reads a record ends so where the session
+        // has no log on this machine and its node gave none
+        // (`Exit::NotFound`), having written what the node said.
+        let refused = "that session runs on kestrel, and no link carries a session's entries yet";
+        let record = format!("echo \"{refused}\"; exit 66");
+        let mut opened = recorded_by("echo the gate; sleep 30", &record);
         runs(&mut opened, "Record");
         opened.until("isn't on this machine");
         let elsewhere = "Gate on a Room's record isn't on this machine";
-        assert_eq!(notes(&opened), [elsewhere, "not read from here yet"]);
+        assert_eq!(notes(&opened), [elsewhere, refused], "the node's words");
         back_at_the_gate(&mut opened, "a record elsewhere");
+        // One that ended so and wrote nothing has no why to say.
+        opened.window.recorded.program = ["sh", "-c", "exit 66", "sh"].map(str::to_owned).to_vec();
+        runs(&mut opened, "Record");
+        opened.until("isn't on this machine");
+        assert_eq!(notes(&opened), [elsewhere], "an end with nothing said");
+        back_at_the_gate(&mut opened, "a record nobody gave");
         // Any other end is said by the last words it left.
         let broke = "echo its log is cut short; exit 1";
         opened.window.recorded.program = ["sh", "-c", broke, "sh"].map(str::to_owned).to_vec();
