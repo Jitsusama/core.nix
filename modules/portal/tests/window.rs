@@ -41,10 +41,14 @@ const READ: Duration = Duration::from_millis(700);
 /// shell the portal is run from as a person's shell sets one.
 const ITS_OWN: &str = "before the portal";
 
-/// Whether the portal's line names Normal, alone or before what else
-/// it says.
+/// Whether the portal's line reads as Normal's: it names no mode, as
+/// his editor's names none there, where it names Insert and a
+/// selection by their words. A screen not drawn yet reads so too, so
+/// each wait on it follows one for what the cell shows.
 fn names_normal(line: &str) -> bool {
-    line == "NOR" || line.starts_with("NOR ")
+    !["insert", "visual"]
+        .iter()
+        .any(|mode| line.starts_with(mode))
 }
 
 /// The portal running in a terminal of the test's own.
@@ -432,12 +436,15 @@ fn a_terminal_that_can_t_tell_shift_escape_is_named_the_chord_it_delivers() {
     assert!(names_normal(&rows[23]), "it didn't open in Normal");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
     running.until("the chord named once the cell has the keys", |rows| {
-        rows[23] == "INS Ctrl+\\ Ctrl+N normal"
+        rows[23] == "insert Ctrl+\\ Ctrl+N normal"
     });
     // Escape stays the cell's there, said back by it, and the keys too.
     running.press(KeyCode::Esc, KeyModifiers::NONE);
     let rows = running.until("Escape said back by the cell", |rows| rows[1] == "^[");
-    assert_eq!(rows[23], "INS Ctrl+\\ Ctrl+N normal", "the keys stayed its");
+    assert_eq!(
+        rows[23], "insert Ctrl+\\ Ctrl+N normal",
+        "the keys stayed its"
+    );
     // And the chord it names is one it takes.
     running.press(KeyCode::Char('\\'), KeyModifiers::CONTROL);
     running.press(KeyCode::Char('n'), KeyModifiers::CONTROL);
@@ -452,13 +459,14 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
     let running = running("echo the held cell; cat");
     let rows = running.until("the cell over the line", |rows| rows[0] == "the held cell");
     // It opens with the keys the window's, as a terminal's buffer
-    // opens in his editor, and i gives them to the cell.
-    assert_eq!(rows[23], "NOR", "the line under the cell as it opens");
+    // opens in his editor, where the line names no mode, and i gives
+    // them to the cell.
+    assert_eq!(rows[23], "", "the line under the cell as it opens");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
-    // At rest, with no cell needing him, the line says only the chord
-    // that gives Normal: the cell's own program says which it is and
-    // how it stands.
-    running.until("the line in Insert", |rows| rows[23] == "INS");
+    // At rest, with no cell needing him, the line says only the mode,
+    // as his editor's names Insert: the cell's own program says which
+    // it is and how it stands.
+    running.until("the line in Insert", |rows| rows[23] == "insert");
 
     running.type_in("typed here");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -787,7 +795,7 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
             .any(|row| row.trim() == "now       The glass is clear")
     });
     assert!(
-        !names_normal(&rows[23]) && !rows[23].contains("Esc "),
+        names_normal(&rows[23]) && !rows[23].contains("Esc "),
         "the line names a mode under the finder, or a chord that is the finder's: {:?}",
         rows[23]
     );
@@ -1087,7 +1095,7 @@ fn with_no_cell_named_and_none_that_needs_him_it_opens_the_cell_he_was_in_last()
     bare.type_in("ino");
     bare.press(KeyCode::Enter, KeyModifiers::NONE);
     let rows = bare.until("the cell he was in last", |rows| {
-        rows[0] == "the gate" && rows[23] == "NOR"
+        rows[0] == "the gate" && rows[23].is_empty()
     });
     assert!(
         !rows
@@ -1097,7 +1105,7 @@ fn with_no_cell_named_and_none_that_needs_him_it_opens_the_cell_he_was_in_last()
     );
     assert!(!bare.read(), "the portal ended");
     bare.press(KeyCode::Char('i'), KeyModifiers::NONE);
-    bare.until("the gate given the keys", |rows| rows[23] == "INS");
+    bare.until("the gate given the keys", |rows| rows[23] == "insert");
     bare.type_in("yes");
     bare.press(KeyCode::Enter, KeyModifiers::NONE);
     let rows = bare.until("what the cell heard", |rows| {
