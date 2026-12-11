@@ -2,8 +2,10 @@
 //! stop of agents' starts refused on the node's own machine: the
 //! start began nowhere, so the session is owed a start where it was,
 //! which the stop holds back while it stands and a look asks once it
-//! is let go.
+//! is let go. Beside them, the one of a start the limits pacing
+//! agents refused there, which began nowhere the same.
 
+use super::begins_again::booked_last;
 use super::carry_failed::{
     QUEST, arose_kept, arrival_answered, carried_on, carry_fails, given_and_held,
     harness_knows_unsent, said_to, stands_as, tern_stands_ready, told_kept,
@@ -123,16 +125,16 @@ async fn a_start_the_persons_stop_refused_is_kept_as_a_failure_arisen_here() {
     );
 }
 
-/// Has agents of five cells start, within the hour, as many
-/// sessions through skiff's node as the limits let agents start
-/// there, each begun to nothing, so the next agent's start is
-/// paced whatever cell it counts toward.
+/// Has agents start, within the hour, as many sessions through
+/// skiff's node as the limits let agents start there, each cell
+/// of them as many as one cell may and each begun to nothing, so
+/// the next agent's start is paced whatever cell it counts toward.
 fn agents_started_their_most(skiff: &Shared<Memory>) {
     let at = jiff::Timestamp::now().as_millisecond();
     let by = By::Agent(crate::declared::Kind::Fence);
     for nth in 0..starts::NODE_AN_HOUR {
         let asked = starts::Kept {
-            started_by: Some(format!("OAR00{}", nth % 5 + 1)),
+            started_by: Some(format!("OAR{:03}", nth / starts::CELL_AN_HOUR + 1)),
             ..starts::Kept::asked(at, by, &start_of_skiff())
         };
         let admitted = (skiff.starts.admit(asked)).expect("each is within its cell's hour");
@@ -144,11 +146,18 @@ fn agents_started_their_most(skiff: &Shared<Memory>) {
 // Our council on the word of a start placed nowhere (000299, 11
 // December 2026): the pages rest the hold of every carry on two
 // refusals this node makes as it admits a start, the person's stop
-// and the limits pacing agents, and every case of the second word
-// refused by the stop. The limits refuse a carry's start as the
-// stop does, before it is placed anywhere, so it began nowhere and
-// the failure arose here: the next start, wherever it went, would
-// be paced the same.
+// and the limits pacing agents, and every case of the word `here`
+// was one the stop refused. The limits refuse a carry's start as
+// the stop does, before it is placed anywhere, so it began nowhere
+// and the failure arose here: the next start, wherever it went,
+// would be paced the same. Our council on this case (000300, 11
+// December 2026): it passed whatever the node then did to bring
+// the session back. The node here asks that start knowing no
+// ended session by that id, the carry having taken it, so the
+// book's line says it reopens none: it is new work to the limits,
+// paced as the carry's start was, and no holder is given it. A
+// start the node knows as an ended session's own resume is
+// counted by no limit, and is not this case's.
 #[tokio::test]
 async fn a_start_the_limits_paced_is_kept_as_a_failure_arisen_here() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -171,6 +180,20 @@ async fn a_start_the_limits_paced_is_kept_as_a_failure_arisen_here() {
         arose_kept(&skiff),
         json!("here"),
         "the limits are this node's own, and tern was asked nothing"
+    );
+    let back = booked_last(dir.path());
+    assert_eq!(
+        (&back["program"], &back["arrives"], &back["reopens"]),
+        (&json!("pi"), &Value::Null, &Value::Null),
+        "the book's newest line is the start that would bring it back, reopening none: {back}"
+    );
+    assert!(
+        (back["refused"].as_str()).is_some_and(|why| why.ends_with(starts::PACED_FOR_AN_AGENT)),
+        "and the limits paced it as they paced the carry's: {back}"
+    );
+    assert!(
+        !dir.path().join("given").exists(),
+        "so no holder was given the session"
     );
 }
 
