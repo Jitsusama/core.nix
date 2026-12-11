@@ -115,7 +115,7 @@ impl<S: Store> End<S> {
     /// with no session to say it (KP0L6A's row, 6f6327c4).
     /// A reading that came up short tells no more of a sender than
     /// one that failed, so it judges none and each goes as before.
-    pub(in crate::link) fn said_by_anothers(&self, body: &Value, left: &mut LeftToTheirs) -> bool {
+    pub(super) fn said_by_anothers(&self, body: &Value, left: &mut LeftToTheirs) -> bool {
         let Some(from) = body.get("from").and_then(Value::as_str) else {
             return false;
         };
@@ -135,7 +135,7 @@ impl<S: Store> End<S> {
     /// them, where it left any. Each is left once a link, so a link
     /// says of each once; a sending whose write fails says none, and
     /// the link after it says of them.
-    pub(in crate::link) fn says_left(&self, left: &LeftToTheirs) {
+    pub(super) fn says_left(&self, left: &LeftToTheirs) {
         let Some((id, from)) = &left.first else {
             return;
         };

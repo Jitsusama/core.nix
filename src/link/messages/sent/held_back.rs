@@ -47,7 +47,7 @@ pub(in crate::link) struct HeldBack {
     /// The messages held back past [`HELD_FOR`], which this link judges
     /// no more, so each minute's catch-up neither reads them again nor
     /// holds them back again.
-    pub(in crate::link) aged: HashSet<String>,
+    pub(super) aged: HashSet<String>,
     /// Whether what is held back moved since its record was last kept,
     /// which is kept each minute and as the link ends, not at each hold.
     changed: bool,
@@ -66,7 +66,7 @@ const MOST_KEPT_OF_HELD: usize = 4 * 1024 * 1024;
 
 /// What a link judges a message it holds back by.
 #[derive(Debug)]
-pub(in crate::link) enum HeldBy {
+enum HeldBy {
     /// Its file, read as this link first judges it: one the last link
     /// held, or one set aside past the hour that is judged again.
     Unread,
@@ -99,7 +99,7 @@ impl HeldBack {
     /// next judging and not by what this link kept of it
     /// ([`HeldBy::Unread`]), as one the last link held is: what was
     /// kept of one says who it is aimed at and not who said it.
-    pub(in crate::link) fn read_again(&mut self) -> Vec<String> {
+    pub(super) fn read_again(&mut self) -> Vec<String> {
         for by in self.held.values_mut() {
             if matches!(by, HeldBy::Aim(_)) {
                 *by = HeldBy::Unread;
@@ -133,7 +133,7 @@ impl HeldBack {
     /// as what this link kept of it says, with no file read but that
     /// of a message it answers which `earlier` has yet to find; none
     /// where this link kept nothing of it, so its file says.
-    pub(in crate::link) fn usable(
+    pub(super) fn usable(
         &mut self,
         id: &str,
         lives: &usable::Lives,
@@ -148,7 +148,7 @@ impl HeldBack {
     /// Holds back the message `id`, keeping `aim`, what it was judged
     /// by, where there is one and the link has yet to keep all it may
     /// ([`MOST_KEPT_OF_HELD`]).
-    pub(in crate::link) fn hold(&mut self, id: String, aim: Option<usable::Aim>) {
+    pub(super) fn hold(&mut self, id: String, aim: Option<usable::Aim>) {
         let was = self.dropped(&id).is_some();
         let by = match aim {
             Some(aim) if self.kept + aim.weight() <= MOST_KEPT_OF_HELD => {
@@ -162,13 +162,13 @@ impl HeldBack {
     }
 
     /// Holds the message `id` back no more, as the other end holds it.
-    pub(in crate::link) fn let_go(&mut self, id: &str) {
+    pub(super) fn let_go(&mut self, id: &str) {
         self.changed |= self.dropped(id).is_some();
     }
 
     /// Holds the message `id` back no more, as it is sent, keeping
     /// that it was let go where it was held.
-    pub(in crate::link) fn release(&mut self, id: &str) {
+    pub(super) fn release(&mut self, id: &str) {
         if self.dropped(id).is_some() {
             self.released.insert(id.to_owned());
         }

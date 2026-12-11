@@ -188,7 +188,7 @@ impl DayRead {
     /// whole: one kept here of frames taken and waiting took in a
     /// read error waiting to end the link, and fell as older facts
     /// were dropped untaken (council 000110, F1 and F5).
-    pub(in crate::link) fn heard_since(&mut self) -> bool {
+    pub(super) fn heard_since(&mut self) -> bool {
         let came = self.came.load(Ordering::Relaxed);
         came > std::mem::replace(&mut self.asked, came)
     }

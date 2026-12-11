@@ -57,7 +57,7 @@ impl<S: Store> End<S> {
     /// is of where the line is sent, never that it was read there.
     /// What this machine heard over a link is its sender's to name a
     /// path for, and a worker reads no path.
-    pub(in crate::link) fn path_of(
+    pub(super) fn path_of(
         &self,
         own: bool,
         body: &Value,

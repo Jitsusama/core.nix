@@ -24,7 +24,7 @@ pub(in crate::link) struct Whole {
     /// Whether this end told them whole as it last looked, so what it
     /// held back before is read again once
     /// ([`End::send_its_own_held`]).
-    pub(in crate::link) told: bool,
+    pub(super) told: bool,
     /// Whether this link has read again what it held back, so a
     /// later reading waits for a keep.
     read: bool,
@@ -65,7 +65,7 @@ impl<S: Store> End<S> {
     /// [`usable`]: crate::link::usable
     /// [`Homed::made`]: crate::link::Homed::made
     /// [`weighed`]: crate::link::weighed
-    pub(in crate::link) const fn tells_its_own_whole(&self) -> bool {
+    pub(super) const fn tells_its_own_whole(&self) -> bool {
         (self.homed.made || self.whole.attended)
             && matches!(self.homed.here, Here::Worker)
             && !self.sends_to_a_worker()

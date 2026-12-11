@@ -1,12 +1,12 @@
-//! The sending of the messages the other end lacks: a catch-up of
-//! all within reach, which of them may cross this link, where each
-//! one's readers live, and the sending itself.
+//! The sending of the messages the other end lacks: which of them
+//! a catch-up judges, which may cross this link, where each one's
+//! readers live, and the sending itself.
 
 use crate::link::messages::sent::theirs::LeftToTheirs;
 use crate::link::tally::Counted;
 use crate::link::{
-    Arrivals, End, Frame, HEARD_FROM, Passing, heard_over_a_link, is_filed, now, said_on, send,
-    unmarked, usable,
+    End, Frame, HEARD_FROM, Passing, heard_over_a_link, is_filed, now, said_on, send, unmarked,
+    usable,
 };
 use crate::mesh;
 use crate::store::Store;
@@ -16,48 +16,12 @@ use std::io;
 use tokio::io::AsyncWrite;
 
 impl<S: Store> End<S> {
-    /// Sends every message within reach the other end lacks, and what the
-    /// last link held back that it can use now, and this machine's living
-    /// sessions, once each unkept presence is put again, as a watch that
-    /// missed a session ending here tells no presence change, only a
-    /// rescan or the next keep. What the other end can't use is held back
-    /// as ever, so a link opening again after a drop holds back again, as
-    /// its Have is answered, what the last held back, until the first
-    /// presences there, or a later minute's catch-up, judge it. The
-    /// names held are read first, as at a change in presence: a watch
-    /// may lose a holder's machine being marked out of reach and tell
-    /// nothing of it, not even a rescan, and the minute's keep is then
-    /// all that reads when its names are held no longer
-    /// ([`Self::names_back`]).
-    pub(in crate::link) async fn catch_up(
-        &mut self,
-        writing: &mut Counted<impl AsyncWrite + Unpin>,
-    ) -> io::Result<()> {
-        self.names_back(writing).await?;
-        self.put_unkept().await;
-        let ids = self.reached_or_held();
-        self.send_messages(ids, writing, true).await?;
-        self.hearing.caught_up.get_or_insert_with(now);
-        // What its own sessions said before this link's reach goes
-        // behind what is within it, once.
-        self.read_its_own_back(writing).await?;
-        // A watch may have missed this node's carries changing too.
-        if self.arrivals == Arrivals::Tells {
-            self.tell_arriving(writing).await?;
-        }
-        // Every session is judged again, whatever stood: whether a
-        // quest is kept home, and whether the person gave it, are
-        // read from files that tell a link nothing as they change.
-        self.judging.anew = None;
-        self.send_presence(writing).await
-    }
-
     /// The messages a catch-up judges: those within reach, and those the
     /// last link held back from before it, however long ago they were
     /// sent, and nothing else older. What is held back waits on where
     /// its peers live, which moves with no word from the other end, as
     /// when a machine has been out of reach long enough to count no more.
-    fn reached_or_held(&self) -> Vec<String> {
+    pub(in crate::link) fn reached_or_held(&self) -> Vec<String> {
         let mut ids = self.store.message_ids(self.reach);
         let within: HashSet<&String> = ids.iter().collect();
         let kept: Vec<String> = (self.held_back.ids())
@@ -236,7 +200,7 @@ impl<S: Store> End<S> {
     /// and judged no more on this link.
     ///
     /// [`HELD_FOR`]: crate::link::messages::sent::held_back::HELD_FOR
-    pub(in crate::link) fn lives(&self) -> usable::Lives {
+    fn lives(&self) -> usable::Lives {
         let worker = self.sends_to_a_worker();
         let known = usable::known(&self.store.reading(), now());
         usable::Lives::among(known, &self.other, worker).hearing(self.spoken.values())

@@ -8029,6 +8029,39 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// Sends every message within reach the other end lacks, and what the
+    /// last link held back that it can use now, and this machine's living
+    /// sessions, once each unkept presence is put again, as a watch that
+    /// missed a session ending here tells no presence change, only a
+    /// rescan or the next keep. What the other end can't use is held back
+    /// as ever, so a link opening again after a drop holds back again, as
+    /// its Have is answered, what the last held back, until the first
+    /// presences there, or a later minute's catch-up, judge it. The
+    /// names held are read first, as at a change in presence: a watch
+    /// may lose a holder's machine being marked out of reach and tell
+    /// nothing of it, not even a rescan, and the minute's keep is then
+    /// all that reads when its names are held no longer
+    /// ([`Self::names_back`]).
+    async fn catch_up(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
+        self.names_back(writing).await?;
+        self.put_unkept().await;
+        let ids = self.reached_or_held();
+        self.send_messages(ids, writing, true).await?;
+        self.hearing.caught_up.get_or_insert_with(now);
+        // What its own sessions said before this link's reach goes
+        // behind what is within it, once.
+        self.read_its_own_back(writing).await?;
+        // A watch may have missed this node's carries changing too.
+        if self.arrivals == Arrivals::Tells {
+            self.tell_arriving(writing).await?;
+        }
+        // Every session is judged again, whatever stood: whether a
+        // quest is kept home, and whether the person gave it, are
+        // read from files that tell a link nothing as they change.
+        self.judging.anew = None;
+        self.send_presence(writing).await
+    }
+
     /// Notes what `frame`, a presence a worker said of a session of its
     /// own, says that session is reached by, and answers whether that
     /// moved: its first, or one naming other addresses. It is noted as
