@@ -33376,6 +33376,165 @@ mod tests {
         );
     }
 
+    // What a worker is waited on for is counted only while the quest
+    // is its to write and shared here: a README not taken counts for
+    // nothing while another link's look has stopped the quest, nor
+    // once the quest's writing is taken back from the worker, and
+    // each let-go line says the one file it was held for.
+    #[test]
+    fn a_readme_not_taken_is_waited_on_only_while_its_quest_is_the_workers_and_shared() {
+        const BEGAN: &str = "QEST-20261015-TERNQS";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let open = format!(
+            "---\nid: {BEGAN}\npad: {}\n---\n# Begun there\n",
+            "x".repeat(1 << 18)
+        );
+        shared(&tern, BEGAN, &open);
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        talked_out(&mut near, &mut far);
+        assert_eq!(near.waiting_on().0, 1, "the control: waited on for it");
+        let before = crate::lines::said().len();
+        let let_go = || {
+            let said = crate::lines::said();
+            let let_go = said[before..]
+                .iter()
+                .filter(|line| line.contains(BEGAN) && line.contains("waited on no longer"));
+            let_go.cloned().collect::<Vec<String>>()
+        };
+        let one = |line: &String| line.contains("tern") && line.contains("1 as this link counts");
+
+        let ledgers = skiff.places.ledgers();
+        ledgers.end(BEGAN).expect("stopped by another link");
+        near.look().expect("skiff looks");
+        assert_eq!(
+            near.waiting_on().0,
+            0,
+            "stopped, nothing of it is waited on"
+        );
+        share(&skiff, BEGAN);
+        near.look().expect("skiff looks");
+        assert_eq!(
+            near.waiting_on().0,
+            1,
+            "the control: shared again, waited on"
+        );
+
+        skiff.places.give("tern", BEGAN).expect("taken back");
+        near.look().expect("skiff looks");
+        assert_eq!(
+            near.waiting_on().0,
+            0,
+            "its writing taken back, nothing of it is waited on"
+        );
+        let given = skiff.places.give_to_write("tern", BEGAN);
+        given.expect("given again");
+        near.look().expect("skiff looks");
+        assert_eq!(
+            near.waiting_on().0,
+            1,
+            "the control: given again, waited on"
+        );
+
+        let stopped = near.stop(&ledgers, BEGAN, "its share stops");
+        stopped.expect("stopped");
+        near.look().expect("skiff looks");
+        let said = let_go();
+        assert_eq!(said.len(), 2, "let go twice, said twice: {said:?}");
+        assert!(
+            said.iter().all(one),
+            "each with the worker and the one file it was held for: {said:?}"
+        );
+    }
+
+    // A first line that runs past the bound is read to its end, and
+    // opens a front matter only where it is three dashes and then
+    // blanks of any kind: one that goes on to a letter opens none
+    // and is taken, and one that is the opening line is refused
+    // though the very next line closes it, since the bound's bytes
+    // hold no end of it. The log says the refusal as of any left
+    // open.
+    #[test]
+    fn a_first_line_past_the_bound_opens_a_front_matter_only_as_dashes_and_blanks() {
+        let stood = readme_of(std::slice::from_ref(&session_of("old", "skiff")));
+        let lands = |sent: &str| {
+            let (skiff, tern, mut near, mut far) = lent("tern", &stood, &journey_of(&[]));
+            talk(&mut near, &mut far);
+            tern.write("README.md", sent);
+            talked_out(&mut near, &mut far);
+            let here = skiff.read("README.md");
+            assert!(
+                here.as_deref() == Some(sent) || here.as_deref() == Some(stood.as_str()),
+                "this machine's README is the worker's or its own"
+            );
+            here.as_deref() == Some(sent)
+        };
+        let blanks = " ".repeat(1 << 18);
+        let tabs = "\t".repeat(1 << 18);
+        assert!(
+            lands(&format!("---{blanks}x\n# A Quest\n")),
+            "dashes, blanks past the bound and a letter open none: taken"
+        );
+        let before = said_holding("isn't closed within its first 262144 bytes").len();
+        assert!(
+            !lands(&format!("---{blanks}\n---\n# A Quest\n")),
+            "the opening line past the bound, closed on the next: not taken"
+        );
+        let said = said_holding("isn't closed within its first 262144 bytes");
+        assert_eq!(
+            said.len(),
+            before + 1,
+            "which the log says as of a front matter left open: {said:?}"
+        );
+        assert!(
+            !lands(&format!("---{tabs}\nstatus: active\n# A Quest\n")),
+            "dashes and tabs past the bound open one: not taken"
+        );
+        assert!(
+            !lands(&format!("---{blanks}\r\nstatus: active\r\n# A Quest\r\n")),
+            "nor is one whose lines end in a carriage return"
+        );
+    }
+
+    // The worker's bound to the byte: a README one byte longer than
+    // it, its front matter left open, is not taken; nor is one whose
+    // closing line's own end is that one byte past, since the line
+    // isn't whole within the bound; and one whose closing line ends
+    // on the bound's last byte is taken.
+    #[test]
+    fn a_workers_readme_one_byte_past_the_bound_is_weighed_to_the_byte() {
+        let stood = readme_of(std::slice::from_ref(&session_of("old", "skiff")));
+        let lands = |sent: &str| {
+            let (skiff, tern, mut near, mut far) = lent("tern", &stood, &journey_of(&[]));
+            talk(&mut near, &mut far);
+            tern.write("README.md", sent);
+            talked_out(&mut near, &mut far);
+            skiff.read("README.md").as_deref() == Some(sent)
+        };
+        // A front matter left open over `bytes` bytes of whole lines.
+        let front = |bytes: usize| format!("---\n{}\n", "x".repeat(bytes - 5));
+        let open = front((1 << 18) + 1);
+        assert_eq!(open.len(), (1 << 18) + 1, "one byte past the bound");
+        assert!(
+            !lands(&open),
+            "a byte past the bound and left open: not taken"
+        );
+
+        let within = format!("{}---\nx", front((1 << 18) - 4));
+        assert_eq!(within.len(), (1 << 18) + 1, "one byte past the bound");
+        assert!(
+            lands(&within),
+            "the control: its closing line whole on the bound's last byte: taken"
+        );
+        let past = format!("{}---\n", front((1 << 18) - 3));
+        assert_eq!(past.len(), (1 << 18) + 1, "one byte past the bound");
+        assert!(
+            !lands(&past),
+            "its closing line's end one byte past the bound: not taken"
+        );
+    }
+
     #[test]
     fn only_a_readme_saying_so_has_ended() {
         for (readme, ended) in [
