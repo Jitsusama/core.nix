@@ -1895,6 +1895,72 @@ when = "typing in the finder, or on the command or search line"
 act = "leave"
 group = "commands"
 
+# The caret moves through what's typed on the command line and the
+# search line as it does on his editor's (`:help cmdline-editing`), and
+# what's typed or erased is typed or erased where it stands: the keys
+# listed above that delete take what's before it. Ctrl+E goes to the
+# end too, where the menu hasn't written on the line. The finder's
+# prompt keeps its caret at its end.
+[[key]]
+chord = "Left"
+does = "Move the caret left a letter"
+when = "on the command or search line"
+group = "commands"
+
+[[key]]
+chord = "Right"
+does = "Move the caret right a letter"
+when = "on the command or search line"
+group = "commands"
+
+[[key]]
+chord = "Shift+Left"
+does = "Move the caret left a word"
+when = "on the command or search line"
+group = "commands"
+
+[[key]]
+chord = "Ctrl+Left"
+does = "Move the caret left a word"
+when = "on the command or search line"
+group = "commands"
+
+[[key]]
+chord = "Shift+Right"
+does = "Move the caret right a word"
+when = "on the command or search line"
+group = "commands"
+
+[[key]]
+chord = "Ctrl+Right"
+does = "Move the caret right a word"
+when = "on the command or search line"
+group = "commands"
+
+[[key]]
+chord = "Home"
+does = "Move the caret to the start of what's typed"
+when = "on the command or search line"
+group = "commands"
+
+[[key]]
+chord = "Ctrl+B"
+does = "Move the caret to the start of what's typed"
+when = "on the command or search line"
+group = "commands"
+
+[[key]]
+chord = "End"
+does = "Move the caret to the end of what's typed"
+when = "on the command or search line"
+group = "commands"
+
+[[key]]
+chord = "Delete"
+does = "Delete the letter under the caret, or the one before it at the end"
+when = "on the command or search line"
+group = "commands"
+
 # The menu his editor's command line has: what could finish the line,
 # a command's name or after `:b` a cell, each written on the line in
 # its turn. Where nothing could finish the line the keys do nothing,

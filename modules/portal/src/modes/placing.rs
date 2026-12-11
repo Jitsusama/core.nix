@@ -25,7 +25,7 @@ use std::time::Instant;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::command::{IN, Offer};
-use super::{Does, Mode, Modes, Pressed, parts, word_back};
+use super::{Does, Mode, Modes, Pressed, caret, parts};
 
 impl Modes {
     /// Asks where the work `words` say begins, on the command line.
@@ -39,6 +39,7 @@ impl Modes {
             return false;
         }
         self.placing = Some(words.to_owned());
+        self.caret.ends();
         self.mode = Mode::Command(String::new());
         self.note = self.asking();
         true
@@ -123,8 +124,9 @@ impl Modes {
     /// places.
     pub(super) fn names_a_place(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         let control = key.modifiers == KeyModifiers::CONTROL;
-        let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         if let Some(back) = self.through_places(key) {
+            // What's finished is the line's end, as a command's is.
+            self.caret.ends();
             if self.completing.is_some() {
                 return self.completes(back);
             }
@@ -142,17 +144,7 @@ impl Modes {
         let leaves = match key.code {
             KeyCode::Esc => true,
             KeyCode::Char('c') if control => true,
-            KeyCode::Char('u') if control => {
-                typed.clear();
-                false
-            }
-            KeyCode::Char('w') if control => {
-                word_back(typed);
-                false
-            }
-            code if code == KeyCode::Backspace || (control && code == KeyCode::Char('h')) => {
-                typed.pop().is_none()
-            }
+            _ if caret::leaves(key) && typed.is_empty() => true,
             KeyCode::Enter => {
                 let place = typed.trim().to_owned();
                 if !place.is_empty() {
@@ -160,11 +152,12 @@ impl Modes {
                 }
                 true
             }
-            KeyCode::Char(letter) if typing => {
-                typed.push(letter);
+            // Any other key of the line's moves the caret in the
+            // place or edits it there (caret.rs).
+            _ => {
+                self.caret.edits(typed, key);
                 false
             }
-            _ => false,
         };
         if leaves {
             // The work asked about goes with the line, at the next
@@ -487,6 +480,30 @@ mod tests {
         keys.push(enter());
         assert_eq!(pressed(&mut modes, &keys), []);
         assert_eq!(noted(&modes), ["no command src/reef", ":q closes"]);
+    }
+
+    #[test]
+    fn a_place_is_mended_where_the_caret_stands_and_started_in_whole() {
+        let mut modes = asked();
+        assert_eq!(modes.caret(), 0, "an ask opens with nothing typed");
+        let mut keys = typed("scr/reef");
+        // The second and third letters are the wrong way round.
+        keys.extend([key(KeyCode::Home, NONE), key(KeyCode::Right, NONE)]);
+        keys.extend([key(KeyCode::Delete, NONE), key(KeyCode::Right, NONE)]);
+        keys.extend(typed("c"));
+        pressed(&mut modes, &keys);
+        assert_eq!(modes.mode, Mode::Command("src/reef".to_owned()));
+        assert_eq!(modes.caret(), 3);
+        // At its start a key that erases takes nothing, and the ask
+        // stands: only a place with nothing typed is left by it.
+        let erases = [key(KeyCode::Home, NONE), key(KeyCode::Backspace, NONE)];
+        assert_eq!(pressed(&mut modes, &erases), []);
+        assert!(modes.places(), "Backspace at the start left the ask");
+        let (words, place) = (WORK.to_owned(), Some("src/reef".to_owned()));
+        assert_eq!(
+            pressed(&mut modes, &[enter()]),
+            [Does::Sprout { words, place }]
+        );
     }
 
     #[test]

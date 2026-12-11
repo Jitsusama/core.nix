@@ -515,12 +515,13 @@ pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) {
 }
 
 /// Draws the row under the line, and says the square the caret stands
-/// on while something is typed there: a command after its colon, a
+/// on while something is typed there, which is `at` letters' bytes
+/// into it, or its end: a command after its colon, a
 /// place asked for after the prompt that asks it, or a search after
 /// the way it goes, as his editor's command line has them under its
 /// status line. At any other time the row is empty. It has no ground
 /// of its own either.
-pub fn typed(frame: &mut Frame, row: u16, mode: Mode, theme: &Theme) -> Option<u16> {
+pub fn typed(frame: &mut Frame, row: u16, mode: Mode, at: usize, theme: &Theme) -> Option<u16> {
     frame.fill(0, row, frame.columns, Style::default());
     let (prompt, typed) = match mode {
         Mode::Command(typed) => (":", typed),
@@ -528,15 +529,16 @@ pub fn typed(frame: &mut Frame, row: u16, mode: Mode, theme: &Theme) -> Option<u
         Mode::Search { typed, back } => (if back { "?" } else { "/" }, typed),
         _ => return None,
     };
+    // The caret stands `at` letters' bytes into what's typed, and at
+    // its end where that's no place in it.
+    let (before, after) = typed.split_at_checked(at).unwrap_or((typed, ""));
+    let text = Style::inked(theme.ink("text"));
     let mut spans = [
         (prompt.to_owned(), Style::inked(theme.ink("accent"))),
-        (
-            one_line(typed).into_owned(),
-            Style::inked(theme.ink("text")),
-        ),
+        (one_line(before).into_owned(), text),
     ];
-    // What's typed leaves the row's last square to the caret after
-    // it, and one longer than that is followed to its end.
+    // What's typed before the caret leaves the row's last square to
+    // it, and one longer than that is followed to the caret.
     let held = frame.columns.saturating_sub(1);
     followed(&mut spans, usize::from(held));
     let mut column = 0;
@@ -544,6 +546,10 @@ pub fn typed(frame: &mut Frame, row: u16, mode: Mode, theme: &Theme) -> Option<u
         let rest = held.saturating_sub(column);
         column += frame.write(column, row, words, *style, rest);
     }
+    // What follows the caret is read from its square on, as far as
+    // the row goes.
+    let rest = frame.columns.saturating_sub(column);
+    frame.write(column, row, &one_line(after), text, rest);
     Some(column)
 }
 
@@ -564,6 +570,9 @@ mod tests {
             ],
         )
     }
+
+    /// The caret at the end of what's typed, however long that is.
+    const END: usize = usize::MAX;
 
     fn at(columns: u16, says: &Says) -> String {
         let mut frame = Frame::new(columns, 1);
@@ -995,7 +1004,7 @@ mod tests {
         };
         let mut frame = Frame::new(40, 2);
         draw(&mut frame, 0, &says, &theme());
-        let caret = typed(&mut frame, 1, says.mode, &theme());
+        let caret = typed(&mut frame, 1, says.mode, END, &theme());
         // The line over it names the mode and says what it says in
         // Normal, as his editor's status line does over a command.
         assert_eq!(
@@ -1025,8 +1034,8 @@ mod tests {
         ] {
             let mut frame = Frame::new(40, 2);
             // What a command left there is gone once it's run.
-            typed(&mut frame, 1, Mode::Command("qu"), &theme());
-            let caret = typed(&mut frame, 1, mode, &theme());
+            typed(&mut frame, 1, Mode::Command("qu"), END, &theme());
+            let caret = typed(&mut frame, 1, mode, END, &theme());
             assert_eq!((frame.row_text(1).as_str(), caret), ("", None), "{mode:?}");
         }
     }
@@ -1036,7 +1045,7 @@ mod tests {
         let drawn = |columns: u16, says: &Says| {
             let mut frame = Frame::new(columns, 2);
             draw(&mut frame, 0, says, &theme());
-            let caret = typed(&mut frame, 1, says.mode, &theme());
+            let caret = typed(&mut frame, 1, says.mode, END, &theme());
             (frame.row_text(0), frame.row_text(1), caret)
         };
         // The prompt stands where a command's colon does, the caret
@@ -1078,11 +1087,40 @@ mod tests {
     }
 
     #[test]
+    fn the_caret_stands_where_a_key_moved_it_and_what_follows_is_read_after_it() {
+        let drawn = |columns: u16, line: &'static str, at: usize| {
+            let mut frame = Frame::new(columns, 1);
+            let caret = typed(&mut frame, 0, Mode::Command(line), at, &theme());
+            (frame.row_text(0), caret)
+        };
+        // The line reads whole, the caret on the letter it's before.
+        assert_eq!(drawn(20, "b gate", 2), (":b gate".to_owned(), Some(3)));
+        assert_eq!(drawn(20, "b gate", 0), (":b gate".to_owned(), Some(1)));
+        assert_eq!(drawn(20, "b gate", 6), (":b gate".to_owned(), Some(7)));
+        // A place inside a letter is none in the line: its end.
+        assert_eq!(drawn(20, "h\u{e9}", 2), (":h\u{e9}".to_owned(), Some(3)));
+        // What's before the caret is followed to it where it's
+        // longer than the row, and what's after it is cut at the
+        // row's end.
+        let long = "Sprout in //areas/scm/delta fix the thing";
+        assert_eq!(
+            drawn(30, long, 27),
+            (":Sprout in //areas/scm/delta f".to_owned(), Some(28)),
+            "a caret with room before it"
+        );
+        assert_eq!(
+            drawn(16, long, 27),
+            (":\u{2026}eas/scm/delta".to_owned(), Some(15)),
+            "a caret past the row's width"
+        );
+    }
+
+    #[test]
     fn a_command_longer_than_the_row_is_followed_to_its_end_under_the_caret() {
         let long = "Sprout in //areas/scm/delta fix the thing";
         let drawn = |columns: u16, mode: Mode| {
             let mut frame = Frame::new(columns, 1);
-            let caret = typed(&mut frame, 0, mode, &theme());
+            let caret = typed(&mut frame, 0, mode, END, &theme());
             (frame.row_text(0), caret)
         };
         // The row's last square is the caret's, and the mark says the
@@ -1136,7 +1174,7 @@ mod tests {
             };
             let mut frame = Frame::new(60, 2);
             draw(&mut frame, 0, &says, &theme());
-            let caret = typed(&mut frame, 1, says.mode, &theme());
+            let caret = typed(&mut frame, 1, says.mode, END, &theme());
             // How far back the cell is scrolled still follows the
             // mode, as in Normal, and no match is said.
             assert_eq!(
