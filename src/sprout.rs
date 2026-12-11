@@ -4408,6 +4408,37 @@ pub(crate) mod tests {
         }
     }
 
+    // Told of nothing to clone: words that hold no link or two, a link
+    // of fewer parts than a repository's, and a link on a repository
+    // checked out here, asked by the word for none.
+    #[test]
+    fn a_sprout_whose_link_leads_to_a_checkout_or_to_nothing_is_told_of_none_to_clone() {
+        let home = Path::new("/home/kestrel");
+        let link = "https://example.com/Harbour/skiff/pull/7";
+        let bare = Held::of(&[], &[]);
+        let housed = Held::default().fetching(
+            "/home/kestrel/src/example.com/Harbour/skiff",
+            "https://example.com/Harbour/skiff",
+        );
+        for (words, named, disk) in [
+            ("plan the trip".to_owned(), None, &bare),
+            (format!("weigh {link} against {link}"), None, &bare),
+            ("https://example.com/Harbour".to_owned(), None, &bare),
+            (link.to_owned(), Some("none"), &housed),
+        ] {
+            let asked = sprouting(&words, named, None);
+            let sprouted = starting(&asked, home, home, "osprey", disk)
+                .unwrap_or_else(|why| panic!("{words} in {named:?} starts: {why:?}"));
+            let first = (sprouted.start.command.iter())
+                .find_map(|word| word.strip_prefix(FIRST_TEXT))
+                .expect("its first words");
+            assert!(
+                first.contains("no repository") && !first.contains("Its link leads to"),
+                "{words} in {named:?}: told it begins with none, and of nothing to clone: {first}"
+            );
+        }
+    }
+
     // The person's new work, asked of a machine over its room, goes to
     // one with room: what a sprout naming no machine asks is placed.
     #[test]
