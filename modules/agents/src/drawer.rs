@@ -619,13 +619,6 @@ pub fn talked(drawn: &mut Value, talk: Vec<Value>) {
     }
 }
 
-/// Whether its drawer folds a talk of Joel's with it, as one asking
-/// him at length has (`talked`): an answer there is under a fold he
-/// opens himself, so a drawer kept on its row is no reading of it.
-pub fn folds_a_talk(session: Session) -> bool {
-    !asked(session.presence()).is_empty()
-}
-
 /// The whole of what it asks Joel, where its want says more than its one
 /// line (`wants::whole`), its paragraphs kept: each line as the kit
 /// draws words from outside, nothing in it that redraws a screen or
