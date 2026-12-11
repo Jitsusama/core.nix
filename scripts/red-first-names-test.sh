@@ -2604,12 +2604,6 @@ parted newer-more "and so is one that gains an attribute this reading alone keep
 parted quoted "a case whose string changed under a quote the first reading left open is a test added" \
   '/* why */ #[should_panic(expected = "no such cell")]' '#[allow(unused)] // " \' \
   -- '/* why */ #[should_panic(expected = "nosuchcell")]' '#[allow(unused)] // " \'
-# The byte that stands between the two runs is one a file can
-# hold: a file that holds it is read less surely and moves none,
-# so a line that ends in it reads as no two runs.
-parted byte "a case whose attribute's line ends in the byte between two runs is a test added" \
-  '/* a */ #[allow(unused)] /* was' '#[ignore] */ use std::fmt;' \
-  -- $'#[ignore] */ use std::fmt;\037'
 # The same where the test stands: one that loses the comment that
 # held its seeming attribute, and so is no longer run, is named.
 git checkout -q -b seemed-here main

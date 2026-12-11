@@ -883,17 +883,21 @@ named() {
 # none, and so was an attribute's own line whose string held one.
 # The first reading of them, raw lines and raw brackets, is run
 # beside this one, each run the lines since its reading last met
-# one that is no attribute's, and where the two runs differ both
-# are the test's, the first's and then this one's with a byte
-# between: a test is in the same words only where each reading
-# says so, on BASE's side as on the head's, so the two together
-# let by nothing either refuses. Its brackets are counted on its lines less
+# one that is no attribute's, and a test's words are kept twice,
+# once under each reading's run, each whole by itself: a test is
+# in the same words only where both keepings are, on BASE's side
+# as on the head's, so the two together let by nothing either
+# refuses. Until the change after the one that held both runs as
+# one word with a byte between, a quote the first's run left open
+# paired with one of this reading's, and a file that held the
+# byte could spell two runs with one. This reading's brackets are
+# counted on its lines less
 # their comments and the strings a line holds whole, never below
 # none, and anew in each file: until the change after that one, a
 # comment before `#[ignore]` on its line hid it, a `]` in a string
 # or a comment of an attribute over lines ended it early, and a
 # bracket one file left open was open still in the next. A file a
-# side of which holds one of the four bytes a test's words are
+# side of which holds one of the three bytes a test's words are
 # told with is read less surely and says none: written into a
 # comment, the byte a line's end is kept as would stand for one.
 stood_by() {
@@ -933,13 +937,14 @@ stood_by() {
     return opened - gsub(/\]/, "", line)
   }
   function ends(s) {
-    held[s, named[s]] = held[s, named[s]] text[s]
+    held[s, named[s]] = held[s, named[s]] lead[s] text[s]
+    held[s "0", named[s]] = held[s "0", named[s]] lead[s "0"] text[s]
     pieces[s, named[s]]++
     if (!((s, named[s]) in seen)) {
       seen[s, named[s]] = 1
       order[s, ++count[s]] = named[s]
     }
-    text[s] = ""
+    text[s] = lead[s] = lead[s "0"] = ""
   }
   # The test being read on a side ends here, cut short by `line`:
   # where it truly ends is not known, so that line and every one
@@ -949,6 +954,7 @@ stood_by() {
     ends(s)
     cut[s, ++short[s]] = named[s]
     held[s, named[s]] = held[s, named[s]] line "\n"
+    held[s "0", named[s]] = held[s "0", named[s]] line "\n"
   }
   # A line under a test attribute less the `/* */` comments it
   # opens or stands in, each within another counted, and less what
@@ -999,10 +1005,12 @@ stood_by() {
   }
   # One line of a side, `b` as BASE held it and `h` as the head does.
   function reads(s, line,    probe, at, bare, plain) {
-    if (index(line, "\034") || index(line, "\035") || index(line, "\036") ||
-      index(line, "\037")) astray = 1
+    if (index(line, "\034") || index(line, "\035") || index(line, "\036")) astray = 1
     if (line ~ /^[[:space:]]*(\/\/.*)?$/) return
-    for (at = 1; at <= short[s]; at++) held[s, cut[s, at]] = held[s, cut[s, at]] line "\n"
+    for (at = 1; at <= short[s]; at++) {
+      held[s, cut[s, at]] = held[s, cut[s, at]] line "\n"
+      held[s "0", cut[s, at]] = held[s "0", cut[s, at]] line "\n"
+    }
     if (body[s]) {
       if (line !~ /^[[:space:]]*#\[(tokio::)?test([](]|$)/) {
         text[s] = text[s] line "\n"
@@ -1027,7 +1035,9 @@ stood_by() {
       veil[s] = 0
       deep[s] = spans(line)
       first[s] = ""
-      text[s] = (over[s "0"] == over[s] ? "" : over[s "0"] "\037") over[s] line "\n"
+      lead[s] = over[s]
+      lead[s "0"] = over[s "0"]
+      text[s] = line "\n"
       over[s] = over[s "0"] = ""
       high[s] = high[s "0"] = veil[s "0"] = 0
       return
@@ -1108,13 +1118,13 @@ stood_by() {
       for (at = 1; !astray && at <= count["b"]; at++) {
         name = order["b", at]
         if (!(("h", name) in seen)) {
-          print file "\t-\t" name "\t" squeezed(held["b", name])
+          print file "\t-\t" name "\t" squeezed(held["b", name]) "\t" squeezed(held["b0", name])
         }
       }
       for (at = 1; !astray && at <= count["h"]; at++) {
         name = order["h", at]
         if (!(("b", name) in seen)) {
-          print file "\t+\t" name "\t" squeezed(held["h", name])
+          print file "\t+\t" name "\t" squeezed(held["h", name]) "\t" squeezed(held["h0", name])
         }
       }
       astray = 0
@@ -1123,7 +1133,7 @@ stood_by() {
     for (at = 1; at <= count["h"]; at++) {
       name = order["h", at]
       if (("b", name) in seen) {
-        if (held["b", name] != held["h", name] ||
+        if (held["b", name] != held["h", name] || held["b0", name] != held["h0", name] ||
           (astray && (pieces["b", name] > 1 || pieces["h", name] > 1))) {
           print file "\t" name
         }
@@ -1147,6 +1157,7 @@ stood_by() {
     split("", armed)
     split("", body)
     split("", text)
+    split("", lead)
     split("", cut)
     split("", short)
     split("", first)
@@ -1299,9 +1310,9 @@ moved_read=$(stood_by texts <<< "${shown}" | awk -F '\t' '
   {
     side[NR] = $2
     name[NR] = $3
-    text[NR] = $4
+    text[NR] = $4 "\t" $5
     if ($2 == "-") {
-      left[$3, $4]++
+      left[$3, text[NR]]++
       leaves[$3]++
     } else {
       arrives[$3]++
