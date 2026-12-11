@@ -9694,6 +9694,8 @@ impl<S: Store> End<S> {
     /// sibling's start is let in by ([`Self::hears_a_proven_sibling`])
     /// and what a machine beside is answered a quest by
     /// ([`stands_beside`]), each judging for itself who is a sibling.
+    ///
+    /// [`stands_beside`]: crate::link::asks::quests::stands_beside
     const fn proved(&self) -> bool {
         self.proven
             || match self.dialled {
