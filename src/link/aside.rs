@@ -158,8 +158,8 @@ impl StoodAside {
     /// How many ways to `machine` stand aside now. One no link
     /// named its machine over in this run of the node is among
     /// them, by the name kept over it from a run before, as it is
-    /// among the ways kept to the machine
-    /// ([`AtRest::kept`](super::at_rest::AtRest::kept)).
+    /// among the ways that may yet bring the machine's link
+    /// ([`Counted::named_before`](super::at_rest::Counted::named_before)).
     #[must_use]
     pub fn standing(&self, machine: &str) -> usize {
         let of = self.of();

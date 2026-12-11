@@ -11947,13 +11947,16 @@ ask that names it waits for its link as the first did, and the log's
 one line is not said again. What is asked of it over its link, and
 a run or a carry that names it, waits only while a way may yet bring
 the link: where every way kept to the machine stands aside, its way
-in having said the machine is stopped, nothing dials one within that
-wait but a take, so the wait ends: what was asked is answered as of
-any machine no link reaches, and the run or the carry is judged as
-of one. A way no link has come up over in this run of the node is
-counted to the machine a link over it named in a run before, among
-the ways kept to it and among those aside alike; one no link ever
-named is counted to no machine. The wait as a start names it reads
+in having said the machine is stopped, no dial is on its way, so the
+wait ends: what was asked is answered as of any machine no link
+reaches, and the run or the carry is judged as of one. A way no link
+has come up over in this run of the node is counted to the machine
+whose name the node keeps over it from a run before, among the ways
+kept to it and among those aside alike. The node keeps such a name
+over a way through a provider's program alone: a way over SSH is
+counted to no machine until a link over it names one. A rest
+forgotten as a way is kept no longer counts each way by the name a
+link said in this run alone. The wait as a start names it reads
 nothing of which ways stand aside, and ends as it did. No rest is
 asked of it in that minute either, and its row counts toward one
 only from the minute's end:

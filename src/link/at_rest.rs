@@ -151,12 +151,13 @@ impl Counted {
     }
 
     /// Counts the way among those that may yet bring `machine`'s
-    /// link ([`AtRest::may_bring`]) until a link over it names a
-    /// machine in this run of the node: `machine` is the name one
-    /// said over it in a run before, read once as the way is first
-    /// kept. Such a way was counted to no machine, so with the
-    /// machine's other way aside an ask was answered at once though
-    /// this way dialled still (the owner's row, 5c8643ec).
+    /// link ([`AtRest::may_bring`]) until a link over it names one
+    /// in this run of the node: `machine` is the name kept over it
+    /// from a run before, read once as the way is first kept. A
+    /// forgetting counts such a way to no machine still
+    /// ([`AtRest::forget`]), as this did: with the machine's other
+    /// way aside an ask was answered at once though this way
+    /// dialled still (the owner's row, 5c8643ec).
     #[must_use]
     pub fn named_before(self, machine: Option<String>) -> Self {
         if let Some(reaches) = self.at_rest.of().ways.get_mut(&self.way) {
@@ -353,12 +354,11 @@ impl AtRest {
     /// rest ([`crate::link::starts::Asks`]) waits for that link
     /// only while this holds, and so does the node's own wait as a
     /// run or a carry names the machine, where its wait as a start
-    /// names it reads none of it: within such a wait a way that
-    /// stands aside is dialled by nothing but a take, so once each
-    /// way to the machine does, no dial of the rest is on its way,
-    /// and what waited on waited the whole of its patience for
-    /// nothing (council 000138: F1, F7, F11, F15). Each way is asked
-    /// with the record let go, as [`Self::forget`] asks them.
+    /// names it reads none of it: once each way to the machine
+    /// stands aside, no dial of the rest is on its way, and what
+    /// waited on waited the whole of its patience for nothing
+    /// (council 000138: F1, F7, F11, F15). Each way is asked with
+    /// the record let go, as [`Self::forget`] asks them.
     #[must_use]
     pub fn may_bring(&self, machine: &str) -> bool {
         let aside = self.0.aside.standing(machine);

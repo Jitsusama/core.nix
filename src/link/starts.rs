@@ -609,8 +609,8 @@ impl Asks {
     /// let rest as well, the take waits for that link as any ask
     /// does, and any ask waits for it only while a way may yet
     /// bring it ([`AtRest::may_bring`]): not once each way kept to
-    /// the machine stands aside, which nothing dials within that
-    /// wait. No
+    /// the machine stands aside, which nothing this ask does
+    /// dials. No
     /// other ask dials such a machine, a take passed on
     /// ([`Self::pass`]) no more than a lend, so nothing the node asks
     /// by itself dials one stopped on purpose.
