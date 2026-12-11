@@ -368,7 +368,9 @@ reader.
   of the node as the one place that ends as it does, its asker told
   which was taken; and one naming no place, asked from no repository,
   asked of the node as the word `none`, and with no place beside a
-  folder of that name
+  folder of that name; and a repository named as a tree spells it
+  asked of the node as it was said, its asker told that it is asked
+  to begin with none only where no checkout here fetches from it
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly

@@ -2914,6 +2914,10 @@ struct Sprouting {
     /// `//system/reef` or `reef`; or `none`, for work with no
     /// repository, which begins in a folder of its own on whichever
     /// machine placement chooses, where no folder or place is so named.
+    /// Or a repository by its host, such as `example.com:owner/skiff`
+    /// or `github:owner/skiff`, which begins in its checkout here, and
+    /// where no checkout here is of it begins with none, its session
+    /// told to clone it.
     /// A folder said from `~` is the one in this account's home. From
     /// a worker's session `none` begins it on its own machine, below
     /// no tree.
@@ -9118,7 +9122,7 @@ fn sprout(
         Err(refused) => return refusing(&asked.output, refused),
     };
     taken_as(&mut sprouting, judged.took.as_deref());
-    with_none(&mut sprouting, &judged, (&cwd, &home, &here));
+    let unhoused = with_none(&mut sprouting, &judged, (&cwd, &home, &here));
     let (folders, zone) = judged_folders(&judged, &sprouting, &home);
     if let Some(whole) = zones_own_folder(&judged, &sprouting, zone.as_ref(), (&home, &here)) {
         sprouting.folder = Some(whole);
@@ -9155,8 +9159,9 @@ fn sprout(
     let started = match answer {
         Answer::Ok(Response::Started(started)) => started,
         Answer::Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
-        Answer::Err(why) | Answer::Refused(mycelium::flow::Refusal { why, .. }) => {
-            return Err(io::Error::other(why));
+        Answer::Err(why) => return Err(io::Error::other(why)),
+        Answer::Refused(refused) => {
+            return Err(io::Error::other(refused_by(refused, unhoused.as_deref())));
         }
     };
     if let Some(elsewhere) = began_elsewhere(&folders, &started) {
@@ -9364,18 +9369,34 @@ fn taken_as(asked: &mut Sprout, took: Option<&str>) {
 /// here is of ([`mycelium::sprout::unhoused`]), it says that in place
 /// of having named no place, so its asker reads why the link gave it
 /// none; its session is told what to clone by the node that judges it.
+///
+/// One that names a repository as a tree spells it, which no checkout
+/// here fetches from ([`mycelium::sprout::spelled_unhoused`]), begins
+/// with none too, and goes to the node as it was said: only that it
+/// is asked so is said here, and the repository is answered, as a
+/// place says what its checkout fetches from, for what is said where
+/// the node refuses it ([`refused_by`]). Any other sprout answers
+/// none.
 fn with_none(
     asked: &mut Sprout,
     judged: &mycelium::sprout::Sprouted,
     (cwd, home, here): (&Path, &Path, &str),
-) {
+) -> Option<String> {
     use mycelium::sprout;
     let own = |sprouted: &sprout::Sprouted| {
         let folder = sprouted.start.folder.as_deref();
         folder.and_then(sprout::own_id).is_some()
     };
-    if asked.folder.is_some() || !own(judged) {
-        return;
+    if !own(judged) {
+        return None;
+    }
+    if let Some(named) = asked.folder.as_deref() {
+        let said = sprout::spelled_unhoused(named, cwd, home, &sprout::ThisDisk)?;
+        tell!(
+            "mycelium sprout: no checkout here fetches from {said}, so it is asked to begin \
+             with none, in a folder of its own, its session told to clone it"
+        );
+        return Some(said);
     }
     match sprout::unhoused(&sprout::Seed::of(&asked.words), home, &sprout::ThisDisk) {
         Some(led_to) => tell!(
@@ -9393,6 +9414,25 @@ fn with_none(
     };
     if sprout::starting(&said, cwd, home, here, &sprout::ThisDisk).is_ok_and(|said| own(&said)) {
         *asked = said;
+    }
+    None
+}
+
+/// Why the node refused a sprout, as `mycelium sprout` says it:
+/// `refused`'s own words, and after them, where it was asked to begin
+/// with none for `unhoused`, a repository named as a tree spells it
+/// that no checkout here fetches from ([`with_none`]), and was refused
+/// as no place, what to ask in its stead. Only a node from before
+/// such a sprout began with none refuses it so, and its words say
+/// only that no checkout here fetches from it.
+fn refused_by(refused: mycelium::flow::Refusal, unhoused: Option<&str>) -> String {
+    match unhoused {
+        Some(said) if refused.code == mycelium::flow::Code::NoSuchPlace => format!(
+            "{}; this machine's node is from before a repository with no checkout here \
+             began with none: ask it `--in none`, and name {said} in the words",
+            refused.why
+        ),
+        _ => refused.why,
     }
 }
 
@@ -9413,7 +9453,11 @@ fn tilde_as_home(named: PathBuf) -> PathBuf {
 /// The folder or place a sprout's `--in` names as `named`, said from
 /// `cwd`, or why it names neither. A place's name goes to the node as
 /// said, since made whole it would name a folder here rather than the
-/// place. A folder is made whole from `cwd`. One said from where the
+/// place, and so does a repository named as a tree spells it
+/// ([`mycelium::sprout::spells_repository`]): until 11 December 2026
+/// that one was made whole, and refused as no folder here whether a
+/// checkout here was its or none was. A folder is made whole from
+/// `cwd`. One said from where the
 /// command stands that `cwd` ends in already, and that isn't on this
 /// machine so made, is refused before anything is asked: said from
 /// within a zone of a tree, a zone's path names that path again below
@@ -9425,7 +9469,10 @@ fn folder_named(
     named: PathBuf,
     cwd: &Path,
 ) -> io::Result<Result<PathBuf, mycelium::flow::Refusal>> {
-    if mycelium::sprout::place_named(&named, cwd, &mycelium::sprout::ThisDisk).is_some() {
+    let disk = &mycelium::sprout::ThisDisk;
+    if mycelium::sprout::place_named(&named, cwd, disk).is_some()
+        || mycelium::sprout::spells_repository(&named, cwd, disk)
+    {
         return Ok(Ok(named));
     }
     let whole = std::path::absolute(&named)?;
