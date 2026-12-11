@@ -2417,14 +2417,7 @@ The lines are:
    most: the address it always has where it lists that one, and
    of the rest those it lists last, since a session lists the
    address it signs with first and its older ones oldest first,
-   whether its body reads as a session or not. The list is read
-   as the node holds it: in the order said, or, where it holds
-   the session only as a stub another node passed on of it
-   (`relayedFrom`, below), sorted, since such a stub lists its
-   addresses by their spelling. There the first is the first by
-   spelling and those kept of more than 64 the last by spelling,
-   whichever were said last, so the address a session signs with
-   may be let go there and a worker take it. Until 11 December
+   whether its body reads as a session or not. Until 11 December
    2026 the first 64 were held, so a session that listed more
    lost its newest to a worker that named itself so. The
    refusal is made as a worker says its presence, so a worker
@@ -5890,9 +5883,15 @@ Three seams shape a link:
   on another crosses this node, which judges it as it judges any word
   of a worker's. Never one machine's that is no worker to another such,
   which link each other themselves. A stub is built field by field:
-  `session`, the `addresses` no other session living, parked or woken
-  goes by, in upper case, each once and in the order of their spelling,
-  which may be none, `relayedFrom` naming the machine it lives
+  `session`, of the `addresses` its session is judged by, 64 at most
+  as a worker's refusal reads them, those no other session living,
+  parked or woken goes by, which may be none, in upper case, each once
+  and in the order its session said them, so the node told judges the
+  session by no address its own node doesn't, and names it by the one
+  it signs with unless another session goes by that one; until 11
+  December 2026 a stub listed every address by its spelling, and of
+  more than 64 the two nodes went by other names.
+  Then `relayedFrom` naming the machine it lives
   on, and `state` and `title` shown as a log line shows them, cut
   to 120 characters, with `fence` where it is `none`, `fence` or
   `strict` and the machine told isn't linked as a worker, so a
@@ -27830,9 +27829,7 @@ in either case. Where the name is no cell's address, a cell is named
 by another address its session's presence says it goes by, of those
 its presence is judged by, which a worker may not take (sixty-four
 at most, its own address among them, and of more the ones it says
-last, as the node holds its list: in the order said, or sorted
-where it holds the session only as a stub another node passed on,
-`relayedFrom`), or by
+last), or by
 words of its title. Whatever else is named so, a cell is named by
 the last eight letters of its session's id too, in either case. One
 cell named so is picked; two or more are several, said as below,

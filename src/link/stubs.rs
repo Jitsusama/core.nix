@@ -230,16 +230,17 @@ struct Before {
 }
 
 impl Before {
-    /// The addresses `body` names, read from it only where this is
-    /// the first making to hold that very body.
-    fn named(&mut self, body: &Arc<Value>) -> Arc<[String]> {
+    /// The addresses `body`, a presence of `session`, names, read
+    /// from it only where this is the first making to hold that very
+    /// body.
+    fn named(&mut self, session: &str, body: &Arc<Value>) -> Arc<[String]> {
         let making = self.making;
         let named = self
             .names
             .entry(Arc::as_ptr(body).addr())
             .or_insert_with(|| Named {
                 body: Arc::clone(body),
-                names: addresses(body).into(),
+                names: addresses(session, body).into(),
                 making,
             });
         debug_assert!(
@@ -413,7 +414,7 @@ fn make(
             made.push(None);
             continue;
         };
-        let own = own_of(&before.named(&presence.body), &held);
+        let own = own_of(&before.named(&presence.session, &presence.body), &held);
         let was = before.stubs.get(&presence.session);
         let stands = was.filter(|was| {
             std::ptr::eq(was.body.as_ptr(), Arc::as_ptr(&presence.body))
@@ -851,7 +852,7 @@ pub fn beside(
     for (machine, sessions) in of {
         left += sessions.len().saturating_sub(MOST_FROM);
         for (session, presence) in sessions.into_iter().take(MOST_FROM) {
-            let own = own_of(&addresses(&presence.body), &held);
+            let own = own_of(&addresses(&presence.session, &presence.body), &held);
             let mut stub = stub_of(presence, machine, &own);
             if let Some(said) = stub.as_object_mut() {
                 said.remove(FENCE);
@@ -1308,7 +1309,7 @@ fn lapses_at(since: i64, linked: Option<i64>) -> i64 {
 fn held_by(presences: &[Presence], now: i64, before: &mut Before) -> HashMap<String, usize> {
     let mut held = HashMap::new();
     for presence in (presences.iter()).filter(|presence| super::kept_standing(presence)) {
-        let names = before.named(&presence.body);
+        let names = before.named(&presence.session, &presence.body);
         for name in names.iter() {
             if super::holds_name(presence, name, now) {
                 *held.entry(name.clone()).or_default() += 1;
@@ -1329,22 +1330,23 @@ fn own_of(names: &[String], held: &HashMap<String, usize>) -> Vec<String> {
     names.iter().filter(alone).cloned().collect()
 }
 
-/// The addresses `body` names, in an address's shape alone, upper case,
-/// each once.
-fn addresses(body: &Value) -> Vec<String> {
+/// The addresses `body`, a presence of `session`, is judged by
+/// ([`crate::forage::judged_by`]), upper case, each once, in the order
+/// it said them. A stub lists them so, and the node that holds only
+/// the stub judges it by the same list its session's own node does:
+/// laid by spelling, the one a session signs with was no longer first,
+/// and of more than are judged the stub's node kept another 64.
+fn addresses(session: &str, body: &Value) -> Vec<String> {
     #[cfg(test)]
     super::built::one("names");
-    let mut named: Vec<String> = body
-        .get("addresses")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .filter(|address| crate::forage::is_address(address))
-        .map(str::to_ascii_uppercase)
-        .collect();
-    named.sort();
-    named.dedup();
+    let listed = body.get("addresses").unwrap_or(&Value::Null);
+    let mut named: Vec<String> = Vec::new();
+    for address in crate::forage::judged_by(session, listed) {
+        let address = address.to_ascii_uppercase();
+        if !named.contains(&address) {
+            named.push(address);
+        }
+    }
     named
 }
 
@@ -2018,6 +2020,120 @@ mod tests {
             "nor as another session's id: {to_tern:?}"
         );
         assert!(to_tern.unsaid.is_empty(), "{to_tern:?}");
+    }
+
+    #[test]
+    fn a_stub_names_what_its_session_is_judged_by_in_the_order_it_said() {
+        // Proves a stub names its session's addresses as the session
+        // said them, the one it signs with first and each once, and of
+        // more than a presence is judged by only those its own node
+        // judges ([`crate::forage::judged_by`]), whether a home node
+        // tells it or a room tells its maker. Laid by spelling, as each
+        // was until 11 December, the node that held only the stub judged
+        // another 64 than the session's own node did, and reached the
+        // session by none of the names it had taken last.
+        let said = ["ZULU01", "ALFA01", "mike01", "ALFA01"];
+        let many: Vec<String> = (0..70).rev().map(|n| format!("TERN{n:02}")).collect();
+        let many: Vec<&str> = many.iter().map(String::as_str).collect();
+        let presences = [lane("k1", "kestrel", &said), lane("k2", "kestrel", &many)];
+        let judged = crate::forage::judged_by("k2", &json!(many));
+
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
+        let (to_a_maker, _) = beside(&presences, "osprey", &BTreeSet::new());
+
+        assert_eq!(
+            to_tern.stubs["k1"]["addresses"],
+            json!(["ZULU01", "ALFA01", "MIKE01"]),
+            "a home node's stub lists them otherwise than its session said them"
+        );
+        assert_eq!(
+            to_tern.stubs["k2"]["addresses"],
+            json!(judged),
+            "a home node's stub lists other than the 64 its session is judged by here"
+        );
+        assert_eq!(
+            to_a_maker["k1"]["addresses"],
+            json!(["ZULU01", "ALFA01", "MIKE01"]),
+            "a room's stub lists them otherwise than its session said them"
+        );
+        assert_eq!(
+            to_a_maker["k2"]["addresses"],
+            json!(judged),
+            "a room's stub lists other than the 64 its session is judged by here"
+        );
+    }
+
+    #[test]
+    fn a_stub_names_what_another_session_lists_and_is_no_longer_judged_by() {
+        // Proves an address counts against another session's stub only
+        // where the session that lists it is still judged by it. One
+        // listing seventy-one is judged by the first and the newest
+        // sixty-three, so each of its seven oldest is free for another
+        // session to go by, and that one's stub names it; an address
+        // both are judged by is still told of neither.
+        let many: Vec<String> = ["KEST00".to_owned()]
+            .into_iter()
+            .chain((1..=70).map(|n| format!("PAST{n:02}")))
+            .collect();
+        let many: Vec<&str> = many.iter().map(String::as_str).collect();
+        let presences = [
+            lane("k1", "kestrel", &many),
+            lane("k2", "kestrel", &["ZULU01", "PAST01", "PAST70"]),
+        ];
+
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
+
+        assert_eq!(
+            to_tern.stubs["k2"]["addresses"],
+            json!(["ZULU01", "PAST01"]),
+            "a name its lister let go was held against another, or a shared one was told"
+        );
+        let of_many = to_tern.stubs["k1"]["addresses"].as_array().expect("a list");
+        assert!(
+            !of_many.contains(&json!("PAST01")),
+            "one let go is listed: {of_many:?}"
+        );
+        assert!(
+            !of_many.contains(&json!("PAST70")),
+            "a shared one is told: {of_many:?}"
+        );
+        assert_eq!(
+            of_many.len(),
+            63,
+            "the first and the newest 63, less the shared one"
+        );
+    }
+
+    #[test]
+    fn a_stub_keeps_its_sessions_own_address_and_says_a_name_once_in_any_case() {
+        // Proves a stub of a session listing more than are judged keeps
+        // the address the session always has, though it stands among
+        // the oldest, in both makings; and that a name is judged as
+        // said and only then laid in capitals and said once, so one
+        // said again in small letters among the newest costs the stub
+        // that place, as it costs the session's own node.
+        let lane_of = "20261205-0a1b2c3dkest0002";
+        let mut said = vec!["SIGN01".to_owned(), "KEST0002".to_owned()];
+        said.extend((1..=67).map(|n| format!("PAST{n:02}")));
+        said.push("past67".to_owned());
+        let said: Vec<&str> = said.iter().map(String::as_str).collect();
+        let presences = [lane(lane_of, "kestrel", &said)];
+        let mut judged = vec!["SIGN01".to_owned(), "KEST0002".to_owned()];
+        judged.extend((7..=67).map(|n| format!("PAST{n:02}")));
+
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
+        let (to_a_maker, _) = beside(&presences, "osprey", &BTreeSet::new());
+
+        assert_eq!(
+            to_tern.stubs[lane_of]["addresses"],
+            json!(judged),
+            "a home node's stub: not the first, its own and the newest, each once"
+        );
+        assert_eq!(
+            to_a_maker[lane_of]["addresses"],
+            json!(judged),
+            "a room's stub: not the first, its own and the newest, each once"
+        );
     }
 
     #[test]
