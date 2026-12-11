@@ -762,7 +762,7 @@ let
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "    let limit = const {";
       must = [ ];
     };
-    "a reader ending a line at a raw borrow" = {
+    "a reader ending a line at a raw borrow a semicolon closes" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "    let length = &raw const made;";
       must = [ ];
     };

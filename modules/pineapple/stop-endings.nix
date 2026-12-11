@@ -445,9 +445,9 @@ let
       # after it is the type's own, as where a list's length is a
       # division. An `=` the type itself holds, as a comparison in
       # a generic's braces or a trait's named type does, ends it
-      # early: ahead of the `i32` it leaves the declaration unseen,
-      # as one typed by another name for `i32` is, and after the
-      # `i32` the line is said as one no status is read from.
+      # early: ahead of the `i32` nothing says the declaration, as
+      # nothing says one typed by another name for `i32`, and after
+      # the `i32` the line is said (`unseen`).
       int = "([^=/]|/[^=/])*i32([^=/]|/[^=/])*";
       # The five marks outside ASCII that Rust's lexer takes as
       # blanks, by their numbers, so each is seen here.
