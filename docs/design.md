@@ -2106,9 +2106,9 @@ works the same way everywhere.
   to disk, and that program started again in the same session, as an
   update starts it, takes up the copies it kept, numbered and timed as
   they were, where the list began empty again (until 2026-12-11). A list
-  another session left goes with its files, so a copy ends when its
-  session does, and none is kept that a password manager marks secret. A
-  copy's mark says what it is:
+  another session left goes with its files as that program next starts,
+  so no session is shown another's copies, and none is kept that a
+  password manager marks secret. A copy's mark says what it is:
   several lines, a link, an address, a path and a number each wear their
   own, plain text the clipboard's, and a picture a picture's. A picture's
   row is named by its size, and the picture itself shows in the drawer
