@@ -1002,7 +1002,7 @@ impl<Out: Write> Window<Out> {
         let says = Says {
             mode,
             named: self.record_names().unwrap_or(&self.cell.name),
-            standing: self.cell.standing,
+            standing: self.shown_stands(),
             // A note on the line names the chord to Normal in its own
             // words where it says one, and twice is once too many.
             leaves: self.leaves.as_deref().filter(|_| beside.is_none()),
@@ -11926,6 +11926,26 @@ mod tests {
         assert_eq!(said("GATE01").as_deref(), Some("GATE01"));
         opened.until("gate heard this");
         assert_eq!(opened.window.record_says(), None, "the record stayed");
+    }
+
+    #[test]
+    fn a_cell_under_a_record_is_counted_among_those_that_need_him() {
+        let record = "echo all said in $1; sleep 30";
+        let mut opened = recorded_by("echo the gate; sleep 30", record);
+        let mut gate = says("GATE01", "Gate on a Room", "needs-you");
+        gate["id"] = json!("s1");
+        let needs = Told::Node(Heard::Answer(json!({"changed": [gate]})));
+        opened.window.hear(needs).expect("it hears");
+        // Shown, the cell says on its own screen that it needs him,
+        // and the bar counts the other alone.
+        let counts = |opened: &Opened| at_right(&opened.rows()[13]).to_owned();
+        assert_eq!(counts(&opened), "W 1 more needs you");
+        // Its record says how no cell stands, so the bar counts it.
+        records(&mut opened);
+        assert_eq!(counts(&opened), "W 2 need you");
+        runs(&mut opened, "q");
+        back_at_the_gate(&mut opened, ":q");
+        assert_eq!(counts(&opened), "W 1 more needs you");
     }
 
     /// What the bar opens with: the name two squares of nothing end,
