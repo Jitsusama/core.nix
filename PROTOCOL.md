@@ -23010,7 +23010,14 @@ no machine out as that one. Such a sprout names no `folder`, since
 the asking hold's tree isn't on that room and a folder named there
 could be another session's, and it names a `zone`, a path of plain
 parts within the checkout, as a `"Start"` carries one; a `zone` with
-no `on` is refused. It may name `once`, its asker's own name for
+no `on` is refused. An `on` that names this machine itself, with no
+`zone`, is taken as one that names none: the lane begins here, below
+its asker's hold, in the `folder` it names within that hold's tree
+where it names one. With a `zone` this machine is refused as any
+machine that is no room beside it, since it cuts no tree for one.
+That refusal, and the one of a `zone` with no `on`, each end by
+saying that the zone left out begins the lane here. It may name
+`once`, its asker's own name for
 the start, as a `"Start"` carries one and for as long: asked again
 under it by the same cell, the lane that began, landing or landed,
 is answered and the room is asked no second; the same name from
@@ -23290,7 +23297,8 @@ as its own account, and such a hold is told nothing of the machines
 beside this one; where this machine keeps none as having made it, so
 is no room; where the node lists no session or more than one in that
 hold; where that session's presence names no quest, or what is no
-quest's id; where `on` names this machine, the machine kept as having
+quest's id; where `on` names this machine, told that its session
+runs a command there itself, the machine kept as having
 made it, or any other that is no room beside this one as a sprout may
 name one, above, by any of its three words. A hold is held to no
 count of its runs: the room asked counts what it runs for the asking
