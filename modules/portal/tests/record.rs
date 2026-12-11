@@ -194,9 +194,9 @@ fn a_record_longer_than_its_terminal_keeps_says_how_many_rows_came_before() {
     let mut running = Running::start(asked);
     running.until("reply 12");
     let first = running.written.first().expect("a first row");
-    let before = "4 rows came before these, and aren't kept here";
+    let before = "5 rows came before these, and aren't kept here";
     assert!(first.contains(before), "its first row: {first:?}");
-    let oldest = running.written.iter().any(|row| row.contains("reply 4"));
+    let oldest = running.written.iter().any(|row| row.contains("reply 5"));
     assert!(!oldest, "a row not kept was written: {:?}", running.written);
 }
 

@@ -242,11 +242,14 @@ impl Shown {
 
     /// The newest rows of a page `drawn` from its top, as many as
     /// its terminal keeps less a tenth, under a first row that says
-    /// how many came before. The tenth is room for what the page
-    /// gains, so it isn't cut again at every row it's written.
+    /// how many came before and an empty one that parts it from
+    /// them: the rows begin wherever the count falls, mid-sentence
+    /// as often as not, and the count isn't the talk's. The tenth
+    /// is room for what the page gains, so it isn't cut again at
+    /// every row it's written.
     fn newest(&self, drawn: &[u8], inks: &Inks) -> io::Result<Vec<u8>> {
         let keeps = self.keeps.unwrap_or(usize::MAX);
-        let held = (keeps - keeps / 10).saturating_sub(1).max(1);
+        let held = (keeps - keeps / 10).saturating_sub(2).max(1);
         let before = rows(drawn).saturating_sub(held);
         let from = ends(drawn).nth(before.saturating_sub(1)).unwrap_or(0);
         let said = format!(
@@ -258,6 +261,9 @@ impl Shown {
         let mut newest = Vec::with_capacity(drawn.len() - from);
         for piece in broken(&said.text, room.unwrap_or(0)) {
             row(Kind::Missing, &said, piece, inks, &mut newest)?;
+        }
+        if !drawn[from..].starts_with(b"\r\n") {
+            newest.extend_from_slice(b"\r\n");
         }
         newest.extend_from_slice(&drawn[from..]);
         Ok(newest)
@@ -692,14 +698,15 @@ mod tests {
         };
         let before = |count: &str| {
             let ink = "\u{1b}[38;5;7m";
-            format!("{ink} {count} rows came before these, and aren't kept here{END}")
+            format!("{ink} {count} rows came before these, and aren't kept here{END}\r\n")
         };
         let mut talk = page(&(1..=12).map(said).collect::<Vec<_>>());
-        // A terminal that keeps ten rows is written eight under the
-        // count: a tenth of what it keeps is left for what's gained.
+        // A terminal that keeps ten rows is written seven under the
+        // count and the row that parts it from them: a tenth of what
+        // it keeps is left for what's gained.
         let mut shown = Shown::default();
         shown.keeping(Some(10));
-        let newest = format!("{}{}", before("4"), rows(5, 12));
+        let newest = format!("{}{}", before("5"), rows(6, 12));
         assert_eq!(written(&mut shown, &talk, &INKS), newest, "its newest");
         // A row gained that the terminal keeps is written on.
         talk.take(&said(13).to_string());
@@ -710,7 +717,7 @@ mod tests {
         );
         // One more would scroll the count off: the page is cut again.
         talk.take(&said(14).to_string());
-        let again = format!("{CLEARED}{}{}", before("6"), rows(7, 14));
+        let again = format!("{CLEARED}{}{}", before("7"), rows(8, 14));
         assert_eq!(written(&mut shown, &talk, &INKS), again, "cut again");
         // Told nothing of what's kept, every row is written.
         let whole = written(&mut Shown::default(), &talk, &INKS);
