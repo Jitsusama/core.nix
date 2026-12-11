@@ -18,7 +18,17 @@
 //! ends this process the second a call starts (summarizer.rs), and the
 //! asking with it.
 //!
-//! Nothing is asked for unless the memory free and the group's file
+//! Only cache that's surely idle is asked for: what the group's
+//! `memory.stat` counts as inactive, less all that is mapped, dirty or
+//! being written back, as jobs-sorter's revive.rs counts it and for its
+//! reason, that an ask for cache which outruns the idle goes on to the
+//! pages programs map, their own code among them, before it says so.
+//! Each step is no more than that figure as it reads then. The jobs
+//! sorter asks the same group for the same cache when memory runs low,
+//! so this isn't alone there, and what the other took is simply not
+//! there to ask for.
+//!
+//! Nothing is asked for unless the memory free and the group's idle
 //! cache together cover the model: cache given up for a load that then
 //! can't happen is read again from the disk for nothing, and given up
 //! again at every try. Cache charged elsewhere, to the system's services
@@ -41,13 +51,17 @@ pub const STEP: u64 = 1 << 30;
 /// the ask freed is counted in `MemFree` when it's read again.
 const BETWEEN: Duration = Duration::from_secs(1);
 
+/// The least idle cache worth an ask: under it the group has no more to
+/// give that's surely idle.
+const LEAST: u64 = 1 << 20;
+
 /// The memory an ask is made of, so a case can stand in for the kernel.
 pub trait Memory {
     /// The memory no program or cache holds, in bytes.
     fn free(&mut self) -> Result<u64, String>;
-    /// The file cache the user's group holds, which an ask can take, in
+    /// The file cache the user's group holds that's surely idle, in
     /// bytes.
-    fn cache(&mut self) -> Result<u64, String>;
+    fn idle(&mut self) -> Result<u64, String>;
     /// Asks the user's group to give `bytes` of its file cache back. The
     /// kernel answers an ask it met only in part with `EAGAIN`.
     fn ask(&mut self, bytes: u64) -> io::Result<()>;
@@ -59,62 +73,84 @@ pub trait Memory {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Unmade {
     /// It can't be made now, and may be later: the memory free and the
-    /// group's cache don't cover it, the group gave all it could, or
-    /// other programs took what the asks freed.
+    /// group's idle cache don't cover it, the group gave all it could,
+    /// or other programs took what the asks freed.
     Short(String),
     /// The kernel wouldn't be read or asked, which waiting doesn't mend.
     Failed(String),
 }
 
-/// Makes `needed` bytes of memory free, asking the user's group for file
-/// cache a step at a time, and gives how many asks it took: none when
-/// that much is free already.
+/// The room, made: how many asks it took, none when it was free
+/// already, and the memory free before the first and after the last,
+/// in bytes.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Made {
+    pub asks: u32,
+    pub before: u64,
+    pub after: u64,
+}
+
+/// Makes `needed` bytes of memory free, asking the user's group for its
+/// idle cache a step at a time.
 ///
 /// # Errors
 ///
 /// Why the room isn't made, as [`Unmade`] says.
-pub fn make(needed: u64, memory: &mut dyn Memory) -> Result<u32, Unmade> {
-    let gb = |bytes: u64| bytes >> 30;
-    let free = memory.free().map_err(Unmade::Failed)?;
-    if free >= needed {
-        return Ok(0);
+pub fn make(needed: u64, memory: &mut dyn Memory) -> Result<Made, Unmade> {
+    let mib = |bytes: u64| bytes >> 20;
+    let before = memory.free().map_err(Unmade::Failed)?;
+    if before >= needed {
+        return Ok(Made {
+            asks: 0,
+            before,
+            after: before,
+        });
     }
-    let cache = memory.cache().map_err(Unmade::Failed)?;
-    if free.saturating_add(cache) < needed {
+    let idle = memory.idle().map_err(Unmade::Failed)?;
+    if before.saturating_add(idle) < needed {
         return Err(Unmade::Short(format!(
-            "the summarizer waits for {} GB free, and {} GB is, with {} GB of cache its group \
-             could give",
-            gb(needed),
-            gb(free),
-            gb(cache)
+            "the summarizer waits for {} MiB free, and {} MiB is, with {} MiB of idle cache its \
+             group could give",
+            mib(needed),
+            mib(before),
+            mib(idle)
         )));
     }
     // Twice what the room needs when nothing else takes memory, since
     // what else runs takes some of what each ask frees; past that the
     // asks would only race it, at the cost of its cache.
     let mut allowed =
-        u32::try_from((needed - free).div_ceil(STEP).saturating_mul(2)).unwrap_or(u32::MAX);
+        u32::try_from((needed - before).div_ceil(STEP).saturating_mul(2)).unwrap_or(u32::MAX);
     let mut gave_out = false;
     let mut asks = 0;
     loop {
         let free = memory.free().map_err(Unmade::Failed)?;
         if free >= needed {
-            return Ok(asks);
+            return Ok(Made {
+                asks,
+                before,
+                after: free,
+            });
         }
-        if asks == allowed {
-            let why = if gave_out {
-                "its group having given the cache it could"
+        // No more than is surely idle now, which other programs and the
+        // asks before this one have changed.
+        let step = STEP
+            .min(needed - free)
+            .min(memory.idle().map_err(Unmade::Failed)?);
+        if asks == allowed || step < LEAST {
+            let why = if gave_out || step < LEAST {
+                "its group having given the idle cache it could"
             } else {
                 "other programs taking what its group's cache freed"
             };
             return Err(Unmade::Short(format!(
-                "the summarizer waits for {} GB free, and {} GB is after {asks} asks, {why}",
-                gb(needed),
-                gb(free)
+                "the summarizer waits for {} MiB free, and {} MiB is after {asks} asks, {why}",
+                mib(needed),
+                mib(free)
             )));
         }
         asks += 1;
-        match memory.ask(STEP.min(needed - free)) {
+        match memory.ask(step) {
             Ok(()) => {}
             // What the group could give is given, so this ask is the
             // last, and the memory free is read once more after it.
@@ -124,10 +160,10 @@ pub fn make(needed: u64, memory: &mut dyn Memory) -> Result<u32, Unmade> {
             }
             Err(error) => {
                 return Err(Unmade::Failed(format!(
-                    "the summarizer needs {} GB free, and {} GB is, with its group's cache \
+                    "the summarizer needs {} MiB free, and {} MiB is, with its group's cache \
                      not to be asked for: {error}",
-                    gb(needed),
-                    gb(free)
+                    mib(needed),
+                    mib(free)
                 )));
             }
         }
@@ -168,11 +204,11 @@ impl Memory for Kernel {
         said(&meminfo, "MemFree:").ok_or_else(|| "/proc/meminfo says no MemFree".to_owned())
     }
 
-    fn cache(&mut self) -> Result<u64, String> {
+    fn idle(&mut self) -> Result<u64, String> {
         let stat = self.group()?.join("memory.stat");
         let read = fs::read_to_string(&stat)
             .map_err(|why| format!("reading {}: {why}", stat.display()))?;
-        cache_in(&read).ok_or_else(|| format!("{} says no file cache", stat.display()))
+        idle_in(&read).ok_or_else(|| format!("{} doesn't say its idle cache", stat.display()))
     }
 
     fn ask(&mut self, bytes: u64) -> io::Result<()> {
@@ -195,16 +231,23 @@ pub fn said(meminfo: &str, field: &str) -> Option<u64> {
     Some(kilobytes * 1024)
 }
 
-/// The file cache a group's `memory.stat` says it holds, in bytes: what
-/// a file backs, read lately or not, and not the shared memory its
-/// `file` line counts too, which an ask for cache alone leaves.
-fn cache_in(stat: &str) -> Option<u64> {
+/// The file cache a group's `memory.stat` counts that nothing maps and
+/// no write holds, in bytes: its inactive cache less all that is
+/// mapped, dirty or being written back, as jobs-sorter's revive.rs
+/// counts it. Those may be the same pages or others, so it's a floor
+/// under what is idle, never more than it.
+fn idle_in(stat: &str) -> Option<u64> {
     let line = |name: &str| -> Option<u64> {
         stat.lines()
             .find_map(|line| line.strip_prefix(name))
             .and_then(|bytes| bytes.trim().parse().ok())
     };
-    Some(line("inactive_file ")?.saturating_add(line("active_file ")?))
+    Some(
+        line("inactive_file ")?
+            .saturating_sub(line("file_mapped ")?)
+            .saturating_sub(line("file_dirty ")?)
+            .saturating_sub(line("file_writeback ")?),
+    )
 }
 
 /// The folder of the group everything a user runs is under, from
@@ -233,15 +276,17 @@ pub mod stand_in {
 
     pub struct Stood {
         pub free: u64,
-        /// The cache the group says it holds.
-        pub cache: u64,
-        /// The cache the group gives when asked, all it holds unless a
-        /// case says less.
+        /// The idle cache the group says it holds.
+        pub idle: u64,
+        /// The cache the group gives when asked, all it says is idle
+        /// unless a case says less.
         pub gives: u64,
         /// What other programs take of the memory free at each pause.
         pub taken: u64,
         /// What other programs leave free at each pause.
         pub comes: u64,
+        /// What other programs take up of the idle cache at each pause.
+        pub wakes: u64,
         /// What the kernel answers an ask with, in place of giving.
         pub refuses: Option<io::ErrorKind>,
         pub asked: Vec<u64>,
@@ -249,13 +294,14 @@ pub mod stand_in {
     }
 
     impl Stood {
-        pub fn with(free: u64, cache: u64) -> Self {
+        pub fn with(free: u64, idle: u64) -> Self {
             Self {
                 free,
-                cache,
-                gives: cache,
+                idle,
+                gives: idle,
                 taken: 0,
                 comes: 0,
+                wakes: 0,
                 refuses: None,
                 asked: Vec::new(),
                 paused: Vec::new(),
@@ -268,8 +314,8 @@ pub mod stand_in {
             Ok(self.free)
         }
 
-        fn cache(&mut self) -> Result<u64, String> {
-            Ok(self.cache)
+        fn idle(&mut self) -> Result<u64, String> {
+            Ok(self.idle)
         }
 
         fn ask(&mut self, bytes: u64) -> io::Result<()> {
@@ -279,7 +325,7 @@ pub mod stand_in {
             }
             let given = bytes.min(self.gives);
             self.gives -= given;
-            self.cache -= given;
+            self.idle -= given;
             self.free += given;
             if given < bytes {
                 return Err(io::ErrorKind::WouldBlock.into());
@@ -290,6 +336,8 @@ pub mod stand_in {
         fn pause(&mut self, time: Duration) {
             self.paused.push(time);
             self.free = (self.free + self.comes).saturating_sub(self.taken);
+            self.idle = self.idle.saturating_sub(self.wakes);
+            self.gives = self.gives.min(self.idle);
         }
     }
 }
@@ -299,10 +347,21 @@ mod tests {
     use super::stand_in::{GIB, Stood};
     use super::*;
 
+    fn short(why: &str) -> Result<Made, Unmade> {
+        Err(Unmade::Short(why.to_owned()))
+    }
+
     #[test]
     fn memory_free_already_is_asked_for_nothing() {
         let mut memory = Stood::with(17 * GIB, 9 * GIB);
-        assert_eq!(make(16 * GIB, &mut memory), Ok(0));
+        assert_eq!(
+            make(16 * GIB, &mut memory),
+            Ok(Made {
+                asks: 0,
+                before: 17 * GIB,
+                after: 17 * GIB
+            })
+        );
         assert!(
             memory.asked.is_empty(),
             "cache was asked for with the room free: {:?}",
@@ -313,7 +372,15 @@ mod tests {
     #[test]
     fn the_room_is_made_a_step_at_a_time_with_a_pause_after_each() {
         let mut memory = Stood::with(11 * GIB + GIB / 2, 9 * GIB);
-        assert_eq!(make(16 * GIB, &mut memory), Ok(5));
+        assert_eq!(
+            make(16 * GIB, &mut memory),
+            Ok(Made {
+                asks: 5,
+                before: 11 * GIB + GIB / 2,
+                after: 16 * GIB
+            }),
+            "what it took, and the memory free before and after, aren't said as they were"
+        );
         assert_eq!(
             memory.asked,
             [GIB, GIB, GIB, GIB, GIB / 2],
@@ -323,23 +390,17 @@ mod tests {
             memory.paused, [BETWEEN; 5],
             "the kernel is left be after every ask"
         );
-        assert_eq!(
-            memory.free,
-            16 * GIB,
-            "no more was freed than the model takes"
-        );
     }
 
     #[test]
-    fn cache_that_cant_cover_the_room_is_left_alone() {
+    fn idle_cache_that_cant_cover_the_room_is_left_alone() {
         let mut memory = Stood::with(3 * GIB, 6 * GIB);
         assert_eq!(
             make(16 * GIB, &mut memory),
-            Err(Unmade::Short(
-                "the summarizer waits for 16 GB free, and 3 GB is, with 6 GB of cache its \
-                 group could give"
-                    .to_owned()
-            ))
+            short(
+                "the summarizer waits for 16384 MiB free, and 3072 MiB is, with 6144 MiB of \
+                 idle cache its group could give"
+            )
         );
         assert!(
             memory.asked.is_empty(),
@@ -349,16 +410,33 @@ mod tests {
     }
 
     #[test]
+    fn a_step_is_no_more_than_is_idle_then_and_ends_when_none_is() {
+        let mut memory = Stood::with(14 * GIB, 2 * GIB + GIB / 2);
+        memory.wakes = GIB;
+        assert_eq!(
+            make(16 * GIB, &mut memory),
+            short(
+                "the summarizer waits for 16384 MiB free, and 15872 MiB is after 2 asks, its \
+                 group having given the idle cache it could"
+            )
+        );
+        assert_eq!(
+            memory.asked,
+            [GIB, GIB / 2],
+            "an ask went past the cache idle as it was made, onto pages programs use"
+        );
+    }
+
+    #[test]
     fn a_group_that_gives_out_short_of_the_room_ends_the_asking() {
         let mut memory = Stood::with(13 * GIB, 5 * GIB);
         memory.gives = GIB + GIB / 2;
         assert_eq!(
             make(16 * GIB, &mut memory),
-            Err(Unmade::Short(
-                "the summarizer waits for 16 GB free, and 14 GB is after 2 asks, its group \
-                 having given the cache it could"
-                    .to_owned()
-            ))
+            short(
+                "the summarizer waits for 16384 MiB free, and 14848 MiB is after 2 asks, its \
+                 group having given the idle cache it could"
+            )
         );
         assert_eq!(
             memory.asked,
@@ -373,7 +451,7 @@ mod tests {
         memory.gives = GIB / 2;
         memory.comes = GIB / 2;
         assert_eq!(
-            make(16 * GIB, &mut memory),
+            make(16 * GIB, &mut memory).map(|made| made.asks),
             Ok(1),
             "the memory free wasn't read again after the last ask"
         );
@@ -385,11 +463,10 @@ mod tests {
         memory.taken = GIB;
         assert_eq!(
             make(16 * GIB, &mut memory),
-            Err(Unmade::Short(
-                "the summarizer waits for 16 GB free, and 14 GB is after 4 asks, other \
+            short(
+                "the summarizer waits for 16384 MiB free, and 14336 MiB is after 4 asks, other \
                  programs taking what its group's cache freed"
-                    .to_owned()
-            ))
+            )
         );
         assert_eq!(
             memory.asked.len(),
@@ -408,8 +485,8 @@ mod tests {
         };
         assert!(
             why.starts_with(
-                "the summarizer needs 16 GB free, and 14 GB is, with its group's cache not to \
-                 be asked for: "
+                "the summarizer needs 16384 MiB free, and 14336 MiB is, with its group's cache \
+                 not to be asked for: "
             ),
             "said otherwise: {why}"
         );
@@ -427,11 +504,20 @@ mod tests {
     }
 
     #[test]
-    fn a_groups_cache_is_its_files_and_not_its_shared_memory() {
-        let stat = "anon 100\nfile 12035629056\nfile_mapped 1810448384\nshmem 108380160\n\
-                    inactive_anon 5\ninactive_file 9771675648\nactive_file 2155573248\n";
-        assert_eq!(cache_in(stat), Some(9_771_675_648 + 2_155_573_248));
-        assert_eq!(cache_in("file 12\ninactive_file 4\n"), None);
+    fn a_groups_idle_cache_is_its_inactive_less_the_mapped_and_the_being_written() {
+        let stat = "anon 100\nfile 12035629056\nfile_mapped 1810448384\nfile_dirty 1048576\n\
+                    file_writeback 2097152\nshmem 108380160\ninactive_anon 5\n\
+                    inactive_file 9771675648\nactive_file 2155573248\n";
+        assert_eq!(
+            idle_in(stat),
+            Some(9_771_675_648 - 1_810_448_384 - 1_048_576 - 2_097_152)
+        );
+        assert_eq!(
+            idle_in("inactive_file 5\nfile_mapped 9\nfile_dirty 0\nfile_writeback 0\n"),
+            Some(0),
+            "more mapped than inactive is none idle, not a count below nothing"
+        );
+        assert_eq!(idle_in("file 12\ninactive_file 4\n"), None);
     }
 
     #[test]

@@ -14,13 +14,14 @@
 
 use std::io::{BufRead, Write};
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use dictation::language::LanguageModel;
 use dictation::openvino::Priority;
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure};
 
-use crate::freed::{self, Memory, Unmade};
+use crate::freed::{self, Made, Memory, Unmade};
 
 /// What this ends with when there's too little memory to load the model,
 /// sysexits' temporary failure, so the daemon knows to wait and ask again.
@@ -126,22 +127,37 @@ pub fn load(dir: &Path) -> Result<LanguageModel, Unloaded> {
 }
 
 /// Makes the room a model of `size` bytes loads into, its size and
-/// [`SPARE`] free, out of `memory`, saying so when cache was asked for.
+/// [`SPARE`] free, out of `memory`, and says in the journal what it
+/// took.
 fn make_room(size: u64, memory: &mut dyn Memory) -> Result<(), Unloaded> {
     let room = size + SPARE;
+    let began = Instant::now();
     match freed::make(room, memory) {
-        Ok(0) => Ok(()),
-        Ok(asks) => {
+        Ok(made) => {
             eprintln!(
-                "call-transcripts: the summarizer made {} GB free in {asks} asks of its group's \
-                 cache",
-                room >> 30
+                "call-transcripts: {}",
+                room_made(room, &made, began.elapsed())
             );
             Ok(())
         }
         Err(Unmade::Short(why)) => Err(Unloaded::Short(why)),
         Err(Unmade::Failed(why)) => Err(Unloaded::Failed(why)),
     }
+}
+
+/// What the journal says of a room made: how many asks it took, how
+/// long, and the memory free before and after, so what a load does to
+/// the machine is read from the journal alone.
+fn room_made(room: u64, made: &Made, took: Duration) -> String {
+    format!(
+        "the summarizer's room of {} MiB is free after {} asks of its group's idle cache in \
+         {:.1} s, the memory free {} MiB before and {} MiB after",
+        room >> 20,
+        made.asks,
+        took.as_secs_f64(),
+        made.before >> 20,
+        made.after >> 20
+    )
 }
 
 /// The bytes of the files in `dir`, which a linkFarm holds as links.
@@ -189,6 +205,20 @@ mod tests {
             memory.asked.is_empty(),
             "cache was asked for with the room free: {:?}",
             memory.asked
+        );
+    }
+
+    #[test]
+    fn the_journal_says_what_a_room_took() {
+        let made = Made {
+            asks: 6,
+            before: 11 * GIB,
+            after: 17 * GIB + (5 << 20),
+        };
+        assert_eq!(
+            room_made(17 * GIB, &made, Duration::from_millis(7240)),
+            "the summarizer's room of 17408 MiB is free after 6 asks of its group's idle cache \
+             in 7.2 s, the memory free 11264 MiB before and 17413 MiB after"
         );
     }
 
