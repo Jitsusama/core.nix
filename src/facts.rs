@@ -3191,6 +3191,40 @@ mod tests {
         );
     }
 
+    /// What the kit in a folder holding `made`, where it holds one,
+    /// says of when it was made, as its machine's record says it.
+    fn said_made(made: Option<&str>) -> Option<serde_json::Value> {
+        let folder = tempfile::tempdir().expect("a temporary kit");
+        std::fs::create_dir(folder.path().join("bin")).expect("its bin");
+        if let Some(made) = made {
+            std::fs::write(folder.path().join("made"), made).expect("when it was made");
+        }
+        let said = serde_json::to_value(kit(folder.path()).expect("a kit")).expect("said");
+        said.get("made").cloned()
+    }
+
+    // A file there that counts no seconds a kit could have been made
+    // at says nothing, and its kit is one that never said: only a
+    // first line of digits alone, more than none, is a time.
+    #[test]
+    fn a_kit_says_no_time_it_was_made_where_its_root_counts_none() {
+        for laid in [
+            None,
+            Some(""),
+            Some("\n1796774400\n"),
+            Some("soon\n"),
+            Some("-5\n"),
+            Some("0\n"),
+            Some("+1796774400\n"),
+            Some(" 1796774400\n"),
+            Some("1796774400 or so\n"),
+            Some("1796774400\r\n"),
+            Some("17967744001796774400\n"),
+        ] {
+            assert_eq!(said_made(laid), None, "no time is said of {laid:?}");
+        }
+    }
+
     // A test's tern judged busy by its builder's load had no room on a
     // busy builder, so a look at easing chose nothing it was to choose.
     #[test]
