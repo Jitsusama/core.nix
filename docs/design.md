@@ -2390,7 +2390,12 @@ works the same way everywhere.
   but one to read: it strikes once where the bell strikes twice, shorter
   and softer (`sounds.answered`; his words, 2026-12-11: "softer sound
   makes sense, and a slightly different one"), and is held and silenced
-  as the bell is. A session
+  as the bell is. The single strike is for the very want that rang and
+  no other: the session's word that it's a reply is believed only of a
+  question, and only where it was said of the same moment as the want
+  the desktop rings for, so anything it can't be sure of rings the bell
+  in full. A machine that turns the bell off (`sounds.wants` set to
+  nothing) hears no single strike either, unless it names one. A session
   he's looking at as it stops has nothing to ring for and raises no
   notice: the window with the keys is its own, or a portal showing its
   cell, a session on another machine as one of this machine's. A want's
