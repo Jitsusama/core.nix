@@ -2380,7 +2380,10 @@ works the same way everywhere.
   sound from his word that he's leaving until his word that he's back,
   as the machine's node says its mark; what gathered is listed in For
   You, and none of it rings as he sits down. Those two silences are all
-  (his words, 2026-12-10: "otherwise, let the bell ring"). Its notice
+  (his words, 2026-12-10: "otherwise, let the bell ring"). One he's
+  looking at as it stops has nothing to ring for, in its session's own
+  window or in a portal showing its cell, a room's session as one of
+  this machine's. Its notice
   says that session and what it asks, its first act going to its window,
   so Super+N and Return take him there, and goes once he's there or the
   ask ends.
