@@ -77,6 +77,12 @@ impl Doing {
 /// reaches and isn't served: by the one walk this node answers a
 /// quest asked of it by ([`hyphae::reaches_by_marks`]), handed to
 /// the exchange here so the share makes no second judgement.
+///
+/// [`Homed`]: crate::link::Homed
+/// [`weighed`]: crate::link::weighed
+/// [`Membership::proves`]: crate::link::membership::Membership::proves
+/// [`taken`]: crate::link::taken
+/// [`unkeyed`]: crate::link::unkeyed
 pub(in crate::link) fn exchange_with(
     places: Places,
     here: &Hello,
@@ -133,6 +139,8 @@ impl<S: Store> End<S> {
     /// its end with how long it took, or that the link ended first:
     /// nothing said so, and a link held behind one act for minutes
     /// read as up and quiet.
+    ///
+    /// [`Homed`]: crate::link::Homed
     pub(in crate::link) async fn share(
         &mut self,
         doing: &Doing,
@@ -242,6 +250,8 @@ impl<S: Store> End<S> {
 /// Nor does one parked there, which stands but runs nothing that
 /// could delete a file. A file of any other quest that goes at
 /// `other`'s word is kept ([`Exchange::living_there`]).
+///
+/// [`stands`]: crate::link::stands()
 pub(in crate::link) fn living_through(
     presences: &[store::Presence],
     other: &str,
