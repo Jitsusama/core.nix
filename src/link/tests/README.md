@@ -36,7 +36,8 @@ grow no further:
   They are kept as the frame says them and never as the body does:
   each hold an id a hold could have, eight at most, only of a session
   held by such an id; a return without its node's own sentence, its
-  reason the one line of 160 bytes a row reads. A word this build
+  reason the one line of 160 bytes a row reads, and none where no
+  letter of it is kept. A word this build
   can't read costs that word and never the presence or the patch, a
   patch says them as a presence does, and a worker's word of them is
   kept.

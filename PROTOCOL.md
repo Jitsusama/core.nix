@@ -2405,7 +2405,8 @@ The lines are:
    is none, its `why` as one line: without its control and format
    characters and its line and paragraph separators, and cut where a
    character ends to 160 bytes at most, which is the most its node
-   says and the most a row reads. Either
+   says and the most a row reads, and left out where nothing of it
+   is left. Either
    word in a shape the end can't read is read as none
    said: it costs neither the presence nor the word beside it. A
    return so kept is drawn and never weighed: no judge, look or
@@ -5179,18 +5180,20 @@ Three seams shape a link:
   it lets the machine go, as its provider destroys a machine it lent;
   a release that fails leaves the machine dialled again, so the
   program keeps its own pace. An end over SSH has 30 seconds to say
-  hello, but a program's has 15 minutes while its machine is not yet
-  named in this run of the node, since it may first read the key a
-  machine just made is proved by, and is dialled afresh if it says
-  none: on a node just started every way is unnamed but the one its
-  node dials a machine it made by, and an unnamed way waited on
-  without end was never dialled again where its program wedged. The
-  way a node dials a machine it made by is named from its book
-  before any link; a `--via` or a vias line to that same machine is
-  a way of its own, and starts unnamed as any other. Once the
-  machine is named, as one linked before is and one
-  the node dials for its own make is from its first dial, its end has 5
-  minutes to say hello, and is dialled afresh if it doesn't. A node
+  hello, but a program's has 15 minutes while nothing has come from
+  its machine over that way in this run of the node, since it may
+  first read the key a machine just made is proved by, and is dialled
+  afresh if it says none: on a node just started no way is heard over
+  yet, and a way waited on without end was never dialled again where
+  its program wedged. The way a node dials a machine it made by is
+  named from its book before any link, and has the 15 minutes until
+  its machine is first heard all the same: until the change after 11
+  December 2026 it had 5 from its first dial, the one that may first
+  read that key, and that dial was ended once and made again. A
+  `--via` or a vias line to that same machine is a way of its own,
+  heard over or not by itself. Once anything has come from the
+  machine over a way, its end there has 5 minutes to say hello, and
+  is dialled afresh if it doesn't. A node
   keeps one budget of dials (RETRIES.md): no more than four are in
   flight at a time, no two start within half a second of each other,
   and no two of one machine within a second, since each costs its
@@ -12071,8 +12074,8 @@ reaches, and the run or the carry is judged as of one. A way gives
 its machine's name itself once a link over it has said one in this
 run of the node, and the way the node dials a machine it made by
 gives it from the node's book before any link, where a `--via` or a
-vias line to that machine gives none until then. One that gives none
-yet is counted
+vias line to that machine gives none until a link over it has said
+one. One that gives none yet is counted
 to the machine whose name the node keeps over it: among the ways kept
 to a machine by the name read as the way is first kept, among those
 aside by the name read as it stands aside. The node keeps such a name
