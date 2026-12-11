@@ -157,18 +157,26 @@ function nightsOld(countedAt: number, now: number): string {
 }
 
 /**
- * The two moments the page's figures come from, on its face: when the disk
- * itself was read, and when its classes were counted, with how old that
- * count is once it has missed a night. Both are said against `now`, so they
- * are said again as it moves: "at 14:04" is yesterday's once midnight passes.
+ * The moments the page's figures come from, on its face: when the disk
+ * itself was read, when its classes were counted, with how old that count
+ * is once it has missed a night, and when the guard last measured what
+ * holds the disk, where it has. That last is said with no age: the guard
+ * measures by night and only a pressed disk, so an old measure is no fault
+ * by itself. Each is said against `now`, so they are said again as it
+ * moves: "at 14:04" is yesterday's once midnight passes.
  */
 function stamps(account: Account, now: number): string {
   const read = account.readAt === null ? "Disk read" : `Disk read ${when(account.readAt, now)}`;
+  const measured =
+    account.holdersMeasuredAt === null
+      ? ""
+      : ` · what holds it measured ${when(account.holdersMeasuredAt, now)}`;
   if (account.countedAt === null) {
-    return `${read} · ${account.btrfs ? "classes not yet counted" : "classes not counted"}`;
+    const classes = account.btrfs ? "classes not yet counted" : "classes not counted";
+    return `${read} · ${classes}${measured}`;
   }
   const old = stale(account, now) ? `, ${nightsOld(account.countedAt, now)} ago` : "";
-  return `${read} · classes counted ${when(account.countedAt, now)}${old}`;
+  return `${read} · classes counted ${when(account.countedAt, now)}${old}${measured}`;
 }
 
 /** The page's sentence, as a lead and its turn. */

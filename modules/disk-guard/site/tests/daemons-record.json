@@ -87,5 +87,6 @@
       "oldest_day_kept": "2026-12-01"
     }
   ],
-  "budgets_unread": false
+  "budgets_unread": false,
+  "holders_measured_at": 70.0
 }

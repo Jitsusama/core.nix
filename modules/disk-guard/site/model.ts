@@ -124,6 +124,8 @@ interface Account {
   readonly countedAt: number | null;
   /** When the disk's own figures were read. */
   readonly readAt: number | null;
+  /** When the guard last began a whole measure of what holds the disk, once it has. */
+  readonly holdersMeasuredAt: number | null;
   /**
    * What the classes held when counted that the disk no longer stores: what went
    * since the count, less what was written since. Nothing while the count fits.
@@ -399,6 +401,7 @@ function accountOf(record: Told, unread: string[]): Account | undefined {
     cargo: cargo.sort(bySize),
     countedAt,
     readAt: number(record, "read_at") ?? null,
+    holdersMeasuredAt: number(record, "holders_measured_at") ?? null,
     // The classes are as counted and the disk as read now, so once more went than came
     // since the count they hold more than is stored.
     cleared: Math.max(0, counted - divided),

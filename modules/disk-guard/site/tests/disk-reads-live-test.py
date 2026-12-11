@@ -116,6 +116,7 @@ def the_day() -> Record:
     now = int(time.time())
     record["read_at"] = now - 60
     record["counted_at"] = now - 3 * 3600
+    record["holders_measured_at"] = now - 8 * 3600
     return record
 
 
@@ -280,7 +281,12 @@ def test_the_disk_is_drawn_live_with_every_class_listed_largest_first(
     a_moment = r"(yesterday )?at \d\d:\d\d"
     expect(
         page.locator("#stamps"), "the page didn't say when the disk was read and counted"
-    ).to_have_text(re.compile(rf"^Disk read {a_moment} · classes counted {a_moment}$"))
+    ).to_have_text(
+        re.compile(
+            rf"^Disk read {a_moment} · classes counted {a_moment}"
+            rf" · what holds it measured {a_moment}$"
+        )
+    )
     crates = page.locator("#hull .crate")
     expect(crates, "the hold didn't stow a crate for each class holding anything").to_have_count(
         CRATES
@@ -350,7 +356,12 @@ def test_the_moments_are_said_again_as_the_clock_moves_with_nothing_told_and_not
     # The afternoon of the day, on this machine's clock, which is the browser's too.
     now = datetime(2026, 12, 10, 14, 5).astimezone()
     read, counted = now.replace(minute=4), now.replace(hour=6, minute=32)
-    times = {"read_at": int(read.timestamp()), "counted_at": int(counted.timestamp())}
+    measured = now.replace(hour=1, minute=42)
+    times = {
+        "read_at": int(read.timestamp()),
+        "counted_at": int(counted.timestamp()),
+        "holders_measured_at": int(measured.timestamp()),
+    }
     accounting_daemon.tell("disk-account", changed=[{"key": day["key"], **times}])
     root, _ = disk_served
     for size in SIZES:
@@ -362,7 +373,7 @@ def test_the_moments_are_said_again_as_the_clock_moves_with_nothing_told_and_not
             page = opened.page
             stamps, lede = page.locator("#stamps"), page.locator("#lede")
             expect(stamps, "the stamps missaid the day").to_have_text(
-                "Disk read at 14:04 · classes counted at 06:32"
+                "Disk read at 14:04 · classes counted at 06:32 · what holds it measured at 01:42"
             )
             expect(lede, "the lede missaid the day").to_contain_text("One folder is past its own")
             page.evaluate(SHIFT_WATCHED)
@@ -370,11 +381,13 @@ def test_the_moments_are_said_again_as_the_clock_moves_with_nothing_told_and_not
             page.clock.fast_forward("10:00:00")
             expect(stamps, "a reading from before midnight still read as today's").to_have_text(
                 "Disk read yesterday at 14:04 · classes counted yesterday at 06:32"
+                " · what holds it measured yesterday at 01:42"
             )
             # Past the next, when the count has missed a night.
             page.clock.fast_forward("24:00:00")
             expect(stamps, "a count never turned old without a new record").to_have_text(
                 "Disk read on 10 Dec at 14:04 · classes counted on 10 Dec at 06:32, two nights ago"
+                " · what holds it measured on 10 Dec at 01:42"
             )
             expect(lede, "the lede never said the count is old").to_contain_text(
                 "The count is two nights old."

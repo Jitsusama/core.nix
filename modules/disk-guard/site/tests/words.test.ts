@@ -24,7 +24,8 @@ const NOW = at("2026-12-10T14:05");
 
 /** The day's record, read and counted at moments on this machine's clock. */
 function day(more: { readonly [field: string]: unknown } = {}) {
-  return read(told({ read_at: NOW - 60, counted_at: at("2026-12-10T06:32"), ...more }));
+  const then = { counted_at: at("2026-12-10T06:32"), holders_measured_at: at("2026-12-10T01:42") };
+  return read(told({ read_at: NOW - 60, ...then, ...more }));
 }
 
 /** A size in MiB, for an amount too small for the page's tenths of a GiB to say. */
@@ -203,7 +204,7 @@ it("a disk off Btrfs is never told its classes will be counted, since the guard 
     said,
     "The disk holds 659.4 GiB, 7.6 under your 70% line. " +
       "Its classes aren't counted: the guard counts a Btrfs disk's, and this isn't one. " +
-      "Disk read at 14:04 · classes not counted",
+      "Disk read at 14:04 · classes not counted · what holds it measured at 01:42",
     "the lede and the stamps say what is so, with no count promised",
   );
   assert.ok(!PROMISED.test(said), "nothing says a count is to come");
@@ -321,18 +322,29 @@ it("the lede says a count that has missed a night is old, in place of its folder
 it("the stamps say when the disk was read and when its classes were counted", () => {
   assert.equal(
     stamps(day(), NOW),
-    "Disk read at 14:04 · classes counted at 06:32",
-    "a morning's count and a reading a minute old are both today's",
+    "Disk read at 14:04 · classes counted at 06:32 · what holds it measured at 01:42",
+    "a night's measure, a morning's count and a reading a minute old are all today's",
   );
   assert.equal(
     stamps(day({ counted_at: at("2026-12-07T06:32") }), NOW),
-    "Disk read at 14:04 · classes counted on 7 Dec at 06:32, three nights ago",
+    "Disk read at 14:04 · classes counted on 7 Dec at 06:32, three nights ago" +
+      " · what holds it measured at 01:42",
     "a count that missed a night says how many",
   );
   assert.equal(
-    stamps(day({ counted_at: null, read_at: null }), NOW),
+    stamps(day({ holders_measured_at: at("2026-12-04T01:42") }), NOW),
+    "Disk read at 14:04 · classes counted at 06:32 · what holds it measured on 4 Dec at 01:42",
+    "a measure nights old says its day and no age, since the guard measures only a pressed disk",
+  );
+  assert.equal(
+    stamps(day({ counted_at: null, read_at: null, holders_measured_at: null }), NOW),
     "Disk read · classes not yet counted",
-    "a disk never counted says so, and a reading with no time claims none",
+    "a disk never counted or measured says so, and a reading with no time claims none",
+  );
+  assert.equal(
+    stamps(day({ counted_at: null, read_at: null }), NOW),
+    "Disk read · classes not yet counted · what holds it measured at 01:42",
+    "a disk measured and never counted says both",
   );
 });
 

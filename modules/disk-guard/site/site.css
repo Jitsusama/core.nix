@@ -217,24 +217,26 @@ html:not([data-theme="light"]) body {
 
 #stamps {
   flex-basis: 100%;
-  /* Its line stays while it has nothing to say, as of a disk asked for and not told. */
-  min-block-size: 1lh;
+  /* Its words never widen the head: they wrap inside what the rest of it sets. */
+  contain: inline-size;
+  /* Its lines stay while it has nothing to say, as of a disk asked for and not told. Their
+     words lengthen as their moments age, "at 14:04" to "on 10 Dec at 14:04" and then the
+     count's nights, and they are said again each minute. So the page keeps the lines the
+     longest of them takes, two on a wide page and more on a narrow one, and nothing under
+     them moves at midnight. */
+  min-block-size: 2lh;
   color: var(--muted);
 }
 
-/* Their words lengthen as their moments age, "at 14:04" to "on 10 Dec at 14:04" and
-   then the count's nights, and they are said again each minute. So a narrow page
-   keeps the lines the longest of them takes, and nothing under them moves at
-   midnight. */
 @media (max-width: 40rem) {
   #stamps {
-    min-block-size: 2lh;
+    min-block-size: 3lh;
   }
 }
 
 @media (max-width: 22.5rem) {
   #stamps {
-    min-block-size: 3lh;
+    min-block-size: 4lh;
   }
 }
 
