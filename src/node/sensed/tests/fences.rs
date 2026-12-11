@@ -45,3 +45,33 @@ async fn a_unit_asked_at_the_fence_its_rooms_cell_runs_in_is_judged_at_it() {
         "osprey, open to an agent's fence, is shut where no fence is said for it"
     );
 }
+
+// A row of 11 December 2026: a lane on a room, in an agent's fence and
+// lent the room's sign-in to the forge, wanted a change of a repository
+// home's table opens to its unfenced cells alone. Its room's own table
+// opened the repository to every cell there, and home refused it, as
+// though a fence on a room reached what that fence reaches at home.
+#[tokio::test]
+async fn a_unit_home_reads_is_told_to_a_rooms_cell_whatever_fence_it_runs_in() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let tray = &shared.sensing.tray;
+    tray.stand(&one(&[SKIFF]), 1_000);
+    let skiffs = json!({"unit": format!("{SKIFF}/3"), "fields": {"draft": "no"}});
+    assert_eq!(found(tray, &[skiffs], 1).moved, 1, "skiff's is held");
+
+    let answer = asks_fenced(&shared, &[SKIFF], &json!({SKIFF: "fence"}));
+
+    let Ok(Response::RoomSensed { lines, shut, .. }) = answer else {
+        panic!("a room's ask is answered what it senses: {answer:?}");
+    };
+    assert_eq!(
+        (lines, shut),
+        (
+            vec![json!({"unit": format!("{SKIFF}/3"), "fields": {"draft": "no"}, "ends": false})],
+            Vec::<String>::new()
+        ),
+        "skiff, open here to unfenced cells alone, is told for a room's fenced cell, \
+         since what a fence reaches on a room is the room's own table's to say"
+    );
+}
