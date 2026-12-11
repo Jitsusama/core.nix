@@ -4,7 +4,8 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { accountsOf, foldersPast, judged, overOf } from "../model.ts";
+import { accountsOf, foldersPast, judged, overOf, wentUnread } from "../model.ts";
+import { addressOf, namedBy } from "../words.ts";
 import { GIB, holding, laced, nameless, read, STRAY, since, theDay, told } from "./day.ts";
 
 /** A size in MiB, for an amount too small for the page's tenths of a GiB to say. */
@@ -360,6 +361,57 @@ it("a record that says no size is said as unread while the rest still draw", () 
     ["disk-account:/home, which names no disk or says no size and room"],
     "the record with no size should be named as unread",
   );
+});
+
+it("a record whose mount opens on no slash reads into no account, however whole it is", () => {
+  // The page's address names a disk only by a mount from the root, so a place for any
+  // other could be offered and never shown: the record is unread, as one with no size is.
+  const keys = ["disk-account:tank", "disk-account:", "disk-account: /home", "disk-account:~"];
+  const others = keys.map((key) => ({ ...theDay(), key }));
+  const { accounts, unread } = accountsOf(holding([theDay(), ...others]));
+  assert.deepEqual(
+    accounts.map((account) => account.mount),
+    ["/"],
+    "only the record whose mount opens on a slash is a disk",
+  );
+  assert.equal(unread.length, keys.length, `${unread.length} records were said as unread`);
+  for (const key of keys) {
+    assert.ok(
+      unread.includes(`${key}, which names no disk or says no size and room`),
+      `${key} wasn't said as unread, by its key`,
+    );
+  }
+});
+
+it("a key ending on a slash reads into an account whose own address names another mount", () => {
+  // The address drops the slashes a name ends on and a key isn't held to that, so such a
+  // record is a place whose press shows the disk at the shorter mount, or none (MOUNTED,
+  // model.ts). No daemon tells one, and this holds what the page does until a rule moves.
+  const keys = ["disk-account:/home/", "disk-account://"];
+  const others = keys.map((key) => ({ ...theDay(), key }));
+  const { accounts, unread } = accountsOf(holding([theDay(), ...others]));
+  assert.deepEqual(unread, [], "a key ending on a slash was said as unread");
+  assert.deepEqual(
+    accounts.map((account) => [account.mount, namedBy(addressOf(account.mount))]),
+    [
+      ["/", "/"],
+      ["//", "/"],
+      ["/home/", "/home"],
+    ],
+    "each is a disk by its key's own spelling, which its address names less its last slashes",
+  );
+});
+
+it("a disk whose record reads into no account is told from one no record names", () => {
+  const classes = [{ name: "caches" }];
+  const { unread } = accountsOf(
+    holding([theDay(), { key: "disk-account:/home" }, told({ key: "disk-account:/srv", classes })]),
+  );
+  assert.equal(wentUnread(unread, "/home"), true, "the daemon told of /home, and it didn't read");
+  assert.equal(wentUnread(unread, "/nix"), false, "no record names /nix");
+  assert.equal(wentUnread(unread, "/"), false, "the root's record read whole");
+  assert.equal(wentUnread(unread, "/srv"), false, "a class unread leaves its disk an account");
+  assert.equal(wentUnread(unread, "/ho"), false, "a mount another opens with is not that disk");
 });
 
 it("a record is known by its kind and is read whole with no schema word", () => {

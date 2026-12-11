@@ -5,10 +5,12 @@
    round the crate the keys are on. site.css names the pigments. */
 
 /* The hold keeps its room from the first paint, the crest standing in it
-   until the daemon answers, so nothing under it moves when the cargo comes. */
+   until the daemon answers, so nothing under it moves when the cargo comes.
+   It stands in the middle of the hatch (site.css), the box it shares with
+   the disks' row. */
 .hold {
   inline-size: min(100%, var(--column));
-  margin: 0;
+  margin: 0 auto;
 }
 
 .drawn {

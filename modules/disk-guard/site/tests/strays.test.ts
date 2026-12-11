@@ -1,7 +1,8 @@
 // What a record may never put on the disk's page, tried over everything
 // the page draws of an account, every fold open: words as markup, something
-// that is no size reckoned with as one, and a path or a folder's name, which
-// the daemon leaves out and an older one might tell. The sentence, the lede
+// that is no size reckoned with as one, a scale with nothing to divide by,
+// and a path or a folder's name, which the daemon leaves out and an older
+// one might tell. The sentence, the lede
 // and the stamps are read here as the words words.ts gives, which site.ts
 // escapes as it writes them: that they reach the page as words is the live
 // test's to hold, with a hostile class leading the lede.
@@ -123,6 +124,24 @@ it("a size that is no number is never drawn, as words or as markup", () => {
   const drawn = everything(account);
   assert.ok(!drawn.includes("Hull"), "what stood where a size belongs should be drawn nowhere");
   assert.ok(!drawn.includes("NaN"), "nor reckoned with, as if it were a size");
+});
+
+it("a record that divides nothing while its classes are counted draws no NaN", () => {
+  // No ordinary disk says so: nothing stored to divide, told outright or as the data its
+  // Btrfs lines say is stored, under classes that were counted holding something.
+  const pool = theDay()["btrfs"] as { data: object };
+  const nothing = { ...pool, data: { ...pool.data, stored_bytes: 0 } };
+  for (const record of [{ divided_bytes: 0 }, { divided_bytes: undefined, btrfs: nothing }]) {
+    const account = read(told(record));
+    assert.equal(account.divided, 0, "the disk should divide nothing");
+    assert.ok(account.cleared > 0, "while its classes are counted as holding something");
+    const drawn = everything(account);
+    assert.ok(!drawn.includes("NaN"), "nothing should be drawn at no number");
+    assert.ok(
+      !holdOf(account, 960, null).includes('class="crate'),
+      "and no crate stowed to a scale that has nothing to divide by",
+    );
+  }
 });
 
 it("a path or a folder's name an older daemon tells is drawn nowhere", () => {

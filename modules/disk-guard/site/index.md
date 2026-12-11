@@ -9,16 +9,9 @@ terminal says the same account.
 
 ## How to Read It
 
-- **The hold, in section:** the hull's inside is the disk, to scale by
-  area. Each class is a crate, stowed from the keel up with the largest
-  lowest, over the filesystem's own records as ballast. What a class
-  holds past what it may is piled over a line of its own and washed in
-  red lead. The load line painted across the hold is the most the disk
-  may have in use and stay healthy, the sea outside stands where its use
-  is, and an older mark lower on the hull is the guard's own budget.
-- **One sentence for the whole:** how full the disk is, and how many
-  classes are over what they may hold, then the disk against the load
-  line and the class furthest past its own.
+- **One sentence for the whole,** under the title: how full the disk is,
+  and how many classes are over what they may hold, then the disk against
+  the load line and the class furthest past its own.
 - **Under the sentence, whether what it shows is live,** with the two
   moments its figures come from: when the disk was read, and when its
   classes were counted, both said again each minute, so a reading from
@@ -28,9 +21,22 @@ terminal says the same account.
   daemon it says so and draws no disk, and where a daemon it never heard
   isn't answering it says why.
 - **Which disk, where it could be mistaken:** the disks the guard
-  accounts for, each by its mount and how full it is, over the hold. They
-  show where there is more than one, where the one shown isn't `/`, and
-  where a record couldn't be read, so no other disk passes for `/`.
+  accounts for, each by its mount and how full it is, on one line under
+  the head and over the hold, which scrolls sideways where they outrun
+  it. They show where there is more than one, where the one shown isn't
+  `/`, where a record couldn't be read, so no other disk passes for `/`,
+  and where the page's address asks for one it holds no account of. The
+  address names a disk as `#disk=` and its mount, which opens on `/`:
+  one the daemon tells nothing of is said so, and one whose record came
+  and couldn't be read is said as that.
+- **The hold, in section,** under the head: the hull's inside is the
+  disk, to scale by area. Each class is a crate, stowed from the keel up
+  with the largest lowest, over the filesystem's own records as ballast.
+  What a class holds past what it may is piled over a line of its own
+  and washed in red lead. The load line painted across the hold is the
+  most the disk may have in use and stay healthy, the sea outside stands
+  where its use is, and an older mark lower on the hull is the guard's
+  own budget.
 - **The manifest,** a row a class, the one holding most first: what it
   holds of its own, a gauge of that against what it may hold, and
   whether it is within that or over it, and by how much. A row opens on
