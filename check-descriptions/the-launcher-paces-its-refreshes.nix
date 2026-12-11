@@ -55,7 +55,10 @@
   held to take each drawer's wait so; and a stall's line says the turns of the shell's loop
   that held its thread in it, each cut to the stall and said as they ran, eight at most
   and the rest counted, with what ran in the longest where there were several, the first of
-  two as long, nothing of turns that fell outside it or under a millisecond in it, and the
-  launcher's source held to read them and say them for the stall its line names and the
-  one it was usable only after
+  two as long, nothing of turns that fell outside it or under half a millisecond in it,
+  what ran in the longest ending no part of the line itself, a stall whose turns the plugin
+  no longer keeps, or keeps in part, said as that, and the launcher's source held to read
+  them and say them for the stall its line names and the one it was usable only after; and
+  in Quickshell itself a turn a handler held is said from the plugin's answer as it runs,
+  and again once the loop has ended and kept it
 ''
