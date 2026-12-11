@@ -1949,7 +1949,7 @@ async fn run_paced(
     } else {
         takeover::Name::Unproved
     };
-    let (claim, asked_before) = takeover::claimed_as(&store, &other.machine, name)
+    let (claim, mut asked_before) = takeover::claimed_as(&store, &other.machine, name)
         .await
         .map_err(turned_away)?;
     let reach = reach_start(&store, &other.machine);
@@ -2293,7 +2293,7 @@ async fn run_paced(
     let mut superseded = Box::pin(takeover::superseded_as(
         &store,
         &other_machine,
-        asked_before,
+        &mut asked_before,
     ));
     let opened = tokio::select! {
         opened = end.open(&mut writing) => opened,
@@ -2396,6 +2396,11 @@ async fn run_paced(
             Err(io::Error::new(io::ErrorKind::PermissionDenied, why))
         }
     };
+    // One that ended as its far end left did so for a newer link
+    // where one asks for its claim now: a link taken over closes at
+    // both machines, and this end may hear that before it looks.
+    drop(superseded);
+    let result = takeover::left_for_a_newer(result, &store, &other_machine, asked_before);
     end.keep_tally(&writing.tally);
     if let Some(line) = end.late.owed(&end.other) {
         said!("{line}");
