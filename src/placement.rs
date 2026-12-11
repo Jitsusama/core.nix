@@ -8768,6 +8768,7 @@ pub(crate) mod tests {
             let mut one = offer(shape, hourly, None, &["work"]);
             one.facts.declared.as_mut().expect("declared").trees = Some(crate::declared::Trees {
                 cut: std::path::PathBuf::from("/nix/store/cut/bin/room-world-tree"),
+                own: None,
             });
             one
         };

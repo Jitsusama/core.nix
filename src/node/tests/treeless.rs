@@ -23,6 +23,7 @@ async fn a_room_runs_nothing_of_an_agents_start_at_home_where_no_tree_is_cut() {
     let mut said = crate::declared::read(&link.declared).expect("it declares");
     said.trees = Some(crate::declared::Trees {
         cut: dir.path().join("cut"),
+        own: None,
     });
     fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
     let lacking = Start {

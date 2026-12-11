@@ -28836,9 +28836,13 @@ impl<S: Store> Shared<S> {
         // nor has an agent's: at home it would work in no tree and
         // hold a seat's time (KP0L6A ac362be4).
         let nowhere = (asked.strict || agents) && folder == home;
-        let cut_for = (asked.zone.as_deref(), nowhere);
+        // One asked for no repository that a launcher runs as another
+        // account has its own folder made there, within that launcher,
+        // where this machine declares how ([`cut::within_own`]); one
+        // whose tree is cut begins in the tree, and has none made.
+        let launching = (within, launched, theirs.1);
         let (within, tree) =
-            cut::within_as_declared(declared.as_ref(), cut_for, (within, launched), named);
+            cut::within_as_declared(declared.as_ref(), (&asked, nowhere), launching, named);
         // A sprout's folder was judged within its asker's tree, which the
         // asker writes, so the holder enters it only as it was judged.
         let exactly = self
@@ -68228,7 +68232,10 @@ exec sleep 30 >/dev/null 2>&1
             "a room declaring no cut begins it as ever: {before:?}"
         );
         let mut said = crate::declared::read(&link.declared).expect("it declares");
-        said.trees = Some(crate::declared::Trees { cut: cut.clone() });
+        said.trees = Some(crate::declared::Trees {
+            cut: cut.clone(),
+            own: None,
+        });
         fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
         let cutting = words(zoned(Some("areas/rows"))).await;
         // Each run of it goes within these, the first and every one
@@ -68332,7 +68339,10 @@ exec sleep 30 >/dev/null 2>&1
             "on a room cutting no tree, a zoned start",
         );
         let mut said = crate::declared::read(&link.declared).expect("it declares");
-        said.trees = Some(crate::declared::Trees { cut: cut.clone() });
+        said.trees = Some(crate::declared::Trees {
+            cut: cut.clone(),
+            own: None,
+        });
         fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
         match link.relayed("tern", zoned(Some("areas/rows"))).await {
             Ok(Response::Started(started)) => assert_eq!(
@@ -68381,6 +68391,7 @@ exec sleep 30 >/dev/null 2>&1
         let mut said = crate::declared::read(&link.declared).expect("it declares");
         said.trees = Some(crate::declared::Trees {
             cut: dir.path().join("cut"),
+            own: None,
         });
         fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
         let zoned = |folder: Option<&str>| Start {
@@ -68430,7 +68441,10 @@ exec sleep 30 >/dev/null 2>&1
         link.client = i32::try_from(std::process::id()).ok();
         let cut = dir.path().join("cut");
         let mut said = crate::declared::read(&link.declared).expect("it declares");
-        said.trees = Some(crate::declared::Trees { cut: cut.clone() });
+        said.trees = Some(crate::declared::Trees {
+            cut: cut.clone(),
+            own: None,
+        });
         fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
         let zoned = Start {
             title: None,
@@ -68493,6 +68507,7 @@ exec sleep 30 >/dev/null 2>&1
         let mut said = crate::declared::read(&link.declared).expect("it declares");
         said.trees = Some(crate::declared::Trees {
             cut: dir.path().join("cut"),
+            own: None,
         });
         fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
         let gone = dir.path().join("gone");
@@ -75472,6 +75487,7 @@ esac
         if cuts {
             wren.declared.as_mut().expect("declared").trees = Some(crate::declared::Trees {
                 cut: PathBuf::from("/nix/store/cut/bin/room-world-tree"),
+                own: None,
             });
         }
         wren

@@ -32,7 +32,10 @@ fn booted_apart(dir: &Path) -> Shared<Memory> {
 fn cuts_trees(skiff: &Shared<Memory>, dir: &Path) -> PathBuf {
     let cut = dir.join("cut");
     let mut said = crate::declared::read(&skiff.declared).expect("it declares");
-    said.trees = Some(crate::declared::Trees { cut: cut.clone() });
+    said.trees = Some(crate::declared::Trees {
+        cut: cut.clone(),
+        own: None,
+    });
     fs::write(&skiff.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
     cut
 }

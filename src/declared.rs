@@ -526,6 +526,18 @@ pub struct Trees {
     /// saying why, and the start begins where it would have, but for
     /// a strict one left in its sessions' home, which runs no command.
     pub cut: PathBuf,
+    /// The program that makes a sprout's own folder, a whole path,
+    /// where this machine's launcher runs its sessions as another
+    /// account than the node's, whose home the node can't write: run
+    /// as `OWN NAME` as the session's account, within its launcher, it
+    /// makes the folder `NAME` under that account's
+    /// [`crate::sprout::OWN_ROOT`], closed to every other account,
+    /// and prints the whole folder alone; or ends non-zero, saying
+    /// why, and the start begins in that account's home, as it does
+    /// where none is declared. One that is no whole path is left out,
+    /// and spoils nothing else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own: Option<PathBuf>,
 }
 
 /// The ceiling a machine kept lively ([`Declared::kept_lively`]) holds its
@@ -867,10 +879,20 @@ where
 
 /// How a start cuts a tree here as declared, or none where it isn't in
 /// the shape this build reads, or its program isn't a whole path, which
-/// spoils only it.
+/// spoils only it; with it the program that makes a sprout's own
+/// folder, left out alone where it is no whole path.
 fn trees_or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Trees>, D::Error> {
     Ok(Option::<serde_json::Value>::deserialize(said)?
-        .and_then(|trees| serde_json::from_value::<Trees>(trees).ok())
+        .and_then(|mut trees| {
+            // A program for a sprout's own folder that isn't a whole
+            // path spoils only itself, never the way to cut a tree.
+            let whole =
+                |own: &serde_json::Value| own.as_str().is_some_and(|own| own.starts_with('/'));
+            if trees.get("own").is_some_and(|own| !whole(own)) {
+                trees.as_object_mut()?.remove("own");
+            }
+            serde_json::from_value::<Trees>(trees).ok()
+        })
         .filter(|trees| trees.cut.is_absolute()))
 }
 
@@ -3923,6 +3945,7 @@ mod tests {
             declared.trees,
             Some(Trees {
                 cut: PathBuf::from("/nix/store/cut/bin/cut"),
+                own: None,
             }),
             "the way to cut one reads as declared"
         );
@@ -3952,6 +3975,73 @@ mod tests {
             assert!(
                 spoiled.costs_money && spoiled.reach == ["internet"],
                 "{misshapen} leaves the rest of the declaration standing"
+            );
+        }
+    }
+
+    // A room's sessions run as another account than its node's, whose
+    // home the node can't write, so a lane asked for with no repository
+    // had no folder of its own there (a trial of 11 December 2026). The
+    // machine declares the program that makes one beside its cut.
+    #[test]
+    fn a_machine_declares_what_makes_a_sprouts_own_folder_beside_its_cut() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        fs::write(
+            &file,
+            r#"{"reach": ["internet"], "outlives": [], "costs_money": true, "taints": [],
+                "trees": {"cut": "/nix/store/cut/bin/cut", "own": "/nix/store/own/bin/own"}}"#,
+        )
+        .expect("the configuration is written");
+        let said = serde_json::to_value(read(&file).expect("it reads")).expect("it says itself");
+        assert_eq!(
+            said["trees"]["own"], "/nix/store/own/bin/own",
+            "the program reads as declared, and is said again when written out"
+        );
+        assert_eq!(
+            said["trees"]["cut"], "/nix/store/cut/bin/cut",
+            "beside the way to cut a tree"
+        );
+    }
+
+    // A build from before the word reads none, and a later one may be
+    // told one it can't run: either way the machine cuts its trees
+    // still, and names no program for a folder of a sprout's own.
+    #[test]
+    fn what_makes_an_own_folder_misshapen_or_unsaid_leaves_the_cut_standing() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        for own in [
+            "",
+            r#", "own": 7"#,
+            r#", "own": null"#,
+            r#", "own": """#,
+            r#", "own": "own""#,
+            r#", "own": "bin/own""#,
+            r#", "own": ["/nix/store/own/bin/own"]"#,
+            r#", "own": {"program": "/nix/store/own/bin/own"}"#,
+        ] {
+            fs::write(
+                &file,
+                format!(
+                    r#"{{"reach": ["internet"], "outlives": [], "costs_money": true,
+                        "taints": [], "trees": {{"cut": "/nix/store/cut/bin/cut"{own}}}}}"#
+                ),
+            )
+            .expect("the configuration is written");
+            let said =
+                serde_json::to_value(read(&file).expect("it reads")).expect("it says itself");
+            assert_eq!(
+                said["trees"]["cut"], "/nix/store/cut/bin/cut",
+                "the way to cut a tree stands beside{own}"
+            );
+            assert!(
+                said["trees"].get("own").is_none(),
+                "and no program is named by{own}"
+            );
+            assert_eq!(
+                said["reach"][0], "internet",
+                "nor is the rest spoiled by{own}"
             );
         }
     }

@@ -14140,6 +14140,32 @@ of its folder it still needs: one within the strict fence never begins
 at home (below). A start no launcher runs,
 one pi fences itself among them, cuts none. A `trees` not in this shape, or
 whose `cut` is no whole path, is left out, and the machine cuts none.
+Beside `cut`, `trees` may give `own`, as `{"cut": "/bin/room-tree",
+"own": "/bin/room-own"}`: a whole path to the program that makes
+a sprout's own folder, for a machine whose launcher runs its sessions
+as another account than its node's, whose home the node can't write.
+A start asked for with no repository names such a folder (a start's
+`folder`, below). Run by a launcher as another account, with no tree
+cut for it, it goes within that launcher's words and then `sh -c WORDS
+own OWN NAME`, the shape of a cut's with `own` for `cut` and no zone,
+`NAME` the folder's last part, a sprout's id; a launcher that begins
+its sessions afresh reads them by their place, as it reads a cut's.
+The words run `OWN NAME` as the session's account, from the folder
+the start begins in, reading nothing, before each run of its command.
+The program makes the folder `NAME` under that account's
+`.local/state/mycelium-sprouts`, closed to every other account, or
+finds it standing, and prints the whole folder alone; the command then
+begins there, where the folder ends, not by any link on the way.
+Where it ends non-zero or prints no whole folder the words enter, the
+session's error output says `mycelium: no folder of its own was made
+for NAME, so it begins in FOLDER`, and the command begins where it
+would have, its sessions' home: no start is refused for it. The node
+answers and books such a start as begun in that home either way,
+since it can't see what the program made. A machine that gives no
+`own`, a start whose tree is cut, and a start the node's own account
+runs, whose folder the node makes itself, are as they were. An `own`
+that is no whole path is left out alone, and the machine cuts its
+trees still; a build from before the word reads none.
 Where given, `carry_takes` says what the program that lays a carried
 session's work down on this machine takes, as the one line that
 program prints of itself: a string of one line, its ends trimmed, with
@@ -15142,8 +15168,9 @@ that account's home and makes nothing: the start begins in that home,
 unless the folder stands there, as a start with no tree does on a
 room, whose launcher begins it there whatever folder it names, and
 the log says the line above of a folder that machine hasn't. A room
-and the person's machine so differ in where such work begins, and
-the cure is the room's launcher's. Nothing takes the folder away when
+and the person's machine so differ in where such work begins, unless
+the room declares the program that makes such a folder (`trees`'s
+`own`, above), which its launcher runs. Nothing takes the folder away when
 its session ends. A node from before this refuses the start as
 naming a folder it hasn't, and a strict start naming no machine is
 then placed again on the asking node's machine, which makes it.
@@ -22426,8 +22453,10 @@ sprout's id beside mycelium's state in its sessions' home, which
 this node makes as it does for a `"Sprout"` of its own: each part it
 makes closed to other accounts, nothing made through a link. Where
 its launcher runs sessions as another account, as a room's does,
-nothing is made and the lane begins in that account's home, as that
-room's sessions with no tree do. Its session is told after its words
+this node makes nothing and the lane begins in that account's home,
+as that room's sessions with no tree do, unless the machine declares
+the program that makes such a folder (`trees`'s `own`), which the
+lane's launcher runs first. Its session is told after its words
 that it has no repository, and the node's log says who asked and
 that the lane has none. `mycelium sprout --in none` sends the word
 as said where nothing is so named in the folder it is asked from,
