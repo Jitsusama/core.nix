@@ -35,6 +35,14 @@ pub trait Runs {
     fn now_ms(&self) -> Option<u64> {
         None
     }
+
+    /// Waits `long` before something another holds is asked for again,
+    /// as the pause folder's lock is once a machine has answered
+    /// (src/pause/later.rs); a runner whose waits take no time waits
+    /// none.
+    fn rest(&mut self, long: Duration) {
+        std::thread::sleep(long);
+    }
 }
 
 /// The machine's own programs, each given at most `limit` before it's

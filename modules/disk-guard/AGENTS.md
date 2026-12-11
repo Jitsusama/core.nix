@@ -780,11 +780,19 @@ or launchd, and [`home.nix`][2] the account's.
   workstation's guard wrote on 11 December. The whole is written again
   once the lines pass a quarter of its size or the oldest has waited six
   hours, so a guard from before the lines were kept, which reads the
-  whole alone, forgets at most six hours of opens. A whole is numbered,
-  and the lines name the whole they were made since: lines beside another
-  whole are left unread, and a line torn as it was written is dropped
-  with those after it, each said once in the log and never a reason not
-  to start. It marks each quest's `tmp/` and the
+  whole alone, forgets at most six hours of opens. Opens are all it may
+  forget: a change that stops a folder counting as watched, or moves
+  since when it was, is written whole at once, since a guard that read
+  the folder as still watched would take a build nothing heard as
+  unopened. A whole is numbered, and the lines name the whole they were
+  made since: lines beside another whole are left unread, and a line
+  torn as it was written, or a file that doesn't end with a line's end,
+  is read as far as it's sound, with one line said in the log and the
+  whole written at the next save, never a reason not to start. The
+  lines' file is begun beside itself and moved into place, so none ever
+  stands without its first line; where it can't be begun that is said
+  once, and each change is written whole until it can. It marks each
+  quest's `tmp/` and the
   folders right in it too, then each quest's own folder and the folders
   right in it, filing what opens there under the entry a survey offers, so
   a script a timer runs, or a lab's run from a session elsewhere, is dated
@@ -2385,6 +2393,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/uses_kept.rs`        | what uses each source, kept whole and by what changed since |
+| `src/uses_kept/tests.rs`  | that keeping's cases, which read its private parts       |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
 | `src/holders/walks.rs`    | what each place's last walk cost, and whether it rests   |

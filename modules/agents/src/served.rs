@@ -191,14 +191,16 @@ fn items(items: &[Item]) -> Value {
 /// A session's row in the launcher's form: its acts by their verbs' keys,
 /// each with the ask that does it, the line the shell sends back (with
 /// its own id) as it is; and what
-/// only Agents reads, how it's found, its note, how it stands and where
+/// only Agents reads, how it's found, its note, what it asks him where
+/// that can be shown (`asked`), how it stands and where
 /// that comes in the one order (`rank`), what Return does and itself
 /// ranked flat, held.
 fn session(row: &Row, fold: Option<&str>) -> Value {
     let address = row.key.trim_start_matches("agent:");
     let acts: Vec<Value> = row.acts.iter().map(|id| row.act(id)).collect();
     let mut held = json!({
-        "also": row.also, "note": row.note, "state": row.state, "doing": row.doing,
+        "also": row.also, "note": row.note, "asked": row.asked,
+        "state": row.state, "doing": row.doing,
         "mark": row.mark, "markHue": row.mark_hue, "waitsOnJoel": row.waits_on_joel,
         "rank": crate::standing::rank(if row.waits_on_joel { "needs" } else { row.counts_as() }),
         "gone": row.gone,
