@@ -307,10 +307,12 @@ areas sharing one would hide one from a reader:
   is carried as no seat.
 - `lane_fenced.rs`: the fence a room's lane is judged by for what its
   cell may sense, where no look at the machine's processes proves who
-  owns its session. A hold tells none where starts are not kept
-  apart, nor a hold the presence names where the node took that
-  presence from no process the kernel named in it, and a lane that
-  says it runs strict is judged so.
+  owns its session: the one its node said it started the lane's hold
+  in, unfenced or the agent fence, and never kept as a fence seen. A
+  hold tells none where starts are not kept apart, nor a hold the
+  presence names where the node took that presence from no process
+  the kernel named in it, and a lane that says it runs strict is
+  judged so.
 - `carried_beside.rs`: the person's carry of a room's seat to a room
   beside it, said by the room's own end of its maker's link. The
   node carries it on itself and keeps it as the person's, in the

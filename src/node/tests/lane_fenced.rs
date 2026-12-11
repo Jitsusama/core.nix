@@ -168,3 +168,49 @@ async fn a_session_no_connection_presented_is_told_no_fence_by_the_hold_it_names
         "it senses what is open to every cell, and nothing open to the unfenced alone"
     );
 }
+
+// Joel, 10 December 2026: a cloud machine and one that is none are
+// treated the same. Until the change of 11 December 2026 no room's
+// lane was ever told its fence, so each was judged strict whatever
+// its node started it in, and a lane started in no fence was refused
+// what a session started so at home senses.
+#[tokio::test]
+async fn a_lane_in_a_hold_its_node_started_unfenced_senses_what_the_unfenced_may() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, open) = skiff(dir.path(), Kind::None, true);
+    let _seat = presented(&skiff, "none").await;
+    assert_eq!(
+        sensed(&skiff, &open).await,
+        [format!("wanted:{OSPREY}"), format!("wanted:{TERN}")],
+        "it senses what is open to the unfenced alone too"
+    );
+    assert_eq!(
+        skiff.fences.strictest("01b2"),
+        Ok(Kind::None),
+        "and its hold's word is no fence the session was seen in"
+    );
+}
+
+// The fence a lane's cell is refused by is the one its node started
+// its hold in, so its maker is asked to open a unit at that fence and
+// not at the strictest.
+#[tokio::test]
+async fn a_lane_in_a_hold_its_node_started_in_the_agent_fence_is_refused_as_fenced() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, open) = skiff(dir.path(), Kind::Fence, true);
+    let _seat = presented(&skiff, "none").await;
+    assert_eq!(
+        sensed(&skiff, &open).await,
+        [format!("wanted:{TERN}")],
+        "it senses what is open to every cell alone"
+    );
+    let refused = format!(
+        "mycelium: a sense of 7WRKR1 (sense@1) isn't taken: {OSPREY} isn't open on this \
+         machine to a cell that runs fenced"
+    );
+    assert!(
+        crate::lines::said().contains(&refused),
+        "and is refused the other as a cell in the agent fence: {:?}",
+        crate::lines::said()
+    );
+}
