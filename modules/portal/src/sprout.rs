@@ -50,6 +50,13 @@ const MYCELIUM: &str = "mycelium";
 /// which a machine that is busy or far takes a while to say.
 const ANSWERS: Duration = Duration::from_secs(180);
 
+/// What a line that can't say whether the work started ends by: the
+/// command of the window's that shows whether it did, since a cell
+/// the node started is listed there once its session is present
+/// (a line that says only what went wrong leaves him to guess what
+/// to press next).
+const LISTED: &str = ":ls lists it once it has";
+
 /// What a refusal's code is where the work has no repository to
 /// begin in (mycelium's src/flow.rs, `Code::NeedsFolder`).
 const NEEDS_FOLDER: &str = "needs_folder";
@@ -148,6 +155,7 @@ fn asked(
         Unanswered::Late => vec![
             format!("{MYCELIUM} hasn't answered in {} s", within.as_secs()),
             "the sprout may have started all the same".to_owned(),
+            LISTED.to_owned(),
         ],
     })?;
     let (answered, erred) = (
@@ -334,8 +342,11 @@ mod tests {
             silent,
             Err(vec![
                 "mycelium hasn't answered in 0 s".to_owned(),
-                "the sprout may have started all the same".to_owned()
-            ])
+                "the sprout may have started all the same".to_owned(),
+                ":ls lists it once it has".to_owned(),
+            ]),
+            "a line that says the work may have started ends by naming what shows \
+             whether it did, from where he sits"
         );
     }
 
