@@ -454,14 +454,35 @@
         touch $out
       '';
 
+  # The guard's scenarios pass, run here and not as the guard's package
+  # builds, so a change to a scenario alone builds this and no new guard
+  # (package.nix).
+  disk-guard-passes-its-scenarios =
+    (pkgs.callPackage ./package.nix { scenarios = true; }).overrideAttrs
+      {
+        pname = "disk-guard-passes-its-scenarios";
+      };
+
+  # No scenario is part of the guard a Linux machine runs. With them in
+  # its source, a change to one alone made a new guard, which every
+  # machine built again and restarted both its guards for at its next
+  # switch.
+  disk-guard-is-built-without-its-scenarios =
+    let
+      package = pkgs.callPackage ./package.nix { };
+    in
+    holds "disk-guard-is-built-without-its-scenarios"
+      "The disk guard's package holds its scenarios or runs them as it builds, so a change to a scenario alone makes a new guard for every machine to restart."
+      (!package.doCheck && !builtins.pathExists "${package.src}/disk-guard/tests");
+
   # clippy finds nothing in the guard, its scenarios included.
   disk-guard-passes-clippy = passesClippy "disk-guard-passes-clippy" (
-    pkgs.callPackage ./package.nix { }
+    pkgs.callPackage ./package.nix { scenarios = true; }
   );
 
   # The macOS guard builds from the same crate and no check runs on a Mac,
   # so clippy reads the crate, its scenarios included, as macOS would compile it.
   disk-guard-compiles-for-macos = compilesForMacos "disk-guard-compiles-for-macos" (
-    pkgs.callPackage ./package.nix { }
+    pkgs.callPackage ./package.nix { scenarios = true; }
   );
 }

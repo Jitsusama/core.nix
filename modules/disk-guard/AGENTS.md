@@ -2344,9 +2344,12 @@ and 78 a config that can't be read or is the other daemon's.
 
 `direnv` enters the flake's development shell in this directory, with cargo,
 clippy and rustfmt, and points `TMPDIR` at the account's runtime tmpfs.
-`cargo test` runs every scenario in about ten seconds there, and the package
-runs them again as it builds, on `/dev/shm`. On Btrfs instead, every pass a
-scenario steps would commit the machine's own disk, or wait for its commit.
+`cargo test` runs every scenario in about ten seconds there, and the check
+`disk-guard-passes-its-scenarios` runs them again, on `/dev/shm`. On Btrfs
+instead, every pass a scenario steps would commit the machine's own disk, or
+wait for its commit. On Linux the package holds no scenarios, so a change to
+one alone makes no new guard for a machine to build and restart; a Mac's
+package runs them as it builds, since no check runs there.
 `nix fmt` from the repository root formats the Rust as it formats everything
 else.
 
