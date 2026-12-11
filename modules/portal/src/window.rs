@@ -6734,17 +6734,17 @@ mod tests {
     #[test]
     fn the_menu_stands_over_the_word_at_the_caret_whatever_is_typed_after_it() {
         let mut opened = among_lanes();
-        opened.type_in(":bu x");
+        opened.type_in(":e LA x");
         opened.press(KeyCode::Left, KeyModifiers::NONE);
         opened.press(KeyCode::Left, KeyModifiers::NONE);
         // Tab finishes the word the caret stands after, and its
         // rows stand over that word as they do at a line's end.
         opened.press(KeyCode::Tab, KeyModifiers::NONE);
         let frame = opened.window.frame();
-        assert_eq!(frame.row_text(14), ":buffer x");
+        assert_eq!(frame.row_text(14), ":e LANES2 x");
         let caret = frame.caret.expect("a caret");
-        assert_eq!((caret.column, caret.row), (7, 14), "not after the word");
-        let over = ["  buffer   opens", "  buffers  lists"];
+        assert_eq!((caret.column, caret.row), (9, 14), "not after the word");
+        let over = ["   LANES2  Lanes", "   NEARBY  lanes Are Woven"];
         assert_eq!(opened.rows()[10..12], over, "not over the word");
     }
 

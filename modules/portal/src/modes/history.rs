@@ -333,8 +333,6 @@ impl Modes {
         let begins = typed[..self.caret.at(typed)].to_owned();
         let said = self.sought.recall(&begins, before, every)?;
         typed.clone_from(&said);
-        // A pattern written whole has the caret at its end.
-        self.caret.ends();
         let back = *back;
         Some(vec![Does::Seek(super::Seek::Tries { said, back })])
     }
