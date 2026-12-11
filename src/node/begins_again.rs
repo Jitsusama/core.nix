@@ -250,7 +250,9 @@ impl<S: Store> Shared<S> {
     /// none ([`Self::begins_none`]), or the look before is still
     /// beginning its own.
     pub(super) fn begin_kept_again(&self) {
-        if self.begins_none() || self.begun_again.looking.swap(true, Ordering::AcqRel) {
+        let never = self.begins_none();
+        self.first_look_ended(never);
+        if never || self.begun_again.looking.swap(true, Ordering::AcqRel) {
             return;
         }
         let looking = Looking(self.begun_again.clone());
@@ -262,6 +264,7 @@ impl<S: Store> Shared<S> {
             let _looking = looking;
             node.begin_again().await;
             node.returns_read(false);
+            node.first_look_ended(true);
         }));
     }
 

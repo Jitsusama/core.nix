@@ -92,6 +92,9 @@ pub(super) fn one_line(text: &str, most: usize) -> String {
 /// before this one ended, by session, as this file opens by saying.
 #[derive(Debug, Default)]
 pub(super) struct Book {
+    /// Whether this boot's first look is over, which says that
+    /// every row this book has a word for says it.
+    pub(super) first_look: super::first_look::Mark,
     /// What each session's row says.
     says: Mutex<HashMap<String, Returning>>,
     /// The row each line an earlier boot left makes of its session,

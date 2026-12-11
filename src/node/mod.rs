@@ -75,6 +75,7 @@ mod begun_memory;
 mod begun_paced;
 mod cell;
 mod comes_back;
+mod first_look;
 mod held_before;
 mod kept_told;
 mod line_kept;
@@ -13517,7 +13518,8 @@ impl<S: Store> Shared<S> {
     }
 
     /// Every machine of the realm as the daemon interface holds it, each
-    /// saying whether it is this one.
+    /// saying whether it is this one, and this one whether its boot's
+    /// first look is over ([`Self::first_look_over`]).
     fn machine_records(&self) -> BTreeMap<String, serde_json::Value> {
         let kind = "machine";
         self.known_machines()
@@ -13527,7 +13529,12 @@ impl<S: Store> Shared<S> {
                 let name = machine.name.clone();
                 let mut fields = json_of(&machine);
                 if let Some(fields) = fields.as_object_mut() {
-                    fields.insert("here".to_owned(), (name == self.machine).into());
+                    let here = name == self.machine;
+                    fields.insert("here".to_owned(), here.into());
+                    if here {
+                        let over = self.first_look_over();
+                        fields.insert("first_look_over".to_owned(), over.into());
+                    }
                 }
                 let record = daemon::record(kind, &name, heard, fields);
                 (daemon::key(kind, &name), record)
@@ -32672,6 +32679,8 @@ mod tests {
     mod tree_again;
     // And what a session's row says of its return.
     mod returning;
+    // And when a boot's first look at them is over.
+    mod first_look;
     // And the holds it stood in before, said there once it is back.
     mod held_before;
     // And its row where no presence of it outlasted the boot.
