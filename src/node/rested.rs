@@ -71,7 +71,14 @@ impl<S: Store> Shared<S> {
     /// Has `machine` dialled again where its link was let rest,
     /// saying `why`, and waits for its link as long as a start waits
     /// for one that dropped lately, so what names a machine at rest
-    /// is judged as of a machine in reach.
+    /// is judged as of a machine in reach. It waits only while a way
+    /// may yet bring that link
+    /// ([`crate::link::at_rest::AtRest::may_bring`]), as what is
+    /// asked over the link does: with each way kept to the machine
+    /// standing aside, its way in having said it stopped, every run
+    /// and carry that named it inside the minute waited the whole of
+    /// this for a link nothing dialled (council 000139: F1, F17,
+    /// F23).
     pub(super) async fn dialled(&self, machine: &str, why: &str) {
         if !self.at_rest.waits_on(machine, why) {
             return;
@@ -82,7 +89,8 @@ impl<S: Store> Shared<S> {
             others.iter().any(ready)
         };
         let until = tokio::time::Instant::now() + REDIAL_AWAITED_MOST;
-        while !linked() && tokio::time::Instant::now() < until {
+        let awaited = || self.at_rest.may_bring(machine);
+        while !linked() && awaited() && tokio::time::Instant::now() < until {
             tokio::time::sleep(REDIAL_LOOKED_EVERY).await;
         }
     }

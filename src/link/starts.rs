@@ -607,10 +607,10 @@ impl Asks {
     /// machine started again with what names it left as it was is
     /// named afresh by nothing else. Where the machine's link was
     /// let rest as well, the take waits for that link as any ask
-    /// does, whatever the way aside says, and any ask waits for it
-    /// only while a way may yet bring it
-    /// ([`AtRest::may_bring`]): not once each way kept to the
-    /// machine stands aside, which nothing then dials. No
+    /// does, and any ask waits for it only while a way may yet
+    /// bring it ([`AtRest::may_bring`]): not once each way kept to
+    /// the machine stands aside, which nothing this ask does
+    /// dials. No
     /// other ask dials such a machine, a take passed on
     /// ([`Self::pass`]) no more than a lend, so nothing the node asks
     /// by itself dials one stopped on purpose.

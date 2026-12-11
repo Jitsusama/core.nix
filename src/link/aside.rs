@@ -11,7 +11,8 @@
 //! ([`StoodAside::awaited`]), or, where the machine's link was
 //! dialled out of a rest within the minute, while a way kept to it
 //! doesn't stand aside
-//! ([`AtRest::may_bring`](super::at_rest::AtRest::may_bring)).
+//! ([`AtRest::may_bring`](super::at_rest::AtRest::may_bring)), as a
+//! run or a carry that names the machine waits too.
 //! However many takes name the machine, its ways are dialled so no
 //! more than once in
 //! [`DIALLED_FOR`](super::at_rest::DIALLED_FOR). While its way in
@@ -64,9 +65,8 @@ struct Kept {
 #[derive(Debug, Default)]
 struct Of {
     /// Each way that stands aside now, by the number it was counted
-    /// under, with the machine it reaches and whether a link over it
-    /// named that machine in this run of the node.
-    ways: BTreeMap<u64, (String, bool)>,
+    /// under, with the machine it reaches.
+    ways: BTreeMap<u64, String>,
     /// The number the next way to stand aside is counted under.
     next: u64,
     /// Each machine whose ways a take had dialled: until when no
@@ -115,26 +115,10 @@ impl StoodAside {
     /// again.
     #[must_use]
     pub fn stands(&self, machine: &str) -> Aside {
-        self.stood(machine, true)
-    }
-
-    /// [`Self::stands`], of a way no link over which has named its
-    /// machine in this run of the node, `machine` being the name
-    /// kept over the way from a run before: the node counts such a
-    /// way among those kept to no machine
-    /// ([`AtRest::kept`](super::at_rest::AtRest::kept)), so it is
-    /// not counted among those kept to `machine` that stand aside
-    /// ([`Self::stand`]).
-    #[must_use]
-    pub fn stands_unlinked(&self, machine: &str) -> Aside {
-        self.stood(machine, false)
-    }
-
-    fn stood(&self, machine: &str, linked: bool) -> Aside {
         let mut of = self.of();
         let way = of.next;
         of.next += 1;
-        of.ways.insert(way, (machine.to_owned(), linked));
+        of.ways.insert(way, machine.to_owned());
         if let Some((_, awaited)) = of.named.get_mut(machine) {
             *awaited = false;
         }
@@ -159,8 +143,7 @@ impl StoodAside {
             return *awaited;
         }
         let stood = of.ways.len();
-        of.ways
-            .retain(|_, (reached, _)| reached.as_str() != machine);
+        of.ways.retain(|_, reached| reached.as_str() != machine);
         if of.ways.len() == stood {
             return false;
         }
@@ -172,19 +155,17 @@ impl StoodAside {
         true
     }
 
-    /// How many of the ways the node counts as kept to `machine`
-    /// stand aside now, where any way to it does: none where no way
-    /// to it stands aside. One whose machine no link named in this
-    /// run ([`Self::stands_unlinked`]) is a way to it and not
-    /// counted.
+    /// How many ways to `machine` stand aside now. One no link
+    /// named its machine over in this run of the node is among
+    /// them, by the name the node keeps over it, as it is among
+    /// the ways that may yet bring the machine's link
+    /// ([`Counted::named_before`](super::at_rest::Counted::named_before)).
     #[must_use]
-    pub fn stand(&self, machine: &str) -> Option<usize> {
+    pub fn standing(&self, machine: &str) -> usize {
         let of = self.of();
-        let mut ways = (of.ways.values())
-            .filter(|(reached, _)| reached.as_str() == machine)
-            .peekable();
-        ways.peek()?;
-        Some(ways.filter(|(_, linked)| *linked).count())
+        (of.ways.values())
+            .filter(|reached| reached.as_str() == machine)
+            .count()
     }
 
     /// Whether `machine`'s link is awaited still from a take's dial

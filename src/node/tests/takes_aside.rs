@@ -314,3 +314,88 @@ async fn a_way_aside_waits_the_starts_wait_again_as_a_rest_of_its_machines_link_
     );
     keeping.abort();
 }
+
+/// A way in to wren that no link has come up over in this run of
+/// the node, whose dial hasn't ended: it keeps its machine's name
+/// only by what a link said over it in a run before.
+struct Dialling(mpsc::UnboundedSender<()>);
+
+impl Dial for Dialling {
+    fn describe(&self) -> String {
+        "a way in that dials still".to_owned()
+    }
+
+    fn dial(&self, _realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+        let _ = self.0.send(());
+        std::future::pending()
+    }
+
+    fn there(&self, words: &[String]) -> Vec<String> {
+        words.to_vec()
+    }
+
+    fn lasting(&self) -> Option<String> {
+        Some(self.describe())
+    }
+}
+
+// The owner's row on the head that narrowed this wait (5c8643ec),
+// 11 December 2026: a second way to the machine that had not linked
+// in this run of the node was counted among those kept to no
+// machine. With the first way aside and the second dialling still,
+// an ask of a machine dialled out of its rest was answered at once
+// as of one no link reaches, where it had waited on the second.
+#[tokio::test(start_paused = true)]
+async fn an_ask_waits_for_a_link_let_rest_while_a_way_not_linked_in_this_run_dials_still() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (dialled, mut dials) = mpsc::unbounded_channel();
+    let way = Dialling(dialled);
+    let store = Memory::default();
+    store
+        .keep_named_over(&way.describe(), "wren")
+        .expect("the name a link said over it before is kept");
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let refusals = Refusals::default();
+    let at_rest = refusals.at_rest.clone();
+    // The way that linked wren in this run, whose link rests.
+    let _linked = at_rest.kept(|| Some("wren".to_owned()));
+    let (_naming, named) = link::discovery::naming(1);
+    let keeping = tokio::spawn(keep_linked(
+        Arc::new(way),
+        store,
+        membership,
+        (None, starting_in(dir.path()), refusals),
+        Whose::Given(named),
+        || false,
+    ));
+    tokio::time::timeout(PATIENCE, dials.recv())
+        .await
+        .expect("the way not linked in this run is kept and dials")
+        .expect("the link is kept");
+
+    at_rest.ask("wren", "nothing is on it");
+    at_rest.taken("wren", 7).expect("wren is at rest");
+    assert!(
+        at_rest.dial("wren", "a start names it"),
+        "an ask dials it out of its rest"
+    );
+    // The way that linked it dialled, and its way in said stopped.
+    let _aside = at_rest.aside().stands("wren");
+    let asks = Asks::default().resting(at_rest.clone());
+
+    let began = tokio::time::Instant::now();
+    let stood = asks.stood("wren").await;
+    assert!(
+        stood.is_err(),
+        "no link came, so it is answered as of any machine none reaches: {stood:?}"
+    );
+    assert!(
+        began.elapsed() >= link::starts::DIALLED_WITHIN,
+        "it waits on the way that dials still, as long as any ask of it does: {:?}",
+        began.elapsed()
+    );
+    keeping.abort();
+}
