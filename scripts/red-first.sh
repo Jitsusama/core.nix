@@ -874,9 +874,17 @@ named() {
 # read a case that only changed file, a test's lines began at its
 # test attribute: a case that gained `#[ignore]` over it as it
 # moved read as moved, in the same words, and a test that stood
-# and gained one stood unchanged. An attribute that a `/* */`
-# comment stands before on its own line is read as no attribute:
-# it and what stands over it are none of the test's lines.
+# and gained one stood unchanged. An attribute is one all the
+# same where a `/* */` comment stands before it on its line, or
+# shuts there, and its brackets are counted on its lines less
+# their comments and the strings a line holds whole, never below
+# none, and anew in each file: until the change after that one, a
+# comment before `#[ignore]` on its line hid it, a `]` in a string
+# or a comment of an attribute over lines ended it early, and a
+# bracket one file left open was open still in the next. A file a
+# side of which holds one of the three bytes a test's words are
+# told with is read less surely and says none: written into a
+# comment, the byte a line's end is kept as would stand for one.
 stood_by() {
   awk -v texts="${1:-}" '
   function bare(words) {
@@ -962,6 +970,7 @@ stood_by() {
   }
   # One line of a side, `b` as BASE held it and `h` as the head does.
   function reads(s, line,    probe, at, bare) {
+    if (index(line, "\034") || index(line, "\035") || index(line, "\036")) astray = 1
     if (line ~ /^[[:space:]]*(\/\/.*)?$/) return
     for (at = 1; at <= short[s]; at++) held[s, cut[s, at]] = held[s, cut[s, at]] line "\n"
     if (body[s]) {
@@ -994,13 +1003,16 @@ stood_by() {
       return
     }
     if (!armed[s]) {
-      if (high[s] > 0 || (!veil[s] && line ~ /^[[:space:]]*#\[/)) {
+      probe = line
+      gsub(/"([^"\\]|\\.)*"/, "", probe)
+      at = index(probe, "*/")
+      if (!veil[s] && at && !index(substr(probe, 1, at), "/*")) probe = substr(probe, at + 2)
+      bare = bared(s, probe)
+      if (high[s] > 0 || bare ~ /^[[:space:]]*#\[/) {
         over[s] = over[s] line "\n"
-        high[s] += spans(line)
-        probe = line
-        gsub(/"([^"\\]|\\.)*"/, "", probe)
-        if (high[s] <= 0) bared(s, probe)
-      } else if (over[s] != "" && bared(s, line) ~ /^[[:space:]]*$/) {
+        high[s] += spans(bare)
+        if (high[s] < 0) high[s] = 0
+      } else if (over[s] != "" && bare ~ /^[[:space:]]*$/) {
         over[s] = over[s] line "\n"
       } else {
         over[s] = ""
@@ -1106,6 +1118,8 @@ stood_by() {
     split("", short)
     split("", first)
     split("", veil)
+    split("", over)
+    split("", high)
     lines = 0
   }
   /^diff / {
