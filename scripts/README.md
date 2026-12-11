@@ -439,8 +439,17 @@ Programs run beside the repository rather than built into the command:
   2026 that ended a run in which cargo ran no test, the first ran
   on to the next closing line as far in, through each test
   between, none of which was then said or run, and the second was
-  never named. A change of tests
-  alone is built no second time: where no commit of the range is
+  never named. A test stands under its attribute whatever Rust
+  lets stand between the two: more attributes, a `/* */` comment
+  on a line or over many, and the words a function opens with
+  (`pub`, `pub(crate)`, `async`, `const`, `unsafe`, `extern`) on
+  lines of their own. Any other line there ends the reading, and
+  the function under it is no test. Until the change after the
+  one of 11 December 2026 that cased a name one side holds twice,
+  a comment's line or such a word's ended it too: a `test` commit
+  that asked less of a test under one was said to change none,
+  and the test never ran on main's code. A change of tests alone
+  is built no second time: where no commit of the range is
   other than a `test` commit, every test added is a pin, and the
   range touches no file of any kind other than as a test's alone,
   main's code is HEAD's own tree, which the suite at HEAD builds

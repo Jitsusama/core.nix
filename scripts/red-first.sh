@@ -823,6 +823,23 @@ named() {
 # to the next closing line as far in, through each test between,
 # which were then no tests of that side, and one under such an
 # attribute or with its file's end inside it was never named.
+#
+# Between a test attribute and its function's line stand more
+# attributes, `/* */` comments, on a line or over many and one
+# within another, and the words a function opens with, laid on
+# lines of their own: each such line is a line of the test, and
+# the reading goes on under it. A function's line inside such a
+# comment is the comment's, and one after a comment on its own
+# line is the function's. Any other line ends the reading there,
+# and what is under it is no test of that side; a comment left
+# open ends at the next test attribute, as a string's lines may
+# open one that nothing shuts. Until the change
+# after the one of 11 December 2026 that cased a name one side
+# holds twice, a comment's line or such a word's ended it as
+# well: a test under one was no test of the side holding the
+# line, so a `test` commit that asked less of it, laying the line
+# or finding it there, was said to change no test that stood, and
+# it never ran on main's code.
 stood_by() {
   awk '
   function of(line) {
@@ -852,8 +869,37 @@ stood_by() {
     cut[s, ++short[s]] = named[s]
     held[s, named[s]] = held[s, named[s]] line "\n"
   }
+  # A line under a test attribute less the `/* */` comments it
+  # opens or stands in, each within another counted, and less what
+  # follows a `//` outside them: what of it a function could open
+  # with. How deep a side stands in such a comment is kept in
+  # `veil` from line to line.
+  function bared(s, line,    out) {
+    out = ""
+    while (line != "") {
+      if (veil[s] > 0) {
+        if (!match(line, /\*\/|\/\*/)) return out
+        veil[s] += substr(line, RSTART, 2) == "/*" ? 1 : -1
+        line = substr(line, RSTART + 2)
+        if (!veil[s]) out = out " "
+        continue
+      }
+      if (!match(line, /\/\/|\/\*/)) return out line
+      out = out substr(line, 1, RSTART - 1)
+      if (substr(line, RSTART, 2) == "//") return out
+      veil[s] = 1
+      line = substr(line, RSTART + 2)
+    }
+    return out
+  }
+  # Whether a line holds nothing but words a function opens with
+  # before its `fn`, as one laid over lines does.
+  function opens(bare) {
+    while (sub(/^[[:space:]]*(pub\([^()]*\)|pub|async|const|unsafe|extern[[:space:]]+"[^"]*"|extern)([[:space:]]+|$)/, "", bare)) continue
+    return bare == ""
+  }
   # One line of a side, `b` as BASE held it and `h` as the head does.
-  function reads(s, line,    probe, at) {
+  function reads(s, line,    probe, at, bare) {
     if (line ~ /^[[:space:]]*(\/\/.*)?$/) return
     for (at = 1; at <= short[s]; at++) held[s, cut[s, at]] = held[s, cut[s, at]] line "\n"
     if (body[s]) {
@@ -877,13 +923,14 @@ stood_by() {
         }
       }
       armed[s] = 1
+      veil[s] = 0
       deep[s] = spans(line)
       first[s] = ""
       text[s] = line "\n"
       return
     }
     if (!armed[s]) return
-    if (deep[s] > 0 || line ~ /^[[:space:]]*#/) {
+    if (!veil[s] && (deep[s] > 0 || line ~ /^[[:space:]]*#/)) {
       if (deep[s] > 0 && first[s] == "" &&
         line ~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) {
         first[s] = of(line)
@@ -893,9 +940,18 @@ stood_by() {
       text[s] = text[s] line "\n"
       return
     }
+    bare = line
+    if (veil[s] > 0 || line !~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) {
+      bare = bared(s, line)
+      if (bare ~ /^[[:space:]]*$/ || opens(bare)) {
+        text[s] = text[s] line "\n"
+        return
+      }
+    }
     armed[s] = 0
-    if (line !~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) return
-    named[s] = of(line)
+    veil[s] = 0
+    if (bare !~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) return
+    named[s] = of(bare)
     text[s] = text[s] line "\n"
     probe = line
     sub(/[[:space:]]*\/\/.*$/, "", probe)
@@ -955,6 +1011,7 @@ stood_by() {
     split("", cut)
     split("", short)
     split("", first)
+    split("", veil)
     lines = 0
   }
   /^diff / {
