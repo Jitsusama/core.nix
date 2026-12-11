@@ -41,7 +41,10 @@
 //! clock and a cell yet to be told would be told nothing: it is
 //! left out of each look under the presence, asked nothing, and
 //! what is kept of its ask is let go. Once the presence goes it
-//! is asked once more where a cell is yet to be told, and told
+//! is asked once more where a cell is yet to be told, past the
+//! settle any going has ([`SETTLED_AFTER`]), counted from the
+//! look that found the presence gone, within which another
+//! machine's word of it may land and have it back; and told
 //! on that answer, so a session that came to run again while no
 //! word of it could land is hushed as any that runs. What a
 //! look knew a presence hid, and which of those a cell was told
@@ -56,12 +59,13 @@
 //! tell a session that runs as lost, or to hold a loss back a
 //! minute more, and the finding says what to read by hand. But
 //! one a cell was told of that a presence then shut out is asked
-//! once more after each such presence goes, where a cell is yet
-//! to be told, and nothing but the presence paces that; and where
-//! that ask couldn't be put it is asked again over another link
-//! to its machine alone, never over the same again nor by
-//! dialling a machine at rest, so nothing but a link's coming
-//! paces that. The ask
+//! once more after each such presence goes and stays gone a
+//! settle, where a cell is yet to be told, and nothing but the
+//! presence and that settle pace it; and where that ask couldn't
+//! be put it is asked again over another link to its machine
+//! alone, never over the same again nor by dialling a machine at
+//! rest, so nothing but a link's coming, and that settle after a
+//! presence, paces that. The ask
 //! waits as long as a link gives any answer and no longer. One ask
 //! names the sessions of one machine, [`Stands::MOST`] at the most,
 //! as a node answers. A lane is held back only while its ask is
@@ -85,7 +89,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Mutex, PoisonError};
 
 use super::super::Shared;
-use super::lost::Lost;
+use super::lost::{Lost, SETTLED_AFTER};
 use crate::link::starts::{Asks, Unsent};
 use crate::node::idle::Stretch;
 use crate::store::Store;
@@ -183,6 +187,10 @@ struct Silent {
 struct Kept {
     lanes: HashMap<Stretch, Asked>,
     silent: Vec<Silent>,
+    /// When a look first found gone the presence that shut out
+    /// each lane left to be asked once more: its going settles
+    /// from then, as any going does from when the node knew it.
+    clear: HashMap<Stretch, jiff::Timestamp>,
 }
 
 /// Whether what is kept of the ask of a lane a cell was told of,
@@ -228,7 +236,28 @@ impl Confirming {
         let due: BTreeSet<Stretch> = due.iter().map(Lost::stretch).collect();
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         kept.lanes.retain(|stretch, _| due.contains(stretch));
+        kept.clear.retain(|stretch, _| due.contains(stretch));
         (kept.lanes.clone(), std::mem::take(&mut kept.silent))
+    }
+
+    /// Keeps that a presence shuts the lane `stretch` out at this
+    /// look: its going is yet to come, and to settle.
+    fn stands_yet(&self, stretch: &Stretch) {
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.clear.remove(stretch);
+    }
+
+    /// Whether, at `now`, the presence that shut the lane `stretch`
+    /// out has been gone for [`SETTLED_AFTER`], counted from the
+    /// first look that found it gone, which is this one where none
+    /// did before. A lane left to be asked once more is asked only
+    /// then: the going of a presence lets another machine's word
+    /// of its session into the store, and one that lands within
+    /// the settle has the lane back and asked of nobody.
+    fn settled(&self, stretch: &Stretch, now: jiff::Timestamp) -> bool {
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        let since = *kept.clear.entry(stretch.clone()).or_insert(now);
+        now.duration_since(since) >= SETTLED_AFTER
     }
 
     /// Takes in what came back for the ask of `machine`'s node how
@@ -484,11 +513,14 @@ impl<S: Store> Shared<S> {
     /// go, so that it is asked once more after the presence goes
     /// where a cell is yet to be told, and told on that answer;
     /// until then it waits, as the log says once
-    /// ([`Self::asks_anew`]).
+    /// ([`Self::asks_anew`]). It is asked no sooner than `now`,
+    /// when this look is made, is a settle past the look that
+    /// found the presence gone ([`Confirming::settled`]).
     pub(in crate::node) fn lanes_asked_there(
         &self,
         lanes: Vec<Lost>,
         untold: &dyn Fn(&Lost) -> bool,
+        now: jiff::Timestamp,
     ) -> Vec<Lost> {
         let asking = &self.lost.there;
         let (kept, silent) = asking.at_look(&lanes);
@@ -508,12 +540,19 @@ impl<S: Store> Shared<S> {
             // were shut out: it is asked nothing and told nothing
             // while the presence stands, and asked once more after.
             let stood = kept.get(&stretch).cloned();
+            // Whatever is kept of its ask, one out as any other, a
+            // look that sees the presence stand lets go when one was
+            // last found gone: its going is yet to come.
+            if lane.shut_out {
+                asking.stands_yet(&stretch);
+            }
             if lane.shut_out
                 && self.lost.told_a_cell(&lane.machine, &session)
                 && let_go(stood.as_ref())
             {
                 // How it waited is kept through a presence that
-                // comes again: the link paces its ask, no presence.
+                // comes again: a link paces its ask, and the settle
+                // after the presence.
                 if !matches!(stood, Some(Asked::Anew(_))) {
                     asking.keep(stretch, Asked::Anew(Anew::First));
                 }
@@ -521,7 +560,8 @@ impl<S: Store> Shared<S> {
             }
             let there = match stood {
                 Some(Asked::Anew(waits)) => {
-                    if untold(&lane) && self.asks_anew(&lane, &session, waits) {
+                    let asks = asking.settled(&stretch, now) && untold(&lane);
+                    if asks && self.asks_anew(&lane, &session, waits) {
                         let of_machine = asked.entry(lane.machine.clone()).or_default();
                         of_machine.push((session, stretch));
                     }

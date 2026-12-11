@@ -8,9 +8,9 @@
 
 use super::carried::{carried, heard, said};
 use super::lost_asked::{
-    gone_from_tern, handed_nothing, looks_until, names_skiff, skiff_linked, terns_end,
+    Link, gone_from_tern, handed_nothing, looks_until, names_skiff, skiff_linked, terns_end,
 };
-use super::told_lost::{booked, looks_in, runs_here, started, told_lost};
+use super::told_lost::{booked, lane_on, looks_in, runs_here, started, told_lost};
 use super::*;
 
 // Our councils on the goings such a presence hides (000276 and
@@ -110,19 +110,20 @@ async fn a_second_cell_is_told_on_a_fresh_answer_once_a_word_of_here_came_and_we
 
     store.remove_presence("0r01", "skiff").expect("let go");
     looks_in(&skiff, 3);
+    looks_in(&skiff, 13);
     let again = heard(&mut lines).await;
     assert_eq!(
         again["asked"],
         json!({"Stands": {"sessions": ["0r01"]}}),
-        "the look that finds the word gone asks tern once more"
+        "a settle past the look that finds the word gone, tern is asked once more"
     );
     let told = told_lost(&store);
     assert_eq!(told.len(), 1, "and tells on nothing from before: {told:?}");
     let ended = json!({"0r01": {"is": "ended", "since": "2026-12-10T07:00:00Z"}});
     let fresh = json!({"ask": again["ask"], "reply": {"Ok": {"Stands": ended}}});
     said(&mut writing, &fresh).await;
-    looks_until(&skiff, 4, || told_lost(&store).len() > 1).await;
-    looks_in(&skiff, 5);
+    looks_until(&skiff, 14, || told_lost(&store).len() > 1).await;
+    looks_in(&skiff, 15);
 
     let told = told_lost(&store);
     assert_eq!(told.len(), 2, "the second cell is told: {told:?}");
@@ -222,7 +223,11 @@ async fn the_log_says_once_that_a_lane_waits_for_a_link_to_be_asked_over_once_mo
     looks_in(&skiff, 2);
     assert_eq!(waits(), Vec::<String>::new(), "under the presence: nothing");
     store.remove_presence("0t01", "skiff").expect("let go");
-    for minutes in [3, 4, 14] {
+    for minutes in [3, 4, 11] {
+        looks_in(&skiff, minutes);
+    }
+    assert_eq!(waits(), Vec::<String>::new(), "inside the settle: nothing");
+    for minutes in [14, 15, 30] {
         looks_in(&skiff, minutes);
     }
     assert_eq!(
@@ -231,7 +236,7 @@ async fn the_log_says_once_that_a_lane_waits_for_a_link_to_be_asked_over_once_mo
             "tern's node is yet to be asked once more how the session 0t01 stands there, so \
              its lane, held t1, is told to nobody more until it is: no link reaches tern"
         ],
-        "said by the first look that finds no way to ask, and by no later one"
+        "said by the first look past the settle, which finds no way to ask, and by no later one"
     );
     let told = told_lost(&store);
     assert_eq!(told.len(), 1, "and nobody more is told: {told:?}");
@@ -258,7 +263,7 @@ async fn a_lane_that_waits_under_a_name_too_long_to_ask_of_says_that_and_no_othe
     runs_here(&store, "OAR002");
     looks_in(&skiff, 2);
     store.remove_presence(&long, "skiff").expect("let go");
-    for minutes in [3, 4] {
+    for minutes in [3, 13, 14] {
         looks_in(&skiff, minutes);
     }
     assert_eq!(
@@ -296,12 +301,13 @@ async fn a_second_cell_waits_for_another_link_where_the_ask_over_could_not_be_pu
     runs_here(&store, "OAR002");
     looks_in(&skiff, 2);
     store.remove_presence("0x01", "skiff").expect("let go");
-    looks_until(&skiff, 3, || !waits().is_empty()).await;
+    looks_in(&skiff, 3);
+    looks_until(&skiff, 13, || !waits().is_empty()).await;
     // An older end is handed no ask whatever the node puts, since
     // this machine refuses the ask over it itself: each wait below
     // lets what an ask came back with be read by the look after,
     // and what holds the pace is the count of the log's lines.
-    for minutes in [4, 5] {
+    for minutes in [14, 15] {
         looks_in(&skiff, minutes);
         assert!(
             handed_nothing(&mut older_lines).await,
@@ -309,9 +315,9 @@ async fn a_second_cell_waits_for_another_link_where_the_ask_over_could_not_be_pu
         );
     }
     names_skiff(&store, ("0x01", "LANE01"));
-    looks_in(&skiff, 6);
+    looks_in(&skiff, 16);
     store.remove_presence("0x01", "skiff").expect("let go");
-    for minutes in [7, 8] {
+    for minutes in [17, 27, 28] {
         looks_in(&skiff, minutes);
         assert!(
             handed_nothing(&mut older_lines).await,
@@ -338,7 +344,7 @@ async fn a_second_cell_waits_for_another_link_where_the_ask_over_could_not_be_pu
     assert_eq!(told.len(), 1, "nobody is told on no word of it: {told:?}");
 
     let (mut lines, mut writing) = carried(&skiff, &terns_end()).await;
-    looks_in(&skiff, 9);
+    looks_in(&skiff, 29);
     let asked = heard(&mut lines).await;
     assert_eq!(
         asked["asked"],
@@ -348,11 +354,168 @@ async fn a_second_cell_waits_for_another_link_where_the_ask_over_could_not_be_pu
     let ended = json!({"0x01": {"is": "ended", "since": "2026-12-10T07:00:00Z"}});
     let fresh = json!({"ask": asked["ask"], "reply": {"Ok": {"Stands": ended}}});
     said(&mut writing, &fresh).await;
-    looks_until(&skiff, 10, || told_lost(&store).len() > 1).await;
+    looks_until(&skiff, 30, || told_lost(&store).len() > 1).await;
     let told = told_lost(&store);
     assert!(
         told.iter()
             .any(|one| one.contains("as tern's node confirms")),
         "and the second cell is told on its answer: {told:?}"
+    );
+}
+
+/// Skiff linked to tern, a cell told of the lane `held` there on
+/// no word that it ended, a presence naming this machine come to
+/// go by its session `id` and gone again, a second cell yet to be
+/// told and no look made since it went; with tern's link.
+async fn word_came_and_went(
+    dir: &Path,
+    store: &Memory,
+    (id, held): (&str, &str),
+) -> (Shared<Memory>, Link) {
+    booked(dir, "tern", held, &json!({"owner": "OAR002"}));
+    runs_here(store, "OAR001");
+    gone_from_tern(store, (id, "LANE01"), held);
+    let (skiff, (mut lines, mut writing)) = skiff_linked(dir, store, &terns_end()).await;
+    let asked = heard(&mut lines).await;
+    let busy = json!({"ask": asked["ask"], "reply": {"Err": "tern is busy"}});
+    said(&mut writing, &busy).await;
+    looks_until(&skiff, 1, || !told_lost(store).is_empty()).await;
+    names_skiff(store, (id, "LANE01"));
+    runs_here(store, "OAR002");
+    looks_in(&skiff, 2);
+    store.remove_presence(id, "skiff").expect("let go");
+    (skiff, (lines, writing))
+}
+
+// A row on the mend of 11 December 2026: the ask once more went at
+// the first look after the presence, where any other going is
+// judged ten minutes after the node knew of it, so that another
+// machine's word of the session may land first. It is asked a
+// settle past the look that found the presence gone, the log
+// saying nothing meanwhile.
+#[tokio::test]
+async fn a_lane_is_asked_of_once_more_a_settle_past_the_look_that_found_the_word_gone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, (mut lines, _writing)) =
+        word_came_and_went(dir.path(), &store, ("0u01", "u1")).await;
+    for minutes in [3, 4, 11] {
+        looks_in(&skiff, minutes);
+        assert!(
+            handed_nothing(&mut lines).await,
+            "{minutes} minutes on, inside the settle, tern is asked nothing"
+        );
+    }
+    assert_eq!(waits(), Vec::<String>::new(), "and the log says no wait");
+    looks_in(&skiff, 13);
+    let again = heard(&mut lines).await;
+    assert_eq!(
+        again["asked"],
+        json!({"Stands": {"sessions": ["0u01"]}}),
+        "the first look a settle past it asks tern"
+    );
+}
+
+// The same row: a presence that comes to stand again within the
+// settle has it begin anew when that one goes, so one that comes
+// and goes at every look costs no ask.
+#[tokio::test]
+async fn a_word_of_here_come_again_within_the_settle_has_it_begin_anew_once_gone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, (mut lines, _writing)) =
+        word_came_and_went(dir.path(), &store, ("0v01", "v1")).await;
+    looks_in(&skiff, 3);
+    names_skiff(&store, ("0v01", "LANE01"));
+    looks_in(&skiff, 8);
+    store.remove_presence("0v01", "skiff").expect("let go");
+    for minutes in [9, 14, 17] {
+        looks_in(&skiff, minutes);
+        assert!(
+            handed_nothing(&mut lines).await,
+            "{minutes} minutes on, a settle past the first going and not the second: nothing"
+        );
+    }
+    looks_in(&skiff, 19);
+    let again = heard(&mut lines).await;
+    assert_eq!(
+        again["asked"],
+        json!({"Stands": {"sessions": ["0v01"]}}),
+        "a settle past the look that found the second gone, tern is asked"
+    );
+}
+
+// What the settle is for: with the presence gone another machine's
+// word of the session can land, and where one does within the
+// settle the lane is back, so its machine is asked nothing and no
+// cell more is told.
+#[tokio::test]
+async fn a_lane_another_machine_says_stands_within_the_settle_is_asked_of_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, (mut lines, _writing)) =
+        word_came_and_went(dir.path(), &store, ("0w01", "w1")).await;
+    looks_in(&skiff, 3);
+    lane_on(&store, ("0w01", "LANE01"), ("heron", "h1"), 0);
+    for minutes in [4, 13, 14] {
+        looks_in(&skiff, minutes);
+        assert!(
+            handed_nothing(&mut lines).await,
+            "{minutes} minutes on, the session stands on heron: tern is asked nothing"
+        );
+    }
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "and nobody more is told: {told:?}");
+}
+
+// Our council on the settle (000290, 11 December 2026): the time a
+// look kept was let go only by a look that saw the presence stand
+// with no ask of the lane out, so one that came while the ask once
+// more was out, was seen, and went before the ask came back unput
+// left the old time standing, and the lane was asked over another
+// link at once. Every look that sees the presence lets the time go,
+// so the lane that waits for another link waits the settle too.
+#[tokio::test]
+async fn a_word_of_here_seen_while_the_ask_once_more_is_out_has_the_settle_begin_anew() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, (mut lines, mut writing)) =
+        word_came_and_went(dir.path(), &store, ("0z01", "z1")).await;
+    looks_in(&skiff, 3);
+    looks_in(&skiff, 13);
+    let again = heard(&mut lines).await;
+    names_skiff(&store, ("0z01", "LANE01"));
+    looks_in(&skiff, 14);
+    store.remove_presence("0z01", "skiff").expect("let go");
+    // What this machine says of a build from before the ask: tern's
+    // node was asked nothing, so the ask couldn't be put.
+    let unput = "tern's mycelium is too old to say how a session stands there";
+    said(
+        &mut writing,
+        &json!({"ask": again["ask"], "reply": {"Err": unput}}),
+    )
+    .await;
+    // The look that reads what came back says the lane waits for
+    // another link: until one has, the answer may be unread, and
+    // read after another link came it would name that one.
+    let unput_said = ", over a link that comes after its ask couldn't be put";
+    looks_until(&skiff, 15, || {
+        waits().iter().any(|line| line.contains(unput_said))
+    })
+    .await;
+    let (mut lines, _writing) = carried(&skiff, &terns_end()).await;
+    for minutes in [15, 23] {
+        looks_in(&skiff, minutes);
+        assert!(
+            handed_nothing(&mut lines).await,
+            "{minutes} minutes on, inside the settle of the presence found gone at 15: nothing"
+        );
+    }
+    looks_in(&skiff, 25);
+    let asked = heard(&mut lines).await;
+    assert_eq!(
+        asked["asked"],
+        json!({"Stands": {"sessions": ["0z01"]}}),
+        "a settle past the look that found it gone, the other link is asked"
     );
 }

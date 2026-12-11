@@ -16697,12 +16697,20 @@ Not so a lane the node told a cell of before that presence came to
 stand, on anything but `ended`: while the presence stands it is
 left out of each look and asked nothing more, and what was
 answered of it before is let go with no line in the log. Once the
-presence goes it is asked of once more, with no settle first, at
-the first look at which a cell is yet to be told of it and a link
-reaches its machine or rests, and that cell is told on that answer
-as any lane is told. Until it is so asked it is told to no cell
-more, and the first look that finds it can't be asked says once in
-the log `MACHINE's node is yet to be asked once more how the
+presence goes it is asked of once more, at the first look ten
+minutes or more past the look that found the presence gone at
+which a cell is yet to be told of it and a link reaches its
+machine or rests, and that cell is told on that answer as any lane
+is told. The ten minutes are the settle any going has: another
+machine's word of the id can land only once the presence is gone,
+and where one lands within them the lane is back and its machine
+is asked nothing. The log says nothing of the settle, and a
+presence that comes to stand again within it has it begin anew
+when that one goes, so one that comes and goes more often than
+every ten minutes keeps the lane unasked and untold for as long as
+it does. Until it is so asked it is told to no cell more, and the
+first look past the settle that finds it can't be asked says once
+in the log `MACHINE's node is yet to be asked once more how the
 session ID stands there, so its lane, held HELD, is told to nobody
 more until it is: WHY`. WHY is `no link reaches MACHINE`; or, of a
 session whose name its machine would refuse the whole ask for,
@@ -16712,19 +16720,22 @@ runs where no ask can be made`. Where the ask is put and couldn't
 be, over a link from before the ask or one that went first, no
 cell is told on that either: the lane waits to be asked over
 another link to its machine, never over the same again and never
-by dialling a machine at rest, and the next look says the line
-once more, with `, over a link that comes after its ask couldn't
-be put` before the colon and what came back as WHY. It is so asked
-once for each time such a presence comes and goes where an ask was
-answered, and nothing but the presence paces that; one that waits
-keeps its wait through a presence that comes and goes again, and
-nothing but a link's coming paces its ask. Where one comes to
+by dialling a machine at rest, and the look after each such ask
+says the line once more, with `, over a link that comes after its
+ask couldn't be put` before the colon and what came back as WHY.
+It is so asked once for each time such a presence goes and stays
+gone the settle where an ask was answered, and nothing but the
+presence and the settle pace that; one that waits keeps its wait
+through a presence that comes and goes again, and nothing but a
+link's coming and that settle pace its ask. Where one comes to
 stand while an ask of the lane is out, the first as one after, its
 answer is read under it: `ended` tells it, `runs`, `parked` or
 `carried` has the log say of it what it says of any lane so
 answered, and any other, or none, is let go as the one before was,
 the log's line of an ask that came back with a reason counting the
-lane among those shut out.
+lane among those shut out; but an ask once more that couldn't be
+put leaves the lane waiting for another link, as above, under the
+line said of that.
 The look that finds such a presence gone knows anew, from then,
 the going of a lane no cell was told of, where a look of this
 node since it started saw the presence stand: but for the word

@@ -179,11 +179,14 @@ areas sharing one would hide one from a reader:
   before a presence naming this machine came to go by its id, is
   asked of and told no more once that presence goes; and a second
   cell yet to be told of it is told nothing under the presence,
-  and on a fresh answer once it goes, for which it waits where no
-  link reaches the lane's machine, the log saying so once, and
-  saying a name too long to ask of before any link. Where that
-  ask couldn't be put it waits for another link, and is asked
-  over the same no more.
+  and on a fresh answer once it goes: one asked for a settle past
+  the look that finds it gone, each look that sees it stand again
+  beginning that anew, and not asked for at all where another
+  machine's word of the session lands first. Where no link
+  reaches the lane's machine it waits for that answer, the log
+  saying so once, and saying a name too long to ask of before any
+  link. Where that ask couldn't be put it waits for another link,
+  and is asked over the same no more.
 - `starts_of.rs`: a room's starts stopped, resumed or listed from
   where the person works. The node there hands the ask to the link
   that reaches the room now, for the person alone; the room's node
