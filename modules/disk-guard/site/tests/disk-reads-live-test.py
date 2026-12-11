@@ -1832,7 +1832,9 @@ def test_a_name_from_the_root_that_no_disk_has_is_said_back_cut_with_the_account
         expect(isolate, "the name's isolate isolates nothing").to_have_css(
             "unicode-bidi", "isolate"
         )
-        opened.passes_the_skills_checks()
+        # The account is off the page, so its list isn't drawn and owes none of the rules
+        # the page still breaks at rest; it may break no other.
+        opened.passes_the_skills_checks(fed=False)
         # A name of any length is said only as far as 64 characters, then three stops.
         page.evaluate(NAMED_IN_THE_ADDRESS, "/" + "m" * 400)
         the_page_says(page, f"No account of /{'m' * 63}....", "a long name wasn't said back cut")
