@@ -396,3 +396,39 @@ fn a_sprout_given_no_words_that_open_it_says_the_words_that_join_it() {
         );
     }
 }
+
+/// The words that join a hold on a room run to hundreds of letters
+/// nobody types, and stood above the one line the person acts on.
+/// The person, 10 December 2026: "i don't like how the mycelium
+/// sprout command does not give me any output that helps me feed
+/// things into the portal". So where the last line says what opens
+/// the session, the line before says where it started and no more,
+/// and no line says the words that join it: `-o json` prints them
+/// and `--join` runs them.
+#[test]
+fn a_sprout_that_says_what_opens_it_says_no_words_that_join_it() {
+    let (home, rows) = checkout_on_tern();
+    let socket = home.path().join("named.sock");
+
+    let said = said_of(
+        home.path(),
+        &rows,
+        &socket,
+        present_as(&rows, Some("TEA001")),
+    );
+
+    assert!(
+        said.last()
+            .is_some_and(|last| last.contains("open it with: portal --realm work")),
+        "the last line says what opens it: {said:?}"
+    );
+    assert_eq!(
+        said[said.len() - 2],
+        format!("mycelium sprout: started on tern in {}", rows.display()),
+        "the line before says where it started and no more: {said:?}"
+    );
+    assert!(
+        !said.iter().any(|line| line.contains("join it with")),
+        "no line says words that join it: {said:?}"
+    );
+}
