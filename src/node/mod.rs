@@ -8679,10 +8679,11 @@ impl Judgements {
             &BTreeMap<String, Vec<String>>,
         ),
         presences: &[store::Presence],
-        judged: Vec<(Arc<KeptSession>, bool)>,
+        (judged, lines): (Vec<(Arc<KeptSession>, bool)>, Vec<Session>),
         last: &KeptSessions,
     ) -> Vec<Event> {
-        let sessions = || judged.iter().filter_map(|(one, _)| one.session.as_ref());
+        let made = || judged.iter().filter_map(|(one, _)| one.session.as_ref());
+        let sessions = || made().chain(&lines);
         let placed = |session: &Session| {
             let mut session = session.clone();
             joins.place(&mut session, here);
@@ -8701,8 +8702,11 @@ impl Judgements {
         // when they were set, and held twice as was said then.
         let unjoined = last.joins == joins.changed() && last.twice == *twice;
         let events = if apart && last.apart && unjoined && last.set == state.sessions_set() {
+            let remade = |line: &&Session| last.of_lines.get(&line.id) != Some(*line);
             let moved: Vec<Session> = (judged.iter().filter(|(_, moved)| *moved))
-                .filter_map(|(one, _)| one.session.as_ref().map(placed))
+                .filter_map(|(one, _)| one.session.as_ref())
+                .chain(lines.iter().filter(remade))
+                .map(placed)
                 .collect();
             #[cfg(test)]
             judged_tally::compared(moved.len());
@@ -8718,12 +8722,16 @@ impl Judgements {
             .collect();
         #[cfg(test)]
         judged_tally::keeps(by_presence.len());
+        let of_lines = (lines.into_iter())
+            .map(|line| (line.id.clone(), line))
+            .collect();
         let kept = KeptSessions {
             set: state.sessions_set(),
             joins: joins.changed(),
             twice: twice.clone(),
             apart,
             by_presence: Arc::new(by_presence),
+            of_lines: Arc::new(of_lines),
         };
         let last = self.last.lock();
         *last.unwrap_or_else(std::sync::PoisonError::into_inner) = kept;
@@ -8751,6 +8759,9 @@ struct KeptSessions {
     /// What it made of each presence, by the session the presence is
     /// kept as.
     by_presence: Arc<HashMap<String, Arc<KeptSession>>>,
+    /// The rows it set that no presence made, each of a line an
+    /// earlier boot left ([`returning::Book::unseated`]), by session.
+    of_lines: Arc<HashMap<String, Session>>,
 }
 
 /// What each session's row says of its return after a boot, by
@@ -11138,6 +11149,12 @@ impl<S: Store> Shared<S> {
         let judged: Vec<_> = (reading.presences.iter().zip(first))
             .map(|(presence, first)| self.judged_named(presence, &held, first, &book, &returns))
             .collect();
+        let lines = {
+            let made = judged.iter().filter_map(|(one, _)| one.session.as_ref());
+            let made: HashSet<&str> = made.map(easing::id).collect();
+            let seated = |session: &str| made.contains(session);
+            (self.returns).unseated(&returns.0, seated, &self.machine, &held)
+        };
         let twice = self.asks.twice();
         let mut inner = self.lock();
         let presences = &reading.presences;
@@ -11148,7 +11165,7 @@ impl<S: Store> Shared<S> {
             self.machine.as_str(),
             &twice,
         );
-        let events = (self.judgements).set(placing, presences, judged, &last);
+        let events = (self.judgements).set(placing, presences, (judged, lines), &last);
         self.ends.heard(reading.whole && !reading.left_out);
         // Said while the sessions it set are still held, so a look
         // at what a room's seats are owed reads them with this
