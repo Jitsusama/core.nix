@@ -306,9 +306,10 @@ impl Modes {
     }
 
     /// Keeps a pattern a key sought, the word under the cursor at
-    /// `*` or `#` or either after `g`, as the newest he sought and
-    /// as his editor writes it: Up on the search line recalls it
-    /// there as one he typed, and so it does here.
+    /// `*` or `#` or either after `g`, or what was selected at the
+    /// two, as the newest he sought and as his editor writes it: Up
+    /// on the search line recalls it there as one he typed, and so
+    /// it does here.
     pub fn sought_by_key(&mut self, said: &str) {
         self.sought.keep(said);
     }

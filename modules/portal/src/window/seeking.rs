@@ -19,10 +19,14 @@ impl<Out: Write> Window<Out> {
     /// it went round an end, each in Vim's own words for it.
     pub(super) fn seeks(&mut self, seek: &Seek) {
         let found = self.joined.seek(seek);
-        // The word a key sought is a pattern he sought, as his editor
-        // has it: with none under the cursor the one before stays
-        // kept, and is no newer for the key.
-        let word = matches!(seek, Seek::Word { .. } | Seek::Part { .. });
+        // What a key sought, the word under the cursor or what was
+        // selected, is a pattern he sought, as his editor has it:
+        // with nothing to seek the one before stays kept, and is no
+        // newer for the key.
+        let word = matches!(
+            seek,
+            Seek::Word { .. } | Seek::Part { .. } | Seek::Picked { .. }
+        );
         let kept = matches!(found, Some(Found::At(_) | Found::Nowhere(_)));
         if let Some(said) = self.joined.sought().filter(|_| word && kept) {
             self.modes.sought_by_key(&said);
