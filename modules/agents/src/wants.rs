@@ -289,24 +289,38 @@ pub fn whole(wants: &Value) -> &str {
 /// as the line alone, and was served unweighed where a row says what
 /// its session asks (a council, 2026-12-11, and the harness's keeper's
 /// reading of its source at 5033d4c8 that day). Every reader of the
-/// line in this daemon's want records and its drawer asks here. Two
-/// readers are not held by it: the Agents row's note beside them in
-/// this daemon (`row.rs`), which takes the presence's line as it is
-/// written, and the shell's own readings of a presence.
+/// line in this daemon asks here: its want records, its drawer and
+/// the Agents row's note (`row.rs`), which took the presence's line
+/// as it is written and so served, one file over, the very letters
+/// held back here (a second council that day). The shell's own
+/// readings of a presence are not held by it.
 pub(crate) fn line(wants: &Value) -> &str {
     let said = wants["said"].as_str().unwrap_or("");
-    if held_as_a_line(said) { "" } else { said }
+    if unserved(said) { "" } else { said }
 }
 
-/// Whether a want's short line is served to no reader: a payload, or
-/// one past `WHOLE_AT_MOST`, which is no line of the harness's (it
-/// folds one to 120 characters) and is held unread. The walk is not
-/// linear in what it reads, each string in it walked again as what it
-/// spells, and it ran over a line of any length at every making of
-/// the records, where a whole ask was measured first (a council,
-/// 2026-12-11).
-fn held_as_a_line(said: &str) -> bool {
-    said.chars().count() > WHOLE_AT_MOST || a_payload(said)
+/// Whether a text a want says, its short line or its whole ask, is
+/// served to no reader: one past `WHOLE_AT_MOST`, which is no writing
+/// of the harness's (it folds a line to 120 characters) and is held
+/// unread, or a payload. The walk is not linear in what it reads,
+/// each string in it walked again as what it spells, and it ran over
+/// a line of any length at every making of the records. So it is
+/// given only a text `within` the most, and no order of two tests
+/// stands to be swapped (two councils, 2026-12-11).
+///
+/// The text is weighed as it is written, blanks at its ends and all,
+/// since that is what is served: weighed trimmed, a few words ahead
+/// of any run of blanks were served with the run. The line was
+/// weighed as written where it is served and trimmed where the record
+/// says what was held back, so one a blank took past the most was
+/// dropped with nothing saying so (the second council).
+fn unserved(text: &str) -> bool {
+    within(text).is_none_or(a_payload)
+}
+
+/// A text of a want's where it is no longer than the most read.
+fn within(text: &str) -> Option<&str> {
+    (text.chars().count() <= WHOLE_AT_MOST).then_some(text)
 }
 
 /// What a want asks beside its short line, as `whole` serves it, and
@@ -325,15 +339,15 @@ fn held_as_a_line(said: &str) -> bool {
 /// An ask that is its own short line says no more than that line, so
 /// it is none beside it, and held back only where the line is.
 fn beside(wants: &Value) -> (&str, bool) {
-    let said = wants["said"].as_str().unwrap_or("").trim();
-    let held = held_as_a_line(said);
+    let written = wants["said"].as_str().unwrap_or("");
+    let (said, held) = (written.trim(), unserved(written));
     let Some(asked) = wants["asked"]
         .as_str()
         .filter(|asked| !asked.trim().is_empty() && asked.trim() != said)
     else {
         return ("", held);
     };
-    if asked.chars().count() > WHOLE_AT_MOST || a_payload(asked) {
+    if unserved(asked) {
         ("", true)
     } else {
         (asked, held)
@@ -538,17 +552,33 @@ fn rings(wants: &Value) -> bool {
 /// letters: with nothing in its place every held line of a kind from
 /// a session was one want, so putting one off put off the next for
 /// its hour and the shell's bell, which rings once for each it knows,
-/// never rang for a second (a council, 2026-12-11). It is written
-/// where what he put off is kept, so it is a sum of the line and
-/// can't be read back into it.
+/// never rang for a second (a council, 2026-12-11). A start said
+/// empty is none, as an id said empty is: taken as a start, it made
+/// every held line one want again (a second council that day).
+///
+/// The mark is a sum of the line, so none of its letters are written
+/// where who a want is goes: every want record, the answer to Not
+/// Now, the file of what he put off, and the shell's own file of asks
+/// left, which keeps a name past its hour. A sum is no lock: whoever
+/// holds one can check a guess at the line against it, and a payload
+/// is mostly fixed keys around a few names. Summed with a key it
+/// would stop being the same at every making, which the files rest
+/// on.
+///
+/// Two things it doesn't reach. The harness folds a line to 120
+/// characters, so two payloads alike that far are one line, one sum
+/// and one want. And a want put off under the name it had before the
+/// mark is put off no longer once the daemon starts on this: it needs
+/// him once more, and its next Not Now is kept under the new name.
 fn known(address: &str, wants: &Value) -> String {
-    if let Some(id) = wants["id"].as_str().filter(|id| !id.is_empty()) {
+    let said = |field: &str| wants[field].as_str().filter(|said| !said.is_empty());
+    if let Some(id) = said("id") {
         return format!("{address} {id}");
     }
     let kind = wants["kind"].as_str().unwrap_or("");
-    let begun = wants["since"].as_str().map_or_else(
-        || match (line(wants), wants["said"].as_str()) {
-            ("", Some(held)) if !held.is_empty() => marked(held),
+    let begun = said("since").map_or_else(
+        || match (line(wants), said("said")) {
+            ("", Some(held)) => marked(held),
             (line, _) => line.to_owned(),
         },
         str::to_owned,
@@ -1208,11 +1238,12 @@ mod tests {
             format!(r#"["C:\\", {payload}]"#),
         ]);
         // And behind Infinity bare, a power written with a minus, and
-        // a nought alone.
+        // a nought alone, signed or not.
         none_served(&[
             format!("Infinity {payload}"),
             format!("[2.5e-3, {payload}]"),
             format!("0 {payload}"),
+            format!("-0 {payload}"),
         ]);
     }
 
@@ -1258,11 +1289,13 @@ mod tests {
     /// brackets, a count, a name in braces, a word in quotes, a dash,
     /// a numbered list's count, an emoji written raw or as its pair of
     /// escapes, or a word that starts as JSON's null does. So is a
-    /// payload a session writes behind words of its own, which this
-    /// refusal is no wall against.
+    /// payload a session writes behind words of its own, or behind a
+    /// count with noughts ahead of it, which no writer of JSON puts:
+    /// this refusal is no wall against either.
     #[test]
     fn words_that_name_an_object_in_passing_are_served_whole() {
         let behind = format!("Secret for gh: {PAYLOAD}");
+        let listed = format!("[007, {PAYLOAD}]");
         let words = [
             ("REEF", "\"Left, or right after the gate?\""),
             ("KEEL", "[\"left\", \"right\"]"),
@@ -1288,6 +1321,11 @@ mod tests {
             ("CLEAT", "1.2.3 {\"left\": 1}?"),
             ("HAWSE", "1e {\"left\": 1}?"),
             ("LARCH", "007 {\"left\": 1}?"),
+            // The shortest such count, one signed, and a payload
+            // behind one in a list.
+            ("ALDER", "01 {\"left\": 1}?"),
+            ("BIRCH", "-007 {\"left\": 1}?"),
+            ("CEDAR", listed.as_str()),
         ];
         let wants =
             asked_whole(&words.map(|(address, asked)| (address, "question", asked.to_owned())));
@@ -1502,24 +1540,86 @@ mod tests {
             ["KELP question 05:00", "KELP question ", "KELP question "],
             "who a held line that says its start is, and a want of no words"
         );
+        let unstarted = |said: &str| held(json!({"kind": "question", "said": said, "since": ""}));
+        assert_eq!(
+            [unstarted(PAYLOAD), unstarted(&other), unstarted("Push it?")],
+            [
+                line(PAYLOAD),
+                line(&other),
+                "KELP question Push it?".to_owned()
+            ],
+            "who a want that says its start empty is: as one that says none"
+        );
+        let long = line(&"\u{e9}".repeat(WHOLE_AT_MOST + 1));
+        assert_eq!(
+            (long.len(), long.starts_with("KELP question held:")),
+            (35, true),
+            "a line past the most with no start is known by its mark, not its letters"
+        );
+    }
+
+    /// One held want put off leaves the next its session raises
+    /// needing him: each is put off by who it is, as its record and
+    /// its row read it, where both were one want and the second never
+    /// rang.
+    #[test]
+    fn a_held_want_put_off_leaves_the_next_needing_him() {
+        let other = PAYLOAD.replace("gh", "op");
+        let raised = |said: &str| {
+            let want = json!({"kind": "question", "said": said});
+            asking("KELP", "running", &want)
+        };
+        let first = served(&[raised(PAYLOAD)]);
+        let mut put_off = PutOff::default();
+        put_off.put(first[0]["known"].as_str().expect("who it is"), 1_000);
+        let said = |session: &Value| {
+            let wants = served_at(std::slice::from_ref(session), &put_off, 2_000);
+            (
+                wants[0]["putOff"].clone(),
+                wants[0]["rings"].clone(),
+                put_off.holds_for(Session(session), 2_000),
+            )
+        };
+        assert_eq!(
+            [said(&raised(PAYLOAD)), said(&raised(&other))],
+            [
+                (json!(true), json!(false), true),
+                (json!(false), json!(true), false)
+            ],
+            "whether the want put off and the next raised say so, ring, and are held on a row"
+        );
     }
 
     /// A line past the most a whole ask may be is no line of the
     /// harness's and is held back unread, its record saying so; one at
-    /// the most is served.
+    /// the most is served. It is weighed as written: a blank that
+    /// takes it past the most holds it, the record saying so, and one
+    /// that brings it to the most is served with it.
     #[test]
     fn a_line_past_the_most_is_held_back() {
-        let line = |long: usize| {
-            let want = json!({"kind": "question", "said": "\u{e9}".repeat(long),
+        let line = |said: String| {
+            let want = json!({"kind": "question", "said": said,
                 "since": "2026-12-11T05:00:00Z"});
             let wants = served(&[asking("SKIFF", "running", &want)]);
             let said = wants[0]["said"].as_str().unwrap_or("?").chars().count();
             (said, wants[0]["withheld"].clone())
         };
+        let letters = |long: usize| "\u{e9}".repeat(long);
         assert_eq!(
-            [line(WHOLE_AT_MOST), line(WHOLE_AT_MOST + 1)],
-            [(WHOLE_AT_MOST, json!(false)), (0, json!(true))],
-            "how long a line at the most and one past it are served, and whether held back"
+            [
+                line(letters(WHOLE_AT_MOST)),
+                line(letters(WHOLE_AT_MOST + 1)),
+                line(format!("{} ", letters(WHOLE_AT_MOST))),
+                line(format!("{}\n", letters(WHOLE_AT_MOST - 1))),
+            ],
+            [
+                (WHOLE_AT_MOST, json!(false)),
+                (0, json!(true)),
+                (0, json!(true)),
+                (WHOLE_AT_MOST, json!(false))
+            ],
+            "how long a line at the most, one past it, and one a blank takes past it or to it \
+             are served, and whether held back"
         );
     }
 
