@@ -7,9 +7,9 @@
 //!
 //! Where the machines its record names are asked and none answers,
 //! the refusal says a machine beside in two hundred letters at
-//! most, keeps that machine's word to ask again after a cut that
-//! would lose it, and ends `; ask again` where the machine hung
-//! from or one beside said so, and only then.
+//! most, keeps within them a longer word's ending that says to ask
+//! again, and ends `; ask again` where the machine hung from or
+//! any one beside said so by its last words, and only then.
 //!
 //! Long because both ways a machine beside comes to be asked are
 //! held here, against the one stand-in room and its links.
@@ -1415,6 +1415,7 @@ async fn a_refusal_that_names_the_rooms_beside_says_to_ask_again_where_any_machi
     let long = format!("tern waits on a way, {}", "w".repeat(260));
     let long_again = format!("{long}; ask again");
     let cut = |why: &str| why.chars().take(200).collect::<String>();
+    let kept = |why: &str| why.chars().take(186).collect::<String>();
     for (what, ospreys_word, terns_word, terns_said, ends) in [
         ("neither said so", old, firm.clone(), firm.clone(), ""),
         ("neither, cut", old, long.clone(), cut(&long), ""),
@@ -1436,7 +1437,7 @@ async fn a_refusal_that_names_the_rooms_beside_says_to_ask_again_where_any_machi
             "a room beside, past the cut",
             old,
             long_again.clone(),
-            format!("{}...; ask again", cut(&long_again)),
+            format!("{}...; ask again", kept(&long_again)),
             "; ask again",
         ),
     ] {
@@ -1585,4 +1586,53 @@ async fn a_session_reads_the_refusal_ending_with_the_word_to_ask_again() {
         json!({"Err": format!("{}{NOR_BESIDE}tern ({why}); ask again", unlinked(BOTH))}),
         "the refusal whole, as the session reads it"
     );
+}
+
+// A why a few letters past two hundred that ended `; ask again` was
+// cut inside those words and then given them again, and any longer
+// one was said in two hundred and fourteen letters, more than the
+// two hundred a refusal says of one machine. The word is kept
+// within the two hundred instead, the why's first letters giving
+// way to it.
+#[tokio::test(start_paused = true)]
+async fn a_why_past_two_hundred_letters_keeps_its_word_to_ask_again_within_them() {
+    let beside = ["tern".to_owned()];
+    let asks = Asks::default();
+    let mut osprey = asks.quests_asked_of("osprey");
+    let mut tern = asks.quests_asked_of("tern");
+    let old = "osprey's link here is too old to carry a quest's ask";
+    // A why of `letters` letters that says to ask again, filled
+    // with `fill`.
+    let why_of = |letters: usize, fill: char| {
+        let (head, tail) = ("tern waits on a way, ", "; ask again");
+        let filling = letters - head.chars().count() - tail.chars().count();
+        format!("{head}{}{tail}", String::from(fill).repeat(filling))
+    };
+    for (letters, fill) in [
+        (201, 'w'),
+        (205, 'w'),
+        (210, 'w'),
+        (213, 'w'),
+        (214, 'w'),
+        (292, 'w'),
+        (201, '\u{e9}'),
+        (213, '\u{e9}'),
+    ] {
+        let why = why_of(letters, fill);
+        assert_eq!(why.chars().count(), letters, "as long as meant");
+        let reading = far(&asks, ("osprey", &beside), (BOTH, None, BY), AFTER);
+        let mut reading = std::pin::pin!(reading);
+        let (_, ospreys) = asked_of(&mut osprey, &mut reading).await;
+        (ospreys.send(Err(old.to_owned()))).expect("the node waits on it");
+        let (_, terns) = asked_of(&mut tern, &mut reading).await;
+        terns.send(Err(why.clone())).expect("the node waits on it");
+        let first: String = why.chars().take(186).collect();
+        let said = format!("{first}...; ask again");
+        assert_eq!(said.chars().count(), 200, "two hundred letters in all");
+        assert_eq!(
+            reading.await,
+            Err(format!("{old}{NOR_BESIDE}tern ({said}); ask again")),
+            "{letters} letters of {fill:?}"
+        );
+    }
 }
