@@ -183,8 +183,8 @@ impl<S: Store> Shared<S> {
              they did can't be read: it is begun at the look that finds agents' starts resumed"
                 .to_owned()
         } else if pace.short.load(Ordering::Acquire) {
-            "this machine has under a fifth of its memory free: it is begun at a look that \
-             finds more free"
+            "this machine has under a fifth of its memory free, or would once the sessions \
+             the last look began took theirs: it is begun at a look that finds more free"
                 .to_owned()
         } else if let Some(why) = held.as_ref() {
             format!(

@@ -673,20 +673,39 @@ up owing eighteen starts at once.
    holds, past which a start is refused and waits (item 5). NOTHING
    ELSE: no count a look and no wait between two starts. A pi takes
    its memory after its holder answers, so the read before the next
-   start doesn't yet see it: a machine with room for what it held
-   before the boot has room again, and one whose sessions were
-   parked to make room has every parked one brought up beside the
-   rest. Until 10 December 2026 a look began three (`BEGUN_EACH`)
+   start doesn't yet see it, and item 2 allows for it: a machine
+   with room for what it held before the boot begins every one, and
+   one whose sessions were parked to make room begins what it has
+   room for. Until 10 December 2026 a look began three (`BEGUN_EACH`)
    and a line refused for good spent a turn: a laptop that held
    twenty-eight, whose every line was refused, spent four looks
    refusing twelve, the sixteenth session was due nine minutes in,
    and its person reopened each by hand first.
-2. MEMORY IS READ BEFORE EACH START. Where under a fifth of the
-   machine's memory is free (`MemAvailable` against `MemTotal`) no
-   more is begun at that look, which the log says once until a look
-   finds enough, and the rest wait for a look that finds more free.
-   Where memory can't be read, as on a Mac, it never holds a start
-   back, and a look is paced by each start's answer alone.
+2. MEMORY IS READ BEFORE EACH START, WITH WHAT THE LOOK BEGAN
+   ALLOWED FOR. Where under a fifth of the machine's memory is free
+   (`MemAvailable` against `MemTotal`) no more is begun at that
+   look, which the log says once until a look finds enough, and the
+   rest wait for a look that finds more free. A session begun takes
+   its memory only as its pi reads its log, so each one the look
+   began that isn't here yet (no presence of it on this machine
+   says it runs) is allowed 512 MiB off what the kernel says is
+   free (`ALLOWED_KIB`, `src/node/begun_memory.rs`), and the look
+   stops where what it began would leave under a fifth. NO COUNT
+   AND NO WAIT: a machine with memory for every session begins
+   every one at one look; one that parked sessions to make room
+   begins what it has room for and the rest at the next look, a
+   minute on, when those begun have taken theirs where the kernel
+   reads it. THE NUMBER: on 11 December 2026 the twenty-six
+   sessions a laptop held, an hour after they began and at rest,
+   took 357 MiB each at the median and 478 at the most, a pi with
+   its children; a room's pi six hours into its work took 623.
+   WHAT IT DOESN'T BOUND: a session that says it is here is allowed
+   nothing more, though it may still be reading a long log; a look
+   allows nothing for what the look before it began; a session at
+   work grows past the number. Where memory can't be read, as on a
+   Mac, nothing is read or allowed, it never holds a start back,
+   and a look is paced by each start's answer alone. Until 11
+   December 2026 nothing was allowed for.
 3. ONCE A BOOT, ONLY FOR WHAT ANOTHER ASK WOULDN'T MEND. What a
    start came to is kept on its line with the boot it was asked in.
    One that began, or was refused for its line (one that names no
@@ -815,8 +834,11 @@ look; four refused for good cost a fifth no turn; a machine that
 declares its agent by a path in the store, or by another name than
 `pi`, has each session begun by that program with the words a
 machine declaring `pi` gives its holder; a model that is no plain
-name is refused for its model; and a line not asked yet is told
-with what it waits on. In
+name is refused for its model; a line not asked yet is told
+with what it waits on; five on a machine with memory for three are
+begun three at one look, which says why it stops, and two at a
+later one; and five that each say they are here before the next is
+asked are all begun at one look. In
 `src/node/tests/tree_again.rs`: a session whose tree wasn't entered
 is left as begun while a hold here resumes it, marked once none
 does, told as waiting and asked again at the look that finds its

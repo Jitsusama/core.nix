@@ -26,7 +26,7 @@ fn feels_its_room(skiff: &mut Shared<Memory>, dir: &Path) -> PathBuf {
     }
     fs::write(
         procs.join("meminfo"),
-        "MemTotal: 2048 kB\nMemAvailable: 1024 kB\n",
+        "MemTotal: 64000000 kB\nMemAvailable: 32000000 kB\n",
     )
     .expect("its kernel says it");
     skiff.processes = Arc::new(Processes::Folder(procs));

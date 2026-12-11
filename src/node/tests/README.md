@@ -866,8 +866,12 @@ areas sharing one would hide one from a reader:
   costs no other its turn; a machine that declares its agent by a
   path in the store, or by a name that isn't `pi`, has each begun by
   that program, its holder given what a machine declaring `pi`
-  gives; a model that is no plain name is refused for its model; and
-  a line not asked yet is told with what it waits on.
+  gives; a model that is no plain name is refused for its model; a
+  line not asked yet is told with what it waits on; five on a
+  machine with memory for three are begun three at one look and two
+  at a later one, the look allowing each session it began that isn't
+  here yet half a gibibyte; and five that each say they are here
+  before the next is asked are all begun at one look.
 - `made_again.rs`: a folder a boot took, made again for the session
   that ran in it. Where its line says the folder it lay in is the
   place it was, on the same device and this node's own account's,
