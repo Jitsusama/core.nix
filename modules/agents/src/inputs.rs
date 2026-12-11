@@ -1818,6 +1818,49 @@ mod tests {
         );
     }
 
+    /// No record made of the inputs holds a letter of what releases a
+    /// secret asked for where its kind alone keeps it out, no shape of
+    /// a payload in it: its ask in words with no line, and its ask in
+    /// words under a line past its cut. The sessions of the two cases
+    /// above are each a question or a yes, so a reader taking a
+    /// secret's ask as written was held by a drawer's own case and by
+    /// no record served (a reader of a council, 2026-12-11).
+    #[test]
+    fn a_secrets_ask_in_words_is_in_no_record_served() {
+        let line = "Which tide? ".repeat(21);
+        let line = line.trim_end();
+        let mut inputs = inputs();
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:w", "standing": "running", "here": true,
+             "presence": {"addresses": ["W"], "session": "s-w", "worksOn": "mends the reef",
+                "wants": {"kind": "secret-ask", "asked": "op://v/i/f for gh",
+                    "since": "2026-11-13T12:00:00Z"}}},
+            {"key": "session:x", "standing": "running", "here": true,
+             "presence": {"addresses": ["X"], "session": "s-x", "worksOn": "mends the reef",
+                "wants": {"kind": "secret-ask", "said": line, "asked": "op://v/i/f for gh",
+                    "since": "2026-11-13T13:00:00Z"}}}
+        ]}));
+        let served = served(&inputs);
+        assert_eq!(
+            serving_a_payload(&served),
+            Vec::<&str>::new(),
+            "the records that serve a letter of a secret's ask in words"
+        );
+        let said = |key: &str, at: &str| served.get(key)?.pointer(at).cloned();
+        assert_eq!(
+            [
+                said("drawer:agents:W", "/drawer/facts/0/value"),
+                said("drawer:agents:X", "/drawer/body"),
+            ],
+            [
+                Some(json!("what it asks can't be shown here")),
+                Some(json!("mends the reef")),
+            ],
+            "the first fact of the drawer of a secret asked for in words with no line, \
+             and the prose of one whose line is past its cut, which is what it works on"
+        );
+    }
+
     /// The keys of the records served that hold a letter of a secret's
     /// item or its command.
     fn serving_a_payload(served: &served::Served) -> Vec<&str> {
