@@ -18,7 +18,9 @@
 //! never run by the portal. An address on the web is opened, on his
 //! Return, by the desktop's own opener (opener.rs), and so is a file
 //! of words or a picture that lies on the machine the portal runs
-//! on (here.rs); anything else is only ever said.
+//! on (here.rs), or a copy of one that lies on another, where its
+//! look names one (whole.rs); anything else is only ever said, or
+//! leads to the cell of the session that points at it.
 
 use serde_json::Value;
 use terminal_kit::layout::one_line;
@@ -157,7 +159,8 @@ struct Stood {
 /// (`presence.looks`), as far as the most a harness says. One with
 /// no id or no title is none. It carries no file's words, so a file
 /// is on its machine unless a want of the session's carries them,
-/// and is opened only where that machine is this one (here.rs).
+/// and is opened where that machine is this one (here.rs) or by
+/// the copy it names (whole.rs).
 fn standing(session: &Value) -> Vec<Stood> {
     let text = |field: &Value| one_line(field.as_str().unwrap_or("")).trim().to_owned();
     let stood = |given: &Value| {

@@ -2771,6 +2771,65 @@ mod tests {
     }
 
     #[test]
+    fn return_on_a_look_nothing_here_opens_shows_the_cell_that_points_at_it() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "Looks");
+        // Each says its look in its presence: a session's own screen,
+        // by a session whose cell the node holds, and a diff on its
+        // machine, by one the node holds no cell for.
+        let stands = |by: &str, hour: u8, kind: &str, title: &str| {
+            let at = format!("2026-12-08T{hour:02}:00:00Z");
+            let look = json!({"id": format!("of-{by}"), "at": at, "title": title,
+                "kind": kind, "target": by});
+            json!({"key": format!("session:{by}"), "presence": {"looks": [look]}})
+        };
+        let sessions = vec![
+            stands("s2", 11, "terminal", "Its window"),
+            stands("s9", 9, "diff", "What changed"),
+        ];
+        let heard = Told::Reach(Answered::Lines(Some(sessions)));
+        opened.window.hear(heard).expect("it hears");
+        opened.asked();
+        // With no cell to go to, the line says where it is to be
+        // read, the node is asked nothing and the list stays.
+        opened.type_in("j");
+        let rested = opened.rested_on();
+        assert!(
+            rested.contains(" What changed  "),
+            "not the older: {rested}"
+        );
+        let went = Instant::now();
+        opened.returns(went);
+        assert_eq!(
+            opened.asked(),
+            [""; 0],
+            "a look with no cell asked the node"
+        );
+        let said = under(&opened);
+        assert!(said.trim().starts_with("nothing to open here"), "{said}");
+        let titled = opened.starting("Looks  ");
+        assert!(titled.ends_with("  2 of 2"), "the list went: {titled}");
+        // A session's own screen is read on its cell: Return asks
+        // the node how that cell is joined, as on a row of a list of
+        // cells, on a desk as off one, and no opener is handed it.
+        opened.window.opener = Some("opens-it");
+        opened.type_in("k");
+        let rested = opened.rested_on();
+        assert!(rested.contains(" Its window  "), "not the newer: {rested}");
+        opened.returns(went + Duration::from_secs(2));
+        assert_eq!(opened.asked(), ["join MIRROR"]);
+        assert_eq!(
+            opened.browsed.try_iter().count(),
+            0,
+            "an opener was handed it"
+        );
+        let said = under(&opened);
+        assert!(said.contains("opening The Mirror Builds"), "{said}");
+    }
+
+    #[test]
     fn a_file_a_session_on_this_machine_points_at_is_opened_by_the_desk_s_opener() {
         let state = State::of("a-file-look-here");
         std::fs::create_dir_all(&state.0).expect("a folder is made");
@@ -2872,16 +2931,11 @@ mod tests {
         let heard = Told::Reach(Answered::Lines(Some(vec![session])));
         opened.window.hear(heard).expect("it hears");
         opened.asked();
-        // On no desk nothing copies it: the line says where it is.
-        let went = Instant::now() + Duration::from_secs(2);
-        opened.returns(went);
-        assert_eq!(opened.browsed.try_iter().count(), 0, "a copy was asked for");
-        let said = under(&opened);
-        assert!(said.trim().starts_with("nothing to open here"), "{said}");
         // On a desk the opener's thread is handed what the look
         // names, by its path there and the three parts of its copy.
+        let went = Instant::now() + Duration::from_secs(2);
         opened.window.opener = Some("opens-it");
-        opened.returns(went + Duration::from_secs(2));
+        opened.returns(went);
         let sent: Vec<Open> = opened.browsed.try_iter().collect();
         let whole = Some(crate::looks::Whole {
             quest: "U30BT9".to_owned(),
@@ -2909,6 +2963,13 @@ mod tests {
         let why = "couldn't open it: it isn't in the quest's folder here yet";
         assert!(said.trim().starts_with(why), "{said}");
         assert_eq!(opened.lowered.try_iter().count(), 0, "told he saw it");
+        assert_eq!(opened.asked(), [""; 0], "a copy asked the node");
+        // On no desk nothing copies it: Return shows the cell of
+        // the session that names it, where the file is read.
+        opened.window.opener = None;
+        opened.returns(went + Duration::from_secs(2));
+        assert_eq!(opened.browsed.try_iter().count(), 0, "a copy was asked for");
+        assert_eq!(opened.asked(), ["join MIRROR"]);
     }
 
     #[test]
