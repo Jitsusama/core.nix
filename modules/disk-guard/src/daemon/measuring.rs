@@ -45,6 +45,10 @@ pub(super) struct Again {
     cleared: Clears,
 }
 
+/// How many of the folders a fold left standing its line names, the
+/// shallowest first: the rest are counted.
+const NAMED: usize = 3;
+
 impl Again {
     /// What the next measure goes by as a guard starts, the last
     /// guard having `left` one unfinished or not: one a clear asked
@@ -88,15 +92,27 @@ impl Again {
     /// As `took`, saying its line to `log`.
     fn took_to(&mut self, log: &mut dyn std::io::Write, path: &Path, at: f64) {
         if let Some(folded) = crate::holders::took(&mut self.cleared, path, at) {
-            let (most, kept) = (crate::holders::CLEARS, folded.kept);
-            let shallowest = crate::quoted(&folded.shallowest);
+            let (most, kept, count) = (crate::holders::CLEARS, folded.kept, folded.stood.len());
+            // The shallowest stand over the most places, so they are
+            // the ones named where there are too many to name.
+            let named: Vec<String> = folded
+                .stood
+                .iter()
+                .take(NAMED)
+                .map(|folder| crate::quoted(folder))
+                .collect();
+            let more = match count.saturating_sub(NAMED) {
+                0 => String::new(),
+                more => format!(" and {more} more"),
+            };
             crate::tell(
                 log,
                 format_args!(
                     "disk-guard: clears took from more than {most} paths within a day, so \
-                     each folder holding more than one of them stands for them, the \
-                     shallowest {shallowest}, {kept} kept in all: no place in or over such \
-                     a folder rests on a walk older than the newest clear beneath it"
+                     the fullest folders stand for the clears beneath them, {count} in this \
+                     fold: {}{more}; {kept} kept in all: no place in or over such a folder \
+                     rests on a walk older than the newest clear beneath it",
+                    named.join(", ")
                 ),
             );
         }
@@ -596,8 +612,8 @@ mod tests {
         assert!(
             said.lines().count() == 1
                 && said.contains("more than 4096 paths within a day")
-                && said.contains("each folder holding more than one of them stands for them")
-                && said.contains("the shallowest \"/proc/trees\", 2 kept in all")
+                && said.contains("the fullest folders stand for the clears beneath them")
+                && said.contains("1 in this fold: \"/proc/trees\"; 2 kept in all")
                 && said.ends_with("older than the newest clear beneath it\n"),
             "the log doesn't say once that folders stand for the clears: {said}"
         );
@@ -610,6 +626,27 @@ mod tests {
                 (trees.join("gone-4097"), 103.0),
             ]),
             "the folder doesn't stand at the newest of its clears, with the later ones apart"
+        );
+    }
+
+    // A fold's line is the one sign of what it costs: how many folders
+    // came to stand, and the shallowest of them by name.
+    #[test]
+    fn a_fold_of_many_folders_counts_them_and_names_the_first_few() {
+        let mut again = Again::default();
+        let mut log = Vec::new();
+        // Sixteen folders as full as one another: nine standing bring
+        // the count under half.
+        for index in 0..=most() {
+            let path = format!("/proc/trees-{}/gone-{index}", index % 16);
+            again.took_to(&mut log, Path::new(&path), 100.0);
+        }
+        let said = String::from_utf8_lossy(&log);
+        let named = "9 in this fold: \"/proc/trees-0\", \"/proc/trees-1\", \"/proc/trees-10\" \
+                     and 6 more; 1802 kept in all";
+        assert!(
+            said.lines().count() == 1 && said.contains(named),
+            "the log doesn't count the folders standing and name three: {said}"
         );
     }
 
