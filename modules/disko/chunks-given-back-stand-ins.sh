@@ -105,6 +105,18 @@ if [[ \$filter == -musage=* ]]; then
   fi
 fi
 echo "\$step" >>"$work/steps"
+# A step is written to the device the disk is mounted from, a data
+# step as a metadata one: a GiB each, in the sectors the kernel's file
+# counts seventh, where the case's device has one. A device that came
+# again as the step ran counts from nothing.
+written="$work/blocks/dm-3/stat"
+if [ -s "\$written" ]; then
+  awk '{ \$7 += 2097152; print }' "\$written" >"\$written.new"
+  mv "\$written.new" "\$written"
+  if [ -e "$work/came-again" ]; then
+    echo "1 0 8 0 1 0 8 0 0 0 0" >"\$written"
+  fi
+fi
 if [ -e "$work/step-garbles" ]; then
   : >"$work/garbled"
 fi
@@ -412,13 +424,14 @@ disk() {
   rm -f "$work/garbled" "$work/no-metadata" "$work/hold" "$work/outlived"
   rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes"
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
-  rm -f "$work/step-garbles" "$work/frees"
+  rm -f "$work/step-garbles" "$work/frees" "$work/came-again"
   rm -rf "$work/run" "$work/kept" "$work/tmp"
   mkdir -p "$work/run/1000" "$work/kept" "$work/tmp"
   echo 0 >"$work/stays"
   : >"$work/ended"
   echo $(($1 * gib)) >"$work/size"
   echo $(($2 * gib)) >"$work/free"
+  device
   metadata 10 8
   system 8388608 16384
   shift 2
@@ -467,6 +480,25 @@ hold() {
   echo "$1 $((${2:-0} * gib))" >"$work/hold"
 }
 
+# The disk is mounted from an opened volume, named as the kernel names
+# one, by a link to it, on the last of the lines for its mount point:
+# an earlier one names what it was mounted over, and another mount
+# point's another device, whose sectors written never move. The
+# volume's have been written 2 MiB as the night starts.
+device() {
+  rm -rf "$work/devices" "$work/blocks"
+  mkdir -p "$work/devices/mapper" "$work/blocks/dm-3" "$work/blocks/sda1" "$work/blocks/sda2"
+  : >"$work/devices/dm-3"
+  ln -s ../dm-3 "$work/devices/mapper/root"
+  echo "9 0 72 3 5 0 4096 7 0 3 10" >"$work/blocks/dm-3/stat"
+  echo "9 0 72 3 5 0 8192 7 0 3 10" >"$work/blocks/sda1/stat"
+  echo "9 0 72 3 5 0 8192 7 0 3 10" >"$work/blocks/sda2/stat"
+  printf '%s\n' \
+    "21 1 8:1 / / rw,relatime shared:1 - ext4 /dev/sda1 rw" \
+    "29 21 0:27 /root / rw,noatime shared:2 master:1 - btrfs $work/devices/mapper/root rw,ssd" \
+    "33 29 8:2 / /home rw,relatime shared:3 - ext4 /dev/sda2 rw" >"$work/mounts"
+}
+
 # The disk's metadata chunks take HELD GiB and hold FILLED GiB.
 metadata() {
   echo $(($1 * gib)) >"$work/held"
@@ -488,6 +520,7 @@ system() {
 # temporary file falls on a machine's disk.
 as_given=(
   env CHUNKS_GIVEN_BACK_RUNTIME="$work/run" RUNTIME_DIRECTORY="$work/kept"
+  CHUNKS_GIVEN_BACK_MOUNTS="$work/mounts" CHUNKS_GIVEN_BACK_BLOCKS="$work/blocks"
   TMPDIR="$work/tmp" PATH="$work/bin:$PATH" bash "$given" /
 )
 

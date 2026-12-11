@@ -228,6 +228,8 @@ expect "0 0 0 " 0 "packing that waits with room fallen under the floor balances 
 expect_limits "1 1 1 " "data chunks balanced in a wait of packing's move one a step"
 expect_said "0 GiB of / is in no chunk, short of 50, so data chunks are balanced" \
   "packing that waits with room fallen under the floor says data chunks are balanced"
+expect_said "taking 0.0 GiB less a copy, and the device under / was written 0.0 GiB" \
+  "packing that gives way under the floor says what it cost, without the data steps after"
 
 # So does a metadata step ended for someone who came, with the room
 # under the floor by then: it isn't run again under their hands.
@@ -239,6 +241,8 @@ CLOCK=05:59:00 give
 expect "m10 0 0 0 0 0 0 " 0 "a metadata step ended for someone who took the room isn't run again"
 expect_ended "m10 " "a metadata step under way as someone comes under the floor is ended"
 expect_limits "4 1 1 1 1 1 1 " "the data steps after such a metadata step move a chunk each"
+expect_said "taking 0.0 GiB less a copy, and the device under / was written 1.0 GiB" \
+  "a metadata step ended for someone who took the room is the cost packing says"
 
 # A night that ends with under the floor in no chunk ends as it would
 # otherwise, with nobody at the machine as with someone: by full

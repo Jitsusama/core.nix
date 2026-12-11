@@ -122,18 +122,41 @@
   # in and asks systemd for no state folder, which a disk with no room
   # for one would fail the unit over before it balanced, and sends what
   # it says where the journal reads a line's priority from its opening,
-  # as systemd does for a unit that says nothing else.
+  # as systemd does for a unit that says nothing else. It names how
+  # much empty room in metadata chunks begins a night's packing and how
+  # much the packing leaves, the script's own where the machine says
+  # neither, and a machine that would pack down to no less than it
+  # begins over, in either number, is refused as it is evaluated.
   chunks-are-given-back-each-night =
     let
-      machine = bareNixos [
-        self.nixosModules.disko
-        {
-          jitsusama.disk = {
-            device = "/dev/disk/by-id/nvme-example";
-            swapSize = "4G";
-          };
-        }
-      ];
+      packing =
+        metadataPacked:
+        bareNixos [
+          self.nixosModules.disko
+          {
+            jitsusama.disk = {
+              device = "/dev/disk/by-id/nvme-example";
+              swapSize = "4G";
+              inherit metadataPacked;
+            };
+          }
+        ];
+      machine = packing { };
+      named = packing {
+        over = {
+          percent = 100;
+          gib = 16;
+        };
+        to.gib = 6;
+      };
+      namedAs = named.config.systemd.services.chunks-given-back.environment;
+      # Whether a machine packing over and down to these is refused, by
+      # the words that name the setting.
+      refusedAs =
+        over: to:
+        lib.any (
+          check: !check.assertion && lib.hasPrefix "jitsusama.disk.metadataPacked.to" check.message
+        ) (packing { inherit over to; }).config.assertions;
       unit = machine.config.systemd.services.chunks-given-back;
       service = unit.serviceConfig;
       timer = machine.config.systemd.timers.chunks-given-back;
@@ -177,21 +200,33 @@
         ]
         && elsewhere { CHUNKS_GIVEN_BACK_RUNTIME = "/tmp"; } { }
         && elsewhere { } { Environment = [ "CHUNKS_GIVEN_BACK_RUNTIME=/tmp" ]; }
+        && elsewhere { CHUNKS_GIVEN_BACK_MOUNTS = "/tmp"; } { }
+        && elsewhere { } { Environment = [ "CHUNKS_GIVEN_BACK_BLOCKS=/tmp" ]; }
         && !elsewhere { PATH = "/bin"; } { Environment = [ "LANG=C" ]; };
-      # The script's own name for another folder of runtime folders is
-      # its check's alone: a unit given one, among its environment or in
-      # its settings, would look for marks there.
+      # The script's own names for another folder of runtime folders,
+      # and for another place the mount's device and its sectors
+      # written are read, are its check's alone: a unit given one,
+      # among its environment or in its settings, would look for marks
+      # there, or say another device's writes.
       elsewhere =
         environment: settings:
-        environment ? CHUNKS_GIVEN_BACK_RUNTIME
-        || lib.hasInfix "CHUNKS_GIVEN_BACK_RUNTIME" (builtins.toJSON (settings.Environment or ""));
+        let
+          set = builtins.toJSON (settings.Environment or "");
+        in
+        lib.any (name: environment ? ${name} || lib.hasInfix name set) [
+          "CHUNKS_GIVEN_BACK_RUNTIME"
+          "CHUNKS_GIVEN_BACK_MOUNTS"
+          "CHUNKS_GIVEN_BACK_BLOCKS"
+        ];
     in
     holds "chunks-are-given-back-each-night"
       (
         "The root's empty chunks aren't given back each night by a bounded unit behind other"
         + " work, which keeps a step's words in its runtime folder and can see each account's mark,"
         + " or the word of a night that ended short has no folder named, a state folder systemd"
-        + " must make before the night runs, or no priority."
+        + " must make before the night runs, or no priority; or the room that begins and"
+        + " ends its packing isn't the script's own, a machine's own doesn't reach it, or one"
+        + " that packs down to no less than it begins over isn't refused."
       )
       (
         lib.hasSuffix "/bin/chunks-given-back /" service.ExecStart
@@ -205,6 +240,16 @@
         && service.CPUWeight == 1
         && (service.RuntimeDirectory or "") == "chunks-given-back"
         && (unit.environment.CHUNKS_GIVEN_BACK_STATE or "") == "/var/lib/chunks-given-back"
+        && (unit.environment.CHUNKS_GIVEN_BACK_PACKED_OVER or "") == "50 8"
+        && (unit.environment.CHUNKS_GIVEN_BACK_PACKED_TO or "") == "25 4"
+        && lib.all (check: check.assertion) machine.config.assertions
+        && (namedAs.CHUNKS_GIVEN_BACK_PACKED_OVER or "") == "100 16"
+        && (namedAs.CHUNKS_GIVEN_BACK_PACKED_TO or "") == "25 6"
+        && !refusedAs { } { }
+        && refusedAs { } { percent = 50; }
+        && refusedAs { } { gib = 8; }
+        && refusedAs { percent = 20; } { }
+        && refusedAs { gib = 3; } { }
         && !(service ? StateDirectory)
         && !(service ? SyslogLevelPrefix)
         && !(service ? StandardError)
