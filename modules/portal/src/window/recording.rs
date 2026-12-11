@@ -40,6 +40,10 @@
 //! socket it's named. A record nobody gave goes back to its cell at
 //! once, and the line says why in what the program said last: the
 //! node's refusal, in the node's words.
+//!
+//! What the window told him is shown the same way, as a page the
+//! same program writes (`messages`): it is of no session, and
+//! nothing typed over it goes to the cell under it.
 
 use std::io::{self, Write};
 use std::path::Path;
@@ -48,6 +52,7 @@ use std::time::{Duration, Instant};
 use terminal_kit::Exit;
 use terminal_kit::layout::cut;
 
+use super::messages::Messages;
 use super::{Ended, Said, Told, Window};
 use crate::cell::Joined;
 use crate::cells::{self, Standing};
@@ -94,6 +99,9 @@ pub(super) struct Recorded {
     pub(super) owed: Option<Instant>,
     /// How long after it was let go they are.
     pub(super) ends: Duration,
+    /// What the row under the bar has told him, which is a page
+    /// the same program writes (`messages`).
+    pub(super) told: Messages,
 }
 
 /// A record that stands in its cell's place.
@@ -114,9 +122,18 @@ struct Shown {
     session: String,
     /// What that session's cell is or was called.
     name: String,
-    /// Whether it is of the cell under it, and not of another
-    /// buffer's session.
-    own: bool,
+    whose: Whose,
+}
+
+/// Whose words a page shown in a cell's place holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Whose {
+    /// The session's of the cell under it.
+    TheCell,
+    /// Another buffer's session's.
+    Another,
+    /// The window's own: what it told him (`messages`).
+    TheWindow,
 }
 
 impl Recorded {
@@ -143,6 +160,7 @@ impl Recorded {
             count: 0,
             owed: None,
             ends: ENDS,
+            told: Messages::default(),
         }
     }
 
@@ -211,7 +229,8 @@ impl<Out: Write> Window<Out> {
     /// screen asks, which is as a terminal asked for nothing is sent
     /// them. Over the record of another session they go nowhere,
     /// and the line says so and why: the cell under is one he can't
-    /// see, and the key was meant for what he reads.
+    /// see, and the key was meant for what he reads. So it is over
+    /// what the window told him, which is no cell's.
     /// It says nothing was cancelled only of the Escape that would
     /// have cancelled, and of anything else that nothing was sent.
     pub(super) fn recording(&mut self, does: Vec<Does>) -> Vec<Does> {
@@ -219,12 +238,17 @@ impl<Out: Write> Window<Out> {
         for does in does {
             match does {
                 Does::Record(of) => self.records(of),
+                Does::Messages { clear } => self.messages(clear),
                 Does::Leave | Does::Back if self.recorded.shown.is_some() => self.unrecords(),
                 Does::Send(bytes) => match &self.recorded.shown {
-                    Some(shown) if shown.own => shown.under.write(bytes),
-                    Some(_) => {
+                    Some(shown) if shown.whose == Whose::TheCell => shown.under.write(bytes),
+                    Some(shown) => {
                         let kept = if cancels(&bytes) { "cancelled" } else { "sent" };
-                        let why = "the record is another session's".to_owned();
+                        let why = match shown.whose {
+                            Whose::TheWindow => "these are the portal's messages",
+                            _ => "the record is another session's",
+                        };
+                        let why = why.to_owned();
                         self.modes.note = Some(vec![format!("nothing {kept}"), why]);
                     }
                     None => rest.push(Does::Send(bytes)),
@@ -284,39 +308,55 @@ impl<Out: Write> Window<Out> {
         if shown.is_some_and(|shown| shown.session == session) {
             return;
         }
+        let mut words = self.recorded.program.clone();
+        words.push(session.clone());
+        let whose = if own { Whose::TheCell } else { Whose::Another };
+        if let Err(why) = self.covers(&words, SAYS, whose, &session, &name) {
+            let failed = format!("couldn't read the record of {noted}");
+            self.modes.stand(&[&failed, &why.to_string()]);
+        }
+    }
+
+    /// Runs `words` on a screen of the window's own, and shows that
+    /// in the place of the cell shown, or of the page already over
+    /// it: a page of `whose` words, of `session` where it is one's
+    /// record and of the cell called `name`. The row under the bar
+    /// `says` what it is while it says nothing else.
+    ///
+    /// # Errors
+    ///
+    /// The program couldn't be started, and the cell is shown.
+    pub(super) fn covers(
+        &mut self,
+        words: &[String],
+        says: [&str; 2],
+        whose: Whose,
+        session: &str,
+        name: &str,
+    ) -> io::Result<()> {
         self.uncovers();
         let join = u64::MAX - self.recorded.count;
         let tell = self.tell.clone();
-        let mut words = self.recorded.program.clone();
-        words.push(session.clone());
-        let joined = Joined::start_keeping(&words, self.joined.size(), KEPT, move |said| {
+        let joined = Joined::start_keeping(words, self.joined.size(), KEPT, move |said| {
             // A window that has closed hears nothing more.
             let _ = tell.send(Told::Cell(join, said));
+        })?;
+        self.recorded.count += 1;
+        // What was last sought is his, not the cell's.
+        joined.seeks_as(&self.joined);
+        self.modes.stand(&says);
+        self.recorded.shown = Some(Shown {
+            join,
+            under: std::mem::replace(&mut self.joined, joined),
+            cell: self.join,
+            ended: None,
+            says: says.map(str::to_owned).to_vec(),
+            session: session.to_owned(),
+            name: name.to_owned(),
+            whose,
         });
-        match joined {
-            Ok(joined) => {
-                self.recorded.count += 1;
-                // What was last sought is his, not the cell's.
-                joined.seeks_as(&self.joined);
-                self.modes.stand(&SAYS);
-                let says = SAYS.map(str::to_owned).to_vec();
-                self.recorded.shown = Some(Shown {
-                    join,
-                    under: std::mem::replace(&mut self.joined, joined),
-                    cell: self.join,
-                    ended: None,
-                    says,
-                    session,
-                    name,
-                    own,
-                });
-                self.last = None;
-            }
-            Err(why) => {
-                let failed = format!("couldn't read the record of {noted}");
-                self.modes.stand(&[&failed, &why.to_string()]);
-            }
-        }
+        self.last = None;
+        Ok(())
     }
 
     /// Shows the cell again, as it is now, in the place of the
@@ -332,9 +372,10 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Puts the cell's own screen back in the place of the record
-    /// over it, where one is, and says whether that record was the
-    /// cell's own. The record's program is hung up on, as a cell
-    /// left is, and ends.
+    /// over it, where one is, and says whether the bar named the
+    /// cell all the while: it didn't over the record of another
+    /// session. The page's program is hung up on, as a cell left
+    /// is, and ends.
     fn uncovers(&mut self) -> Option<bool> {
         let shown = self.recorded.shown.take()?;
         self.recorded.let_go();
@@ -344,7 +385,7 @@ impl<Out: Write> Window<Out> {
         cell.seeks_as(&self.joined);
         self.joined = cell;
         self.last = None;
-        Some(shown.own)
+        Some(shown.whose != Whose::Another)
     }
 
     /// Whether a join's screen is one a record shown has the window
@@ -382,10 +423,11 @@ impl<Out: Write> Window<Out> {
                 // whose node gave none, having written why last: the
                 // node's own sentence where it refused, which names
                 // the machine the session runs on.
-                let note = if ended == Some(i32::from(Exit::NotFound.code())) {
-                    format!("{name}'s record isn't on this machine")
-                } else {
-                    format!("the record of {name} ended")
+                let nowhere = ended == Some(i32::from(Exit::NotFound.code()));
+                let note = match shown.whose {
+                    Whose::TheWindow => "the messages ended".to_owned(),
+                    _ if nowhere => format!("{name}'s record isn't on this machine"),
+                    _ => format!("the record of {name} ended"),
                 };
                 let mut note = vec![note, self.last_said()];
                 note.retain(|part| !part.is_empty());
@@ -454,7 +496,7 @@ impl<Out: Write> Window<Out> {
     /// is, by the name the node says now.
     pub(super) fn record_names(&self) -> Option<&str> {
         let shown = self.recorded.shown.as_ref()?;
-        (!shown.own).then_some(shown.name.as_str())
+        (shown.whose == Whose::Another).then_some(shown.name.as_str())
     }
 
     /// How what's shown stands, as the bar's counts are told it. A

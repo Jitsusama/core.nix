@@ -1,4 +1,5 @@
 //! portal-record [--socket PATH] [--keeps ROWS] SESSION
+//! portal-record --notes [WHEN CELL SAID]...
 //!
 //! Writes one session's record to the terminal it runs on, as a page:
 //! what Joel typed, what the model wrote and each tool it called,
@@ -28,6 +29,12 @@
 //! Told how many its own keeps, it writes a record longer than
 //! that as its newest rows under a first row that says how many
 //! came before (`portal::record::Shown`).
+//!
+//! For `:messages` the portal runs it with the notes its line has
+//! told him as its words, `--notes` before them, and it writes
+//! those as a page in a session's place (`portal::record::Notes`):
+//! the window holds them and no file does, and a page is what its
+//! keys move over. Into a pipe it writes them and ends.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -37,11 +44,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
-use portal::record::{Far, Inks, Log, Page, Shown};
+use portal::record::{Far, Inks, Log, Notes, Page, Shown};
 use portal::theme::Theme;
 use signal_hook::consts::SIGWINCH;
 use terminal_kit::layout::{Room, cut};
-use terminal_kit::{Context, Exit, Failure, Help, flags, ink};
+use terminal_kit::{Context, Exit, Failure, Help, flags, ink, local};
 
 /// How often the log is read for what it gained: as often as the
 /// eye tells one moment from the next, and a read that finds nothing
@@ -65,7 +72,7 @@ const REFUSED: usize = 240;
 const ASKING: &str = "asking the node for this session's record";
 
 /// The options it takes, for the refusal of one it doesn't.
-const OPTIONS: [&str; 2] = ["--socket", "--keeps"];
+const OPTIONS: [&str; 3] = ["--socket", "--keeps", "--notes"];
 
 /// What `portal-record --help` says.
 fn help() -> Help {
@@ -77,6 +84,10 @@ fn help() -> Help {
         "portal-record 01a2455e-458e-70ed-9285-22950fc479d8",
         "what the portal runs for :Record, the session by its id",
     )
+    .example(
+        "portal-record --notes 1797000362 'the gate' 'no command foo'",
+        "what the portal runs for :messages, three words to a note",
+    )
     .argument("<session>", "the session's id, as its log's name ends")
     .option(
         "--socket PATH",
@@ -85,6 +96,11 @@ fn help() -> Help {
     .option(
         "--keeps ROWS",
         "the rows its terminal keeps: a longer record is its newest, under how many came before",
+    )
+    .option(
+        "--notes",
+        "writes every word after it as a page of notes in a session's place, three to a note: \
+         when it was said in seconds since 1970, the cell it was said over and what was said",
     )
     .exit(
         Exit::NotFound,
@@ -245,25 +261,36 @@ fn unread_here(folder: &Path, session: &str, why: &io::Error) -> Failure {
     }
 }
 
+/// What the line asks a page of.
+enum Of<'line> {
+    /// A session, by its id.
+    Session(&'line str),
+    /// The notes the window's line told him.
+    Told(Notes),
+}
+
 /// What the line asks for.
 struct Asked<'line> {
-    session: &'line str,
+    of: Of<'line>,
     /// The node's socket, where the line names one.
     socket: Option<PathBuf>,
     /// How many rows its terminal keeps, where the line says.
     keeps: Option<usize>,
 }
 
-/// What the line names: the session, the node's socket and the rows
-/// its terminal keeps, each of the last two where it names one.
+/// What the line names: the session or the notes, the node's socket
+/// and the rows its terminal keeps, each of the last two where it
+/// names one.
 ///
 /// # Errors
 ///
 /// Asked wrongly, 64: an option it doesn't take, one with no value
-/// or a value that is no count, or not one session.
+/// or a value that is no count, notes that aren't three words each,
+/// or neither one session nor notes.
 fn asked(args: &[String]) -> Result<Asked<'_>, Failure> {
     let wrongly = |how: &str| Failure::new(Exit::Usage, how).try_this("portal-record --help");
     let (mut sessions, mut socket, mut keeps) = (Vec::new(), None, None);
+    let mut told = None;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -277,39 +304,48 @@ fn asked(args: &[String]) -> Result<Asked<'_>, Failure> {
                 let rows = args.next().and_then(|rows| rows.parse().ok());
                 keeps = Some(rows.ok_or_else(|| wrongly("--keeps takes a count of rows"))?);
             }
+            "--notes" => {
+                let words: Vec<String> = args.by_ref().cloned().collect();
+                let threes = "--notes takes three words a note: when, the cell and what was said";
+                told = Some(Notes::of(&words).ok_or_else(|| wrongly(threes))?);
+            }
             option if option.starts_with('-') && option.len() > 1 => {
                 return Err(flags::no_option("portal-record", option, &OPTIONS));
             }
             session => sessions.push(session),
         }
     }
-    let [session] = sessions.as_slice() else {
-        return Err(wrongly("it takes one session, by its id"));
+    let of = match (told, sessions.as_slice()) {
+        (Some(told), []) => Of::Told(told),
+        (None, [session]) => Of::Session(session),
+        _ => return Err(wrongly("it takes one session, by its id, or --notes")),
     };
-    Ok(Asked {
-        session,
-        socket,
-        keeps,
-    })
+    Ok(Asked { of, socket, keeps })
+}
+
+/// Writes the notes as a page, and again at each width its terminal
+/// comes to have, until the terminal goes. Into a pipe, which says
+/// no width and never changes one, it writes them and ends.
+fn tells(told: &Notes, screen: &mut Screen) {
+    let mut anew = false;
+    loop {
+        let wide = screen.wide();
+        let written = told.write(wide, anew, &local::at, &screen.inks, &mut screen.out);
+        if written.is_err() || wide.is_none() {
+            return;
+        }
+        while !(screen.turned() && screen.wide() != wide) {
+            thread::sleep(EVERY);
+        }
+        anew = true;
+    }
 }
 
 /// Writes the session's page and goes on writing what it gains.
 /// It ends well only once its terminal takes no more, which is the
 /// window letting it go.
 fn shows(context: &Context) -> Result<(), Failure> {
-    let Asked {
-        session,
-        socket,
-        keeps,
-    } = asked(&context.args)?;
-    let named = |name: &str| {
-        let folder = std::env::var_os(name).filter(|folder| !folder.is_empty());
-        folder.map(PathBuf::from)
-    };
-    let Some(folder) = portal::wrote::folder(named) else {
-        let unsaid = "nothing says where pi keeps its sessions' logs";
-        return Err(Failure::new(Exit::Config, unsaid).try_this("set HOME"));
-    };
+    let Asked { of, socket, keeps } = asked(&context.args)?;
     let theme = Theme::read(ink::theme(&context.environment).as_ref(), &context.out);
     let resized = Arc::new(AtomicBool::new(false));
     let _ = signal_hook::flag::register(SIGWINCH, Arc::clone(&resized));
@@ -323,6 +359,21 @@ fn shows(context: &Context) -> Result<(), Failure> {
     };
     screen.shown.keeping(keeps);
     screen.shown.to(screen.wide());
+    let session = match of {
+        Of::Session(session) => session,
+        Of::Told(told) => {
+            tells(&told, &mut screen);
+            return Ok(());
+        }
+    };
+    let named = |name: &str| {
+        let folder = std::env::var_os(name).filter(|folder| !folder.is_empty());
+        folder.map(PathBuf::from)
+    };
+    let Some(folder) = portal::wrote::folder(named) else {
+        let unsaid = "nothing says where pi keeps its sessions' logs";
+        return Err(Failure::new(Exit::Config, unsaid).try_this("set HOME"));
+    };
     let source = Source::of(&folder, session, socket.as_deref(), &mut screen)?;
     let Some(mut source) = source else {
         return Ok(());

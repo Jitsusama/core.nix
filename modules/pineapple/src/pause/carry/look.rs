@@ -91,6 +91,12 @@ impl Looking {
         for line in self.unlisted.tells(&listing, at) {
             tell(line);
         }
+        // Told ahead of what was given: a machine left out of a stop
+        // pressed here is asked it by the press's road in the same
+        // look, which reads rightly only after why no copy was given.
+        for one in self.carrier.take_left_out() {
+            tell(one.line());
+        }
         for one in gives {
             if self.told.tells(&one, at) {
                 let wait = self
@@ -99,9 +105,6 @@ impl Looking {
                     .unwrap_or(0);
                 tell(carried_line(&one, wait));
             }
-        }
-        for one in self.carrier.take_left_out() {
-            tell(one.line());
         }
         for one in self.carrier.take_passed_over() {
             tell(one.line());

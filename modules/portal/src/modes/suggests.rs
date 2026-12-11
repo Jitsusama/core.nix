@@ -258,7 +258,7 @@ mod tests {
         pressed(&mut modes, &[key(KeyCode::Tab, NONE)]);
         let (rows, chosen) = listed(&modes);
         assert_eq!(rows.first().map(String::as_str), Some("quit closes"));
-        assert_eq!((rows.len(), chosen), (15, Some(0)));
+        assert_eq!((rows.len(), chosen), (16, Some(0)));
     }
 
     #[test]
