@@ -46,9 +46,17 @@ pub struct Whole {
 /// The longest path within a quest's folder the harness names.
 const PATH_MOST: usize = 2_000;
 
-/// How long the copy may take: a folder whose store has stopped
-/// answering is given up on, as the launcher gives up on one.
-const PATIENCE: Duration = Duration::from_secs(20);
+/// How long the copy may take, in seconds: a folder whose store
+/// has stopped answering is given up on, as the launcher gives up
+/// on one. `look-whole` bounds no time of its own, so it is run
+/// under `timeout`, as the launcher runs it: that ends the script
+/// with all it started, where ending the script alone would leave
+/// what it runs reading on, and lets it take its half copy away.
+const PATIENCE: &str = "20";
+
+/// How long the portal itself waits on `timeout`, which ends by
+/// its own clock well inside this: a backstop, never the bound.
+const BACKSTOP: Duration = Duration::from_secs(30);
 
 /// Whether `quest` is a quest's id as the harness mints one: six
 /// capitals and figures, alone or after `QEST-` and a date.
@@ -119,8 +127,12 @@ impl Folders {
     }
 }
 
+/// What is said of a copy that took too long.
+const LATE: &str = "its copy took too long and was ended";
+
 /// Why `look-whole` left a file uncopied, by how it ended (its
-/// help), in the words his launcher's journal says.
+/// help) or how `timeout` ended for it, in the words his
+/// launcher's journal says.
 fn uncopied(ended: Option<i32>) -> String {
     let why = match ended {
         Some(66) => "it isn't in the quest's folder here yet",
@@ -128,6 +140,8 @@ fn uncopied(ended: Option<i32>) -> String {
         Some(65) => "it is past 5 MiB, or its bytes aren't the ones the look named",
         Some(1) => "its copy couldn't be written",
         Some(64) => "the copier was asked wrongly",
+        Some(124) => LATE,
+        Some(126 | 127) => "look-whole couldn't be run here",
         Some(code) => return format!("the copier ended with {code}"),
         None => "the copier was ended by a signal",
     };
@@ -145,11 +159,19 @@ fn uncopied(ended: Option<i32>) -> String {
 pub fn fetched(whole: &Whole) -> Result<String, String> {
     let folders = Folders::of(|name| std::env::var(name).ok());
     let folders = folders.ok_or("no runtime folder is named here to copy it into")?;
-    copied(Command::new("look-whole"), &folders, whole, PATIENCE)
+    copied(bounded(), &folders, whole, BACKSTOP)
 }
 
-/// Runs `copier` as `look-whole` is run, given `within` to end, and
-/// holds the copy to its name's end as a file here is held.
+/// `look-whole` under `timeout`, as the launcher runs it.
+fn bounded() -> Command {
+    let mut copier = Command::new("timeout");
+    copier.args([PATIENCE, "look-whole"]);
+    copier
+}
+
+/// Runs `copier` with the five words `look-whole` takes after it,
+/// given `within` to end, and holds the copy to its name's end as
+/// a file here is held.
 fn copied(
     mut copier: Command,
     folders: &Folders,
@@ -177,8 +199,8 @@ fn copied(
         .arg(&copy);
     let ended = match shell::answered(copier, within) {
         Ok(said) => said.status.code(),
-        Err(Unanswered::Late) => return Err("its copy took too long and was ended".to_owned()),
-        Err(Unanswered::Unrun(why)) => return Err(format!("look-whole couldn't be run: {why}")),
+        Err(Unanswered::Late) => return Err(LATE.to_owned()),
+        Err(Unanswered::Unrun(why)) => return Err(format!("the copier couldn't be run: {why}")),
     };
     if ended != Some(0) {
         return Err(uncopied(ended));
@@ -397,11 +419,19 @@ mod tests {
             ("exit 1", "its copy couldn't be written"),
             ("exit 64", "the copier was asked wrongly"),
             ("exit 3", "the copier ended with 3"),
+            ("exit 124", "its copy took too long and was ended"),
+            ("exit 126", "look-whole couldn't be run here"),
+            ("exit 127", "look-whole couldn't be run here"),
             ("kill -9 $$", "the copier was ended by a signal"),
         ];
         for (does, why) in said {
             assert_eq!(ended(does), Err(why.to_owned()), "{does}");
         }
+        // The copier is the launcher's, under the launcher's bound.
+        let run = bounded();
+        let words: Vec<_> = run.get_args().collect();
+        assert_eq!(run.get_program(), "timeout", "what bounds it");
+        assert_eq!(words, ["20", "look-whole"], "its bound and the copier");
         // One that never ends is ended, and one that isn't there said.
         let brief = Duration::from_millis(200);
         let hangs = copied(copier(&folder, "sleep 60"), &at, &whole("plan.md"), brief);
@@ -412,6 +442,6 @@ mod tests {
         let absent = Command::new("no-such-program-as-this");
         let unrun = copied(absent, &at, &whole("plan.md"), minute);
         let unrun = unrun.expect_err("a program that isn't there ran");
-        assert!(unrun.starts_with("look-whole couldn't be run: "), "{unrun}");
+        assert!(unrun.starts_with("the copier couldn't be run: "), "{unrun}");
     }
 }
