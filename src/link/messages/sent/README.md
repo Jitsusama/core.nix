@@ -4,8 +4,9 @@ The messages one end of a link sends the other, and those it holds
 back from it, a file for each part of it.
 
 - `catching_up.rs`: the sending of the messages the other end
-  lacks. A catch-up of all within reach, which of them may cross
-  this link, where each one's readers live, and the sending itself.
+  lacks. Which of them a catch-up judges, which may cross this
+  link, where each one's readers live, and the sending itself. The
+  catch-up is a beat of the end and stays in the end's file.
 - `have.rs`: what an end says it has as a link opens, and what it
   takes of the other end's. How far back a link reaches for
   messages, how many ids a Have's line holds and which are named

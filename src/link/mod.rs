@@ -5556,6 +5556,8 @@ impl<S: Store> End<S> {
     /// with a count is. Read by its first number alone, such an id
     /// was filed under a day of January 1970, which no tidy lets go
     /// of (council 000130, F19).
+    ///
+    /// [`Back::Hour`]: crate::link::messages::sent::read_back::Back::Hour
     fn brings_none_so_old(&self, id: &str) -> bool {
         let bound = (self.reach)
             .saturating_sub(millis(HELD_FOR))

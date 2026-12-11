@@ -49,7 +49,7 @@ on its machine, a file for each part of it.
 
 The end's file still holds the taking of a presence as it is heard
 and of a worker's as it is refused, what a session says it is
-reached by, the taking of a Have, and whether a presence stands or
-says its session ended, which more than this folder reads. The
+reached by, and whether a presence stands or says its session
+ended, which more than this folder reads. The
 files the map in the folder above the one above names for this
 folder move in once a file that holds a case may move.
