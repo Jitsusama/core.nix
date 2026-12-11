@@ -667,8 +667,11 @@ struct Node {
     /// Says to the watch asked last each run of lines sent, whole in
     /// one write.
     says: mpsc::Sender<String>,
-    /// Told each time a watch is asked and answered.
-    watching: mpsc::Receiver<()>,
+    /// Told each time a watch is asked and answered, with how many
+    /// times its carries had been asked for by then: a watch asked
+    /// before an ask for the carries is told apart from one asked
+    /// after it, whenever the word of it is read.
+    watching: mpsc::Receiver<usize>,
     /// What it answers a list of its `carry` records with: none of
     /// them at first ([`listing`]).
     carries: Arc<Mutex<String>>,
@@ -704,7 +707,7 @@ impl Node {
 fn node_saying(socket: &Path) -> Node {
     let listener = UnixListener::bind(socket).expect("the node's socket");
     let (says, said) = mpsc::channel::<String>();
-    let (watched, watching) = mpsc::channel::<()>();
+    let (watched, watching) = mpsc::channel::<usize>();
     let clients = Arc::new(Mutex::new(Vec::<UnixStream>::new()));
     let carries = Arc::new(Mutex::new(listing(&serde_json::json!([]))));
     let then = Arc::new(Mutex::new(None::<String>));
@@ -777,7 +780,7 @@ fn node_saying(socket: &Path) -> Node {
             };
             let _ = (&client).write_all(first.as_bytes());
             open.lock().expect("no thread panicked").push(client);
-            let _ = watched.send(());
+            let _ = watched.send(count.load(Ordering::SeqCst));
         }
     });
     std::thread::spawn(move || {
@@ -820,7 +823,7 @@ fn node_hanging_up(socket: &Path) -> Arc<Mutex<Vec<Instant>>> {
 
 /// A node at `socket` as [`node_saying`] makes one, by what says to
 /// its newest watch and what is told of each watch asked.
-fn node_watched(socket: &Path) -> (mpsc::Sender<String>, mpsc::Receiver<()>) {
+fn node_watched(socket: &Path) -> (mpsc::Sender<String>, mpsc::Receiver<usize>) {
     let node = node_saying(socket);
     (node.says, node.watching)
 }
@@ -2900,7 +2903,14 @@ fn a_join_with_a_window_open_follows_no_session_listed_elsewhere_until_a_carry_s
 /// node again or run words for kestrel. A join that follows names
 /// its hold the kestrel words before it ends, so the hold's record
 /// is read too: the join started in its place watches the node,
-/// and may do so before its words have said they ran.
+/// and may do so before its words have said they ran. Only a watch
+/// asked after the carries were is the join watching again: the
+/// watch that hears the session listed on kestrel may be told
+/// late, where a window opened before its join had read the node's
+/// listing and that join watched once more to learn its session.
+/// Taken for the join watching again, it answered that a join
+/// still on its way to kestrel had stayed (a gate of 11 December
+/// 2026, at a load of 58).
 fn follows_to_kestrel_on(name: &str, carries: &serde_json::Value) -> bool {
     let home = short_home();
     ssh_that_names(home.path());
@@ -2940,7 +2950,7 @@ fn follows_to_kestrel_on(name: &str, carries: &serde_json::Value) -> bool {
         (carries >= 1 || lines_of(&asked, " kestrel ") >= 1).then_some(())
     });
     until("the join watches the node again, or follows", || {
-        let again = node.watching.try_recv().is_ok();
+        let again = node.watching.try_recv().is_ok_and(|carries| carries >= 1);
         (again || lines_of(&asked, " kestrel ") >= 1).then_some(())
     });
     let pointed = fs::read_to_string(held.join(format!("{name}.json")))
