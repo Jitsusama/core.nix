@@ -932,7 +932,9 @@ enum Action {
     /// here, in the zone the link points into; else this folder where
     /// it is in one; never a home folder. The session is told to make the
     /// work a quest at the top of the tree and to own all of it. It runs
-    /// held, in no window, and this says how to join it; with --join this
+    /// held, in no window, and this says what opens it in the portal;
+    /// the words that join its hold are said only where nothing opens
+    /// it, and by `-o json` always, as `attach`. With --join this
     /// terminal becomes its window, and closing that leaves it running.
     /// A link alone is its seed, and words after -- may start with a
     /// dash. A session running as a worker's account, which can't reach
