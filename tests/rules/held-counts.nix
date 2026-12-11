@@ -235,7 +235,12 @@
 # Nix itself shows its dump and its roots read as it prints them, and a
 # system's roots found by the links a real machine gives them,
 # and duplicated lines lowered that day to the 10762 counted, below the
-# figure they were held at.
+# figure they were held at,
+# then raised by 41 on 11 December to the 47707 counted, for the copies
+# kept going with their session: only an account's own manager shows a
+# unit stopped after the clipboard's as the session's target stops, the
+# copies' directory gone once both have, and that unit left running
+# through a restart of the clipboard's, the copies where they were.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -252,11 +257,11 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47666;
+    vm-test-lines = 47707;
   };
   setOn = {
     duplicated-lines = "2026-12-10";
     suppressions = "2026-11-30";
-    vm-test-lines = "2026-12-10";
+    vm-test-lines = "2026-12-11";
   };
 }
