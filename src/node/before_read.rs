@@ -57,15 +57,36 @@
 //!
 //! A word not named here waits, so a new one does until it is named.
 //! An ask behind one that waits on the same connection is answered
-//! after it, whatever it is. One whose asker hangs up while it waits
-//! is let go as the read ends, by the write that then fails. A read
-//! that ends badly frees them too, to read the part it held, as each
-//! client did that was taken after one before.
+//! after it, whatever it is. A read that ends badly frees them too,
+//! to read the part it held, as each client did that was taken after
+//! one before.
+//!
+//! One whose asker hangs up while it waits is let go at once,
+//! unanswered, and a worker's session with it, as its connection's
+//! end lets it go: told by the socket's own word that the other end
+//! is closed whole ([`super::hung_up::closed_whole`]), and by no
+//! clock. Asks that waited in the socket's backlog were as many as
+//! the backlog held; taken, each holds a task and a descriptor, and
+//! an asker that tries again every few seconds through a read of
+//! minutes would leave one of each a try. An asker that only ended
+//! its own saying still reads its answer, so it waits; so does one
+//! that sent more behind its ask, which is read after it; and off
+//! Linux no hang-up is told, so each waits there as the read ends.
+//!
+//! The log says the first to wait by its word where that is a plain
+//! one, letters and digits and no more than [`WORD_MOST`] of them,
+//! and by no word else: the word is the asker's own writing, and a
+//! session in a fence is one of the askers.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use tokio::io::{BufReader, Interest, Lines};
+use tokio::net::UnixStream;
+use tokio::net::unix::OwnedReadHalf;
 use tokio::sync::watch;
+
+use super::hung_up::{closed_whole, to_be_read};
 
 /// The words the node's own socket answers before the read ends.
 pub(super) const NODE: [&str; 3] = ["Present", "StartedBy", "Returns"];
@@ -73,18 +94,101 @@ pub(super) const NODE: [&str; 3] = ["Present", "StartedBy", "Returns"];
 /// The word a worker's socket answers before the read ends.
 pub(super) const WORKER: [&str; 1] = ["Presence"];
 
-/// What stands for a line that names no word.
+/// What stands for a line that names no word, or none the log says.
 const NO_WORD: &str = "a line that names no word";
 
-/// The word `line` asks by, as a client wrote it: the name its JSON
-/// opens with, alone or as its one key. Nothing of the line is read
-/// past that name, so a line that names a secret's value is copied
-/// nowhere for this. None where it opens with no name.
-fn word(line: &str) -> Option<&str> {
-    let line = line.trim_start();
-    let named = line.strip_prefix('{').map_or(line, str::trim_start);
-    let (name, _) = named.strip_prefix('"')?.split_once('"')?;
-    Some(name)
+/// The most letters of a waiting line's word the log says.
+const WORD_MOST: usize = 64;
+
+/// The word a line asks by, read as the wire's own reader reads a
+/// line and keeping nothing else of it: the name alone where the
+/// line is one, and the one key where it is an object of one key.
+/// None of an object of more keys, whatever its first is: such a
+/// line is no ask of one word, and a reader that takes a word from
+/// any key of a line, as the daemon interface takes its hello,
+/// would else be let by on the first.
+struct Word(Option<String>);
+
+impl<'de> serde::Deserialize<'de> for Word {
+    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
+        struct Read;
+
+        impl<'de> serde::de::Visitor<'de> for Read {
+            type Value = Word;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a word, or an object of one key")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, name: &str) -> Result<Word, E> {
+                Ok(Word(Some(name.to_owned())))
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut said: A,
+            ) -> Result<Word, A::Error> {
+                use serde::de::IgnoredAny;
+                let Some(name) = said.next_key::<String>()? else {
+                    return Ok(Word(None));
+                };
+                said.next_value::<IgnoredAny>()?;
+                let mut alone = true;
+                while said.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {
+                    alone = false;
+                }
+                Ok(Word(alone.then_some(name)))
+            }
+        }
+
+        said.deserialize_any(Read)
+    }
+}
+
+/// The word `line` asks by ([`Word`]): no value in the line is kept
+/// or copied for this, so a line that names a secret's value is
+/// copied nowhere. None where it is no line of the wire's.
+fn word(line: &str) -> Option<String> {
+    serde_json::from_str::<Word>(line).ok()?.0
+}
+
+/// Whether `word` is one the log says as its asker wrote it: letters
+/// and digits alone, as every word of the wire is, and no more than
+/// [`WORD_MOST`] of them.
+fn plain(word: &str) -> bool {
+    let letters = word.bytes().all(|letter| letter.is_ascii_alphanumeric());
+    letters && !word.is_empty() && word.len() <= WORD_MOST
+}
+
+/// Ends once the asker at the other end of `asker` has hung up
+/// whole, and never where it hasn't: the socket tells of what can be
+/// read there, which is more of its saying, the end of its saying,
+/// or its hang-up, and only the last is one. After either of the
+/// first two nothing more is told without reading, which is the
+/// connection's own to do, so such an asker waits the read out.
+///
+/// The socket's word may be one the line's own read left standing,
+/// as a line that filled the reader whole leaves it: where nothing
+/// is to be read now that word is put down and the next waited
+/// for, so a hang-up after it is told too.
+async fn hung_up(asker: &OwnedReadHalf) {
+    let end: &UnixStream = asker.as_ref();
+    while end.ready(Interest::READABLE).await.is_ok() {
+        if closed_whole(end) {
+            return;
+        }
+        let more = || {
+            if to_be_read(end) {
+                Ok(())
+            } else {
+                Err(std::io::ErrorKind::WouldBlock.into())
+            }
+        };
+        if end.try_io(Interest::READABLE, more).is_ok() {
+            break;
+        }
+    }
+    std::future::pending::<()>().await;
 }
 
 /// The read of the messages the store held as the node started, as
@@ -96,6 +200,8 @@ pub(super) struct AtStart {
     reading: watch::Sender<bool>,
     /// How many asks have waited for it.
     waited: AtomicUsize,
+    /// How many of them were let go as their askers hung up.
+    gone: AtomicUsize,
 }
 
 impl Default for AtStart {
@@ -103,6 +209,7 @@ impl Default for AtStart {
         Self {
             reading: watch::Sender::new(false),
             waited: AtomicUsize::new(0),
+            gone: AtomicUsize::new(0),
         }
     }
 }
@@ -119,37 +226,81 @@ impl AtStart {
         Read(Arc::clone(self))
     }
 
-    /// Waits for the read's end where `line` asks by a word that is
-    /// none of `before`, and not at all where no read runs. The
-    /// first to wait is said in the log, by its word alone.
+    /// The next line of `lines`, a client's connection, that is to
+    /// be answered now: read as it comes, and held until the read's
+    /// end where it asks by a word that is none of `before`
+    /// ([`Self::unless`]). None where the connection ended, or its
+    /// asker hung up while its line waited.
     ///
     /// What it gives: a session's presence and a link end's two asks
-    /// are answered while the store is read, and nothing that reads
-    /// the node's messages reads a part of them.
-    pub(super) async fn unless(&self, line: &str, before: &[&str]) {
+    /// are answered while the store is read, nothing that reads the
+    /// node's messages reads a part of them, and an asker that gave
+    /// up leaves nothing held for it until the read ends.
+    pub(super) async fn next(
+        &self,
+        lines: &mut Lines<BufReader<OwnedReadHalf>>,
+        before: &[&str],
+    ) -> Option<String> {
+        let line = lines.next_line().await.ok()??;
+        let asker = lines.get_ref().get_ref();
+        (self.unless(&line, before, asker).await).then_some(line)
+    }
+
+    /// Waits for the read's end where `line`, which `asker` sent,
+    /// asks by a word that is none of `before`, and not at all where
+    /// no read runs; and answers whether the ask is still to be
+    /// answered: not where its asker hung up while it waited
+    /// ([`hung_up`]). The first to wait is said in the log, by its
+    /// word alone where that is a plain one, and so is the first
+    /// let go.
+    async fn unless(&self, line: &str, before: &[&str], asker: &OwnedReadHalf) -> bool {
         let mut reading = self.reading.subscribe();
+        if !*reading.borrow() {
+            return true;
+        }
         let word = word(line);
-        if !*reading.borrow() || word.is_some_and(|word| before.contains(&word)) {
-            return;
+        if word.as_deref().is_some_and(|word| before.contains(&word)) {
+            return true;
         }
         if self.waited.fetch_add(1, Ordering::AcqRel) == 0 {
             said!(
                 "{} waits for the messages this node's store held as it started to be read, \
                  as each ask does but a session's presence and a link end's of who started \
                  its sessions and how their returns stand; it says so of the first alone",
-                word.unwrap_or(NO_WORD)
+                word.as_deref()
+                    .filter(|word| plain(word))
+                    .unwrap_or(NO_WORD)
             );
         }
-        // The sender lives as long as this does, so it can't fail.
-        let _ = reading.wait_for(|reading| !*reading).await;
+        tokio::select! {
+            // The sender lives as long as this does, so it can't fail.
+            _ = reading.wait_for(|reading| !*reading) => true,
+            () = hung_up(asker) => {
+                if self.gone.fetch_add(1, Ordering::AcqRel) == 0 {
+                    said!(
+                        "an ask that waited for the messages this node's store held as it \
+                         started to be read is let go unanswered, since its asker hung up; \
+                         it says so of the first alone"
+                    );
+                }
+                false
+            }
+        }
     }
 }
 
 impl Drop for Read {
     fn drop(&mut self) {
         self.0.reading.send_replace(false);
-        let waited = self.0.waited.load(Ordering::Acquire);
-        if waited > 0 {
+        let gone = self.0.gone.load(Ordering::Acquire);
+        let waited = self.0.waited.load(Ordering::Acquire).saturating_sub(gone);
+        if gone > 0 {
+            said!(
+                "the read of the messages this node's store held as it started is over: asks \
+                 that waited for it and are answered now, {waited}; let go as their askers \
+                 hung up, {gone}"
+            );
+        } else if waited > 0 {
             said!(
                 "the read of the messages this node's store held as it started is over, and \
                  the {waited} asks that waited for it are answered now"

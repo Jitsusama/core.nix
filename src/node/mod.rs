@@ -26371,8 +26371,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
     shared.client_started = process.and_then(|pid| start_taken(pid, &shared.processes, "client"));
     let (reading, mut writing) = stream.into_split();
     let mut lines = BufReader::new(reading).lines();
-    while let Ok(Some(line)) = lines.next_line().await {
-        shared.at_start.unless(&line, &before_read::NODE).await;
+    while let Some(line) = shared.at_start.next(&mut lines, &before_read::NODE).await {
         // A client opening with the daemon interface's hello speaks it
         // from then on; any other speaks the node's own protocol.
         if let Ok(

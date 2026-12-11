@@ -11,6 +11,14 @@
 //! asks of who started its sessions and how their returns stand,
 //! while that read runs, and to keeping every word that reads its
 //! messages waiting until the read is over.
+//!
+//! And to what becomes of one that waits. An asker that hangs up is
+//! let go at once, where a node at home reads for minutes and each
+//! asker tries again every few seconds; one that only ended its
+//! saying is answered. A line of more keys than one waits whatever
+//! its first is, as the daemon interface reads its hello from any.
+//! The log says the first word to wait only where it is a plain
+//! one, since a fenced session writes it.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixStream;
@@ -321,6 +329,7 @@ async fn a_read_that_ended_badly_holds_no_ask_back() {
     let socket = bind(&path).expect("it binds");
     let lost = tokio::spawn(std::future::pending::<()>());
     lost.abort();
+    let before = crate::lines::said().len();
     let taking = tokio::spawn(take_clients(
         (Arc::new(socket), None),
         Some(lost),
@@ -335,11 +344,357 @@ async fn a_read_that_ended_badly_holds_no_ask_back() {
     .await
     .expect("the asker's run");
     assert!(listed["Ok"]["Sessions"].is_array(), "{listed}");
-    let said = crate::lines::said();
+    let said: Vec<String> = crate::lines::said().into_iter().skip(before).collect();
     assert!(
         said.iter()
             .any(|line| line.contains("the messages the store holds couldn't all be read")),
-        "the log says the read fell short: {said:?}"
+        "the log says the read fell short, after this case began its read: {said:?}"
     );
     taking.abort();
+}
+
+/// Waits until this thread's log, past its first `before` lines,
+/// says a line that holds `what`, and answers that line. Nothing
+/// tells a case of a line the log takes but the log itself, so it is
+/// read again every ten milliseconds, for [`PATIENCE`] at most.
+async fn logged(before: usize, what: &str) -> String {
+    let said = async {
+        loop {
+            let said = crate::lines::said();
+            let new = said.into_iter().skip(before);
+            if let Some(line) = new.into_iter().find(|line| line.contains(what)) {
+                return line;
+            }
+            // The log wakes nobody: see above.
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, said)
+        .await
+        .unwrap_or_else(|_| panic!("the log says a line holding {what:?}"))
+}
+
+// A worker's later line is held to the door whatever it reads: a
+// word that reads no message waits behind its presence as one that
+// sends does, where the fake store's held reads would not hold it.
+#[tokio::test]
+async fn a_word_behind_a_seats_presence_waits_though_it_reads_no_message() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let worker = dir.path().join("worker").join("socket");
+    let (store, held) = read_for_long();
+    let running = alone_with(&store, &socket, a_room(&socket, &worker));
+    tokio::task::spawn_blocking(move || {
+        let mut seat = Asking::of(&worker);
+        seat.say(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        assert_eq!(
+            seat.next("its presence is taken while the store is read"),
+            json!({"Ok": "Present"}),
+            "a seat's presence is taken while the store is read"
+        );
+        seat.say(&json!({"Tidies": {}}));
+        assert_eq!(
+            seat.answer(QUIET),
+            None,
+            "what the node tidies reads no message, and waits for the read all the same"
+        );
+        held.let_go();
+        let tidies = seat.next("what the node tidies is said once the store is read");
+        assert!(
+            tidies["Ok"]["Tidies"].is_object(),
+            "the ask is answered as it would have been, once the read is over: {tidies}"
+        );
+    })
+    .await
+    .expect("the seat's run");
+    stopped(running).await;
+}
+
+// An asker that ends its own saying and goes on reading has not
+// hung up: its ask waits for the read and is answered.
+#[tokio::test]
+async fn an_asker_that_only_ends_its_saying_is_still_answered() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let (store, held) = read_for_long();
+    let running = alone(&store, "skiff", &socket);
+    tokio::task::spawn_blocking(move || {
+        let mut asking = Asking::of(&socket);
+        asking.say(&json!("Sessions"));
+        asking
+            .writing
+            .shutdown(std::net::Shutdown::Write)
+            .expect("its saying ends");
+        assert_eq!(
+            asking.answer(QUIET),
+            None,
+            "its ask waits for the read though it says no more"
+        );
+        held.let_go();
+        let listed = asking.next("its sessions are listed once the store is read");
+        assert!(
+            listed["Ok"]["Sessions"].is_array(),
+            "an asker that only ended its saying is answered: {listed}"
+        );
+    })
+    .await
+    .expect("the asker's run");
+    stopped(running).await;
+}
+
+// The log says which word waited first, where it is a plain one.
+#[tokio::test]
+async fn the_first_word_that_waits_is_said_in_the_log() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let (store, held) = read_for_long();
+    let running = alone(&store, "skiff", &socket);
+    let before = crate::lines::said().len();
+    let asking = tokio::task::spawn_blocking(move || {
+        let mut asking = Asking::of(&socket);
+        asking.say(&json!("Sessions"));
+        asking
+    })
+    .await
+    .expect("the asker's run");
+    let waits = logged(before, "waits for the messages this node's store held").await;
+    assert!(
+        waits.starts_with("Sessions waits for the messages"),
+        "the log names the word that waited first: {waits}"
+    );
+    drop((asking, held));
+    stopped(running).await;
+}
+
+/// What the log says of the first ask it lets go.
+const LET_GO: &str = "is let go unanswered, since its asker hung up";
+
+// A seat that gave up while what it sent waited leaves at once: its
+// row goes from the store while the node still reads its messages,
+// where it stood until the read's end and a link's end said it lived.
+// What it sent is not done: nothing of it is put once the read is
+// over, as nobody was left to be told how it went.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_seat_that_hangs_up_while_its_ask_waits_leaves_before_the_read_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let worker = dir.path().join("worker").join("socket");
+    let (store, held) = read_for_long();
+    let running = alone_with(&store, &socket, a_room(&socket, &worker));
+    let mut told = store.changes().expect("the store tells its changes");
+    let put = store.messages_put();
+    tokio::task::spawn_blocking(move || {
+        let mut seat = Asking::of(&worker);
+        seat.say(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        assert_eq!(
+            seat.next("its presence is taken while the store is read"),
+            json!({"Ok": "Present"}),
+            "a seat's presence is taken while the store is read"
+        );
+        seat.say(&json!({"Send": {"message": line_sent()}}));
+        assert_eq!(seat.answer(QUIET), None, "what it sends waits for the read");
+    })
+    .await
+    .expect("the seat's run");
+    let stands = || (store.presences().iter()).any(|kept| kept.session == "01b2" && kept.lives);
+    let left = async {
+        while stands() {
+            told.changes.recv().await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, left)
+        .await
+        .expect("its row leaves while the store is still read");
+    held.let_go();
+    stopped(running).await;
+    assert_eq!(
+        store.messages_put(),
+        put,
+        "what it sent before it hung up is put nowhere"
+    );
+}
+
+// An ask at the node's own socket whose asker gave up is let go
+// while the store is read, and the log counts it apart from those
+// the read's end answers.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn an_ask_whose_asker_hung_up_is_let_go_while_the_store_is_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let (store, held) = read_for_long();
+    let running = alone(&store, "skiff", &socket);
+    let before = crate::lines::said().len();
+    let path = socket.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut gone = Asking::of(&path);
+        gone.say(&json!("Sessions"));
+        assert_eq!(gone.answer(QUIET), None, "its ask waits for the read");
+    })
+    .await
+    .expect("the run of the asker that gives up");
+    logged(before, LET_GO).await;
+    let listed = tokio::task::spawn_blocking(move || {
+        let mut stays = Asking::of(&socket);
+        stays.say(&json!("Sessions"));
+        assert_eq!(
+            stays.answer(QUIET),
+            None,
+            "a second ask waits as the first did"
+        );
+        held.let_go();
+        stays.next("its sessions are listed once the store is read")
+    })
+    .await
+    .expect("the run of the asker that stays");
+    assert!(
+        listed["Ok"]["Sessions"].is_array(),
+        "the asker that stayed is answered: {listed}"
+    );
+    let over = logged(before, "is over").await;
+    assert!(
+        over.ends_with("are answered now, 1; let go as their askers hung up, 1"),
+        "the log counts the one answered and the one let go: {over}"
+    );
+    stopped(running).await;
+}
+
+// A worker whose first word waits and who gives up is let go too,
+// holding nothing.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_workers_first_ask_is_let_go_as_its_asker_hangs_up() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let worker = dir.path().join("worker").join("socket");
+    let (store, held) = read_for_long();
+    let running = alone_with(&store, &socket, a_room(&socket, &worker));
+    let before = crate::lines::said().len();
+    tokio::task::spawn_blocking(move || {
+        let mut watch = Asking::of(&worker);
+        watch.say(&json!({"Watch": {"session": "01b2"}}));
+        assert_eq!(watch.answer(QUIET), None, "its watch waits for the read");
+    })
+    .await
+    .expect("the worker's run");
+    logged(before, LET_GO).await;
+    drop(held);
+    stopped(running).await;
+}
+
+// A line that fills the node's reader whole leaves the socket's
+// word that something could be read standing, with nothing behind
+// it: that is not taken for more said, and its asker's hang-up is
+// told all the same.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn an_ask_that_filled_the_readers_buffer_is_let_go_as_its_asker_hangs_up() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let (store, held) = read_for_long();
+    let running = alone(&store, "skiff", &socket);
+    let before = crate::lines::said().len();
+    tokio::task::spawn_blocking(move || {
+        let mut gone = Asking::of(&socket);
+        // With its quotes and its line's end this is 8,192 bytes,
+        // the most the node's reader takes at once.
+        gone.say(&json!("A".repeat(8189)));
+        assert_eq!(gone.answer(QUIET), None, "its ask waits for the read");
+    })
+    .await
+    .expect("the run of the asker that gives up");
+    logged(before, LET_GO).await;
+    drop(held);
+    stopped(running).await;
+}
+
+/// What the log says of the first ask that waits, where a node that
+/// reads its store is asked `word` first.
+async fn first_to_wait(word: Value) -> String {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let (store, held) = read_for_long();
+    let running = alone(&store, "skiff", &socket);
+    let before = crate::lines::said().len();
+    let asking = tokio::task::spawn_blocking(move || {
+        let mut asking = Asking::of(&socket);
+        asking.say(&word);
+        asking
+    })
+    .await
+    .expect("the asker's run");
+    let waits = logged(before, "waits for the messages this node's store held").await;
+    drop((asking, held));
+    stopped(running).await;
+    waits
+}
+
+// The word is the asker's own writing, and a fenced session is an
+// asker: one longer than any word of the wire is not said, and one
+// of the most letters a word may have still is.
+#[tokio::test]
+async fn a_waiting_word_past_sixty_four_letters_is_not_said_in_the_log() {
+    let most = "A".repeat(64);
+    let waits = first_to_wait(json!(most)).await;
+    assert!(
+        waits.starts_with(&format!("{most} waits for the messages")),
+        "a word of 64 letters is said: {waits}"
+    );
+    let long = "A".repeat(65);
+    let waits = first_to_wait(json!(long)).await;
+    assert!(
+        waits.starts_with("a line that names no word waits for the messages"),
+        "a word of 65 letters is said as none: {waits}"
+    );
+}
+
+// Nor is one that holds anything but letters and digits.
+#[tokio::test]
+async fn a_waiting_word_of_other_than_letters_is_not_said_in_the_log() {
+    let waits = first_to_wait(json!("Sessions [31m of mine")).await;
+    assert!(
+        waits.starts_with("a line that names no word waits for the messages"),
+        "a word with a space and a bracket in it is said as none: {waits}"
+    );
+}
+
+// A line of more keys than one is no ask of one word, whatever its
+// first key is: the daemon interface reads its hello from any key
+// of a line, so one that opened with a word answered before the
+// read was let by, and spoke that interface while the store was
+// read.
+#[tokio::test]
+async fn a_line_of_two_keys_waits_whatever_its_first_is() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let worker = dir.path().join("worker").join("socket");
+    let (store, held) = read_for_long();
+    let running = alone_with(&store, &socket, a_room(&socket, &worker));
+    tokio::task::spawn_blocking(move || {
+        let mut hello = Asking::of(&socket);
+        hello.say(&json!({"Present": null, "id": 1, "ask": "hello"}));
+        let mut seat = Asking::of(&worker);
+        let presence = presence("01b2", "7WRKR1");
+        seat.say(&json!({"Presence": {"presence": presence}, "id": 1, "ask": "hello"}));
+        std::thread::sleep(QUIET);
+        for (at, one) in [&mut hello, &mut seat].into_iter().enumerate() {
+            assert_eq!(
+                one.answer(Duration::from_millis(1)),
+                None,
+                "line {at}, of two keys, waits for the read"
+            );
+        }
+        held.let_go();
+        for (at, one) in [&mut hello, &mut seat].into_iter().enumerate() {
+            let answered = one.next("each is answered once the store is read");
+            assert!(
+                answered.is_object(),
+                "line {at} is answered or refused in words: {answered}"
+            );
+        }
+    })
+    .await
+    .expect("the askers' run");
+    stopped(running).await;
 }

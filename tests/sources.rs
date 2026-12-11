@@ -1145,7 +1145,7 @@ fn the_words_a_node_answers_before_its_store_is_read_are_named_once() {
     let taken = |file: &str, list: &str| {
         let source = code(&read(file));
         (
-            source.matches("at_start.unless(").count(),
+            source.matches("at_start.next(").count(),
             source.matches(list).count(),
         )
     };

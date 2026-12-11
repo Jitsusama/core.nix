@@ -1073,15 +1073,27 @@ session's own row, written whole by its own word, and no reader of
 messages reads it. Every other word waits for the read's end and is
 answered then, once, in its turn on its connection, so none lists a
 part of the node's messages; a word the node doesn't know waits as
-well, so a new one waits until it is named among the four. The node
-sets no clock on that wait and asks nothing again, so each asker's
-own bound stands. An asker that hangs up while its word waits is let
-go as the read ends. A read that ends badly frees what waited for
+well, so a new one waits until it is named among the four. A line
+is one of the four only where it is that word alone, or an object
+whose one key it is: a line of more keys waits whatever its first
+is. The node sets no clock on that wait and asks nothing again, so
+each asker's own bound stands. An asker that hangs up while its word
+waits is let go at once, its ask not done and not answered, and a
+worker's session with it as at any end of its connection: the node
+is told by the socket that the other end is closed whole, and by no
+clock, so asks given up through a long read hold nothing until it
+ends. One that only ended its own saying still reads its answer and
+waits, as does one that sent more behind its word; and off Linux no
+hang-up is told, so there each waits until the read ends. A read
+that ends badly frees what waited for
 it: each then reads the part the node held, as every client did that
 was taken after such a read, and the log says the read fell short
 and that what asks from then on reads a part. The log says the first
-word that waits, by its name alone, and, as the read ends, how many
-waited. What a presence taken so starts is a judgement of the
+word that waits, by its name alone where that is letters and digits
+and no more than 64 of them, and as «a line that names no word»
+else, since the name is the asker's own writing; the first ask let
+go; and, as the read ends, how many waited and were answered and
+how many were let go. What a presence taken so starts is a judgement of the
 sessions and a look at what the room's parked seats are owed, which
 judges the lines that landed since the node watched and, of those
 its store held, none before the read hands them over. Until 11

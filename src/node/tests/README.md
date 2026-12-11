@@ -1103,6 +1103,19 @@ areas sharing one would hide one from a reader:
   written ends none and is written over; and the look is over only
   once the rows were judged, so a node that never judged its
   sessions says it with their rows there.
+- `before_the_read.rs`: what a node answers while it still reads
+  the messages its store held as it started. A seat's presence, a
+  process counted present and a link end's asks of who started its
+  sessions and how their returns stand are answered; every other
+  word waits and is answered once the read ends, a worker's later
+  word that reads no message among them, a line of two keys
+  whatever its first is, and an asker that only ended its saying.
+  An asker that hangs up whole is let go at once, a seat's row
+  with it and one whose line filled the node's reader too, and
+  the log counts it apart. The log says the first
+  word that waits where it is letters and digits and no more than
+  64, and no word else. A read that ended badly holds no ask
+  back.
 - `returning.rs`: what a session's row says of its return after a
   boot. One a line is kept of says it waits, the hold the boot ended
   and why, from the node's first judgement and before any look; one
