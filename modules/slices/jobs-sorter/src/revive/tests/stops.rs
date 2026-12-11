@@ -45,6 +45,38 @@ fn of_agents(mut answer: impl FnMut(&Path) -> io::Result<()> + Send + 'static) -
     })
 }
 
+/// What the kernel is told and what the reviver says at the first two
+/// asks, a second apart, of a give-up 285 MiB short, where
+/// `agents.slice` holds 300 MiB of idle cache and `background.slice`
+/// 200 above no floor, and the kernel answers each ask as `answer`
+/// says.
+fn asked_twice(name: &str, answer: Answer) -> (Vec<(String, String)>, Vec<String>) {
+    let own = service(name);
+    loose(&own.0.join("agents.slice"), 300 * MIB);
+    loose(&own.0.join("background.slice"), 200 * MIB);
+    let (mut reviver, heard) = asking(&own.0, &[], answer);
+    let began = Instant::now();
+    assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
+    assert!(
+        reviver.step(&laptop(23_044, 1), began + Duration::from_secs(1)),
+        "still standing at the next look: asked for the rest"
+    );
+    let heard = heard.lock().unwrap().clone();
+    (heard, reviver.said)
+}
+
+/// What the kernel hears over those two asks where `agents.slice` is
+/// asked at the first alone, and `background.slice` at both.
+fn agents_once() -> [(String, String); 5] {
+    [
+        cache("agents.slice", 300 * MIB),
+        cache("background.slice", 200 * MIB),
+        plain(ASKED - 500 * MIB),
+        cache("background.slice", 200 * MIB),
+        plain(REST - 200 * MIB),
+    ]
+}
+
 /// What the kernel is told and what the reviver says at a give-up
 /// 285 MiB short, where the user's service holds 300 MiB above its own
 /// floor, `agents.slice` 400 MiB of idle cache and `background.slice`
@@ -327,34 +359,18 @@ fn a_hold_on_an_ask_the_kernel_took_none_of_is_not_said_of_the_asks_after_it() {
 
 #[test]
 fn a_floor_taken_from_across_a_groups_ask_takes_that_group_alone_out_and_names_it() {
-    let own = service("floor");
-    loose(&own.0.join("agents.slice"), 300 * MIB);
-    loose(&own.0.join("background.slice"), 200 * MIB);
     // The kernel meets the ask of agents.slice from under a floor
     // inside it, and counts that.
     let taken = of_agents(|group| fs::write(group.join("memory.events"), events(1)));
-    let (mut reviver, heard) = asking(&own.0, &[], taken);
-    let began = Instant::now();
-    let at = |seconds| began + Duration::from_secs(seconds);
-    assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
-    assert!(
-        reviver.step(&laptop(23_044, 1), at(1)),
-        "still standing at the next look: asked for the rest"
-    );
+    let (heard, said) = asked_twice("floor", taken);
     assert_eq!(
-        *heard.lock().unwrap(),
-        [
-            cache("agents.slice", 300 * MIB),
-            cache("background.slice", 200 * MIB),
-            plain(ASKED - 500 * MIB),
-            cache("background.slice", 200 * MIB),
-            plain(REST - 200 * MIB),
-        ],
+        heard,
+        agents_once(),
         "the group whose count of floors taken from rose across its ask is asked no more, \
          and the group whose count stood is asked at that ask and the next"
     );
     assert_eq!(
-        reviver.said,
+        said,
         [
             "kswapd gave up reclaiming, 285 MiB short of its high marks, and a floor in \
              agents.slice was taken from as it gave, which leaves its idle cache alone for \
@@ -368,6 +384,72 @@ fn a_floor_taken_from_across_a_groups_ask_takes_that_group_alone_out_and_names_i
              and the jobs slice 253 MiB more off cache and programs alike to bring it back.",
         ],
         "each line names the group left alone and why, and no other"
+    );
+}
+
+#[test]
+fn a_count_of_floors_taken_from_that_cannot_be_read_after_an_ask_counts_as_risen() {
+    // The group's memory.events counts no low as the kernel answers
+    // its ask, so whether that took from under a floor in it can't be
+    // said, and counts one again by the next ask of any group.
+    let unread: Answer = Box::new(|group, _| {
+        let events_of_agents = group.with_file_name("agents.slice/memory.events");
+        if group.ends_with("agents.slice") {
+            fs::write(events_of_agents, "high 0\nmax 0\n")
+        } else {
+            fs::write(events_of_agents, events(0))
+        }
+    });
+    let (heard, said) = asked_twice("unread-after", unread);
+    assert_eq!(
+        heard,
+        agents_once(),
+        "a group whose count of floors taken from can't be read after its ask is left \
+         alone as one whose count rose: the one test of the floors inside it didn't pass"
+    );
+    assert_eq!(
+        said,
+        [
+            "agents.slice doesn't say how often a floor in it is taken from (its memory.events \
+             counts no low), so none of its idle cache is asked for while that is so.",
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, and whether a floor \
+             in agents.slice was taken from as it gave can't be read, which leaves its idle \
+             cache alone for 60 s, so agents.slice gave back 300 MiB and background.slice \
+             200 MiB of idle cache above their floors and the jobs slice 70 MiB more off \
+             cache and programs alike to bring it back.",
+            "kswapd gave up reclaiming and stayed so 1 s after agents.slice was asked for \
+             300 MiB, background.slice for 200 MiB and the jobs slice for 70 MiB, and whether \
+             a floor in agents.slice was taken from couldn't be read 1 s ago and its idle \
+             cache is left alone for 60 s from then, so background.slice gave back 200 MiB of \
+             idle cache above its floors and the jobs slice 253 MiB more off cache and \
+             programs alike to bring it back.",
+        ],
+        "the group is said once as one that doesn't count its floors taken from, and each \
+         ask's line says what is not known, not that a floor was taken from"
+    );
+}
+
+#[test]
+fn a_group_gone_as_the_kernel_answers_its_ask_kept_no_floor_and_is_left_no_row() {
+    let (heard, said) = asked_twice("gone-after", of_agents(|group| fs::remove_dir_all(group)));
+    assert_eq!(
+        heard,
+        agents_once(),
+        "the group that ended across its ask is asked once, there being none at the next"
+    );
+    assert_eq!(
+        said,
+        [
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, so agents.slice gave \
+             back 300 MiB and background.slice 200 MiB of idle cache above their floors and \
+             the jobs slice 70 MiB more off cache and programs alike to bring it back.",
+            "kswapd gave up reclaiming and stayed so 1 s after agents.slice was asked for \
+             300 MiB, background.slice for 200 MiB and the jobs slice for 70 MiB, so \
+             background.slice gave back 200 MiB of idle cache above its floors and the jobs \
+             slice 253 MiB more off cache and programs alike to bring it back.",
+        ],
+        "a group with no memory.current left keeps no floor, so its count that can't be \
+         read is no floor taken from: nothing is said of it, once or in an ask's line"
     );
 }
 

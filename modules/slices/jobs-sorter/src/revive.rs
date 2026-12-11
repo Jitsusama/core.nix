@@ -191,7 +191,10 @@
 //! A group whose count rose across its ask, or whose answer was
 //! short, is left alone as is said above of the jobs slice's idle
 //! cache, by itself: the row, the time alone and its doubling are
-//! each group's own, and the groups beside it are asked on. One
+//! each group's own, and the groups beside it are asked on. A
+//! count that can't be read after the write leaves the group alone
+//! as a rise does, the test not having passed, unless the group is
+//! gone by then, which keeps no floor. One
 //! that refuses the write is asked no more while the sorter runs,
 //! and one whose files can't be read, or that doesn't count its
 //! floors taken from, is asked for none while that is so; each is

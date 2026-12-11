@@ -138,15 +138,26 @@ struct Weighed {
     alone: Vec<String>,
 }
 
+/// What a group's count of floors taken from said across an ask of
+/// it that leaves the group alone.
+#[derive(Clone, Copy)]
+enum Floor {
+    /// It rose: a floor in the group was taken from.
+    Taken,
+    /// It couldn't be read after the write, the group being there
+    /// still, so the one test of the floors inside it didn't pass.
+    Unread,
+}
+
 /// A group left alone after an ask of it.
 struct Row {
     /// When the kernel answered.
     then: Instant,
     /// How long from then its cache is left alone.
     alone: Duration,
-    /// Whether a floor in it was taken from, rather than its answer
-    /// being short.
-    floor: bool,
+    /// What its count of floors taken from said, where it wasn't a
+    /// short answer alone that left it so.
+    floor: Option<Floor>,
 }
 
 /// The groups directly under the user's service, as they are asked.
@@ -210,8 +221,9 @@ impl Groups {
     }
 
     /// Leaves the group named `name` alone from `then`, after a short
-    /// answer or a `floor` taken from, and says for how many seconds.
-    fn leave(&mut self, name: &str, then: Instant, floor: bool) -> u64 {
+    /// answer or for what its count of floors taken from said, and
+    /// says for how many seconds.
+    fn leave(&mut self, name: &str, then: Instant, floor: Option<Floor>) -> u64 {
         // The next of a row where the group was left alone as this
         // ask was made, however long ago that ran out.
         let alone = self
@@ -278,17 +290,17 @@ impl Groups {
                 let since = now.saturating_duration_since(row.then);
                 if since < row.alone {
                     let (since, left) = (since.as_secs(), row.alone.as_secs());
-                    alone.push(if row.floor {
-                        format!(
-                            "and a floor in {name} was taken from {since} s ago and its idle \
-                             cache is left alone for {left} s from then"
-                        )
-                    } else {
-                        format!(
-                            "and {name}'s idle cache gave less {since} s ago and is left \
-                             alone for {left} s from then"
-                        )
-                    });
+                    let why = match row.floor {
+                        None => format!("{name}'s idle cache gave less {since} s ago and"),
+                        Some(Floor::Taken) => format!(
+                            "a floor in {name} was taken from {since} s ago and its idle cache"
+                        ),
+                        Some(Floor::Unread) => format!(
+                            "whether a floor in {name} was taken from couldn't be read \
+                             {since} s ago and its idle cache"
+                        ),
+                    };
+                    alone.push(format!("and {why} is left alone for {left} s from then"));
                     continue;
                 }
             }
@@ -387,17 +399,32 @@ impl Groups {
         let took = (through.clock)().duration_since(began);
         // The kernel takes a soft floor in a group once nothing
         // unkept is left there, and answers that as an ask met, so
-        // its own count is the test of the floors inside.
-        let rose = floors::taken(path).is_ok_and(|after| after > before);
-        match told {
-            Ok(()) if rose => {
-                let alone = self.leave(name, now + took, true);
+        // its own count is the test of the floors inside. A count
+        // that can't be read by now passes no test, so it leaves the
+        // group alone as a rise does, but for a group gone since,
+        // which keeps no floor.
+        let floor = match floors::taken(path) {
+            Ok(after) if after > before => Some(Floor::Taken),
+            Ok(_) | Err(Unread::Gone) => None,
+            Err(Unread::Why(why)) => {
+                self.mute(name, &why, said);
+                Some(Floor::Unread)
+            }
+        };
+        match (told, floor) {
+            (Ok(()), Some(floor)) => {
+                let alone = self.leave(name, now + took, Some(floor));
+                let what = match floor {
+                    Floor::Taken => format!("a floor in {name} was taken from as it gave"),
+                    Floor::Unread => {
+                        format!("whether a floor in {name} was taken from as it gave can't be read")
+                    }
+                };
                 Took::All(Some(format!(
-                    "and a floor in {name} was taken from as it gave, which leaves its idle \
-                     cache alone for {alone} s"
+                    "and {what}, which leaves its idle cache alone for {alone} s"
                 )))
             }
-            Ok(()) => {
+            (Ok(()), None) => {
                 // An ask the group meets ends its row.
                 self.rows.remove(name);
                 Took::All(None)
@@ -405,18 +432,18 @@ impl Groups {
             // The kernel's answer to an ask it met in part: what could
             // be taken is given, and how much it doesn't say, so it
             // takes nothing off what is still wanted.
-            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+            (Err(error), floor) if error.kind() == io::ErrorKind::WouldBlock => {
                 // From the answer, not the look that asked, so a slow
                 // answer takes nothing off the time it buys.
-                self.leave(name, now + took, rose);
+                self.leave(name, now + took, floor);
                 Took::Less(format!(
                     "and {name} gave back less than {} MiB of idle cache in {:.1} s{}",
                     mib(bytes),
                     took.as_secs_f64(),
-                    if rose {
-                        ", a floor in it taken from"
-                    } else {
-                        ""
+                    match floor {
+                        None => "",
+                        Some(Floor::Taken) => ", a floor in it taken from",
+                        Some(Floor::Unread) => ", whether from under a floor in it unread",
                     }
                 ))
             }
@@ -424,7 +451,7 @@ impl Groups {
             // group is asked no more: a group's leave to be written
             // and the kernel's words don't change under a running
             // sorter.
-            Err(error) => {
+            (Err(error), _) => {
                 self.once(
                     "refused",
                     name,
