@@ -3597,8 +3597,11 @@ async fn keep_linked(
     // bring the machine's link.
     let forgets = {
         let named = Arc::clone(&dial);
-        // Until a link over it names its machine in this run, the
-        // way is counted by the name one said over it before.
+        // A way that gives no machine's name yet, as one through a
+        // provider's program does until a link over it says one in
+        // this run, is counted by the name one said over it before.
+        // A way to a machine the node made gives its name from the
+        // book, and is counted by that.
         let before = dial.lasting().and_then(|way| store.named_over(&way));
         let counted = at_rest.kept(move || named.machine()).named_before(before);
         Forgets(counted, Arc::clone(&dial))
@@ -3943,8 +3946,9 @@ fn dialled_as(dial: &impl Dial, store: &impl Store) -> String {
 /// a way that keeps no name, whose link can't be seen to stand
 /// here, for [`refused::BROUGHT_UP_WITHIN`] as before. Until the
 /// change after that one a way was counted so long only once it
-/// named its machine, which none does on a node just started, so
-/// there the count held nothing. It is
+/// named its machine, which on a node just started none does but
+/// one to a machine the node made, so there the count held no
+/// other. It is
 /// taken after a way has given way or rested, so one that waits on
 /// another link holds none. Until the change after 9 December 2026
 /// a way over SSH took none, and until the one after that a dial
@@ -3975,9 +3979,10 @@ async fn taking_a_turn(
         // A way that keeps no name can't be seen to stand, so its
         // dial is counted for what an end that answers at once is
         // given and no longer. One that keeps a name is counted on
-        // though it has none yet, as every way on a node just
-        // started: its link fills the name as it says hello, read
-        // anew at each look.
+        // though it has none yet: its link fills the name as it
+        // says hello, read anew at each look. On a node just started
+        // every such way has none yet but one to a machine the node
+        // made, which is named from its book.
         let named = dial.names().then_some(link::dial::NAMED_HELLO_WITHIN);
         let until = began + named.unwrap_or(refused::BROUGHT_UP_WITHIN);
         while !said_hello() && tokio::time::Instant::now() < until {
