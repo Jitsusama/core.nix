@@ -10033,6 +10033,42 @@ mod tests {
     }
 
     #[test]
+    fn a_word_star_or_hash_sought_is_recalled_on_the_search_line_as_his_editor_writes_it() {
+        let mut opened = opened("printf 'one two\\ntones one\\n\\none end'; sleep 30");
+        opened.until("end");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let stands = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a cursor is shown");
+            (caret.column, caret.row)
+        };
+        let recalled = |opened: &mut Opened, line: &str| {
+            opened.type_in(line);
+            opened.press(KeyCode::Up, KeyModifiers::NONE);
+            opened.rows()[8].clone()
+        };
+        // Past the last word of its line nothing was sought, so
+        // there is nothing to recall.
+        opened.type_in("*");
+        assert_eq!(recalled(&mut opened, "/"), "/");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // The word `*` sought is written with its ends marked, as
+        // Neovim 0.12.6 keeps it, and sought so from the line: the
+        // one in tones is passed over.
+        opened.type_in("bb*");
+        assert_eq!(stands(&opened), (0, 0));
+        assert_eq!(recalled(&mut opened, "/"), r"/\<one\>");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!((stands(&opened), under(&opened)), ((6, 1), String::new()));
+        // After g the word is kept bare, and is the newest: `#`
+        // keeps as `*` does.
+        opened.type_in("g#");
+        assert_eq!(stands(&opened), (1, 1));
+        assert_eq!(recalled(&mut opened, "?"), "?one");
+        opened.press(KeyCode::Up, KeyModifiers::NONE);
+        assert_eq!(opened.rows()[8], r"?\<one\>");
+    }
+
+    #[test]
     fn star_while_selecting_seeks_what_s_selected_and_ends_the_selection() {
         let mut opened = opened("printf 'one two\\ntones one\\n\\none end'; sleep 30");
         opened.until("end");
