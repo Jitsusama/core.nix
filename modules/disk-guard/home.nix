@@ -24,6 +24,10 @@
 }:
 let
   package = pkgs.callPackage ./package.nix { };
+  # The guard that refuses the config as it is built, which is the
+  # builder's to run: one made for the machine that builds this one,
+  # the account's own guard wherever it is built by its own kind.
+  refuser = pkgs.buildPackages.callPackage ./package.nix { };
   json = pkgs.formats.json { };
   settings = config.jitsusama.disk-guard.settings;
   home = config.home.homeDirectory;
@@ -107,9 +111,10 @@ let
       {
         text = builtins.toJSON rendered;
         passAsFile = [ "text" ];
+        passthru = { inherit refuser; };
       }
       ''
-        ${lib.getExe package} check-config "$textPath"
+        ${lib.getExe refuser} check-config "$textPath"
         cp "$textPath" $out
       '';
 in
