@@ -1208,6 +1208,9 @@ or launchd, and [`home.nix`][2] the account's.
   bytes only it holds and those it shares, and what no class has counted
   as a line of its own, never left out. Anyone may ask, and asking walks
   nothing: the classes are as the machine's guard last counted them.
+  `--json` says too when the account's guard began its last whole
+  measure of what holds the disks (`holders_measured_at`), which dates
+  the sizes its status says, or nothing where none has ended.
   `--json` answers one function's value (`cli::account_answer`), which
   the [disk-account daemon][5] holds ready on a socket for a page that
   watches, so the command and the page never say a disk differently;
