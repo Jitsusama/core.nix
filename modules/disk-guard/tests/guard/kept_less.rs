@@ -14,7 +14,7 @@ use disk_guard::sizes::{FILE, KEEP_EVERY, SETTLED, Sizes};
 use disk_guard::surveyed::{self, Surveyed};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 /// A survey that offered nothing, at `at`.
 fn survey(at: f64) -> Surveyed {
@@ -141,6 +141,23 @@ fn settle() {
     std::thread::sleep(Duration::from_secs_f64(2.0 * SETTLED));
 }
 
+/// Waits until a file written now is stamped after `wall`. A file is
+/// stamped from a clock that runs up to a tick behind the one `now`
+/// reads, so one written right after a survey can be stamped before
+/// the survey's own moment: in a build's sandbox on 11 December one
+/// was, and its entry read as changed before the survey.
+fn stamps_pass(wall: f64) {
+    let probe = tempfile::NamedTempFile::new().unwrap();
+    loop {
+        fs::write(probe.path(), "written").unwrap();
+        let stamp = fs::metadata(probe.path()).unwrap().modified().unwrap();
+        if stamp.duration_since(UNIX_EPOCH).unwrap().as_secs_f64() > wall {
+            return;
+        }
+        std::thread::yield_now();
+    }
+}
+
 /// A home holding two built checkouts and a config surveying them, with
 /// the two targets and a folder for a guard's state.
 fn built(home: &Path) -> (Config, [PathBuf; 2], PathBuf) {
@@ -219,14 +236,17 @@ fn a_guard_counts_what_the_one_before_it_sized_and_never_kept() {
     let home = real(home.path());
     let (config, [one, two], state) = built(&home);
     settle();
-    let (_, sizes) = offers_sized(&config, now(), Sizes::default());
+    let first = now();
+    let (_, sizes) = offers_sized(&config, first, Sizes::default());
     sizes.save(&state).unwrap();
     // Sized by the guard's next survey, which it stopped before keeping.
+    stamps_pass(first);
     rebuilt(&one, "libapp-1.rlib");
     let last = now();
     let (_, sizes) = offers_sized(&config, last, sizes);
     drop(sizes);
     // Changed after that survey: walked again whatever was kept.
+    stamps_pass(last);
     rebuilt(&two, "libapp-2.rlib");
     let mut read = Sizes::load(&state);
     read.after_a_guard_surveyed(last);
@@ -367,6 +387,7 @@ fn a_guards_first_whole_survey_says_what_the_one_before_sized_and_never_kept() {
     let mut before = home.guard(home.config("0%", "100%"));
     before.step(&at(0.0), &CALM).unwrap();
     // Sized by its next survey, within the hour, so never kept.
+    stamps_pass(begun);
     home.cold_scratch("run-2");
     settle();
     before.step(&at(1800.0), &CALM).unwrap();
