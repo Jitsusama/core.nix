@@ -820,7 +820,8 @@ pub fn linked(presences: &[Presence], there: &str) -> Vec<String> {
 /// What a room tells the machine that made it, `maker`, of who lives
 /// on the machines it links itself ([`super::shown`]): a stub, as a
 /// worker is told one, with no fence, of each session among
-/// `presences` living in reach by its own machine's word, on a machine
+/// `presences` living in reach by its own machine's word, which says
+/// of none told that it ended ([`super::says_ended`]), on a machine
 /// that is neither `maker` nor among `theirs`, those the maker said
 /// its own links reach too. No more than [`MOST_FROM`] of one machine,
 /// the first by their ids, with how many were left over that.
@@ -831,6 +832,7 @@ pub fn beside(
 ) -> (BTreeMap<String, Value>, usize) {
     let told = |presence: &&Presence| {
         presence.lives
+            && !super::says_ended(&presence.body)
             && presence.unreachable_since.is_none()
             && presence.body.get(RELAYED_FROM).is_none()
             && (presence.elsewhere.as_deref())
@@ -1217,9 +1219,12 @@ fn asked_once(linked: impl Fn(&str) -> Option<i64>) -> impl Fn(&str) -> Option<i
 }
 
 /// Whether `presence` lives and a link carries it at `now`, or a stub
-/// of it told still stands ([`stands_until`]).
+/// of it told still stands ([`stands_until`]): never one whose own
+/// word says it ended ([`super::says_ended`]), since a stub holds no
+/// `ended` and reads where it lands as a session there to send to.
 fn living(presence: &Presence, now: i64, linked: impl Fn(&str) -> Option<i64>) -> bool {
     presence.lives
+        && !super::says_ended(&presence.body)
         && presence.unreachable_since.is_none_or(|since| {
             let machine = presence.elsewhere.as_deref().unwrap_or_default();
             stands_until(since, machine, now, linked).is_some()
@@ -1294,14 +1299,15 @@ fn lapses_at(since: i64, linked: Option<i64>) -> i64 {
 /// How many sessions standing go by each address, upper case, as
 /// addresses are matched: living, parked this boot or woken here, as a
 /// worker's word of a name is judged ([`super::stands`]), less the
-/// addresses of one on a machine long out of reach at `now`, which
-/// holds none against such a word ([`super::holds_name`]): a lane
-/// kept with a name so is told with it.
+/// addresses of one on a machine long out of reach at `now`, or of
+/// one whose own word says it ended, which holds none against such
+/// a word and its id still ([`super::holds_name`]): a lane kept
+/// with a name so is told with it.
 /// A session answers to its own id too ([`super::names`]), so an id
 /// counts as one of its names, once.
 fn held_by(presences: &[Presence], now: i64, before: &mut Before) -> HashMap<String, usize> {
     let mut held = HashMap::new();
-    for presence in presences.iter().filter(|presence| super::stands(presence)) {
+    for presence in (presences.iter()).filter(|presence| super::kept_standing(presence)) {
         let names = before.named(&presence.body);
         for name in names.iter() {
             if super::holds_name(presence, name, now) {
@@ -1850,6 +1856,46 @@ mod tests {
         });
 
         assert!(to_tern.stubs.is_empty(), "none is told: {to_tern:?}");
+    }
+
+    #[test]
+    fn no_stub_is_told_of_a_session_whose_word_says_it_ended() {
+        // A pi that goes on to another session, a new one, one
+        // resumed or one it rolls over to, says the one it left
+        // ended, as that session's last word, and runs on: its own
+        // machine reads the word as living while its writer runs,
+        // and another reads it as living whatever it says. A stub
+        // holds no `ended`, so where one was told the far end read
+        // a living session and took what was sent to it. And the
+        // session that sits on its quest since goes by the quest's
+        // address as it did, so that one was told by its id alone.
+        let mut left = lane("k1", "kestrel", &["K1K1K1"]);
+        Arc::make_mut(&mut left.body)["ended"] = json!("2026-12-01T05:00:00Z");
+        let presences = [left, lane("k2", "kestrel", &["K1K1K1"])];
+
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
+        let (to_a_maker, _) = beside(&presences, "tern", &BTreeSet::new());
+
+        assert_eq!(
+            to_tern.stubs.keys().collect::<Vec<_>>(),
+            ["k2"],
+            "a stub is told of the one that says it ended: {to_tern:?}"
+        );
+        assert_eq!(
+            to_tern.stubs["k2"]["addresses"],
+            json!(["K1K1K1"]),
+            "the one that ended holds the name of the one that lives"
+        );
+        assert_eq!(
+            to_a_maker.keys().collect::<Vec<_>>(),
+            ["k2"],
+            "a room tells its maker of the one that says it ended: {to_a_maker:?}"
+        );
+        assert_eq!(
+            to_a_maker["k2"]["addresses"],
+            json!(["K1K1K1"]),
+            "and there it holds the name of the one that lives"
+        );
     }
 
     #[test]

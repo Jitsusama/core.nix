@@ -8799,13 +8799,15 @@ impl<S: Store> End<S> {
     /// ([`Named`]). Gathered once a reading, so judging what waits
     /// costs a lookup or two each rather than every presence's names
     /// each. A stub of a session on the worker's machine gives none
-    /// ([`stub_naming`]), as in [`Self::speaks_as`].
+    /// ([`stub_naming`]), as in [`Self::speaks_as`], and a session
+    /// whose word says it ended gives its id alone, for as long as
+    /// it holds it ([`holds_name`]).
     fn named(&self, presences: &[store::Presence]) -> Named {
         let mut named = Named::default();
         let now = now();
         for presence in presences {
             let its = presence.elsewhere.as_deref() == Some(self.other.as_str());
-            if !its && (!stands(presence) || stub_naming(presence, &self.other)) {
+            if !its && (!kept_standing(presence) || stub_naming(presence, &self.other)) {
                 continue;
             }
             let answers = (names(&presence.session, &presence.body).into_iter())
@@ -8860,7 +8862,7 @@ impl<S: Store> End<S> {
         let mut taken: Vec<String> = Vec::new();
         let now = now();
         for presence in standing.iter().filter(|presence| {
-            stands(presence) && presence.elsewhere.as_deref() != Some(self.other.as_str())
+            kept_standing(presence) && presence.elsewhere.as_deref() != Some(self.other.as_str())
         }) {
             if presence.session == session
                 && (presence.lives || woken_here(presence))
@@ -8891,7 +8893,7 @@ impl<S: Store> End<S> {
     fn moving_from(&self, standing: &[store::Presence], session: &str) -> Option<String> {
         standing.iter().find_map(|presence| {
             let machine = presence.elsewhere.as_deref()?;
-            (stands(presence)
+            (kept_standing(presence)
                 && presence.session == session
                 && machine != self.other
                 && self.store.is_worker(machine))
@@ -16080,9 +16082,11 @@ impl<S: Store> End<S> {
     /// Whether `presence` is of a session of this machine's own that
     /// lives, as this link says its sessions ([`Self::living`]): one
     /// living, one a host here woke, or, to an end that keeps a
-    /// parked session as parked, one parked since `boot`.
+    /// parked session as parked, one parked since `boot`, and none
+    /// whose own word says it ended ([`says_ended`]).
     fn lives_here(&self, presence: &store::Presence, boot: Option<&str>) -> bool {
         presence.elsewhere.is_none()
+            && !says_ended(&presence.body)
             && (presence.lives
                 || woken_here(presence)
                 || (self.said.parks && parked_in(&presence.body, boot)))
@@ -16285,12 +16289,38 @@ fn carried_in(told: &io::Result<Vec<Value>>, other: &str, session: &str) -> io::
     }
 }
 
-/// Whether `presence` stands for a session: one living, or one parked this
-/// boot, here or, as its machine says, on another, or one its pi host
-/// here woke ([`woken_here`]).
+/// Whether `presence` stands for a session: one the store keeps
+/// standing ([`kept_standing`]), and none whose own word says it
+/// ended ([`says_ended`]).
 pub(crate) fn stands(presence: &store::Presence) -> bool {
+    !says_ended(&presence.body) && kept_standing(presence)
+}
+
+/// Whether the store keeps `presence` for a session, whatever its
+/// word says of an end: one living, or one parked this boot, here
+/// or, as its machine says, on another, or one its pi host here
+/// woke ([`woken_here`]). For as long the store refuses a worker's
+/// word under the session's id, so a link holds the id that long
+/// too ([`holds_name`]), where the addresses go with the word.
+fn kept_standing(presence: &store::Presence) -> bool {
     let boot = store::folders::boot_id();
     presence.lives || parked_in(&presence.body, boot.as_deref()) || woken_here(presence)
+}
+
+/// Whether the word `body` says its session ended: it names an `ended`
+/// that isn't null. A pi that goes on to another session, a new one,
+/// one resumed or one it rolls over to, says so of the one it left, as
+/// that session's last word, and runs on; and the store reads a word
+/// of this machine's as living while the process that wrote it runs,
+/// and another machine's as living whatever it says. So a link reads
+/// the word itself: a session that says it ended is said to no end as
+/// living, has no stub told of it and holds no address, whatever the
+/// store makes of its writer. Its id alone it holds for as long as
+/// the store keeps it standing ([`kept_standing`]), which for a
+/// word of this machine's is no longer than its writer runs, however
+/// long the word's file is kept after.
+fn says_ended(body: &Value) -> bool {
+    body.get("ended").is_some_and(|ended| !ended.is_null())
 }
 
 /// How long this node may see a session's machine out of reach before
@@ -16324,10 +16354,14 @@ fn long_gone(presence: &store::Presence, now: i64) -> bool {
 }
 
 /// Whether `presence` holds `name`, one it answers to, against a
-/// worker's word at `now`: it stands ([`stands`]), and `name` is its
-/// own id, or its machine isn't long gone ([`long_gone`]). Its id it
-/// holds for as long as it stands, as the store keeps a session's
-/// presence for the machine that has it, whatever a worker says.
+/// worker's word at `now`: `name` is its own id and the store keeps
+/// it standing ([`kept_standing`]), or it stands ([`stands`]) and
+/// its machine isn't long gone ([`long_gone`]). Its id it holds for
+/// as long as the store keeps it standing for the machine that has
+/// it, whatever a worker says and though its own word says it
+/// ended: let go sooner, the worker's word would reach a store
+/// that refuses it, wait unkept and be said to the node as a
+/// session held twice.
 /// Should its machine link again it holds each name again where its
 /// presence is taken as said, and a worker's session kept with one
 /// meanwhile is told so at the next word it signs with it
@@ -16335,7 +16369,10 @@ fn long_gone(presence: &store::Presence, now: i64) -> bool {
 /// any worker's is, so a name another worker's session was kept with
 /// meanwhile stays that one's.
 fn holds_name(presence: &store::Presence, name: &str, now: i64) -> bool {
-    stands(presence) && (name.eq_ignore_ascii_case(&presence.session) || !long_gone(presence, now))
+    if name.eq_ignore_ascii_case(&presence.session) {
+        return kept_standing(presence);
+    }
+    stands(presence) && !long_gone(presence, now)
 }
 
 /// When the first session among `presences` that holds its names
@@ -30852,6 +30889,150 @@ mod tests {
             ["hosted-unbooted", "hosted-woken", "running"],
             "an older end, which would take a parked session as running, hears only those that \
              run, a woken one among them"
+        );
+    }
+
+    // A pi that goes on to another session, a new one, one resumed
+    // or one it rolls over to, says the one it left ended, as that
+    // session's last word, and runs on, so the store reads the word
+    // as living, by the process that wrote it. Said on as living,
+    // cut to a stub's fields for a worker, it reads at the far end
+    // as a session there to send to.
+    #[tokio::test]
+    async fn a_session_whose_word_says_it_ended_is_said_to_no_end_as_living() {
+        let skiff = Memory::default();
+        let left = json!({"session": "left", "addresses": ["QUEST73"],
+                          "ended": "2026-12-01T05:00:00Z"});
+        skiff.start_here("left", left, true);
+        skiff.start_here("running", json!({"session": "running"}), true);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = end(&skiff, "skiff", near);
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        // The running one sorts last.
+        let heard = heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Presence { session, .. } if session == "running"),
+        )
+        .await;
+        let said: Vec<String> = (heard.into_iter())
+            .filter_map(|frame| match frame {
+                Frame::Presence { session, .. } => Some(session),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            said,
+            ["running"],
+            "a session whose own word says it ended is said as living"
+        );
+    }
+
+    // And the name it went by is its quest's, which the session
+    // that sits on that quest since goes by too, here or on a room:
+    // held for the one that ended, it was kept from a worker's
+    // session for as long as the pi that left it ran, a day at
+    // most, and so was one another machine's word says ended.
+    #[tokio::test]
+    async fn a_session_whose_word_says_it_ended_holds_no_name_against_a_workers_word() {
+        let skiff = Memory::default();
+        let ended = |session: &str, name: &str| json!({"session": session, "addresses": [name], "ended": "2026-12-01T05:00:00Z"});
+        skiff.start_here("left71", ended("left71", "QUEST71"), true);
+        skiff
+            .put_presence("ospr72", "osprey", &ended("ospr72", "QUEST72"))
+            .expect("osprey's word of its session is kept");
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                planted("lane71", "QUEST71"),
+                planted("lane72", "QUEST72"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| {
+            holds(store, "lane71") && holds(store, "lane72")
+        })
+        .await;
+        for (session, name) in [("lane71", "QUEST71"), ("lane72", "QUEST72")] {
+            let held = skiff.presences();
+            let held = held.iter().find(|presence| presence.session == session);
+            assert_eq!(
+                held.map(|presence| presence.body["addresses"].clone()),
+                Some(json!([name])),
+                "a name a session that says it ended went by is kept from {session}: {:?}",
+                crate::lines::said()
+            );
+        }
+    }
+
+    // Its own id it holds for as long as the store keeps its word:
+    // the store refuses a worker's word under the id of a session
+    // whose writer runs, whatever that session says of its end. A
+    // link that let the id go with the addresses would pass the
+    // worker's word to a store that refuses it, hold it unkept,
+    // put it again at each change and, in time, say the session to
+    // the node as held twice (our council on the ended word,
+    // 000113: F1).
+    #[tokio::test]
+    async fn a_session_whose_word_says_it_ended_holds_its_own_id_against_a_workers_word() {
+        let skiff = Memory::default();
+        let ended = json!({
+            "session": "left74", "addresses": ["QUEST74"], "ended": "2026-12-01T05:00:00Z",
+        });
+        skiff.start_here("left74", ended, true);
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                planted("left74", "QUEST75"),
+                planted("lane76", "QUEST76"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| holds(store, "lane76")).await;
+
+        let refused = said_past(0, "tern spoke for left74 as left74");
+        assert!(
+            !refused.is_empty(),
+            "a worker's word under the id of a session that says it ended isn't refused as \
+             one whose id is held: {:?}",
+            crate::lines::said()
         );
     }
 
