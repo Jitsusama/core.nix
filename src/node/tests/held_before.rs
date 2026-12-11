@@ -10,7 +10,7 @@
 //! session's row for as long as it stands in one here: after the
 //! node's own begin, after a hand's, and from a node made anew.
 
-use super::begins_again::{begun, booted, judged, left_by_a_boot, line};
+use super::begins_again::{asked, begun, booted, judged, left_by_a_boot, line};
 use super::*;
 
 /// Has skiff's store hold `session` as one that ended here just
@@ -108,6 +108,10 @@ async fn a_session_come_back_says_the_hold_a_boot_ended_it_in_as_a_node_made_ane
     ended_here(&skiff, "s-back", "BACK01");
     skiff.settle_carries();
     let (given, _let_go) = begun(dir.path(), 1).await;
+    // The look keeps that it asked once its holder has answered.
+    // A look that took the line away before then would have the
+    // ask, kept after it, lay the line and its row's word again.
+    asked(dir.path(), "a1").await;
     let new = given_after(&given[0], "--id").to_owned();
     stands_in(&skiff, dir.path(), ("s-back", "BACK01"), &new).await;
     tokio::time::timeout(PATIENCE, async {
@@ -405,6 +409,8 @@ async fn a_node_asked_of_a_session_come_back_says_the_holds_it_stood_in_before()
     ended_here(&skiff, "s-back", "BACK01");
     skiff.settle_carries();
     let (given, _let_go) = begun(dir.path(), 1).await;
+    // As above: the ask is kept before any look takes the line.
+    asked(dir.path(), "a1").await;
     let new = given_after(&given[0], "--id").to_owned();
     stands_in(&skiff, dir.path(), ("s-back", "BACK01"), &new).await;
     tokio::time::timeout(PATIENCE, async {
