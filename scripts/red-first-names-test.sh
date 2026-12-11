@@ -1371,8 +1371,7 @@ expect 0 main stood-green "stood, changed, passes on main's code: still" \
   "a test that stood, changed by a test commit and green on main's code, is said so"
 expect 0 main stood-green "Tests that stood, changed: 1. On main's code 0 fail, 1 pass, 0 not run." \
   "and counted as one that passes"
-unsaid main stood-green "stood, changed, passes on main's code: holds" \
-  "a test added is no test that stood"
+unsaid main stood-green "main's code: holds" "a test added is no test that stood"
 unsaid main stood-green "code: calm" "nor is one that stood and no commit changed"
 
 # One only a commit of another kind changed is held by main's code
@@ -1421,6 +1420,24 @@ commit 'fix(src): make it hold'
 unsaid main stood-noted "stood, changed, " \
   "a comment and an empty line added to a test that stood change none of its lines"
 expect 0 main stood-noted "Named by the plain reading alone: 0. Tests that stood, changed: 0." \
+  "and the line the run ends on counts none"
+
+# Nor is one a `test` commit changed and a later one laid back as
+# BASE held it: the head leaves it as it stood. Until the change
+# after 11 December 2026's sixteenth each `test` commit was read
+# by itself and nothing else, so such a test was said and counted.
+git checkout -q -b stood-back main
+relaid src/tests.rs '    let _ = 1;' '    let _ = 2;'
+printf '%s\n' '#[test]' 'fn holds() {}' >> src/tests.rs
+commit 'test(src): hold it and ask more of one that stood'
+relaid src/tests.rs '    let _ = 2;' '    let _ = 1;'
+commit 'test(src): ask of the one that stood what it asked'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+unsaid main stood-back "stood, changed, " \
+  "a test that stood, changed and laid back as it stood, is no test changed"
+stood_end="1 red first, 0 pins that passed before. Named by the plain reading alone: 0."
+expect 0 main stood-back "${stood_end} Tests that stood, changed: 0." \
   "and the line the run ends on counts none"
 
 # And a head that is its base adds no test, as it always did.
