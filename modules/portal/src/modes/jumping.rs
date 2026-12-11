@@ -94,7 +94,7 @@ impl Modes {
         let jump = match (mark, key.code) {
             (Some(mark), code) => {
                 let Some(to) = Jump::after(mark, code).filter(|_| plain) else {
-                    self.spends(mark, code, &named(code, control, plain));
+                    self.spends(mark, code, &named(key));
                     return Some(vec![]);
                 };
                 to
@@ -103,7 +103,7 @@ impl Modes {
                 return Some(vec![Does::Mark(Some(by).filter(small))]);
             }
             (None, code) if names => {
-                self.spends(NAMES, code, &named(code, control, plain));
+                self.spends(NAMES, code, &named(key));
                 return Some(vec![]);
             }
             _ if first.is_some() => return None,
