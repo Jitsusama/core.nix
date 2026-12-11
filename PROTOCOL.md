@@ -24999,17 +24999,44 @@ and seeing other mounts than the node each show a fence on it, and it
 is held to the fence of the session proved on its forebear. A
 bubblewrap below such a session is at least the agent fence; any
 other mark, or a bubblewrap no session stands above, is the
-strictest: so a room's lane is told as strictly fenced whatever level
-the lane names. Below a pi host that holds several sessions, this
-look holds a cell to the loosest that could have started it, since a
-sibling must never raise what is kept for good, and a carry's to the
-strictest (Carrying a Session). Where a forebear or a mark can't be
+strictest: so a look that reads a room's lane tells it as strictly
+fenced whatever level the lane names. Below a pi host that holds
+several sessions, this look holds a cell to the loosest that could
+have started it, since a sibling must never raise what is kept for
+good, and a carry's to the strictest (Carrying a Session). Where a
+forebear or a mark can't be
 read, the fence can't be told, and nothing of it is kept. So it is on
 a machine whose sessions run as another account than the node, as a
 room's do: the kernel gives the node neither their environment nor
 their mounts, by the one check, so the look tells nothing of them and
-keeps nothing: what the node holds of their fence is what their
-presence names. Where this
+keeps nothing. There, for a cell the look tells nothing of, what
+stands in the look's place is the fence its node said it started the
+cell's hold in, or strict where the node has said so of that hold
+since; what its presence names and what was kept of fences seen weigh
+as they do for any cell. The hold is the one the
+node's own record names, as for a seat that asks its own carry: the
+worker socket took the session's presence from a process the kernel
+named in that hold, whatever hold the presence names, or the node took
+up again by its own mark the presence it kept for that hold while it
+was parked. What says the fence is read only where it is the node's
+word alone, as the socket's reads take it. It is read at each
+gathering and never raised into the record of fences seen, which
+stays as the looks made it. A hold tells nothing where no
+connection holds the session's presence from a process in a hold,
+where the node says no fence of the hold, or where what says it could
+be another's writing; the log says which, though not a line it said
+within the minute and still remembers, and the cell is judged as one
+the look leaves out. No hold tells any cell while two presences that
+say a want name one session, as the look tells none then. So it is
+after a node starts again, until a
+process in the lane's hold presents its session once more or the node
+takes up by its mark the presence it kept for a parked hold: the
+lane's senses wait and are refused as those of a cell the look leaves
+out are, and are judged by its hold's word from the gathering after
+its presence is held again, with no clock of this rule's own. On a
+machine whose sessions run as the node's account a hold tells
+nothing, since such a session could write what says its own hold's
+fence. Where this
 look or the node's own holds a cell above what its own process shows,
 the log says so once for that cell between them, and again only where
 it is held stricter than was said, with its process, both fences and
