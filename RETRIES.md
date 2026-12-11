@@ -366,8 +366,10 @@ case, and none of it by knowing who asks:
    dialled afresh, so a wedged master is not ridden again (9R6RA6
    911d974f: the provider's program's own bound, live at home since 9
    December 2026). The way this node dials a machine it made by is named
-   ahead, and has the fifteen all the same until its machine is first
-   heard over it in this run: its program waits for the machine's key
+   ahead, and has the fifteen all the same until its program is first
+   heard over it in this run, and through the dial that first hears it,
+   since a dial's bound is read as it begins: its program waits for the
+   machine's key
    first, about eight minutes at the most on a slow boot, and until the
    change after 11 December 2026 that way had the five from its first
    dial, which was so ended once and dialled again. A `--via` or a vias

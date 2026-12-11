@@ -86,10 +86,10 @@ pub struct Connection {
     pub reached: Option<String>,
     /// How long the other end has to say hello before the link gives up:
     /// [`HELLO_WITHIN`] for an end that answers at once,
-    /// [`HEARD_HELLO_WITHIN`] for a provider's machine already heard
-    /// over its way in this run of its node, [`UNHEARD_HELLO_WITHIN`]
-    /// for one not yet heard, or none for an end that needs no bound,
-    /// as a link that came in.
+    /// [`HEARD_HELLO_WITHIN`] for a provider's program whose way was
+    /// heard over already in this run of its node,
+    /// [`UNHEARD_HELLO_WITHIN`] for one whose way was not yet, or
+    /// none for an end that needs no bound, as a link that came in.
     pub hello_within: Option<Duration>,
 }
 
@@ -97,32 +97,34 @@ pub struct Connection {
 /// does, has to say hello.
 pub const HELLO_WITHIN: Duration = Duration::from_secs(30);
 
-/// How long a provider's machine already heard over its way in this
-/// run of its node ([`Program::heard`]), as one linked before in it
-/// is, has to say hello once its program runs. Its program needn't
-/// make it again, so an end silent this long is wedged, as rooms 4, 5
-/// and 7 were for over an hour on 2 December while their machines
-/// ran, and is dialled afresh rather than waited on for good. Long
-/// enough for a stopped machine to be started again first. Until the
-/// change after the one of 11 December 2026 it was named for the
-/// machine named, as a way was heard when its first hello named it,
-/// until the way a node dials a machine it made by was named ahead.
+/// How long the end a provider's program reaches has to say hello,
+/// once the program runs, over a way heard over already in this run
+/// of its node ([`Program::heard`]): one its program's output has
+/// brought a byte over, as the way of a machine linked before in
+/// this run is. Such a machine needn't be made again, so an end
+/// silent this long is wedged, as rooms 4, 5 and 7 were for over an
+/// hour on 2 December while their machines ran, and is dialled
+/// afresh rather than waited on for good. Long enough for a stopped
+/// machine to be started again first. While a way's name was the
+/// only mark of one heard over it was named for a machine named,
+/// and it was renamed for hearing on 11 December 2026.
 pub const HEARD_HELLO_WITHIN: Duration = Duration::from_secs(300);
 
-/// How long a provider's machine not yet heard over its way in this
-/// run of its node has to say hello once its program runs. Such a
-/// machine may be met for the first time, its program reading the
-/// key it is proved by as it boots, which takes minutes; but on a
-/// node just started every way is unheard, and until 9 December
-/// 2026 no way that held no name was bounded, so a program that wedged
-/// silently then was waited on for good and its machine never
-/// dialled again. The way a node dials a machine it made by is
+/// How long the end a provider's program reaches has to say hello,
+/// once the program runs, over a way not yet heard over in this run
+/// of its node. Its machine may be met for the first time, its
+/// program reading the key it is proved by as it boots, which takes
+/// minutes; but on a node just started every way is unheard, and
+/// until 9 December 2026 no way that held no name was bounded, so a
+/// program that wedged silently then was waited on for good and its
+/// machine never dialled again. The way a node dials a machine it
+/// made by is
 /// named from its book before any link, and until the change after
 /// 11 December 2026 [`HEARD_HELLO_WITHIN`] bounded it from its
 /// first dial, the very one whose program may first read that key,
 /// so that dial was ended once and made again. It has this bound
-/// now until its far end is heard, as a `--via` or a vias line to
-/// that machine has, which is a way of its own.
+/// now until it is heard over, as a `--via` or a vias line to that
+/// machine has, which is a way of its own.
 /// Fifteen minutes is past every
 /// honest run its keeper could derive (9R6RA6 34ab0aa0: about half a
 /// minute, and five to eight more the once a place's key is first
@@ -130,10 +132,10 @@ pub const HEARD_HELLO_WITHIN: Duration = Duration::from_secs(300);
 /// loses nothing: the machine stands and a key once read is kept.
 pub const UNHEARD_HELLO_WITHIN: Duration = Duration::from_secs(900);
 
-/// How long a provider's program has to say hello over a way whose
-/// far end `heard` holds as heard in this run or not:
-/// [`UNHEARD_HELLO_WITHIN`] until it is, whatever name the way
-/// holds, and [`HEARD_HELLO_WITHIN`] once it is.
+/// How long a provider's program has to say hello over a way that
+/// `heard` holds as heard over in this run or not, read as a dial
+/// of it begins: [`UNHEARD_HELLO_WITHIN`] until it is, whatever
+/// name the way holds, and [`HEARD_HELLO_WITHIN`] once it is.
 fn program_hello_within(heard: &OnceLock<()>) -> Duration {
     if heard.get().is_some() {
         HEARD_HELLO_WITHIN

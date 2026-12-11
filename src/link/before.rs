@@ -23,8 +23,9 @@
 //! machine, and only where the hold a boot ended it in is an id a
 //! hold could have; the hold that resumes it is left out where it
 //! is none, and its reason is kept as one line of the length a
-//! row reads ([`one_line`]) without the blanks at its ends, or as
-//! none where nothing but blanks is left of it. Anything else is
+//! row reads ([`one_line`]) without the blanks at its ends, those
+//! at its head gone before it is cut, or as none where nothing but
+//! blanks is left of it. Anything else is
 //! read as none said: it costs the word and never the presence.
 //!
 //! What it grants: nothing. A machine names only holds of its own,
@@ -111,8 +112,8 @@ impl Before {
 /// `returning` as it is kept: without its node's own sentence, and
 /// none where the hold a boot ended it in is no id a hold could
 /// have. The hold that resumes it is left out where it is no such
-/// id, and its reason is kept as one line ([`one_line`]) without
-/// the blanks at its ends, or as none where nothing but blanks is
+/// id, and its reason is kept as one line without the blanks at
+/// its ends ([`one_line`]), or as none where nothing but blanks is
 /// left of it: a join draws a reason after a colon, and would draw
 /// a colon and nothing for one that is empty or shows as nothing.
 /// A letter that shows as nothing and is no blank, as a braille
@@ -122,7 +123,6 @@ fn kept(returning: Returning) -> Option<Returning> {
         return None;
     }
     let why = returning.why.as_deref().map(one_line);
-    let why = why.map(|line| line.trim().to_owned());
     Some(Returning {
         hold: returning.hold.filter(|id| hold::is_an_id(id)),
         why: why.filter(|line| !line.is_empty()),
@@ -133,26 +133,31 @@ fn kept(returning: Returning) -> Option<Returning> {
 
 /// `why`, a far node's reason, as one line: without its control
 /// letters, its line and paragraph separators and its format
-/// letters, and cut where a letter ends to [`WHY_MOST`] bytes at
-/// the most.
+/// letters, without the blanks at its head, cut where a letter ends
+/// to [`WHY_MOST`] bytes at the most, and then without the blanks
+/// at its end. The blanks at its head go before the cut, so they
+/// spend none of its length: cut first, a reason behind 160 blanks
+/// was kept as none (our council 000156).
 ///
 /// What it gives: a reason no longer than a row cuts one to, and
 /// cleaned of more than a row cleans, which takes out controls
 /// alone as it reads ([`crate::mesh`]). A node says its own reason
 /// in one line of that length with each control escaped, and no
 /// reason a node says today holds a letter this takes out, so its
-/// word comes through whole but for blanks at its ends, which what
-/// keeps it takes off ([`kept`]): by what a node says, and by
-/// nothing here. The row's reading stands as it was: a body this fn
-/// never laid is cleaned by the row's rule alone.
+/// word comes through whole but for blanks at its ends: by what a
+/// node says, and by nothing here. The row's reading stands as it
+/// was: a body this fn never laid is cleaned by the row's rule
+/// alone.
 fn one_line(why: &str) -> String {
     let mut line = String::new();
-    for letter in why.chars().filter(|letter| !declared::escaped(*letter)) {
+    let letters = why.chars().filter(|letter| !declared::escaped(*letter));
+    for letter in letters.skip_while(|letter| letter.is_whitespace()) {
         if line.len() + letter.len_utf8() > WHY_MOST {
             break;
         }
         line.push(letter);
     }
+    line.truncate(line.trim_end().len());
     line
 }
 
