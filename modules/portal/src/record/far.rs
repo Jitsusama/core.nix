@@ -16,9 +16,11 @@
 //! came after the last line break is no line then, and is dropped.
 //!
 //! A node's refusal is the error, in the node's words and nothing
-//! added, so who shows it says what the node said. A node that
-//! carries no session's entries from another machine yet says so
-//! itself, and the day it carries them nothing here changes.
+//! added, so who shows it says what the node said. A session on
+//! another machine is asked of that machine by the node, over a link
+//! it dialled, and a node that can't send the ask says why itself:
+//! it waits half a minute on the link first, so its first word is
+//! waited on here for longer than that.
 //!
 //! The reader says one log: the logs a session rolled over from are
 //! not said, so a log that names one starts the page later than the
@@ -41,6 +43,14 @@ use crate::wrote;
 /// minute of nothing is a node or a link that hangs, on a loaded
 /// machine too.
 const QUIET: Duration = Duration::from_secs(30);
+
+/// How long the node may take to say the first word of an answer.
+/// An ask for a session on another machine it holds for thirty
+/// seconds while the link takes it, and refuses in words of its own
+/// where the link doesn't (mycelium's PROTOCOL.md, Entries). A wait
+/// no longer than the node's would end beside it, and say that the
+/// node said nothing in place of what the node was about to say.
+const FIRST: Duration = Duration::from_secs(40);
 
 /// The most squares of an answer that is none which the error says.
 const SAID: usize = 120;
@@ -65,6 +75,9 @@ pub struct Far {
     page: Page,
     /// Whether the log said rolled over from one that isn't said.
     later: bool,
+    /// How long the node is waited on for an answer's first word,
+    /// and for each word after it.
+    waits: (Duration, Duration),
 }
 
 /// How one ask ended.
@@ -85,12 +98,18 @@ impl Far {
     /// The node refused, in its words; it couldn't be asked; or it
     /// stopped answering before it said any more of the record.
     pub fn of(socket: &Path, session: &str) -> io::Result<Self> {
+        Self::within(socket, session, (FIRST, QUIET))
+    }
+
+    /// As `of`, waiting on the node for as long as `waits` says.
+    fn within(socket: &Path, session: &str, waits: (Duration, Duration)) -> io::Result<Self> {
         let mut far = Self {
             socket: socket.to_owned(),
             session: session.to_owned(),
             last: None,
             page: Page::default(),
             later: false,
+            waits,
         };
         loop {
             let from = far.last.clone();
@@ -129,43 +148,49 @@ impl Far {
             let unasked = format!("the node at {at} couldn't be asked: {why}");
             io::Error::new(why.kind(), unasked)
         };
-        let stopped = |why: io::Error| {
-            let timed = matches!(
-                why.kind(),
-                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
-            );
-            let stopped = if timed {
-                format!("the node at {at} said nothing for {} s", QUIET.as_secs())
-            } else {
-                format!("the node at {at} stopped answering: {why}")
-            };
-            io::Error::new(why.kind(), stopped)
+        let (first, quiet) = self.waits;
+        let stopped = |waited: Duration| {
+            let at = &at;
+            move |why: io::Error| {
+                let timed = matches!(
+                    why.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                );
+                let stopped = if timed {
+                    format!("the node at {at} said nothing for {} s", waited.as_secs())
+                } else {
+                    format!("the node at {at} stopped answering: {why}")
+                };
+                io::Error::new(why.kind(), stopped)
+            }
         };
         let mut node = UnixStream::connect(&self.socket).map_err(unasked)?;
-        node.set_read_timeout(Some(QUIET)).map_err(unasked)?;
+        node.set_read_timeout(Some(first)).map_err(unasked)?;
         let mut ask = json!({"session": self.session});
         if let Some(after) = &self.last {
             ask["after"] = json!(after);
         }
         writeln!(node, "{}", json!({ "Entries": ask })).map_err(unasked)?;
         let mut node = BufReader::new(node);
-        let Some(first) = line(&mut node).map_err(stopped)? else {
+        let Some(opened) = line(&mut node).map_err(stopped(first))? else {
             let hung = format!("the node at {at} hung up on an ask for a session's entries");
             return Err(io::Error::other(hung));
         };
-        let answer: Value = serde_json::from_str(&first).unwrap_or_default();
+        let quieter = node.get_ref().set_read_timeout(Some(quiet));
+        quieter.map_err(stopped(quiet))?;
+        let answer: Value = serde_json::from_str(&opened).unwrap_or_default();
         if let Some(refused) = answer["Err"].as_str() {
             return Err(io::Error::other(refused.to_owned()));
         }
         if !answer["Ok"]["Entering"].is_object() {
             let unanswered = format!(
                 "the node answered an ask for a session's entries with {:?}",
-                cut(&first, SAID)
+                cut(&opened, SAID)
             );
             return Err(io::Error::other(unanswered));
         }
         let (mut held, mut asked) = (Vec::new(), Asked::default());
-        while let Some(said) = line(&mut node).map_err(stopped)? {
+        while let Some(said) = line(&mut node).map_err(stopped(quiet))? {
             let entered: Value = serde_json::from_str(&said).unwrap_or_default();
             if let Some(piece) = entered["Out"].as_str() {
                 let Some(piece) = bytes(piece) else {
@@ -315,7 +340,11 @@ mod tests {
                     // A test that has ended hears nothing more.
                     let _ = tell.send(serde_json::from_str(&ask).unwrap_or_default());
                     for line in answer {
-                        let _ = writeln!(client, "{line}");
+                        if line == PAUSE {
+                            thread::sleep(PAUSED);
+                        } else {
+                            let _ = writeln!(client, "{line}");
+                        }
                     }
                 }
             });
@@ -392,6 +421,11 @@ mod tests {
 
     const ENDED: &str = "\"Ended\"";
 
+    /// What a stand-in node is given as a line to say nothing for
+    /// [`PAUSED`] where it stands.
+    const PAUSE: &str = "pause";
+    const PAUSED: Duration = Duration::from_millis(300);
+
     #[test]
     fn a_record_the_node_says_is_read_whole_and_then_what_it_gained() {
         let header = json!({"type": "header", "header": {"type": "session", "id": "s1"}});
@@ -454,7 +488,7 @@ mod tests {
 
     #[test]
     fn a_node_that_gives_none_of_a_record_says_why_in_its_own_words() {
-        let refusal = "that session runs on kestrel, and no link carries a session's entries yet";
+        let refusal = "that session runs on kestrel: kestrel didn't answer within 30s";
         let failed = "this machine's reader of entries ended badly (1)";
         let answers = vec![
             vec![json!({ "Err": refusal }).to_string()],
@@ -491,6 +525,33 @@ mod tests {
         let unasked = why(&nowhere);
         let at = format!("the node at {} couldn't be asked", nowhere.display());
         assert!(unasked.starts_with(&at), "no node there: {unasked}");
+    }
+
+    #[test]
+    fn a_node_is_waited_on_longer_for_its_first_word_than_for_each_after_it() {
+        let said_all = [out(&entry(&typed("e1", "One"))), ENDED.to_owned()].join("\n");
+        let slow = |to_start: bool| {
+            let entering = entering();
+            if to_start {
+                vec![PAUSE.to_owned(), format!("{entering}\n{said_all}")]
+            } else {
+                vec![entering, PAUSE.to_owned(), said_all.clone()]
+            }
+        };
+        let node = Node::of("record-far-waits", vec![slow(true), slow(false)]);
+        let read = |first: Duration| {
+            let quiet = PAUSED / 3;
+            let far = Far::within(&node.socket(), "s1", (first, quiet));
+            far.map(|far| said(far.page()))
+        };
+        // The node holds an ask for another machine's session before
+        // it says a word, and what it says then is read.
+        let waited = read(PAUSED * 20).expect("its first word is waited on");
+        assert_eq!(waited, ["Person e1: One"]);
+        // Quiet for as long once it has begun, it is taken as stopped.
+        let stopped = read(PAUSED * 20).expect_err("it went quiet");
+        let nothing = format!("the node at {} said nothing for", node.socket().display());
+        assert!(stopped.to_string().starts_with(&nothing), "{stopped}");
     }
 
     #[test]

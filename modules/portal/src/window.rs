@@ -2764,6 +2764,71 @@ mod tests {
     }
 
     #[test]
+    fn a_file_a_session_on_this_machine_points_at_is_opened_by_the_desk_s_opener() {
+        let state = State::of("a-file-look-here");
+        std::fs::create_dir_all(&state.0).expect("a folder is made");
+        let plan = state.0.join("plan.md");
+        std::fs::write(&plan, "# The plan\n").expect("a file is written");
+        let plan = plan.to_str().expect("a path in letters").to_owned();
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "Looks");
+        // A session says its looks in its presence alone at home,
+        // each a file by its path, and the node says whether the
+        // session runs on this machine.
+        let saying = |id: &str, here: bool, minute: u8| {
+            let look = json!({"id": format!("L{minute}"), "title": "The plan",
+                "kind": "file", "target": plan, "state": "waiting", "asks": true,
+                "at": format!("2026-12-08T11:{minute:02}:00Z")});
+            json!({"key": format!("session:{id}"), "here": here,
+                "presence": {"looks": [look]}})
+        };
+        let sessions = vec![saying("s2", true, 30), saying("s9", false, 10)];
+        let heard = Told::Reach(Answered::Lines(Some(sessions)));
+        opened.window.hear(heard).expect("it hears");
+        opened.asked();
+        let first = opened.rested_on();
+        assert!(first.ends_with("  The Mirror Builds"), "{first}");
+        // Through ssh, or on no desk, the line says its path.
+        let went = Instant::now() + Duration::from_secs(2);
+        opened.returns(went);
+        assert_eq!(opened.browsed.try_iter().count(), 0, "a file was opened");
+        // A path longer than the row is cut in its middle.
+        let said = under(&opened);
+        let whole = said.trim().starts_with('/') && said.trim().ends_with("/plan.md");
+        assert!(whole, "the line doesn't say its path: {said}");
+        // On a desk it is handed to the opener by its path, once,
+        // and nothing is asked of the node or told its session.
+        opened.window.opener = Some("opens-it");
+        opened.returns(went + Duration::from_secs(2));
+        let sent: Vec<Open> = opened.browsed.try_iter().collect();
+        let with = "opens-it";
+        let target = plan.clone();
+        assert_eq!(sent, [Open { with, target }]);
+        assert_eq!(under(&opened).trim(), "opening plan.md");
+        let target = plan.clone();
+        let ended = Pointed::Page(opener::Opened {
+            target,
+            went: Ok(()),
+        });
+        opened.window.hear(Told::Opened(ended)).expect("it hears");
+        assert_eq!(opened.lowered.try_iter().count(), 0, "its session was told");
+        assert_eq!(opened.asked(), [""; 0], "opening a file asked the node");
+        // The same file of a session on another machine is none of
+        // this machine's: nothing is handed over.
+        opened.type_in("j");
+        opened.returns(went + Duration::from_secs(4));
+        assert_eq!(
+            opened.browsed.try_iter().count(),
+            0,
+            "a file elsewhere opened"
+        );
+        let said = under(&opened);
+        assert!(said.trim().starts_with("nothing to open here"), "{said}");
+    }
+
+    #[test]
     fn a_look_that_asks_only_to_be_seen_is_answered_once_its_page_has_opened() {
         let mut opened = opened_in("echo ready; sleep 30", (80, 31));
         opened.until("ready");

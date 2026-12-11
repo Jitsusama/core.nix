@@ -5,10 +5,19 @@
 Starts NODE, the stand-in node, on the socket of a realm under the runtime
 folder, as his own node's is, with COMMAND, the words that join a cell, and
 a kitty running `portal --hold` in that realm on the niri in
-NIRI_SOCKET, twice over. First it types with wtype, Shift+Escape with Shift held as a
+NIRI_SOCKET, twice over. The first is run with `--wait` as well, as the
+launcher's row runs it, after the stand-in node is told its machine has
+just booted, so it holds no session's cell. First it types with wtype,
+Shift+Escape with Shift held as a
 keyboard sends it and the rest as text, and fails unless each of these holds
 by its deadline:
 
+- before any key, kitty's screen says no session is here yet and that the
+  portal waits for one, where the portal was typed and with no window of a
+  cell's drawn; then the stand-in node is told its sessions are begun again,
+  and with no key pressed the portal opens as the next step says, which
+  takes the portal waiting on the node's watch of its cells in place of
+  ending with nothing found to open;
 - the window is titled MARK, the theme's mark for the portal, and then the
   title of the one cell that needs Joel, kitty's screen holds what that
   cell printed, and the portal's line says Normal, the keys the window's
@@ -205,6 +214,12 @@ NAMED = "\u03c0 - The Mirror Builds Every Hour - core.nix"
 OPENED = "T h e   M i r r o r   B u i l d s   E v e r y   H o u r"
 # That cell's name as the portal's line opens with it, whoever has the keys.
 OPENED_NAMED = "The Mirror Builds Every Hour"
+# What a portal asked to wait says while the node holds no session's cell,
+# and what the stand-in node is told of a boot, by two asks no node has:
+# that its machine has just booted, and that its sessions are begun again.
+NONE_YET = "no session is here yet: waiting for one"
+BOOTED = "standing-in-booted"
+BEGUN = "standing-in-begun"
 # A line the stand-in cell prints, with the end of line a yank of whole
 # lines takes with it as Vim's does, and words only that line holds.
 YANKED = "waits on  rooms link to rooms\n"
@@ -790,6 +805,29 @@ def narrowed(pictures: Path) -> None:
     """Picture the window at half the screen once more, the keys the window's by now."""
     niri("action", "set-column-width", "50%")
     shot(pictures, "29f-normal-at-half-the-screen")
+
+
+def node_told(socket: Path, ask: str) -> None:
+    """Tell the stand-in node something of itself, by an ask no node has, and hold it to a yes."""
+    with sockets.socket(sockets.AF_UNIX) as node:
+        node.settimeout(DEADLINE)
+        node.connect(str(socket))
+        node.sendall((json.dumps({"id": 1, "ask": ask}) + "\n").encode())
+        said = json.loads(node.makefile("r").readline())
+    if said.get(ask) is not True:
+        sys.exit(f"the stand-in node answered {ask} with {said!r}")
+
+
+def waited_for(desk: Desk, pictures: Path, socket: Path, title: str) -> None:
+    """Hold a portal asked to wait, with no session here, to saying so until the node holds one."""
+    desk.held(
+        lambda: desk.shows(NONE_YET),
+        "a portal asked to wait hadn't said it waits for a session the node doesn't hold yet",
+    )
+    if titles() == [title]:
+        sys.exit(f"a window was titled {title!r} while the node held no session's cell")
+    shot(pictures, "0-waits-for-a-session")
+    node_told(socket, BEGUN)
 
 
 def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
@@ -1792,8 +1830,13 @@ def ended(program: subprocess.Popen[bytes]) -> None:
         program.wait()
 
 
-def windowed(serving: subprocess.Popen[bytes], socket: Path, typed: Callable[[Desk], None]) -> None:
-    """Run the portal with no cell named in a kitty of its own, and hold both to ending well."""
+def windowed(
+    serving: subprocess.Popen[bytes], socket: Path, typed: Callable[[Desk], None], *more: str
+) -> None:
+    """Run the portal with no cell named in a kitty of its own, and hold both to ending well.
+
+    `more` is what the portal is run with besides its realm and `--hold`.
+    """
     listening = f"unix:{socket.with_name('kitty.sock')}"
     ending = socket.with_name("portal-ended")
     ending.unlink(missing_ok=True)
@@ -1803,7 +1846,7 @@ def windowed(serving: subprocess.Popen[bytes], socket: Path, typed: Callable[[De
         [
             *("kitty", "--listen-on", listening),
             *(*ENDING, str(ending)),
-            *("portal", "--realm", REALM, "--hold"),
+            *("portal", "--realm", REALM, "--hold", *more),
         ],
     )
     try:
@@ -1899,7 +1942,15 @@ def main() -> None:
         until(socket.exists, lambda: "the stand-in node hadn't opened its socket", node=serving)
         named, left = f"{mark} {NAMED}", f"{mark} {LEFT}"
         said = journal(socket.with_name("journal"))
-        windowed(serving, socket, lambda desk: typed_into(desk, pictures, named, left))
+
+        def after_a_boot(desk: Desk) -> None:
+            waited_for(desk, pictures, socket, named)
+            typed_into(desk, pictures, named, left)
+
+        # The first window is opened as the launcher's row opens one, into
+        # a node that has begun no session yet.
+        node_told(socket, BOOTED)
+        windowed(serving, socket, after_a_boot, "--wait")
         journalled(said)
         # Joel answered the cell that needed him, as the stand-in reads it,
         # so the next portal has no cell to open but the one he was in.
