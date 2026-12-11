@@ -66,6 +66,20 @@ fn a_roots_owner_is_the_quest_its_link_names_else_its_tree_else_its_folder() {
         // workspaces' folder: six capitals elsewhere are any folder's.
         // Either way it is the one owner, said by its id's end.
         (format!("{workspaces}/S99IA2/roots/built"), quest("S99IA2")),
+        // Any other folder there is a folder's, shorter than an id,
+        // as long as one or longer.
+        (
+            format!("{workspaces}/tmp/result"),
+            folder("/home/u/.cache/pi/harness"),
+        ),
+        (
+            format!("{workspaces}/abcdef/result"),
+            folder("/home/u/.cache/pi/harness"),
+        ),
+        (
+            format!("{workspaces}/scratch/result"),
+            folder("/home/u/.cache/pi/harness"),
+        ),
         (
             "/home/u/src/README/result".to_owned(),
             folder("/home/u/src/README"),
@@ -233,7 +247,7 @@ mod said {
     use crate::written::said::account;
     use disk_guard::store_holders::Shape;
     use disk_guard::store_kept::{FILE, Kept, Owned};
-    use serde_json::Value;
+    use serde_json::{Value, json};
     use std::fmt::Write as _;
     use terminal_kit::layout::Room;
 
@@ -270,30 +284,74 @@ mod said {
         );
     }
 
+    /// Writes `machine`'s account a config whose guard reads quests
+    /// from each of these `folders` under its root.
+    fn reading(machine: &Machine, folders: &[&str]) {
+        let source = |folder: &&str| {
+            format!(
+                r#""{folder}": {{ "kind": "workspaces", "path": "{}", "quests": "{}" }}"#,
+                machine.root.join("workspaces").display(),
+                machine.root.join(folder).display()
+            )
+        };
+        let sources: Vec<String> = folders.iter().map(source).collect();
+        let config = format!(
+            r#"{{ "version": 1, "scope": "user", "sources": {{ {} }} }}"#,
+            sources.join(", ")
+        );
+        write_file(&machine.env.config, &config);
+    }
+
     /// A machine whose guard kept `kept`, in an account whose guard
     /// reads quests: one concluded and one retired, each listing a tree
     /// of its own and both one more, and one at work that lists a tree
     /// of each of them too, so it comes after one that is over and
     /// before the other, and a tree named as the concluded one's begins.
+    /// The retired one's folder is its short id, as a quest's is now,
+    /// and a file named as one lies beside them, which is no quest.
     fn keeping(kept: &Kept) -> Machine {
         let machine = Machine::new();
         let text = serde_json::to_string(kept).unwrap();
         write_file(&machine.env.system_state.join(FILE), &text);
-        let config = format!(
-            r#"{{ "version": 1, "scope": "user", "sources": {{ "workspaces": {{
-                 "kind": "workspaces", "path": "{}", "quests": "{}" }} }} }}"#,
-            machine.root.join("workspaces").display(),
-            machine.root.join("quests").display()
-        );
-        write_file(&machine.env.config, &config);
+        reading(&machine, &["quests"]);
         // A quest may list a folder under its tree.
         let over = ["done/src/app", "both-over", "over-first"];
         quest(&machine, "QEST-20261115-AAAAAA", "concluded", &over);
         let going = ["going", "one-over", "over-first", "done-again"];
         quest(&machine, "QEST-20261120-BBBBBB", "active", &going);
         let retired = ["both-over", "one-over"];
-        quest(&machine, "QEST-20261121-DDDDDD", "retired", &retired);
+        quest(&machine, "DDDDDD", "retired", &retired);
+        write_file(&machine.root.join("quests/BACKUP"), "kept by a hand\n");
         machine
+    }
+
+    /// What the account's JSON says went unread of the quests.
+    fn unread(machine: &Machine) -> Value {
+        let (_, out, _) = machine.run(&format!("account --json {}", machine.root.display()));
+        let answer: Value = serde_json::from_str(&out).unwrap();
+        answer["store"]["quests_unread"].clone()
+    }
+
+    /// Whether `sentence` opens with `why` and closes, after a reason,
+    /// with a full stop.
+    fn gives_a_reason(sentence: &Value, why: &str) -> bool {
+        let reason = sentence.as_str().and_then(|said| said.strip_prefix(why));
+        reason.is_some_and(|reason| reason.len() > 1 && reason.ends_with('.'))
+    }
+
+    /// `OWNERS` with whether each has ended where one quest more may
+    /// be going and may list any tree: a tree the quests read say is
+    /// over may be the unread one's, and one a quest going lists is
+    /// going whatever.
+    fn with_one_unread() -> Vec<(String, String)> {
+        let said = |(by, name, ended): &(Shape, &str, &str)| {
+            let ended = match (by, *ended) {
+                (Shape::Tree, "yes") => "not said",
+                (_, ended) => ended,
+            };
+            ((*name).to_owned(), ended.to_owned())
+        };
+        OWNERS.iter().map(said).collect()
     }
 
     /// The owners a kept store names, with whether each has ended as
@@ -375,6 +433,8 @@ mod said {
         assert_eq!(store["owners"][0]["roots"], 3, "{store}");
         assert_eq!(store["owners"][0]["alone_bytes"], GIB, "{store}");
         assert_eq!(store["owners"][0]["shared_bytes"], 0, "{store}");
+        assert_eq!(store["quests_unread"], Value::Null, "{store}");
+        assert!(!said.contains("couldn't be"), "{said}");
     }
 
     #[test]
@@ -393,45 +453,161 @@ mod said {
 
     // A quest still at work whose README was half written dropped out
     // of the quests, and a tree it listed read as ended by the others.
+    // Written from its top, such a README keeps its opening fence.
     #[test]
     fn a_quest_whose_readme_wont_read_says_nothing_of_itself_or_of_any_tree_not_going() {
+        let unfenced = "status: active\ntrees:\n  - path: /home/u/trees/done\n";
+        let cut_short = "---\nstatus: active\ntrees:\n  - path: /home/u/trees/going\n";
+        for readme in [Some(unfenced), Some(cut_short), None] {
+            let machine = keeping(&kept(&owners()));
+            let torn = machine.root.join("quests/QEST-20261122-CCCCCC");
+            match readme {
+                Some(readme) => write_file(&torn.join("README.md"), readme),
+                None => std::fs::create_dir_all(&torn).unwrap(),
+            }
+            assert_eq!(told(&machine), with_one_unread(), "with {readme:?}");
+            let one = "One of this account's quests couldn't be read, QEST-20261122-CCCCCC, \
+                       so it isn't said to have ended, nor is any tree.";
+            let said = account(&machine);
+            assert!(said.contains(one), "{one:?} isn't in: {said}");
+            assert_eq!(unread(&machine), json!([one]), "with {readme:?}");
+            // More than one are counted, and the first by its id named.
+            write_file(&machine.root.join("quests/CCCCCB/README.md"), unfenced);
+            let two = "2 of this account's quests couldn't be read, the first CCCCCB, so \
+                       none of them is said to have ended, nor is any tree.";
+            assert_eq!(unread(&machine), json!([two]), "with {readme:?}");
+            // The first is neither the first made nor the last, and a
+            // quest unread under both spellings is one.
+            write_file(&machine.root.join("quests/CCCCCD/README.md"), unfenced);
+            let both = machine.root.join("quests/QEST-20261122-CCCCCB/README.md");
+            write_file(&both, unfenced);
+            let three = two.replacen('2', "3", 1);
+            assert_eq!(unread(&machine), json!([three]), "with {readme:?}");
+        }
+    }
+
+    // A quest is one owner under both spellings, so what its folders
+    // say together is what one quest's would.
+    #[test]
+    fn a_quest_whose_folder_is_there_under_both_spellings_is_ended_by_both_or_neither() {
+        let machine = keeping(&kept(&[(Shape::Quest, "AAAAAA")]));
+        let ended = |machine: &Machine| told(machine)[0].1.clone();
+        assert_eq!(ended(&machine), "yes", "with the whole id alone");
+        let cut_short = "---\nstatus: concluded\n";
+        write_file(&machine.root.join("quests/AAAAAA/README.md"), cut_short);
+        assert_eq!(ended(&machine), "not said", "with the short one unread");
+        quest(&machine, "AAAAAA", "active", &[]);
+        assert_eq!(ended(&machine), "no", "with the short one going");
+        quest(&machine, "AAAAAA", "retired", &[]);
+        assert_eq!(ended(&machine), "yes", "with both over");
+    }
+
+    // With two folders of quests, one that wouldn't list read as
+    // holding none, and a tree a going quest in it listed read as
+    // ended by the other folder's.
+    #[test]
+    fn a_folder_of_quests_that_wont_list_ends_no_owner_and_one_not_there_holds_none() {
         let machine = keeping(&kept(&owners()));
-        let torn = machine.root.join("quests/QEST-20261122-CCCCCC/README.md");
-        write_file(
-            &torn,
-            "status: active\ntrees:\n  - path: /home/u/trees/done\n",
-        );
-        let ended: Vec<(String, String)> = told(&machine);
+        reading(&machine, &["quests", "more"]);
         let owed: Vec<(String, String)> = OWNERS
             .iter()
+            .map(|(_, name, ended)| ((*name).to_owned(), (*ended).to_owned()))
+            .collect();
+        assert_eq!(told(&machine), owed, "with a folder that isn't there");
+        assert_eq!(
+            unread(&machine),
+            Value::Null,
+            "a folder not there is unread"
+        );
+        // A file where the folder should be lists as nothing, for
+        // root as for anyone.
+        let more = machine.root.join("more");
+        write_file(&more, "no folder\n");
+        let unlisted: Vec<(String, String)> = OWNERS
+            .iter()
             .map(|(by, name, ended)| {
-                // A tree the quests read say is over may be the unread
-                // one's; one a quest going lists is going whatever.
                 let ended = match (by, *ended) {
-                    (Shape::Tree, "yes") => "not said",
+                    (Shape::Quest | Shape::Tree, "yes") => "not said",
                     (_, ended) => ended,
                 };
                 ((*name).to_owned(), ended.to_owned())
             })
             .collect();
-        assert_eq!(ended, owed, "with a quest unread");
+        assert_eq!(told(&machine), unlisted, "with a folder that won't list");
+        let why = format!(
+            "A folder of this account's quests couldn't be listed, so no owner is said to \
+             have ended: \"{}\": ",
+            more.display()
+        );
+        let said = account(&machine);
+        assert!(said.contains(&why), "{why:?} isn't in: {said}");
+        let unlisted = unread(&machine);
+        assert!(
+            gives_a_reason(&unlisted[0], &why) && unlisted[1].is_null(),
+            "{unlisted}"
+        );
+        // A quest unread in the folder that did list is said after it,
+        // each a sentence of its own.
+        let torn = machine.root.join("quests/QEST-20261122-CCCCCC/README.md");
+        write_file(&torn, "torn\n");
+        let one = "One of this account's quests couldn't be read, QEST-20261122-CCCCCC, \
+                   so it isn't said to have ended, nor is any tree.";
+        let both = unread(&machine);
+        assert!(
+            gives_a_reason(&both[0], &why) && both[1] == one && both[2].is_null(),
+            "{both}"
+        );
+        let said = account(&machine);
+        assert!(said.contains(&why) && said.contains(one), "{said}");
+    }
+
+    // A quest whose folder is a link was read through it, and one
+    // taken for no quest would leave its tree to the others.
+    #[test]
+    fn a_quest_whose_folder_is_a_link_is_read_through_it_and_one_to_nothing_is_unread() {
+        let machine = keeping(&kept(&[(Shape::Tree, "/home/u/trees/both-over")]));
+        assert_eq!(told(&machine)[0].1, "yes", "with every quest over");
+        let going = "---\nstatus: active\ntrees:\n  - path: /home/u/trees/both-over\n---\n";
+        write_file(&machine.root.join("linked/README.md"), going);
+        let quests = machine.root.join("quests");
+        std::os::unix::fs::symlink(machine.root.join("linked"), quests.join("EEEEEE")).unwrap();
+        assert_eq!(told(&machine)[0].1, "no", "with one going behind a link");
+        assert_eq!(unread(&machine), Value::Null, "the linked one was read");
+        std::os::unix::fs::symlink(machine.root.join("gone"), quests.join("FFFFFF")).unwrap();
+        let one = "One of this account's quests couldn't be read, FFFFFF, so it isn't said \
+                   to have ended, nor is any tree.";
+        assert_eq!(unread(&machine), json!([one]), "with a link to nothing");
     }
 
     #[test]
     fn a_config_that_wont_read_is_said_with_why_where_an_owner_could_have_ended() {
         let machine = keeping(&kept(&owners()));
-        write_file(&machine.env.config, r#"{ "version": 1, "scope": "#);
-        let said = account(&machine);
-        let unread = format!(
-            "This account's quests couldn't be read, so no owner is said to have ended or \
-             not: {}: ",
-            machine.env.config.display()
-        );
-        assert!(said.contains(&unread), "{unread:?} isn't in: {said}");
-        assert!(
-            told(&machine).iter().all(|(_, ended)| ended == "not said"),
-            "an owner was said ended or not by quests nobody read"
-        );
+        // One that won't parse, and one that won't read: a folder
+        // where the file should be, for root as for anyone.
+        for a_folder in [false, true] {
+            if a_folder {
+                std::fs::remove_file(&machine.env.config).unwrap();
+                std::fs::create_dir(&machine.env.config).unwrap();
+            } else {
+                write_file(&machine.env.config, r#"{ "version": 1, "scope": "#);
+            }
+            let said = account(&machine);
+            let why = format!(
+                "This account's quests couldn't be read, so no owner is said to have ended \
+                 or not: {}: ",
+                machine.env.config.display()
+            );
+            assert!(said.contains(&why), "{why:?} isn't in: {said}");
+            let unread = unread(&machine);
+            assert!(
+                gives_a_reason(&unread[0], &why) && unread[1].is_null(),
+                "{unread}"
+            );
+            assert!(
+                told(&machine).iter().all(|(_, ended)| ended == "not said"),
+                "an owner was said ended or not by quests nobody read"
+            );
+        }
         // A store whose owners are folders asks nothing of the quests,
         // so it has nothing to say of a config that names them.
         let folders = kept(&[(Shape::Folder, "/var/lib/updater/evaluated")]);
