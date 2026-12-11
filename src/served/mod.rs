@@ -2380,4 +2380,180 @@ mod tests {
             served.health()
         );
     }
+
+    /// Waits until this thread has asked for `most` watchers more than
+    /// the `before` it had, as [`crate::watching::made`] counts them.
+    async fn watched_since(before: usize, most: usize) {
+        tokio::time::timeout(PATIENCE, async {
+            while crate::watching::made() - before < most {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the watches are asked for");
+    }
+
+    // The folder watched may be left behind with nothing said of it,
+    // as where a folder above it is renamed away and made again under
+    // its name, or another is mounted over it: the watch on the one
+    // left behind hears nothing of the new one. With nothing said for
+    // `after` the wait looks again, finds another folder nearest and
+    // watches that one. Until 11 December 2026 the wait ended at its
+    // `after` and its caller began it again, a watch anew each time.
+    #[tokio::test]
+    async fn a_folder_watched_and_left_behind_unsaid_is_found_so_at_the_next_look() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let top = dir.path().join("top");
+        fs::create_dir_all(top.join("state")).expect("the folders above are made");
+        let folder = top.join("state/void");
+        let before = crate::watching::made();
+        let waited = tokio::spawn({
+            let folder = folder.clone();
+            async move { made_or_after(&folder, Duration::from_millis(200)).await }
+        });
+        watched_since(before, 1).await;
+
+        // Nothing is said to a watch of `top/state` as `top` is renamed.
+        fs::rename(&top, dir.path().join("left-behind")).expect("renamed away");
+        fs::create_dir_all(top.join("state")).expect("the folders above are made anew");
+        // The look, having heard nothing, watches the folder now there.
+        watched_since(before, 2).await;
+
+        fs::create_dir(&folder).expect("the folder is made under the new one");
+        tokio::time::timeout(PATIENCE, waited)
+            .await
+            .expect("the wait ends once the folder is there")
+            .expect("the wait ran");
+    }
+
+    // The folder watched for a served folder to be made in may itself
+    // be replaced by another of its name while that one is awaited.
+    // The watch is then made anew, on the folder now there, and the
+    // served folder made in that one ends the wait. Until 11 December
+    // 2026 the wait ended at the change and its caller began it again.
+    #[tokio::test]
+    async fn a_folder_watched_and_replaced_by_another_of_its_name_is_watched_anew() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let above = dir.path().join("state");
+        fs::create_dir(&above).expect("the folder above is made");
+        let folder = above.join("void");
+        let before = crate::watching::made();
+        let waited = tokio::spawn({
+            let folder = folder.clone();
+            // Longer than the case waits, so it looks only at what it hears.
+            async move { made_or_after(&folder, PATIENCE * 6).await }
+        });
+        watched_since(before, 1).await;
+
+        // Another folder takes its name, both there at once, so they
+        // are two folders whatever numbers the system gives them.
+        let other = dir.path().join("other");
+        fs::create_dir(&other).expect("another folder is made");
+        fs::rename(&other, &above).expect("it takes the name of the one watched");
+        watched_since(before, 2).await;
+
+        fs::create_dir(&folder).expect("the folder is made in the new one");
+        tokio::time::timeout(PATIENCE, waited)
+            .await
+            .expect("the wait ends, the folder made in the new one heard")
+            .expect("the wait ran");
+        assert_eq!(
+            crate::watching::made() - before,
+            2,
+            "one watch of the folder first there, one of the folder that took its name"
+        );
+    }
+
+    // With nothing said by its watch the wait looks again each
+    // `after`, and asks for no watch anew to look by. Until 11 December
+    // 2026 the wait ended at each `after` and its caller began it
+    // again: a watch anew each minute for as long as the node ran.
+    #[tokio::test]
+    async fn a_folder_not_there_with_nothing_said_is_looked_for_by_the_watch_kept() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let folder = dir.path().join("void");
+        let before = crate::watching::made();
+        let mut waited = tokio::spawn({
+            let folder = folder.clone();
+            async move { made_or_after(&folder, Duration::from_millis(100)).await }
+        });
+        watched_since(before, 1).await;
+
+        // Three looks pass with nothing said and nothing made.
+        let ended = tokio::time::timeout(Duration::from_millis(350), &mut waited).await;
+        assert!(
+            ended.is_err(),
+            "the wait goes on while the folder isn't there"
+        );
+        assert_eq!(
+            crate::watching::made() - before,
+            1,
+            "each look is by the watch kept"
+        );
+
+        fs::create_dir(&folder).expect("the folder is made");
+        tokio::time::timeout(PATIENCE, waited)
+            .await
+            .expect("the wait ends once the folder is there")
+            .expect("the wait ran");
+        assert_eq!(
+            crate::watching::made() - before,
+            1,
+            "one watch for the whole wait"
+        );
+    }
+
+    /// How long a watch made anew at a change is given to be asked
+    /// for: a node that keeps its watch asks for none, however long.
+    const ANEW_WITHIN: Duration = Duration::from_millis(250);
+
+    // A served file whose folder isn't there is awaited by one watch
+    // of the nearest folder above that is, kept however often that
+    // folder changes. Until 11 December 2026 each change there, and
+    // each minute with none, made a watch anew for as long as the
+    // node ran: on a Mac a new stream of file events each time, for
+    // a folder no program had made.
+    #[tokio::test]
+    async fn a_folder_not_there_is_awaited_by_one_watch_kept_on_the_folder_above() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("state/quests.json");
+        let before = crate::watching::made();
+        let served = Served::start(BTreeMap::from([("quest".to_owned(), quests(&file))]));
+        let mut told = served.told("quest").expect("quest is served");
+        tokio::time::timeout(PATIENCE, told.changed())
+            .await
+            .expect("its first look is kept")
+            .expect("still served");
+        // One asked for the folder not there, one for the folder above.
+        watched_since(before, 2).await;
+
+        // Three changes in the folder above, none of them the folder.
+        for round in 0..3 {
+            let made = crate::watching::made();
+            fs::write(dir.path().join(format!("other-{round}")), "").expect("a file beside");
+            let anew = async {
+                while crate::watching::made() == made {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            };
+            let _ = tokio::time::timeout(ANEW_WITHIN, anew).await;
+        }
+        fs::create_dir(dir.path().join("state")).expect("the folder is made");
+        write(&file, &json!({"quests": [{"id": "QEST-A", "title": "a"}]}));
+        until(
+            &served,
+            &mut told,
+            "quest",
+            |records| !records.is_empty(),
+            "a file in a folder made since is served",
+        )
+        .await;
+
+        assert_eq!(
+            crate::watching::made() - before,
+            3,
+            "one watch asked for the folder not there, one kept on the folder above \
+             through its three changes, and one of the folder once made"
+        );
+    }
 }

@@ -37,7 +37,22 @@ pub const CHANGES: EventKindMask = EventKindMask::CREATE
 ///
 /// When the system's watch can't be made.
 pub fn watcher<F: EventHandler>(handler: F) -> notify::Result<RecommendedWatcher> {
+    #[cfg(test)]
+    MADE.with(|made| made.set(made.get() + 1));
     RecommendedWatcher::new(handler, Config::default().with_event_kinds(CHANGES))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many watchers this thread asked [`watcher`] for.
+    static MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many watchers this thread asked [`watcher`] for, made or not:
+/// what a test on one thread counts them by.
+#[cfg(test)]
+pub fn made() -> usize {
+    MADE.with(std::cell::Cell::get)
 }
 
 /// What became of a path a change asked a watcher to watch.
