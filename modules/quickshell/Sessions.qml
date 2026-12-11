@@ -660,14 +660,31 @@ Singleton {
                     root.noWindowComes(one.id);
                 return;
             }
-            // One its node begins (SessionReturns.js) is asked no start
-            // and begun by no holder of the shell's, however long its
-            // node takes: a second begin would put two pis on its log.
-            // His press still tells it (untold), and a window it had
-            // joins the hold once its record says it (nodeBegun).
-            if (SessionReturns.nodes(one)) {
+            // Who brings it back is asked here, where a session is begun,
+            // by its record as it is listed now, and not only where a
+            // walk gathers them: whatever road reached this, one nothing
+            // here may begin, or that only his press may, is begun by
+            // nothing else (#9897's round; `untold` marks the boot's own
+            // walk, as nodeBegun reads it).
+            const entry = root.reopenEntry(one.id);
+            const now = entry === undefined ? one
+                : Object.assign({}, one, { returning: entry.returning });
+            if (!SessionReturns.comes(now, one.untold !== true)) {
+                root.leftSaid([now], one.untold !== true);
+                if (opens.window)
+                    root.noWindowComes(one.id);
+                return;
+            }
+            // One its node begins (SessionReturns.js), or whose row names
+            // a hold that resumes it, is asked no start and begun by no
+            // holder of the shell's, however long its node takes: a
+            // second begin would put two pis on its log. His press still
+            // tells it (untold), and a window it had joins the hold once
+            // its record says it (nodeBegun).
+            if (SessionReturns.nodes(now)) {
                 console.info(`sessions: ${one.id} not begun and no start asked of its node, `
-                    + `since its node begins it${root.untold(one, opens)}`);
+                    + `since ${SessionReturns.by(now) === "hold" ? "its row names a hold that "
+                        + "resumes it" : "its node begins it"}${root.untold(one, opens)}`);
                 if (opens.window) {
                     root.noWindowComes(one.id);
                     root.nodeBegun(one, opens);

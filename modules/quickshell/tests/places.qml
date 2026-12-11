@@ -2396,25 +2396,33 @@ QtObject {
         // press also one that ran in a fence, and nothing here one whose
         // node and record don't agree on a fence.
         const returns = by => ({ id: `s-${by}`, way: "boot", returning: { state: "waits", by } });
+        // A return with no verdict the shell knows is nothing's to begin,
+        // where until #9897's round it was begun as if no return were
+        // said: one let go, an empty one, a verdict from a newer daemon.
         const each = [returns("node"), returns("shell"), returns("press"), returns("none"),
             returns("both"), { id: "s-unsaid", way: "boot" },
             { id: "s-let-go", way: "boot", returning: { state: "let-go" } },
-            { id: "s-empty", way: "boot", returning: {} }];
-        expect("who brings each back is read as one of four, and as nobody's word where its "
-            + "record says none of them", each.map(one => SessionReturns.by(one)),
-            ["node", "shell", "press", "none", "", "", "", ""]);
-        expect("a boot's own walk brings none that ran in a fence and none nothing here may "
-            + "begin", each.map(one => SessionReturns.comes(one, false)),
-            [true, true, false, false, true, true, true, true]);
-        expect("his press brings one that ran in a fence too, and still none nothing here "
+            { id: "s-empty", way: "boot", returning: {} }, returns("hold")];
+        expect("who brings each back is read as one of five, as nothing's where its return "
+            + "says none of them, and as nobody's word only where no return is said",
+            each.map(one => SessionReturns.by(one)),
+            ["node", "shell", "press", "none", "none", "", "none", "none", "hold"]);
+        expect("a boot's own walk brings none that waits for his press and none nothing here "
+            + "may begin", each.map(one => SessionReturns.comes(one, false)),
+            [true, true, false, false, false, true, false, false, true]);
+        expect("his press brings one that waits for it too, and still none nothing here "
             + "may begin", each.map(one => SessionReturns.comes(one, true)),
-            [true, true, true, false, true, true, true, true]);
-        expect("only one its node begins is asked no start",
+            [true, true, true, false, false, true, false, false, true]);
+        expect("only one its node begins, or whose row names a hold, is asked no start",
             each.map(one => SessionReturns.nodes(one)),
-            [true, false, false, false, false, false, false, false]);
-        expect("one left says why, by which of the two it is",
-            [SessionReturns.left(returns("press")), SessionReturns.left(returns("none"))],
+            [true, false, false, false, false, false, false, false, true]);
+        const ranFenced = { id: "s-fenced", way: "boot",
+            returning: { state: "waits", begins: "hand", by: "press" } };
+        expect("one left says why, by which of the three it is",
+            [SessionReturns.left(ranFenced), SessionReturns.left(returns("press")),
+                SessionReturns.left(returns("none"))],
             ["it ran in a fence, which only his press begins it in again",
+                "only his press begins it again, as its row says",
                 "nothing here may begin it, its node and its record not saying one fence it "
                 + "ran in, as its row says"]);
         // Its node's first look of the boot: read off this machine's record

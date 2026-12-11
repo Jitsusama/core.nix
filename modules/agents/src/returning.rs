@@ -18,30 +18,52 @@
 //!   no node here.
 //! - Each word is kept only where it is one this daemon knows; one it
 //!   doesn't is left out, which the shell reads as not said, and by
-//!   that begins nothing by itself where the word decides a fence.
-//! - A row that says `returning` in a shape that can't be read lays an
-//!   empty one, so the shell tells a return said badly from none said.
+//!   that begins nothing by itself where the word decides a fence. A
+//!   `state` or `begins` it doesn't know is kept apart as `unread`,
+//!   the word itself where it is letters, digits and dashes, 32 at the
+//!   most, and else empty, so the row's note can name what its node
+//!   said (KP0L6A, 2026-12-11); a `cause` it doesn't know is dropped
+//!   and the row weighed without it.
+//! - A row that says `returning` in a shape that can't be read lays
+//!   one with an empty `unread`, so a return said badly is begun by
+//!   nothing by itself, where none said is begun as before the word.
+//! - One its node let go that names no hold is offered no more: its
+//!   node lets a line go only where the session runs already, was
+//!   carried to another machine or another stands by its address, so
+//!   a press that began it would make a second of it, and a row that
+//!   does nothing and never leaves is what Joel named on 2026-12-11
+//!   ("i visit this, 20 times, and it doesn't go away"). The journal
+//!   says which were passed over, once for each set of them, so a
+//!   wrong `let-go` can be found (KP0L6A, the same day).
 //! - `hold` is kept only where it is a plain word, as a window joins
 //!   no other (unjoined.rs), and `why` to the 160 bytes the node keeps
 //!   it to, cut on a letter's edge.
 //! - `by` is this daemon's own word beside the node's: who brings the
 //!   session back, so the shell weighs no fence itself (KP0L6A,
 //!   2026-12-11). `node`: its node begins it, so the shell begins none
-//!   and joins the hold its row comes to say. `shell`: its node leaves
-//!   it to another and it ran in no fence, so the shell begins it, by
-//!   itself after a boot and at his press. `press`: it ran in a fence
-//!   and the harness's list names that same fence for it, so only his
-//!   press begins it, under that fence. `none`: its node leaves it to
-//!   another and either says no fence it ran in, or says one the list
+//!   and joins the hold its row comes to say. `hold`: its row names
+//!   a hold that resumes it, whoever began that, so the shell joins it
+//!   and begins nothing, whatever else the row says. `shell`: its node
+//!   says a hand begins it and that it ran in no fence, so the shell
+//!   begins it, by itself after a boot and at his press: the one row
+//!   the shell begins unasked. `press`: only his press begins it,
+//!   under the list's fence: it ran in a fence and the harness's list
+//!   names that same fence for it, or its node says no word this
+//!   daemon knows of who begins it and it ran in none, or in the
+//!   list's. `none`: its node says no fence it ran in, or one the list
 //!   doesn't name for it, so nothing here begins it: begun under the
-//!   list's word it could come back less fenced than it ran. No `by`
-//!   where the node says nobody begins it, as one let go or a node
-//!   from before the word: the shell does then as it did before.
+//!   list's word it could come back less fenced than it ran. Every
+//!   return laid says a `by`; a record with no `returning` is one
+//!   whose node says none, as a node from before the word, and the
+//!   shell does then as it did before. Until this was so (#9897's
+//!   round) a row whose `state` or `begins` this daemon didn't know
+//!   laid no verdict, and the shell began it by itself.
 //! - Its row's note says what brings it back where that isn't the
 //!   shell by itself, in the launcher's words, so one that waits for
 //!   his press or that nothing here begins says so where he reads it.
 
 use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use serde_json::{Map, Value, json};
 
@@ -57,59 +79,149 @@ const CAUSES: [&str; 3] = ["fence", "refused", "begins-none"];
 const RAN: [&str; 3] = ["none", "fence", "strict"];
 /// The most bytes of the node's one line that are kept.
 const WHY_MOST: usize = 160;
+/// The most letters of a word this daemon doesn't know that a note says.
+const WORD_MOST: usize = 32;
 
 /// The name of the harness's word for a session's fence, in its entry's
 /// `env` as restore.json keeps it.
 const FENCE: &str = "PI_SANDBOX";
 
-/// Lays on each of `offered` the last boot ended here what `rows`, the
-/// node's session records, say of its return, under `returning`; none
-/// where no row of this machine's says one. Where a row made already
-/// stands on the record, its note says what brings it back, in
-/// `place`'s words, Sessions to Reopen's.
-pub fn laid<'a>(offered: &mut [Value], rows: impl Iterator<Item = &'a Value>, place: &Said) {
-    let said: HashMap<&str, &Value> = rows
-        .filter(|one| one["here"] == true)
-        .filter_map(|one| {
-            let id = one["key"].as_str()?.strip_prefix("session:")?;
-            Some((id, one.get("returning").filter(|said| !said.is_null())?))
-        })
-        .collect();
-    for record in offered {
+/// What this machine's node says of each session's return, by pi's id
+/// for the session.
+pub struct Returns<'a>(HashMap<&'a str, &'a Value>);
+
+/// What `rows`, the node's session records, say of each session's
+/// return: only a row of this machine's that says one.
+pub fn said<'a>(rows: impl Iterator<Item = &'a Value>) -> Returns<'a> {
+    Returns(
+        rows.filter(|one| one["here"] == true)
+            .filter_map(|one| {
+                let id = one["key"].as_str()?.strip_prefix("session:")?;
+                Some((id, one.get("returning").filter(|said| !said.is_null())?))
+            })
+            .collect(),
+    )
+}
+
+impl Returns<'_> {
+    /// What the node says of `record`'s return, where the last boot
+    /// ended its session here.
+    fn of(&self, record: &Value) -> Option<&Value> {
         if record["way"] != "boot" || record["session"].get("machine").is_some() {
-            continue;
+            return None;
         }
-        let read = record["session"]["id"]
-            .as_str()
-            .and_then(|id| said.get(id))
-            .map(|said| read(said));
-        let Some(mut read) = read else {
-            continue;
-        };
-        if let Some((by, words)) = by(&read, &record["session"]) {
+        let id = record["session"]["id"].as_str()?;
+        self.0.get(id).copied()
+    }
+
+    /// Takes out of `offered` each its node let go that names no hold,
+    /// before any is counted or worded, and answers their sessions' ids.
+    pub fn let_go(&self, offered: &mut Vec<Value>) -> Vec<String> {
+        let mut passed = Vec::new();
+        offered.retain(|record| {
+            let gone = self
+                .of(record)
+                .is_some_and(|said| said["state"] == "let-go" && hold(said).is_none());
+            if gone {
+                passed.extend(record["session"]["id"].as_str().map(str::to_owned));
+            }
+            !gone
+        });
+        passed
+    }
+
+    /// Lays on each of `offered` the last boot ended here what its
+    /// node says of its return, under `returning`; none where no row
+    /// of this machine's says one. Where a row made already stands on
+    /// the record, its note says what brings it back, in `place`'s
+    /// words, Sessions to Reopen's.
+    pub fn laid(&self, offered: &mut [Value], place: &Said) {
+        for record in offered {
+            let Some(mut read) = self.of(record).map(read) else {
+                continue;
+            };
+            let (by, words) = by(&read, &record["session"]);
             read["by"] = json!(by);
-            let note = place.word(words);
+            let word = match read["unread"].as_str() {
+                Some("") | None => place.word("wordUnnamed").to_owned(),
+                Some(word) => place.fill("wordNamed", &[("word", word)]),
+            };
+            let note = place.fill(words, &[("word", &word)]);
             if let Some(row) = record.get_mut("row").filter(|_| !note.is_empty()) {
                 row["note"] = json!(note);
             }
+            record["returning"] = read;
         }
-        record["returning"] = read;
     }
+}
+
+/// Says in the journal which sessions were `passed` over as let go,
+/// once for each set of them and not at every making of the rows.
+pub fn passed_said(passed: &[String]) {
+    static SAID: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
+    let mut said = SAID
+        .get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if let Some(line) = passed_line(&mut said, passed) {
+        eprintln!("{line}");
+    }
+}
+
+/// The journal's line of those `passed` over, where they aren't the
+/// ones `said` last, which it then keeps; none passed says nothing.
+fn passed_line(said: &mut Vec<String>, passed: &[String]) -> Option<String> {
+    let mut now = passed.to_vec();
+    now.sort();
+    if now.is_empty() || *said == now {
+        return None;
+    }
+    let line = format!(
+        "agents: {} of the sessions the last boot ended offered no more, since its node let \
+         each go and names no hold of it: {}",
+        now.len(),
+        now.join(", ")
+    );
+    *said = now;
+    Some(line)
+}
+
+/// The hold `said` names, where it is a plain word a window can join.
+fn hold(said: &Value) -> Option<&str> {
+    said["hold"]
+        .as_str()
+        .filter(|hold| crate::unjoined::plain(hold))
 }
 
 /// Who brings back the session `read` is of, and the key of the words
 /// its row says of that, by what its node says and the fence `entry`,
-/// the harness's list's of it, names; none where its node says nobody
-/// begins it.
-fn by(read: &Value, entry: &Value) -> Option<(&'static str, &'static str)> {
-    let ran = read["ran"].as_str();
-    Some(match (read["begins"].as_str()?, ran) {
-        ("node", _) => ("node", "byNode"),
-        (_, Some("none")) => ("shell", ""),
-        (_, None) => ("none", "fenceUnsaid"),
-        (_, ran) if entry["env"][FENCE].as_str().map(trimmed) == ran => ("press", "byPress"),
+/// the harness's list's of it, names. By itself the shell begins only
+/// one a hand begins that ran in no fence; one whose node says no word
+/// this daemon knows of who begins it is weighed as a hand's is, for
+/// his press alone (KP0L6A, 2026-12-11).
+fn by(read: &Value, entry: &Value) -> (&'static str, &'static str) {
+    if read["begins"] == "node" {
+        return ("node", "byNode");
+    }
+    if read.get("hold").is_some() {
+        return ("hold", "byHold");
+    }
+    let unknown = read.get("unread").is_some();
+    let hand = read["begins"] == "hand" && !unknown;
+    let pressed = match (hand, unknown) {
+        (true, _) => "byPress",
+        (_, true) => "byUnknown",
+        _ => "byUnsaid",
+    };
+    match read["ran"].as_str() {
+        Some("none") if hand => ("shell", ""),
+        Some("none") => ("press", pressed),
+        None if unknown => ("none", "unknownUnsaid"),
+        None => ("none", "fenceUnsaid"),
+        ran if entry["env"][FENCE].as_str().map(trimmed) == ran => ("press", pressed),
+        _ if unknown => ("none", "unknownDiffers"),
         _ => ("none", "fenceDiffers"),
-    })
+    }
 }
 
 /// A fence's word as the harness reads it, with only the white space
@@ -132,32 +244,36 @@ fn trimmed(word: &str) -> &str {
     })
 }
 
-/// `said` with only the words this daemon knows.
+/// `said` with only the words this daemon knows, and beside them, as
+/// `unread`, a `state` or `begins` it doesn't: the word itself where a
+/// note can say it, else empty.
 fn read(said: &Value) -> Value {
     let mut read = Map::new();
-    let known = |name: &str, words: &[&str]| {
-        said[name]
-            .as_str()
-            .filter(|word| words.contains(word))
-            .map(|word| json!(word))
-    };
-    let Some(state) = known("state", &STATES) else {
-        return Value::Object(read);
-    };
-    read.insert("state".to_owned(), state);
+    let mut unread = None;
     for (name, words) in [
+        ("state", &STATES[..]),
         ("begins", &BEGINS[..]),
         ("cause", &CAUSES[..]),
         ("ran", &RAN[..]),
     ] {
-        if let Some(word) = known(name, words) {
-            read.insert(name.to_owned(), word);
+        let decides = matches!(name, "state" | "begins");
+        match said[name].as_str() {
+            Some(word) if words.contains(&word) => {
+                read.insert(name.to_owned(), json!(word));
+            }
+            Some(word) if decides => {
+                unread.get_or_insert_with(|| shown(word));
+            }
+            None if name == "state" || (decides && !said[name].is_null()) => {
+                unread.get_or_insert_with(String::new);
+            }
+            _ => {}
         }
     }
-    if let Some(hold) = said["hold"]
-        .as_str()
-        .filter(|hold| crate::unjoined::plain(hold))
-    {
+    if let Some(word) = unread {
+        read.insert("unread".to_owned(), json!(word));
+    }
+    if let Some(hold) = hold(said) {
         read.insert("hold".to_owned(), json!(hold));
     }
     if let Some(why) = said["why"].as_str() {
@@ -168,6 +284,22 @@ fn read(said: &Value) -> Value {
         read.insert("why".to_owned(), json!(why[..most]));
     }
     Value::Object(read)
+}
+
+/// A word this daemon doesn't know as a note may say it: itself where
+/// it is letters, digits and dashes, `WORD_MOST` at the most, and else
+/// nothing, so no node's word puts other marks in a row.
+fn shown(word: &str) -> String {
+    let plain = !word.is_empty()
+        && word.len() <= WORD_MOST
+        && word
+            .chars()
+            .all(|unit| unit.is_ascii_alphanumeric() || unit == '-');
+    if plain {
+        word.to_owned()
+    } else {
+        String::new()
+    }
 }
 
 #[cfg(test)]
@@ -192,6 +324,28 @@ mod tests {
     fn row(id: &str, here: bool, returning: &Value) -> Value {
         json!({"key": format!("session:{id}"), "here": here, "presence": {"kept": "h-old"},
             "returning": returning})
+    }
+
+    /// Lays what `rows` say on `records` as the daemon does, those let
+    /// go taken out first, and answers the ids passed over.
+    fn laid(records: &mut Vec<Value>, rows: &[Value]) -> Vec<String> {
+        let returns = said(rows.iter());
+        let passed = returns.let_go(records);
+        returns.laid(records, &place());
+        passed
+    }
+
+    /// Who brings each of `records` back and what its row says of it.
+    fn verdicts(records: &[Value]) -> Vec<(&str, &str)> {
+        records
+            .iter()
+            .map(|one| {
+                (
+                    one["returning"]["by"].as_str().unwrap_or("unsaid"),
+                    one["row"]["note"].as_str().unwrap_or(""),
+                )
+            })
+            .collect()
     }
 
     fn hand(id: &str, ran: &Value) -> Value {
@@ -219,7 +373,7 @@ mod tests {
                 &json!({"state": "asked", "hold": "h-new", "begins": "node", "ran": "strict"}),
             ),
         ];
-        laid(&mut records, rows.iter(), &place());
+        laid(&mut records, &rows);
         assert_eq!(
             records[0]["returning"],
             json!({"state": "waits", "begins": "hand", "cause": "begins-none", "ran": "none",
@@ -272,7 +426,7 @@ mod tests {
             hand("s-plain", &json!("none")),
             hand("s-padded", &json!("strict")),
         ];
-        laid(&mut records, rows.iter(), &place());
+        laid(&mut records, &rows);
         let said: Vec<(&str, &str)> = records
             .iter()
             .map(|one| {
@@ -283,8 +437,10 @@ mod tests {
             })
             .collect();
         let press = "ran in a fence, so only your Reopen brings it back";
-        let differs = "can't be reopened here: its node and its record disagree on its fence";
-        let unsaid = "can't be reopened here: its node doesn't say the fence it ran in";
+        let differs = "can't be reopened here: its node and its record disagree on its fence \
+                       \u{b7} Forget It clears its row";
+        let unsaid = "can't be reopened here: its node doesn't say the fence it ran in \
+                      \u{b7} Forget It clears its row";
         assert_eq!(
             said,
             [
@@ -318,7 +474,7 @@ mod tests {
             json!({"key": "session:s-bare", "here": true, "presence": {"session": "s-bare"}}),
             json!({"key": "session:s-null", "here": true, "returning": null}),
         ];
-        laid(&mut records, rows.iter(), &place());
+        laid(&mut records, &rows);
         for record in &records {
             assert!(
                 record.get("returning").is_none(),
@@ -340,7 +496,7 @@ mod tests {
             ),
             row("s-far", true, &json!({"state": "waits", "begins": "node"})),
         ];
-        laid(&mut records, rows.iter(), &place());
+        laid(&mut records, &rows);
         for record in &records {
             assert!(
                 record.get("returning").is_none() && record["row"]["note"] == "from the last boot",
@@ -349,43 +505,216 @@ mod tests {
         }
     }
 
+    // KP0L6A's ruling of 2026-12-11 on a row that says no word this
+    // daemon knows of who begins it: nothing by itself; at his press it
+    // is weighed by the fence it ran in as a hand's row is, and its
+    // note names the word its node said.
     #[test]
-    fn a_word_of_a_return_this_daemon_does_not_know_is_left_out() {
+    fn a_word_of_who_begins_it_this_daemon_does_not_know_waits_for_his_press() {
         let mut records = vec![
             offered("s-new", "boot"),
-            offered("s-odd", "boot"),
-            offered("s-long", "boot"),
+            fenced("s-odd", &json!("fence")),
+            fenced("s-loud", &json!("strict")),
+            offered("s-shape", "boot"),
+            offered("s-old", "boot"),
+            fenced("s-twice", &json!("fence")),
         ];
-        let long = format!("{}\u{e9}tail", "a".repeat(159));
         let rows = [
             row(
                 "s-new",
                 true,
-                &json!({"state": "waits", "begins": "both", "cause": 7, "ran": "loose",
+                &json!({"state": "waits", "begins": "both", "cause": 7, "ran": "none",
                     "hold": "no plain word"}),
             ),
             row(
                 "s-odd",
                 true,
-                &json!({"state": "resting", "begins": "hand", "ran": "none"}),
+                &json!({"state": "resting", "begins": "hand", "ran": "fence"}),
             ),
-            row("s-long", true, &json!({"state": "let-go", "why": long})),
+            row(
+                "s-loud",
+                true,
+                &json!({"state": "waits", "begins": "A WORD \u{b7} with marks", "ran": "fence"}),
+            ),
+            row("s-shape", true, &json!("soon")),
+            row("s-old", true, &json!({"state": "waits", "ran": "none"})),
+            row(
+                "s-twice",
+                true,
+                &json!({"state": "waits", "begins": "hand", "cause": "kept-twice",
+                    "ran": "fence"}),
+            ),
         ];
-        laid(&mut records, rows.iter(), &place());
+        let passed = laid(&mut records, &rows);
+        assert!(passed.is_empty(), "none of them was let go: {passed:?}");
         assert_eq!(
             records[0]["returning"],
-            json!({"state": "waits"}),
-            "each word it doesn't know, and a hold no window joins, is left out, and one \
-             whose node says nobody it knows begins it says nobody brings it back"
+            json!({"state": "waits", "ran": "none", "unread": "both", "by": "press"}),
+            "each word it doesn't know, and a hold no window joins, is left out, and the \
+             word of who begins it is kept apart for the row to name"
         );
         assert_eq!(
-            records[1]["returning"],
-            json!({}),
-            "a state it can't read lays an empty return, so one said badly isn't read as none"
+            records[5]["returning"],
+            json!({"state": "waits", "begins": "hand", "ran": "fence", "by": "press"}),
+            "a cause it doesn't know is dropped and the row weighed as any a hand begins"
+        );
+        let unknown = "a word this launcher doesn't know";
+        let press = "so only your Reopen brings it back";
+        assert_eq!(
+            verdicts(&records),
+            [
+                ("press", &*format!("its node says both, {unknown}, {press}")),
+                (
+                    "press",
+                    &*format!("its node says resting, {unknown}, {press}")
+                ),
+                (
+                    "none",
+                    &*format!(
+                        "can't be reopened here: its node says {unknown}, and its record \
+                         names another fence \u{b7} Forget It clears its row"
+                    )
+                ),
+                (
+                    "none",
+                    &*format!(
+                        "can't be reopened here: its node says {unknown}, and no fence it \
+                         ran in \u{b7} Forget It clears its row"
+                    )
+                ),
+                (
+                    "press",
+                    &*format!("its node doesn't say who begins it, {press}")
+                ),
+                ("press", &*format!("ran in a fence, {press}")),
+            ],
+            "none of them is the shell's to begin by itself, and each row says why"
+        );
+    }
+
+    // KP0L6A, 2026-12-11: its node lets a line go only where the session
+    // runs already, was carried away or another stands by its address,
+    // so one let go is offered no row and no press; with a hold named it
+    // is joined as any.
+    #[test]
+    fn one_its_node_let_go_is_offered_no_more_unless_its_row_names_a_hold() {
+        let mut far = offered("s-far", "boot");
+        far["session"]["machine"] = json!("skiff");
+        let mut records = vec![
+            offered("s-gone", "boot"),
+            offered("s-held", "boot"),
+            offered("s-stays", "boot"),
+            offered("s-given", "given"),
+            far,
+        ];
+        let let_go = json!({"state": "let-go", "why": "it runs already"});
+        let rows = [
+            row("s-gone", true, &let_go),
+            row("s-held", true, &json!({"state": "let-go", "hold": "h-new"})),
+            row(
+                "s-stays",
+                true,
+                &json!({"state": "waits", "begins": "hand", "ran": "none"}),
+            ),
+            row("s-given", true, &let_go),
+            row("s-far", true, &let_go),
+        ];
+        let passed = laid(&mut records, &rows);
+        assert_eq!(
+            passed,
+            ["s-gone"],
+            "only one the boot ended here, let go with no hold, is passed over"
+        );
+        let left: Vec<&str> = records
+            .iter()
+            .filter_map(|one| one["session"]["id"].as_str())
+            .collect();
+        assert_eq!(
+            left,
+            ["s-held", "s-stays", "s-given", "s-far"],
+            "and it alone is offered no more"
         );
         assert_eq!(
-            records[2]["returning"],
-            json!({"state": "let-go", "why": "a".repeat(159)}),
+            records[0]["returning"],
+            json!({"state": "let-go", "hold": "h-new", "by": "hold"}),
+            "one let go whose row names a hold is joined there"
+        );
+        assert_eq!(
+            records[0]["row"]["note"], "runs already, so Reopen only opens its window",
+            "and its row says so"
+        );
+    }
+
+    // Q6MSGA and KP0L6A, 2026-12-11: a row names a hold whatever its
+    // state and whoever begins it, and a reader that would begin the
+    // session joins that hold and begins nothing.
+    #[test]
+    fn a_hold_its_row_names_is_joined_whatever_else_the_row_says() {
+        let mut records = vec![
+            fenced("s-hand", &json!("fence")),
+            offered("s-failed", "boot"),
+            offered("s-odd", "boot"),
+        ];
+        let mut differs = hand("s-hand", &json!("strict"));
+        differs["returning"]["hold"] = json!("h-1");
+        let rows = [
+            differs,
+            row(
+                "s-failed",
+                true,
+                &json!({"state": "failed", "begins": "hand", "cause": "refused", "hold": "h-2"}),
+            ),
+            row("s-odd", true, &json!({"state": "resting", "hold": "h-3"})),
+        ];
+        laid(&mut records, &rows);
+        let joins = "runs already, so Reopen only opens its window";
+        assert_eq!(
+            verdicts(&records),
+            [("hold", joins), ("hold", joins), ("hold", joins)],
+            "a fence its record names otherwise, none said, or a state unknown: each is joined"
+        );
+    }
+
+    #[test]
+    fn those_passed_over_are_said_once_for_each_set_of_them() {
+        let mut said = Vec::new();
+        assert_eq!(
+            passed_line(&mut said, &["s-b".to_owned(), "s-a".to_owned()]).as_deref(),
+            Some(
+                "agents: 2 of the sessions the last boot ended offered no more, since its \
+                 node let each go and names no hold of it: s-a, s-b"
+            ),
+            "how many, and which by their sessions' ids"
+        );
+        assert_eq!(
+            passed_line(&mut said, &["s-a".to_owned(), "s-b".to_owned()]),
+            None,
+            "the same ones in another order are said no second time"
+        );
+        assert_eq!(
+            passed_line(&mut said, &[]),
+            None,
+            "none passed says nothing"
+        );
+        assert!(
+            passed_line(&mut said, &["s-a".to_owned()]).is_some(),
+            "another set of them is said"
+        );
+    }
+
+    #[test]
+    fn the_nodes_line_is_kept_to_its_most_bytes() {
+        let mut records = vec![offered("s-long", "boot")];
+        let long = format!("{}\u{e9}tail", "a".repeat(159));
+        let rows = [row(
+            "s-long",
+            true,
+            &json!({"state": "waits", "begins": "node", "why": long}),
+        )];
+        laid(&mut records, &rows);
+        assert_eq!(
+            records[0]["returning"],
+            json!({"state": "waits", "begins": "node", "why": "a".repeat(159), "by": "node"}),
             "the node's line is kept to 160 bytes, cut before a letter it would split"
         );
     }
