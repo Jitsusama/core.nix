@@ -576,17 +576,19 @@ class Desktop:  # The helpers every area shares, as one machine's desktop.
 
         A walk into Calendars ran out on 2026-12-11 with its place still waiting, and nothing
         kept said whether the shell never asked or the reader never answered. So a failure
-        inside prints the shell's own lines matching `words` (a journalctl --grep) since it
-        began, then these user units as systemd has them with the last they logged, and is
-        raised as it was.
+        inside prints the shell's own reports that open with one of `words` (alternatives of
+        a journalctl --grep, letter for letter: every `showing` report names its rows, and a
+        loose match printed each of them) since it began, then these user units as systemd
+        has them with the last they logged, and is raised as it was.
         """
         since = self.mark()
         try:
             yield
         except AssertionError:
+            opening = shlex.quote(rf"report\[({words})")
             read = (
                 "journalctl --user --unit=quickshell --no-pager --output=short-precise"
-                f" --after-cursor={shlex.quote(since)} --grep={shlex.quote(words)};"
+                f" --after-cursor={shlex.quote(since)} --case-sensitive --grep={opening};"
                 f" systemctl --user status --no-pager --lines=30 {units}"
             )
             print(textwrap.indent(self.diagnosis(read), "  "))
