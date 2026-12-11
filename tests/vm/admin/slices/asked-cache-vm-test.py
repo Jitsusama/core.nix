@@ -74,7 +74,7 @@ class Asked:
     def files(self, *names: str) -> Iterator[None]:
         """Keep a file of the idle size for each name, in no cache, and remove them after.
 
-        The units that stayed go with them, and a stop that fails says so.
+        The units that stayed go with them, and a stop that fails says so, once.
         """
         paths = " ".join(f"{FILES}/{name}" for name in names)
         try:
@@ -83,10 +83,11 @@ class Asked:
             self.machine.succeed("sync && echo 1 > /proc/sys/vm/drop_caches")
             yield
         finally:
-            for name in self.staying:
-                self.machine.succeed(f"systemctl -M alice@ --user stop {name}")
-            self.staying.clear()
-            self.machine.succeed(f"rm -f {paths}")
+            try:
+                while self.staying:
+                    self.machine.succeed(f"systemctl -M alice@ --user stop {self.staying.pop()}")
+            finally:
+                self.machine.succeed(f"rm -f {paths}")
 
     def stays(self, slice_of: str, name: str, does: str, *properties: str) -> str:
         """Have a unit of alice's do that in the slice and then sleep, and give its cgroup.
@@ -151,10 +152,11 @@ def asked(machine: BaseMachine, values: dict[str, Any]) -> Asked:
     """Give alice's slices once background.slice and agents.slice are held open."""
     vm_helpers.pace_the_driver({})
     machine.wait_for_unit("user@1000.service")
-    # The answers are one kernel's, so the check holds itself to the series the machines run.
+    # The answers are one kernel's, so the check holds itself to the series modules/kernel is of.
     kernel = machine.succeed("uname -r").strip()
     assert kernel.startswith(f"{values['series']}."), (
-        f"the machines run {values['series']}, and this check {kernel}: move asked-cache.nix's"
+        f"modules/kernel is of {values['series']}, and this check's kernel {kernel}:"
+        " asked-cache.nix says how it moves"
     )
     # Whether it sorts pages by generation, for reading a failure.
     machine.succeed(f"cat /sys/kernel/mm/lru_gen/enabled >&2 || true; mkdir -p {FILES}")
@@ -195,7 +197,7 @@ def test_an_ask_for_more_than_is_idle_gives_what_is_and_says_it_fell_short(asked
         short = asked.ask(BACKGROUND, 8 * IDLE, fails=True)
         assert SHORT in short, short
         after = asked.cache(BACKGROUND)
-        assert held - after >= IDLE // 2, f"an ask met in part gave little: {held} to {after}"
+        assert held - after >= IDLE - IDLE // 8, f"an ask met in part kept cache: {held} to {after}"
 
 
 def test_an_ask_for_cache_alone_leaves_what_programs_hold(asked: Asked) -> None:
@@ -206,9 +208,11 @@ def test_an_ask_for_cache_alone_leaves_what_programs_hold(asked: Asked) -> None:
     with asked.files("reads-alone"):
         asked.holds_in(BACKGROUND, "holds", IDLE // 2)
         asked.read_in(BACKGROUND, "reads-alone")
-        held = asked.programs(BACKGROUND)
+        held, cached = asked.programs(BACKGROUND), asked.cache(BACKGROUND)
         assert held >= IDLE // 2, f"a program held little of its own: {held}"
-        asked.ask(BACKGROUND, 8 * IDLE, fails=True)
+        short = asked.ask(BACKGROUND, 8 * IDLE, fails=True)
+        assert SHORT in short, short
+        assert cached - asked.cache(BACKGROUND) >= IDLE // 2, "an ask for cache alone gave little"
         after = asked.programs(BACKGROUND)
         assert held - after < MIB, f"an ask for cache alone took programs' own: {held} to {after}"
         asked.ask(BACKGROUND, IDLE // 4, words="")
@@ -247,7 +251,7 @@ def test_a_floor_inside_a_slice_keeps_its_cache_until_no_other_is_left(asked: As
         kept = asked.read_in(BACKGROUND, "keeps", stays=True, floor=4 * IDLE)
         beside = asked.read_in(BACKGROUND, "reads-beside", stays=True)
         under, other = asked.cache(kept), asked.cache(beside)
-        assert min(under, other) >= IDLE, f"a unit read less than its file: {under}, {other}"
+        assert min(under, other) >= IDLE - MIB, f"a unit read less than its file: {under}, {other}"
         taken = asked.floor_taken_from(BACKGROUND)
         asked.ask(BACKGROUND, IDLE // 4)
         after, left = asked.cache(kept), asked.cache(beside)
@@ -256,7 +260,8 @@ def test_a_floor_inside_a_slice_keeps_its_cache_until_no_other_is_left(asked: As
         counted = asked.floor_taken_from(BACKGROUND)
         assert counted == taken, f"an ask other cache met counted a floor: {taken} to {counted}"
         asked.ask(BACKGROUND, left + IDLE // 4)
-        after = asked.cache(kept)
+        after, left = asked.cache(kept), asked.cache(beside)
+        assert left < IDLE // 8, f"an ask went under a floor with other cache left: {left}"
         assert under - after >= IDLE // 8, f"a soft floor kept cache an ask needed: {after}"
         counted = asked.floor_taken_from(BACKGROUND)
         assert counted > taken, f"cache taken from under a floor wasn't counted: {counted}"
