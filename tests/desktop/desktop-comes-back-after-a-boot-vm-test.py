@@ -31,11 +31,12 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import shlex
 import time
 from typing import TYPE_CHECKING
 
 import vm_helpers
-from desktop_session import ARRANGED, handing, kept, presents, retry, sitting
+from desktop_session import ARRANGED, PI_PRESENCE, handing, kept, presents, retry, sitting
 
 if TYPE_CHECKING:
     from desktop_session import Desktop, Sits
@@ -56,6 +57,10 @@ FENCED = "0b01-fenced"
 UNLISTED = "0b01-unlisted"
 # What the node's journal says at its first look where it was started to begin none.
 BEGINS_NONE = "this node was started to begin no session again after a boot"
+# What the shell's journal says where the boot before kept no place for any window.
+NO_PLACES = "the boot before this one kept no places, so this start reopens none by itself"
+# Reopen Them All, as the launcher lists it.
+REOPEN_ALL = "collection:agents\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
 
 
 def fence(session: str) -> str:
@@ -113,8 +118,8 @@ def laid_down(
             timeout=dt.timedelta(seconds=120),
         )
         presents(desktop, one, f"BOOT{at:02}", record(one))
-    first = begun(desktop, FENCED)[0].split()[1]
-    assert first == "fence", f"{FENCED} was first begun under {first}, not the fence"
+        first = begun(desktop, one)[0].split()[1]
+        assert first == fence(one), f"{one} was first begun under {first}, not {fence(one)}"
     prefix = windowed[0][:5]
     aside = windowed[-1]
 
@@ -154,6 +159,38 @@ def laid_down(
     return sat
 
 
+def begins_none(desktop: Desktop) -> bool:
+    """Say whether this machine's node was started to begin none after a boot, as Joel's is."""
+    said = desktop.as_account("systemctl --user show mycelium --property=Environment")
+    return "MYCELIUM_BOOT_BEGINS_NONE" in said
+
+
+def cleared(desktop: Desktop) -> None:
+    """End each stand-in a test before left, with its record and the harness's list."""
+    # A pattern its own shell's words don't match, so pkill ends only the stand-ins.
+    desktop.as_account(
+        f"rm -f {PI_PRESENCE}/boot*.json ~/.local/state/pi/restore.json;"
+        " pkill -f 'sleep 60[0]'; true"
+    )
+
+    def gone(last: bool) -> bool:
+        left = [one for one in desktop.windows() if "pi --session 0b0" in (one["title"] or "")]
+        held = desktop.as_account("mycelium --realm harbour holds")
+        ended = not left and '"0b0' not in held
+        assert ended or not last, f"a test before left sessions: windows {left}, holds {held}"
+        return ended
+
+    retry(gone, timeout=dt.timedelta(seconds=60))
+
+
+def says_its_record(desktop: Desktop, sessions: tuple[str, ...], said: set[str]) -> None:
+    """Say the record of each begun since the boot that hasn't said one, as pi does."""
+    for at, one in enumerate(sessions):
+        if one not in said and begun(desktop, one):
+            presents(desktop, one, f"BOOT{at:02}", record(one))
+            said.add(one)
+
+
 def booted_again(desktop: Desktop) -> None:
     """Power the machine off and start it, as a restart of Joel's does, to the shell's start.
 
@@ -178,10 +215,7 @@ def came_back(
     said: set[str] = set()
     deadline = time.monotonic() + (BACK * vm_helpers.pace(vm_helpers.busyness())).total_seconds()
     while True:
-        for at, one in enumerate(every):
-            if one not in said and begun(desktop, one):
-                presents(desktop, one, f"BOOT{at:02}", record(one))
-                said.add(one)
+        says_its_record(desktop, every, said)
         now = sitting(desktop, prefix)
         if said >= listed and now == sat and SETTLED in (read := journalled(desktop)):
             return read
@@ -214,9 +248,7 @@ def test_a_boot_brings_each_session_back_once_as_it_was_and_tells_none(desktop: 
     sat = laid_down(desktop, windowed, quiet)
     booted_again(desktop)
     read = came_back(desktop, windowed, quiet, sat)
-    word = "MYCELIUM_BOOT_BEGINS_NONE" in desktop.as_account(
-        "systemctl --user show mycelium --property=Environment"
-    )
+    word = begins_none(desktop)
 
     def looked(last: bool) -> bool:
         node = journalled(desktop, "mycelium")
@@ -265,3 +297,72 @@ def test_a_boot_brings_each_session_back_once_as_it_was_and_tells_none(desktop: 
         line for line in read.splitlines() if "told to carry on" in line and BRINGS not in line
     ]
     assert not carried, f"a boot nobody pressed told a session to carry on: {carried}"
+
+
+def test_a_boot_that_kept_no_places_begins_none_unasked_and_his_press_brings_each_once(
+    desktop: Desktop,
+) -> None:
+    """Where the boot before kept no places, the shell begins none itself, and says so.
+
+    Which session had a window isn't known then, and each would get one. With the node told
+    to begin none, nothing runs until Reopen Them All, which begins each once, in a window.
+    With that word off the node's look begins each with no window, and his press then gives
+    each a window joined to its hold and begins none a second time.
+    """
+    cleared(desktop)
+    sessions = ("0b02-one", "0b02-two")
+    laid_down(desktop, sessions, ())
+    # As a boot whose agents daemon kept none: it is stopped, and no place is on file.
+    desktop.as_account("systemctl --user stop agents")
+    kept(desktop, ARRANGED, {"v": 1, "boots": {}, "others": {}})
+    booted_again(desktop)
+    word = begins_none(desktop)
+    said: set[str] = set()
+
+    def decided(last: bool) -> bool:
+        says_its_record(desktop, sessions, said)
+        shell, node = journalled(desktop), journalled(desktop, "mycelium")
+        looked = BEGINS_NONE in node if word else said == set(sessions)
+        whole = NO_PLACES in shell and looked
+        assert whole or not last, (
+            f"the shell didn't say it reopens none, or its node's look hasn't come (begun"
+            f" {sorted(said)}); the shell said:\n{shell}\nand its node said:\n{node}"
+        )
+        return whole
+
+    retry(decided, timeout=BACK)
+    before = {one: begun(desktop, one) for one in sessions}
+    offered = [
+        row
+        for row in desktop.as_account("qs ipc call launcher list").splitlines()
+        if "0b02" in row or "reopen" in row.lower()
+    ]
+    print(
+        f"the node is {'told to begin none' if word else 'left to begin each'} after a boot"
+        f" that kept no places; begun before his press: {before}; the launcher offers:"
+        f" {offered}; the shell said:\n{journalled(desktop)}\n"
+        f"and its node said:\n{journalled(desktop, 'mycelium')}"
+    )
+    wanted = 0 if word else 1
+    assert all(len(starts) == wanted for starts in before.values()), (
+        f"before his press each was to be begun {wanted} times: {before}"
+    )
+    assert not sitting(desktop, "0b02-"), (
+        f"a boot that kept no places opened a window unasked: {sitting(desktop, '0b02-')}"
+    )
+    ran = desktop.as_account(f"qs ipc call launcher run {shlex.quote(REOPEN_ALL)}; true")
+
+    def in_windows(last: bool) -> bool:
+        says_its_record(desktop, sessions, said)
+        now = sitting(desktop, "0b02-")
+        whole = set(sessions) <= set(now)
+        assert whole or not last, (
+            f"Reopen Them All, answered {ran.strip()!r}, gave no window to each of {sessions}:"
+            f" {now}; the launcher offered {offered}; the shell said:\n{journalled(desktop)}"
+        )
+        return whole
+
+    retry(in_windows, timeout=BACK)
+    for one in sessions:
+        starts = begun(desktop, one)
+        assert len(starts) == 1, f"{one} was begun {len(starts)} times by his press: {starts}"
