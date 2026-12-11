@@ -3997,9 +3997,9 @@ owing=$(trained "${many_on}" "${owing_head}")
 # ahead stays over thirty minutes ahead for an hour of that, and
 # the spent one only ages. The one too old to ride is dated by a
 # read of its own, below. Until the change after 11 December
-# 2026's twelfth they were dated 1900 ahead and 1600 back, so the
-# case went red, by a room's load alone, where 100 seconds passed
-# between the two reads.
+# 2026's twelfth the word ahead was dated 1900 ahead and the one
+# too old to ride 1600 back, so the case went red, by a room's
+# load alone, where 100 seconds passed between the two reads.
 many_at=$(date +%s)
 aged_head=$(adds_more "${many_on}" aged)
 spent_head=$(adds_more "${many_on}" spent)
@@ -4044,17 +4044,19 @@ kept=$(made)
 pass "${kept}"
 peer_moves > /dev/null
 # The word too old to ride is dated last, by a clock read of its
-# own, with its one push between that read and the landing's: it
-# rides at 1500 seconds or under and is spent past 1800, so dated
-# 1510 back it is said for 290 seconds from the read, where this
-# clock isn't set back 10 or more in them. Until the change after
-# 11 December 2026's fourteenth it was dated with the rest, so
-# the pushes, the making, its pass and a peer's move ran inside
-# those 290 seconds, and the case went red by a room's load alone
-# where they took them. They also absorbed a clock set back by as
-# many seconds as they took, which one push no longer does.
+# own, with its making, its one push and the landing's opening
+# between that read and the landing's own: it rides at 1500
+# seconds or under and is spent past 1800, so dated 1650 back it
+# is said for 150 seconds from the read, and where this clock is
+# set back by under 150 in them. Until the change after 11
+# December 2026's fourteenth it was dated with the rest, so the
+# pushes, the making, its pass and a peer's move ran inside its
+# seconds, and the case went red by a room's load alone where
+# they took them. Until the change after that day's sixteenth it
+# was dated 1510 back: said for 290 seconds from the read, and
+# red where the clock was set back 10.
 aged_at=$(date +%s)
-aged=$(trained "${many_on}" "${aged_head}" "$((aged_at - 1510))")
+aged=$(trained "${many_on}" "${aged_head}" "$((aged_at - 1650))")
 says "${aged}"
 PATH="${work}/odd-held:${PATH}" \
   rode goes "1 riders on passes said on origin, not kept here: ${left_head}, of" \

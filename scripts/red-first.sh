@@ -962,12 +962,32 @@ names=$(sort -u <<< "${found}" | sed '/^$/d')
 # main's code below holds as changed and so are asked of the run
 # with the tests added; and those only a commit of another kind
 # changed, which main's code holds as BASE did, so no run here says
-# anything of their new words. Each is said and counted in the line
-# the run ends on, and nothing is refused by any: a test that stood
+# anything of their new words. Each is said, and counted in the line
+# a run that ends 0 ends on, and nothing is refused by any, though
+# those asked of the run ride it: one that kills its test program
+# takes the results of the tests added in it too. A test that stood
 # and fails on main's code was made red by the change as an added
 # one is, and one that passes there may be one weakened, which is
 # its reader's to say. Where nothing is built none is run, and the
-# line says so.
+# line says so. One a `test` commit changed and a later commit laid
+# back as BASE held it is none of them: the head leaves it as it
+# stood. Until the change after 11 December 2026's sixteenth such
+# a test was said and counted.
+#
+# The lines of the first list the second lacks, and those it holds.
+# No `comm` tells them apart: until that same change three did,
+# here, before main's code is cloned, and the suite's case of a
+# config laid by the last program run before cargo lays it at the
+# first `comm -23`, so it was laid before the look it is to be
+# laid after and the case held nothing of the second look.
+lacked() {
+  awk 'NR == FNR { held[$0] = 1; next } $0 != "" && !($0 in held)' \
+    <(printf '%s\n' "$2") <(printf '%s\n' "$1")
+}
+shared() {
+  awk 'NR == FNR { held[$0] = 1; next } $0 != "" && ($0 in held)' \
+    <(printf '%s\n' "$2") <(printf '%s\n' "$1")
+}
 stood_shown=$(stood_by <<< "${shown}")
 stood_whole=$(cut -f 2 <<< "${stood_shown}" | sort -u | sed '/^$/d')
 stood_tested=""
@@ -981,12 +1001,10 @@ while read -r sha subject; do
   stood_tested+=${stood_shown}$'\n'
 done <<< "${stood_commits}"
 stood_tested=$(cut -f 2 <<< "${stood_tested}" | sort -u | sed '/^$/d')
-stood_tested=$(comm -23 <(printf '%s\n' "${stood_tested}") <(printf '%s\n' "${names}") |
-  sed '/^$/d')
-stood_loose=$(comm -23 <(printf '%s\n' "${stood_whole}") <(printf '%s\n' "${names}") |
-  sed '/^$/d')
-stood_loose=$(comm -23 <(printf '%s\n' "${stood_loose}") <(printf '%s\n' "${stood_tested}") |
-  sed '/^$/d')
+stood_tested=$(shared "${stood_tested}" "${stood_whole}")
+stood_tested=$(lacked "${stood_tested}" "${names}")
+stood_loose=$(lacked "${stood_whole}" "${names}")
+stood_loose=$(lacked "${stood_loose}" "${stood_tested}")
 stood_said="Tests that stood, changed: 0."
 # Those of them no run here says anything of, each on a line, and
 # `stood_unrun` their count.

@@ -2761,12 +2761,19 @@ rm "${work}/tmp-home/Cargo.toml"
 # told from the other tests, by the last program run before cargo
 # is, where until the change after 7 December 2026's sixth it was
 # laid as the tree of main's code is written, many runs of git
-# before.
+# before. And only once a file is laid in the clone, which is laid
+# out straight after the first look and not before: until the
+# change after 11 December 2026's sixteenth it was laid at the
+# run's first `comm -23` wherever that came, which for one change
+# was before the clone, so the first look caught it and the case
+# held nothing of the second. The file is found by a glob the
+# shell lays itself: the bash of nix's sandbox holds no `compgen`.
 mkdir "${work}/late" "${work}/tmp-late"
 real_comm=$(command -v comm)
 printf '#!%s\n' "${BASH}" > "${work}/late/comm"
 cat >> "${work}/late/comm" << LATE
-if [[ \$1 == -23 ]]; then
+cloned=("${work}/tmp-late"/*/tree/*)
+if [[ \$1 == -23 && -e \${cloned[0]} ]]; then
   mkdir -p "${work}/tmp-late/.cargo"
   touch "${work}/tmp-late/.cargo/config.toml"
 fi
