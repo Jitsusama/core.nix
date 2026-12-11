@@ -3456,6 +3456,13 @@ if [[ ${said} != *"nothing landed"* || ${said} == *"main is now"* ]]; then
     "nothing landed: ${said}" >&2
   failed=1
 fi
+# The making's own sentence, so the landing's read refusing in its
+# place, were the false git to set main back a fetch early, is seen.
+if [[ ${said} != *"since this landing last read it"* ]]; then
+  echo "FAIL and it is the making's read of main that refuses it:" \
+    "${said}" >&2
+  failed=1
+fi
 fetches=$(wc -l < "${work}/set-back-between/fetches")
 if ((fetches < 2)); then
   echo "FAIL the case of a main set back as a landing ran set main back:" \
@@ -3478,10 +3485,11 @@ git fetch -q origin refs/heads/main
 # the very main the tip was made on, says nothing the push can be
 # held to: read as the commit it names it would be leased as one, and
 # read as no record the push would be held to whatever main the
-# landing read, a main set back among them. The landing ends at its
-# start, nothing laid or pushed, and the train made again records its
-# main and lands. Until the change after 11 December 2026's fourth
-# such a word was read as the commit it names, and landed.
+# landing read, a main set back among them. The landing ends with
+# nothing laid or pushed, and the train made again, main not having
+# moved, is the same tip with its main recorded, and lands. Until
+# the change after 11 December 2026's fourth such a word was read as
+# the commit it names, and landed.
 odd_main=$(git ls-remote origin refs/heads/main | cut -f 1)
 odd_head=$(adds_more "${odd_main}" odd-record)
 rode goes "riding ${odd_head:0:12}" \
@@ -3518,9 +3526,14 @@ points refs/heads/main "${odd_main}" \
 rode goes "riding ${odd_head:0:12}" \
   "the train whose record read a tag's id is made again" make "${odd_head}"
 again=$(made)
-pass "${again}"
-rode goes "main is now ${again:0:12}" \
-  "and lands, its main recorded by the making" land "${again}"
+if [[ ${again} != "${kept}" ]]; then
+  echo "FAIL and made again on a main that hasn't moved it is the same" \
+    "tip: ${kept} was made, and ${again} again" >&2
+  failed=1
+fi
+rode goes "main is now ${kept:0:12}" \
+  "and lands on the pass it had, its main recorded by the making" \
+  land "${kept}"
 
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it as itself,
