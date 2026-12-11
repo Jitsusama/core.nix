@@ -9,6 +9,7 @@
 use std::fs;
 
 use pineapple::pause::carry::{AGAIN_MS, Carrier, Gift};
+use pineapple::pause::typed::after;
 use serde_json::{Value, json};
 
 use super::super::carry::{gave, heard, keep};
@@ -231,4 +232,40 @@ fn a_typed_resume_names_a_machine_whose_give_hasnt_answered_and_one_holding_some
          noted as lacking it, nor the one that took the resume"
     );
     let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_typed_resume_says_whether_what_is_noted_of_a_stop_resumed_here_went_unread() {
+    let record = heard("slack:C1:1.000000");
+    let rows = [
+        ("torn-resumed", Some(resumed(&record)), Some("{"), true),
+        ("torn-standing", Some(record.clone()), Some("{"), false),
+        ("read-resumed", Some(resumed(&record)), Some("{}"), false),
+        ("unlisted", None, None, true),
+    ];
+    for (case, kept, note, unread) in rows {
+        let state = scratch(&format!("node-vouched-typed-{case}"));
+        if let Some(kept) = kept {
+            keep(&state, NAME, &kept);
+        }
+        let notes = state.join("carried");
+        match note {
+            Some(note) => {
+                fs::create_dir_all(&notes).expect("a folder for notes");
+                fs::write(notes.join(format!("{NAME}.json")), note).expect("a note");
+            }
+            // A file in the folder's place lists nothing.
+            None => fs::write(&notes, "").expect("a file in the notes' place"),
+        }
+
+        assert_eq!(
+            after(&state).1.carried_unread,
+            unread,
+            "{case}: a note of a stop resumed here that is torn names no machine \
+             though one may hold the stop, as notes that can't be listed name none, \
+             so a resume typed is told; not for a note that reads, nor one of a \
+             stop that stands, which the daemon gives again whole"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
 }

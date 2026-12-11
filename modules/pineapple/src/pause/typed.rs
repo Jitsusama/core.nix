@@ -74,6 +74,10 @@ pub struct Beside {
     /// machine doesn't wait to be tried again, so until then its
     /// agents may stay stopped whatever was undone here.
     pub carried: Vec<String>,
+    /// Whether what is noted of such a stop went unread, so that a
+    /// machine holding it may be named by nothing here and given the
+    /// resume by no look until the note reads again.
+    pub carried_unread: bool,
 }
 
 /// What [`line()`] says of the machines still to be given a stop's
@@ -81,8 +85,22 @@ pub struct Beside {
 /// hold no copy; of which stop nothing either, since it may be one
 /// resumed before this; and of when only that the daemon tries, a
 /// machine out of reach waiting up to an hour between tries and one
-/// whose node refuses the resume being asked each minute.
+/// whose node refuses the resume being asked each minute. And where
+/// what is noted of such a stop went unread it says so, since a
+/// machine that note names is given no resume until it reads.
 fn carried(beside: &Beside) -> String {
+    let unread = if beside.carried_unread {
+        "; what other machines were given of a stop resumed here couldn't be read, so \
+         agents on one may stay stopped until it reads again"
+    } else {
+        ""
+    };
+    format!("{}{unread}", owed(beside))
+}
+
+/// What [`carried`] says of each machine named as still owed a
+/// resume.
+fn owed(beside: &Beside) -> String {
     let machines: Vec<&str> = beside.carried.iter().map(String::as_str).collect();
     match machines.len() {
         0 => String::new(),
@@ -158,9 +176,9 @@ fn left_paused(what: &str) -> String {
 /// with that realm named, as its script names it (src/pause/stop.sh);
 /// the line names the realm as its mark does, a file's name. Each
 /// other machine that holds, or may hold, a copy of a stop resumed
-/// is named as still to be given the resume at the daemon's next
-/// look, which alone gives it, and its agents are among those not
-/// said to carry on.
+/// is named as still owed the resume, which the daemon alone gives,
+/// at a look where the machine doesn't wait to be tried again, and
+/// its agents are among those not said to carry on.
 #[must_use]
 pub fn line(typed: &Typed) -> String {
     let short = |names: &[String]| -> Vec<String> {
@@ -306,12 +324,14 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
     let held = holds.is_some();
     let unread = holds.or_else(|| first_unread(&stops, &unread));
     let narrower = live().filter(|stop| !whole(stop)).count();
+    let (carried, carried_unread) = carry::resume_owed(state);
     let beside = Beside {
         narrower,
         unread,
         held,
         unpaused: unpaused.first().map(str::to_owned),
-        carried: carry::resume_owed(state),
+        carried,
+        carried_unread,
     };
     (stands, beside)
 }

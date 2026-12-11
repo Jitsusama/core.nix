@@ -49,7 +49,11 @@
 //! that is heard again under its name once the daemon started since
 //! has looked: that daemon sees it begin. And each machine let go
 //! is told in the journal, the one line that says a resume or an
-//! end was never asked of it.
+//! end was never asked of it. It is told once its look ends, and
+//! the note is written without the machine before that, so a
+//! restart in between loses the line, as it loses a machine left
+//! out its own (`left.rs`): the machine did lack the stop, and
+//! nothing says so after.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -238,21 +242,29 @@ impl Begun {
     /// read which stops are kept sees none begin, and a name once
     /// found never begins again, so a record a look couldn't see, as
     /// where the folder wouldn't list, is no new stop when it is
-    /// back.
-    pub(super) fn look(&mut self, state: &Path) {
-        let Some(names) = listed(&state.join("stops")) else {
-            return;
-        };
-        for name in names {
+    /// back. A note counts that is held in mind alone, among
+    /// `unwritten`, where it took no write. And each stop this look
+    /// `read`, which it goes on to give, is found by it whatever the
+    /// listing says, so none is given ahead of a look that sees it
+    /// begin.
+    pub(super) fn look<'a>(
+        &mut self,
+        state: &Path,
+        read: impl Iterator<Item = &'a str>,
+        unwritten: &BTreeMap<String, Note>,
+    ) {
+        let names = listed(&state.join("stops"));
+        for name in names.iter().flatten() {
             let note = state.join(CARRIED).join(format!("{name}.json"));
-            let unnoted = matches!(note.try_exists(), Ok(false));
-            let began = self.looked && !self.seen.contains(&name) && !every::is(&name) && unnoted;
+            let unnoted = matches!(note.try_exists(), Ok(false)) && !unwritten.contains_key(name);
+            let began = self.looked && !self.seen.contains(name) && !every::is(name) && unnoted;
             if began {
                 self.since.insert(name.clone(), BTreeSet::new());
             }
-            self.seen.insert(name);
+            self.seen.insert(name.clone());
         }
-        self.looked = true;
+        self.seen.extend(read.map(str::to_owned));
+        self.looked |= names.is_some();
     }
 
     /// Whether nothing of the stop kept under `name` was ever put to
@@ -415,6 +427,7 @@ pub(super) fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::ffi::OsString;
     use std::fs;
 
@@ -433,9 +446,10 @@ mod tests {
         let keep = |name: &str| fs::write(stops.join(format!("{name}.json")), "{}");
         keep("old").expect("a stop kept before the first look");
         let mut begun = Begun::default();
-        begun.look(&state);
+        let look = |begun: &mut Begun| begun.look(&state, [].into_iter(), &BTreeMap::new());
+        look(&mut begun);
         keep("new").expect("a stop kept since");
-        begun.look(&state);
+        look(&mut begun);
         let seen = (begun.unput("old", "room"), begun.unput("new", "room"));
         let at = |machine: &str| {
             [Reached {
@@ -450,10 +464,10 @@ mod tests {
         begun.put("new", &at("mac"));
         begun.unmade("new", "room");
         fs::remove_file(stops.join("new.json")).expect("kept here no longer");
-        begun.look(&state);
+        look(&mut begun);
         let ended = begun.unput("new", "room");
         keep("new").expect("kept again under its name");
-        begun.look(&state);
+        look(&mut begun);
         let again = (begun.unput("new", "room"), begun.unput("new", "mac"));
         assert_eq!(
             (seen, put, ended, again),
@@ -463,6 +477,40 @@ mod tests {
              again once that is known to have left nothing; what is known of it \
              outlasts the stop, for its end, and holds of one kept again under its \
              name, which begins nothing anew"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+
+    #[test]
+    fn no_stop_begins_that_a_look_read_unlisted_or_that_a_note_held_in_mind_names() {
+        let state = std::env::temp_dir().join(format!("pineapple-given-{}", std::process::id()));
+        let stops = state.join("stops");
+        fs::create_dir_all(&stops).expect("a folder for stops");
+        let mut begun = Begun::default();
+        let none = BTreeMap::new();
+        begun.look(&state, [].into_iter(), &none);
+        // The folder lists no longer, a file standing in its place,
+        // at a look that read a stop all the same.
+        fs::remove_dir(&stops).expect("the folder gone");
+        fs::write(&stops, "").expect("a file in its place");
+        begun.look(&state, ["read"].into_iter(), &none);
+        fs::remove_file(&stops).expect("the file gone");
+        fs::create_dir(&stops).expect("the folder back");
+        let keep = |name: &str| fs::write(stops.join(format!("{name}.json")), "{}");
+        keep("read").expect("the stop the look read");
+        keep("minded").expect("a stop whose note took no write");
+        keep("new").expect("a stop kept since");
+        let minded = BTreeMap::from([("minded".to_owned(), Note::default())]);
+
+        begun.look(&state, [].into_iter(), &minded);
+
+        let unput = |name: &str| begun.unput(name, "room");
+        assert_eq!(
+            (unput("read"), unput("minded"), unput("new")),
+            (false, false, true),
+            "a stop a look read, and so gave, where the folder wouldn't list is one it \
+             found, and one whose note is held in mind alone is noted: neither is \
+             seen to begin, as a stop first found with neither is"
         );
         let _ = fs::remove_dir_all(&state);
     }

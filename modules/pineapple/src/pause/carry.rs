@@ -104,8 +104,8 @@
 //! since another stop failed there, is noted as lacking it, where
 //! this daemon saw the stop begin (`note.rs`): it is owed the stop
 //! while that stands, and is let go unasked at the stop's resume or
-//! end, which the journal is told, where one that may hold it is
-//! asked each. No other daemon takes the note's word for it, and
+//! end, which the journal is told once that look ends, where one
+//! that may hold it is asked each. No other daemon takes the note's word for it, and
 //! none is noted so of Joel's stop on everything.
 //! An act asked of a node is built to end 1 there too, by its owners'
 //! word on 10 Dec, never the 69 of one that reached no machine.
@@ -161,8 +161,8 @@ mod waits;
 use every::Put;
 pub(super) use failed::Failed;
 pub use kept::resume_owed;
-pub(super) use kept::stands;
 use kept::{gone, kept_no_longer, live};
+pub(super) use kept::{stands, unread_there};
 pub use left::LeftOut;
 pub use look::Looking;
 use node::Act;
@@ -328,10 +328,12 @@ impl Carrier {
         at: u64,
         runs: &mut dyn Runs,
     ) -> (Vec<Carried>, Vec<String>) {
-        // Read ahead of what the daemon takes as begun, so no stop is
-        // given by a look that hasn't taken it in.
+        // Read ahead of what the daemon takes as begun, and handed to
+        // it, so no stop is given by a look that hasn't taken it in,
+        // though the folder list in part alone.
         let stops = live(&state.join("stops"));
-        self.begun.look(state);
+        let read = stops.iter().map(|(name, _)| name.as_str());
+        self.begun.look(state, read, &self.unwritten);
         // Before anything ends the look, so a stop kept here no longer
         // is forgotten though it was the last.
         self.ask_again(&stops, at);

@@ -42,25 +42,48 @@ pub(super) fn live(stops: &Path) -> Vec<(String, Value)> {
 /// none of a stop whose record here stands, is gone or can't be
 /// read. A daemon started since takes no note's word that a machine
 /// lacks a stop and gives it the resume, so until its first look
-/// has noted that, a resume typed names one machine too few.
+/// has noted that, a resume typed names one machine too few. Beside
+/// them, whether what is noted of such a stop went unread: a note
+/// that is there and can't be read names no machine, though one may
+/// hold the stop, and the daemon finds none to give the resume until
+/// it reads again (`Note::read`); and notes that can't be listed
+/// whole say of no machine that it holds nothing.
 #[must_use]
-pub fn resume_owed(state: &Path) -> Vec<String> {
+pub fn resume_owed(state: &Path) -> (Vec<String>, bool) {
     let stops = state.join("stops");
     let resumed = |name: &String| {
         let kept = crate::record::in_place(&stops, name);
         matches!(kept, Ok(Some(record)) if !stands(&record))
     };
     let lacks = note::lacking();
-    let mut machines: Vec<String> = names(&state.join(CARRIED))
-        .into_iter()
-        .filter(resumed)
-        .flat_map(|name| Note::read(state, &name).machines)
+    let folder = state.join(CARRIED);
+    let listed = listed(&folder);
+    let noted: Vec<&String> = listed
+        .iter()
+        .flatten()
+        .filter(|name| resumed(name))
+        .collect();
+    let torn = |name: &&String| unread_there(&folder.join(format!("{name}.json")));
+    let unread = listed.is_none() || noted.iter().any(torn);
+    let mut machines: Vec<String> = noted
+        .iter()
+        .flat_map(|name| Note::read(state, name).machines)
         .filter(|(_, holds)| *holds != lacks && stands(holds))
         .map(|(reached, _)| reached.machine)
         .collect();
     machines.sort();
     machines.dedup();
-    machines
+    (machines, unread)
+}
+
+/// Whether something is kept at `path` that can't be read as a
+/// record: there and not to be opened, or no JSON. Nothing there
+/// isn't unread, the machine itself saying nothing is.
+pub(in crate::pause) fn unread_there(path: &Path) -> bool {
+    match fs::read_to_string(path) {
+        Ok(kept) => serde_json::from_str::<Value>(&kept).is_err(),
+        Err(why) => why.kind() != io::ErrorKind::NotFound,
+    }
 }
 
 /// Each stop noted as given whose record is kept here no longer
@@ -112,12 +135,12 @@ fn named(entry: &fs::DirEntry) -> Option<String> {
     (path.extension().is_some_and(|kind| kind == "json") && plain(&name)).then_some(name)
 }
 
-/// The name of each record in `stops`, read or not, where the machine
-/// says what is there: none with no folder there at all, and nothing
-/// where the folder can't be listed whole, which says of no name
-/// that it isn't kept.
-pub(super) fn listed(stops: &Path) -> Option<Vec<String>> {
-    let entries = match fs::read_dir(stops) {
+/// The name of each record in `folder`, of stops or of notes, read
+/// or not, where the machine says what is there: none with no folder
+/// there at all, and nothing where the folder can't be listed whole,
+/// which says of no name that it isn't kept.
+pub(super) fn listed(folder: &Path) -> Option<Vec<String>> {
+    let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Some(Vec::new()),
         Err(_) => return None,

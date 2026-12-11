@@ -38,7 +38,12 @@ impl Failed {
     /// Whether what was asked left nothing there for certain, and
     /// changed nothing: it can't have landed, and no node answered
     /// that it refused it, which says its machine holds something
-    /// else of the stop. A run that never ran isn't certain, though
+    /// else of the stop. An act that never ran is certain, by its
+    /// builder's reading of mycelium's source on 11 Dec: its 69 is
+    /// made where no link took the ask, or where the machine's end
+    /// of the link couldn't open its node, each before anything is
+    /// written to that node, which alone writes its stops. It says
+    /// nothing of an earlier give. A run that never ran isn't certain, though
     /// it waits as one: where its link dropped as it began, its word
     /// that it did may be lost and the stop written (`reach.rs`).
     pub(super) fn left_nothing(&self) -> bool {

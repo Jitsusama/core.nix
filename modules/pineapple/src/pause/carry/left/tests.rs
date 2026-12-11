@@ -56,7 +56,7 @@ fn a_machine_left_out_of_a_stop_is_told_plainly_unless_its_node_keeps_no_stops()
 }
 
 #[test]
-fn names_a_line_says_unmarked_are_said_marked_beside_a_drop_named_without_its_words() {
+fn the_names_of_a_drop_named_without_its_words_are_said_marked_beside_it() {
     assert_eq!(
         (
             marked(None, "room", "stop-all-1"),

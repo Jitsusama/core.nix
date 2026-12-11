@@ -45,7 +45,7 @@ const NAME: &str = "slack-C1-1.000000";
 const OLDER_HERE: &str = "\u{2715} unrecognized subcommand 'stops' tip: a similar subcommand \
                           exists: 'starts'\n  try  mycelium --help (exit status: 64)";
 
-/// What a refused resume or end tells after what the node said, up
+/// What a refused resume or end tells ahead of what the node said, up
 /// to the words a person types after mycelium's name and any realm.
 const HOLDS: &str = "a copy of the stop standing there, if one is, holds while this is \
                      refused, and should that last, a person ends it by mycelium ";

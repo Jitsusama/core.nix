@@ -427,8 +427,8 @@ pub(in crate::pause) fn read(answer: Result<String, String>, unstarted: &str) ->
 }
 
 /// What the journal line of `gift`, of the stop kept under `name`,
-/// that `failed` at `target` says after why it failed: the way out by
-/// hand, where the machine's node refused a resume or an end, and
+/// that `failed` at `target` says ahead of why it failed: the way out
+/// by hand, where the machine's node refused a resume or an end, and
 /// nothing otherwise. Such a refusal is asked again each minute and
 /// waits no longer for lasting, since its answer comes from a node in
 /// reach and costs next to nothing, and a longer wait would hold the

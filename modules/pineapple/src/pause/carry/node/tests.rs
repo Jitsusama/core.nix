@@ -274,8 +274,8 @@ fn a_refused_resume_or_end_names_the_drop_as_a_person_types_it_and_a_stop_names_
              'r\u{e9}sum\u{e9}' and the stop stop-all-1"
         )),
         "a machine whose name the line can't say to the letter has the drop named \
-         without its words, and each name said marked after it, since the line \
-         says them unmarked ahead"
+         without its words, and each name said marked after it, beside the \
+         words they go with"
     );
     let far = at("room one", Some("b\u{fc}ro"));
     let said = by_hand(&refused(), Gift::Resume, &far, "stop-all-1").unwrap_or_default();

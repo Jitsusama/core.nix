@@ -40,3 +40,34 @@ fn a_resume_names_each_machine_still_owed_a_resume_only_the_daemon_gives() {
          its agents aren't said to carry on"
     );
 }
+
+#[test]
+fn a_resume_says_so_where_what_other_machines_were_given_couldnt_be_read() {
+    let ids = ["stop-all-1".to_owned()];
+    let said = |machines: &[&str]| {
+        line(&Typed {
+            beside: &Beside {
+                carried_unread: true,
+                ..holding(machines)
+            },
+            ..typed(&ids, &[], &[])
+        })
+    };
+    let unread = "what other machines were given of a stop resumed here couldn't be read, \
+                  so agents on one may stay stopped until it reads again; other agents \
+                  carry on within a minute\n";
+    assert_eq!(
+        (said(&[]), said(&["room-1"])),
+        (
+            format!("resumed stop-all-1; {unread}"),
+            format!(
+                "resumed stop-all-1; room-1 is still owed the resume of a stop resumed \
+                 here, which the daemon gives, trying until it takes it; {unread}"
+            ),
+        ),
+        "a note that can't be read names no machine, and the daemon gives none it \
+         named the resume until it reads, so the line says agents on one may stay \
+         stopped, whether or not another note names a machine, and doesn't say all \
+         agents carry on"
+    );
+}

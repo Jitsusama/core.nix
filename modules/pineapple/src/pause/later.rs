@@ -50,7 +50,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::beyond::{self, Fell, HELD, HOLDS};
-use super::carry::stands;
+use super::carry::{stands, unread_there};
 use super::reach::{self, Reached};
 use super::{PAUSED, Plan, Runs, Took, file_of, one_line, try_lock, write_paused};
 
@@ -170,12 +170,10 @@ pub(super) fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
 /// press paused, is there and can't be read, so that [`standing`]
 /// finding no stop to ask of says nothing of whether it was resumed.
 fn unread(state: &Path, name: &str) -> bool {
-    ["stops", PAUSED].iter().any(|folder| {
-        match fs::read_to_string(state.join(folder).join(format!("{name}.json"))) {
-            Ok(kept) => serde_json::from_str::<Value>(&kept).is_err(),
-            Err(why) => why.kind() != io::ErrorKind::NotFound,
-        }
-    })
+    let record = |folder: &&str| state.join(folder).join(format!("{name}.json"));
+    ["stops", PAUSED]
+        .iter()
+        .any(|folder| unread_there(&record(folder)))
 }
 
 /// Notes `machine` under the lock as asked the stop kept under `name`,

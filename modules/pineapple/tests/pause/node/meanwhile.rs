@@ -585,21 +585,33 @@ fn a_lock_that_shuts_while_a_machine_is_asked_a_standing_stop_is_told_of() {
 
 #[test]
 fn a_lock_that_shuts_over_a_record_that_cant_be_read_is_told_of_all_the_same() {
-    for (folder, case) in [("paused", "pause"), ("stops", "stop")] {
+    let rows = [
+        ("paused", "pause", true),
+        ("stops", "stop", true),
+        ("paused", "pause-unopened", false),
+    ];
+    for (folder, case, torn) in rows {
         let state = scratch(&format!("node-meanwhile-shut-unread-{case}"));
-        let torn = state.join(format!("{folder}/{ALL}.json"));
+        let record = state.join(format!("{folder}/{ALL}.json"));
 
         let gives = asked_under_a_lock_that_then_shuts(&state, &|| {
-            fs::write(&torn, "{").expect("the record torn");
+            if torn {
+                fs::write(&record, "{").expect("the record torn");
+            } else {
+                // A folder in its place is there and can't be opened
+                // as a record.
+                fs::remove_file(&record).expect("the record gone");
+                fs::create_dir(&record).expect("a folder in its place");
+            }
         });
 
         let told = gives.first().and_then(|one| one.failed.as_deref());
         assert_eq!(
             (gives.len(), told.map(|why| why.starts_with(UNNOTED))),
             (1, Some(true)),
-            "a {case}'s record that can't be read says nothing of whether the stop \
-             was resumed, so a lock that can't be asked for once the machine \
-             answers is told as over a stop that stands: {gives:?}"
+            "{case}: a record that is torn, or there and not to be opened, says \
+             nothing of whether the stop was resumed, so a lock that can't be asked \
+             for once the machine answers is told as over a stop that stands: {gives:?}"
         );
         let _ = fs::remove_dir_all(&state);
     }

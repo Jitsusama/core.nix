@@ -424,6 +424,29 @@ mod tests {
     }
 
     #[test]
+    fn a_refused_resume_marks_a_name_that_isnt_whole_ahead_of_its_drop() {
+        let marked = "(perhaps not to the letter) 'r\u{e9}sum\u{e9}'";
+        let drop = format!("a person ends it by a drop, the machine being {marked}");
+        let refused = Carried {
+            name: "joel-1".to_owned(),
+            machine: "r\u{e9}sum\u{e9}".to_owned(),
+            gift: Gift::Resume,
+            failed: Some("no (exit status: 65)".to_owned()),
+            by_hand: Some(drop.clone()),
+        };
+        assert_eq!(
+            carried_line(&refused, AGAIN_MS),
+            format!(
+                "<4>couldn't give {marked} the resume of joel-1, tried again in a minute, \
+                 told again hourly while it fails the same way; {drop}; its node \
+                 answered: no (exit status: 65)"
+            ),
+            "a name the line can't say to the letter is marked where the line opens \
+             with it, as it is again beside the drop, so neither is typed from"
+        );
+    }
+
+    #[test]
     fn the_words_a_refused_resume_is_ended_by_are_told_whole_ahead_of_what_its_node_said() {
         let drop = format!(
             "a person ends it by mycelium stops drop -- room joel-1, typed there{}",

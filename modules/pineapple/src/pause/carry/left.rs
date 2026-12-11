@@ -127,9 +127,10 @@ impl LeftOut {
 /// where a name isn't [`whole`], the drop without them
 /// ([`LeftOut::line`] says why). It is the one place the drop is
 /// worded: the line of a resume or an end a machine's node refused
-/// names it by this too (`by_hand` in `node.rs`), and that line says
-/// each name unmarked, so beside a drop named without its words it
-/// says each as [`marked`] gives it.
+/// names it by this too (`by_hand` in `node.rs`). That line marks
+/// each name at its head as well (`carried_line` in `look.rs`), and
+/// beside a drop named without its words says each again as
+/// [`marked`] gives it, where the words to type are read.
 pub(super) fn dropped(stands: &str, asked: Option<&str>, machine: &str, name: &str) -> String {
     let realm = asked.map_or_else(String::new, |realm| format!(" --realm {}", typed(realm)));
     let told = asked.is_none_or(whole);
@@ -157,8 +158,8 @@ pub(super) fn dropped(stands: &str, asked: Option<&str>, machine: &str, name: &s
 }
 
 /// The machine `machine` and the stop kept under `name`, each as a
-/// line marks a name ([`near`]), for a line that says them unmarked
-/// elsewhere and names a drop without its words: nothing where both
+/// line marks a name ([`near`]), for a line that names a drop
+/// without its words, to stand beside it: nothing where both
 /// are [`whole`], and the realm `asked` where one was, since the
 /// drop then spells them out.
 pub(super) fn marked(asked: Option<&str>, machine: &str, name: &str) -> Option<String> {
