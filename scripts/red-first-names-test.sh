@@ -2597,6 +2597,12 @@ parted first-more "a case that gains an attribute the first reading alone keeps 
   '#[ignore]' -- '#[should_panic]' '/* why "/*" so */ */' '#[ignore]'
 parted newer-more "and so is one that gains an attribute this reading alone keeps" \
   '#[ignore]' -- '/* why */ #[should_panic]' '#[ignore]'
+# The byte that stands between the two runs is one a file can
+# hold: a file that holds it is read less surely and moves none,
+# so a line that ends in it reads as no two runs.
+parted byte "a case whose attribute's line ends in the byte between two runs is a test added" \
+  '/* a */ #[allow(unused)] /* was' '#[ignore] */ use std::fmt;' \
+  -- $'#[ignore] */ use std::fmt;\037'
 # The same where the test stands: one that loses the comment that
 # held its seeming attribute, and so is no longer run, is named.
 git checkout -q -b seemed-here main
