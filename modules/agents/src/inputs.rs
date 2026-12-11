@@ -1650,18 +1650,27 @@ mod tests {
 
     /// No record the daemon serves holds a letter of a secret's item
     /// or its command where a session's want says a payload as its
-    /// line, a line past the most, or a payload as the whole ask
-    /// beside a line of words. Each reader that served one unweighed
+    /// line, a line past the most, a payload as the whole ask beside
+    /// a line of words, a payload as the line beside an ask in words,
+    /// or a payload's cut start as the line beside the whole of it.
+    /// Each reader that served one unweighed
     /// was found alone, a file at a time (the drawer's whole ask, then
     /// the row's note; councils, 2026-12-11), each with a case of its
-    /// own, so this one holds at once every record made of three
-    /// sessions, two here and running and one parked, with the words,
+    /// own, so this one holds at once every record made of five
+    /// sessions, four here and running and one parked, with the words,
     /// a spend and one orchestrator given. It reaches no talk, no
     /// session elsewhere, no network and none at the top, so a reader
     /// that draws a want only under one of those wants a case of its
     /// own (a later council). The row and the want records say what
     /// was held, so the case can't pass on sessions that were never
     /// read.
+    ///
+    /// The last two are on the road a row and a drawer took later,
+    /// the whole ask said where the line is held: every session before
+    /// them gave the same text as line and ask, or a line that isn't
+    /// held, so nothing here stood between a payload as the whole ask
+    /// and that road, and none showed that the row and the want's
+    /// record say the same ask (two readers of a council, 2026-12-11).
     ///
     /// The line past the most is prose ahead of the payload, which
     /// only the most holds: led by the payload's own brace it was held
@@ -1683,7 +1692,15 @@ mod tests {
             {"key": "session:q", "standing": "running", "here": true,
              "presence": {"addresses": ["Q"], "session": "s-q", "worksOn": "mends the reef",
                 "wants": {"kind": "approval", "said": "a secret for gh", "asked": payload,
-                    "since": "2026-11-13T06:00:00Z"}}}
+                    "since": "2026-11-13T06:00:00Z"}}},
+            {"key": "session:r", "standing": "running", "here": true,
+             "presence": {"addresses": ["R"], "session": "s-r", "worksOn": "mends the reef",
+                "wants": {"kind": "approval", "said": payload, "asked": "Which tide?",
+                    "since": "2026-11-13T07:00:00Z"}}},
+            {"key": "session:s", "standing": "running", "here": true,
+             "presence": {"addresses": ["S"], "session": "s-s", "worksOn": "mends the reef",
+                "wants": {"kind": "question", "said": format!("{}\u{2026}", &payload[..40]),
+                    "asked": payload, "since": "2026-11-13T08:00:00Z"}}}
         ]}));
         let served = served(&inputs);
         let serving: Vec<&str> = served
@@ -1708,6 +1725,12 @@ mod tests {
                 said("row:agents:Q", "/row/held/note"),
                 said("want:agents:Q", "/whole"),
                 said("want:agents:Q", "/withheld"),
+                said("row:agents:R", "/row/held/note"),
+                said("row:agents:R", "/row/held/asked"),
+                said("want:agents:R", "/whole"),
+                said("row:agents:S", "/row/held/note"),
+                said("row:agents:S", "/row/held/asked"),
+                said("want:agents:S", "/whole"),
             ],
             [
                 Some(json!("what it asks can't be shown here")),
@@ -1716,8 +1739,14 @@ mod tests {
                 Some(json!("a secret for gh")),
                 Some(json!("")),
                 Some(json!(true)),
+                Some(json!("Which tide?")),
+                Some(json!("Which tide?")),
+                Some(json!("Which tide?")),
+                Some(json!("what it asks can't be shown here")),
+                Some(json!("")),
+                Some(json!("")),
             ],
-            "what the rows and the want records of the three sessions say and say was held"
+            "what the rows and the want records of the five sessions say and say was held"
         );
     }
 
