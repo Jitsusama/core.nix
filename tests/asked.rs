@@ -180,6 +180,31 @@ fn help_and_the_version_answer_on_stdout_and_end_done() {
     }
 }
 
+/// A sprout says the words that join its hold only where its last
+/// line has none that open the session, so its help is where a person
+/// with no portal learns they are still to be had.
+#[test]
+fn sprouts_help_says_where_the_words_that_join_it_are() {
+    for realm in REALMS {
+        let ran = mycelium(&["sprout", "--help"], realm);
+        assert_eq!(ran.status.code(), Some(0), "{realm:?}");
+        let help = said(&ran.stdout)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            help.contains(
+                "It runs held, in no window, and this says what opens it in \
+                 the portal; the words that join its hold are said only where \
+                 nothing opens it, and by `-o json` always, as `attach`. With \
+                 --join this terminal becomes its window"
+            ),
+            "{realm:?}: {help}"
+        );
+        assert!(ran.stderr.is_empty(), "{}", said(&ran.stderr));
+    }
+}
+
 #[test]
 fn bare_says_what_it_is_and_where_its_help_is() {
     for realm in REALMS {
