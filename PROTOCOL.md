@@ -8485,8 +8485,21 @@ A change found while hearing the other end is said at the next look:
   the quest it isn't taken, the quest's other files crossing as
   ever, and the worker, which holds the only copy, is waited on
   for it as for a file at a path too long to write, its handover
-  saying why, until it says its README again, which is judged
-  again, or the quest is no longer its to write or shared here.
+  saying why, until the quest is no longer its to write or
+  shared here, or it says its README again and that is not
+  passed over as the one refused. The README refused, said
+  again while this machine holds no README of the quest and
+  its ledger of the quest keeps no state of one, as it would
+  of one held here since or one another machine said it holds
+  deleted, is passed over: it is not asked for, on that link
+  or one made again, and the worker is waited on still. This
+  machine keeps
+  the README it last refused of each worker's quest while its
+  node runs, 1,024 in all at most and the oldest let go first,
+  and a link says in its log that it passed one over, once for
+  a quest and each reason; a node started again keeps none and
+  asks once. A README it says that is not passed over is
+  judged again.
   So a seat can hold its own room from being let go by one such
   README, as by a file at such a path, and the seat that wrote
   it ends that by closing its front matter within its first
