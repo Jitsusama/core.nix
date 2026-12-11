@@ -165,8 +165,9 @@ pub(super) struct Measuring {
 
 impl Guard {
     /// Has `hears` hear each line the guard says of a measure of what
-    /// holds the disks, beside saying it: what a case hands a guard to
-    /// prove what it says of one, and when.
+    /// holds the disks, and of a clear's ask whose file stayed, beside
+    /// saying it: what a case hands a guard to prove what it says of
+    /// one, and when.
     pub fn measure_heard_by(&mut self, hears: Hears) {
         self.remeasure.hears = Some(hears);
     }
