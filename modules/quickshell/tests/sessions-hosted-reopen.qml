@@ -2350,6 +2350,12 @@ ShellRoot {
                 [["PRESS", Sessions.carryOnSteered, "machine", null]], 0]),
             `${JSON.stringify([joins("hold-p"), joins("hold-r"), carried])}\n`
             + Niri.spawns.slice(root.pressedFrom).join("\n"));
+        // It never stopped: the node began it and the press gave it a window.
+        const told = String(carried[0]?.[1] ?? "");
+        Expect.expect("and what it tells that one says neither that it was reopened nor that "
+            + "the machine restarted, as it never stopped and the restart may be a day old",
+            told.endsWith(Sessions.carryOnAsked) && !told.includes("reopened")
+            && !told.includes("machine restarted"), told);
         console.log("a hosted viewer reopens where it was, and a pi is begun through the node, in "
             + `${Math.round((Date.now() - root.begunAt) / 1000)} s`);
         Qt.exit(0);

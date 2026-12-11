@@ -3244,10 +3244,18 @@ Singleton {
     // leaves them waiting to be poked one by one (P9R1KI, 2026-11-02
     // [2c47b9fa], after the 14:50 boot left every session idle until Joel
     // poked each by hand). It's said to pi, not shown in the launcher, so
-    // it reads as the harness's own automated turns do.
-    readonly property string carryOn: "[Automated message, no human input: the machine "
-        + "restarted, and Reopen Them All reopened this session.] Carry on from where you "
-        + "left off: your plan's next open item."
+    // it reads as the harness's own automated turns do. It says only what
+    // is so of every one the press reaches: one the node began a day ago
+    // and the press only gave a window was told the machine restarted and
+    // it was reopened, and took the restart as that minute's (XY9H5C,
+    // 2026-12-11, from R2QYXJ's own next turn).
+    readonly property string carryOnSaid: "Reopen Them All in the launcher reached this "
+        + "session, listed there since the machine's last restart, which may have been "
+        + "long ago"
+    readonly property string carryOnAsked: "Carry on from where you left off: your "
+        + "plan's next open item."
+    readonly property string carryOn: "[Automated message, no human input: "
+        + `${carryOnSaid}.] ${carryOnAsked}`
     // The same through a session's steer inbox, said as the machine's and
     // not as his: a press holds no word of his, and laid as his the line
     // was kept among his own, eighteen of them after the restart of
@@ -3261,9 +3269,7 @@ Singleton {
     // line is no talk of his. So nothing says back that a session took it,
     // which the launcher never read (XL4N3E, 2026-12-11: with no id the
     // harness writes no record of it).
-    readonly property string carryOnSteered: "The machine restarted, and Reopen Them All "
-        + "reopened this session. Carry on from where you left off: your plan's next open "
-        + "item."
+    readonly property string carryOnSteered: `${carryOnSaid}. ${carryOnAsked}`
     function carryOnSteer() {
         return { text: carryOnSteered, from: "machine" };
     }
