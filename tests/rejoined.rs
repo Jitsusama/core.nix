@@ -1343,6 +1343,59 @@ fn a_window_closes_at_once_on_a_join_that_ended_as_a_release_does_and_says_so() 
     assert_eq!(asked(dir.path()).lines().count(), 1, "joined once");
 }
 
+/// What `join` asks, run behind its terminal: by a `behind` put in
+/// `dir`, a shell that runs its words as one with job control runs
+/// a command ended with `&`, in a group of their own with the
+/// terminal's foreground left to the shell, and says the code they
+/// ended with, or the 128 and a signal's number that say the
+/// terminal stopped them.
+fn behind(dir: &Path, join: &Command) -> Command {
+    program(
+        dir,
+        "behind",
+        "set -m\n\"$@\" &\nwait $!\necho \"behind: ended with $?\"\n",
+    );
+    let mut behind = Command::new(dir.join("behind"));
+    behind.arg(join.get_program()).args(join.get_args());
+    for (name, value) in join.get_envs() {
+        if let Some(value) = value {
+            behind.env(name, value);
+        }
+    }
+    behind
+}
+
+// Our council 000016 of 11 December 2026 (F13, F19): the drop of
+// what was typed, at a join that ended as a release does, was made
+// by a join behind its person's terminal too, and a terminal stops
+// a group behind it that sets it. That join was stopped where it had
+// ended, its line unsaid, until its person brought it forward. It
+// drops nothing there, says its line and ends as its join did.
+#[test]
+fn a_window_behind_its_terminal_ends_on_a_join_that_ended_as_a_release_does() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins(dir.path(), 0);
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+    let join = attaching(dir.path(), &node, &["--on", "skiff", "5e55"]);
+
+    let mut window = Window::on(behind(dir.path(), &join));
+
+    let first = window
+        .said_before("behind: ended with ")
+        .unwrap_or_default();
+    assert!(
+        first.contains("its join ended with 3, which is how the host says so.\r\n"),
+        "it says why it ends before it does: {first:?}"
+    );
+    assert!(
+        window.says("3\r\n"),
+        "it ended as its join did, stopped by nothing: {:?}",
+        window.said
+    );
+    assert_eq!(window.ends(), Some(0), "and its shell after it");
+}
+
 // Round council-20261209T032200000-000021 (F2, F9): the key that closes
 // a window that stays was proved only on a terminal that hands Ctrl+C
 // on as a signal, and a join whose way dropped leaves it handing each
