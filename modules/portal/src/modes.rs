@@ -438,6 +438,9 @@ pub enum Does {
     /// The finder's list goes out a level, to the list that names
     /// each thing it lists.
     Out,
+    /// The side of the row the finder's choice rests on is paged: on
+    /// so many pages, or back where they're fewer than none.
+    Side(i32),
     /// The cell shown before this one is opened, as an editor goes to
     /// its alternate buffer.
     Back,
@@ -1499,8 +1502,13 @@ impl Modes {
             return vec![];
         };
         let control = key.modifiers == KeyModifiers::CONTROL;
+        let shift = key.modifiers == KeyModifiers::SHIFT;
         let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         match key.code {
+            // The keys that page the preview of his editor's finder
+            // page the chosen row's side, here as over the list.
+            KeyCode::Down if shift => return vec![Does::Side(1)],
+            KeyCode::Up if shift => return vec![Does::Side(-1)],
             // Escape stops the typing, as it does in his editor, and
             // the list is then his to move through; Ctrl+C leaves a
             // line as Escape does. Neither closes the finder.
@@ -1550,6 +1558,7 @@ impl Modes {
         let count = self.count.take();
         let first = self.pair.take().map(|(first, _)| first);
         let control = key.modifiers == KeyModifiers::CONTROL;
+        let shift = key.modifiers == KeyModifiers::SHIFT;
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         let times = i32::try_from(count.unwrap_or(1)).unwrap_or(i32::MAX);
         // A count before `G` or `gg` names a row, as it names a line;
@@ -1639,6 +1648,10 @@ impl Modes {
                 self.counts_on(figure, count);
                 return vec![];
             }
+            // A page of the chosen row's side, or a count of them,
+            // by the keys his editor's finder pages its preview by.
+            (_, KeyCode::Down) if shift => return vec![Does::Side(times)],
+            (_, KeyCode::Up) if shift => return vec![Does::Side(-times)],
             (_, KeyCode::Down) => Step::By(times),
             (_, KeyCode::Up) => Step::By(-times),
             (_, KeyCode::Char('j')) if plain => Step::By(times),
@@ -2854,6 +2867,11 @@ mod tests {
             let twice = [letter('2'), moves];
             assert_eq!(pressed(&mut modes, &twice), [Does::Choose(step)]);
         }
+        // And one before a key that pages the chosen row's side
+        // pages it that many, the choice staying where it is.
+        let (on, back) = (key(KeyCode::Down, SHIFT), key(KeyCode::Up, SHIFT));
+        let paged = pressed(&mut modes, &[on, letter('2'), back]);
+        assert_eq!(paged, [Does::Side(1), Does::Side(-2)]);
         // A count before G or g g names a row, and waits with the g.
         assert_eq!(
             pressed(&mut modes, &[letter('4'), letter('G')]),

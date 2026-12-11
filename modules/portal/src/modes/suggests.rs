@@ -79,7 +79,7 @@ impl Modes {
             return self.placed_fit(typed, found);
         }
         let stands = matches!(&self.mode, Mode::Command(line) if line == typed);
-        if !stands || !self.places() {
+        if !stands {
             return;
         }
         self.note = match &found {
