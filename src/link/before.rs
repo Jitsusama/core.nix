@@ -109,9 +109,11 @@ impl Before {
     }
 }
 
-/// `returning` as it is kept: without its node's own sentence, and
-/// none where the hold a boot ended it in is no id a hold could
-/// have. The hold that resumes it is left out where it is no such
+/// `returning` as it is kept: without its node's own sentence,
+/// without who begins it, why and in what fence it ran, which are
+/// its own machine's words alone and which no end is believed of,
+/// and none where the hold a boot ended it in is no id a hold
+/// could have. The hold that resumes it is left out where it is no such
 /// id, and its reason is kept as one line without the blanks at
 /// its ends ([`one_line`]), or as none where nothing but blanks is
 /// left of it: a join draws a reason after a colon, and would draw
@@ -127,6 +129,9 @@ fn kept(returning: Returning) -> Option<Returning> {
         hold: returning.hold.filter(|id| hold::is_an_id(id)),
         why: why.filter(|line| !line.is_empty()),
         said: None,
+        begins: None,
+        cause: None,
+        ran: None,
         ..returning
     })
 }

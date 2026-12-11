@@ -687,7 +687,10 @@ fn held_before_as(body: &Value) -> Vec<String> {
 /// shaped as no hold's id. The hold that resumes it is left out
 /// where it is shaped as none, why is one line cut to
 /// [`WHY_MOST`] bytes, and the node's own sentence is never read:
-/// it is for a hand on that machine. To be drawn and never weighed.
+/// it is for a hand on that machine. Nor is who begins it, why or
+/// the fence it ran in: those are for one that begins sessions on
+/// that machine, and a presence another machine wrote is believed
+/// of none. To be drawn and never weighed.
 fn returning_as(body: &Value) -> Option<Box<Returning>> {
     let said = Returning::deserialize(body.get(RETURNING_AS)?).ok()?;
     if !crate::hold::is_an_id(&said.was) {
@@ -703,6 +706,9 @@ fn returning_as(body: &Value) -> Option<Box<Returning>> {
         hold: said.hold.filter(|id| crate::hold::is_an_id(id)),
         why,
         said: None,
+        begins: None,
+        cause: None,
+        ran: None,
         ..said
     }))
 }
