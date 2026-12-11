@@ -1502,7 +1502,7 @@ def test_a_name_from_the_root_that_no_disk_has_is_said_back_cut_with_the_account
         expect(page.locator("#disks a"), "the disk told wasn't the one place").to_have_text(
             ["1 / 69.2%"]
         )
-        # The name is isolated, so one written right to left ends where it ends.
+        # The name is isolated, so a direction its letters set ends where the name ends.
         isolate = page.locator("#said bdi")
         expect(isolate, "the name said back wasn't isolated").to_have_text(words)
         expect(isolate, "the name's isolate isolates nothing").to_have_css(

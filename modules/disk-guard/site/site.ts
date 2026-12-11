@@ -149,8 +149,8 @@ function placed(): boolean {
  * it says the page couldn't read it, and points at no other line: the standing line says
  * what couldn't be read on its own. The mount is the address's words, a link's to choose
  * within what `namedBy` bounds, so it is said back cut and isolated, as the sibling pages
- * isolate words from outside: a name written right to left turns none of the page's own
- * words round it.
+ * isolate words from outside: whatever direction its letters set ends where the name
+ * ends, short of the sentence's own full stop.
  */
 function unheardOf(mount: string): string {
   const told = listed(

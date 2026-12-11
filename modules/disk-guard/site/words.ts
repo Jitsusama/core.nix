@@ -366,7 +366,9 @@ const NAME_MOST = 4096;
 /**
  * What no name the address gives a disk may hold: a control, a mark of format, the
  * overrides and isolates of direction among them, or a line break. None shows as itself,
- * and a mark of direction would turn the page's own words round it.
+ * and an override of direction turns what follows it to the end of the line the name is
+ * said on: the rest of the name, and the page's own full stop in among its letters. The
+ * sentence after that line is a block apart, and stands as written either way.
  */
 const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 
