@@ -20,6 +20,13 @@
 //! under passes other things wake, never a clock of its own. Where the
 //! node can't say, what it last said of a session stands until it says
 //! again, since a node away for a breath has taken no word back.
+//!
+//! A node newer than its end may say a word in a shape the end can't
+//! read. The answer is read past it ([`Returned`]): the word is told
+//! on as none said, beside what the end could read, and the end says
+//! so once while its link stands, by the word's key and its session
+//! and never by what it said ([`Returns::unread`]). A session left
+//! with neither word is kept as one the node said nothing of.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -29,7 +36,7 @@ use tokio::sync::mpsc;
 use tokio::time::Instant;
 
 use super::started::{self, Told, Unasked};
-use crate::wire::{Request, Response, Returned};
+use crate::wire::{Request, Response, Returned, Unread};
 
 /// How long a held session waits before its node is asked about it
 /// again. Its row's two words move seldom, at a boot and as a hold
@@ -65,6 +72,12 @@ pub(super) struct Returns {
     told: BTreeSet<Unasked>,
     /// Where each ask's answer goes, for the link's loop.
     learning: mpsc::UnboundedSender<Learned>,
+    /// The first word the node said of a session that this end
+    /// couldn't read, with that session, until the link has said it
+    /// ([`Self::unread`]).
+    unread: Option<(String, Unread)>,
+    /// Whether the link has said one, so it is handed no second.
+    unread_said: bool,
 }
 
 impl Returns {
@@ -77,6 +90,8 @@ impl Returns {
             asking: false,
             told: BTreeSet::new(),
             learning,
+            unread: None,
+            unread_said: false,
         };
         (returns, learned)
     }
@@ -141,11 +156,12 @@ impl Returns {
     /// of an ask of who started what ([`Told`]), and whether it moved
     /// what the node says of any session, so its presence is owed again.
     /// An ask the node didn't answer moves nothing: what it last said
-    /// stands.
+    /// stands. A session the node names with neither word this end
+    /// reads is one it said nothing of ([`Self::kept`]).
     pub(super) fn learned(&mut self, learned: Learned, now: Instant) -> (Option<Told>, bool) {
         self.asking = false;
         let Learned { due, answer } = learned;
-        let (said, told) = match answer {
+        let (mut said, told) = match answer {
             Ok(said) => {
                 let again = !self.told.is_empty();
                 self.told.clear();
@@ -155,16 +171,41 @@ impl Returns {
         };
         let mut moved = false;
         for (session, by) in due {
-            if let Some(said) = &said {
-                let before = match said.get(&session) {
-                    Some(now_said) => self.said.insert(session.clone(), now_said.clone()),
+            if let Some(said) = &mut said {
+                let heard = said.remove(&session);
+                let kept = heard.and_then(|heard| self.kept(&session, heard));
+                let before = match &kept {
+                    Some(kept) => self.said.insert(session.clone(), kept.clone()),
                     None => self.said.remove(&session),
                 };
-                moved |= before.as_ref() != said.get(&session);
+                moved |= before != kept;
             }
             self.asked.insert(session, (now, by));
         }
         (told, moved)
+    }
+
+    /// `heard`, what the node said of `session`, as it is kept:
+    /// without its note of what this end couldn't read of it, the
+    /// first such of the link set by for the link to say
+    /// ([`Self::unread`]), and none where that leaves neither word,
+    /// as a node says nothing of a session by leaving it out.
+    fn kept(&mut self, session: &str, mut heard: Returned) -> Option<Returned> {
+        let unread = std::mem::take(&mut heard.unread);
+        if !self.unread_said && self.unread.is_none() {
+            self.unread = unread.first().map(|word| (session.to_owned(), *word));
+        }
+        (heard != Returned::default()).then_some(heard)
+    }
+
+    /// The first word the node said of a session that this end
+    /// couldn't read, with that session: handed over once, the first
+    /// time this is asked after such a word came, and never again
+    /// while the link stands.
+    pub(super) fn unread(&mut self) -> Option<(String, Unread)> {
+        let unread = self.unread.take()?;
+        self.unread_said = true;
+        Some(unread)
     }
 
     /// What the node last said of `session`, where it said anything.

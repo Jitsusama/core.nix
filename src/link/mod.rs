@@ -14365,7 +14365,10 @@ impl<S: Store> End<S> {
     /// once of each way it couldn't say until it says again, and sends
     /// the presences of those it moved a word of. What the node last
     /// said of a session stands while it can't say, and the line says
-    /// so: on a link its node has yet to answer that is nothing.
+    /// so: on a link its node has yet to answer that is nothing. A
+    /// word the node said that this end couldn't read, as a newer
+    /// node may say one, is said once while the link stands, by its
+    /// key and its session and never by what it said.
     async fn learned_returns(
         &mut self,
         found: returns::Learned,
@@ -14386,6 +14389,16 @@ impl<S: Store> End<S> {
                 self.other
             ),
             None => {}
+        }
+        if let Some((session, word)) = self.returns.unread() {
+            said!(
+                "{}'s node says {word} of its held session {} in a shape this end can't \
+                 read, so {} is told what this end could read of it and no more: a node \
+                 newer than this end may say it so; said once while this link stands",
+                self.here,
+                id_said(&session),
+                self.other
+            );
         }
         if moved {
             self.send_presence(writing).await?;
@@ -18577,6 +18590,7 @@ mod tests {
     mod other_words_paced;
     mod returns_asked;
     mod returns_said;
+    mod returns_unread;
     mod room_starter;
     mod stands;
     mod started_keys;

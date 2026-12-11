@@ -502,6 +502,7 @@ impl<S: Store> Shared<S> {
                         cause: None,
                         ..says
                     }),
+                    unread: Vec::new(),
                 };
                 (told != Returned::default()).then(|| (easing::id(one).to_owned(), told))
             });
