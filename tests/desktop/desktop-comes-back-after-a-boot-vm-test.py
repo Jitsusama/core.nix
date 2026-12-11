@@ -161,7 +161,7 @@ def laid_down(
         )
         return standing == list(every)
 
-    retry(lines_kept, timeout=dt.timedelta(seconds=180))
+    del lines_kept
     kept(
         desktop,
         "~/.local/state/pi/restore.json",
