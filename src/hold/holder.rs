@@ -1893,7 +1893,7 @@ impl Shown {
     /// under, so it is taken away once however many ask, and no window
     /// joins between them to be told it. Said on the node's log, with
     /// `why` and the start of what was `shown`, as a line gone too soon,
-    /// say as a login shell's dotfiles set a title, is otherwise silent.
+    /// say as a login shell's own files set a title, is otherwise silent.
     /// Once a key was typed while the line stood, nothing `shown` is
     /// quoted: where the echo is read wrong, or its program draws a key
     /// again, what came holds a key the person pressed, and the log keeps
