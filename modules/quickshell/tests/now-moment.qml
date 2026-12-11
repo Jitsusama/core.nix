@@ -324,6 +324,10 @@ ShellRoot {
             entered = entered.concat([row?.key ?? ""]);
             return true;
         }
+        // A row landed on is said among them, in the order asked (Launcher.qml's land).
+        function land(row) {
+            entered = entered.concat([`landed ${row?.key ?? ""}`]);
+        }
         // What the foot was last told, and whether it was told it loose.
         property var said: []
         property bool saidLoose: false
@@ -3725,8 +3729,8 @@ ShellRoot {
         // A look says who asks and what, its choices first in its step, and
         // its drawer what happens if Joel does nothing, with no weight (Joel,
         // 2026-11-19: "I almost never know what I am supposed to do with
-        // it"). Return on its row opens it: a choice is answered only from
-        // inside, as the key language's answer has it.
+        // it"). Return on its row steps in to its choices: one is answered
+        // only from inside, as the key language's answer has it.
         const askingText = JSON.stringify({ v: 1, id: "q", kind: "pr", at: root.lookedAt,
             target: "https://example.com/pull/1", title: "History overlays stop rescanning",
             why: "Each read re-listed an empty folder.", state: "waiting", address: "leftq",
@@ -3773,10 +3777,60 @@ ShellRoot {
             JSON.stringify(expiringDrawer.facts));
         const plainRow = looked().find(row => row.key === "on:look:a");
         const steeredBefore = Sessions.steered.length;
-        expect("Return on a look's row opens it, as on one asking nothing, and answers nothing",
-            asked !== undefined && asked.verb === plainRow?.verb && asked.later === true
-                && asked.stays !== true,
-            JSON.stringify([asked?.verb, plainRow?.verb, asked?.later]));
+        // He pressed Return on one four times in a day, each opening it and answering nothing,
+        // the row standing still (Joel, 2026-12-11: "i visit this, 20 times, and it doesn't
+        // go away").
+        const enteredBefore = theLauncher.entered.length;
+        const spawnedBefore = Niri.spawned.length;
+        asked?.run();
+        expect("Return on a look that waits on his pick steps in to its answers and stays",
+            asked !== undefined && asked.verb === "pick" && asked.stays === true
+                && asked.later !== true && theLauncher.entered.includes("on:look:q"),
+            JSON.stringify([asked?.verb, asked?.stays, asked?.later,
+                theLauncher.entered.slice(enteredBefore)]));
+        // Landed first, so that Return doubled answers nothing on the choice it rests on.
+        root.same("it is landed on before it is stepped into",
+            theLauncher.entered.slice(enteredBefore), ["landed on:look:q", "on:look:q"]);
+        expect("that Return opens nothing and answers nothing",
+            Niri.spawned.length === spawnedBefore && Sessions.steered.length === steeredBefore,
+            JSON.stringify([Niri.spawned.slice(spawnedBefore),
+                Sessions.steered.slice(steeredBefore)]));
+        // From outside it would raise the launcher on the writer's first answer.
+        const walkedFrom = theLauncher.entered.length;
+        theLauncher.walkTold = [];
+        theLauncher.walking = true;
+        asked?.run();
+        const pickRefused = theLauncher.walkTold;
+        theLauncher.walking = false;
+        theLauncher.walkTold = null;
+        root.same("a walk ending on its row steps into nothing and is told why",
+            [theLauncher.entered.slice(walkedFrom), pickRefused, Sessions.steered.length],
+            [[], ["a look's answers are stepped into only at your own Return in the launcher"],
+                steeredBefore]);
+        expect("it stays an act with its own mark, no place, to what reads a row by its verb",
+            asked?.hue === "strong" && asked?.verb !== "more",
+            JSON.stringify([asked?.hue, asked?.verb]));
+        // One with no choice he can press has nothing to step in to.
+        const textsAsked = now.lookTexts;
+        now.lookTexts = Object.assign({}, textsAsked, { "p.json": JSON.stringify({ v: 1,
+            id: "p", kind: "pr", at: root.lookedAt, target: "https://example.com/pull/2",
+            title: "Posing", why: "Because.", state: "waiting", ask: "Clear it?",
+            choices: [{ value: "clear", label: "Clear It" }] }) });
+        const unpicked = looked().find(row => row.key === "on:look:p");
+        const unpickedKeys = (unpicked?.verbs() ?? []).map(act => act.key);
+        now.lookTexts = textsAsked;
+        expect("one whose every choice is held back still opens at Return, stepping nowhere",
+            unpicked?.verb === "open" && unpicked?.stays !== true && unpicked?.later === true
+                && !unpickedKeys.some(key => key.startsWith("verb:on:look:answer")),
+            JSON.stringify([unpicked?.verb, unpicked?.stays, unpicked?.later, unpickedKeys]));
+        expect("Return on a look asking nothing still opens it, once the launcher is gone",
+            plainRow !== undefined && plainRow.verb === "open" && plainRow.later === true
+                && plainRow.stays !== true,
+            JSON.stringify([plainRow?.verb, plainRow?.later, plainRow?.stays]));
+        const openInside = (asked?.verbs() ?? []).find(act => act.key === "verb:on:look:open:q");
+        expect("Open, the row after its answers, opens it as Return did",
+            openInside?.verb === "open" && openInside?.later === true,
+            JSON.stringify([openInside?.verb, openInside?.later]));
         (asked?.verbs() ?? [])[0]?.run();
         // The node took it, so it leaves what waits at once (Looks.js's taken).
         expect("its step's first act answers with its first choice",
@@ -4150,12 +4204,14 @@ ShellRoot {
         const secondActs = seconds?.verbs() ?? [];
         const plain = looked().find(row => row.key === "on:look:a");
         const firstOpen = (plain?.verbs() ?? []).find(act => act.key === "verb:on:look:open:a");
+        // Both wait on a pick, so Return steps in to each (lookRow), whatever act it names.
+        const firstRow = looked().find(row => row.key === "on:look:f");
         expect("its row's Return the launcher's own, as a first form's is",
-            seconds?.verb === plain?.verb && seconds?.later === plain?.later
-                && seconds?.stays === plain?.stays,
+            seconds?.verb === "pick" && seconds?.verb === firstRow?.verb
+                && seconds?.later === firstRow?.later && seconds?.stays === firstRow?.stays,
             JSON.stringify([[seconds?.verb, seconds?.later, seconds?.stays],
-                [plain?.verb, plain?.later, plain?.stays]]));
-        const firstActs = looked().find(row => row.key === "on:look:f")?.verbs() ?? [];
+                [firstRow?.verb, firstRow?.later, firstRow?.stays]]));
+        const firstActs = firstRow?.verbs() ?? [];
         expect("a first form's choices have no drawer, though they say what follows",
             firstActs[0]?.key === "verb:on:look:answer:f:Keep It"
                 && firstActs[0]?.drawer === undefined,

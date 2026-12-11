@@ -10,12 +10,36 @@
 # asked-cache-vm-test.py, which pytest runs inside the driver.
 { self, pkgs }:
 let
-  # The series the machines' kernel is of, which the tests hold the
-  # kernel they run on to. Reading its version builds nothing.
+  inherit (pkgs) lib;
+  # The series modules/kernel's kernel is of. Reading its version builds
+  # nothing. A model with a kernel of its own (hardware/apple-*) may run
+  # another series, which nothing here asks.
+  built = lib.versions.majorMinor machines.version;
   machines = import ../../../../modules/kernel/package.nix pkgs {
     cpu = null;
     profile = null;
   };
+  # While that kernel is built ahead of nixpkgs's packages, by
+  # package.nix's `stable` set to a series nixpkgs has no package of,
+  # the series this check stands on instead, named by hand with the day
+  # it was; null otherwise. It is read only while nixpkgs has no package
+  # of the built series, so the check moves on by itself with the input
+  # update that brings one, and this goes back to null after.
+  behind = null;
+  packages = of: "linuxPackages_${lib.replaceStrings [ "." ] [ "_" ] of}";
+  # The series the check's kernel is of, which the tests hold the kernel
+  # they run on to: the built one wherever nixpkgs packages it.
+  series =
+    if builtins.hasAttr (packages built) pkgs then
+      built
+    else if behind != null then
+      behind
+    else
+      throw ''
+        modules/kernel builds ${built}, and nixpkgs has no ${packages built} for the check of
+        an account's asks for idle cache to run: name the series it stands on meanwhile as
+        `behind` in tests/vm/admin/slices/asked-cache.nix
+      '';
 in
 import ../../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "asked-cache";
@@ -27,14 +51,14 @@ import ../../../lib/pytest-vm-test.nix { inherit pkgs; } {
         self.nixosModules.memory
         self.nixosModules.slices
       ];
-      # The machines' series as nixpkgs builds it, so with nixpkgs' choice,
-      # which the machines keep, to sort pages by generation. Their own
-      # kernel (modules/kernel) is built for one CPU with another
-      # scheduler, and is too dear to build for a check. When the
-      # machines move series the tests fail until this moves with them.
+      # The series of modules/kernel as nixpkgs builds it, so with nixpkgs'
+      # choice, which that kernel keeps, to sort pages by generation.
+      # That kernel itself is built for one CPU with another scheduler,
+      # and is too dear to build for a check. When it moves series this
+      # moves with it.
       # The memory module gives the machines' swappiness, compressed swap
       # and watermarks.
-      boot.kernelPackages = pkgs.linuxPackages_7_3;
+      boot.kernelPackages = pkgs.${packages series};
       # Memory enough that agents.slice's soft floor, a share of it, is well
       # over the cache one test leaves there.
       virtualisation.memorySize = 2048;
@@ -57,7 +81,7 @@ import ../../../lib/pytest-vm-test.nix { inherit pkgs; } {
   tests = ./asked-cache-vm-test.py;
   values = pkgs.writeText "asked-cache-values.json" (
     builtins.toJSON {
-      series = pkgs.lib.versions.majorMinor machines.version;
+      inherit series;
       bin = "${pkgs.coreutils}/bin";
       bash = "${pkgs.bash}/bin/bash";
     }

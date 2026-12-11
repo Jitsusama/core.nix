@@ -160,6 +160,8 @@ cell's session back, `:ls` says of its buffer that it waits to start and
 which takes the portal reading what the node says of a session's return;
 unless `:Sprout ++in=`, the letters of a zone's last step and Tab write
 that zone after `++in=` on the line itself, which is left with nothing run;
+unless `:Sprout`, the first letters of a folder of his home and Tab write
+that folder bare, as the line reads one said first, with no `++in=`;
 unless `:Sprout!`, some work and Return have the row under the line ask
 where it begins before the node's command is asked;
 unless letters no place holds have the line say no place matches them,
@@ -201,9 +203,11 @@ of two answers, which takes the portal running the program that copies a
 look's whole file out of its quest's folder, here the one his launcher
 runs, and handing the opener the copy and never the path the look names;
 unless Return on that row lists the look's answers under a row that opens
-it, `-` puts the list of looks back with that look still in it, Return
-again has its side, which says more than its rows hold, count the lines
-under them and say nothing yet of what Return does, Shift+Down pages it
+it, its side saying every step of an address wider than the side is, on
+more rows than one, which takes the portal breaking a word too long for a
+row where it would have cut it, `-` puts the list of looks back with that
+look still in it, Return again has its side, which says more than its
+rows hold, count the lines under them and say nothing yet of what Return does, Shift+Down pages it
 on to where it says that with the lines above counted, Shift+Up pages it
 back to its top, `jj` and Shift+Down have it say Return picks the second
 answer, and Return has the row under the line say its session is told he
@@ -340,6 +344,11 @@ NAMES_A_PLACE = "reef"
 PLACE = "//system/reef"
 # What opens a `:Sprout` line that names its place itself.
 SPROUTS_IN = ":Sprout ++in="
+# A `:Sprout` line, typed on one already begun, that opens on a folder of
+# his home with nothing before it, and the one such folder the stand-in
+# lists, as Tab writes it.
+SPROUTS_AT_HOME = "Sprout ~/s"
+AT_HOME = ":Sprout ~/src/core.nix"
 BEGINS_WITH_IT = "//system/reef-build"
 SPROUTED = "\u03c0 - Tidy the Old Room - core.nix"
 # What `:Looks` lists of that work's session once it is among the cells,
@@ -469,6 +478,13 @@ RETURN_PICKS = 'Return: pick "The second room"'
 # What the last row of that side says while it holds more lines than it has
 # rows for, after their count, and its first once it is paged on.
 MORE_LINES = "more lines"
+# The one word of that side wider than it is, an address forty steps deep
+# as the stand-in says it, and how many of its steps may be read on no one
+# row: a break falls in a step at most once a row, and the side is wider
+# than a fifth of the word.
+DEEP_STEPS = [f"step-{step:02}" for step in range(1, 41)]
+DEEP = "https://tern.example/keys/" + "/".join(DEEP_STEPS)
+BROKEN_IN = 4
 LINES_ABOVE = "lines above"
 PICKED_IT = 'Keys for Rooms, Cut by the Node is told you picked "The second room"'
 # The address of the cell the fourth window is asked for, whose session's
@@ -1162,8 +1178,20 @@ def an_answer_picked(desk: Desk, pictures: Path, handed: Callable[[], list[str]]
     """
     held, shows = desk.held, desk.shows
     before = handed()
+
+    def broken() -> bool:
+        # Cut at the side's edge or shortened in its middle, the word
+        # would be one row that says fewer than half of its steps.
+        drawn = screen(desk.listening)
+        whole = sum(step in drawn for step in DEEP_STEPS)
+        return DEEP not in drawn and whole >= len(DEEP_STEPS) - BROKEN_IN
+
     press("-k", "Return")
     held(lambda: shows(OPENS_IT), "Return on a look that offers answers hadn't listed them")
+    held(
+        broken,
+        "a word wider than a look's side wasn't broken across rows with every step of it said",
+    )
     shot(pictures, "28c5-a-look-s-answers")
     press(*MINUS)
     held(
@@ -2059,8 +2087,8 @@ def to_a_place_asked_for(desk: Desk, pictures: Path) -> None:
     The row under the line asks where. Letters no place holds have the line say so, the
     place named whole is listed over the one that only begins with what's typed, Tab writes
     that first one, and Return starts the work in it. Before any of it, the same places are
-    listed over a `:Sprout` line that names one as it's typed, and Tab finishes it there;
-    that line is then left with nothing run.
+    listed over a `:Sprout` line that names one as it's typed, and Tab finishes it there,
+    a folder of his home bare; that line is then left with nothing run.
     """
     held, shows = desk.held, desk.shows
 
@@ -2082,6 +2110,16 @@ def to_a_place_asked_for(desk: Desk, pictures: Path) -> None:
         "Tab hadn't written, on a :Sprout line, the place the prompt lists first",
     )
     shot(pictures, "30b5-a-place-on-the-sprout-line")
+    press(*CTRL_U)
+    # A folder of his home said first is a place to the line, so Tab
+    # writes it bare: he typed no `++in=` and is shown none to remember.
+    press(SPROUTS_AT_HOME)
+    press("-k", "Tab")
+    held(
+        lambda: under(desk.listening) == AT_HOME,
+        "Tab hadn't written a folder of his home bare on a :Sprout line",
+    )
+    shot(pictures, "30b6-a-home-folder-written-bare")
     press(*CTRL_U)
     press("-k", "BackSpace")
     held(lambda: desk.opens(NORMAL), "a :Sprout line emptied and erased hadn't given Normal")
