@@ -74,12 +74,15 @@
    italic names, each led by its number in the mono and the tint, the page
    being read in the strong text over a line of the tint. The numbers are
    the list's own, counted here, so a page moved in the markup renumbers
-   every page's thread alike. Each name is a whole target tall. */
+   every page's thread alike. Each name is a whole target tall. The thread
+   is one line at any width: where its names outrun the window it scrolls
+   sideways in its own line, from its first name, since a thread wrapped to
+   a third line is navigation taking a phone's first screen (first.js). */
 .pages {
   display: flex;
-  flex-wrap: wrap;
   gap: 0 var(--inset);
-  justify-content: center;
+  justify-content: safe center;
+  overflow-x: auto;
   padding: 0;
   counter-reset: pages;
   list-style: none;

@@ -8,8 +8,11 @@
   style or set at no size, and a control whose name doesn't start with the words it shows or
   that shows a mark alone, labelled or not, while passing a keycap named for its key, a
   keycap its line of keys says the work of, a "?" named for the Keys list it opens, and a
-  picture named by its label, and a drawing's numbers that run 1, 2, 3 and lead nowhere while
-  passing numbers that link and say what they mean or are marked the drawing's own, and words
+  picture named by its label, and a drawing's numbers, 1 or 01, that lead nowhere, to a part
+  the page lacks or to a link outside the drawing, two of them, one beside a numbered drawing
+  in the same part or one named by a label or by another's words, and links inside a drawing
+  marked an image, while passing numbers that link and say what they mean in a drawing marked
+  a group, a lone count, and numbers marked the drawing's own, and words
   under 4.5:1 on the ground under them, or 3:1 at 24 px or bold at 18.66, faded as the
   browser composites each opacity, on a dark page's canvas, its style's or its head's, with
   each covering or tiled gradient layer at its worst colour between its stops but for a hard

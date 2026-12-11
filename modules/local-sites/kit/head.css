@@ -136,8 +136,12 @@
    the middle of the page. Its mark is set on the strip's own line (the
    strip's padding, then its line height), so it reads as that line's end.
    It opens the list of keys by the browser's own command, so it works
-   where no script runs, and it is a finger's way to the switch. */
+   where no script runs, and it is a finger's way to the switch. A phone's
+   browser flashes a block of its own colour over what a finger taps,
+   which stood solid over the quiet mark while the list opened: the list
+   opening is the answer to the tap, so the flash is left out. */
 .page-head > .help {
+  -webkit-tap-highlight-color: transparent;
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: calc(var(--inset) / 3);
@@ -179,9 +183,15 @@
 }
 
 /* A key in the list of keys that acts when pressed (steps.ts's pressable
-   marks it) is a whole target for a finger, since the list is where a phone
-   taps a key now that no keycap stands in the head. */
+   marks it) wears a keycap's edge, as the head's keycaps did, so the list
+   says which of its keys a finger or a pointer can press and which, as
+   Return and Escape, only name a key. It is a whole target for a finger,
+   since the list is where a phone taps a key now that no keycap stands in
+   the head. */
 .keypanel kbd[role="button"] {
+  padding: 0 0.3em;
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius);
   cursor: pointer;
 }
 

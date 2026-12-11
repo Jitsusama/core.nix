@@ -106,7 +106,8 @@ built the engineered page:
 
 - The title starts at the left edge under a small icon.
 - A line of key hints or a switch sits anywhere on the page, or a row of
-  stops stands between the title and the drawing.
+  stops stands anywhere on the first screen: between the title and the
+  drawing, under the drawing, or opening the page's words.
 - There's no drawing on the first screen, or you scroll to reach it.
 - There's no eyebrow over the title, or the lede is upright.
 - Row titles, kinds or states are in mono capitals (a recurring label
