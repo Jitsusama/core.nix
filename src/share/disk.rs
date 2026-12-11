@@ -585,6 +585,8 @@ fn stale(path: &Path) -> bool {
 mod tests {
     use super::*;
 
+    mod locked;
+
     fn record(path: &str) -> Shared {
         Shared {
             place: Place::Record,
