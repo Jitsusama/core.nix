@@ -38,13 +38,17 @@ fn presence_of(session: &str, mut body: Value, beside: &Value) -> String {
 /// The body skiff keeps of each session once kestrel, the far end of
 /// its link, has said each of `lines` after its hello, by its id.
 async fn kept_once_said(lines: &[String]) -> BTreeMap<String, Value> {
-    kept_once_said_by(false, lines).await
+    kept_once_said_to(Memory::default(), false, lines).await
 }
 
-/// As [`kept_once_said`], kestrel being a worker of skiff's where
-/// `worker`.
-async fn kept_once_said_by(worker: bool, lines: &[String]) -> BTreeMap<String, Value> {
-    let skiff = Memory::default();
+/// As [`kept_once_said`], skiff's store being `skiff`, with whatever
+/// sessions of its own it holds, and kestrel being a worker of
+/// skiff's where `worker`.
+async fn kept_once_said_to(
+    skiff: Memory,
+    worker: bool,
+    lines: &[String],
+) -> BTreeMap<String, Value> {
     let shaped = move |connection| Connection {
         worker,
         ..connection
@@ -116,19 +120,26 @@ async fn the_holds_a_far_session_stood_in_before_are_kept_as_its_frame_says_them
 }
 
 // A worker's node is whoever runs on the machine lent, so its word
-// of a starter is no book's and is kept of none. Its word of its
-// own holds grants nothing a join of them doesn't meet a judge for,
-// and a room is where the person's sessions run, so it is kept as
-// its held id is.
+// of a starter is no book's and is kept of no session this machine
+// shows as its own, as the one here is: whom it may name is held in
+// `room_starter.rs`. Its word of its own holds grants nothing a join
+// of them doesn't meet a judge for, and a room is where the person's
+// sessions run, so it is kept as its held id is.
 #[tokio::test]
 async fn a_workers_word_of_its_sessions_holds_is_kept_as_its_held_id_is() {
+    let skiff = Memory::default();
+    skiff.start_here(
+        "home",
+        json!({"session": "home", "addresses": ["OAR001"], "groups": []}),
+        true,
+    );
     let beside = json!({
         "held": "hold03",
         "started_by": "OAR001",
         "held_before": ["hold02"],
         "returning": a_return(),
     });
-    let kept = kept_once_said_by(true, &[presence_of("lane01", json!({}), &beside)]).await;
+    let kept = kept_once_said_to(skiff, true, &[presence_of("lane01", json!({}), &beside)]).await;
     let lane = &kept["lane01"];
     assert_eq!(lane[BEFORE_AS], json!(["hold02"]), "its holds: {lane}");
     assert_eq!(lane[RETURNING_AS]["was"], "hold01", "its return: {lane}");
