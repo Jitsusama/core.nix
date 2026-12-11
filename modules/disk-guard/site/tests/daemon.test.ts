@@ -39,10 +39,7 @@ function beside(kind: Cargo["kind"], name: string, holds: number): Cargo {
  * as the daemon's record has them, each by its day and the clock, the count with its age.
  */
 const THEN = String.raw`on \d+ \w+ \d{4} at \d\d:\d\d`;
-const STAMPS = new RegExp(
-  `^Disk read ${THEN} · classes counted ${THEN}, [\\d,]+ nights ago · what holds it measured ${THEN}$`,
-  "u",
-);
+const STAMPS = new RegExp(`^Disk read ${THEN} · classes counted ${THEN}, [\\d,]+ nights ago$`, "u");
 
 /** One kind of Btrfs chunk as the daemon's record has all three. */
 const CHUNKS = { cut: 9, stored: 7, empty: 2 };
@@ -79,7 +76,6 @@ const READ: Account = {
   ],
   countedAt: 50,
   readAt: 100,
-  holdersMeasuredAt: 70,
   cleared: 0,
   notes: 2,
   unnamed: { classes: 0, budgets: 0 },
