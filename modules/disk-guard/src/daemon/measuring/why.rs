@@ -55,9 +55,11 @@ pub(super) fn rest(worst: Band, hour: Hour) -> Option<f64> {
 /// Why a measure begins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Why {
-    /// A clear someone asked for changed what holds disks that owed
-    /// no measure, and its hours have come: it is the night's, cut
-    /// short and gone on with as any of the night's is.
+    /// A clear someone asked for changed what holds the disks, and no
+    /// measure has begun since. In hours the disks owed no measure,
+    /// and its hours have come: it is the night's, cut short and gone
+    /// on with as any of the night's is. With none the least spacing
+    /// between measures has passed, a disk pressed since or not.
     Cleared,
     /// A clear someone asked for changed what holds the disks.
     Asked,
@@ -78,9 +80,12 @@ impl Why {
     pub(super) fn words(self, hours: Option<Hours>) -> String {
         match (self, hours) {
             (Why::Asked, _) => "a clear having been asked for".to_owned(),
-            (Why::Cleared, _) => {
+            (Why::Cleared, Some(_)) => {
                 "a clear having been asked for on disks that owed no measure".to_owned()
             }
+            // A disk pressed since the clear owes a measure of its
+            // own, so with no hours the line says nothing of the disks.
+            (Why::Cleared, None) => "a clear having been asked for that none has read".to_owned(),
             (Why::CutShort, _) => "the last having been cut short".to_owned(),
             (Why::Unsized, _) => "a source being new since the last".to_owned(),
             (Why::Hours, Some(hours)) => format!("the first in its hours, {hours}"),
@@ -97,8 +102,12 @@ impl Why {
 pub(super) struct Asks<'a> {
     pub asked: bool,
     /// Since when a measure is owed for a clear alone, in wall
-    /// seconds, where one is.
+    /// seconds, where one is (`Owed::clear_unread`).
     pub cleared: Option<f64>,
+    /// When the newest clear kept was made, in wall seconds
+    /// (`Owed::clear_kept`), which a measure that keeps to no hours
+    /// goes by.
+    pub kept: Option<f64>,
     pub cut_short: bool,
     pub unsized_source: bool,
     pub last: Option<&'a LastMeasure>,
@@ -114,16 +123,23 @@ impl Asks<'_> {
     /// where that began before it was owed: a clear made by night is
     /// read that night, and the one that reads it owes no other.
     /// With no hours kept to, it goes by how far the disks moved, and
-    /// one owed for a clear alone counts as their having moved: it
-    /// begins once the least spacing between measures allows, where
-    /// begun at once, a run of clears minutes apart on healthy disks
-    /// was a run of measures of every place back to back, by day.
+    /// a clear no measure has begun since counts as their having
+    /// moved, whatever is owed since: it begins once the least spacing
+    /// between measures allows, where begun at once, a run of clears
+    /// minutes apart on healthy disks was a run of measures of every
+    /// place back to back, by day. A measure begun as one was owed
+    /// for a clear has read it; one begun in the second a clear was
+    /// made hasn't, the clear's pass coming after it in the step.
     pub(super) fn why(&self, hour: Hour, now: f64) -> Option<Why> {
         if self.asked {
             return Some(Why::Asked);
         }
-        let unread = |owed: f64| self.last.is_none_or(|last| last.at < owed);
-        let unread = self.cleared.is_some_and(unread);
+        let owed = |owed: f64| self.last.is_none_or(|last| last.at < owed);
+        let made = |made: f64| self.last.is_none_or(|last| last.at <= made);
+        // In hours a clear is read by what is owed for it alone: a
+        // disk pressed since owes its own, in the same hours.
+        let kept = hour == Hour::Any && self.kept.is_some_and(made);
+        let unread = self.cleared.is_some_and(owed) || kept;
         let due = match hour {
             Hour::Outside => return None,
             Hour::Within(_) if unread => return Some(Why::Cleared),
@@ -177,6 +193,7 @@ mod tests {
         let mut asks = Asks {
             asked: false,
             cleared: None,
+            kept: None,
             cut_short: false,
             unsized_source: false,
             last,
@@ -341,6 +358,46 @@ mod tests {
             why(Some(&last(spaced)), Hour::Any, &read),
             None,
             "a measure begun since a clear's was owed began another for it"
+        );
+    }
+
+    // With no hours a clear was unread only while a measure was owed
+    // for it alone, so a disk pressed inside the spacing made it count
+    // no more. Read by the date it was made, one made in the step its
+    // measure began is dated as that measure is, and read as the debt
+    // is, it counted as read.
+    #[test]
+    fn with_no_hours_a_clear_kept_is_unread_until_a_measure_begins_after_it() {
+        let spaced = 5.0 * 3600.0;
+        let kept = |ago: f64| move |asks: &mut Asks<'_>| asks.kept = Some(NOW - ago);
+        assert_eq!(
+            [spaced + 60.0, spaced].map(|ago| why(Some(&last(spaced)), Hour::Any, &kept(ago))),
+            [None, Some(Why::Cleared)],
+            "a clear made before the last measure began is unread, or one made in the \
+             second it began is read"
+        );
+        assert_eq!(
+            [
+                why(Some(&last(spaced - 1.0)), Hour::Any, &kept(60.0)),
+                why(Some(&last(spaced)), Hour::Any, &kept(60.0)),
+                why(None, Hour::Any, &kept(60.0)),
+            ],
+            [None, Some(Why::Cleared), Some(Why::Cleared)],
+            "a clear kept doesn't wait for the spacing and no longer"
+        );
+        assert_eq!(
+            why(Some(&last(60.0)), Hour::Within(3600.0), &kept(30.0)),
+            None,
+            "in hours a clear kept, nothing owed for it alone, began a second measure in them"
+        );
+        assert_eq!(
+            [Hours::parse("01:30-07:00").ok(), None].map(|hours| Why::Cleared.words(hours)),
+            [
+                "a clear having been asked for on disks that owed no measure",
+                "a clear having been asked for that none has read"
+            ],
+            "with no hours a disk pressed since owes its own, and the line says the disks \
+             owed none"
         );
     }
 
