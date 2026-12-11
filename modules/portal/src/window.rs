@@ -5530,6 +5530,36 @@ mod tests {
     }
 
     #[test]
+    fn e_and_b_open_a_cell_by_the_address_its_session_began_as() {
+        let mut opened = among_lanes();
+        // A sprout's answer named the lanes by their session's own
+        // address, the last eight of its id; they go by their
+        // quest's now, and the name he was given opens them still.
+        let mut lanes = says("LANES2", "Lanes", "quiet");
+        lanes["id"] = json!("01a24bc5-d650-77bd-8eba-c0d0b4a7ded3");
+        node_says(&mut opened, std::slice::from_ref(&lanes));
+        runs(&mut opened, "b B4A7DED3");
+        said_in_normal(&opened, "no buffer matches B4A7DED3");
+        runs(&mut opened, "e b4a7ded3");
+        asked_for_and_shown(&mut opened, "LANES2");
+        // A buffer by then, it is `:b`'s by that name as well.
+        runs(&mut opened, "e GATE01");
+        asked_for_and_shown(&mut opened, "GATE01");
+        runs(&mut opened, "b B4A7DED3");
+        asked_for_and_shown(&mut opened, "LANES2");
+        // No part of it names the cell, as no part of an address does.
+        runs(&mut opened, "e GATE01");
+        asked_for_and_shown(&mut opened, "GATE01");
+        runs(&mut opened, "e b4a7ded");
+        said_in_normal(&opened, "no cell matches b4a7ded");
+        // A cell that goes by that address now is the one it names.
+        let twin = says("B4A7DED3", "A Quest So Called", "quiet");
+        node_says(&mut opened, std::slice::from_ref(&twin));
+        runs(&mut opened, "e b4a7ded3");
+        asked_for_and_shown(&mut opened, "B4A7DED3");
+    }
+
+    #[test]
     fn b_opens_the_buffer_of_a_number_or_the_one_buffer_a_name_fits() {
         let mut opened = among_lanes();
         // The gate is the first buffer; the lanes, Lanes and the
