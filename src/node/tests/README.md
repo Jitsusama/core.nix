@@ -13,7 +13,8 @@ areas sharing one would hide one from a reader:
   of it, as a room beside tells of a session there, as none names it,
   as ground runs short and after an hour. One dialled out of its rest
   is let rest only once what named it awaits it no longer, and is
-  counted from there.
+  counted from there. A run or a carry that names one dialled out of
+  its rest waits for no link whose only way stands aside.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back
@@ -640,9 +641,11 @@ areas sharing one would hide one from a reader:
   dials none. A take of a machine whose link was let rest waits for
   that link though another way to it says stopped again, and no
   longer once its only way does; an ask that is no take waits for no
-  such link whose only way stands aside. A way standing aside whose
-  word is kept waits the wait after a node's start again as a rest
-  of its machine's link ends.
+  such link whose only way stands aside, and waits for one while a
+  way not linked in this run, kept to the machine by the name a link
+  said over it before, dials still. A way standing aside whose word
+  is kept waits the wait after a node's start again as a rest of its
+  machine's link ends.
 - `says_its_maker.rs`: which machine a node says made its own. The
   one it reads for itself from the record laid as the machine was
   made, whoever works there; none where the record was kept on an

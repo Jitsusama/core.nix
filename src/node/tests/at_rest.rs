@@ -511,3 +511,39 @@ async fn what_is_asked_of_a_machine_at_rest_dials_it_first_and_waits_for_its_lin
         crate::lines::said()
     );
 }
+
+// Council 000139 (F1, F17, F23) on the head that had an ask put over
+// a machine's link wait for a link let rest only while a way may
+// yet bring it: the node's own wait, as a run or a carry names the
+// machine, read nothing of the ways aside. With the machine's only
+// way standing aside, its way in having said it stopped, each run
+// and carry that named it inside the minute waited the whole of that
+// wait for a link nothing dialled.
+#[tokio::test(start_paused = true)]
+async fn a_run_or_a_carry_waits_for_no_link_let_rest_whose_only_way_stands_aside() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, mut claims) = linking_rooms(dir.path());
+    let _way = skiff.at_rest.kept(|| Some("wren".to_owned()));
+    rested(
+        &skiff,
+        &mut claims,
+        "wren",
+        jiff::Timestamp::now().as_second(),
+    );
+    assert!(
+        skiff.at_rest.dial("wren", "a start names it"),
+        "what named it dials it out of its rest"
+    );
+    // Its way dialled, and its way in said the machine is stopped.
+    let _aside = skiff.at_rest.aside().stands("wren");
+
+    for why in ["a run names it", "a carry names it"] {
+        let began = tokio::time::Instant::now();
+        skiff.dialled("wren", why).await;
+        assert!(
+            began.elapsed() < REDIAL_AWAITED_MOST,
+            "{why}: it waits for no link that no way is left to bring: {:?}",
+            began.elapsed()
+        );
+    }
+}
