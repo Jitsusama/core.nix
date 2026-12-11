@@ -312,8 +312,8 @@ pub const NONE: &str = "none";
 pub const OWN_ROOT: &str = ".local/state/mycelium-sprouts";
 
 /// What the session of a sprout asked for no repository is told after
-/// its first words.
-const NO_REPOSITORY: &str = "This work was asked for with no repository: it begins in a folder \
+/// its first words, the person's own sprout and a worker's alike.
+pub(crate) const NO_REPOSITORY: &str = "This work was asked for with no repository: it begins in a folder \
      of its own, or in its account's home on a machine that makes none, and nothing here is \
      a checkout. Keep what it makes in its quest's own folders, and tell the person in your \
      first line that you work in no repository.";

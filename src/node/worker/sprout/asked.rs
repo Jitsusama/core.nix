@@ -19,7 +19,9 @@ pub(in crate::node::worker) struct Sprouting {
     /// What the lane is for, joined by spaces.
     pub(super) words: Vec<String>,
     /// Where it begins: a folder within the asking hold's tree, named
-    /// from it or whole, or the tree itself where it names none.
+    /// from it or whole, or the tree itself where it names none; or
+    /// the word that asks for no repository, where that tree holds
+    /// nothing so named ([`super::asks_none`]).
     #[serde(default)]
     pub(super) folder: Option<PathBuf>,
     /// The room beside this one it begins on, where it names one
