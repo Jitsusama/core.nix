@@ -604,18 +604,21 @@ impl Asks {
     /// and waits so too ([`crate::link::aside::StoodAside::names`]),
     /// but only until the way in says the machine stopped again: a
     /// machine started again with what names it left as it was is
-    /// named afresh by nothing else. No other ask dials such a
-    /// machine, a take passed on ([`Self::pass`]) no more than a
-    /// lend, so nothing the node asks by itself dials one stopped on
-    /// purpose.
+    /// named afresh by nothing else. Where the machine's link was
+    /// let rest as well, by another way to it, the take waits for
+    /// that link as any ask does, whatever the way aside says. No
+    /// other ask dials such a machine, a take passed on
+    /// ([`Self::pass`]) no more than a lend, so nothing the node asks
+    /// by itself dials one stopped on purpose.
     async fn dialled_first(&self, machine: &str, takes: bool) {
         let at_rest = self.at_rest();
         let linked = || self.lock().by_machine.contains_key(machine);
         let aside = takes && !linked() && at_rest.aside().names(machine, "a take names it");
-        if !at_rest.waits_on(machine, "something is asked of it") && !aside {
+        let rested = at_rest.waits_on(machine, "something is asked of it");
+        if !rested && !aside {
             return;
         }
-        let awaited = || !aside || at_rest.aside().awaited(machine);
+        let awaited = || rested || !aside || at_rest.aside().awaited(machine);
         let until = tokio::time::Instant::now() + DIALLED_WITHIN;
         while !linked() && awaited() && tokio::time::Instant::now() < until {
             tokio::time::sleep(DIAL_LOOKED_EVERY).await;
