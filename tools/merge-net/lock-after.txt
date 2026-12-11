@@ -50,7 +50,9 @@
 # first no longer reverts cleanly, and whoever merged it fixes it forward.
 # A route of omni's written onto a bump holds it in the same way: with
 # the route on main the bump's revert fails omni's check, so such a route
-# merges only once the net's round over the bump has passed.
+# merges only once the net's round over the bump has passed. A field
+# pineapple adds to a stop's copy, which only the mycelium a bump brought
+# keeps, holds it too: the bump's revert fails pineapple's second check.
 # One test still runs first, named by must-run.txt's `lock:mycelium`: on
 # 4 December a bump redrew the window a person types in as a session
 # moved, and the net said so only after the merge.
