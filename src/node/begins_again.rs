@@ -63,8 +63,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use super::comes_back::{Again, Kept, Line};
 use super::tree_again::{self, TreeKept};
 use super::{
-    BroughtBack, Shared, Vouched, answered, begun_memory, ended, moved_on, shown_since, stands,
-    starts,
+    BroughtBack, Shared, Vouched, answered, begun_memory, ended, shown_since, stands, starts,
 };
 use crate::carry::{easing, kept};
 use crate::declared::{Effect, Kind};
@@ -326,11 +325,15 @@ impl<S: Store> Shared<S> {
             };
             let sessions = self.lock().state.sessions();
             let left = Self::left(&line, &left_since);
-            if let Some(why) = self.lives_or_left(&line, left, &sessions) {
+            // Its line stands where the hold that resumes it has none.
+            let Ok(resumed) = self.taken_over(&kept, &boot, &line, left, &sessions) else {
+                continue;
+            };
+            if let Some(why) = self.lives_or_left(&line, left, resumed.as_deref(), &sessions) {
                 self.let_go(&kept, &line, why);
                 continue;
             }
-            if self.kept_twice(&line, &ended) || self.stop_holds(&line) {
+            if self.kept_twice(&kept, &line, &ended) || self.stop_holds(&line) {
                 continue;
             }
             if let Some(coming) = self.short_of_memory(&began, &sessions) {
@@ -460,30 +463,25 @@ impl<S: Store> Shared<S> {
     /// address, running here or standing on another machine. A
     /// session of this machine counts only where it runs, since a
     /// park of an earlier boot still stands in what its presence
-    /// says and nothing holds it. Or a hold here resumes it already,
-    /// read by its command as a start relayed here reads the holds
-    /// ([`hold::turn::resumes`]): a hand's own start of it since
-    /// the boot, whose pi says no presence until it has read its
-    /// log. A hold whose pi moved on to another session holds it
-    /// no more ([`moved_on`]). The holds are read anew for each
-    /// line, since each start before it took a while.
+    /// says and nothing holds it. Or the hold `resumed` here resumes
+    /// it already, whose own line is kept by then
+    /// ([`Self::taken_over`]).
     ///
     /// What it gives: a session a window was opened on after a boot
     /// is begun by nothing beside that window.
-    fn lives_or_left(&self, line: &Line, left: bool, sessions: &[Session]) -> Option<Gone> {
+    fn lives_or_left(
+        &self,
+        line: &Line,
+        left: bool,
+        resumed: Option<&str>,
+        sessions: &[Session],
+    ) -> Option<Gone> {
         if left {
             let moved = "it was moved to another machine";
             return Some((moved, "it was carried from here".to_owned()));
         }
-        let resumes = |held: &hold::Held| {
-            hold::turn::resumes(&held.command, &line.session)
-                && !moved_on(held, &line.session, sessions, &self.machine)
-        };
-        if let Some(held) = hold::held(&self.held).into_iter().find(resumes) {
-            let whole = format!(
-                "the hold {} here resumes it already",
-                held.id.escape_debug()
-            );
+        if let Some(held) = resumed {
+            let whole = format!("the hold {} here resumes it already", held.escape_debug());
             return Some(("a hold on its machine runs it already", whole));
         }
         let lives = |one: &&Session| {
@@ -577,10 +575,17 @@ impl<S: Store> Shared<S> {
     /// is what the session in its hold said of itself, so two holds
     /// saying one id are one session and one that took its name, and
     /// nothing here tells which: neither is begun until one line
-    /// stands alone, which the log says once for the session.
-    fn kept_twice(&self, line: &Line, ended: &[Line]) -> bool {
+    /// stands alone, which the log says once for the session. But
+    /// where one names the other as the line it took over, that
+    /// tells which: the named one goes ([`Self::taken_by_newer`])
+    /// and counts for nothing against the one that took it.
+    fn kept_twice(&self, kept: &Kept, line: &Line, ended: &[Line]) -> bool {
+        if self.taken_by_newer(kept, line, ended) {
+            return true;
+        }
         let mut holds: Vec<&str> = (ended.iter())
             .filter(|other| other.session == line.session)
+            .filter(|other| line.took.as_deref() != Some(other.id.as_str()))
             .map(|other| other.id.as_str())
             .collect();
         holds.sort_unstable();
