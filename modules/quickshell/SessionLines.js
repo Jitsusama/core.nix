@@ -242,9 +242,12 @@ function wantBellHeld(address, kind, shown) {
 // wrote that landed where no window showed it, which the harness files
 // as a want of its own and marks (`answer`). Read only where it is
 // exactly true, so a harness that says none, or anything else there,
-// asks as it always did.
+// asks as it always did, and only on a question, the one kind the
+// harness marks: a presence is its session's own to write, and the mark
+// on an ask for his yes would sound that softer, the one mix-up the two
+// sounds are there to end.
 function answers(wants) {
-    return wants?.answer === true;
+    return wants?.answer === true && wants?.kind === "question";
 }
 
 // The sound a new want makes, of those the machine sets (`sounds`): the

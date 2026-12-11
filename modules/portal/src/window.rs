@@ -417,6 +417,7 @@ impl<Out: Write> Window<Out> {
             // A window that has closed hears nothing more.
             let _ = says.send(Told::Cell(0, said));
         })?;
+        let recorded = Recorded::of(&opens.reach.node.socket);
         let asks = reach::asking(opens.reach.clone(), answers(&tell));
         let looks = reach::looking(opens.reach.clone(), answers(&tell));
         let reads = reach::asking(opens.reach.clone(), answers(&tell));
@@ -479,7 +480,7 @@ impl<Out: Write> Window<Out> {
             shows: opens.shows,
             looked_at: true,
             seen: opens.seen,
-            recorded: Recorded::default(),
+            recorded,
         };
         if opens.came == Came::Named {
             window.shows.begun_on(&window.cell.address);
@@ -489,7 +490,8 @@ impl<Out: Write> Window<Out> {
         window.shows.keep(&window.cell.address);
         window.takes_up_buffers();
         let ran = window.where_he_was.beside("history");
-        window.modes.takes_up_lines(ran);
+        let sought = window.where_he_was.beside("searches");
+        window.modes.takes_up_lines(ran, sought);
         window.sees();
         window.read_waits();
         if opens.came != Came::Named {
@@ -8398,6 +8400,27 @@ mod tests {
     }
 
     #[test]
+    fn an_ask_writes_none_of_its_control_characters_to_his_terminal() {
+        let chord = (KeyCode::Char('n'), KeyModifiers::ALT);
+        let mut opened = opened_in(ONCE, (80, 15));
+        opened.until("ready");
+        opened.gives();
+        // The words are another machine's, and a session's to write:
+        // an escape that clears, a bell, the one-byte start of a
+        // sequence and a return to the row's start among them.
+        let mut lanes = says("NEARBY", "lanes Are Woven", "needs-you");
+        lanes["asks"] = json!("\u{1b}[2J\u{7}Weave\u{9b}31m them\rnow?");
+        node_says(&mut opened, &[lanes]);
+        opened.waits(&[]);
+        opened.struck_at(chord.0, chord.1, Instant::now() + Duration::from_secs(60));
+        opened.hears_joined("NEARBY", "echo at NEARBY; sleep 30");
+        opened.until("at NEARBY");
+        // What's left of each is its letters, which are words.
+        said_in_normal(&opened, "[2JWeave31m themnow?");
+        assert_eq!(opened.rows()[0], "at NEARBY", "the ask cleared the cell");
+    }
+
+    #[test]
     fn what_s_typed_as_a_window_opens_with_the_finder_over_a_cell_is_nobody_s() {
         let before = Instant::now();
         let mut opened = came_in(ONCE, (60, 15), Came::Listed);
@@ -11027,6 +11050,8 @@ mod tests {
         let (opens, state) = keeping("history", "echo ready; sleep 30", Came::Named);
         let mut opened = window_on(opens, (60, 14));
         runs(&mut opened, "nonesuch");
+        opened.type_in("/ready");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
         drop(opened);
         let next = Opens {
             last: state.last("home"),
@@ -11037,6 +11062,13 @@ mod tests {
         opened.press(KeyCode::Up, KeyModifiers::NONE);
         let ran = Mode::Command("nonesuch".to_owned());
         assert_eq!(opened.window.modes.mode, ran, "the last window's line");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // What it sought is at Up on the search line, and no line.
+        opened.type_in("?");
+        opened.press(KeyCode::Up, KeyModifiers::NONE);
+        let (typed, back) = ("ready".to_owned(), true);
+        let sought = Mode::Search { typed, back };
+        assert_eq!(opened.window.modes.mode, sought, "what it sought");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         // The file gone, and a link in its place into a folder that
         // isn't there: the next line he runs can't be written, which
@@ -11194,14 +11226,23 @@ mod tests {
     #[test]
     fn a_record_that_can_t_be_shown_says_why_over_its_cell() {
         let notes = |opened: &Opened| opened.window.modes.note.clone().unwrap_or_default();
-        // The program that reads a log ends so where the session has
-        // none on this machine (`Exit::NotFound`).
-        let mut opened = recorded_by("echo the gate; sleep 30", "exit 66");
+        // The program that reads a record ends so where the session
+        // has no log on this machine and its node gave none
+        // (`Exit::NotFound`), having written what the node said.
+        let refused = "that session runs on kestrel, and no link carries a session's entries yet";
+        let record = format!("echo \"{refused}\"; exit 66");
+        let mut opened = recorded_by("echo the gate; sleep 30", &record);
         runs(&mut opened, "Record");
         opened.until("isn't on this machine");
         let elsewhere = "Gate on a Room's record isn't on this machine";
-        assert_eq!(notes(&opened), [elsewhere, "not read from here yet"]);
+        assert_eq!(notes(&opened), [elsewhere, refused], "the node's words");
         back_at_the_gate(&mut opened, "a record elsewhere");
+        // One that ended so and wrote nothing has no why to say.
+        opened.window.recorded.program = ["sh", "-c", "exit 66", "sh"].map(str::to_owned).to_vec();
+        runs(&mut opened, "Record");
+        opened.until("isn't on this machine");
+        assert_eq!(notes(&opened), [elsewhere], "an end with nothing said");
+        back_at_the_gate(&mut opened, "a record nobody gave");
         // Any other end is said by the last words it left.
         let broke = "echo its log is cut short; exit 1";
         opened.window.recorded.program = ["sh", "-c", broke, "sh"].map(str::to_owned).to_vec();
