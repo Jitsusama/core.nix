@@ -16,6 +16,7 @@ let
     ./checks/asks.nix
     ./checks/away.nix
     ./checks/still.nix
+    ./checks/lock.nix
     ./checks/capture.nix
     ./checks/clipboard.nix
     ./checks/command-line.nix

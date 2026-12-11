@@ -86,6 +86,14 @@ ShellRoot {
         value: Still.gone
     }
 
+    // Its line says the lock's word beside his keys', the one the bell
+    // reads above, for what outside the shell weighs a key by it.
+    Binding {
+        target: Still
+        property: "locked"
+        value: theLock.held
+    }
+
     Arrivals {
         launcher: theLauncher
     }

@@ -10,8 +10,14 @@
 # asked-cache-vm-test.py, which pytest runs inside the driver.
 { self, pkgs }:
 let
-  # The series the machines' kernel is of, which the tests hold the
-  # kernel they run on to. Reading its version builds nothing.
+  # The series modules/kernel's kernel is of, which the tests hold the
+  # kernel they run on to. Reading its version builds nothing. While
+  # that kernel is built ahead of nixpkgs's packages, by package.nix's
+  # `stable` set to a series nixpkgs has none of, there is no package
+  # for this check to move to: name `series` below by hand then, as
+  # the one this check's kernel is of, with the date, until there is.
+  # A model with a kernel of its own (hardware/apple-*) may run another
+  # series, which nothing here asks.
   machines = import ../../../../modules/kernel/package.nix pkgs {
     cpu = null;
     profile = null;
@@ -27,11 +33,11 @@ import ../../../lib/pytest-vm-test.nix { inherit pkgs; } {
         self.nixosModules.memory
         self.nixosModules.slices
       ];
-      # The machines' series as nixpkgs builds it, so with nixpkgs' choice,
-      # which the machines keep, to sort pages by generation. Their own
-      # kernel (modules/kernel) is built for one CPU with another
-      # scheduler, and is too dear to build for a check. When the
-      # machines move series the tests fail until this moves with them.
+      # The series of modules/kernel as nixpkgs builds it, so with nixpkgs'
+      # choice, which that kernel keeps, to sort pages by generation.
+      # That kernel itself is built for one CPU with another scheduler,
+      # and is too dear to build for a check. When it moves series the
+      # tests fail until this moves with it.
       # The memory module gives the machines' swappiness, compressed swap
       # and watermarks.
       boot.kernelPackages = pkgs.linuxPackages_7_3;

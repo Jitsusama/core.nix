@@ -45,7 +45,6 @@
 
 <a class="skip" href="#main">Skip to the manifest</a>
 
-<nav class="disks" id="disks" aria-label="Each disk" hidden></nav>
 <div class="hero">
   <header class="page-head" data-axis="centre">
   <button type="button" class="help" aria-label="? Keys and look" aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
@@ -56,6 +55,8 @@
   <p class="lede" id="lede"><span id="said">Sounding the hold.</span></p>
   <p class="standing"><svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.5"/><path d="M1 8H15"/></svg><span id="standing" role="status" data-state="connecting">Reaching its daemon.</span><span id="stamps">Disk not yet read · classes not yet counted</span></p>
   </header>
+  <div class="hatch">
+  <nav class="disks" id="disks" aria-label="Each disk" hidden></nav>
   <figure class="hold" aria-hidden="true">
     <div id="hull" class="drawn">
       <svg class="crest" viewBox="0 0 240 120" aria-hidden="true">
@@ -69,6 +70,7 @@
       </svg>
     </div>
   </figure>
+  </div>
 </div>
 
 <main id="main" class="work" tabindex="-1">

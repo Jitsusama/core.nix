@@ -25,6 +25,24 @@ import { count, listed } from "./read.ts";
 
 /** What a record's key opens with, before its disk's mount. */
 const KEYED = "disk-account:";
+/**
+ * What the key of a record that names a disk opens with: a mount is a path from the
+ * root, as the page's address has it too (`namedBy`, words.ts). That is the one rule of
+ * the address's a key is held to, so two kinds of record are still read into an account
+ * and drawn as a place whose own address opens no such disk. One's mount holds a control
+ * or a mark of format, the joiner of no width in a volume's label among them: its
+ * address names no disk, and a press on that place, or its digit, moves the address and
+ * leaves the disk shown as it was. The other's mount ends on a slash and isn't `/`: its
+ * address names the mount less the slashes it ends on, which the address drops. A press
+ * on that place, or its digit, shows the disk told at that shorter mount with that
+ * disk's place marked, as `/home` for `/home/` and `/` for `//`. Where none is told
+ * there it takes the account off the page, which says no account of the shorter mount
+ * and that it may be unmounted, and the sentence's link to the place pressed leads back
+ * to the same. The daemon tells no key of the second kind: it keys a disk by the
+ * kernel's spelling of its mount (`mounted`, modules/disk-account/src/serve.rs), which
+ * ends on a slash only as `/`.
+ */
+const MOUNTED = `${KEYED}/`;
 
 /**
  * A twentieth of a GiB. The page says sizes to a tenth of one, so a size
@@ -356,14 +374,31 @@ function bySize(one: Cargo, other: Cargo): number {
   return other.holds - one.holds || one.name.localeCompare(other.name);
 }
 
-/** One disk's account from its record, or why it can't be drawn. */
+/** What is said of the record keyed `key` that reads into no account. */
+function noAccount(key: string): string {
+  return `${key}, which names no disk or says no size and room`;
+}
+
+/**
+ * Whether `unread` says the record of the disk at `mount` read into no account: the
+ * daemon told of that disk, and the page couldn't read what it told.
+ */
+function wentUnread(unread: readonly string[], mount: string): boolean {
+  return unread.includes(noAccount(`${KEYED}${mount}`));
+}
+
+/**
+ * One disk's account from its record, or why it can't be drawn. A record whose mount opens
+ * on no slash, the empty mount among them, names no disk and is said unread as one with no
+ * size is, however whole the rest of it.
+ */
 function accountOf(record: Told, unread: string[]): Account | undefined {
   const { key } = record;
   const size = count(record, "size_bytes");
   const free = count(record, "free_bytes");
   const pool = poolOf(record);
-  if (!key.startsWith(KEYED) || size === undefined || free === undefined || size === 0) {
-    unread.push(`${key}, which names no disk or says no size and room`);
+  if (!key.startsWith(MOUNTED) || size === undefined || free === undefined || size === 0) {
+    unread.push(noAccount(key));
     return undefined;
   }
   if (pool === undefined) {
@@ -472,4 +507,4 @@ function judged(account: Account): boolean {
 }
 
 export type { Account, Accounts, Cargo, Chunks, Each, Kind, Line, Mark, Pool, Since };
-export { accountsOf, atLine, foldersPast, judged, overOf, pastALine, TWENTIETH };
+export { accountsOf, atLine, foldersPast, judged, overOf, pastALine, TWENTIETH, wentUnread };
