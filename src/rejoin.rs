@@ -3223,9 +3223,14 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// join of a host on this machine keeps none: what runs in the
 /// window next reads a release by that code alone, and a window that
 /// stayed kept the code from it until a key (the lead's ruling of 11
-/// December 2026). Where somebody stays it puts the terminal back
-/// and says so first, one line ([`released`]); the node is not
-/// asked whether the session runs. Any words that end so for
+/// December 2026). Where somebody stays it puts the terminal back,
+/// drops what was typed and not yet read, which was meant for the
+/// program joined and would else be read by what runs in the window
+/// next, and says so, one line ([`released`]); the node is not
+/// asked whether the session runs. A join that is its hold's own
+/// has asked of a carry of its session before any of this, as after
+/// every try that ended so, and where one takes the session has
+/// waited for it. Any words that end so for
 /// another reason close a window that Return would have joined
 /// again. A session still
 /// listed running then keeps the window, which puts the terminal back,
@@ -3267,7 +3272,7 @@ async fn ends_with(
     let ended = u8::try_from(code).unwrap_or(1);
     if code == i32::from(hold::holder::RELEASED) && joining.stays(code) {
         joining.reset();
-        joining.say(&released(on));
+        joining.asks(&released(on));
         return Some(ended);
     }
     if code == 0 || code == i32::from(INTERRUPTED) || !joining.stays(code) {
