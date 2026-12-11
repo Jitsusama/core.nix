@@ -108,6 +108,8 @@ bash tools/rules-here/rules-here.sh    # every rule that's a script over the tre
 # macOS builds reads as missed, and a folder it says it kept stays on the builder
 nix-offload there --run -- nix develop -c bash tools/red-here/red-here.sh BASE
 merge-net needs                        # whether the change runs VM tests before merging
+# asked beside the gate, it first names every VM test the change touches, moved or not,
+# so one can be started at once rather than after the gate is green
 nix flake check --keep-going           # every check at once; no merge needs it
 ```
 

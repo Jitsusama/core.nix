@@ -16,6 +16,7 @@ use crate::state::{self, short};
 use crate::{SYSTEM, gated, git, macs, owners, ready, rules};
 
 mod files;
+mod wider;
 
 /// Say whether the branch's change runs VM tests before merging, and which,
 /// then each of a Mac's comparisons its gate passed without (`macs.rs`).
@@ -58,12 +59,8 @@ fn answer(base: &str) -> Result<ExitCode, String> {
         crate::earlier::pass(&head, &git(&["rev-parse", base]).ok()?)
     });
     let named = kept.as_ref().map(|(said, _)| said.as_str());
-    if nothing_asked(
-        &owning,
-        &rules::first(&areas, &files, named, known.as_deref()),
-        named,
-        lock_moved,
-    ) {
+    let wide = rules::first(&areas, &files, named, known.as_deref());
+    if nothing_asked(&owning, &wide, named, lock_moved) {
         println!("no: nothing here needs its VM tests before merging; the net runs them after");
         let none = the_heads(&git, clean, base, gated::Named::default());
         say_unkept(none.is_some(), base);
@@ -74,6 +71,12 @@ fn answer(base: &str) -> Result<ExitCode, String> {
     // hasn't, so changed-checks is asked which moved; it costs an
     // evaluation, which only a change touching an area or a VM test's
     // files pays, and none whose gate already passed at its head.
+    if kept.is_none() && !gated::asked_by_ready() {
+        print!(
+            "{}",
+            wider::said(&wide.tests, &owning, base, known.is_some())
+        );
+    }
     let (said, asked) = gated::moved(kept, gated::asked_by_ready(), || moved_from(base))?;
     say_asked(asked, &head);
     if said.is_none() {

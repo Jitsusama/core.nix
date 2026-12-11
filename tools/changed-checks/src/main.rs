@@ -448,7 +448,7 @@ fn compare(
         return keep::keep_base(root, base, system, noted).map(|()| Compared::Passed);
     }
     let _gating = gating::held(&gating::lock());
-    eprintln!("comparing {system}'s checks at {short} with the working tree");
+    command::say_begun(system, short, options.build && !options.vm);
     // A working tree git calls clean is its commit, whose derivations never
     // change, so they're kept by it as a base's are, and a run again on the
     // same commit, or one whose commit is a base kept already, evaluates
