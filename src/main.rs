@@ -9957,7 +9957,9 @@ fn ended_for(dir: &Path, id: &str, joining: Joining) -> io::Error {
 
 /// Joins what `asked` names from this terminal, as `account`: the
 /// session held in
-/// `held` by that id, as ever, one that ended there saying how; or,
+/// `held` by that id, as ever, one that ended there saying how, and
+/// what this machine's node says of the session a boot ended in it
+/// ([`with_its_return`]); or,
 /// where no hold there has or had that id, the one session `asked`
 /// names as `cells` finds a cell ([`cell_found`]), on whichever
 /// machine holds it, once it has said which session that is and what
