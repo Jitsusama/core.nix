@@ -150,6 +150,28 @@ let
   # shell's walk meet over the same sessions. A machine nobody sits at:
   # the word comes off no machine of his by this.
   theNodeBegins = area == "comes-back-after-a-boot" && part == "the-node-begins";
+  # mycelium as every hand on that area's machine calls it by name, ahead
+  # of the realm's own on the account's path: the realm's own, but an ask
+  # to start the session ~/slow-start names first stops this machine's
+  # node, as a node slow to answer one start is, so that ask and every
+  # listing after it go unanswered until the test lets the node go on.
+  realmsOwn = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  slowToStart = lib.hiPrio (
+    pkgs.writeShellApplication {
+      name = "mycelium";
+      text = ''
+        slow="$HOME/slow-start"
+        if [ -s "$slow" ]; then
+          named=$(cat "$slow")
+          case " $* " in
+          *" start "*" --session $named "*) systemctl --user kill --signal=STOP mycelium ;;
+          *) ;;
+          esac
+        fi
+        exec ${lib.getExe realmsOwn} "$@"
+      '';
+    }
+  );
   # The areas whose launcher has WARP, as a machine whose system installs
   # warp-cli does: where its looks are shot, and where a terminal is shown
   # it through `launcher show`.
@@ -1124,7 +1146,9 @@ import ../lib/pytest-vm-test.nix { inherit pkgs; } {
         jitsusama.quickshell.launcher.providers.vms = lib.mkIf listsMachines {
           virsh = lib.mkForce (lib.getExe' standInVirsh "virsh");
         };
-        home.packages = lib.optional listsMachines standInVirsh;
+        home.packages =
+          lib.optional listsMachines standInVirsh
+          ++ lib.optional (area == "comes-back-after-a-boot") slowToStart;
         jitsusama.quickshell.launcher.recents = lib.optionals bringsChrome [
           {
             app = "google-chrome";
