@@ -113,9 +113,14 @@ struct Of {
 }
 
 /// What names the machine a way reaches, at each look: never run
-/// while the record is held, since it is a dial's own code.
+/// while the record is held, since it is a dial's own code. With
+/// it, the name a link said over the way in a run of the node
+/// before this one, where one is kept ([`Counted::named_before`]).
 #[derive(Clone)]
-struct Reaches(Arc<dyn Fn() -> Option<String> + Send + Sync>);
+struct Reaches(
+    Arc<dyn Fn() -> Option<String> + Send + Sync>,
+    Option<String>,
+);
 
 impl std::fmt::Debug for Reaches {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -143,6 +148,21 @@ impl Counted {
     /// while its task ran on (VTE40Q's row 9fa1043a).
     pub fn forgets(&self, machine: &str) -> bool {
         self.at_rest.forgotten(machine, Some(self.way))
+    }
+
+    /// Counts the way among those that may yet bring `machine`'s
+    /// link ([`AtRest::may_bring`]) until a link over it names a
+    /// machine in this run of the node: `machine` is the name one
+    /// said over it in a run before, read once as the way is first
+    /// kept. Such a way was counted to no machine, so with the
+    /// machine's other way aside an ask was answered at once though
+    /// this way dialled still (the owner's row, 5c8643ec).
+    #[must_use]
+    pub fn named_before(self, machine: Option<String>) -> Self {
+        if let Some(reaches) = self.at_rest.of().ways.get_mut(&self.way) {
+            reaches.1 = machine;
+        }
+        self
     }
 }
 
@@ -326,26 +346,28 @@ impl AtRest {
 
     /// Whether a way may yet bring `machine`'s link: no way to it
     /// stands aside ([`StoodAside::stands`]), or more ways that
-    /// reach it are kept ([`Self::kept`]) than stand aside. What
-    /// is asked over the link of a machine dialled out of its rest
-    /// ([`crate::link::starts::Asks`]) waits for that link only
-    /// while this holds, where the node's own wait as a start, a
-    /// run or a carry names the machine reads none of it: a way
-    /// that stands aside is dialled by nothing but a take, so once
-    /// each way to the machine does, no dial of the rest is on its
-    /// way, and what waited on waited the whole of its patience for
+    /// reach it are kept ([`Self::kept`]) than stand aside, a way
+    /// no link named a machine over in this run counted by the name
+    /// kept before ([`Counted::named_before`]), as one aside is.
+    /// What is asked over the link of a machine dialled out of its
+    /// rest ([`crate::link::starts::Asks`]) waits for that link
+    /// only while this holds, and so does the node's own wait as a
+    /// run or a carry names the machine, where its wait as a start
+    /// names it reads none of it: within such a wait a way that
+    /// stands aside is dialled by nothing but a take, so once each
+    /// way to the machine does, no dial of the rest is on its way,
+    /// and what waited on waited the whole of its patience for
     /// nothing (council 000138: F1, F7, F11, F15). Each way is asked
     /// with the record let go, as [`Self::forget`] asks them.
     #[must_use]
     pub fn may_bring(&self, machine: &str) -> bool {
-        let Some(aside) = self.0.aside.stand(machine) else {
-            return true;
-        };
+        let aside = self.0.aside.standing(machine);
         let ways: Vec<Reaches> = self.of().ways.values().cloned().collect();
-        let kept = (ways.iter())
-            .filter(|reaches| (reaches.0)().as_deref() == Some(machine))
-            .count();
-        kept > aside
+        let reaches = |way: &&Reaches| {
+            let named = (way.0)().or_else(|| way.1.clone());
+            named.as_deref() == Some(machine)
+        };
+        aside == 0 || ways.iter().filter(reaches).count() > aside
     }
 
     /// Counts a way as kept, until what this gives is dropped:
@@ -367,7 +389,7 @@ impl AtRest {
         let mut of = self.of();
         let way = of.next_way;
         of.next_way += 1;
-        of.ways.insert(way, Reaches(Arc::new(machine)));
+        of.ways.insert(way, Reaches(Arc::new(machine), None));
         drop(of);
         Counted {
             at_rest: self.clone(),
