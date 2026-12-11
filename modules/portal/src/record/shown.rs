@@ -9,8 +9,15 @@
 //! the screen parts as a cell's does (`outline`): what Joel typed
 //! and what was said in his place stand on the sunken ground, a box
 //! each, and what the model wrote stands on the plain ground under
-//! them. The tools it called are a line each between, set in and
-//! muted, and one that failed in the alert's ink.
+//! them. The tools it called are a line each between, muted, and
+//! one that failed in the alert's ink.
+//!
+//! Every row starts one square in from the terminal's edge and
+//! ends one short of its other, whatever its kind, so the page has
+//! one left edge as a buffer of pi's has. A line wider than that is
+//! broken at its words into rows of its own (`broken`), where the
+//! terminal's width is known: left to the terminal, a paragraph was
+//! cut mid-word at its last square and went on from its first.
 //!
 //! A line's words are the log's, which another may have written:
 //! each is held to what prints, so nothing in it is acted on by the
@@ -26,6 +33,7 @@ use crossterm::style::{
 use crossterm::terminal::{Clear, ClearType};
 use terminal_kit::layout::one_line;
 
+use super::broken::broken;
 use super::{Kind, Line, Page};
 use crate::theme::Theme;
 
@@ -76,9 +84,23 @@ pub struct Shown {
     lines: Vec<Line>,
     /// Whether the terminal is to be written the whole page again.
     anew: bool,
+    /// How many squares wide the terminal is: none where nothing
+    /// says, as into a pipe, and no line is broken then.
+    wide: Option<usize>,
 }
 
+/// The squares a row is set in by at each of its ends.
+const EDGE: usize = 1;
+
 impl Shown {
+    /// Has the page's lines broken at their words for a terminal
+    /// `wide` squares across. What was written for another width is
+    /// written whole again, since its rows were broken for that one.
+    pub fn to(&mut self, wide: Option<usize>) {
+        self.anew |= self.wide != wide && !self.lines.is_empty();
+        self.wide = wide;
+    }
+
     /// Has the next writing clear the terminal and write the whole
     /// page, as after the terminal changed its width: a row's ground
     /// was painted as wide as the terminal was then.
@@ -108,7 +130,14 @@ impl Shown {
             if above.is_some_and(|above| above != set) {
                 queue!(out, Print("\r\n"))?;
             }
-            row(line, inks, out)?;
+            let text = one_line(&line.text);
+            let rows = match self.wide {
+                Some(wide) => broken(&text, wide.saturating_sub(2 * EDGE).max(1)),
+                None => vec![text.into_owned()],
+            };
+            for text in rows {
+                row(line.kind, &text, inks, out)?;
+            }
             above = Some(set);
         }
         self.lines.extend_from_slice(&lines[self.lines.len()..]);
@@ -116,14 +145,14 @@ impl Shown {
     }
 }
 
-/// Writes one line as a row, ended as a terminal that changes
-/// nothing written to it needs a row ended.
-fn row(line: &Line, inks: &Inks, out: &mut impl Write) -> io::Result<()> {
-    let text = one_line(&line.text);
-    match line.kind {
+/// Writes one row of a line of `kind`, ended as a terminal that
+/// changes nothing written to it needs a row ended.
+fn row(kind: Kind, text: &str, inks: &Inks, out: &mut impl Write) -> io::Result<()> {
+    let edge = " ".repeat(EDGE);
+    match kind {
         Kind::Person | Kind::Heard => {
             queue!(out, SetBackgroundColor(inks.sunken))?;
-            if line.kind == Kind::Heard {
+            if kind == Kind::Heard {
                 queue!(out, SetForegroundColor(inks.muted))?;
             } else if inks.sunken == Color::Reset {
                 // With no ground to tell his words by, they are bold.
@@ -134,23 +163,27 @@ fn row(line: &Line, inks: &Inks, out: &mut impl Write) -> io::Result<()> {
             // the next, where the clearing would else take the last
             // letter written.
             let rest = Clear(ClearType::UntilNewLine);
-            queue!(out, Print(' '), Print(&text), Print(' '), rest)?;
+            queue!(out, Print(&edge), Print(text), Print(&edge), rest)?;
         }
-        Kind::Model => queue!(out, Print(&text))?,
-        Kind::Tool => queue!(
-            out,
-            SetForegroundColor(inks.muted),
-            Print("  "),
-            Print(&text)
-        )?,
-        Kind::Failed => queue!(
-            out,
-            SetForegroundColor(inks.alert),
-            Print("  "),
-            Print(&text)
-        )?,
-        Kind::Compacted | Kind::Missing => {
-            queue!(out, SetForegroundColor(inks.muted), Print(&text))?;
+        // A blank row between two paragraphs holds nothing, so a
+        // copy of it carries no space.
+        Kind::Model if text.is_empty() => {}
+        Kind::Model => queue!(out, Print(&edge), Print(text))?,
+        Kind::Tool | Kind::Compacted | Kind::Missing => {
+            queue!(
+                out,
+                SetForegroundColor(inks.muted),
+                Print(&edge),
+                Print(text)
+            )?;
+        }
+        Kind::Failed => {
+            queue!(
+                out,
+                SetForegroundColor(inks.alert),
+                Print(&edge),
+                Print(text)
+            )?;
         }
     }
     queue!(
@@ -224,15 +257,15 @@ mod tests {
                 .to_owned(),
             format!("\u{1b}[K{END}"),
             "\r\n".to_owned(),
-            format!("I'll run it.{END}{END}Then read it.{END}"),
+            format!(" I'll run it.{END}{END} Then read it.{END}"),
             "\r\n".to_owned(),
-            format!("\u{1b}[38;5;7m  bash make gate{END}"),
-            format!("\u{1b}[38;5;7m  read gate.log{END}"),
-            format!("\u{1b}[38;5;1m  bash make: no rule{END}"),
+            format!("\u{1b}[38;5;7m bash make gate{END}"),
+            format!("\u{1b}[38;5;7m read gate.log{END}"),
+            format!("\u{1b}[38;5;1m bash make: no rule{END}"),
             "\r\n".to_owned(),
-            format!("\u{1b}[38;5;7mCompacted from 1,200 tokens{END}"),
+            format!("\u{1b}[38;5;7m Compacted from 1,200 tokens{END}"),
             "\r\n".to_owned(),
-            format!("It failed.{END}"),
+            format!(" It failed.{END}"),
         ];
         let read = written(&mut Shown::default(), &page(&entries), &INKS);
         assert_eq!(read, rows.concat(), "a row for each line, its set apart");
@@ -244,6 +277,48 @@ mod tests {
         let read = written(&mut Shown::default(), &page(&entries[..1]), &plain);
         let bold = format!("\u{1b}[49m\u{1b}[1m Run the gate \u{1b}[K{END}");
         assert_eq!(read, bold, "his words with no ground under them");
+    }
+
+    #[test]
+    fn a_line_wider_than_the_terminal_is_rows_broken_at_its_words_inside_both_edges() {
+        let entries = [
+            typed("e1", "Run the whole gate now"),
+            replied("e2", "- It passed at the first try.\n\nDone."),
+        ];
+        let talk = page(&entries);
+        let mut shown = Shown::default();
+        shown.to(Some(16));
+        let rows = [
+            // His words keep their ground on every row they take.
+            format!("\u{1b}[48;5;8m Run the whole \u{1b}[K{END}"),
+            format!("\u{1b}[48;5;8m gate now \u{1b}[K{END}"),
+            "\r\n".to_owned(),
+            format!(" - It passed at{END}"),
+            format!("   the first{END}"),
+            format!("   try.{END}"),
+            format!("{END} Done.{END}"),
+        ];
+        let broken = written(&mut shown, &talk, &INKS);
+        assert_eq!(broken, rows.concat(), "fourteen squares a row");
+        // The same width asked again writes nothing, and another has
+        // the page written whole, broken for it.
+        shown.to(Some(16));
+        assert_eq!(written(&mut shown, &talk, &INKS), "", "the same width");
+        shown.to(Some(40));
+        let wider = written(&mut shown, &talk, &INKS);
+        let whole = format!("{CLEARED}\u{1b}[48;5;8m Run the whole gate now \u{1b}[K{END}");
+        assert!(wider.starts_with(&whole), "written anew: {wider:?}");
+        assert!(
+            wider.contains(" - It passed at the first try."),
+            "{wider:?}"
+        );
+        // With no width said, as into a pipe, a line stays whole.
+        shown.to(None);
+        let piped = written(&mut shown, &talk, &INKS);
+        assert!(
+            piped.contains(" - It passed at the first try."),
+            "{piped:?}"
+        );
     }
 
     #[test]
@@ -261,12 +336,12 @@ mod tests {
         );
         assert_eq!(written(&mut shown, &talk, &INKS), "", "nothing new");
         talk.take(&follows("e2", "e1", "assistant", "It passed.").to_string());
-        let more = format!("\r\nIt passed.{END}");
+        let more = format!("\r\n It passed.{END}");
         assert_eq!(written(&mut shown, &talk, &INKS), more, "what it gained");
         // He went back to his first words and the model answered
         // them anew: the answer written before is no line now.
         talk.take(&follows("e3", "e1", "assistant", "It failed.").to_string());
-        let whole = format!("{CLEARED}{first}\r\nIt failed.{END}");
+        let whole = format!("{CLEARED}{first}\r\n It failed.{END}");
         assert_eq!(written(&mut shown, &talk, &INKS), whole, "the page whole");
         assert_eq!(written(&mut shown, &talk, &INKS), "", "nothing new again");
         shown.anew();

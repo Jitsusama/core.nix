@@ -1864,15 +1864,20 @@ or launchd, and [`home.nix`][2] the account's.
     the system's guard; a guard starting reads them from its
     journal's end, so one started between a clear and the next measure
     sizes the place all the same, taking none a day old or more. Past
-    4,096 paths each folder holding more than one of them stands for
-    those, the deepest such folders first and a level at a time until
-    half as many are kept, each folder at the newest of its clears'
-    times: no place in or over one rests on a walk older than that, a
-    place elsewhere keeps its rest, and the guard's log says so,
-    naming the shallowest folder that came to stand. A path alone in
-    its folder stays as it is, however deep: carried up with the
-    crowded ones it would stand over places nothing took from. The
-    root stands only where nothing nearer holds what is left. A clear
+    4,096 paths the folders holding the most of them stand for those,
+    each at the newest of its clears' times, until half as many are
+    kept and no further: the paths lying straight in a folder give
+    way first, then those two levels beneath one, and so on, the
+    fullest folder first at each reach. No place in or over such a
+    folder rests on a walk older than its time, a place elsewhere
+    keeps its rest, and the guard's log says so, counting the folders
+    that came to stand and naming the first three. A path alone in
+    its folder stays as it is, two clears beside one another stay
+    where the fuller folders already brought the count to half, and a
+    command's clear, kept under its folder's name and one beside it,
+    counts as the one it is: carried up, any of them would stand over
+    places nothing took from. The root stands only where nothing
+    nearer holds what is left. A clear
     a day older than the one being noted is let go first, so only a
     day's count towards that, and a path kept already is no new one.
   - Another folder at the path: a rest is of the folder walked, by its
