@@ -20,20 +20,22 @@ use crate::reach::Asked;
 use crate::window::{By, Window};
 
 /// What a cell's place among those that fit what was said goes by:
-/// its address, its whole name, its name's start, then its name's
-/// inside, as `:b` takes a buffer's name before a part of one, and a
-/// part at a name's start before one inside it.
+/// its address, the address its session began as, its whole name,
+/// its name's start, then its name's inside, as `:b` takes a buffer's
+/// name before a part of one, and a start before an inside.
 fn rank(cell: &Cell, said: &str) -> Option<u8> {
     let sought = said.to_lowercase();
     let name = cell.name.to_lowercase();
     if cell.address.eq_ignore_ascii_case(said) {
         Some(0)
-    } else if name == sought {
+    } else if cell.was_present_as(said) {
         Some(1)
-    } else if name.starts_with(&sought) {
+    } else if name == sought {
         Some(2)
-    } else if name.contains(&sought) {
+    } else if name.starts_with(&sought) {
         Some(3)
+    } else if name.contains(&sought) {
+        Some(4)
     } else {
         None
     }
@@ -105,6 +107,7 @@ impl<Out: Write> Window<Out> {
             Does::Browse => self.browses(),
             Does::Complete { said, back, every } => self.completes(&said, back, every),
             Does::Sprout { words, place } => self.sprouts(words, place),
+            Does::Places { typed, back } => self.places(typed, back),
             // Every other is done where the keys are heard, and
             // never comes here.
             _ => {}

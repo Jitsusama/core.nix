@@ -1,4 +1,4 @@
-//! Each file the account reads moves a field of its answer: the seven
+//! Each file the account reads moves a field of its answer: the eight
 //! `cli::account_kept_files` names, by which the disk-account daemon
 //! (../../../disk-account) sees when to read a disk again. A file the
 //! account came to read that the list didn't name would leave that
@@ -91,6 +91,18 @@ fn written() -> String {
     serde_json::to_string(&kept).unwrap()
 }
 
+/// Two whole measures of what holds the disks a day apart, as the
+/// account's guard keeps them in its ledger, the older first.
+fn measured() -> String {
+    let entry = |at: f64| disk_guard::ledger::Entry {
+        at,
+        sizes: BTreeMap::new(),
+        short: BTreeMap::new(),
+        rested: BTreeMap::new(),
+    };
+    serde_json::to_string(&[entry(DECEMBER_9 - 86_400.0), entry(DECEMBER_9)]).unwrap()
+}
+
 #[test]
 fn each_file_the_account_reads_moves_a_field_of_its_answer() {
     let machine = Machine::new();
@@ -142,6 +154,11 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
             "budgets",
             least(&machine, "2026-12-01"),
         ),
+        (
+            env.state.join(disk_guard::ledger::FILE),
+            "holders_measured_at",
+            measured(),
+        ),
     ];
     let mut written: Vec<PathBuf> = steps.iter().map(|(file, ..)| file.clone()).collect();
     let mut named = account_kept_files(env);
@@ -149,7 +166,7 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
     named.sort();
     assert_eq!(
         named, written,
-        "the files the account says it reads aren't the seven this case moves"
+        "the files the account says it reads aren't the eight this case moves"
     );
     let mut said = account_answer(env, root).unwrap();
     for (file, field, text) in steps {
@@ -163,14 +180,24 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         );
         said = now;
     }
-    // With every file kept, the answer says its fields at their depths.
+    assert_eq!(
+        said["holders_measured_at"], DECEMBER_9,
+        "the account doesn't say when its guard last measured what holds the disks"
+    );
+    names_each_field(&said);
+}
+
+/// Holds `said`, the account's answer with every file kept, to the
+/// list of its fields: each it says at any depth is named there, and
+/// each named is said but those the case's disk can't say.
+fn names_each_field(said: &Value) {
     let named: Vec<&str> = FIELDS
         .lines()
         .filter(|line| !line.starts_with('#'))
         .filter_map(|line| line.split(' ').next())
         .collect();
     let mut answered = BTreeSet::new();
-    fields(&said, "", &mut answered);
+    fields(said, "", &mut answered);
     for field in &answered {
         // A list with no member, or an object said as nothing, is the
         // field above those the list names.

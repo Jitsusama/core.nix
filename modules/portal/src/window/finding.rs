@@ -606,10 +606,7 @@ impl<Out: Write> Window<Out> {
                 // Every cell opens with the keys the window's, as a
                 // terminal's buffer opens in Normal in his editor
                 // (Joel, 2026-12-10: "i want buffers to start in
-                // normal mode"): i, a or Return gives them to it. So
-                // the keys that take them from a cell, read ahead of
-                // this one, have nothing to take and are forgotten.
-                self.modes.took_ahead();
+                // normal mode"): i, a or Return gives them to it.
                 self.modes.keep();
                 if self.by == By::Return {
                     // A cell he chose from a list is where he is.

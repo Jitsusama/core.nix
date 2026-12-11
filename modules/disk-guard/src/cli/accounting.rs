@@ -279,6 +279,10 @@ struct Read {
     /// What the machine's guard kept of what keeps the store, if it
     /// read it.
     store: Option<crate::store_kept::Kept>,
+    /// When the account's guard began its last measure of what holds
+    /// the disks that ended whole, if one has: how old the sizes its
+    /// status says are.
+    measured: Option<f64>,
 }
 
 impl Read {
@@ -290,6 +294,9 @@ impl Read {
             peaks: crate::swap::load(&env.state),
             written: crate::written::load(&env.system_state),
             store: crate::store_kept::load(&env.system_state),
+            // A ledger that isn't there or won't read is a guard that
+            // measured nothing, as the guard itself takes it.
+            measured: crate::ledger::load(&env.state).last().map(|last| last.at),
         })
     }
 
@@ -300,6 +307,7 @@ impl Read {
         answer["written"] = super::written::json(&self.written).into();
         // None kept is said as null, as one that won't be said is.
         answer["store"] = serde_json::to_value(&self.store).unwrap_or_default();
+        answer["holders_measured_at"] = self.measured.into();
         super::budgets::json(env, &self.account, &mut answer);
         answer
     }
@@ -357,6 +365,7 @@ pub fn kept_files(env: &Env) -> Vec<std::path::PathBuf> {
         env.system_state.join(crate::least::FILE),
         env.state.join(crate::swap::FILE),
         env.state.join(crate::least::FILE),
+        env.state.join(crate::ledger::FILE),
         env.system_config.clone(),
     ]
 }
@@ -383,6 +392,7 @@ pub(super) fn account(
         peaks,
         written,
         store,
+        ..
     } = read;
     let whole = account.lines().iter().map(|(_, bytes)| bytes).sum();
     let opening = format!(

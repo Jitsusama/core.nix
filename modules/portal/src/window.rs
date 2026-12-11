@@ -70,11 +70,13 @@ use crate::wrote::Written;
 
 mod finding;
 mod named;
+mod recording;
 mod seeking;
 mod selecting;
 mod waiting;
 
 use finding::{Awaited, Finding};
+use recording::Recorded;
 use terminal_kit::layout::one_line;
 use terminal_kit::{Exit, Failure};
 use waiting::Waiting;
@@ -338,6 +340,9 @@ pub struct Window<Out: Write> {
     /// What he has seen of each cell: the turn each had last taken
     /// as this window showed it.
     seen: Seen,
+    /// The record of the cell's session, while it's shown in the
+    /// cell's place (`recording`).
+    recorded: Recorded,
 }
 
 /// What asked for a cell to be opened.
@@ -467,6 +472,7 @@ impl<Out: Write> Window<Out> {
             shows: opens.shows,
             looked_at: true,
             seen: opens.seen,
+            recorded: Recorded::default(),
         };
         if opens.came == Came::Named {
             window.shows.begun_on(&window.cell.address);
@@ -552,6 +558,7 @@ impl<Out: Write> Window<Out> {
             }
             self.keeps_where_he_is();
         }
+        self.record_kept();
         self.rows_kept();
         self.ends_kept();
         self.shut_kept();
@@ -639,7 +646,7 @@ impl<Out: Write> Window<Out> {
                 if his && !goes_on && !naming && !self.modes.goes() {
                     self.passed.clear();
                 }
-                for does in does {
+                for does in self.recording(does) {
                     match does {
                         Does::Send(bytes) => self.joined.write(bytes),
                         Does::Go(motion, times) => self.joined.go(motion, times),
@@ -674,6 +681,7 @@ impl<Out: Write> Window<Out> {
                 }
                 self.settled();
             }
+            Told::Cell(join, said) if self.in_record(join) => return self.record_said(join, said),
             Told::Cell(join, said) if join == self.join => {
                 self.first_drawn(&said);
                 return self.said(said);
@@ -912,6 +920,7 @@ impl<Out: Write> Window<Out> {
                 .modes
                 .selects()
                 .map_or(line::Mode::Normal, line::Mode::Selecting),
+            Mode::Command(typed) if self.modes.places() => line::Mode::Place(typed),
             Mode::Command(typed) => line::Mode::Command(typed),
             Mode::Search { typed, back } => line::Mode::Search { typed, back: *back },
         };
@@ -944,7 +953,8 @@ impl<Out: Write> Window<Out> {
                 .as_ref()
                 .map(<[String; 1]>::as_slice)
                 .or(self.modes.note.as_deref())
-                .or(waits.as_deref()),
+                .or(waits.as_deref())
+                .or(self.record_says()),
             whole: verbs.is_some(),
         };
         let typing = line::draw(&mut frame, row, &says, &self.theme);
@@ -1453,7 +1463,7 @@ mod tests {
     use crate::language;
     use crate::last::State;
     use crate::node::Node;
-    use crate::sprout::Started;
+    use crate::sprout::{Sprout, Started};
 
     /// How long an idle host may take over a shell's first words.
     const PATIENCE: Duration = Duration::from_secs(10);
@@ -4880,6 +4890,43 @@ mod tests {
     }
 
     #[test]
+    fn what_he_saw_of_a_cell_and_where_he_was_follow_it_to_its_new_address() {
+        let (opens, state) = keeping("follows", "echo ready; sleep 30", Came::Named);
+        let mut opened = window_on(opens, (60, 14));
+        opened.until("ready");
+        let lanes = turned("NEARBY", "lanes Are Woven", "quiet", 30);
+        node_says(&mut opened, std::slice::from_ref(&lanes));
+        buffered(&mut opened, &["NEARBY"]);
+        let join = opened.window.join;
+        let hears = |opened: &mut Opened, said: Value| {
+            let heard = Told::Node(Heard::Answer(said));
+            opened.window.hear(heard).expect("it hears");
+        };
+        // The lanes take a new address and another turn while he is
+        // on the gate: the turn he saw of them is the one seen of
+        // the cell they are now, so the later one is news of it.
+        let mut renamed = turned("LANES2", "lanes Are Woven", "quiet", 31);
+        renamed["id"] = json!("NEARBY");
+        hears(&mut opened, json!({"gone": ["cell:NEARBY"]}));
+        hears(&mut opened, json!({"changed": [renamed]}));
+        let turn = opened.window.order.turns.get("LANES2").cloned();
+        let seen = &opened.window.seen;
+        assert!(seen.changed("LANES2", turn.as_deref()), "seen of no cell");
+        // The gate, where he was last, takes one while the keys are
+        // the window's: the realm's next bare portal opens on it as
+        // it is called now, and the join that holds his marks and
+        // the places he jumped from is the one it was.
+        assert_eq!(kept_under(&state).as_deref(), Some("GATE01"));
+        let mut gate = says("GATE02", "Gate on a Room", "moving");
+        gate["id"] = json!("s1");
+        hears(&mut opened, json!({"changed": [gate]}));
+        hears(&mut opened, json!({"gone": ["cell:GATE01"]}));
+        assert_eq!(opened.window.cell.address, "GATE02");
+        assert_eq!(kept_under(&state).as_deref(), Some("GATE02"));
+        assert_eq!(opened.window.join, join, "it was joined anew");
+    }
+
+    #[test]
     fn a_buffer_asked_for_before_its_cell_is_up_opens_once_the_node_holds_it() {
         let mut opened = among_turns();
         buffered(&mut opened, &["MIRROR", "NEARBY"]);
@@ -5092,6 +5139,7 @@ mod tests {
                 format!("start [{}] in [{within}] from {}", new.words, from.address)
             }
             Sprouting::Find(started) => format!("find {}", started.held),
+            Sprouting::Places(typed, back) => format!("places [{typed}] back {back}"),
         };
         opened.sprouted.try_iter().map(said).collect()
     }
@@ -5109,8 +5157,142 @@ mod tests {
     /// Hears what became of work he said to start from the gate.
     fn hears_sprouted(opened: &mut Opened, started: Result<Started, Vec<String>>) {
         let gate = cells::at(&opened.window.held, "GATE01").expect("it's held");
-        let heard = Told::Reach(Answered::Sprouted(Box::new(gate), started));
+        let asked = Sprout {
+            words: "mend it".to_owned(),
+            place: None,
+        };
+        let heard = Told::Reach(Answered::Sprouted(Box::new(gate), asked, started));
         opened.window.hear(heard).expect("it hears");
+    }
+
+    /// Hears the node refuse the hinge's mending for want of a
+    /// repository to begin in, asked from the gate with `place`.
+    fn hears_unplaced(opened: &mut Opened, place: Option<&str>) {
+        let gate = cells::at(&opened.window.held, "GATE01").expect("it's held");
+        let asked = Sprout {
+            words: "mend the gate's hinge".to_owned(),
+            place: place.map(str::to_owned),
+        };
+        let why = UNPLACED.map(str::to_owned).to_vec();
+        let heard = Told::Reach(Answered::Sprouted(Box::new(gate), asked, Err(why)));
+        opened.window.hear(heard).expect("it hears");
+    }
+
+    /// What the line says of work with nowhere to begin where it
+    /// asks for no place.
+    const UNPLACED: [&str; 2] = [
+        "not sprouted: it needs a repository to work in",
+        ":Sprout ++in=FOLDER WORDS names one",
+    ];
+
+    #[test]
+    fn a_sprout_with_nowhere_to_begin_asks_where_and_starts_there_with_the_work_kept() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "Sprout mend the gate's hinge");
+        let unplaced = "start [mend the gate's hinge] in [] from GATE01";
+        assert_eq!(sprouts_asked(&opened), [unplaced]);
+        // The node has no repository to begin it in: the line asks
+        // for one, with a prompt of its own and the work beside it.
+        hears_unplaced(&mut opened, None);
+        assert_eq!(opened.window.modes.mode, Mode::Command(String::new()));
+        let asks = [
+            "it needs a repository: a folder, a place or none",
+            "for: mend the gate's hinge",
+            "Esc leaves it",
+        ];
+        notes(&opened, &asks);
+        opened.type_in("~/src/reef");
+        let line = opened.rows()[13].clone();
+        assert!(line.starts_with("CMD in: ~/src/reef "), "the line: {line}");
+        // Return starts the same work there, and nothing was typed
+        // twice.
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        let placed = "start [mend the gate's hinge] in [~/src/reef] from GATE01";
+        assert_eq!(sprouts_asked(&opened), [placed]);
+        notes(&opened, &["sprouting", "its cell opens once it's here"]);
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
+        // The next command line is a command's again.
+        opened.type_in(":");
+        let line = opened.rows()[13].clone();
+        assert!(line.starts_with("CMD :"), "the line after: {line}");
+    }
+
+    #[test]
+    fn tab_on_the_ask_finishes_the_place_from_those_the_node_lists() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "Sprout mend the gate's hinge");
+        hears_unplaced(&mut opened, None);
+        assert_eq!(sprouts_asked(&opened).len(), 1, "the work was asked for");
+        opened.type_in("co");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(sprouts_asked(&opened), ["places [co] back false"]);
+        // The places come from the thread that asked the node, and
+        // the first is written on the line with which of them it is.
+        let places = ["~/src/core", "~/src/core.nix"].map(str::to_owned).to_vec();
+        let found = Answered::Places("co".to_owned(), false, Ok(places));
+        opened.window.hear(Told::Reach(found)).expect("it hears");
+        notes(&opened, &["1 of 2", "for: mend the gate's hinge"]);
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        let line = opened.rows()[13].clone();
+        assert!(
+            line.starts_with("CMD in: ~/src/core.nix "),
+            "the line: {line}"
+        );
+        assert_eq!(sprouts_asked(&opened), [""; 0], "it asked the node again");
+        // Return starts the work in the one written.
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        let begun = "start [mend the gate's hinge] in [~/src/core.nix] from GATE01";
+        assert_eq!(sprouts_asked(&opened), [begun]);
+        // Places that come once the ask is over are nobody's.
+        let late = Answered::Places(String::new(), false, Ok(vec!["//system".to_owned()]));
+        opened.window.hear(Told::Reach(late)).expect("it hears");
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
+        notes(&opened, &["sprouting", "its cell opens once it's here"]);
+    }
+
+    #[test]
+    fn a_sprout_with_nowhere_to_begin_is_said_and_not_asked_under_his_hands() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        node_says(
+            &mut opened,
+            &[says("ROOMS1", "Rooms Link to Rooms", "moving")],
+        );
+        // A place he named that the node takes for none is his to
+        // mend: asking again would ask what he already answered.
+        hears_unplaced(&mut opened, Some("reef"));
+        notes(&opened, &UNPLACED);
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
+        // Any other refusal is said as the node said it.
+        let refused = ["not sprouted", "kestrel is over its room"];
+        hears_sprouted(&mut opened, Err(refused.map(str::to_owned).to_vec()));
+        notes(&opened, &refused);
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
+        // While another cell is being opened the line is not taken.
+        runs(&mut opened, "e ROOMS1");
+        hears_unplaced(&mut opened, None);
+        notes(&opened, &UNPLACED);
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
+        asked_for_and_shown(&mut opened, "ROOMS1");
+        // Nor while a command of his is half typed, which stays his.
+        opened.type_in(":ls");
+        hears_unplaced(&mut opened, None);
+        notes(&opened, &UNPLACED);
+        assert_eq!(opened.window.modes.mode, Mode::Command("ls".to_owned()));
+        let line = opened.rows()[13].clone();
+        assert!(line.starts_with("CMD :ls"), "the line: {line}");
+        // Nor once the keys are the cell's again.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("i");
+        hears_unplaced(&mut opened, None);
+        notes(&opened, &UNPLACED);
+        assert_eq!(opened.window.modes.mode, Mode::Cell);
+        assert_eq!(sprouts_asked(&opened), [""; 0], "work was started");
     }
 
     /// Hears which session the node says holds that start.
@@ -5427,6 +5609,36 @@ mod tests {
         // And Vim's name for the file he was in before this one.
         runs(&mut opened, "e#");
         asked_for_and_shown(&mut opened, "MIRROR");
+    }
+
+    #[test]
+    fn e_and_b_open_a_cell_by_the_address_its_session_began_as() {
+        let mut opened = among_lanes();
+        // A sprout's answer named the lanes by their session's own
+        // address, the last eight of its id; they go by their
+        // quest's now, and the name he was given opens them still.
+        let mut lanes = says("LANES2", "Lanes", "quiet");
+        lanes["id"] = json!("01a24bc5-d650-77bd-8eba-c0d0b4a7ded3");
+        node_says(&mut opened, std::slice::from_ref(&lanes));
+        runs(&mut opened, "b B4A7DED3");
+        said_in_normal(&opened, "no buffer matches B4A7DED3");
+        runs(&mut opened, "e b4a7ded3");
+        asked_for_and_shown(&mut opened, "LANES2");
+        // A buffer by then, it is `:b`'s by that name as well.
+        runs(&mut opened, "e GATE01");
+        asked_for_and_shown(&mut opened, "GATE01");
+        runs(&mut opened, "b B4A7DED3");
+        asked_for_and_shown(&mut opened, "LANES2");
+        // No part of it names the cell, as no part of an address does.
+        runs(&mut opened, "e GATE01");
+        asked_for_and_shown(&mut opened, "GATE01");
+        runs(&mut opened, "e b4a7ded");
+        said_in_normal(&opened, "no cell matches b4a7ded");
+        // A cell that goes by that address now is the one it names.
+        let twin = says("B4A7DED3", "A Quest So Called", "quiet");
+        node_says(&mut opened, std::slice::from_ref(&twin));
+        runs(&mut opened, "e b4a7ded3");
+        asked_for_and_shown(&mut opened, "B4A7DED3");
     }
 
     #[test]
@@ -10690,5 +10902,152 @@ mod tests {
                 "for {ended:?}"
             );
         }
+    }
+
+    /// A window on the gate, the keys its own, whose records are
+    /// written by a shell's script in the place of the program that
+    /// reads a log: the session's id is the script's first word.
+    fn recorded_by(cell: &str, record: &str) -> Opened {
+        let mut opened = opened_in(cell, (60, 14));
+        opened.until("the gate");
+        opened.window.recorded.program = ["sh", "-c", record, "sh"].map(str::to_owned).to_vec();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened
+    }
+
+    /// Runs `:Record` and hears the record until it's shown.
+    fn records(opened: &mut Opened) {
+        runs(opened, "Record");
+        let (rows, ended) = opened.until("all said in s1");
+        assert_eq!(ended, None, "the record ended the window");
+        let gate = rows.iter().any(|row| row.contains("the gate"));
+        assert!(!gate, "the cell is shown with its record: {rows:?}");
+    }
+
+    /// Holds the window to the gate's own screen with no record over
+    /// it, as it's heard next.
+    fn back_at_the_gate(opened: &mut Opened, by: &str) {
+        let (rows, ended) = opened.until("the gate");
+        assert_eq!(ended, None, "{by} ended the window");
+        let record = rows.iter().any(|row| row.contains("all said in"));
+        assert!(!record, "{by} left the record shown: {rows:?}");
+        assert_eq!(opened.window.record_says(), None, "{by} kept a record");
+    }
+
+    #[test]
+    fn record_shows_the_session_s_record_in_its_cell_s_place_and_goes_back_to_the_cell() {
+        let record = "echo all said in $1; sleep 30";
+        let mut opened = recorded_by("echo the gate; sleep 30", record);
+        records(&mut opened);
+        said_in_normal(&opened, ":q goes back");
+        // The keys that move over a cell's screen and search it do
+        // so over the record, and the line goes on saying what it
+        // is once the note of its opening is gone.
+        opened.type_in("/said in");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert!(opened.window.joined.found().is_some(), "nothing found");
+        opened.type_in("gg");
+        assert_eq!(opened.window.modes.note, None, "a note is said still");
+        let line = &opened.rows()[13];
+        let named = line.contains("record of Gate on a Room \u{b7} :q goes back");
+        assert!(names_normal(line) && named, "the line: {line:?}");
+        // What closes the window closes the record, as it closes a
+        // finder, and the cell is there as it was left.
+        opened.type_in(":q");
+        let closed = opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(closed, None, ":q over a record closed the window");
+        back_at_the_gate(&mut opened, ":q");
+        shows_in_normal(&opened, "GATE01");
+        // So does what goes to the cell before this one, which asks
+        // the node for no other cell.
+        records(&mut opened);
+        opened.press(KeyCode::Char('^'), KeyModifiers::CONTROL);
+        back_at_the_gate(&mut opened, "Ctrl+^");
+        assert_eq!(opened.asked(), [""; 0], "another cell was asked for");
+        // Keys given back are the cell's, which is shown to take them.
+        records(&mut opened);
+        opened.type_in("i");
+        assert_eq!(opened.window.modes.mode, Mode::Cell);
+        back_at_the_gate(&mut opened, "i");
+        // With no record over it, what closes the window closes it.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in(":q");
+        let closed = opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(closed, Some(Ended::Left));
+    }
+
+    #[test]
+    fn a_record_that_can_t_be_shown_says_why_over_its_cell() {
+        let notes = |opened: &Opened| opened.window.modes.note.clone().unwrap_or_default();
+        // The program that reads a log ends so where the session has
+        // none on this machine (`Exit::NotFound`).
+        let mut opened = recorded_by("echo the gate; sleep 30", "exit 66");
+        runs(&mut opened, "Record");
+        opened.until("isn't on this machine");
+        let elsewhere = "Gate on a Room's record isn't on this machine";
+        assert_eq!(notes(&opened), [elsewhere, "not read from here yet"]);
+        back_at_the_gate(&mut opened, "a record elsewhere");
+        // Any other end is said by the last words it left.
+        let broke = "echo its log is cut short; exit 1";
+        opened.window.recorded.program = ["sh", "-c", broke, "sh"].map(str::to_owned).to_vec();
+        runs(&mut opened, "Record");
+        opened.until("ended");
+        let ended = "the record of Gate on a Room ended";
+        assert_eq!(notes(&opened), [ended, "its log is cut short"]);
+        back_at_the_gate(&mut opened, "a record that broke");
+        // A program that can't be run is said too, and the cell stays.
+        opened.window.recorded.program = vec!["/nowhere/portal-record".to_owned()];
+        runs(&mut opened, "Record");
+        let unread = "couldn't read the record of Gate on a Room";
+        assert_eq!(notes(&opened).first().map(String::as_str), Some(unread));
+        back_at_the_gate(&mut opened, "a record that never ran");
+        // A cell the node names no session for has nothing to read.
+        opened.window.cell.session.clear();
+        runs(&mut opened, "Record");
+        assert_eq!(notes(&opened), ["Gate on a Room has no session to read"]);
+    }
+
+    #[test]
+    fn a_cell_under_its_record_is_heard_still_and_its_end_is_the_window_s() {
+        // Once it's told to go on the cell asks its terminal where
+        // its cursor is, says what it was answered and ends, all of
+        // which the window hears only after the record is over it.
+        let cell = "echo the gate; read -r go; printf '\\033[6n'; read -r -d R at; \
+            echo \"gate went on at ${at#*[}\"; exit 3";
+        let mut opened = recorded_by(cell, "echo all said in $1; sleep 30");
+        opened.window.joined.write(b"\n".to_vec());
+        runs(&mut opened, "Record");
+        assert!(opened.window.record_says().is_some(), "no record shown");
+        let (_, ended) = opened.until("what no screen says");
+        let Some(Ended::Went { code, said }) = ended else {
+            panic!("the cell's end didn't end the window: {ended:?}");
+        };
+        assert_eq!(code, Some(3), "the code the cell ended with");
+        // The answer is where the cell's own cursor was, on the
+        // cell's own screen, and no place on the record's.
+        assert!(said.ends_with("gate went on at 3;1"), "its last: {said:?}");
+        assert_eq!(opened.window.record_says(), None, "the record stayed");
+    }
+
+    #[test]
+    fn another_cell_opened_over_a_record_takes_its_place() {
+        let record = "echo all said in $1; sleep 30";
+        let mut opened = recorded_by("echo the gate; sleep 30", record);
+        records(&mut opened);
+        runs(&mut opened, "e MIRROR");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        assert_eq!(opened.window.record_says(), None, "the record stayed");
+        // The gate's join was left with its record, and what either
+        // says of its end is nothing to the window now.
+        for left in [0, u64::MAX] {
+            let heard = opened.window.hear(Told::Cell(left, Said::Exit));
+            assert_eq!(heard.expect("it hears"), None, "join {left} ended it");
+        }
+        // The record he asks for now is of the cell shown now.
+        opened.window.recorded.program = ["sh", "-c", "echo all of $1; sleep 30", "sh"]
+            .map(str::to_owned)
+            .to_vec();
+        runs(&mut opened, "Record");
+        opened.until("all of s2");
     }
 }

@@ -622,15 +622,12 @@ mod tests {
             let floats = did == [Does::Choose(Step::First)];
             assert!(did.is_empty() || floats, "{did:?}");
         }
-        // The window standing him on a cell, or giving it the keys,
-        // ends one too, and says nothing of it.
+        // The window standing him on a cell ends one too, and says
+        // nothing of it.
         let mut modes = normal();
         pressed(&mut modes, &[letter('v')]);
         modes.stand(&["no cell before this one"]);
         assert_eq!(modes.selects(), None, "it stood on another cell");
-        pressed(&mut modes, &[letter('v')]);
-        modes.give_back(None);
-        assert_eq!(modes.selects(), None, "it went on under the cell's keys");
         // One the cell drew over is gone with a word of why.
         let mut modes = normal();
         modes.unselected();
