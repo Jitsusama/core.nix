@@ -24,6 +24,9 @@ const ENDED_AFTER = 30_000;
 // (LookWants.js). It's listed from the sessions' presence, which says
 // nothing of a whole read, so it's never let go as unlisted.
 const WANT_LOOK = "look:want:";
+// And of a look a session's presence says stands (LookStands.js), listed from the same
+// presence, so never let go as unlisted either: a seat started again is unheard a while.
+const STOOD_LOOK = "look:stood:";
 
 // What a given row says that matters to Joel: what its source names as
 // that (`forYou.says`), as an ask whose name is hidden while a screen is
@@ -330,7 +333,7 @@ function heldEnded(gone, listed, absent, now) {
     const lists = starts.map(start => Asks.among(listed[start]));
     const all = [].concat(...starts.map(start => listed[start]));
     const unlisted = name => {
-        const at = name.startsWith(WANT_LOOK) ? -1
+        const at = name.startsWith(WANT_LOOK) || name.startsWith(STOOD_LOOK) ? -1
             : starts.findIndex(start => name.startsWith(start));
         return at >= 0 && !lists[at](name);
     };
