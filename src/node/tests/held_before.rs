@@ -237,3 +237,115 @@ async fn the_holds_a_session_stood_in_are_eight_at_most_and_go_once_it_has_none_
         );
     }
 }
+
+/// Has what `dir` keeps of the hold `id`, or its line, be one that
+/// another account could have written: its group and every other
+/// may write it.
+fn open_to_all(file: &Path) {
+    fs::set_permissions(file, fs::Permissions::from_mode(0o666)).expect("its bits");
+}
+
+// What is kept of a hold is the node's own word of the session that
+// stood in it. A file laid ahead of the node for a hold that still
+// lives, naming another session, would decide where that hold's id
+// leads after a boot: the node's word is laid over it, the log says
+// so once, and the row of the session that did stand in it says the
+// hold.
+#[tokio::test]
+async fn a_word_laid_ahead_for_a_hold_is_overlaid_by_the_nodes_own_and_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "w1", ("s-hand", "HAND01"), &none);
+    ended_here(&skiff, "s-hand", "HAND01");
+    kept_back(dir.path(), "w1", "s-other", 1, false);
+    let (holder, program) = holds_for_real(&dir.path().join("held"), "h7");
+    let _let_go = LetGo(vec![holder, program]);
+    let before = crate::lines::said().len();
+    stands_in(&skiff, dir.path(), ("s-hand", "HAND01"), "h7");
+    tokio::time::timeout(PATIENCE, async {
+        while line(dir.path(), "w1").is_some() {
+            skiff.read_sessions();
+            skiff.tell_idle();
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the minute's look takes the old line away");
+    let kept: Value = serde_json::from_slice(&fs::read(back(dir.path(), "w1")).expect("kept"))
+        .expect("what is kept of the hold");
+    assert_eq!(
+        kept["session"], "s-hand",
+        "the node's own word stands over what was laid ahead: {kept}"
+    );
+    stood_in(&skiff, "s-hand", &["w1"]).await;
+    skiff.tell_idle();
+    let said = crate::lines::said()[before..].join("\n");
+    let over = "what was kept of the hold w1 named s-other as the session that stood in it";
+    assert_eq!(said.matches(over).count(), 1, "said once: {said}");
+}
+
+// What is kept of a hold is believed only where no account but the
+// node's could have written it: one its group or any other may
+// write says nothing on a row, and is believed again once it is
+// the node's alone.
+#[tokio::test]
+async fn what_is_kept_of_a_hold_is_believed_only_where_it_is_the_nodes_alone_to_write() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "q1", ("s-other", "OTHR01"), &none);
+    let (holder, program) = holds_for_real(&dir.path().join("held"), "m7");
+    let _let_go = LetGo(vec![holder, program]);
+    ended_here(&skiff, "s-here", "HERE01");
+    stands_in(&skiff, dir.path(), ("s-here", "HERE01"), "m7");
+    kept_back(dir.path(), "o1", "s-here", 1, false);
+    open_to_all(&back(dir.path(), "o1"));
+    skiff.tell_idle();
+    skiff.read_sessions();
+    let says = row(&skiff, "s-here");
+    assert!(
+        says["held"] == "m7" && says["held_before"].is_null(),
+        "a word another account could have written is not believed: {says}"
+    );
+    fs::set_permissions(back(dir.path(), "o1"), fs::Permissions::from_mode(0o600))
+        .expect("its bits");
+    skiff.tell_idle();
+    stood_in(&skiff, "s-here", &["o1"]).await;
+}
+
+// A line another account could have written says nothing the node
+// keeps as its own: when the look lets it go, nothing is kept of
+// its hold, and the log says once why.
+#[tokio::test]
+async fn a_line_another_account_could_have_written_has_nothing_kept_of_its_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "w1", ("s-hand", "HAND01"), &none);
+    ended_here(&skiff, "s-hand", "HAND01");
+    open_to_all(&dir.path().join("comes-back").join("w1.json"));
+    let (holder, program) = holds_for_real(&dir.path().join("held"), "h7");
+    let _let_go = LetGo(vec![holder, program]);
+    let file = dir.path().join("held").join("h7.json");
+    let mut record: Value =
+        serde_json::from_slice(&fs::read(&file).expect("its record")).expect("a record");
+    record["command"] = json!(["pi", "--session", "s-hand"]);
+    fs::write(&file, record.to_string()).expect("its record");
+    let before = crate::lines::said().len();
+    skiff.settle_carries();
+    tokio::time::timeout(PATIENCE, async {
+        while line(dir.path(), "w1").is_some() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the look lets the old line go");
+    assert!(
+        !back(dir.path(), "w1").exists(),
+        "nothing is kept of a hold whose line was not the node's alone to write"
+    );
+    let said = crate::lines::said()[before..].join("\n");
+    let unkept = "the line kept of the hold w1 isn't this node's account's alone to write";
+    assert_eq!(said.matches(unkept).count(), 1, "said once: {said}");
+}
