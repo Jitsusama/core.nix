@@ -1998,11 +1998,24 @@ def to_a_place_asked_for(desk: Desk, pictures: Path) -> None:
 
     The row under the line asks where. Letters no place holds have the line say so, the
     place named whole is listed over the one that only begins with what's typed, Tab writes
-    that first one, and Return starts the work in it. Before any of it, Tab finishes the
-    same place on a `:Sprout` line that names it, which is then left with nothing run.
+    that first one, and Return starts the work in it. Before any of it, the same places are
+    listed over a `:Sprout` line that names one as it's typed, and Tab finishes it there;
+    that line is then left with nothing run.
     """
     held, shows = desk.held, desk.shows
+
+    def listed() -> bool:
+        # The longer name opens with the shorter, so the shorter read
+        # first on the screen is a row of its own over the longer's.
+        drawn = screen(desk.listening)
+        return 0 <= drawn.find(PLACE) < drawn.find(BEGINS_WITH_IT)
+
     press(f"{SPROUTS_IN}{NAMES_A_PLACE}")
+    held(
+        listed,
+        "a place typed on a :Sprout line hadn't listed the places that fit it over the line",
+    )
+    shot(pictures, "30b4-places-over-the-sprout-line")
     press("-k", "Tab")
     held(
         lambda: under(desk.listening) == f"{SPROUTS_IN}{PLACE}",
@@ -2026,13 +2039,6 @@ def to_a_place_asked_for(desk: Desk, pictures: Path) -> None:
         lambda: shows(ASKS_WHERE) and not shows(NO_PLACE),
         "the line emptied hadn't asked him for a place again",
     )
-
-    def listed() -> bool:
-        # The longer name opens with the shorter, so the shorter read
-        # first on the screen is a row of its own over the longer's.
-        drawn = screen(desk.listening)
-        return 0 <= drawn.find(PLACE) < drawn.find(BEGINS_WITH_IT)
-
     press(NAMES_A_PLACE)
     held(
         listed,
