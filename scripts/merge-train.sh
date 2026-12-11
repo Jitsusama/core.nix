@@ -72,17 +72,26 @@
 # kept at TIP carries to the tip made again (merge-gate.sh --remade): it
 # does where each head still merges cleanly and the pass is no older
 # than thirty minutes. The pass says nothing of what main gained
-# since, so land then type-checks the tip made again itself: its
-# whole tree, every target, for the machine it runs on, by the dev
-# shell's own cargo (`nix develop path:TREE -c cargo check --color
-# never --locked --all-targets`), laid in
+# since, so land then type-checks the tip made again itself, and
+# lints it: its whole tree, every target, for the machine it runs
+# on, by the dev shell's own cargo and clippy with every warning
+# refused (`nix develop path:TREE -c cargo clippy --color never
+# --locked --all-targets -- -D warnings`), laid in
 # merge-train-check in the checkout's git folder with the build kept
 # there from one landing to the next, under a minute to about three
 # so and up to five with none kept. Only where that passes does main move
 # to the tip made again, with no second run of the checks: nothing
 # else was built there, so the gate names every check to build at
 # main. Where it doesn't type-check nothing lands, and land says
-# cargo's first error; where it can't be asked, as on a machine with
+# cargo's first error; where a lint or a warning refuses it nothing
+# lands either, and land names the lint and its place and says that
+# nothing was pushed. Until the change after 11 December 2026's
+# that asked clippy here cargo was asked to type-check alone, and
+# two heads that each passed clippy and together broke a lint
+# landed: main was red at clippy for five merges and 43 minutes
+# that day. The counts are not read here: the gate asked `--remade`
+# has read main's over the tip made again by then. Where cargo
+# can't be asked, as on a machine with
 # no nix, nothing lands either, and land names the tip made again to
 # build the checks at and land. Until the change after 10 December
 # 2026 a tip made again landed with nothing built at it: eleven of
@@ -1577,7 +1586,14 @@ lets_go() {
 # kept at another. The shell is named by the tree's path, as a
 # folder and no repository: laid in a git folder, it would otherwise
 # be taken for a part of the checkout that git doesn't keep, and
-# refused. Cargo is given nothing to read: what the shell was given
+# refused. What is asked is clippy, every warning refused, as the
+# check built at main asks it: it type-checks as `cargo check`
+# does and costs about what that cost, and a lint that two
+# landings break together is refused here and not at main. The
+# lint is read off the first note of one that cargo gives, and
+# where its first error has a code, or it gives no such note, the
+# tip is said as one that doesn't type-check. Cargo is given
+# nothing to read: what the shell was given
 # is this script, as the header says to run it, and none of it is
 # cargo's. Its words are asked in no colour, whatever the shell
 # asks of cargo, since its no is read off them: until the change
@@ -1599,6 +1615,7 @@ main_moved=""
 unjoined=""
 type_checks() {
   local passed_at=$1 tip=$2 tree="${checks_laid}/tree" said="" ended=0 first place
+  local lint="" fault="doesn't type-check"
   local heard="${checks_laid}/said"
   main_moved=""
   unjoined=""
@@ -1611,6 +1628,7 @@ type_checks() {
   fi
   echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again, is" \
     "type-checked before it lands, and cargo says nothing until it ends:" \
+    "clippy is what's asked, every warning refused," \
     "up to five minutes where no build is kept here yet, fewer where one is." >&2
   mkdir -p "${checks_laid}/target"
   lays "${passed_at}" "${tip}" "${tree}"
@@ -1619,8 +1637,8 @@ type_checks() {
   rm -f "${checks_laid}/moved" "${checks_laid}"/moved.*
   set -m
   (cd "${tree}" && CARGO_TARGET_DIR="${checks_laid}/target" CARGO_TERM_COLOR=never \
-    exec nix develop "path:${tree}" -c cargo check --color never --locked --all-targets \
-    > "${heard}" 2>&1 < /dev/null) &
+    exec nix develop "path:${tree}" -c cargo clippy --color never --locked --all-targets \
+    -- -D warnings > "${heard}" 2>&1 < /dev/null) &
   checking=$!
   looks "${tip}" &
   looking=$!
@@ -1644,16 +1662,33 @@ type_checks() {
     first=$(grep -m 1 -E '^error(\[E[0-9]+\])?:' <<< "${said}") || first=""
     place=$(grep -m 1 -E '^ *--> ' <<< "${said}") || place=""
     place=${place##*--> }
+    # A lint's no names its lint in a note, and an error with a code
+    # is the compiler's own, whatever lint is noted after it.
+    if [[ ${first} != "error["* ]]; then
+      lint=$(grep -m 1 -oE "\`-D [A-Za-z0-9_:-]+\` implied by" <<< "${said}") || lint=""
+      lint=${lint#*-D }
+      lint=${lint%%\`*}
+    fi
+    [[ -z ${lint} ]] || fault="doesn't pass clippy: the lint ${lint}"
     # With other landings' heads in it, whose it is isn't known: it
     # is laid once more with none of them, and a no there is its own.
     if ((${#carried_heads[@]} > 0)); then
       echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again" \
-        "and carries ${#carried_heads[@]} heads of other landings, doesn't" \
-        "type-check. Cargo's first word of it:" \
+        "and carries ${#carried_heads[@]} heads of other landings," \
+        "${fault}. Cargo's first word of it:" \
         "${first}${place:+, at ${place}}. The tips it carried:" \
         "${carried_tips[*]}." >&2
       unjoined=1
       return 0
+    fi
+    if [[ -n ${lint} ]]; then
+      echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again," \
+        "doesn't pass clippy, so nothing landed and nothing was pushed to" \
+        "main: the lint ${lint}${place:+, at ${place}}. Cargo's first word" \
+        "of it: ${first}. What main gained since ${passed_at:0:12} passed" \
+        "and what its heads bring each pass clippy and don't as one: mend" \
+        "the head on main as it is now, and make the train again." >&2
+      exit 1
     fi
     echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again," \
       "doesn't type-check, so nothing landed. Cargo's first word of it:" \
@@ -1677,8 +1712,8 @@ type_checks() {
   fi
   echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again," \
     "couldn't be type-checked here, so nothing landed: \`nix develop" \
-    "path:${tree} -c cargo check --color never --locked --all-targets\`" \
-    "ended ${ended}" \
+    "path:${tree} -c cargo clippy --color never --locked --all-targets" \
+    "-- -D warnings\` ended ${ended}" \
     "with no word from" \
     "cargo that it doesn't compile, saying last: ${said##*$'\n'}" >&2
   echo "merge-train: so the pass at ${passed_at:0:12} carries nowhere by" \
@@ -2024,7 +2059,8 @@ land_train() {
   if [[ -n ${passed_at} ]]; then
     carried=" It is ${passed_at:0:12} made again, on the pass kept there: no"
     carried+=" check was built at ${tip:0:12} itself but cargo's, which"
-    carried+=" type-checked its every target for this machine, so build every"
+    carried+=" type-checked its every target for this machine and passed"
+    carried+=" clippy there with every warning refused, so build every"
     carried+=" check there, as the gate names them above."
   fi
   # What rode on another's word is said by count and by head, with
