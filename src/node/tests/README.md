@@ -950,6 +950,10 @@ areas sharing one would hide one from a reader:
   at its first look; and a session says eight at most, the ninth, a
   stranger's and one that doesn't read going once ten minutes old,
   and all of them once the session has no hold and no line here.
+  What is kept is the node's own word: one laid ahead that names
+  another session is laid over and said, one another account could
+  write is not believed, and nothing is kept from a line another
+  account could have written.
 - `unseated.rs`: the row of a session a boot ended where no presence
   of it is here. The node's first judgement makes it of the kept
   line, ended and held by nothing, saying it waits, and a judgement
