@@ -11543,6 +11543,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, open at the fence `fences` says its cell runs in, the strictest where it says none; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
 | `{"Entries": {"session", "after"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what this machine's reader says of the log a session here writes (A session's entries are said as data); only the person's own login is answered |
+| `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
@@ -23877,6 +23878,37 @@ and why on its error stream; and 1, saying why there, where the
 node refuses, says the answer failed, hung up before its answer
 ended, or is from before this word, which it says to restart. No
 frame of a link bears entries yet.
+
+The end of a link asks its machine's node a session's entries for
+the machine at the link's other end as `{"EntriesFor": {"from",
+"asked", "proven", "made"}}` on the node's own socket. `asked` is an
+`Entries`' `session` and `after`, held to such ids by the node that
+answers it; `proven` and `made` are that end's words of `from`, as
+of a recall it asks for that machine. The asker is judged as that
+recall's is and refused in its one line before any reader is run:
+the node answers only the machine it reads for itself as its maker,
+whether a person works there or none, so no room is said what the
+sessions of the machine that made it wrote, nor a room beside it's.
+It is answered as `Entries` is, by this machine's reader alone, in
+the same lines, within the same bounds and hung up on at the same
+time. A session the record shows on another machine is refused as
+`that session runs on MACHINE: a node asked over a link says the
+entries of its own machine's sessions alone`,
+and the node asks no machine on. Of such asks made over links a node
+answers 4 at once, turns of their own that take none from its own
+machine's askers, and refuses the next at once, as
+`4 asks for a session's entries made over links are being answered
+here already, the most at once: ask again once one has ended`,
+holding none to wait. Its log says once while it runs that the
+machine named was answered and once that an asker was refused, each
+line opening `entries:`. What it read where a machine named wasn't
+read as its maker it says once for each thing read: in a line
+opening `entries:` where a person works, and where none does in the
+line a recall asked over a link has there too, said once between
+them. None names a session. A
+node from before this word answers the error it has for a line it
+can't read. No end of a link asks it of its node yet, so a session
+on another machine is refused its asker still.
 
 Before the node asks another machine to carry the quest to its own,
 it marks the quest's handover as taken from that machine, and names
