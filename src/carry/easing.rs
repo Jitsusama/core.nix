@@ -529,7 +529,11 @@ pub const OUT_OF_REACH_LEADS: SignedDuration = SignedDuration::from_hours(1);
 /// reach by `now`, from the marks its store keeps in the lane's presence:
 /// what earlier runs saw, `unreachableSeenFor`, and since when this run has
 /// seen it, `unreachableSeen`. A seen time this node's clock has since set
-/// behind it adds nothing, and takes nothing from what earlier runs saw. A
+/// behind it adds nothing, and takes nothing from what earlier runs saw.
+/// What earlier runs saw is read as no less than nothing: no store comes
+/// to less by itself, and a figure below it, which only a hand lays,
+/// would take from what this run sees, one far enough below holding the
+/// lane past any hour. A
 /// mark this run hasn't seen, as one a link running apart from the node
 /// left, or one its start couldn't mark again, is timed from its
 /// `unreachableSince`, as an older node's is, so a doubt lets the lane go
@@ -537,7 +541,10 @@ pub const OUT_OF_REACH_LEADS: SignedDuration = SignedDuration::from_hours(1);
 /// mark is seen by the next start, so a lane let go meanwhile may count
 /// again from then for what is left of the hour.
 pub(crate) fn seen_out_of_reach(presence: &Value, now: i64) -> Option<i64> {
-    let earlier = presence.get("unreachableSeenFor").and_then(Value::as_i64);
+    let earlier = presence
+        .get("unreachableSeenFor")
+        .and_then(Value::as_i64)
+        .map(|seen_for| seen_for.max(0));
     match presence.get("unreachableSeen").and_then(Value::as_i64) {
         Some(seen) => Some(
             earlier

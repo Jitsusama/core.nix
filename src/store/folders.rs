@@ -2675,10 +2675,14 @@ impl Store for Folders {
         else {
             return Ok(());
         };
+        // What earlier runs saw is no less than nothing: a figure
+        // below it, which only a hand lays, is put away as none, so
+        // the runs after count on from what this one saw.
         let earlier = fields
             .get(UNREACHABLE_SEEN_FOR)
             .and_then(Value::as_i64)
-            .unwrap_or(0);
+            .unwrap_or(0)
+            .max(0);
         let all = earlier.saturating_add(at.saturating_sub(seen).max(0));
         fields.insert(UNREACHABLE_SEEN_FOR.to_owned(), Value::from(all));
         let written = rewrite_mark(&presence, &file, &body);
