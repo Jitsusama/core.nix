@@ -54,7 +54,10 @@
 //! asked of once while this node lives and the lane is due, never
 //! again whatever came of it: a second ask is a second chance to
 //! tell a session that runs as lost, or to hold a loss back a
-//! minute more, and the finding says what to read by hand. The ask
+//! minute more, and the finding says what to read by hand. But
+//! one a cell was told of that a presence then shut out is asked
+//! once more after each such presence goes, where a cell is yet
+//! to be told, and nothing but the presence paces that. The ask
 //! waits as long as a link gives any answer and no longer. One ask
 //! names the sessions of one machine, [`Stands::MOST`] at the most,
 //! as a node answers. A lane is held back only while its ask is
