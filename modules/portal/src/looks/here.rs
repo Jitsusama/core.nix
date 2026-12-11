@@ -261,6 +261,12 @@ mod tests {
         ] {
             assert!(!holds_as(name, held), "{name} holds {held:?}");
         }
+        // A letter the most read cuts in two is a letter still.
+        let cut = format!("{}é", "a".repeat(511));
+        assert!(
+            holds_as("long.txt", cut.as_bytes()),
+            "a cut letter isn't one"
+        );
         let none = state.0.join("none.md");
         let none = none.to_str().expect("a path in letters");
         assert!(!holds(none), "a file that isn't there holds something");
