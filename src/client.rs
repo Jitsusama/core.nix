@@ -434,6 +434,8 @@ mod tests {
     use super::{Bounds, Client, line_asked_within, line_bounded, written_through};
     use crate::wire::{Request, Response};
 
+    mod made_again;
+
     /// A stand-in for what a socket is read and written through,
     /// whose reads and writes each take `each` and end interrupted,
     /// `times` over, before one gives `line` or takes what it is
