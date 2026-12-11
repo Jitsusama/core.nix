@@ -330,6 +330,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pineapple = pkgs.callPackage ../../modules/pineapple/package.nix { };
         recentFiles = pkgs.callPackage ../../modules/open-with/recent-files.nix { };
         clipboardDoor = pkgs.callPackage ../../modules/pi/clipboard-door/package.nix { };
+        portal = pkgs.callPackage ../../modules/portal/package.nix { };
         quarantineList = pkgs.callPackage ../../modules/quarantine-list/programs/package.nix { };
         # A script whose help is in our shape, run as its module's wrapper
         # runs it: `before` sets what the wrapper sets, and `words` go ahead
@@ -568,7 +569,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pineapple-github = pineapple;
         pineapple-slack = pineapple;
         plymouth-waits = pkgs.callPackage ../../modules/plymouth/waits/package.nix { };
-        portal = pkgs.callPackage ../../modules/portal/package.nix { };
+        inherit portal;
+        portal-record = portal;
         processor-telemetry = pkgs.callPackage ../../modules/processor-telemetry/package.nix { };
         programs = pkgs.callPackage ../../modules/programs/package.nix { };
         quarantine-at = quarantineList;

@@ -1,7 +1,8 @@
 //! A buffer follows its session to the address the node holds it
 //! under now (`crate::buffers`), and the window with it: a cell
 //! named anew is the same cell to him, so the one shown stays shown
-//! and the one before it stays the one Ctrl+^ goes back to.
+//! and the one before it stays the one Ctrl+^ goes back to, and what
+//! the portal keeps of him by a cell's address goes with it.
 
 use std::io::Write;
 
@@ -24,6 +25,14 @@ impl<Out: Write> Window<Out> {
         };
         let moved = self.buffers.follows(under);
         for (from, to) in &moved {
+            // What he has seen of it, and the file of the cell he was
+            // in last, name it by its address: each goes with it, or
+            // a turn it takes would be news of no cell he was in and
+            // the next bare portal would open on one that isn't there.
+            self.seen.follows(from, to);
+            if self.where_he_was.read().as_deref() == Some(from) {
+                self.where_he_was.keep(to);
+            }
             if self.cell.address == *from {
                 self.cell.address.clone_from(to);
             }
