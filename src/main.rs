@@ -9097,6 +9097,7 @@ fn sprout(
         Ok(sprouted) => sprouted,
         Err(refused) => return refusing(&asked.output, refused),
     };
+    taken_as(&mut sprouting, judged.took.as_deref());
     let (folders, zone) = judged_folders(&judged, &sprouting, &home);
     if let Some(whole) = zones_own_folder(&judged, &sprouting, zone.as_ref(), (&home, &here)) {
         sprouting.folder = Some(whole);
@@ -9310,6 +9311,24 @@ fn refusing(output: &Output, refused: mycelium::flow::Refusal) -> io::Result<()>
         return print_line(&Answer::Refused(refused));
     }
     Err(io::Error::new(io::ErrorKind::InvalidInput, refused.why))
+}
+
+/// Says that the zone's path `asked` names, which names no place, was
+/// taken for the one place that ends as it does (`took`,
+/// [`mycelium::sprout::Sprouted::took`]), and asks the node for that
+/// place by its own name: the node judges the sprout again, and one
+/// from before any was taken would refuse the path as it was said.
+fn taken_as(asked: &mut Sprout, took: Option<&str>) {
+    let Some(took) = took else {
+        return;
+    };
+    if let Some(said) = asked.folder.replace(PathBuf::from(took)) {
+        tell!(
+            "mycelium sprout: no place is named {}, so it begins in {took}, the one place that \
+             ends as it does",
+            said.display()
+        );
+    }
 }
 
 /// `named`, a folder a sprout's `--in` says from `~`, as the folder
