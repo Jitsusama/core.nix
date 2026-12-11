@@ -742,6 +742,7 @@ mod tests {
             lent: None,
             store_main_age: None,
             lacks: None,
+            lacks_unsaid: None,
         });
         machine
     }

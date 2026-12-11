@@ -506,6 +506,18 @@ pub const DISK_FULL: &str = "disk-full";
 /// ([`crate::room::Room::lacks`]).
 pub const LACKS: &str = "lacks-";
 
+/// The key of the taint a machine carries while its room says why it
+/// says none of what a session started there would lack
+/// ([`Room::lacks_unsaid`]): its node is told of a queue's record that
+/// isn't there, can't be read or wasn't kept, as a room is from its
+/// boot until its keeper's first record and where its keeper stopped.
+/// It would rather not take a start, carry or eased session, so one
+/// goes to a room that says what it lacks where any will take it, and
+/// lands there still where none will: it refuses nothing and nothing
+/// waits for it, so keepers stopped on every room at once cost no
+/// start. A run meets none of it ([`as_a_run_meets`]).
+pub const ROOM_UNSAID: &str = "room-unsaid";
+
 /// The key of the refusal an agent's work meets on a machine whose ground
 /// is looser than where it asks, which would refuse to run it there.
 pub const LOOSER_GROUND: &str = "looser-ground";
@@ -1452,7 +1464,8 @@ pub fn decide_run_as_of(
 }
 
 /// `machines` as a run is judged over them: none saying what a session
-/// started there would lack ([`Room::lacks`]), since a run starts no
+/// started there would lack ([`Room::lacks`]), nor why it says none of
+/// it ([`Room::lacks_unsaid`]), since a run starts no
 /// session. No run the node asks of a room beside may name a
 /// toleration, so one judged as a start is would find every room that
 /// lost a token closed to builds. What is set aside is the room's own
@@ -1461,13 +1474,14 @@ pub fn decide_run_as_of(
 /// and so does whatever else refuses. What a node keeps of a run it
 /// keeps so ([`crate::placements::Record::machines`]), so a replay,
 /// which decides as a start is decided, answers as the node did.
-/// Borrowed where no room lacks a thing.
+/// Borrowed where no room lacks a thing or says why it says none.
 #[must_use]
 pub fn as_a_run_meets(machines: &[Machine]) -> Cow<'_, [Machine]> {
     let lacks = |one: &Machine| {
-        (one.room.as_ref())
-            .and_then(|room| room.lacks.as_ref())
-            .is_some_and(|lacks| !lacks.is_empty())
+        (one.room.as_ref()).is_some_and(|room| {
+            room.lacks.as_ref().is_some_and(|lacks| !lacks.is_empty())
+                || room.lacks_unsaid.is_some()
+        })
     };
     if !machines.iter().any(lacks) {
         return Cow::Borrowed(machines);
@@ -1478,6 +1492,7 @@ pub fn as_a_run_meets(machines: &[Machine]) -> Cow<'_, [Machine]> {
             && let Some(room) = &mut one.room
         {
             room.lacks = None;
+            room.lacks_unsaid = None;
         }
         one
     };
@@ -2157,7 +2172,24 @@ fn apart_from_its_lacks(machine: &Machine) -> Vec<Taint> {
             ),
         });
     }
+    taints.extend(room_unsaid(machine));
     taints
+}
+
+/// The taint `machine` carries while its room says why it says none
+/// of what a session started there would lack ([`ROOM_UNSAID`]), its
+/// why the room's own word. Of a machine that takes work alone, as
+/// what its room lacks is ([`lacked`]): what a room away last said is
+/// no word of it now.
+fn room_unsaid(machine: &Machine) -> Option<Taint> {
+    let why = (machine.room.as_ref())
+        .filter(|_| machine.state == Readiness::Ready)
+        .and_then(|room| room.lacks_unsaid.as_deref())?;
+    Some(Taint {
+        key: ROOM_UNSAID.to_owned(),
+        effect: Effect::PreferNot,
+        why: format!("its room doesn't say what a session there would lack ({why})"),
+    })
 }
 
 /// A taint that refuses for each thing `machine`'s room says a session
@@ -3205,6 +3237,7 @@ pub(crate) mod tests {
                 lent: None,
                 store_main_age: None,
                 lacks: None,
+                lacks_unsaid: None,
             }),
             declared: Some(Declared {
                 reach: reach.iter().map(|&one| one.to_owned()).collect(),
@@ -3612,6 +3645,94 @@ pub(crate) mod tests {
                 "so a room that {said} takes work"
             );
         }
+    }
+
+    // The last hole in placement's order of work (2026-12-11): a room
+    // whose node is told of a queue's record that says nothing was
+    // placed on as a room that lacks nothing, so a start naming no
+    // machine could land on a room no keeper had yet said a word of.
+    #[test]
+    fn a_room_whose_lacks_go_unsaid_takes_a_start_only_where_no_other_will() {
+        // As a node hears it of another: by the room's own words.
+        let unsaid = |mut one: Machine, word: &str| {
+            let room = one.room.as_ref().expect("a room");
+            let mut said = serde_json::to_value(room).expect("a room says itself");
+            said["lacks_unsaid"] = serde_json::json!(word);
+            one.room = Some(serde_json::from_value(said).expect("a room still"));
+            one
+        };
+        let minds = |machine: &Machine| {
+            taints(machine)
+                .into_iter()
+                .filter(|taint| taint.key == "room-unsaid")
+                .collect::<Vec<_>>()
+        };
+        let word = "its queue's record isn't there";
+        let skiff = unsaid(machine("skiff", "linux", 30, &[]), word);
+        assert_eq!(
+            minds(&skiff),
+            vec![Taint {
+                key: "room-unsaid".to_owned(),
+                effect: Effect::PreferNot,
+                why: format!("its room doesn't say what a session there would lack ({word})"),
+            }],
+            "it would rather not, and says why in the room's own word"
+        );
+        assert!(
+            taints(&skiff)
+                .iter()
+                .all(|taint| taint.effect != Effect::Never),
+            "and nothing of it refuses: a keeper broken on every room costs no start"
+        );
+        let lone = [skiff.clone()];
+        assert_eq!(
+            placed(&place(&needing(Vec::new()), &lone)),
+            Some("skiff"),
+            "so a start lands there where no other machine will take it, and waits \
+             for nothing"
+        );
+        let realm = [skiff.clone(), machine("tern", "linux", 2, &[])];
+        assert_eq!(
+            placed(&place(&needing(Vec::new()), &realm)),
+            Some("tern"),
+            "and goes to a room that says what it lacks, however little room that has"
+        );
+        let mut tolerant = needing(Vec::new());
+        tolerant.tolerates = vec!["room-unsaid".to_owned()];
+        assert_eq!(
+            placed(&place(&tolerant, &realm)),
+            Some("skiff"),
+            "unless the work doesn't mind"
+        );
+        let met = as_a_run_meets(&realm);
+        assert!(
+            met.iter().all(|one| minds(one).is_empty()),
+            "a run starts no session, so it meets no room that minds for one"
+        );
+        let (loads, kits) = (Loads::new(), Kits::default());
+        let run = decide_run_as_of(&needing(Vec::new()), &realm, &loads, &[], &kits, now());
+        assert_eq!(
+            placed(&run.placement),
+            Some("skiff"),
+            "and lands where the most room is"
+        );
+        for state in [Readiness::Stopped, Readiness::Unreachable] {
+            let mut away = skiff.clone();
+            away.state = state;
+            assert_eq!(
+                minds(&away),
+                Vec::new(),
+                "a machine away says nothing of its room now, as with what it lacks"
+            );
+        }
+        let mut silent = machine("skiff", "linux", 30, &[]);
+        silent.room.as_mut().expect("a room").lacks = None;
+        assert_eq!(
+            minds(&silent),
+            Vec::new(),
+            "a room that only leaves out what it lacks, as an older harness's does, \
+             minds nothing"
+        );
     }
 
     // What shows a refusal keeps a hundred and twenty characters of

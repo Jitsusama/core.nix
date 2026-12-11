@@ -1445,7 +1445,9 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
     if declared.is_some_and(|declared| declared.within.is_some()) {
         return None;
     }
-    let said = told.and_then(|told| room::told(told, now.as_second()).ok().flatten());
+    let read = told.map(|told| (told, room::told(told, now.as_second())));
+    let lacks_unsaid = (read.as_ref()).and_then(|(told, read)| room::lacks_unsaid(told, read));
+    let said = read.and_then(|(_, read)| read.ok().flatten());
     room::felt(&sources.procs, &now.to_string()).map(|felt| match said {
         Some(said) => Room {
             io_full_minute: io_full_minute(declared, sources),
@@ -1458,6 +1460,7 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
         },
         None => Room {
             io_full_minute: io_full_minute(declared, sources),
+            lacks_unsaid,
             ..felt
         },
     })
@@ -1565,6 +1568,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
                 lent: None,
                 store_main_age: None,
                 lacks: room.as_ref().and_then(|own| own.lacks.clone()),
+                lacks_unsaid: room.as_ref().and_then(|own| own.lacks_unsaid.clone()),
                 ..hosts
             }),
         ),
@@ -4958,6 +4962,125 @@ mod tests {
         );
     }
 
+    /// Why the room `sources` measure says none of what a session
+    /// started there would lack, as any node hears it: by the room's
+    /// own words.
+    fn lacks_unsaid_of(sources: &Sources) -> Option<String> {
+        let room = measure("tern", sources).room.expect("a room felt");
+        let said = serde_json::to_value(&room).expect("a room says itself");
+        said["lacks_unsaid"].as_str().map(str::to_owned)
+    }
+
+    /// Whether `word` is one plain line that holds neither the path
+    /// of the record these cases keep nor what they wrote in it.
+    fn one_plain_line(word: &str) -> bool {
+        !word.contains("told.json")
+            && !word.contains("xxxx")
+            && word.chars().count() <= 160
+            && !word.chars().any(char::is_control)
+    }
+
+    // The last hole in placement's order of work (2026-12-11): told of
+    // a record that says nothing, a room said none of what a session
+    // started there would lack and nothing of why, so every node that
+    // heard it read a room whose harness says none of it.
+    #[test]
+    fn a_told_record_that_says_nothing_has_its_room_say_why_its_lacks_go_unsaid() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let told = home.path().join("told.json");
+        let sources = Sources {
+            told_queue: Some(told.clone()),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        assert_eq!(
+            lacks_unsaid_of(&sources).as_deref(),
+            Some(
+                "its queue's record isn't there: no queue keeps it yet, or this node was \
+                 told the wrong file"
+            ),
+            "a record not there, as after a boot until its keeper first writes it"
+        );
+        let now = || jiff::Timestamp::now().as_second();
+        let long = "x".repeat(60 * 1024);
+        for (record, why) in [
+            ("not a record".to_owned(), "is no queue's record"),
+            (
+                r#"{"v": 2, "heartbeat": "soon", "room": []}"#.to_owned(),
+                "is of shape 2",
+            ),
+            (
+                r#"{"v": 1, "room": {"vms": 6, "builds": 84}}"#.to_owned(),
+                "says no heartbeat or no room",
+            ),
+            (
+                format!(r#"{{"v": 1, "heartbeat": "{long}", "room": {{"vms": 6, "builds": 84}}}}"#),
+                "is no queue's record",
+            ),
+            (
+                format!("{}{}", told_record(now(), 84), " ".repeat(64 * 1024)),
+                "is larger than 64 KiB",
+            ),
+        ] {
+            std::fs::write(&told, &record).expect("kept");
+            let word = lacks_unsaid_of(&sources).unwrap_or_default();
+            assert!(
+                word.starts_with("its queue's record ")
+                    && word.contains(why)
+                    && one_plain_line(&word),
+                "one that {why} says so in one line, its path and what it holds left \
+                 out: {word:?}"
+            );
+        }
+        std::fs::remove_file(&told).expect("removed");
+        std::fs::create_dir(&told).expect("a folder");
+        let folder = lacks_unsaid_of(&sources).unwrap_or_default();
+        assert!(
+            folder.contains("is no plain file") && one_plain_line(&folder),
+            "a folder in its place is said as no plain file: {folder:?}"
+        );
+        std::fs::remove_dir(&told).expect("removed");
+        for from_now in [-3600, -86_400, 3600] {
+            std::fs::write(&told, told_record(now() + from_now, 84)).expect("kept");
+            assert_eq!(
+                lacks_unsaid_of(&sources).as_deref(),
+                Some("its queue's record wasn't kept within two minutes"),
+                "one nobody keeps says so in words that hold no age and no time, so \
+                 what keeps the room's row finds the same word at every look"
+            );
+        }
+        std::fs::write(&told, told_record(now(), 84)).expect("kept");
+        assert_eq!(
+            (
+                lacks_unsaid_of(&sources),
+                measure("tern", &sources).room.map(|room| room.lacks)
+            ),
+            (None, Some(None)),
+            "a record kept that leaves out what a session would lack, as an older \
+             harness writes it, says none of it and nothing of why"
+        );
+        let lacking = serde_json::json!({
+            "v": 1,
+            "at": "2026-11-26T07:30:00.000Z",
+            "heartbeat": now(),
+            "room": {"vms": 0, "builds": 0, "lacks": "github"}
+        });
+        std::fs::write(&told, lacking.to_string()).expect("kept");
+        assert_eq!(
+            (
+                lacks_unsaid_of(&sources),
+                measure("tern", &sources).room.and_then(|room| room.lacks)
+            ),
+            (None, Some(vec!["github".to_owned()])),
+            "nor does one that says what a session would lack"
+        );
+        assert_eq!(
+            lacks_unsaid_of(&a_kernel_feeling_its_room(home.path())),
+            None,
+            "and a node told of no record says nothing of one: its room is its own \
+             to feel"
+        );
+    }
+
     #[test]
     fn a_machine_within_another_says_nothing_of_what_its_host_lacks() {
         let home = tempfile::tempdir().expect("a temporary folder");
@@ -5057,6 +5180,49 @@ mod tests {
             measure("osprey-linux", &within_told(None)).room,
             None,
             "its host saying no room, it says no room, whatever its own record lacks"
+        );
+    }
+
+    // Why a host's room says none of what it lacks is a word of the
+    // host's queue: a session within is fed by the machine within,
+    // whose own record says none while it is told of none.
+    #[test]
+    fn a_machine_within_another_says_nothing_of_why_its_hosts_lacks_go_unsaid() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let host_says = home.path().join("osprey.json");
+        let declared = home.path().join("declared.json");
+        std::fs::write(
+            &declared,
+            serde_json::json!({
+                "reach": [], "outlives": [], "costs_money": false, "taints": [],
+                "within": {"machine": "osprey", "file": host_says}
+            })
+            .to_string(),
+        )
+        .expect("declared");
+        let sources = Sources {
+            declared: Some(declared),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let felt = room::felt(&sources.procs, "2026-11-26T07:30:00Z").expect("a room felt");
+        // As the host's node says it: by the room's own words.
+        let mut hosts = serde_json::to_value(&felt).expect("a room says itself");
+        hosts["lacks_unsaid"] = serde_json::json!("its queue's record isn't there");
+        let said = within::Said {
+            at: jiff::Timestamp::now(),
+            power: None,
+            room: Some(serde_json::from_value(hosts).expect("a room still")),
+        };
+        within::tell(&host_says, &said).expect("told");
+        let room = measure("osprey-linux", &sources)
+            .room
+            .expect("its host's room");
+        let says = serde_json::to_value(&room).expect("a room says itself");
+        assert_eq!(
+            (&says["lacks_unsaid"], room.memory_available),
+            (&serde_json::Value::Null, felt.memory_available),
+            "its room is its host's, and why the host's says none of what it lacks \
+             stays the host's to say"
         );
     }
 
