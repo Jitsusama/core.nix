@@ -525,7 +525,7 @@ mod tests {
             presence(
                 "lane",
                 Some("tern"),
-                json!({"quest": "QEST-B", "groups": ["#quest/a/b", "#repo/world", "#aquifer"],
+                json!({"quest": "QEST-B", "groups": ["#quest/a/b", "#repo/basin", "#estuary"],
                        "orchestratedBy": "ORCH01", "stewardedBy": "steward"}),
             ),
             presence(
@@ -547,7 +547,7 @@ mod tests {
         let orchestrator = json!({"addresses": ["orch01"], "groups": ["#quest/o"]});
         let steward = json!({"session": "steward", "groups": ["#quest/s"]});
         let elsewhere =
-            json!({"quest": "QEST-C", "groups": ["#quest/c", "#repo/world", "#aquifer"]});
+            json!({"quest": "QEST-C", "groups": ["#quest/c", "#repo/basin", "#estuary"]});
 
         assert!(interest.wants(&hub), "the hub's quest is above the lane's");
         assert!(interest.wants(&beside), "the same quest");

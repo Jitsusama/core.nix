@@ -32215,7 +32215,7 @@ mod tests {
     async fn what_a_session_landed_crosses_with_its_presence() {
         let skiff = Memory::default();
         let kestrel = Memory::default();
-        let landings = json!([{"at": "2026-11-01T13:58:00Z", "ref": "shop/world#2351158",
+        let landings = json!([{"at": "2026-11-01T13:58:00Z", "ref": "cove/basin#1234567",
             "what": "a provider makes machines", "person": "the swarm borrows a machine"}]);
         kestrel.start_here(
             "walgit",

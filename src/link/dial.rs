@@ -874,7 +874,7 @@ pub struct Program {
 
 impl Program {
     /// Reads `PROGRAM:PLACE`, as `--via` takes it, such as
-    /// `aquifer-link:sandbox-1`.
+    /// `moorage-link:sandbox-1`.
     ///
     /// # Errors
     ///
@@ -890,7 +890,7 @@ impl Program {
                 worker: true,
             }),
             _ => Err(format!(
-                "{via} isn't a program and a place, written PROGRAM:PLACE, such as aquifer-link:sandbox-1"
+                "{via} isn't a program and a place, written PROGRAM:PLACE, such as moorage-link:sandbox-1"
             )),
         }
     }
@@ -1602,9 +1602,9 @@ mod tests {
     #[test]
     fn a_way_through_a_program_names_the_program_and_its_place() {
         assert_eq!(
-            Program::parse("aquifer-link:sandbox-1:2"),
+            Program::parse("moorage-link:sandbox-1:2"),
             Ok(Program {
-                program: "aquifer-link".to_owned(),
+                program: "moorage-link".to_owned(),
                 place: "sandbox-1:2".to_owned(),
                 named: Arc::default(),
                 booked: None,
@@ -1613,9 +1613,19 @@ mod tests {
             }),
             "the place is everything after the first colon"
         );
-        for wrong in ["aquifer-link", ":sandbox-1", "aquifer-link:"] {
+        for wrong in ["moorage-link", ":sandbox-1", "moorage-link:"] {
             assert!(Program::parse(wrong).is_err(), "{wrong} is refused");
         }
+    }
+
+    #[test]
+    fn a_way_written_wrong_is_refused_with_how_one_is_written() {
+        assert_eq!(
+            Program::parse("moorage-link").expect_err("no place"),
+            "moorage-link isn't a program and a place, written PROGRAM:PLACE, such as \
+             moorage-link:sandbox-1",
+            "the refusal says the way as given, how one is written and a made-up example"
+        );
     }
 
     // WCJQSG (2026-11-21): a person's window to a Mac was refused, as the
@@ -1693,11 +1703,11 @@ mod tests {
 
     #[test]
     fn a_program_runs_words_there_as_given() {
-        let program = Program::parse("aquifer-link:sandbox-1").expect("a way");
+        let program = Program::parse("moorage-link:sandbox-1").expect("a way");
         assert_eq!(
             program.there(&["mycelium".to_owned(), "attach".to_owned(), "a b".to_owned()]),
             [
-                "aquifer-link",
+                "moorage-link",
                 "run",
                 "sandbox-1",
                 "--",

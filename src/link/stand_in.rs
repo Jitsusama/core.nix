@@ -206,7 +206,7 @@ impl Asks {
                 let started = crate::wire::Started {
                     machine: machine.clone(),
                     held: held.clone(),
-                    folder: std::path::PathBuf::from("/world/trees/cut"),
+                    folder: std::path::PathBuf::from("/basin/trees/cut"),
                     attach: Vec::new(),
                     address: None,
                 };
@@ -310,7 +310,7 @@ impl Asks {
                     Asked::Start(_) => Ok(Response::Started(crate::wire::Started {
                         machine: machine.clone(),
                         held: begun.clone(),
-                        folder: std::path::PathBuf::from("/world/trees/cut"),
+                        folder: std::path::PathBuf::from("/basin/trees/cut"),
                         attach: Vec::new(),
                         address: None,
                     })),
