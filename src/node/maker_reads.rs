@@ -23,8 +23,11 @@
 //! left of the wait, so a cover that moves often asks no faster nor
 //! slower. Lines that couldn't be taken are asked of again, not
 //! passed, after the waits of an ask that failed. A unit that end
-//! says it opens to no room is asked of no more until the asks are
-//! made again, and the log says so once.
+//! says is shut at the fence it was asked at is asked of no more,
+//! and each cell here held as strictly is refused it, saying so, for
+//! as long as the node runs ([`super::sensing::Sensing::shut_by_maker`]);
+//! the fence asked is the strictest of the cells that sense it, so
+//! once those are refused a looser cell's sense is asked of again.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -156,14 +159,18 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             let why = match answer {
                 Ok(Response::RoomSensed { lines, count, shut }) => {
                     if !shut.is_empty() {
+                        let kept = self.sensing.shut_by_maker(&maker, &shut, &fences);
                         units.retain(|unit| !shut.contains(unit));
                         fences.retain(|unit, _| !shut.contains(unit));
                         said!(
                             "mycelium: {maker} opens {} of the units of {source} cells here \
-                             sense to no room, so they are asked of no more until what \
-                             cells here sense moves",
+                             sense to no room at the fence they are asked at, so each cell \
+                             here held as strictly is refused them",
                             shut.len()
                         );
+                        if kept {
+                            self.said.sessions_said();
+                        }
                     }
                     match self.take_from_maker(&source, lines).await {
                         Ok(()) => {

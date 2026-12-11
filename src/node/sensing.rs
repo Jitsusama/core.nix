@@ -151,6 +151,11 @@ const UNSHOWN_AT_MOST: i64 = 30_000;
 /// The most said of why a gathering stopped, in bytes once escaped.
 pub(super) const LONGEST_WHY: usize = 200;
 
+/// The most units a room keeps as shut to it by the machine that made
+/// it ([`Sensing::shut_by_maker`]): as many as one ask of a source
+/// names.
+const SHUT_BY_MAKER_MOST: usize = crate::link::SENSES_MOST;
+
 /// Why a gathering stopped where the store's reading of the presences
 /// wasn't whole: a cell it left out may stand as it did.
 const SHORT: &str = "its reading of the presences came up short";
@@ -551,6 +556,10 @@ pub(super) struct Sensing {
     /// Told as the node comes to serve more receptors than it did, its
     /// table read, so those it holds are judged again at once.
     serves_more: Arc<Notify>,
+    /// Each unit the machine that made this room says is shut to the
+    /// cells here held as strictly as a fence, by the unit as written:
+    /// the loosest such fence, and that machine's name.
+    shut_by_maker: Mutex<BTreeMap<String, (Kind, String)>>,
 }
 
 #[derive(Default)]
@@ -813,6 +822,7 @@ impl Sensing {
             counted: watch::Sender::new(0),
             left_out: Mutex::default(),
             serves_more: Arc::default(),
+            shut_by_maker: Mutex::default(),
         }
     }
 
@@ -901,6 +911,79 @@ impl Sensing {
             }
         }
         asked
+    }
+
+    /// Keeps that `maker`, the machine that made this room, says each
+    /// of `shut` is shut to a cell held as strictly as `fences` says it
+    /// was asked at, so each cell here so held is refused it from the
+    /// next gathering on ([`Self::refused_by_maker`]): whether that
+    /// moved what is kept. Only a unit `fences` names, one this room
+    /// asked of, is kept, at the loosest fence it was shut at, for as
+    /// long as the node runs; at most [`SHUT_BY_MAKER_MOST`] are, and
+    /// one past them is asked of again as cells sense it.
+    pub(super) fn shut_by_maker(
+        &self,
+        maker: &str,
+        shut: &[String],
+        fences: &BTreeMap<String, Kind>,
+    ) -> bool {
+        let mut kept = (self.shut_by_maker)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let mut moved = false;
+        for unit in shut {
+            let Some(&fence) = fences.get(unit) else {
+                continue;
+            };
+            let room = kept.len() < SHUT_BY_MAKER_MOST;
+            match kept.get_mut(unit) {
+                Some((at, _)) if *at <= fence => continue,
+                Some(held) => *held = (fence, maker.to_owned()),
+                None if room => {
+                    kept.insert(unit.clone(), (fence, maker.to_owned()));
+                }
+                None => continue,
+            }
+            moved = true;
+        }
+        moved
+    }
+
+    /// `cells` with each sense refused whose unit the machine that
+    /// made this room says is shut to a cell held as strictly as its
+    /// cell is ([`Self::shut_by_maker`]), saying that machine and
+    /// the fence. Its cell is told that a looser cell may sense it
+    /// there, and nothing of any other unit.
+    fn refused_by_maker(&self, cells: &mut BTreeMap<String, Cell>) {
+        let kept = (self.shut_by_maker)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if kept.is_empty() {
+            return;
+        }
+        for cell in cells.values_mut() {
+            let fence = cell.fence;
+            let shut = |wanted: &Wanted| {
+                let unit = wanted.sense.unit().to_string();
+                let (_, maker) = kept.get(&unit).filter(|(at, _)| fence >= *at)?;
+                Some(format!(
+                    "{unit} isn't open on {maker}, the machine that made this room and \
+                     reads it for it, to a cell that runs {fence}"
+                ))
+            };
+            let mut taken = Vec::new();
+            for wanted in std::mem::take(&mut cell.taken) {
+                match shut(&wanted) {
+                    Some(why) => cell.refused.push(Refused {
+                        id: wanted.id,
+                        why,
+                        named: None,
+                    }),
+                    None => taken.push(wanted),
+                }
+            }
+            cell.taken = taken;
+        }
     }
 
     /// What receptors are asked to read as the daemon interface holds
@@ -1470,7 +1553,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 Some((session.id.clone(), seen))
             })
             .collect();
-        Ok(gathered(&sessions, &self.machine, open, &shown, &seen))
+        let mut cells = gathered(&sessions, &self.machine, open, &shown, &seen);
+        self.sensing.refused_by_maker(&mut cells);
+        Ok(cells)
     }
 }
 
