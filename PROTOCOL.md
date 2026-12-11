@@ -2406,7 +2406,15 @@ The lines are:
    most. Either word in a shape the end can't read is read as none
    said: it costs neither the presence nor the word beside it. A
    return so kept is drawn and never weighed: no judge, look or
-   placement at the end that hears it reads it. Knowing a hold's id
+   placement at the end that hears it reads it. KNOWN WRONG: a join
+   there of an old hold's id counts every row that names the id, by
+   its return or by the holds it stood in before, a far one among
+   them, before it asks which machine the row is of. So a far row
+   naming a near hold's old id leaves that join choosing none, once
+   an end says these words, and what that join then says of the
+   return is the first such row's, whichever machine it is of, its
+   `why` and the hold it names among it. The cure owed reads the
+   node's own machine's rows alone. Knowing a hold's id
    grants nothing, here as in the row: a join of it meets its own
    machine's judge, so a worker's word of either is kept as any
    end's is, as its `held` is and its `started_by` is not. No end
