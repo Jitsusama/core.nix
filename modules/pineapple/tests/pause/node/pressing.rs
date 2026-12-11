@@ -432,40 +432,62 @@ fn a_look_that_finds_the_lock_free_begins_the_minute_of_a_stop_still_owed_again(
     let _ = fs::remove_dir_all(&state);
 }
 
-#[test]
-fn a_look_under_the_held_lock_that_couldnt_list_every_machine_neither_counts_nor_ends() {
-    let state = scratch("node-pressing-passed-unlisted");
+/// When looks under a held lock, each at a time and listing the
+/// machines running sessions or failing to, told that the stop
+/// pressed under the scratch folder `name` with `machines` named
+/// was left alone.
+fn told_through(name: &str, machines: &[&str], looks: &[(u64, bool)]) -> Vec<u64> {
+    let state = scratch(name);
     pressed_so_far(&state, 5_000);
-    let unnamed = naming(&[]);
+    let named = naming(machines);
     let mut here = machine();
     let mut carrier = Carrier::default();
     let _holder = held(&state);
     let mut told = Vec::new();
-
-    let looks = [
-        (1_000, None),
-        (31_000, Some("sessions")),
-        (61_000, None),
-        (62_000, None),
-    ];
-    for (at, refusing) in looks {
-        here.refusing = refusing;
+    for &(at, lists) in looks {
+        here.refusing = (!lists).then_some("sessions");
         let _forks = FORKS
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let (_, listing) = carrier.carry(&unnamed, &state, "here", at, &mut here);
-        told.push((listing.is_empty(), carrier.take_passed_over().len()));
+        let (_, listing) = carrier.carry(&named, &state, "here", at, &mut here);
+        assert_eq!(listing.is_empty(), lists, "{name}: what was listed at {at}");
+        if !carrier.take_passed_over().is_empty() {
+            told.push(at);
+        }
     }
+    let _ = fs::remove_dir_all(&state);
+    told
+}
+
+#[test]
+fn a_look_under_the_held_lock_that_couldnt_list_every_machine_counts_only_one_it_finds_owed() {
+    let once = [
+        (1_000, true),
+        (31_000, false),
+        (61_000, true),
+        (62_000, true),
+    ];
+    let never = [(1_000, false), (31_000, false), (61_000, false)];
+    let by_turns: Vec<(u64, bool)> = (0..=24)
+        .map(|look| (1_000 + look * 30_000, look % 12 == 0))
+        .collect();
+
+    let told = (
+        told_through("node-pressing-passed-unlisted", &[], &once),
+        told_through("node-pressing-passed-unlisted-owed", &["room"], &never),
+        told_through("node-pressing-passed-unlisted-long", &[], &by_turns),
+    );
 
     assert_eq!(
         told,
-        vec![(true, 0), (false, 0), (true, 0), (true, 1)],
+        (vec![62_000], vec![61_000], vec![721_000]),
         "a look under the held lock that couldn't list the machines running sessions \
-         finds no machine owed and can't say none is, so it neither counts toward \
-         the three looks on end nor ends them: the Mac, owed the stop at the looks \
-         that list it, is told of at the third of those"
+         and finds none owed can't say none is, so it neither counts toward the \
+         three looks on end nor ends them, and the Mac is told of at the third look \
+         that lists it; one that still finds a machine owed, as the room the plan \
+         names, counts; and looks that list once in six minutes count the time \
+         between, the looks that couldn't list having met the holder too"
     );
-    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
@@ -480,18 +502,23 @@ fn a_machine_left_out_over_an_hour_ago_is_owed_the_stop_again_under_the_held_loc
     let mut told = Vec::new();
 
     let hour = AGAIN_MOST_MS;
-    for at in [2_000, 1_000 + hour, 31_000 + hour, 61_000 + hour] {
+    let within = [hour - 119_000, hour - 59_000];
+    for at in within
+        .into_iter()
+        .chain([1_000, 31_000, 61_000].map(|at| at + hour))
+    {
         look(&mut carrier, &named, &state, at, &mut here);
         told.push(carrier.take_passed_over().len());
     }
 
     assert_eq!(
         told,
-        vec![0, 0, 0, 1],
+        vec![0, 0, 0, 0, 1],
         "a machine left out of the stop is asked it again an hour on, since its name \
-         may by then be a room's, so once the hour is out it is owed the stop as any \
-         listed machine not noted as holding it, and three looks a held lock keeps \
-         from it for a minute are told of"
+         may by then be a room's, so two looks a minute apart within the hour count \
+         nothing, and once the hour is out it is owed the stop as any listed machine \
+         not noted as holding it: three looks a held lock keeps from it for a minute \
+         are told of"
     );
     let _ = fs::remove_dir_all(&state);
 }
