@@ -135,12 +135,14 @@ async fn a_passing_dials_no_machine_standing_aside() {
 
     assert_eq!(asks.pass("wren", take()).await, unreached());
     assert!(
-        tokio::time::timeout(REDIAL_MOST * 4, dials.recv())
+        tokio::time::timeout(link::at_rest::DIALLED_FOR / 2, dials.recv())
             .await
             .is_err(),
         "a passing has it dialled no more"
     );
 
+    // Half the minute on, so a passing that spent the minute would
+    // leave this take nothing to dial.
     assert_eq!(asks.take("wren", take()).await, unreached());
     tokio::time::timeout(PATIENCE, dials.recv())
         .await
