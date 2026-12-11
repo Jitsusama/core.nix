@@ -188,7 +188,8 @@ async fn a_session_runs_a_command_on_a_room_beside_its_own_for_the_quest_its_pre
 // KP0L6A a8024482: a fenced session causes nothing on its own room by
 // this, and nothing on the machine that made it: a run names a room
 // beside this one as a sprout may, or is refused before anything is
-// placed.
+// placed. Named its own room, it is told what does run a command
+// there: its session, itself.
 #[tokio::test]
 async fn a_run_names_a_room_beside_this_one_and_no_other_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -196,7 +197,10 @@ async fn a_run_names_a_room_beside_this_one_and_no_other_machine() {
     let tern = room.asks.running_as("tern", Vec::new());
     let kestrel = room.asks.running_as("kestrel", Vec::new());
     for (machine, lacks) in [
-        ("skiff", "it is this machine"),
+        (
+            "skiff",
+            "it is this machine, where its session runs a command itself",
+        ),
         (
             "kestrel",
             "it made skiff, whose home it is and no room beside it",

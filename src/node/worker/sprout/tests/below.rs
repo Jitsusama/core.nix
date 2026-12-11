@@ -9,7 +9,7 @@
 //! node's word, with the log saying which.
 
 use super::super::super::super::Shared;
-use super::beside::{a_room, fenced_by, sprouts};
+use super::beside::{a_room, fenced_by, skiff_beside_rooms, sprouts};
 use super::*;
 use crate::declared::{Declared, Kind};
 use crate::share::exchange::Places;
@@ -383,4 +383,84 @@ async fn a_sprout_below_its_hold_is_strict_where_the_strict_fence_says_no_such_w
         "{refused}"
     );
     assert!(!given.exists(), "and nothing began");
+}
+
+// The person, 11 December 2026: a session on a room, told to spread
+// its work as cells, named its own room for one and was refused as
+// naming no room beside it, where the same ask naming no machine
+// began on that very room; refused three ways, it ran helpers inside
+// itself. A sprout begins on its asker's own room where it names
+// none, so one naming that room says the same thing and is taken so.
+#[tokio::test]
+async fn a_sprout_naming_its_own_room_begins_there_as_one_naming_none_does() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _) = a_room(dir.path(), "skiff");
+    let book = dir.path().join("mycelium").join("starts.jsonl");
+    let named = json!({"words": ["hello"], "on": "skiff"});
+    let sprouted = sprouts(&room, named)
+        .await
+        .expect("a sprout naming its own room begins there");
+    assert_eq!(
+        sprouted.machine, "skiff",
+        "begun on the room it named, which is its own"
+    );
+    assert_eq!(
+        fenced_by(&given),
+        Some("FENCED=fence"),
+        "at the room's fence level, as one naming no machine begins"
+    );
+    let kept = fs::read_to_string(&book).expect("a book");
+    let line: Value = kept
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|line| line["held"] == json!(sprouted.held))
+        .expect("the book keeps its start");
+    assert_eq!(
+        (&line["by"], &line["sprouted_from"]),
+        (&json!({"Agent": "fence"}), &json!("5e551011")),
+        "booked a sprout of its asker's hold, as one naming no machine is: {line}"
+    );
+    // A folder within its asker's tree is named with it as with none.
+    fs::remove_file(&given).expect("what the first was given goes");
+    let within = json!({"words": ["hello"], "on": "skiff", "folder": "."});
+    let sprouted = sprouts(&room, within)
+        .await
+        .expect("its own room and a folder within its tree");
+    assert_eq!(
+        (sprouted.machine.as_str(), given.exists()),
+        ("skiff", true),
+        "begun here too, where a room beside takes no folder"
+    );
+}
+
+// A zone is cut a tree only by a room beside the asker's, so one named
+// with the asker's own room, or with none, begins nothing. Each
+// refusal named no ask that does begin a lane; it now ends with one:
+// the zone left out, which begins here.
+#[tokio::test]
+async fn a_zone_named_where_none_is_cut_is_refused_saying_the_ask_that_begins_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    // A link reaches tern, the one room beside skiff a zone may name.
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let own = json!({"words": ["hello"], "on": "skiff", "zone": "areas/rows"});
+    let refused = sprouts(&room, own).await.expect_err("its own room, a zone");
+    assert!(
+        refused.contains("it is this machine, which cuts no tree for a zone")
+            && refused.contains("leave the zone out and the lane begins here")
+            && refused.ends_with("it could be tern"),
+        "its own room with a zone is refused saying the ask that begins here, and the room \
+         a zone may be named with: {refused}"
+    );
+    let none = json!({"words": ["hello"], "zone": "areas/rows"});
+    let refused = sprouts(&room, none).await.expect_err("no room, a zone");
+    assert!(
+        refused.contains("only on a room beside skiff")
+            && refused.contains("leave the zone out and the lane begins here"),
+        "a zone with no room is refused saying the ask that begins here: {refused}"
+    );
+    assert!(
+        !given.exists() && tern.lock().expect("what tern was asked").is_empty(),
+        "and neither began a lane, here or on the room beside"
+    );
 }
