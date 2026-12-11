@@ -9,14 +9,17 @@
   servesIn,
 }:
 let
-  # What a node's service adds to its environment where the machine
-  # has its nodes begin no session again after a boot (home.nix's
-  # `bootBeginsNone`): the variable set to one word, since mycelium
-  # reads an empty one as unsaid. It is said here and not among the
+  # What a node's service says in its environment of whether its nodes
+  # begin no session again after a boot (home.nix's `bootBeginsNone`):
+  # the variable set to one word where the machine has them begin none,
+  # and said empty where it doesn't, which mycelium reads as unsaid. It
+  # is said either way, so a value the service manager's environment
+  # holds can't reach a node whose machine wants its sessions back
+  # (KP0L6A, 2026-12-11 [24be3912]). It is said here and not among the
   # node's words, so a build from before the word, as a node's link may
   # name, reads past it where a flag would end it as it starts.
-  beginsNone = lib.optionalAttrs config.jitsusama.mycelium.bootBeginsNone {
-    MYCELIUM_BOOT_BEGINS_NONE = "1";
+  beginsNone = {
+    MYCELIUM_BOOT_BEGINS_NONE = if config.jitsusama.mycelium.bootBeginsNone then "1" else "";
   };
 in
 {
@@ -91,8 +94,8 @@ in
         # The store a take's build must be an entry of is set here, so one
         # the service manager's environment names can't loosen the rule;
         # only starts-its-link's tests name another. Whether the node
-        # begins no session again after a boot is said here too
-        # (`beginsNone` above).
+        # begins no session again after a boot is said here too, either
+        # way (`beginsNone` above).
         Environment = [
           "STARTS_ITS_LINK_STORE=${builtins.storeDir}"
         ]
@@ -178,8 +181,8 @@ in
         # restarts the node, unlike a Linux node, which keeps running.
         MYCELIUM_SERVES = builtins.hashString "sha256" (builtins.toJSON (servesIn realm));
       }
-      # Whether the node begins no session again after a boot, where the
-      # machine says so (`beginsNone` above).
+      # Whether the node begins no session again after a boot, said
+      # either way (`beginsNone` above).
       // beginsNone;
       RunAtLoad = true;
       # Started again whenever it stops, but not more than every 30 s.
