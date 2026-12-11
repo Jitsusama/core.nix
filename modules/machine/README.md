@@ -231,11 +231,12 @@ units, or named here as left out with the reason.
 |                 | every inhibitor, the last sleep's start, end | nothing yet, as above                     |
 | `firmware:<id>` | name, vendor, version                        | Firmware, each device                     |
 |                 | lowest and bootloader versions, branch       | each device's drawer                      |
-|                 | the hidden, needs-reboot and require-ac flags | which are listed, Install's note         |
-|                 | problems, as fwupd keys them                 | the row's note, Install, Blocked By       |
-|                 | fwupd's own words for why an update won't go | the same three, for one it hides with no problem it names said |
+|                 | the hidden, supported, needs-reboot and require-ac flags | which are listed, Install's note |
+|                 | problems, as fwupd keys them, one this daemon's table doesn't know as `problem-<bit>` | which hidden devices are listed, the row's note, Install, Blocked By |
+|                 | fwupd's own words for why an update won't go | the same three, for one it hides with no problem the words name said |
 |                 | the update: version, urgency, size, date, time to install, summary, notes | Offered and its drawer |
 |                 | fwupd's words for offering none              | the drawer's Nothing Offered              |
+|                 | `unanswered`: the ask of what's offered failed, what was said in an answer's place where those words go | which hidden devices are listed |
 |                 | the last update's state, version, error      | at the restart, Last Install              |
 |                 | when an update last went in                  | Last Updated                              |
 |                 | flashes left, battery, protocols             | each device's drawer                      |
