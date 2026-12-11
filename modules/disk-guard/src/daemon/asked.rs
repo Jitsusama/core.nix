@@ -20,7 +20,12 @@ impl Guard {
     /// What a user daemon offers of the system daemon's garbage: on each
     /// filesystem it collects on, a collect asked of it, in garbage's turn
     /// once a disk is filling and measured like any command. Routine upkeep of
-    /// garbage is the system daemon's own.
+    /// garbage is the system daemon's own. The offer is named for the
+    /// store, where the collect takes from, as the guard's own collect
+    /// is: named for the filesystem's mount, a collect was noted as a
+    /// clear of the mount, and ended the rest of every place on it. The
+    /// system daemon collects on the store's filesystem alone, so the
+    /// name is of one offer.
     pub(super) fn asked_offers(&self) -> Vec<Offer> {
         let Some(socket) = &self.system else {
             return Vec::new();
@@ -31,7 +36,7 @@ impl Guard {
                 let mount = &self.watched.get(&device)?.path;
                 Some(Offer {
                     candidate: Candidate {
-                        path: named(mount, GARBAGE),
+                        path: named(&self.config.nix.store, GARBAGE),
                         class: Class::Garbage {
                             kept: true,
                             order: 0,
