@@ -54235,6 +54235,16 @@ mod tests {
         /// As `Made`, the name its way held ahead the one a make of
         /// skiff's booked.
         Booked,
+        /// As `Made`, by skiff's program at the place tern, the
+        /// way's first link.
+        Placed,
+        /// As `Made`, by skiff's program at another place, a way
+        /// skiff's store kept as having reached tern before.
+        Reached,
+        /// As `Reached`, the way's first link: its store kept nothing.
+        FirstOver,
+        /// As `Reached`, its way kept as having reached wren alone.
+        ReachedAnother,
         /// As a peer, by a key pinned to it.
         Peer,
         /// As skiff's worker, its name its hello's word alone.
@@ -54245,6 +54255,12 @@ mod tests {
 
     /// A unit of the source tern's cells sense.
     const SENSED: &str = "threads/harbour/rooms/1";
+
+    /// skiff's program's way to the place tern.
+    const PLACED_WAY: &str = "maker-link tern";
+
+    /// skiff's program's way to a place that names no machine.
+    const ROOMS_WAY: &str = "maker-link room-7";
 
     /// tern's ask `ask` to be told of `units` of `source`, having read
     /// up to the count 7.
@@ -54340,11 +54356,35 @@ mod tests {
         let (reading, writing) = tokio::io::split(near);
         tokio::spawn(async move {
             let end = connection(reading, writing);
+            let store = Memory::default();
+            let kept = match room {
+                Room::Reached => Some("tern"),
+                Room::ReachedAnother => Some("wren"),
+                _ => None,
+            };
+            if let Some(kept) = kept {
+                let kept = store.keep_named_over(ROOMS_WAY, kept);
+                kept.expect("the way keeps what it reached");
+            }
             let end = match room {
                 Room::Made => Connection {
                     releases: true,
                     ..dialled_by_a_line(end)
                 },
+                Room::Placed | Room::Reached | Room::FirstOver | Room::ReachedAnother => {
+                    Connection {
+                        releases: true,
+                        way: Some(
+                            if room == Room::Placed {
+                                PLACED_WAY
+                            } else {
+                                ROOMS_WAY
+                            }
+                            .to_owned(),
+                        ),
+                        ..dialled_by_a_line(end)
+                    }
+                }
                 Room::Booked => Connection {
                     releases: true,
                     named: Some(Arc::new(OnceLock::from("tern".to_owned()))),
@@ -54357,8 +54397,17 @@ mod tests {
                     ..end
                 },
             };
-            let (store, starting) = (Memory::default(), Some(starting));
-            if matches!(room, Room::Made | Room::Booked | Room::Unpinned) {
+            let starting = Some(starting);
+            if matches!(
+                room,
+                Room::Made
+                    | Room::Booked
+                    | Room::Unpinned
+                    | Room::Placed
+                    | Room::Reached
+                    | Room::FirstOver
+                    | Room::ReachedAnother
+            ) {
                 run(store, &realm("skiff"), end, None, starting).await
             } else {
                 let keyed = Proven {
@@ -54440,8 +54489,10 @@ mod tests {
     // A row of 10 December 2026: a room's word on the fence each
     // unit's cell runs in reaches this machine's node only from an
     // end a make of this node's booked by the name its way held
-    // ahead; from a room it made that no make booked, and from a
-    // worker, it is dropped before the node hears it.
+    // ahead, or that its own program reached at its place or before
+    // (the case after); from a room no make booked over a way that
+    // isn't its program's, and from a worker, it is dropped before
+    // the node hears it.
     #[tokio::test]
     async fn a_rooms_fences_reach_the_node_only_from_a_room_a_make_booked() {
         let fences = BTreeMap::from([
@@ -54474,6 +54525,56 @@ mod tests {
             assert_eq!(
                 heard, said,
                 "{room:?}: the fences it said reach the node only where a make booked it"
+            );
+        }
+    }
+
+    /// The fences skiff's node hears of tern's first ask, linked as
+    /// `room` says, which says `fences`.
+    async fn fences_heard(room: Room, fences: &BTreeMap<String, Kind>) -> BTreeMap<String, Kind> {
+        let mut sensing = skiff_sensing_for(room, Some(Ok(sensed()))).await;
+        let Frame::Senses(mut asked) = senses_asked(1, "threads", &[SENSED]) else {
+            unreachable!("an ask of what a room senses");
+        };
+        asked.fences.clone_from(fences);
+        says(&mut sensing.far, &[Frame::Senses(asked)]).await;
+        let answers = started_for(&mut sensing.lines, &[1]).await;
+        assert_eq!(answers.get(&1), Some(&Ok(sensed())), "{room:?}: answered");
+        let crate::wire::Request::RoomSenses { fences: heard, .. } = told(&mut sensing.asks).await
+        else {
+            panic!("{room:?}: skiff's node hears an ask of what a room senses");
+        };
+        heard
+    }
+
+    // A row of 11 December 2026: no room a provider made reached its
+    // home's book of makes, as its way was a links file's line, so
+    // every room's cells were judged
+    // at the strictest there and refused what a fence opens. Its
+    // home's own program reached it at a place its file names: where
+    // the room says that place is its name, or the way reached that
+    // name before this link, its fences are handed on.
+    #[tokio::test]
+    async fn a_rooms_fences_reach_the_node_from_a_room_its_program_placed_or_reached_before() {
+        let fences = BTreeMap::from([
+            (SENSED.to_owned(), Kind::None),
+            ("threads/harbour/rooms/2".to_owned(), Kind::Fence),
+        ]);
+        for (room, handed) in [
+            (Room::Placed, true),
+            (Room::Reached, true),
+            (Room::FirstOver, false),
+            (Room::ReachedAnother, false),
+        ] {
+            let said = if handed {
+                fences.clone()
+            } else {
+                BTreeMap::new()
+            };
+            assert_eq!(
+                fences_heard(room, &fences).await,
+                said,
+                "{room:?}: handed on only where the place or a link before named it"
             );
         }
     }
