@@ -28,6 +28,14 @@ with neither of the two files:
   by a longer name, so `checks.nix` shows a node built from it isn't told
   `--vias-taints` and the switch warns.
 
+And one that names a flag whatever core's lock does, so a check of a
+node told by it holds on either side of the lock taking the flag:
+
+- `reads-entries/`: a `main.rs` that names `entries_with` as mycelium's
+  own does and `recalls_with` only in a comment, so `checks.nix` shows
+  a node built from it is told `--entries-with` and not
+  `--recalls-with`.
+
 And one for the words a Reopen in the shell reads of a node's refusals
 and of a hold, with neither of the two files:
 
