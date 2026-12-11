@@ -155,8 +155,8 @@ unless, once a cell opened there is closed and the node says it brings that
 cell's session back, `:ls` says of its buffer that it waits to start and
 `:b` with its number says it isn't up yet and why, in the node's words,
 which takes the portal reading what the node says of a session's return;
-unless `:Sprout`, some work and Return, which the node's command refuses
-for want of a place to begin in, have the row under the line ask for one;
+unless `:Sprout!`, some work and Return have the row under the line ask
+where it begins before the node's command is asked;
 unless letters no place holds have the line say no place matches them,
 and the line emptied have it ask again; unless the letters of a zone's
 last step list that zone over the one that only begins with them, though
@@ -309,14 +309,13 @@ LEFT = "\u03c0 - The Steward Keeps What Waits on Joel - core.nix"
 # stand-in node names its cell by; what the line says once the stand-in for
 # the node's command answers, the stand-in node's machine; and the title
 # that node gives the cell of that work.
-SPROUTS = ":Sprout Tidy the Old Room"
+SPROUTS = ":Sprout! Tidy the Old Room"
 SPROUTED_ON = "sprouted on kestrel"
-# What the line says once the stand-in for the node's command has refused
-# that work for want of a place, and what the row under it opens with while
-# one is typed; letters no place the stand-in lists holds, and what the line
-# says of them; the last step of the one zone the stand-in starts work in,
-# that zone, and the zone it lists before it, which only begins with that
-# step.
+# What the line says as it asks where that work begins, and what the row
+# under it opens with while a place is typed; letters no place the
+# stand-in lists holds, and what the line says of them; the last step of
+# the one zone the stand-in starts work in, that zone, and the zone it
+# lists before it, which only begins with that step.
 ASKS_WHERE = "it needs a place"
 PLACING = "in: "
 NO_SUCH_PLACE = "zz"
@@ -1978,7 +1977,7 @@ def a_buffer_that_returns(desk: Desk, pictures: Path, before: str) -> None:
 
 
 def to_a_place_asked_for(desk: Desk, pictures: Path) -> None:
-    """Start work that has nowhere to begin, and name its place from those the node lists.
+    """Ask to be asked where work begins, and name its place from those the node lists.
 
     The row under the line asks where. Letters no place holds have the line say so, the
     place named whole is listed over the one that only begins with what's typed, Tab writes
@@ -1989,7 +1988,7 @@ def to_a_place_asked_for(desk: Desk, pictures: Path) -> None:
     press("-k", "Return")
     held(
         lambda: shows(ASKS_WHERE) and under(desk.listening) == PLACING.strip(),
-        ":Sprout of work with nowhere to begin hadn't asked him for a place",
+        ":Sprout! of work that named no place hadn't asked him for one",
     )
     shot(pictures, "30c-asks-where")
     press(NO_SUCH_PLACE)

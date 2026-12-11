@@ -50,15 +50,15 @@ const ANSWERS: Duration = Duration::from_secs(180);
 const NEEDS_FOLDER: &str = "needs_folder";
 
 /// What the line says of work that has no repository to begin in
-/// and named no place, where the window can't ask him for one.
+/// though a place was named for it.
 const UNPLACED: [&str; 2] = [
     "not sprouted: it needs a repository to work in",
     ":Sprout ++in=FOLDER WORDS names one",
 ];
 
 /// Whether `why` nothing started is that the work has no repository
-/// to begin in, which naming a place for it mends: the window asks
-/// him for one rather than have him type the work again.
+/// to begin in: where it named no place the window asks for it
+/// again with none, rather than have him type the work again.
 pub fn unplaced(why: &[String]) -> bool {
     why == UNPLACED.as_slice()
 }

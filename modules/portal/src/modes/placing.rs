@@ -1,7 +1,10 @@
-//! The place asked for after `:Sprout WORDS` named none and the work
-//! has no repository to begin in (Joel, 2026-12-10: "if in is
-//! required it should prompt me after for it if not provided and not
-//! lose what i typed in"). The command line opens again with the
+//! The place asked for by `:Sprout! WORDS` that name none (Joel,
+//! 2026-12-10: "if in is required it should prompt me after for it
+//! if not provided and not lose what i typed in"). It was asked
+//! after the node refused work with no repository to begin in,
+//! until he found answering it from memory too much
+//! (sprouting.rs): such work now begins with none, and the `!` is
+//! how he asks to be asked. The command line opens again with the
 //! work kept and a prompt of its own, as his editor's does for a
 //! command that asks: what's typed there is the folder or place,
 //! Return starts the work in it, and Return on nothing, Escape,

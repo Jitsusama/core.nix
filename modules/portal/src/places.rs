@@ -61,11 +61,12 @@ const UNHOUSED: &str = "~/.cache/pi/agentic-harness.pi/quest-workspace";
 /// begins in for `NOWHERE`, whatever its case, and the answer itself
 /// for any other.
 pub fn housed(answer: &str) -> &str {
-    if answer.trim().eq_ignore_ascii_case(NOWHERE) {
-        UNHOUSED
-    } else {
-        answer
-    }
+    if unhoused(answer) { UNHOUSED } else { answer }
+}
+
+/// Whether an answer asks for work with no repository.
+pub fn unhoused(answer: &str) -> bool {
+    answer.trim().eq_ignore_ascii_case(NOWHERE)
 }
 
 /// How long the node has to list its places: it reads each
