@@ -123,3 +123,6 @@ grow no further:
   words; and that a catch-up leaves a line under an address one
   session long out of reach holds though another that answers to it
   ended.
+- `person_ends.rs`: the person's end of a hold held here, asked over
+  a link its key proved. Asked under a name that is a path it ends
+  nothing and takes away nothing beside the held sessions.
