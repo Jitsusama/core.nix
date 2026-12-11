@@ -336,9 +336,12 @@ def test_what_the_boot_waits_on_is_said_once_the_disk_is_open(held: Boot) -> Non
     # That splash read its fonts in the initrd and holds their folder's name, and without the
     # folder on the disk's system too it drew each letter as an empty box. Read off this
     # screen, the last two words have come out run together, so the space between them may
-    # be missing.
-    held.machine.wait_for_text("waiting on something to ?start", timeout=READING)
-    held.shoot("waiting-after-the-disk")
+    # be missing. The screen is shot whether or not the words are read, since boxes are judged
+    # by eye.
+    try:
+        held.machine.wait_for_text("waiting on something to ?start", timeout=READING)
+    finally:
+        held.shoot("waiting-after-the-disk")
 
 
 def test_the_right_one_opens_the_disk_and_the_boot_goes_on(opened: Boot) -> None:
