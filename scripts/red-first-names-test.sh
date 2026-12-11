@@ -1607,6 +1607,118 @@ expect 0 lettered astray-string "stood, changed, passes on main's code: shows" \
 expect 0 lettered astray-string \
   "tests/shows.rs holds a test whose end wasn't found as rustfmt lays one" \
   "and its file is said"
+# A function's line among an attribute's own words, in a string a
+# comment holds, is no function of that attribute where its
+# brackets close: the test under it is the one named. As this
+# change first stood it took the first such line met while brackets
+# were open, so a `test` commit could lay one over a test it
+# weakened, and the test was named by neither side and asked of no
+# run, where it had been run before.
+git checkout -q -b real main
+printf '%s\n' '#[test]' 'fn real() {' '    let _ = 1;' '}' > tests/real.rs
+echo 'plain weak calm still spare real' > src/lib.rs
+commit 'feat(tests): a real one'
+git checkout -q -b decoy real
+printf '%s\n' '#[test]' '#[allow(unused)] /*' '#[doc = "' 'fn decoy() {' '"] */' 'fn real() {' \
+  '    let _ = 2;' '}' > tests/real.rs
+commit 'test(tests): ask less of a real one'
+echo 'plain weak calm still spare real more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 real decoy "stood, changed, passes on main's code: real" \
+  "a test under an attribute whose string holds a function's line is named and run"
+expect 0 real decoy "Tests that stood, changed: 1. On main's code 0 fail, 1 pass, 0 not run." \
+  "and it alone is counted"
+# And where an attribute under that one leaves its brackets open,
+# the function named is the first met since the brackets last
+# closed, at the next test attribute. Both sides hold it so here,
+# since a name only one side held would be asked whatever it was.
+git checkout -q -b real-two real
+printf '%s\n' '#[test]' '#[doc = "' 'fn decoy() {' '"]' \
+  '#[should_panic(expected = "an open [")]' 'fn real() {' '    let _ = 1;' '}' \
+  '#[test]' 'fn after() {}' > tests/real.rs
+commit 'feat(tests): a real one under more, and one after'
+git checkout -q -b decoy-open real-two
+relaid tests/real.rs '    let _ = 1;' '    let _ = 2;'
+commit 'test(tests): ask less of a real one under more'
+echo 'plain weak calm still spare real more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 real-two decoy-open "stood, changed, passes on main's code: real" \
+  "a test under a closed string and then an attribute left open is named and run"
+# A string in a test's body that holds a test attribute and a
+# function's line under it reads as a test of its own, which takes
+# the rest of the test it is in. That test keeps every line under
+# the attribute that cut it short, those of the string's test too,
+# so a change there is said of it and it is run, whether or not
+# the same commit gives the string's function another name. In a
+# file so read a name only one side holds is asked as well: the
+# stand-in fails it, where cargo would say nothing of it.
+git checkout -q -b sourced main
+printf '%s\n' '#[test]' 'fn reads() {' '    let _ = r"' '#[test]' 'fn sample() {' '";' \
+  '    let _ = 8;' '}' > tests/reads.rs
+echo 'plain weak calm still spare reads' > src/lib.rs
+commit 'feat(tests): one that reads a source'
+git checkout -q -b staged sourced
+relaid tests/reads.rs '    let _ = 8;' '    let _ = 9;'
+relaid tests/reads.rs 'fn sample() {' 'fn sampled() {'
+commit 'test(tests): ask less of a reader'
+echo 'plain weak calm still spare reads more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 sourced staged "stood, changed, passes on main's code: reads" \
+  "a test changed under a string's test, renamed in the same commit, is run still"
+expect 0 sourced staged "stood, changed, fails on main's code: sample" \
+  "and a name only main's side holds in a file read less surely is asked too"
+expect 0 sourced staged \
+  "tests/reads.rs holds a test whose end wasn't found as rustfmt lays one" \
+  "and its file is said"
+git checkout -q -b staged-same sourced
+relaid tests/reads.rs '    let _ = 8;' '    let _ = 9;'
+commit 'test(tests): ask less of a reader'
+echo 'plain weak calm still spare reads more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 sourced staged-same "stood, changed, passes on main's code: reads" \
+  "a test changed under a string's test is run, the string's function left as it was"
+# A test whose end the layout loses ends at the next test
+# attribute however far in, so one in a module under it is a test
+# of its own still, named and run.
+git checkout -q -b nested main
+printf '%s\n' '#[test]' 'fn top() {' '    let _ = 1;' '}' 'mod deeper {' '    #[test]' \
+  '    fn low() {' '        let _ = 2;' '    }' '}' > tests/deep.rs
+echo 'plain weak calm still spare top low' > src/lib.rs
+commit 'feat(tests): two at two depths'
+git checkout -q -b astray-deep nested
+relaid tests/deep.rs '        let _ = 2;' '        let _ = 3;'
+commit 'test(tests): ask less of the low one'
+relaid tests/deep.rs '    let _ = 1;' '    let _ = 1; if true {'
+relaid tests/deep.rs '}' '} }'
+echo 'plain weak calm still spare top low more' > src/lib.rs
+commit 'fix(tests): close the top one on no bare brace'
+expect 0 nested astray-deep "stood, changed, passes on main's code: low" \
+  "a test further in under one whose closing line the layout loses is run"
+# A test given another name in a file read less surely is asked
+# under the name it stood by as well: it can't be told there from
+# one a misreading lost. The stand-in passes it, main's code naming
+# it; cargo would say nothing of a name the head no longer holds.
+git checkout -q -b astray-named paired
+relaid tests/trail.rs 'fn trails() {' 'fn trailed() {'
+commit 'test(tests): name the one that trails anew'
+echo 'plain weak calm still spare above below odd trails trailed' > src/lib.rs
+commit 'fix(src): hold it by its new name'
+expect 0 paired astray-named "stood, changed, passes on main's code: trails" \
+  "a test given another name in a file read less surely is asked by its old name"
+# And one only the head's side reads as a test there, main's side
+# holding it under a line that is no attribute, is asked too.
+git checkout -q -b veiled main
+printf '%s\n' '#[test]' '/* kept */' 'fn veiled() {' '    let _ = 1;' '} // done' > tests/veil.rs
+echo 'plain weak calm still spare veiled' > src/lib.rs
+commit 'feat(tests): one under a comment in stars'
+git checkout -q -b astray-bared veiled
+gone tests/veil.rs '/* kept */'
+relaid tests/veil.rs '    let _ = 1;' '    let _ = 2;'
+commit 'test(tests): ask less of the veiled one'
+echo 'plain weak calm still spare veiled more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 veiled astray-bared "stood, changed, passes on main's code: veiled" \
+  "a test only the head's side reads in a file read less surely is asked"
 
 # Main's code that doesn't build with the test as changed ends the
 # run 2, as it does where a test is added: a test changed to name
