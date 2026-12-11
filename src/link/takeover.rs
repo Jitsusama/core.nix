@@ -12,11 +12,15 @@
 //! read that goes through doesn't end a link no newer one asked for; but
 //! a mark read whole that holds none is none, since the next ask writes
 //! over it, so that ask isn't taken for the one before.
+//!
+//! Long because its tests, over three fifths of it, each take a claim
+//! and ask for it over a mark of their own making: garbled, removed,
+//! unread, held, or asked for by an end whose name is proved no better.
 
-use std::io;
 use std::time::Duration;
+use std::{fmt, io};
 
-use super::{LOOK_EVERY, refusal};
+use super::{Ending, LOOK_EVERY, refusal};
 use crate::store::{Claim, Store};
 
 /// How long a newer link waits for the link holding its machine's claim
@@ -212,27 +216,85 @@ fn asked(read: io::Result<Option<i64>>) -> Asked {
 /// by a link whose far end's name is proved always, and one by any
 /// other only where this link's own far end's name is no better
 /// proved.
-pub(super) async fn superseded_as(store: &impl Store, machine: &str, mut asks: Asks) {
+pub(super) async fn superseded_as(store: &impl Store, machine: &str, asks: &mut Asks) {
     let mut looking = tokio::time::interval(LOOK_EVERY);
     loop {
         looking.tick().await;
-        if newer(&mut asks.proved, store.superseded(machine)) {
-            return;
-        }
-        if let Some(unproved) = &mut asks.unproved
-            && newer(unproved, store.superseded_unproved(machine))
-        {
+        if asked_since(store, machine, asks) {
             return;
         }
     }
+}
+
+/// Whether a newer link with `machine` asks for the claim a link took
+/// when `asks` were the newest, by one look made now: what
+/// [`superseded_as`] looks for each [`LOOK_EVERY`].
+fn asked_since(store: &impl Store, machine: &str, asks: &mut Asks) -> bool {
+    if newer(&mut asks.proved, store.superseded(machine)) {
+        return true;
+    }
+    let unproved = asks.unproved.as_mut();
+    unproved.is_some_and(|asked| newer(asked, store.superseded_unproved(machine)))
+}
+
+/// How a link ends whose carrying ended as `result`: as one taken
+/// over ([`took_over`]) where it ended as one whose far end left
+/// ([`Ending::Left`]) and a newer link with `machine` asks for the
+/// claim it took when `asks` were the newest, by one look made as it
+/// ends; as `result` says for any other.
+///
+/// The far end of a link taken over is taken over too, at its own
+/// machine, and closes, and each end looks for its ask on a beat of
+/// its own, so which of the two a link hears first is by chance.
+/// One that heard the close first ended as one whose far end left,
+/// and said of no newer link: what keeps a way's link up then
+/// learned on some rounds alone whose newer link it was
+/// ([`taken_over_by`]), and a way that keeps no name dialled once
+/// more on each of the rest (our councils on that rest, 000127 and
+/// 000128, 11 December 2026). `asks` are as the link's own looks
+/// left them, so the look sees what its next would have; an ask
+/// that can't be read as the link ends is missed, and the link ends
+/// as left, as every such link did.
+pub(super) fn left_for_a_newer(
+    result: io::Result<Ending>,
+    store: &impl Store,
+    machine: &str,
+    mut asks: Asks,
+) -> io::Result<Ending> {
+    if matches!(result, Ok(Ending::Left)) && asked_since(store, machine, &mut asks) {
+        return Err(took_over(machine));
+    }
+    result
 }
 
 /// How a link ends that let its claim on `machine` go to a newer one.
 pub(super) fn took_over(machine: &str) -> io::Error {
     io::Error::new(
         io::ErrorKind::ConnectionAborted,
-        format!("a newer link with {machine} took over"),
+        TookOver(machine.to_owned()),
     )
+}
+
+/// The end of a link that let its claim on the machine named go to a
+/// newer link with it. It reads as it did while it was words alone;
+/// kept apart from them so what keeps the link up can tell which
+/// machine's newer link it was ([`taken_over_by`]).
+#[derive(Debug)]
+struct TookOver(String);
+
+impl fmt::Display for TookOver {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "a newer link with {} took over", self.0)
+    }
+}
+
+impl std::error::Error for TookOver {}
+
+/// The machine whose newer link took over the link that ended in
+/// `error` ([`took_over`]); none for a link that ended any other way.
+pub(super) fn taken_over_by(error: &io::Error) -> Option<&str> {
+    let took = error.get_ref()?.downcast_ref::<TookOver>()?;
+    Some(&took.0)
 }
 
 /// Whether `read`, a look at a mark, shows an ask newer than `asked`,
@@ -269,11 +331,11 @@ mod tests {
 
     /// Waits as such a link does for an ask newer than `asked`.
     async fn superseded(store: &impl Store, machine: &str, asked: Asked) {
-        let asks = Asks {
+        let mut asks = Asks {
             proved: asked,
             unproved: None,
         };
-        superseded_as(store, machine, asks).await;
+        superseded_as(store, machine, &mut asks).await;
     }
 
     #[tokio::test(start_paused = true)]
@@ -489,14 +551,14 @@ mod tests {
             (Name::Unproved, Name::Unproved, true),
         ] {
             let skiff = Memory::default();
-            let (_claim, stood) = claimed_as(&skiff, "kestrel", holds)
+            let (_claim, mut stood) = claimed_as(&skiff, "kestrel", holds)
                 .await
                 .expect("none holds it");
             let newer = tokio::spawn({
                 let skiff = skiff.clone();
                 async move { claimed_as(&skiff, "kestrel", asks).await.map(drop) }
             });
-            let seen = superseded_as(&skiff, "kestrel", stood);
+            let seen = superseded_as(&skiff, "kestrel", &mut stood);
             let seen = tokio::time::timeout(3 * LOOK_EVERY, seen).await;
             assert_eq!(seen.is_ok(), lets_go, "{holds:?} asked by {asks:?}");
             newer.abort();
@@ -512,7 +574,7 @@ mod tests {
     where
         S: Store + Clone + Send + Sync + 'static,
     {
-        let (older, asks) = claimed_as(&skiff, "kestrel", Name::Proved)
+        let (older, mut asks) = claimed_as(&skiff, "kestrel", Name::Proved)
             .await
             .expect("none holds it");
         let unproved = || {
@@ -527,7 +589,8 @@ mod tests {
             let skiff = skiff.clone();
             async move { claimed_as(&skiff, "kestrel", Name::Proved).await }
         });
-        let asked = tokio::time::timeout(PATIENCE, superseded_as(&skiff, "kestrel", asks)).await;
+        let asked = superseded_as(&skiff, "kestrel", &mut asks);
+        let asked = tokio::time::timeout(PATIENCE, asked).await;
         assert!(asked.is_ok(), "the newer link didn't ask in time");
         // The older link saw the ask on a second from when the newer
         // began, which is one of the newer's own looks. An eighth on,
@@ -609,7 +672,7 @@ mod tests {
     /// another holds it: the claim it is given once the older link
     /// lets go, and how many more lines hold `said`.
     async fn asked_while_held(skiff: &Folders, said: &str) -> (io::Result<Claim>, usize) {
-        let (older, asks) = claimed_as(skiff, "kestrel", Name::Proved)
+        let (older, mut asks) = claimed_as(skiff, "kestrel", Name::Proved)
             .await
             .expect("none holds it");
         let (before, any) = (said_times(said), said_times(UNKEPT));
@@ -617,7 +680,8 @@ mod tests {
             let skiff = skiff.clone();
             async move { claimed_as(&skiff, "kestrel", Name::Proved).await }
         });
-        let asked = tokio::time::timeout(PATIENCE, superseded_as(skiff, "kestrel", asks)).await;
+        let asked = superseded_as(skiff, "kestrel", &mut asks);
+        let asked = tokio::time::timeout(PATIENCE, asked).await;
         assert!(asked.is_ok(), "the newer link didn't ask in time");
         drop(older);
         let newer = tokio::time::timeout(PATIENCE, newer)

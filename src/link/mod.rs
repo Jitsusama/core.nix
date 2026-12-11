@@ -1949,7 +1949,7 @@ async fn run_paced(
     } else {
         takeover::Name::Unproved
     };
-    let (claim, asked_before) = takeover::claimed_as(&store, &other.machine, name)
+    let (claim, mut asked_before) = takeover::claimed_as(&store, &other.machine, name)
         .await
         .map_err(turned_away)?;
     let reach = reach_start(&store, &other.machine);
@@ -2294,7 +2294,7 @@ async fn run_paced(
     let mut superseded = Box::pin(takeover::superseded_as(
         &store,
         &other_machine,
-        asked_before,
+        &mut asked_before,
     ));
     let opened = tokio::select! {
         opened = end.open(&mut writing) => opened,
@@ -2397,6 +2397,11 @@ async fn run_paced(
             Err(io::Error::new(io::ErrorKind::PermissionDenied, why))
         }
     };
+    // One that ended as its far end left did so for a newer link
+    // where one asks for its claim now: a link taken over closes at
+    // both machines, and this end may hear that before it looks.
+    drop(superseded);
+    let result = takeover::left_for_a_newer(result, &store, &other_machine, asked_before);
     end.keep_tally(&writing.tally);
     if let Some(line) = end.late.owed(&end.other) {
         said!("{line}");
@@ -5371,6 +5376,18 @@ pub fn never_stood(error: &io::Error) -> bool {
         || error
             .get_ref()
             .is_some_and(<dyn std::error::Error + Send + Sync>::is::<TurnedAway>)
+}
+
+/// The machine whose newer link took over the link that ended in
+/// `error`, which that link held the claim of here: the far machine's
+/// own dial, served here, or another way of this node's to it. None
+/// for a link that ended any other way. It is the name the link's own
+/// hello was let in by, and what keeps a link up reads it only to
+/// rest a dial: a way that keeps no name of the machine it reaches
+/// learns from it which room beside carries itself here.
+#[must_use]
+pub fn taken_over_by(error: &io::Error) -> Option<&str> {
+    takeover::taken_over_by(error)
 }
 
 /// A living session's presence as last sent, judged by what of it far
@@ -31768,6 +31785,14 @@ mod tests {
                 |()| true
             ),
             "the older end lets its claim go, as one whose other end is gone: {ended:?}"
+        );
+        // Its end names the machine whose newer link it was, for what
+        // keeps a link up to rest a dial by.
+        assert!(
+            ended
+                .as_ref()
+                .map_or_else(|why| taken_over_by(why) == Some("kestrel"), |()| true),
+            "a link taken over says whose newer link took it: {ended:?}"
         );
         until(&skiff, |store| {
             matches!(
@@ -62326,6 +62351,36 @@ mod tests {
             "skiff forgets 2 of its own sessions' lines it sent tern ahead of their sayer as \
              this link ends, 1 of them owed again behind a presence said since: the link \
              after this says again only those within its reach",
+        );
+    }
+
+    // Our councils on the rest of a way that keeps no name (000127:
+    // F1, F6, F15; 000128: F19, F22, F28), 11 December 2026: the far
+    // end of a link taken over is taken over too, at its own
+    // machine, and closes, and which of the two a link hears first
+    // is by chance. One that heard the close before its own look at
+    // the asks ended as one whose far end left, and said of no newer
+    // link, so what keeps a way's link up learned on some rounds
+    // alone whose newer link it was.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_whose_far_end_left_as_a_newer_link_asked_ends_as_taken_over() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let (end, lines, writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        // The link is at rest in its loop, its next look at the asks
+        // most of a second off.
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        skiff.supersede("tern").expect("a memory store asks");
+        drop((lines, writing));
+        let ended = tokio::time::timeout(PATIENCE, end)
+            .await
+            .expect("the link ends as its far end went")
+            .expect("its task runs to its end");
+        assert!(
+            ended
+                .as_ref()
+                .is_err_and(|why| why.to_string() == "a newer link with tern took over"),
+            "a newer link asked for its claim as its far end left: {ended:?}"
         );
     }
 
