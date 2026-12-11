@@ -333,37 +333,93 @@
   }
 
   // A drawing's numbers that stand for things said elsewhere. Labels that
-  // are a number alone and run 1, 2 and on are a key to a legend; a count
-  // or a scale's ticks seldom run so, and say so where they do.
-  const numberAlone = (text) => text.length < 3 && String(Number.parseInt(text, 10)) === text;
-  const leads = "a[href], button, [role='link'], [role='button']";
-  const says = (label) => {
+  // are a number alone, "1" or "01", are a key to a legend where a 1 and a
+  // 2 stand among them in the part of the page the drawing is in: a pair
+  // of drawings shares one run, and one of them may show only its 1 and 3.
+  // Every such number in that part is then held, a stray count and one
+  // past a gap too; a count or a scale's ticks say so in data-numbers.
+  const numberOf = (text) => (text.match(/^\d{1,2}$/gu) === null ? null : Number.parseInt(text, 10));
+  const drawings = "svg[role='img'], svg[role='group']";
+  const leads = "a, button, [role='link'], [role='button']";
+  const xlink = "http://www.w3.org/1999/xlink";
+  const captioned = (picture) =>
+    quoted(picture.querySelector(":scope > title")?.textContent ?? "") || "a drawing";
+  // What a number's link is named, as a browser names it, and where it
+  // goes: only a link or control inside the drawing is the number's own.
+  const leadOf = (label, picture) => {
     const lead = label.closest(leads);
-    const name =
-      lead?.getAttribute("aria-label") ??
-      lead?.querySelector(":scope > title")?.textContent ??
-      lead?.getAttribute("title") ??
-      "";
-    return name.match(/\p{L}{2,}/gu) !== null;
+    return lead !== null && lead !== picture && picture.contains(lead) ? lead : null;
   };
-  for (const picture of page.querySelectorAll("svg[role='img']")) {
+  const nameOf = (lead) =>
+    ((lead.getAttribute("aria-labelledby") ?? "").match(/\S+/gu) ?? [])
+      .map((id) => page.getElementById(id)?.textContent ?? "")
+      .join(" ")
+      .trim() ||
+    (lead.getAttribute("aria-label") ??
+      lead.querySelector(":scope > title")?.textContent ??
+      lead.getAttribute("title") ??
+      "");
+  const goesTo = (lead) => lead.getAttribute("href") ?? lead.getAttributeNS(xlink, "href");
+  const acts = (lead) => lead.localName !== "a" || goesTo(lead) !== null;
+  const says = (lead) => lead !== null && acts(lead) && nameOf(lead).match(/\p{L}{2,}/gu) !== null;
+  // A link to a part of this page goes to a part that is there.
+  const dead = (lead) => {
+    const to = lead?.localName === "a" ? goesTo(lead) : null;
+    if (to === null || !to.startsWith("#")) {
+      return false;
+    }
+    let id = to.slice(1);
+    try {
+      id = decodeURIComponent(id);
+    } catch {
+      // An address that can't be decoded is looked for as written.
+    }
+    return id === "" || page.getElementById(id) === null;
+  };
+  const keyed = new Map();
+  for (const picture of page.querySelectorAll(drawings)) {
     const alone = [...picture.querySelectorAll("text")].filter(
       (label) =>
         shown(label) &&
-        numberAlone(label.textContent.trim()) &&
+        numberOf(label.textContent.trim()) !== null &&
         (label.closest("[data-numbers]")?.dataset.numbers?.trim() ?? "") === "",
     );
-    const stood = new Set(alone.map((label) => Number(label.textContent.trim())));
-    const run = stood.size > 1 && [...stood].every((number) => number > 0 && number <= stood.size);
-    const mute = run ? alone.filter((label) => !says(label)) : [];
-    if (mute.length > 0) {
-      const caption = picture.querySelector(":scope > title")?.textContent ?? "";
-      const which = mute.map((label) => label.textContent.trim()).join(", ");
+    const part = picture.closest("section, article, main") ?? page.body;
+    keyed.set(part, [...(keyed.get(part) ?? []), { picture, alone }]);
+    // A link inside an image is one a screen reader is never given: the
+    // img role's children are presentational, and axe-core fails the page
+    // (nested-interactive). A group keeps its label and its children.
+    const held = [...picture.querySelectorAll(leads)].filter(acts);
+    if (picture.matches("[role='img']") && held.some(shown)) {
       lines.push(
-        `numbers on "${quoted(caption) || "a drawing"}" that lead nowhere (${which}): make each ` +
-          "a link named for what it means, said on hover and focus, in place of a legend " +
-          'below, or mark the drawing data-numbers="why"',
+        `links inside "${captioned(picture)}", a drawing marked role="img": an image's ` +
+          'parts are never read out, so mark a drawing that holds links role="group" and ' +
+          "keep its label",
       );
+    }
+  }
+  for (const pictures of keyed.values()) {
+    const stood = new Set(
+      pictures.flatMap((one) => one.alone.map((label) => numberOf(label.textContent.trim()))),
+    );
+    const listed = (labels) => labels.map((label) => label.textContent.trim()).join(", ");
+    for (const { picture, alone } of stood.has(1) && stood.has(2) ? pictures : []) {
+      const mute = alone.filter((label) => !says(leadOf(label, picture)));
+      const lost = alone.filter((label) => !mute.includes(label) && dead(leadOf(label, picture)));
+      if (mute.length > 0) {
+        lines.push(
+          `numbers on "${captioned(picture)}" that lead nowhere (${listed(mute)}): make each ` +
+            "a link named for what it means, said on hover and focus, in place of a legend " +
+            'below, or mark the drawing data-numbers="why"',
+        );
+      }
+      if (lost.length > 0) {
+        lines.push(
+          `numbers on "${captioned(picture)}" linked to no part of this page (${listed(lost)}): ` +
+            "give each the id of the part that says more, since on a phone the press is all " +
+            "a number says",
+        );
+      }
     }
   }
   return lines;

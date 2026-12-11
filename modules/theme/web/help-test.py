@@ -2,7 +2,9 @@
 
 A page of either kind shows one quiet "?" and nothing more of its keys: the ? key
 and that control each open a Keys list, the list holds the switch between
-the looks, and no line of key help or switch is drawn on the page. The skill
+the looks, the list closes when asked, and no line of key help or switch is
+drawn on the page: none in what frames it, and among its own words no line of
+the keys its list names. The skill
 once asked every page for a key line and the switch in its head, and a page
 that carried both was turned down on 11 December 2026. Each case opens a
 small page that keeps one of those or breaks it and runs the probe on it as
@@ -31,6 +33,7 @@ KEY_HELP = "no line of key help on the page: "
 CONTROLS = 'one quiet control showing "?", which opens the Keys list: it has '
 ASK_DEAD = 'the "?" control opening the Keys list when pressed'
 AT_REST = "a Keys list that waits for ?: "
+STAYS_OPEN = "a Keys list that closes when asked: "
 # What the first probe says of a page's Keys list and its switch.
 NO_SWITCH = "the switch, in the Keys list"
 NO_LIST = "a Keys list, headed Keys, that ? opens"
@@ -86,7 +89,8 @@ INTERFACE = ' data-kind="interface"'
 def listed(inside: str = SWITCH) -> str:
     """Give the Keys list as a dialog holding its keys and `inside`."""
     return (
-        '<dialog id="keys"><h2>Keys</h2><dl><div><dt><kbd>j</kbd></dt><dd>Next part</dd></div>'
+        '<dialog id="keys"><h2>Keys</h2><dl><div><dt><kbd>j</kbd> <kbd>k</kbd></dt>'
+        "<dd>Next part, previous part</dd></div>"
         f"<div><dt><kbd>?</kbd></dt><dd>Show or hide this list</dd></div></dl>{inside}"
         '<form method="dialog"><button>Close</button></form></dialog>'
     )
@@ -148,6 +152,40 @@ def test_a_mark_the_pages_script_answers_passes(tab: Page) -> None:
     assert probed(tab, read(head=PLAIN_CONTROL), script) == []
 
 
+def test_a_list_that_stays_open_is_named(tab: Page) -> None:
+    """A list only its own button closes is left over the page for every probe after this one."""
+    keys = '<section id="keys" hidden><h2>Keys</h2><dl><dt><kbd>j</kbd></dt></dl>' + SWITCH
+    keys += '<button type="button">Close</button></section>'
+    script = (
+        'document.querySelector(".help").addEventListener("click", () => '
+        '{ document.getElementById("keys").hidden = false; });'
+    )
+    found = probed(tab, read(head=PLAIN_CONTROL, keys=keys), script)
+    assert len(found) == 1, found
+    assert found[0].startswith(STAYS_OPEN), found
+
+
+def test_a_heading_drawn_for_the_eye_and_the_ear_is_the_keys_list(tab: Page) -> None:
+    """The list's heading is read as the first probe reads it, so the two see one list."""
+    twice = '<h2><span aria-hidden="true">Keys</span><span class="sr">Keys</span></h2>'
+    keys = listed().replace("<h2>Keys</h2>", twice)
+    assert twice in keys, "the list's heading wasn't replaced"
+    assert probed(tab, read(keys=keys)) == []
+    assert gated(tab, read(keys=keys)) == []
+
+
+def test_a_tab_that_isnt_drawn_still_gets_its_answer(tab: Page) -> None:
+    """A hidden tab is given no frames, and the wait for a list that never opens still ends."""
+    never = "window.requestAnimationFrame = () => 0;"
+    found = probed(tab, read(head=PLAIN_CONTROL), BY_KEY + never)
+    assert len(found) == 1, found
+    assert found[0].startswith(ASK_DEAD), found
+    # The first probe waits the same way, for a list its ? never opens.
+    bare = f'{SKIP}<header><h1>A page</h1></header><main id="main"></main>'
+    found = gated(tab, bare, script=never, kind=INTERFACE)
+    assert [line.split(":")[0] for line in found] == [NO_LIST, NO_SWITCH], found
+
+
 def test_a_mark_that_opens_nothing_is_named(tab: Page) -> None:
     """A "?" a finger presses to no effect leaves a phone with no way to the switch."""
     found = probed(tab, read(head=PLAIN_CONTROL))
@@ -204,6 +242,39 @@ def test_a_keycap_naming_the_keys_list_is_key_help_without_the_kits_class(tab: P
     found = probed(tab, read(head=f"{CONTROL}<p>Press <kbd>?</kbd> for the keys.</p>"))
     assert len(found) == 1, found
     assert found[0].startswith(KEY_HELP), found
+
+
+def test_a_plain_line_of_keys_in_the_foot_is_key_help(tab: Page) -> None:
+    """What a builder off the kit writes: no class of the kit's, and no keycap naming ?."""
+    line = "<p><kbd>j</kbd> and <kbd>k</kbd> step from part to part</p>"
+    found = probed(tab, read(foot=f"<footer>{line}</footer>"))
+    assert len(found) == 1, found
+    assert found[0].startswith(KEY_HELP), found
+
+
+def test_a_line_of_the_pages_own_keys_opening_its_words_is_key_help(tab: Page) -> None:
+    """Moved into the page's words it is the same line: each key is one the Keys list names."""
+    line = "<p><kbd>j</kbd> and <kbd>k</kbd> step from part to part</p>"
+    found = probed(tab, read(words=line))
+    assert len(found) == 1, found
+    assert found[0].startswith(KEY_HELP), found
+    other = "<p>In the pager, <kbd>j</kbd> and <kbd>q</kbd> step down and leave.</p>"
+    assert probed(tab, read(words=other)) == [], "q is no key of this page's"
+
+
+def test_a_question_mark_keycap_in_the_pages_words_is_no_key_help(tab: Page) -> None:
+    """A page about a tool says that tool's keys, ? among them, by its place and not its letter."""
+    words = (
+        "<p>In the pager, <kbd>?</kbd> shows its help.</p>"
+        '<dl class="keys"><dt><kbd>q</kbd> <kbd>ZZ</kbd></dt><dd>Leave the pager</dd></dl>'
+    )
+    assert probed(tab, read(words=words)) == []
+
+
+def test_a_keycap_on_a_control_is_that_controls_own(tab: Page) -> None:
+    """A button in the head that shows its key is no line of help."""
+    finds = '<button type="button">Find <kbd>/</kbd></button>'
+    assert probed(tab, read(head=CONTROL + finds)) == []
 
 
 def test_the_kits_line_of_keys_is_key_help_without_naming_the_keys_list(tab: Page) -> None:
