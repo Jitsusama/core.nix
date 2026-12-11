@@ -72,6 +72,7 @@ use crate::wrote::Written;
 
 mod finding;
 mod focus;
+mod messages;
 mod named;
 mod recording;
 mod seeking;
@@ -1094,6 +1095,7 @@ impl<Out: Write> Window<Out> {
         // What this frame tells him that the last didn't is kept where
         // it can be read once the line has moved on.
         self.journal.drawn(&self.cell, self.modes.note.as_deref());
+        self.tells();
         if let Some(why) = self.modes.unkept() {
             self.journal.failed(&why);
         }
@@ -12586,6 +12588,82 @@ mod tests {
         opened.window.buffers.opened("NOWHERE");
         runs(&mut opened, "Record 2");
         notes(&opened, &["NOWHERE has no session to read"]);
+    }
+
+    #[test]
+    fn messages_reads_back_what_the_line_told_him_and_goes_back_to_the_cell() {
+        // The page's program is a shell's script here. It says how
+        // many words it was given after the one that names them
+        // notes, and of each three the cell and what was said.
+        let page = "echo $1 of $(($# - 1)); shift; \
+            while [ $# -gt 0 ]; do echo \"$2: $3\"; shift 3; done; sleep 30";
+        let mut opened = recorded_by("echo the gate; sleep 30", page);
+        for wrong in ["nonsense", "messages!", "messages now"] {
+            runs(&mut opened, wrong);
+            opened.window.draw().expect("it draws");
+        }
+        runs(&mut opened, "messages");
+        let (rows, ended) = opened.until("--notes of 9");
+        assert_eq!(ended, None, "the page ended the window");
+        for said in ["no command nonsense", "no ! allowed", "invalid argument"] {
+            let told = format!("Gate on a Room: {said}");
+            assert!(rows.iter().any(|row| row.contains(&told)), "{rows:?}");
+        }
+        assert_eq!(record_said(&opened), "messages \u{b7} :q goes back");
+        said_in_normal(&opened, ":q goes back");
+        assert_eq!(bar_names(&opened), "Gate on a Room", "the cell still");
+        // Nothing typed over the page goes to the cell under it,
+        // and the line says so: an Escape would cancel what pi does
+        // in a cell he isn't reading.
+        let rest = opened.window.recording(vec![Does::Send(vec![0x1b])]);
+        assert_eq!(rest, [], "the cell was sent it");
+        let unsent = ["nothing cancelled", "these are the portal's messages"];
+        assert_eq!(
+            opened.window.modes.note.as_deref(),
+            Some(&unsent.map(str::to_owned)[..])
+        );
+        opened.window.draw().expect("it draws");
+        // Asked again it reads them anew: the note said since is
+        // one more, and what the row said of the page itself was
+        // never one.
+        runs(&mut opened, "mes");
+        let (rows, _) = opened.until("--notes of 12");
+        let cancelled = "Gate on a Room: nothing cancelled";
+        assert!(rows.iter().any(|row| row.contains(cancelled)), "{rows:?}");
+        // What closes the window closes the page, and the cell is
+        // there unnamed: the line named it all the while.
+        opened.window.named = None;
+        runs(&mut opened, "q");
+        let (rows, ended) = opened.until("the gate");
+        assert_eq!(ended, None, ":q over the messages closed the window");
+        assert!(!rows.iter().any(|row| row.contains("--notes")), "{rows:?}");
+        assert_eq!(opened.window.record_says(), None, ":q kept the page");
+        assert_eq!(opened.window.named, None, "its messages named the cell");
+        // Told to forget them it shows nothing, and they are gone.
+        runs(&mut opened, "messages clear");
+        assert_eq!(opened.window.record_says(), None, "clear showed a page");
+        runs(&mut opened, "messages");
+        opened.until("--notes of 0");
+    }
+
+    #[test]
+    fn messages_over_a_record_takes_its_place_and_a_page_that_can_t_be_shown_says_why() {
+        let record = "echo all said in $1; sleep 30";
+        let mut opened = recorded_by("echo the gate; sleep 30", record);
+        records(&mut opened);
+        runs(&mut opened, "messages");
+        opened.until("all said in --notes");
+        assert_eq!(record_said(&opened), "messages \u{b7} :q goes back");
+        runs(&mut opened, "q");
+        back_at_the_gate(&mut opened, ":q");
+        opened.window.recorded.program = vec!["/nowhere/portal-record".to_owned()];
+        runs(&mut opened, "messages");
+        let note = opened.window.modes.note.clone().unwrap_or_default();
+        assert_eq!(
+            note.first().map(String::as_str),
+            Some("couldn't show the messages")
+        );
+        assert_eq!(opened.window.record_says(), None, "a page of nothing");
     }
 
     #[test]

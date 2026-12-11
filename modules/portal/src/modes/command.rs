@@ -67,6 +67,9 @@ enum Runs {
     /// the keys its own: no command of Vim's, so it's named by a
     /// capital as a command of his own is there.
     Looks,
+    /// Shows what the row under the bar has told him, the oldest
+    /// first, as `:messages` shows what his editor has.
+    Messages,
 }
 
 /// A command the line knows.
@@ -115,7 +118,7 @@ const fn known(whole: &'static str, short: &'static str, says: &'static str, run
 /// The commands the command line knows, in the order its menu lists
 /// them. Two that do one thing are Vim's two names for it, and the
 /// menu lists the first alone.
-const COMMANDS: [Known; 20] = [
+const COMMANDS: [Known; 21] = [
     known("quit", "q", "closes", Runs::Closes),
     known("nohlsearch", "noh", "unlights", Runs::Unlights),
     known("ls", "ls", "lists", Runs::Lists),
@@ -132,6 +135,7 @@ const COMMANDS: [Known; 20] = [
     known("buffers", "buffers", "lists", Runs::Lists),
     known("files", "files", "lists", Runs::Lists),
     known("help", "h", "lists keys", Runs::Helps),
+    known("messages", "mes", "shows past notes", Runs::Messages),
     known("Sprout", "Sp", "sprouts", Runs::Sprouts),
     known("sprout", "sprout", "sprouts", Runs::Sprouts),
     known("Record", "Rec", "shows history", Runs::Records),
@@ -555,8 +559,22 @@ impl Modes {
             // A command of the window's own that loses nothing takes
             // no `!`, as one his editor is given with no `-bang`
             // takes none. Vim's own words for it, E477.
-            Some(Runs::Records) if rest.starts_with('!') => {
+            Some(Runs::Records | Runs::Messages) if rest.starts_with('!') => {
                 self.note = Some(parts(&["no ! allowed"]));
+                vec![]
+            }
+            // Over a list it takes the finder away, since the page
+            // takes the place of the cell shown under it; told to
+            // forget them it shows nothing, and the list stays.
+            Some(Runs::Messages) if after.is_empty() => {
+                self.mode = Mode::Normal;
+                vec![Does::Messages { clear: false }]
+            }
+            Some(Runs::Messages) if after == "clear" => vec![Does::Messages { clear: true }],
+            Some(Runs::Messages) => {
+                // Vim's own words for it, E474.
+                let takes = ":messages, or :messages clear";
+                self.note = Some(parts(&["invalid argument", takes]));
                 vec![]
             }
             // A number after it names a buffer, as `:b` takes one:
@@ -795,6 +813,49 @@ mod tests {
         }
         // Short of its short form, or in small letters, it's none.
         for line in ["R", "Re", "rec", "record", "Records"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
+            let unknown = format!("no command {line}");
+            assert_eq!(noted(&modes), [unknown.as_str(), ":q closes"]);
+        }
+    }
+
+    #[test]
+    fn messages_asks_for_what_the_line_told_him_or_to_forget_it_as_his_editor_s_does() {
+        let shows = [Does::Messages { clear: false }];
+        for line in ["mes", "mess", "messages"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), shows, ":{line}");
+            assert_eq!(modes.mode, Mode::Normal, ":{line}");
+            assert_eq!(modes.note, None, "what :{line} says");
+        }
+        // Over the finder's list it takes the finder away: the
+        // page takes the place of the cell shown under it.
+        let mut modes = listing();
+        assert_eq!(ran(&mut modes, "mes"), shows);
+        assert_eq!(modes.mode, Mode::Normal);
+        // Told to forget them it shows nothing, and says nothing.
+        for line in ["messages clear", "mes clear", "messages  clear"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [Does::Messages { clear: true }]);
+            assert_eq!(modes.note, None, "what :{line} says");
+        }
+        // Any other word after it is refused, and so is a `!`, in
+        // his editor's words for each.
+        for line in ["messages now", "mes 3", "messages clear all"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
+            let takes = ":messages, or :messages clear";
+            assert_eq!(noted(&modes), ["invalid argument", takes], ":{line}");
+        }
+        for line in ["messages!", "mes! clear"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
+            assert_eq!(noted(&modes), ["no ! allowed"], "what :{line} says");
+        }
+        // Short of its short form it's none: `:me` is his editor's
+        // menus, which the portal has none of.
+        for line in ["m", "me", "Messages"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let unknown = format!("no command {line}");
