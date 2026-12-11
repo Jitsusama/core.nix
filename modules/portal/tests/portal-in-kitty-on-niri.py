@@ -137,6 +137,11 @@ where he was;
 unless `:` and Up, before any line is run in it, give the line the first
 window ran last, which takes the portal keeping the lines he ran in a file
 the realm's next window opens with;
+unless, once the cell of the buffer shown before is closed from the list of
+every cell, `:ls` lists that buffer still, by what its cell was called and
+that its session ended, and `:b` with its number says it has no cell by that
+name, which takes the portal keeping what a buffer's cell last said of
+itself and asking the node what became of its session;
 unless `:Sprout`, some work and Return have the line say the machine that
 work started on, and then, no key pressed, the window titled by the cell of
 that work, which takes the portal running the node's command with the work
@@ -261,6 +266,13 @@ COME_TO = "2 %a"
 # The line the first window ran last, which closed it, as the command line
 # of the next says it once Up has gone back to it.
 RAN_LAST = ":q"
+# What the list of buffers calls the buffer whose cell was closed, the word
+# its row then says became of its session, the command that asks for that
+# buffer by its number, and what the portal says of it then.
+LEFT_BEHIND = "The Steward Keeps"
+ENDED_SO = "ended"
+ASKS_FOR_IT = ":b 2"
+NO_CELL = "no cell: The Steward Keeps"
 # A row of the list over the command line once `:bu` is typed, which is a
 # command that name could be and what it does, and a row of it once `:b `
 # is, which is the second buffer by its address and its name.
@@ -1434,6 +1446,50 @@ def a_close_asked_again(desk: Desk, pictures: Path) -> None:
     )
 
 
+def a_buffer_left_behind(desk: Desk, pictures: Path) -> None:
+    """Close the cell of the buffer shown before, and hold that buffer to saying what it was."""
+    held, shows = desk.held, desk.shows
+    press(":Ex")
+    press("-k", "Return")
+    held(lambda: shows(FINDER), ":Ex hadn't listed every cell")
+    press(f"/{ALSO_CLOSED}")
+    held(lambda: shows(ALSO_ROW), "the buffer's cell wasn't listed under a word of its name")
+    press("-k", "Escape")
+    press("dd")
+    held(lambda: shows(ALSO_CLOSE), "d twice hadn't asked whether to close the buffer's cell")
+    press("-k", "Return")
+    held(
+        lambda: shows(ALSO_HAS_CLOSED) and not shows(ALSO_ROW),
+        "the buffer's cell hadn't closed",
+    )
+    press(":q")
+    press("-k", "Return")
+    held(
+        lambda: not shows(FINDER) and desk.opens(NORMAL),
+        ":q and Return hadn't put the list of every cell away",
+    )
+    press(":ls")
+    press("-k", "Return")
+
+    def said_what_it_was() -> bool:
+        rows = screen(desk.listening).splitlines()
+        return any(LEFT_BEHIND in row and ENDED_SO in row for row in rows)
+
+    held(
+        lambda: shows(BUFFERS) and said_what_it_was(),
+        ":ls hadn't listed the buffer whose cell closed by what it was called, its session ended",
+    )
+    shot(pictures, "30b1-a-buffer-with-no-cell")
+    press(":q")
+    press("-k", "Return")
+    held(lambda: not shows(BUFFERS), ":q and Return hadn't put the buffers away")
+    press(ASKS_FOR_IT)
+    press("-k", "Return")
+    held(lambda: shows(NO_CELL), ":b and its number hadn't said the buffer has no cell, by name")
+    shot(pictures, "30b2-no-cell-by-name")
+    held(lambda: desk.opens(NORMAL), "a buffer with no cell asked for hadn't left Normal")
+
+
 def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     """Hold a portal given no name, with no cell needing Joel, to the cell he was in last.
 
@@ -1482,6 +1538,7 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     shot(pictures, "30b-ctrl-6-in-the-next-window")
     press("-k", "Escape")
     desk.held(lambda: desk.opens(NORMAL), "Escape hadn't left the keys the window's")
+    a_buffer_left_behind(desk, pictures)
     press(SPROUTS)
     press("-k", "Return")
     desk.held(
