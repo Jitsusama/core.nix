@@ -257,6 +257,38 @@ onLinux {
           "A name changed in `real` changes no case: the stand-ins go by names of their own."
         ]
     ) (locked == [ ] && misread == { });
+  # Each copy of a stop pineapple hands a node is one the mycelium core
+  # locks takes as a stop's record. A node's client refuses a record
+  # holding a field no room keeps, or one typed another way, before it
+  # asks its node, and pineapple's own cases ask a stand-in that takes
+  # anything: so a copy that gained a field, or a lock moving to a
+  # mycelium that keeps fewer, would have every room refuse every stop
+  # with all else here green. kept-copies.jsonl holds a copy a line,
+  # and is held from both sides: a case of pineapple's
+  # (src/pause/carry/node/tests/copies.rs) makes each from the records
+  # its own makers give, a stop pressed, heard, resumed, in shadow,
+  # with words cut and kept no longer, and fails where they aren't the
+  # file's lines; here the locked client is handed each line for real,
+  # where no node listens (takes-each-kept-copy.sh), and must read it
+  # and go on to ask. What hands them is held on two planted files
+  # (holds-what-takes-each-kept-copy.sh): a copy with a field no room
+  # keeps after one that is taken, which must fail naming the second
+  # line alone, and a file of no lines, which must fail. It holds core's own lock: a room running a mycelium
+  # ahead of or behind it is asked by a pineapple with this green.
+  pineapple-hands-a-node-copies-its-client-takes =
+    let
+      locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      mycelium = lib.getExe locked;
+      taken = ''{"id":"n","resumed":null,"sent":1}'';
+      refused = ''{"id":"n","heard_at":1,"resumed":null,"sent":1}'';
+      planted = pkgs.writeText "pineapple-kept-copies-planted" "${taken}\n${refused}\n";
+      none = pkgs.writeText "pineapple-kept-copies-none" "";
+    in
+    pkgs.runCommandLocal "pineapple-hands-a-node-copies-its-client-takes" { } ''
+      bash ${./holds-what-takes-each-kept-copy.sh} ${./takes-each-kept-copy.sh} ${mycelium} \
+        ${./kept-copies.jsonl} ${planted} ${none}
+      touch $out
+    '';
   # pineapple-slack starts at login, reads pi's Slack sign-in from the
   # keyring as slack-unreads does, comes back as the new one after a
   # switch and after it fails, runs in the background slice, reads as its
