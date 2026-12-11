@@ -49,9 +49,14 @@ heard "a hand-over's word to open none left, for the one above and no other" 1 \
   "was handed over to open no window, but"
 heard "the want bell held each time his desktop marks him away" 2 \
   "sessions: held the want bell for LIVE01 (a want), since his desktop marks him away"
-# Three as first heard and as he's marked here again, and four where the
-# window with the keys shows another cell, no running portal's, or none.
-heard "the want bell rung, as first heard, marked here again and not looked at" 7 \
+# Once as it was first heard, this run's shell saying him away from its
+# start, and once with his mark saying here and the shell away again.
+heard "the want bell held each time the shell itself says him away" 2 \
+  "sessions: held the want bell for LIVE01 (a want), since his desktop's keys have been still"
+# Three as the shell says him here and as he's marked here again, and four
+# where the window with the keys shows another cell, no running portal's,
+# or none.
+heard "the want bell rung, the shell saying him here, marked here again and not looked at" 7 \
   "sessions: rang the want bell for LIVE01 (a want)"
 # Two for a call held until he's back, and one for an ask for his yes
 # that says an answer's mark, which only a question is believed on.

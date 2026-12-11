@@ -73,6 +73,7 @@ fn account() -> Value {
             "later": "/hidden/budget",
         }],
         "holders_measured_at": 70.0,
+        "holders_owed_since": 80.0,
         "later": {"path": "/hidden/later"},
     })
 }
@@ -133,6 +134,7 @@ fn tells() -> Value {
         }],
         "budgets_unread": false,
         "holders_measured_at": 70.0,
+        "holders_owed_since": 80.0,
     })
 }
 

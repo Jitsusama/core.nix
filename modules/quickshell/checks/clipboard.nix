@@ -17,13 +17,16 @@
   # an opening: the clipboard's history serves the copy and presses the paste
   # keys; and it reads the text highlighted as a get asks for it, never keeping
   # it; and it keeps no copy a password manager marks as secret, but the ordinary
-  # one after it (modules/quickshell/tests/pastes-on-niri-test.py).
+  # one after it; and lost and started anew, as its unit restarts it, it lists
+  # the copies it kept as they were, kept as files in the runtime folder as its
+  # unit keeps them (modules/quickshell/tests/pastes-on-niri-test.py).
   a-paste-lands-while-the-shell-is-busy-on-niri = launcherOnNiri {
     name = "a-paste-lands-while-the-shell-is-busy-on-niri";
     tests = ../tests/pastes-on-niri-test.py;
     given = [
       "CLIPBOARD=${lib.getExe (pkgs.callPackage ../clipboard/package.nix { })}"
       "CLIPBOARD_WORDS=${(import ../launcher/words.nix).file}"
+      "CLIPBOARD_FILES=clipboard-history"
     ];
   };
 

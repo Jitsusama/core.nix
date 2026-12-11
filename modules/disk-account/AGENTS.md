@@ -73,9 +73,11 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
   `statvfs` a disk, the kernel's list of swap files, and the time, size
   and identity of the eight files the answer reads (what the guards
   kept, and the machine's declared classes, a link into a store where
-  every file is dated the same). It reads whole again only where a file
-  moved, what a disk or swap holds moved a tenth of a GiB from the last
-  whole read, or a disk that answers the look gave that read nothing.
+  every file is dated the same), and since when the guard's memory says
+  a measure is owed. It reads whole again only where a file or that
+  figure moved, what a disk or swap holds moved a tenth of a GiB from
+  the last whole read, or a disk that answers the look gave that read
+  nothing.
 - A look reads no Btrfs chunk, so a record's chunk lines are as fresh as
   the last whole read, which health's `read_at` dates: chunks cut or
   given back while under a tenth of a GiB moved show at the next one.
@@ -83,7 +85,10 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
 
 So what a guard keeps is seen within a minute while watched, not as it's
 written; those files move a few times a day, and no inotify watch is
-held for them.
+held for them. The guard's memory is not one of them, though the answer
+reads it: the guard saves it every five minutes whatever changed, and at
+every step that passed, so its file moving would bring a whole read of
+every disk each time. A look reads the one figure from it.
 
 ## Working on It
 

@@ -440,18 +440,102 @@ Scope {
         return Hearing.telling(notedAs, () => KeyTimes.now(), tell);
     }
 
-    // While an opening is felt its hearing is noted too, whole and by its
-    // parsing and comparing, so a stall says whose lines the thread was in
-    // (Hearing.noted); otherwise no clock is read for that.
+    // A line read is heard at once, but for one read while an opening is
+    // felt and the daemons' lines have had their share of the thread for
+    // now (Hearing.linesWait): that one is held, with any read after it,
+    // and heard in the order read once the share is free again
+    // (linesHeardLater). Every daemon the opening woke answers within a few
+    // milliseconds of the rest, and each answer's socket is read in the
+    // one turn of the shell's loop, so their lines ran back to back with
+    // no key or frame let in between: 17 ms of one turn hearing programs,
+    // wifi, agents and code in Joel's opening of 22:52:33, 10 Dec 2026,
+    // usable only 71 ms from its chord. A connection owed an answer hears
+    // at once, those it held first: a key typed as the launcher opens is
+    // held 8 ms for its answers (Launcher.qml's answersWaited), and one
+    // held past that listed the key without them.
     function said(line) {
         const at = KeyTimes.now();
+        if (Object.keys(awaited).length > 0) {
+            const behind = linesHeld.length > 0;
+            linesHeardNow();
+            heardRead(line, at, behind);
+            return;
+        }
+        if (linesHeld.length === 0 && Hearing.linesWait(at) === 0) {
+            heardRead(line, at, false);
+            return;
+        }
+        linesHeld.push({ line, at });
+        if (!laterLines.running) {
+            laterLines.interval = Math.max(1, Hearing.linesWait(at));
+            laterLines.start();
+        }
+    }
+    // The lines read and not yet heard, oldest first, each with when it
+    // was read. Nothing binds to it, so it's changed in place.
+    property var linesHeld: []
+    // Those held are heard while the share has room, and the rest wait
+    // on for the next stretch.
+    function linesHeardLater() {
+        while (linesHeld.length > 0) {
+            const wait = Hearing.linesWait(KeyTimes.now());
+            if (wait > 0) {
+                laterLines.interval = wait;
+                laterLines.start();
+                return;
+            }
+            heardHeld();
+        }
+    }
+    // Every line held is heard now, in the order read, as its wire goes
+    // or an answer it's owed comes: each was read before that. Each is
+    // taken off the list as it's heard, so a going begun by one of them
+    // hears the rest itself and none is heard twice.
+    function linesHeardNow() {
+        laterLines.stop();
+        while (linesHeld.length > 0)
+            heardHeld();
+    }
+    // The oldest held is heard. One whose hearing throws is said by its
+    // kind alone, never its message, which could carry what the daemon
+    // served, and holds back none behind it: nothing else would hear
+    // them, the timer having ended, and a going would stop half done.
+    function heardHeld() {
+        const next = linesHeld.shift();
+        try {
+            heardRead(next.line, next.at, true);
+        } catch (error) {
+            console.warn(`${heardAs}: hearing a line it held threw `
+                + `${error instanceof Error ? error.name : typeof error}`);
+        }
+    }
+    // On the loop's own clock, not QML's Timer, which ends a wait shorter
+    // than a frame only as a frame swaps (key-times/walltimer.h): a line
+    // held would wait on the very frames an opening is late to draw.
+    WallTimer {
+        id: laterLines
+
+        onTriggered: daemon.linesHeardLater()
+    }
+
+    // Hears a line read at `at`, marked as heard from then, so a change
+    // it makes is timed from its reading though it was `held` since.
+    // While an opening is felt its hearing is noted too, from when it
+    // began to be heard, whole and by its parsing and comparing, so a
+    // stall says whose lines the thread was in (Hearing.noted), and is
+    // charged to the lines' share; otherwise no clock is read for that.
+    function heardRead(line, at, held) {
+        const began = held ? KeyTimes.now() : at;
         const was = Hearing.begun(at, heardAs);
         try {
             hear(line);
         } finally {
             Hearing.ended(was);
-            if (Hearing.listening())
-                Hearing.noted("hearing", notedAs, at, KeyTimes.now());
+            if (Hearing.listening()) {
+                const now = KeyTimes.now();
+                Hearing.linesTook(now - began);
+                Hearing.noted("hearing", notedAs, began, now);
+            }
         }
     }
 
@@ -496,7 +580,7 @@ Scope {
         // comes as `changed`. Heard under its line, each opening's catching
         // up was said as a change in every place it woke, 270 to 380 ms from
         // the line (Joel's journal, 2026-11-11), so it's heard unmarked, and
-        // `said` puts the mark back once it's heard.
+        // `heardRead` puts the mark back once it's heard.
         if (Array.isArray(answer.records) && (whole || answer.id === "ahead"))
             Hearing.begun(0);
         if (answer.id in apart)
@@ -655,6 +739,11 @@ Scope {
         // the shell let go (connects) is read from connects, not from who
         // called: the loaders' bindings may take the socket or child down
         // before onConnectsChanged runs, and their own handlers call this.
+        // The wire is let go first, so nothing a held line's hearing asks
+        // or tells goes to one that went; then the lines held are heard,
+        // before the asks are said, so an answer read reaches its ask.
+        wire = null;
+        linesHeardNow();
         const chosen = !connects;
         const said = Hearing.goneSaid(heardAs, Object.keys(awaited), chosen);
         if (said !== "" && chosen)
@@ -662,7 +751,6 @@ Scope {
         else if (said !== "")
             console.warn(said);
         unreadSaid = false;
-        wire = null;
         state = "not answering";
         answeredThisWatch = false;
         apart = {};

@@ -3043,6 +3043,44 @@ def test_a_kept_opening_wakes_its_sources_a_frame_apart(shell: Shell) -> None:
     assert not slices[-1]["spent"], f"the last slice said it ended on its budget: {slices}"
 
 
+def test_what_waits_on_one_frame_runs_a_turn_apart(shell: Shell) -> None:
+    """Three that wait on one frame run in three turns of the loop, and need no frame for it.
+
+    Everything due at a swap ran in the turn that heard it, and one such turn of 22 ms held
+    his opening of 22:53:51 on 2026-12-10 from his keys. The shell gives each of three a turn
+    of its own and reports the turn each ran in, counted from the ask, so turns are read and
+    no time. First with niri held, handed over as a swap's handler hands what it heard: the
+    two after the first must come by the loop alone, as niri sends no frame to a surface it
+    needn't draw and what waited for one waited 6,962 ms (2026-11-13). Then waiting on a real
+    frame, a key drawing it, which shows the swap hands them to the same rule.
+    """
+
+    def turns_of(road: str) -> list[int]:
+        turns: list[int] = []
+
+        def told(said: str) -> bool:
+            turns[:] = [int(turn) for turn in said.split()]
+            return True
+
+        since = shell.mark()
+        shell.as_account(shell.ipc("frameWorkTried", road))
+        if road == "swap":
+            shell.type_in("b")
+        shell.reported("three that waited on one frame ran in turns ", told, since)
+        return turns
+
+    opened_from_kept(shell)
+    try:
+        with launcher_on_niri.niri_held():
+            held = turns_of("turn")
+        swapped = turns_of("swap")
+    finally:
+        shell.close_launcher()
+    assert held == [1, 2, 3], f"with no frame coming, the three ran in turns {held}"
+    after = [turn - swapped[0] for turn in swapped]
+    assert after == [0, 1, 2], f"waiting on one frame, the three ran in turns {swapped}"
+
+
 def test_a_kept_opening_finds_home_again_in_a_slice_of_its_own(shell: Shell) -> None:
     """A kept home's fill finds home again, and joins, in a slice of its own after the fill.
 

@@ -56,6 +56,7 @@ impl<Out: Write> Window<Out> {
             Answered::Sprouted(from, asked, started) => self.sprouted(&from, &asked, started),
             Answered::Held(started, holder) => self.held_by(&started, holder.as_deref()),
             Answered::Places(typed, back, found) => self.modes.places_found(&typed, back, found),
+            Answered::Fit(typed, found) => self.modes.places_fit(&typed, found),
             Answered::Words(cell, words) => {
                 if self.opening.as_deref() != Some(&cell.address) {
                     return Ok(());
@@ -94,8 +95,9 @@ impl<Out: Write> Window<Out> {
 
     /// Asks the node what every cell's session keeps above its prompt,
     /// where a finder floats on the list that searches them, on the
-    /// one that counts that list's rows or on a quest's cells, which
-    /// a word typed searches so: each time he comes to one of them,
+    /// one that counts that list's rows, on a quest's cells, which
+    /// a word typed searches so, or on what cells point him at, which
+    /// the same answer holds: each time he comes to one of them,
     /// and as the node's cells change under them. Asked on a
     /// thread of its own, what's asked gives way to what's asked
     /// after it, so a node that is slow is waited on once.
@@ -103,7 +105,7 @@ impl<Out: Write> Window<Out> {
         // A finder put away is forgotten, and so lists neither.
         if matches!(
             self.finding.lists,
-            Lists::Search | Lists::All | Lists::Quest
+            Lists::Search | Lists::All | Lists::Quest | Lists::Looks
         ) {
             // A thread that has gone leaves the lines as last read.
             let _ = self.gathers.send(Asked::Lines);

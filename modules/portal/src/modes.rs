@@ -39,6 +39,7 @@ use crate::keys;
 use crate::language;
 use crate::verbs;
 
+mod caret;
 mod command;
 mod ending;
 mod history;
@@ -459,6 +460,8 @@ pub enum Does {
     Buffers,
     /// The finder floats on every cell, as `:Explore` lists a folder.
     Browse,
+    /// The finder floats on what cells point him at.
+    Looks,
     /// What could finish the name being typed after a command is
     /// offered to the command line, which writes the first of them,
     /// or the last: every cell, or the buffers alone.
@@ -482,6 +485,12 @@ pub enum Does {
         typed: String,
         back: bool,
     },
+    /// What could finish the place being typed for new work is
+    /// listed over the line that asks for it, none of it written:
+    /// what's typed so far.
+    Fit {
+        typed: String,
+    },
     /// New work is started in a cell of its own, which the window
     /// opens once the node holds it: the work as he typed it, and
     /// the folder or place he named for it, where he named one.
@@ -489,10 +498,12 @@ pub enum Does {
         words: String,
         place: Option<String>,
     },
-    /// The record of the session shown takes the cell's place: all
-    /// that was said in it from its first word, as a page the keys
-    /// that move over a cell's screen move over.
-    Record,
+    /// The record of a session takes the cell's place: all that was
+    /// said in it from its first word, as a page the keys that move
+    /// over a cell's screen move over. It is of the session shown,
+    /// or of the buffer of the number he gave, whose cell may be
+    /// long gone: its session's record outlives it.
+    Record(Option<u32>),
 }
 
 /// How the key that asked was last heard: pressed once, pressed again
@@ -601,6 +612,9 @@ pub struct Modes {
     /// What the window last listed as able to finish the name typed
     /// after a command (modes/suggests.rs).
     listed: Option<suggests::Listed>,
+    /// Where the caret stands in the line being typed: a command, a
+    /// place or a pattern sought (modes/caret.rs).
+    caret: caret::Caret,
     /// Until when what was last copied stays lit, where it still is.
     flash: Option<Instant>,
     /// What a `y` that waits for what to copy was pressed with,
@@ -643,6 +657,7 @@ impl Default for Modes {
             selects: None,
             rows: false,
             listed: None,
+            caret: caret::Caret::default(),
             flash: None,
             yank: (None, None),
             register: None,
@@ -708,10 +723,12 @@ impl Modes {
                 let Some(line) = line else {
                     return Vec::new();
                 };
-                typed.push_str(line);
                 if finds {
+                    typed.push_str(line);
                     return vec![Does::Choose(Step::First)];
                 }
+                // On the command line it's typed where the caret is.
+                typed.insert_str(self.caret.at(typed), line);
                 return self.pasted();
             }
             // A paste is the cell's only while the keys are; focus is
@@ -1016,6 +1033,15 @@ impl Modes {
         matches!(self.pair, Some((' ' | ']' | '[', _)))
     }
 
+    /// How far into the line being typed its caret stands, which is
+    /// the line's end until a key moves it (modes/caret.rs).
+    pub fn caret(&self) -> usize {
+        match &self.mode {
+            Mode::Command(typed) | Mode::Search { typed, .. } => self.caret.at(typed),
+            _ => 0,
+        }
+    }
+
     /// Whether the leader's verbs are named now.
     pub fn lists(&self) -> bool {
         self.lists
@@ -1130,6 +1156,7 @@ impl Modes {
             way => {
                 let (typed, said, back) = (String::new(), String::new(), way == '?');
                 self.mode = Mode::Search { typed, back };
+                self.caret.ends();
                 Seek::Tries { said, back }
             }
         };
@@ -1376,6 +1403,8 @@ impl Modes {
     /// keeps it at Return, or gives the search up.
     fn search(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         if let Some(does) = self.sought_before(key) {
+            // A pattern written whole has the caret at its end.
+            self.caret.ends();
             return does;
         }
         let Mode::Search { typed, back } = &mut self.mode else {
@@ -1383,8 +1412,6 @@ impl Modes {
         };
         let back = *back;
         let control = key.modifiers == KeyModifiers::CONTROL;
-        let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
-        let erases = key.code == KeyCode::Backspace || (control && key.code == KeyCode::Char('h'));
         let cancels = key.code == KeyCode::Esc || (control && key.code == KeyCode::Char('c'));
         match key.code {
             KeyCode::Enter => {
@@ -1396,17 +1423,17 @@ impl Modes {
             }
             // Backspace on an empty line gives the search up, as Vim's
             // does.
-            _ if cancels || (erases && typed.is_empty()) => {
+            _ if cancels || (caret::leaves(key) && typed.is_empty()) => {
                 self.mode = Mode::Normal;
                 return vec![Does::Seek(Seek::Drops)];
             }
-            _ if erases => {
-                typed.pop();
+            // A key that moves in the pattern seeks nothing anew, and
+            // one that's none of the line's does nothing.
+            _ => {
+                if self.caret.edits(typed, key) != Some(true) {
+                    return vec![];
+                }
             }
-            KeyCode::Char('u') if control => typed.clear(),
-            KeyCode::Char('w') if control => word_back(typed),
-            KeyCode::Char(letter) if typing => typed.push(letter),
-            _ => return vec![],
         }
         let said = typed.clone();
         vec![Does::Seek(Seek::Tries { said, back })]
@@ -1648,10 +1675,15 @@ impl Modes {
     }
 }
 
-/// Takes the last word off what's typed, as Ctrl+W does in his shell.
+/// How far into what's typed its last word begins, the spaces after
+/// it its own: what Ctrl+W erases back to, as in his shell.
+fn word_start(typed: &str) -> usize {
+    typed.trim_end().rfind(' ').map_or(0, |space| space + 1)
+}
+
+/// Takes the last word off what's typed.
 fn word_back(typed: &mut String) {
-    let kept = typed.trim_end().rfind(' ').map_or(0, |space| space + 1);
-    typed.truncate(kept);
+    typed.truncate(word_start(typed));
 }
 
 /// What a letter that moves Normal's cursor does: its motion, as many
@@ -3806,6 +3838,43 @@ mod tests {
             );
             assert_eq!(modes.mode, Mode::Normal);
         }
+    }
+
+    #[test]
+    fn a_pattern_is_mended_where_the_caret_stands_and_sought_anew_only_once_changed() {
+        let tries = |said: &str| Seek::Tries {
+            said: said.to_owned(),
+            back: false,
+        };
+        let mut modes = normal();
+        let typed = [letter('/'), letter('g'), letter('t')];
+        sought(&mut modes, &typed);
+        // A key that moves in the pattern seeks nothing anew.
+        assert_eq!(sought(&mut modes, &[key(KeyCode::Left, NONE)]), []);
+        assert_eq!(modes.caret(), 1);
+        assert_eq!(sought(&mut modes, &[letter('a')]), [tries("gat")]);
+        // At its start a key that erases takes nothing, and a
+        // pattern with something typed isn't given up by it.
+        let erases = [key(KeyCode::Home, NONE), key(KeyCode::Backspace, NONE)];
+        assert_eq!(sought(&mut modes, &erases), []);
+        let (typed, back) = ("gat".to_owned(), false);
+        assert_eq!(modes.mode, Mode::Search { typed, back });
+        assert_eq!(modes.caret(), 0);
+        // One opened anew has the caret at its end again.
+        sought(
+            &mut modes,
+            &[key(KeyCode::Esc, NONE), letter('/'), letter('x')],
+        );
+        assert_eq!(modes.caret(), 1);
+        // And so has a pattern he sought before, written whole.
+        let recalls = [
+            key(KeyCode::Backspace, NONE),
+            letter('g'),
+            key(KeyCode::Left, NONE),
+            key(KeyCode::Up, NONE),
+        ];
+        assert_eq!(sought(&mut modes, &recalls).last(), Some(&tries("gat")));
+        assert_eq!(modes.caret(), 3);
     }
 
     #[test]

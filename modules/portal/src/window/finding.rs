@@ -25,6 +25,7 @@ mod buffers;
 mod ending;
 mod following;
 mod levels;
+mod pointing;
 mod rows;
 mod sprouting;
 
@@ -402,6 +403,10 @@ impl<Out: Write> Window<Out> {
             }
             Some(Found::Help(row)) => {
                 self.modes.note = Some(vec![row.only_read()]);
+                return;
+            }
+            Some(Found::Look(look)) => {
+                self.points(&look);
                 return;
             }
             None => return,

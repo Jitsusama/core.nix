@@ -742,6 +742,44 @@ in
         here with takeKey unset is refused.
       '';
     };
+    # The word is a term mycelium's lead set for a desktop's nodes, so
+    # neither this default nor a desktop's own setting takes it off
+    # without a line of his (KP0L6A, 2026-12-11 [8f0ad883]).
+    bootBeginsNone = lib.mkOption {
+      type = lib.types.bool;
+      # Whether the account declares the desktop's shell, which brings
+      # its person's sessions back after a boot itself, each through
+      # the node (modules/quickshell's Sessions.qml). The shell is a
+      # systemd unit, so no Mac declares one.
+      default = isLinux && config.systemd.user.services ? quickshell;
+      defaultText = lib.literalExpression "whether the account declares the desktop's shell";
+      example = false;
+      description = ''
+        Whether each of this machine's nodes, the home realm's and each
+        further realm's, begins no session again after a boot. A node
+        that knows the word begins again the sessions the boot before
+        it ended, each held with no window; the desktop's shell brings
+        its person's sessions back too, and mycelium's own help for the
+        word says that shell can't yet give a window to one the node
+        began. So a machine whose account declares that shell's unit
+        tells its nodes to begin none: each session the boot ended is
+        kept and told as ever, and the shell, or a hand, begins it. By
+        default set there and unset elsewhere, so a machine nobody sits
+        at, such as a room, has its node bring its sessions back; a
+        machine that declares the unit and runs no shell sets it false.
+        The word is said in each node's environment, as
+        `MYCELIUM_BOOT_BEGINS_NONE`, rather than as a flag: a build from
+        before the flag reads past it, where a flag would end that build
+        as it starts, so a node its link starts as an older build is
+        told safely. Such a build leaves the word in the environment of
+        what it starts, where a newer one takes it out. On Linux, where
+        no switch restarts a node, it takes hold at each node's next
+        start; on a Mac the switch that sets or unsets it restarts each
+        node. It comes off once the shell's press reaches a session the
+        node began, and until then no machine that runs the shell
+        unsets it.
+      '';
+    };
     lend = lib.mkOption {
       type = lib.types.nullOr lend;
       default = null;

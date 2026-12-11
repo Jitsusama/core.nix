@@ -11,6 +11,28 @@
 //! and nothing here that moves a cursor. The cell stays joined under
 //! it, and what it says meanwhile is answered as ever.
 //!
+//! A record is read from its first word, where a cell is read at
+//! its newest, so its screen keeps more lines than a cell's does
+//! (`KEPT`), and the program is told how many: a record longer
+//! still is written as its newest rows under a first row that says
+//! how many came before, so `gg` never lands on a start that isn't
+//! the talk's with nothing said.
+//!
+//! A long record's screen holds far more than a cell's: forty
+//! thousand rows were measured at some hundred and thirty megabytes.
+//! The allocator keeps that for the next record once this one is
+//! let go, and the machine never has it back, so the window hands
+//! it back itself a moment after (`given_back`).
+//!
+//! `:Record 3` shows the record of the third buffer's session over
+//! the cell shown, whatever cell that is: a buffer keeps its
+//! session's id once its cell is gone, and the record outlives the
+//! session, so what was said in one that ended can still be read.
+//! The line says whose record it is for as long as it's shown. The
+//! cell under it is not the one he reads then, so nothing he sends
+//! goes to it: an Escape meant for the words before him would
+//! cancel a session he can't see.
+//!
 //! The program reads the log of a session on this machine, and asks
 //! the window's own node for a session with no log here, at the
 //! socket it's named. A record nobody gave goes back to its cell at
@@ -19,18 +41,31 @@
 
 use std::io::{self, Write};
 use std::path::Path;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use terminal_kit::Exit;
 use terminal_kit::layout::cut;
 
 use super::{Ended, Said, Told, Window};
 use crate::cell::Joined;
+use crate::cells;
 use crate::modes::{Does, Mode};
 
 /// The program that writes a session's record, as it's named beside
 /// the portal's own.
 const PROGRAM: &str = "portal-record";
+
+/// The rows a record's screen keeps once they've scrolled off its
+/// top, ten times a cell's: a long session's record ran to forty
+/// thousand rows at a hundred and thirty-nine squares. A row is
+/// held only once it's written, so a short record costs no more
+/// for it.
+const KEPT: usize = 100_000;
+
+/// How long a record let go is given before what it held is handed
+/// back: its program is hung up on and its screen is freed by the
+/// thread that read it as that ends, which nothing here waits for.
+const ENDS: Duration = Duration::from_secs(2);
 
 /// The most squares of a cell's name a note says, so the note's first
 /// part fits a narrow line, as a note that names a cell it couldn't
@@ -46,6 +81,11 @@ pub(super) struct Recorded {
     shown: Option<Shown>,
     /// How many records the window has shown.
     count: u64,
+    /// When a record was let go whose rows are still to be handed
+    /// back.
+    pub(super) owed: Option<Instant>,
+    /// How long after it was let go they are.
+    pub(super) ends: Duration,
 }
 
 /// A record that stands in its cell's place.
@@ -62,6 +102,14 @@ struct Shown {
     ended: Option<i32>,
     /// What the line says while nothing else is said on it.
     says: Vec<String>,
+    /// The session it is of, by id.
+    session: String,
+    /// What that session's cell is or was called, cut as a note
+    /// says it.
+    name: String,
+    /// Whether it is of the cell under it, and not of another
+    /// buffer's session.
+    own: bool,
 }
 
 impl Recorded {
@@ -70,13 +118,15 @@ impl Recorded {
     /// was built with, whatever his path names. It is named the
     /// socket of the node the window's cells are read from, to ask
     /// for a session whose log isn't on this machine: a socket whose
-    /// path is no text can't be named in words, and none is.
+    /// path is no text can't be named in words, and none is. It is
+    /// told the rows its screen keeps, to cut a longer record by.
     pub(super) fn of(socket: &Path) -> Self {
         let beside = std::env::current_exe().ok().and_then(|portal| {
             let program = portal.with_file_name(PROGRAM);
             program.to_str().map(str::to_owned)
         });
         let mut program = vec![beside.unwrap_or_else(|| PROGRAM.to_owned())];
+        program.extend(["--keeps".to_owned(), KEPT.to_string()]);
         if let Some(socket) = socket.to_str() {
             program.extend(["--socket".to_owned(), socket.to_owned()]);
         }
@@ -84,9 +134,47 @@ impl Recorded {
             program,
             shown: None,
             count: 0,
+            owed: None,
+            ends: ENDS,
+        }
+    }
+
+    /// Has what the record let go now held handed back once it has
+    /// ended.
+    fn let_go(&mut self) {
+        self.owed = Some(Instant::now());
+    }
+
+    /// Hands back what a record let go held, once it has had its
+    /// time to end.
+    fn gives_back(&mut self) {
+        if self
+            .owed
+            .is_some_and(|let_go| let_go.elapsed() >= self.ends)
+        {
+            self.owed = None;
+            given_back();
         }
     }
 }
+
+/// Hands the machine back the memory the allocator holds free. A
+/// record let go frees its screen's rows to the allocator, which
+/// keeps them for the process: measured, a window that had shown
+/// one long record stayed a hundred and thirty megabytes larger
+/// until it closed, and was back to its size a moment after this.
+#[cfg(target_env = "gnu")]
+fn given_back() {
+    // SAFETY: it takes no pointer and touches no memory in use; it
+    // gives back whole pages the allocator holds free.
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}
+
+/// Another allocator than glibc's hands back what it frees itself.
+#[cfg(not(target_env = "gnu"))]
+fn given_back() {}
 
 impl<Out: Write> Window<Out> {
     /// Does what a key or a command asked of the record, and gives
@@ -95,20 +183,27 @@ impl<Out: Write> Window<Out> {
     /// go back to the cell instead: `:q` closes what he's in, as it
     /// closes the finder, and the cell is what he was in before.
     ///
-    /// What is sent goes to the cell under the record: its Escape
-    /// cancels what pi is doing though the record is what he reads,
-    /// and the record's program takes nothing typed, so its terminal
-    /// would only write the bytes back over the page. They are spelt
-    /// as the record's screen asks, which is as a terminal asked for
-    /// nothing is sent them.
+    /// What is sent goes to the cell under the record where the
+    /// record is that cell's own: its Escape cancels what pi is
+    /// doing though the record is what he reads, and the record's
+    /// program takes nothing typed, so its terminal would only write
+    /// the bytes back over the page. They are spelt as the record's
+    /// screen asks, which is as a terminal asked for nothing is sent
+    /// them. Over the record of another session they go nowhere,
+    /// and the line says so and whose record it is: the cell under
+    /// is one he can't see, and the key was meant for what he reads.
     pub(super) fn recording(&mut self, does: Vec<Does>) -> Vec<Does> {
         let mut rest = Vec::with_capacity(does.len());
         for does in does {
             match does {
-                Does::Record => self.records(),
+                Does::Record(of) => self.records(of),
                 Does::Leave | Does::Back if self.recorded.shown.is_some() => self.unrecords(),
                 Does::Send(bytes) => match &self.recorded.shown {
-                    Some(shown) => shown.under.write(bytes),
+                    Some(shown) if shown.own => shown.under.write(bytes),
+                    Some(shown) => {
+                        let whose = format!("record of {}", shown.name);
+                        self.modes.note = Some(vec!["nothing cancelled".to_owned(), whose]);
+                    }
                     None => rest.push(Does::Send(bytes)),
                 },
                 other => rest.push(other),
@@ -117,22 +212,61 @@ impl<Out: Write> Window<Out> {
         rest
     }
 
-    /// Shows the record of the session shown in its cell's place.
-    fn records(&mut self) {
-        if self.recorded.shown.is_some() {
-            return;
+    /// The session a record is asked of, what its cell is or was
+    /// called, and whether that is the cell shown: the session
+    /// shown with no number, and the session of the buffer numbered
+    /// `of` with one, as the node's cell says it or, with no cell,
+    /// as the buffer kept it. A buffer nothing is known of is named
+    /// by its address and has no session. None, and said in his
+    /// editor's words for it, where no buffer has the number.
+    fn asked_of(&mut self, of: Option<u32>) -> Option<(String, String, bool)> {
+        let shown = |window: &Self| {
+            let cell = &window.cell;
+            (cell.session.clone(), cell.name.clone(), true)
+        };
+        let Some(number) = of else {
+            return Some(shown(self));
+        };
+        let Some(address) = self.buffers.numbered(number).map(str::to_owned) else {
+            let none = format!("buffer {number} does not exist");
+            self.modes.stand(&[&none, ":ls lists them"]);
+            return None;
+        };
+        if address == self.cell.address {
+            return Some(shown(self));
         }
-        let name = cut(&self.cell.name, NAMED);
-        if self.cell.session.is_empty() {
+        let held = cells::at(&self.held, &address).map(|cell| (cell.session, cell.name));
+        let was = self.buffers.was(&address);
+        let kept = || was.map(|was| (was.session.clone(), was.name.clone()));
+        let (session, name) = held.or_else(kept).unwrap_or_default();
+        let name = if name.is_empty() { address } else { name };
+        Some((session, name, false))
+    }
+
+    /// Shows a session's record in the place of the cell shown: the
+    /// session shown's, or that of the buffer numbered `of`. Over a
+    /// record of another session it takes that one's place, and
+    /// over one of the same session nothing changes.
+    fn records(&mut self, of: Option<u32>) {
+        let Some((session, name, own)) = self.asked_of(of) else {
+            return;
+        };
+        let name = cut(&name, NAMED);
+        if session.is_empty() {
             self.modes
                 .stand(&[&format!("{name} has no session to read")]);
             return;
         }
+        let shown = self.recorded.shown.as_ref();
+        if shown.is_some_and(|shown| shown.session == session) {
+            return;
+        }
+        self.uncovers();
         let join = u64::MAX - self.recorded.count;
         let tell = self.tell.clone();
         let mut words = self.recorded.program.clone();
-        words.push(self.cell.session.clone());
-        let joined = Joined::start(&words, self.joined.size(), move |said| {
+        words.push(session.clone());
+        let joined = Joined::start_keeping(&words, self.joined.size(), KEPT, move |said| {
             // A window that has closed hears nothing more.
             let _ = tell.send(Told::Cell(join, said));
         });
@@ -150,6 +284,9 @@ impl<Out: Write> Window<Out> {
                     cell: self.join,
                     ended: None,
                     says,
+                    session,
+                    name,
+                    own,
                 });
                 self.last = None;
             }
@@ -160,20 +297,30 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Shows the cell again, as it is now, in the place of its
-    /// record. The record's program is hung up on, as a cell left
-    /// is, and ends.
+    /// Shows the cell again, as it is now, in the place of the
+    /// record over it, and names it, since a record of another
+    /// session may be what he read last.
     fn unrecords(&mut self) {
+        if self.uncovers() {
+            self.names_the_cell(Instant::now());
+        }
+    }
+
+    /// Puts the cell's own screen back in the place of the record
+    /// over it, where one is. The record's program is hung up on,
+    /// as a cell left is, and ends.
+    fn uncovers(&mut self) -> bool {
         let Some(shown) = self.recorded.shown.take() else {
-            return;
+            return false;
         };
+        self.recorded.let_go();
         let mut cell = shown.under;
         // The window may have changed its size over the record.
         cell.resize(self.joined.size());
         cell.seeks_as(&self.joined);
         self.joined = cell;
         self.last = None;
-        self.names_the_cell(Instant::now());
+        true
     }
 
     /// Whether a join's screen is one a record shown has the window
@@ -206,7 +353,7 @@ impl<Out: Write> Window<Out> {
             Said::ChildExit(status) => shown.ended = status.code(),
             Said::Exit => {
                 let ended = shown.ended;
-                let name = cut(&self.cell.name, NAMED);
+                let name = shown.name.clone();
                 // The program ends so for a session with no log here
                 // whose node gave none, having written why last: the
                 // node's own sentence where it refused, which names
@@ -241,13 +388,17 @@ impl<Out: Write> Window<Out> {
     /// cell opened took its place, and the cell it was over is left
     /// as any cell left is. Keys given back are given to the cell,
     /// since a record takes none, so the cell is shown again at its
-    /// newest, as giving it the keys always shows it.
+    /// newest, as giving it the keys always shows it. With no record
+    /// shown, what the last one let go held is handed back once it
+    /// has ended.
     pub(super) fn record_kept(&mut self) {
         let Some(shown) = self.recorded.shown.as_ref() else {
+            self.recorded.gives_back();
             return;
         };
         if shown.cell != self.join {
             self.recorded.shown = None;
+            self.recorded.let_go();
         } else if self.modes.mode == Mode::Cell {
             self.unrecords();
             self.joined.newest();
@@ -285,9 +436,11 @@ mod tests {
         let socket = "/run/user/1000/mycelium/home.sock";
         let program = Recorded::of(Path::new(socket)).program;
         assert!(program[0].ends_with(PROGRAM), "the program: {program:?}");
-        assert_eq!(program[1..], ["--socket", socket], "its node's socket");
+        let keeps = KEPT.to_string();
+        let told = ["--keeps", keeps.as_str(), "--socket", socket];
+        assert_eq!(program[1..], told, "its rows and its node's socket");
         // A path that is no text can't be a word of the program's.
         let odd = Path::new(OsStr::from_bytes(b"/run/\xff.sock"));
-        assert_eq!(Recorded::of(odd).program.len(), 1, "no socket named");
+        assert_eq!(Recorded::of(odd).program.len(), 3, "no socket named");
     }
 }

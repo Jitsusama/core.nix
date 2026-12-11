@@ -83,10 +83,12 @@ impl<Out: Write> Window<Out> {
             Does::Delete(said) => self.deletes(&said),
             Does::Buffers => self.lists_buffers(),
             Does::Browse => self.browses(),
+            Does::Looks => self.lists_looks(),
             Does::Complete { said, back, every } => self.completes(&said, back, every),
             Does::Lists { said, every } => self.lists(&said, every),
             Does::Sprout { words, place } => self.sprouts(words, place),
             Does::Places { typed, back } => self.places(typed, back),
+            Does::Fit { typed } => self.fits_a_place(typed),
             // Every other is done where the keys are heard, and
             // never comes here.
             _ => {}
@@ -418,6 +420,16 @@ impl<Out: Write> Window<Out> {
         self.finding.lists = Lists::Cells;
         self.finding.repicks = None;
         self.choose(Step::Shown);
+    }
+
+    /// Floats the finder on what cells point him at, the newest
+    /// first, and asks the node for them: until it answers, the
+    /// list is as the node last said it, or says none has come.
+    fn lists_looks(&mut self) {
+        self.finding.lists = Lists::Looks;
+        self.finding.repicks = None;
+        self.choose(Step::First);
+        self.read_lines();
     }
 
     /// Opens the buffer after the one shown, or the one before, round

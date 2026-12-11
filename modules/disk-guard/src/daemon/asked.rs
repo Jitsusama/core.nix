@@ -111,7 +111,11 @@ impl Guard {
         // the telling, and its disk would say it clears until the next.
         self.end_survey(tick, "clear", surveyed);
         ended?;
-        self.remeasure.asked = true;
+        // Kept in the memory, which the step of a clear saves as one
+        // that passed: a guard started again before the measure
+        // begins, a writers' hold or one under way keeping it, is
+        // asked for it still.
+        self.memory.holders_owed.asked = true;
         Ok(true)
     }
 

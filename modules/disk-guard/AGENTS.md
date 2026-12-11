@@ -1210,7 +1210,9 @@ or launchd, and [`home.nix`][2] the account's.
   nothing: the classes are as the machine's guard last counted them.
   `--json` says too when the account's guard began its last whole
   measure of what holds the disks (`holders_measured_at`), which dates
-  the sizes its status says, or nothing where none has ended.
+  the sizes its status says, or nothing where none has ended, and
+  since when that guard owes one (`holders_owed_since`, as its memory
+  keeps it), or nothing where it owes none.
   `--json` answers one function's value (`cli::account_answer`), which
   the [disk-account daemon][5] holds ready on a socket for a page that
   watches, so the command and the page never say a disk differently;
@@ -1833,7 +1835,12 @@ or launchd, and [`home.nix`][2] the account's.
   reads millions of entries, so a thread at idle priority does it, and
   by night: once within `holders.hours` (01:37 to 07:00 unless the
   config says otherwise), at the first step in them at which none has
-  begun since they did, on a disk nearly full too. The hours begin
+  begun since they did, on a disk nearly full too. One is owed from
+  the step a disk is so pressed until one ends whole, which the memory
+  keeps (`holders_owed`): a disk that filled by day and is healthy
+  again by its hours is measured in them once all the same, where it
+  was pressed outside them and not inside, and so never measured; disks
+  healthy since the last whole measure are measured no more. The hours begin
   seven minutes past the half hour, off the quarter hours timers start
   work on and off 01:30, when the night's count and linking begin: on
   11 December a measure and a sweep of trees began in one second and
@@ -1845,14 +1852,23 @@ or launchd, and [`home.nix`][2] the account's.
   goes on within its hours only, and one under way as they end reads
   on. A clear someone asked for is measured at once, at any hour, and
   goes on at once where a hold or the guard's own end cut it short:
-  the memory keeps that it was asked for. A night's measure rests a
+  the memory keeps that it was asked for, from the step the clear's
+  pass ends, so a guard started again before the measure begins is
+  asked still. One asked for while a measure reads is owed one more as
+  that measure ends whole, since it may have sized the folder before
+  the clear took from it. On disks that owe no measure the ask ends:
+  kept, it began one by day at the step a disk next filled, days on. A
+  night's measure rests a
   costly place only on a walk made since its hours began, and no
   place on a disk nearly full; one at any other hour rests on a walk
   within the day. The night the clocks are set back the hours began
   when they first did, so the second 01:37 begins no second measure.
-  `holders_at` says when the last to end whole began, and `status`
-  says in words how long ago that is beside what holds the most, as a
-  warning from two days, or that nothing was measured yet.
+  `holders_at` says when the last to end whole began and
+  `holders_owed_since` since when one is owed, and `status` says in
+  words how long ago the last was beside what holds the most, or that
+  nothing was measured yet where one is owed, as a warning once one
+  has been owed two days. An old measure alone is no warning: disks
+  healthy for a week owe none.
   With `holders.hours` null, as a Mac has it, which sleeps through its
   night, a measure goes by the disks' movement instead: at most every
   half hour, never sooner than a hundred times as long as the last
@@ -1865,20 +1881,31 @@ or launchd, and [`home.nix`][2] the account's.
   how many places it sizes and what they may rest on, a line as a hold
   has it stand down, and a line as it ends, with what it read, how
   long it took and how many places it walked, rested and spared, how
-  many weren't there to walk and how many weren't sized whole; one cut
+  many weren't there to walk and how many weren't sized whole, a place
+  that wouldn't open for a fault among the last alone; one cut
   short says when it goes on, in its hours or as the hold ends. A
   thread that failed is said, and the next measure waits for its
-  hours; one that wouldn't start is tried again at the next step. A
-  guard whose last whole measure is two days old says so once a day,
-  as one that has measured nothing whole does, with what mends it: a
-  machine never awake in the hours needs `holders.hours` set to hours
-  it is awake in, or to null. It goes by the last to end whole, so
-  nights of measures each cut short show too.
+  hours, or for the disks to move where it keeps to none. One that
+  wouldn't start keeps nothing as begun and says so once, the line
+  that a measure begins being said only once its thread is held; it
+  is tried again a minute on, then twice as long after each refusal,
+  up to an hour: a thread is refused at a limit on tasks, which
+  lasts. A guard that has owed a measure two days says so as a
+  warning once a day, with which it is, each begun cut short or none
+  begun, and what mends it: a machine never awake in the hours needs
+  `holders.hours` set to hours it is awake in, or to null. Before
+  then, one that has sized nothing whole says once a day, plainly,
+  that no holder is sized until its hours. The memory keeps when it
+  last said either, so a guard started again within the day says
+  nothing more.
   The memory keeps when the last began, so a restarted guard waits for
   the next as the last would have; one the last didn't finish, which it
   says, is taken as cut short. `src/holders.rs` holds it,
-  `src/daemon/measuring/why.rs` when one begins and why, and
-  `src/daemon/measuring/says.rs` each line the log says of one.
+  `src/holders/owed.rs` what a guard owes of one,
+  `src/daemon/measuring/why.rs` when one begins and why,
+  `src/daemon/measuring/again.rs` what the next goes by and what
+  starts its thread, and `src/daemon/measuring/says.rs` each line the
+  log says of one.
 - **A measure sizes only what changed.** On Btrfs every tree a broker
   clones is a subvolume, and Btrfs stamps a subvolume's own record with
   each change in it as the change is made, before any commit: the
@@ -1937,24 +1964,37 @@ or launchd, and [`home.nix`][2] the account's.
   - A clear of the guard's own that may have taken from the place at
     or after its walk: a reclaim, one that failed part way, a folder
     kept for what was written as it was emptied, and a delete a guard
-    before left half done. Each is kept with its time for a day, by
-    where its path lies with links resolved and, for a command's
-    clear, the folder it ran in, or the store for a collect asked of
-    the system's guard; a guard starting reads them from its
+    before left half done. Each is kept with its time for a day,
+    under one name: an entry's by where its name lay with the links
+    above it resolved, and a command's by the folder it ran in, or
+    the store for a collect asked of the system's guard. An expire
+    of a profile's generations is kept where the profile's own link
+    lay, never where it leads: what it took is the links beside it,
+    and the link is an account's to point anywhere. What made
+    the clear says which it is (the offer's class, or the kind its
+    journal line keeps) and never the name, since an entry's own name
+    may hold the mark a command's candidate is named with: read by
+    the name, a folder full of such names crowded nothing and the
+    root came to stand for them. A writer frozen or let go on took
+    nothing, so its line notes none. A guard starting reads them from its
     journal's end, so one started between a clear and the next measure
     sizes the place all the same, taking none a day old or more. Past
     4,096 paths the folders holding the most of them stand for those,
     each at the newest of its clears' times, until half as many are
     kept and no further: the paths lying straight in a folder give
     way first, then those two levels beneath one, and so on, the
-    fullest folder first at each reach. No place in or over such a
+    fullest folder first at each reach, the count falling by every
+    path kept beneath a folder that stands, however far down. No
+    place in or over such a
     folder rests on a walk older than its time, a place elsewhere
     keeps its rest, and the guard's log says so, counting the folders
-    that came to stand and naming the first three. A path alone in
-    its folder stays as it is, two clears beside one another stay
-    where the fuller folders already brought the count to half, and a
-    command's clear, kept under its folder's name and one beside it,
-    counts as the one it is: carried up, any of them would stand over
+    that came to stand and the rounds the fold took, and naming the
+    first three: crowded folders lying in one another give way a
+    level a round, each round a reading of every kept path's
+    folders. A path alone in
+    its folder stays as it is, and two clears beside one another stay
+    where the fuller folders already brought the count to half:
+    carried up, either would stand over
     places nothing took from. The root stands only where nothing
     nearer holds what is left. A clear
     a day older than the one being noted is let go first, so only a
@@ -2047,9 +2087,10 @@ or launchd, and [`home.nix`][2] the account's.
   its JSON holds every day as `written`. `src/written.rs` holds it, and
   `src/cli/written.rs` its words.
 - **The ledger.** Each measurement of the holders goes in the state
-  folder's `ledger.json`, kept two days. A holder's `grew` is how much it
-  grew since the measurement nearest a day old, of those at least an
-  hour old, over the time between the two, which its sentence says:
+  folder's `ledger.json`, kept two days and an hour. A holder's `grew`
+  is how much it grew since the measurement nearest a day old, of those
+  at least an hour old and still kept, over the time between the two,
+  which its sentence says:
   measures by night begin seconds earlier or later than the night
   before's, and after a night with none the growth is two days'. It
   is said in its sentence from a gibibyte, and one that grew
@@ -2260,6 +2301,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
 | `src/holders/walks.rs`    | what each place's last walk cost, and whether it rests   |
+| `src/holders/owed.rs`     | what a guard owes of a measure, as its memory keeps it   |
 | `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
 | `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |
@@ -2299,6 +2341,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/measuring.rs` | the thread that measures who holds a disk, and its standing down |
 | `src/daemon/measuring/why.rs` | when a measure begins, in its hours or for a clear, and why |
 | `src/daemon/measuring/says.rs` | what the log says as a measure begins, stands down and ends |
+| `src/daemon/measuring/again.rs` | what the next measure goes by, and what starts its thread |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
 | `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
