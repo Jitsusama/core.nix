@@ -8367,14 +8367,26 @@ A change found while hearing the other end is said at the next look:
   after a reset a name may read as it stood before. For a record's
   file the flush is made under the node's own lock on the quest, the
   file `.quest.lock` in the quest's folder, which says the node's
-  process and when it was taken. KNOWN WRONG: the node and a session
-  are not held apart by it. By the harness as read on 11 December 2026
-  a session locks a quest by a file of its own, which this node does
-  not take, so the node waits on no session. A session waits on the
-  node's lock, for five seconds and then gives up, only where the
-  node's process is one it can see; where it is not, as on a room
-  whose sessions run among processes of their own, it moves the node's
-  lock aside at once, as it does one thirty seconds old. Before 11
+  process, the pid namespace it runs in where the system names one,
+  and when it was taken. The node waits five seconds for one held
+  there and then gives up. It takes one as left where what stands is
+  no plain file, where its record's date is thirty seconds old or more
+  than a second ahead, or where its record names this node's own
+  namespace and its process is gone; one with no record that reads is
+  judged by its file's date alone. It takes it by moving it aside, and
+  frees only the file it made, so a lock taken over as left is its
+  taker's to free. A lock that names the node's own process counts as
+  held, so only its date frees it. KNOWN WRONG: the node and a session
+  are not yet held apart by it. By the harness's main as read on 11
+  December 2026 a session locks a quest by a file of its own, which
+  this node does not take, and only waits for this one to be let go,
+  so the node waits on no session and its write can land between a
+  session's read and its write. A session waits on the node's lock for
+  five seconds and then gives up, so on a room, whose sessions run
+  among processes of their own, a lock a node left by dying holds a
+  session's writes of that quest off for up to thirty seconds. A node
+  from before this named no namespace, and a session on a room, which
+  could not see its process, moved its lock aside at once. Before 11
   December 2026 no file was flushed: by its journal's reading a room
   was reset on 4 December 2026 seconds after files were laid there,
   and held at least 58 of one quest under their names with no bytes,
