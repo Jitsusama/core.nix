@@ -8,13 +8,19 @@
 //! So a take asked of this node that names such a machine has each
 //! way to it dialled once more ([`StoodAside::names`]), and waits for
 //! its link only until a way in says the machine stopped again
-//! ([`StoodAside::awaited`]). However many takes name the machine, its
-//! ways are dialled so no more than once in
+//! ([`StoodAside::awaited`]), or, where the machine's link was
+//! dialled out of a rest within the minute, while a way kept to it
+//! doesn't stand aside
+//! ([`AtRest::may_bring`](super::at_rest::AtRest::may_bring)).
+//! However many takes name the machine, its ways are dialled so no
+//! more than once in
 //! [`DIALLED_FOR`](super::at_rest::DIALLED_FOR). While its way in
 //! goes on saying stopped no clock dials one but the one wait after
 //! a node's start, below, which a way waits again where a rest of
 //! its machine's link ends with its word kept, and no ask but a take
-//! does, a take the node passes on by itself no more than a lend.
+//! does, a take the node passes on by itself no more than a lend. A
+//! way whose word was not kept, as one given by `--via`, is dialled
+//! at once as such a rest ends.
 //!
 //! A way whose dial for a take ends any other way stands aside no
 //! longer: its way in says the machine stopped no more, so it is
@@ -26,7 +32,8 @@
 //! no take. A take within the minute then waits for the link until
 //! the minute ends or a way in says stopped again, and no longer
 //! than an ask waits for one dialled out of its rest, whether or
-//! not a way still dials.
+//! not a way still dials; where the link was dialled out of a rest
+//! within the minute, it waits for that link as said above.
 //!
 //! One record for the node, kept in its
 //! [`AtRest`](super::at_rest::AtRest) while the node runs and no
