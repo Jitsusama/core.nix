@@ -4,6 +4,7 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use mycelium::node::entries_bounds::QUIET_EVERY;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
@@ -21,6 +22,11 @@ const BUSY: &str = "8 asks to follow a session's entries are being answered here
 /// Why a node ends an answer at its time, after an entry it names.
 const TIME: &str =
     "an ask for entries is answered for 300 seconds at most: ask again after this entry";
+
+/// What stands in an answer's lines for a node sending nothing
+/// for as long as it takes to say a follow quiet: the node the
+/// test plays waits that out there, and sends no line for it.
+const WAITED: &str = "(nothing for the node's quiet time)";
 
 /// Why a node ends an answer at its most bytes.
 const BYTES: &str =
@@ -66,10 +72,11 @@ fn asked_of_a_node_answering(
 
 /// Runs `mycelium entries` with `words` against a node the test
 /// plays at a socket under `home`, which answers each ask in turn
-/// with the next of `answers`, a line each, hanging up after each,
-/// and is gone once the last is answered, so an ask more finds no
-/// node; with what the command printed and said, and each ask the
-/// node was made, in order.
+/// with the next of `answers`, a line each, waiting out its quiet
+/// time at each [`WAITED`], hanging up after each, and is gone
+/// once the last is answered, so an ask more finds no node; with
+/// what the command printed and said, and each ask the node was
+/// made, in order.
 fn asked_of_a_node_answering_each(
     home: &Path,
     words: &[&str],
@@ -90,6 +97,10 @@ fn asked_of_a_node_answering_each(
                 break;
             }
             for line in answer {
+                if line == WAITED {
+                    std::thread::sleep(QUIET_EVERY);
+                    continue;
+                }
                 (&stream)
                     .write_all(format!("{line}\n").as_bytes())
                     .expect("the answer is written");
@@ -396,15 +407,23 @@ fn entries_followed_and_cut_after_a_new_entry_asks_again_after_it_saying_nothing
 }
 
 // A session that writes nothing has its follow ended at the node's
-// time, after the entry the ask named or naming none. The node said
-// it was quiet, and no line was cut short, so nothing is lost by
-// asking the same again: each such ask costs the node's whole time.
+// time, after the entry the ask named. The node said it was quiet,
+// having sent nothing for its quiet time, and no line was cut
+// short, so nothing is lost by asking the same again: each such ask
+// costs the node's whole time. The test waits one quiet time out,
+// as a node does before it says so.
 #[test]
 fn entries_followed_and_cut_at_the_end_of_a_quiet_answer_asks_again_as_it_asked() {
     let home = tempfile::tempdir().expect("a home");
     let caught = "{\"type\":\"caught-up\"}\n";
     let named = vec![
-        vec![entering(), out(caught), quiet(), cut(Some("e1"), TIME)],
+        vec![
+            entering(),
+            out(caught),
+            WAITED.to_owned(),
+            quiet(),
+            cut(Some("e1"), TIME),
+        ],
         vec![busy()],
     ];
 
@@ -416,10 +435,18 @@ fn entries_followed_and_cut_at_the_end_of_a_quiet_answer_asks_again_as_it_asked(
     let (printed, said) = printed_and_said(&ran);
     assert_eq!(printed, caught, "having printed what the reader said");
     assert!(said.contains(BUSY), "until it is refused: {said}");
+}
 
+// The same of an ask that named no entry, cut naming none: it asks
+// for the whole again.
+#[test]
+fn entries_followed_for_the_whole_and_cut_at_the_end_of_a_quiet_answer_asks_the_whole_again() {
     let home = tempfile::tempdir().expect("a home");
     let whole = "an ask for entries is answered for 300 seconds at most: ask again";
-    let unnamed = vec![vec![entering(), quiet(), cut(None, whole)], vec![busy()]];
+    let unnamed = vec![
+        vec![entering(), WAITED.to_owned(), quiet(), cut(None, whole)],
+        vec![busy()],
+    ];
 
     let (ran, asks) = asked_of_a_node_answering_each(home.path(), &["s-a", "--follow"], unnamed);
 
@@ -504,6 +531,37 @@ fn entries_followed_and_cut_short_after_the_entry_asked_ends_as_not_now_and_asks
     assert!(
         said.contains("after the entry e9") && said.contains(TIME),
         "and it says the entry named, and why: {said}"
+    );
+}
+
+// A cut that names the entry asked after is asked nothing again
+// though that answer held a whole line, where the line was no
+// entry: a reader says lines before its first entry, and a node
+// names the entry asked where it sent none whole, so such an answer
+// read nothing new, however many lines it printed.
+#[test]
+fn entries_followed_and_cut_after_the_entry_asked_having_read_no_entry_ends_as_not_now() {
+    let home = tempfile::tempdir().expect("a home");
+    let caught = "{\"type\":\"caught-up\"}\n";
+    let answers = vec![
+        vec![entering(), out(caught), cut(Some("e1"), TIME)],
+        vec![entering(), "\"Ended\"".to_owned()],
+    ];
+
+    let (ran, asks) =
+        asked_of_a_node_answering_each(home.path(), &["s-a", "--after", "e1", "--follow"], answers);
+
+    let (printed, said) = printed_and_said(&ran);
+    assert_eq!(
+        ran.status.code(),
+        Some(TRY_AGAIN),
+        "it ends as not now: {said}"
+    );
+    assert_eq!(asks.len(), 1, "having asked once: {asks:?}");
+    assert_eq!(printed, caught, "the line that is no entry is printed");
+    assert!(
+        said.contains("after the entry e1") && said.contains(TIME),
+        "and it says the entry to ask again after, and why: {said}"
     );
 }
 
