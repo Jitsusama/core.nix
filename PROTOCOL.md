@@ -969,8 +969,9 @@ ran and for none settled before, and reads no older line however
 many its store holds. A seat that ran across the start reads as
 ended until it presents to the node started after, since its
 presence was the node before's. So until 5 minutes after a node
-has read the lines its store held as it started, before which it
-takes no session's link, each line it holds, one read then or one
+has read the lines its store held as it started, while which it
+takes a session's presence and no word that reads those lines
+(below), each line it holds, one read then or one
 that landed since, stays to be judged, among the 256 kept, and is
 owed a seat from when the seat is first read, not from when the
 line landed. Where more than 256 wait so, the first to reach this
@@ -1058,6 +1059,39 @@ a time, so it answers while a contended disk holds a judgement back. An
 ask can be answered from the judgement before one still in flight: a
 client that writes a presence and asks at once may not see it yet, and
 one that must waits until a watch sends it.
+
+A node reads the newest of the messages its store holds as it starts,
+apart from what asks of it, and takes its clients while it does, once
+its sessions are judged. Until that read is over it answers four words
+and no other. On its own socket: `Present`, which counts the asking
+process present, and a link end's `StartedBy` and `Returns`, who
+started the sessions it says and how their returns stand. On a
+worker's socket: `Presence`, a session's own presence, the first on
+a connection and each after it. No word of the four writes a kept
+message or anything a reader of messages reads: a presence is its
+session's own row, written whole by its own word, and no reader of
+messages reads it. Every other word waits for the read's end and is
+answered then, once, in its turn on its connection, so none lists a
+part of the node's messages; a word the node doesn't know waits as
+well, so a new one waits until it is named among the four. The node
+sets no clock on that wait and asks nothing again, so each asker's
+own bound stands. An asker that hangs up while its word waits is let
+go as the read ends. A read that ends badly frees what waited for
+it: each then reads the part the node held, as every client did that
+was taken after such a read, and the log says the read fell short
+and that what asks from then on reads a part. The log says the first
+word that waits, by its name alone, and, as the read ends, how many
+waited. What a presence taken so starts is a judgement of the
+sessions and a look at what the room's parked seats are owed, which
+judges the lines that landed since the node watched and, of those
+its store held, none before the read hands them over. Until 11
+December 2026 a node took no client before that read ended. A room's
+sessions try its socket again 1, 3, 7, 15 and 31 seconds after its
+node went, each to say its presence, and the machine that made the
+room carries a session's end out 20 seconds after it hears it: a
+room that read 50,000 messages for 28.8 seconds answered the try at
+15 seconds after 29, so its rows ended there and came back, at each
+start of its node.
 
 One link at a time carries a machine's sessions into a store: it claims
 that machine first, by a lock in `~/.local/state/mycelium/claims/`. A
