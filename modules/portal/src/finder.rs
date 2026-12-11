@@ -28,12 +28,14 @@ use crate::frame::{Caret, Float, Frame, Looks, Shape, Style};
 use crate::help;
 use crate::line::{marked, standing_mark};
 use crate::lines::{self, Line};
-use crate::looks::{Kind, Look};
+use crate::looks::Look;
 use crate::outline::Part;
 use crate::quests::Quest;
 use crate::receptors::Receptor;
 use crate::talks::{Became, Talk};
 use crate::theme::Theme;
+
+mod side;
 
 /// The squares of shade kept clear at each side of the float's words,
 /// and the rows of it over and under them.
@@ -896,7 +898,19 @@ pub fn draw(frame: &mut Frame, rows: u16, shows: &Shows, theme: &Theme) -> Optio
         &inks,
     );
     if let Some((from, row, across)) = laid.preview {
-        preview(frame, (from, row), across, shows, theme, &inks);
+        // A look's side may take the rows a short list leaves
+        // empty under it, a row of shade between them, and beside
+        // the list it has the float's rows already.
+        let found = u16::try_from(shows.found.len()).unwrap_or(u16::MAX);
+        let under = prompt + 2 + found.clamp(1, listed) + 1;
+        let room = side::Room {
+            first: from,
+            across,
+            top: row,
+            free: if from == first { under } else { row },
+            end: laid.float.top + laid.float.down - STEP.1,
+        };
+        preview(frame, room, shows, theme, &inks);
     }
     if shows.moving {
         // The block stands a square before the chosen row's words, on
@@ -1212,15 +1226,12 @@ fn list(
 /// prompt, each where its session says one, or that they aren't read
 /// where the node hasn't said its session. A line of a cell's is said
 /// under that cell's name and standing, whole. A list a level in is
-/// said by its title and what it holds.
-fn preview(
-    frame: &mut Frame,
-    (first, top): (u16, u16),
-    across: u16,
-    shows: &Shows,
-    theme: &Theme,
-    inks: &Inks,
-) {
+/// said by its title and what it holds. A look is said whole, in as
+/// many of `at`'s rows as it takes (side.rs); every other in six.
+fn preview(frame: &mut Frame, at: side::Room, shows: &Shows, theme: &Theme, inks: &Inks) {
+    let side::Room {
+        first, top, across, ..
+    } = at;
     let room = usize::from(across);
     let cell = match shows.found.get(shows.chosen) {
         Some(Found::Cell(cell)) => cell,
@@ -1274,7 +1285,7 @@ fn preview(
             return;
         }
         Some(Found::Look(look)) => {
-            pointed(frame, (first, top), across, look, theme, inks);
+            side::pointed(frame, at, look, theme, inks);
             return;
         }
         None => return,
@@ -1399,45 +1410,6 @@ fn spoken(
         &talk.words,
         inks,
     );
-}
-
-/// Draws the preview of a look: what it is, its kind and the cell
-/// that points him at it, and then what it points at: an address on
-/// the web whole, where the row has room, or the first lines of a
-/// file's words that say something, which is all of the file a
-/// preview holds. One that asks him to pick says so in its kind's
-/// place, since nothing here answers it.
-fn pointed(
-    frame: &mut Frame,
-    (first, top): (u16, u16),
-    across: u16,
-    look: &Look,
-    theme: &Theme,
-    inks: &Inks,
-) {
-    let room = usize::from(across);
-    frame.write(first, top, &cut(&look.title, room), inks.strong, across);
-    let kind = match (look.kind, look.cut, look.asks) {
-        (_, _, true) => "asks you to pick, in its cell",
-        (Kind::File, true, _) => "file, its start",
-        (kind, ..) => kind.word(),
-    };
-    let stood = (Standing::NeedsYou, kind, look.by.as_str());
-    stands(frame, (first, top + 1), across, stood, theme, inks);
-    if look.kind != Kind::File {
-        whole(
-            frame,
-            (first, top + 3, top + PREVIEW),
-            across,
-            &look.target,
-            inks,
-        );
-        return;
-    }
-    let said = look.lines().filter(|line| !line.trim().is_empty());
-    for (row, line) in (top + 3..top + PREVIEW).zip(said) {
-        frame.write(first, row, &cut(&line, room), inks.text, across);
-    }
 }
 
 /// Draws the preview of a row of the key list. A key is said by its
@@ -3204,25 +3176,46 @@ mod tests {
         );
         assert_eq!(row(7), across("W The plan", "30 min  s2"));
         assert_eq!(row(8), across("W Keep the old bar?", "1 h  s3"));
-        // The preview says what the chosen one is, its kind and its
-        // cell, and then the address it points at, whole.
-        let said = |shows: &Shows| {
+        // The side says what the chosen one is, its kind and how
+        // long it has stood, its cell, and the address it points at,
+        // whole, where a preview stands: on the float's last six rows.
+        let said = |shows: &Shows, top: usize| {
             let (rows, _) = drawn(80, 24, shows);
-            let said = rows[14..20].iter().map(|row| row.trim().to_owned());
+            assert_eq!(rows[top - 1].trim(), "", "no row of shade over the side");
+            let said = rows[top..20].iter().map(|row| row.trim().to_owned());
             said.collect::<Vec<String>>()
         };
-        let stood = "W pull request \u{b7} The Mirror Builds";
-        assert_eq!(said(&shows), ["Mirror rebuilt", stood, "", pull, "", ""]);
-        // A file's is the first of its lines that say something, as
-        // many as the preview holds, and that they're its start.
+        let stood = "W pull request \u{b7} 2 min ago";
+        let page = ["Mirror rebuilt", stood, "", "The Mirror Builds", pull, ""];
+        assert_eq!(said(&shows, 14), page);
+        // A file's goes on to the first of its lines that say
+        // something, and says they're its start: more than six rows,
+        // so it grows up into the rows the three looks leave empty.
         let file = Shows { chosen: 1, ..shows };
-        let stood = "W file, its start \u{b7} s2";
+        let stood = "W file, its start \u{b7} 30 min ago";
         let lines = ["# The plan", "first the mirror", "then the gate"];
-        assert_eq!(said(&file)[..3], ["The plan", stood, ""]);
-        assert_eq!(said(&file)[3..], lines);
-        // One that asks him to pick says so, and where it's answered.
+        let side = said(&file, 10);
+        assert_eq!(
+            side[..6],
+            ["The plan", stood, "", "s2", "/work/plan.md", ""]
+        );
+        assert_eq!(side[6..9], lines);
+        assert_eq!(side[9], "and last the rooms");
+        // One that asks him to pick says so, where it's answered,
+        // and each answer it offers on a row of its own.
         let asks = Shows { chosen: 2, ..shows };
-        assert_eq!(said(&asks)[1], "W asks you to pick, in its cell \u{b7} s3");
+        let stood = "W asks you to pick, in its cell \u{b7} 1 h ago";
+        let picks = [
+            "Keep the old bar?",
+            stood,
+            "",
+            "keep",
+            "drop",
+            "",
+            "s3",
+            pull,
+        ];
+        assert_eq!(said(&asks, 12), picks);
         // What he copies of a look's row is what it points at.
         assert_eq!(reads(&found[0]), format!("Mirror rebuilt  {pull}"));
         let none = Shows {
@@ -3237,6 +3230,59 @@ mod tests {
         };
         let (rows, _) = drawn(80, 24, &typed);
         assert_eq!(rows[6].trim(), "no look answers that");
+    }
+
+    #[test]
+    fn a_look_s_side_has_the_float_s_rows_beside_the_list_and_says_how_many_more_under_it() {
+        let pull = "https://git.example/tern/nest/pull/12";
+        let look = json!({"id": "L7", "title": "The bar at narrow widths", "kind": "pr",
+            "target": pull, "state": "waiting", "asks": true,
+            "happened": "The bar keeps the branch.", "matters": "It showed the folder alone.",
+            "act": "Try the Bar", "choices": [
+                {"label": "Keep It", "description": "It stays as it is."},
+                {"label": "Roll It Back", "description": "The old bar is back tonight."}]});
+        let session = json!({"key": "session:s1", "presence": {"looks": [look]}});
+        let looks = crate::looks::among(&[session], 1_796_731_200, |_| None);
+        let found: Vec<Found> = looks.into_iter().map(Found::Look).collect();
+        let shows = Shows {
+            lists: Lists::Looks,
+            all: 1,
+            chosen: 0,
+            ..resting(&found, None)
+        };
+        let whole = [
+            "The bar at narrow widths",
+            "W asks you to pick, in its cell",
+            "",
+            "The bar keeps the branch.",
+            "It showed the folder alone.",
+            "",
+            "Return: Try the Bar",
+            "Keep It",
+            "It stays as it is.",
+            "Roll It Back",
+            "The old bar is back tonight.",
+            "",
+            "s1",
+            pull,
+        ];
+        // Beside the list it starts on the title's row, as a
+        // preview does, and has every row of the float under that.
+        let (rows, _) = drawn(140, 24, &shows);
+        let beside = |row: &String| row.chars().skip(72).collect::<String>().trim().to_owned();
+        let side: Vec<String> = rows[3..17].iter().map(beside).collect();
+        assert_eq!(side, whole);
+        // Under a list of one row it has the twelve rows from the
+        // row of shade under that one to the float's foot, so its
+        // last says how many more lines there are.
+        let (rows, _) = drawn(80, 24, &shows);
+        let side: Vec<String> = rows[8..20]
+            .iter()
+            .map(|row| row.trim().to_owned())
+            .collect();
+        assert_eq!(rows[7].trim(), "", "no row of shade over the side");
+        assert_eq!(side[..11], whole[..11]);
+        assert_eq!(side[11], "3 more lines");
     }
 
     /// What a finder shows of cells that need him, each asking what
