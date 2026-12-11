@@ -13,12 +13,13 @@
 //! own size free (freed.rs), and the journal says what that took and
 //! what the load then cost the machine. The asking takes time, a minute
 //! at the most asks, so the memory available is read again after it:
-//! a load starts only with the margin the gate passed it by. A summary
-//! turned back there has asked for cache and not loaded, which is
-//! weighed against a load begun with too little beside it: that one
-//! fails, and a third failure is the summary's last, where this one
-//! waits and finds the room it made still free at its next try unless
-//! other programs took it.
+//! a load starts only with the margin the gate passed it by, less a
+//! step of the room's, so a figure that only wavers at the gate's edge
+//! turns no summary back. One turned back there has asked for cache
+//! and not loaded, which is weighed against a load begun with too
+//! little beside it: that one fails, and a third failure is the
+//! summary's last, where this one waits and finds the room it made
+//! still free at its next try unless other programs took it.
 
 use std::io::{BufRead, Write};
 use std::path::Path;
@@ -136,22 +137,29 @@ fn load_into<M: Memory, T>(
     let needed = size + MARGIN;
     enough(needed, memory, "")?;
     if make_room(size, memory) {
-        enough_still(needed, memory)?;
+        enough_still(needed - SPARE, memory)?;
     }
     let before = memory.reclaimed();
     let began = Instant::now();
     let loaded = load(memory);
     eprintln!(
         "call-transcripts: {}",
-        load_said(
-            loaded.is_ok(),
-            began.elapsed(),
-            memory.free(),
-            before,
-            memory.reclaimed()
-        )
+        load_ended(&loaded, began.elapsed(), memory, before)
     );
     loaded.map_err(Unloaded::Failed)
+}
+
+/// What the journal says of a load that ended as `loaded` in `took`,
+/// with the memory free and what reclaim has cost read from `memory`
+/// after it, against what it had cost `before`.
+fn load_ended<T>(
+    loaded: &Result<T, String>,
+    took: Duration,
+    memory: &mut dyn Memory,
+    before: Result<Reclaimed, String>,
+) -> String {
+    let free = memory.free();
+    load_said(loaded.is_ok(), took, free, before, memory.reclaimed())
 }
 
 /// Whether `needed` bytes are available in `memory`, said as short
@@ -169,8 +177,10 @@ fn enough(needed: u64, memory: &mut dyn Memory, when: &str) -> Result<(), Unload
 }
 
 /// Whether `needed` bytes are available in `memory` still, after the
-/// room's asks. A kernel that passed the gate and can't be read again
-/// keeps no summary from its load: the first read stands.
+/// room's asks: a step less than the gate asked for, since the figure
+/// moves by less between two reads with nothing changed. A kernel that
+/// passed the gate and can't be read again keeps no summary from its
+/// load: the first read stands.
 fn enough_still(needed: u64, memory: &mut dyn Memory) -> Result<(), Unloaded> {
     match enough(needed, memory, " after its room's asks") {
         Err(Unloaded::Failed(why)) => {
@@ -377,7 +387,7 @@ mod tests {
     #[test]
     fn a_summary_turned_back_after_its_asks_finds_its_room_free_at_the_next_try() {
         let mut memory = Stood::with(15 * GIB, 4 * GIB);
-        memory.available = vec![26 * GIB, 26 * GIB - 1, 26 * GIB];
+        memory.available = vec![26 * GIB, 25 * GIB - 1, 26 * GIB];
         let (first, _) = loaded_into(&mut memory, Ok("the model"));
         assert!(
             matches!(first, Err(Unloaded::Short(_))),
@@ -430,18 +440,54 @@ mod tests {
     #[test]
     fn memory_taken_while_the_room_was_made_waits_as_the_gate_would_have() {
         let mut memory = Stood::with(15 * GIB, 4 * GIB);
-        memory.available = vec![26 * GIB, 26 * GIB - 1];
+        memory.available = vec![26 * GIB, 25 * GIB - 1];
         let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
         assert_eq!(
             loaded,
             Err(Unloaded::Short(
-                "the summarizer waits for 26 GB available, and 25 GB is after its room's asks"
+                "the summarizer waits for 25 GB available, and 24 GB is after its room's asks"
                     .to_owned()
             )),
-            "a load began with less beside it than the margin, the room's asks having taken \
-             the time in which it went"
+            "a load began with gibibytes less beside it than the margin, the room's asks \
+             having taken the time in which they went"
         );
         assert_eq!(did, ["available", "ask", "ask", "available"]);
+        let mut memory = Stood::with(15 * GIB, 4 * GIB);
+        memory.available = vec![26 * GIB, 25 * GIB];
+        let (loaded, _) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Ok("the model"),
+            "a figure that wavered at the gate's edge turned back a summary the gate passed"
+        );
+    }
+
+    #[test]
+    fn what_a_load_cost_is_read_after_it_against_what_was_read_before() {
+        let mut memory = Stood::with(17 * GIB, 4 * GIB);
+        memory.cost = Reclaimed {
+            stalls: 100,
+            scanned: 5000,
+        };
+        let before = memory.reclaimed();
+        memory.cost = Reclaimed {
+            stalls: 140,
+            scanned: 14000,
+        };
+        memory.free = 3 * GIB;
+        let failed: Result<(), String> = Err("CL_OUT_OF_RESOURCES".to_owned());
+        assert_eq!(
+            load_ended(&failed, Duration::from_secs(31), &mut memory, before),
+            "the summarizer's load failed after 31.0 s, the memory free 3072 MiB after, 40 \
+             allocations having waited in reclaim and 9000 pages been scanned by direct \
+             reclaim across it"
+        );
+        let before = memory.reclaimed();
+        assert!(
+            load_ended(&Ok(()), Duration::from_secs(31), &mut memory, before)
+                .starts_with("the summarizer loaded in 31.0 s, "),
+            "a load that ended well is said as one that failed"
+        );
     }
 
     #[test]
@@ -549,15 +595,14 @@ mod tests {
             idle: Some(9 * GIB + GIB / 2),
             before: GIB,
             after: 10 * GIB,
-            short: Some("its groups having given the idle cache they could".to_owned()),
+            short: Some("no group being left to ask for idle cache".to_owned()),
             out: Vec::new(),
         };
         assert_eq!(
             room_said(17 * GIB, &made, Duration::from_millis(9940)),
             "the summarizer loads with 10240 MiB of its room of 17408 MiB free after 9 asks, \
              which 3 groups met, of the 9728 MiB of idle cache above the floors, in 9.9 s, \
-             the memory free 1024 MiB before, its groups having given the idle cache they \
-             could"
+             the memory free 1024 MiB before, no group being left to ask for idle cache"
         );
         made.asks = 0;
         made.gave = 0;

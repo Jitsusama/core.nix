@@ -101,8 +101,9 @@ const LEAST: u64 = 1 << 20;
 /// takes its share of theirs, and that is left to it.
 const LEFT: [&str; 2] = ["app.slice", "session.slice"];
 
-/// Why the asking ends where no group has idle cache left to ask for.
-const GAVE: &str = "its groups having given the idle cache they could";
+/// Why the asking ends where no group is left in it with idle cache
+/// worth an ask: each gave what it had, or was asked no more.
+const GAVE: &str = "no group being left to ask for idle cache";
 
 /// Why it ends where the account holds nothing above its own floors.
 const HELD: &str = "its account holding no more above its own floors";
@@ -524,10 +525,22 @@ fn weighed_in(folder: &Path) -> Result<(u64, u64), String> {
         .ok_or_else(|| format!("{} doesn't say its idle cache", stat.display()))?;
     let mut kept = 0_u64;
     for group in inside(folder)? {
-        let (idle, above) = weighed_in(&group)?;
-        kept = kept.saturating_add(idle.saturating_sub(above));
+        kept = kept.saturating_add(kept_by(&group)?);
     }
     Ok((idle, idle.saturating_sub(kept).min(spare)))
+}
+
+/// The idle cache that the floors of the group in `folder`, one inside
+/// another, keep from an ask of that other.
+fn kept_by(folder: &Path) -> Result<u64, String> {
+    match weighed_in(folder) {
+        Ok((idle, above)) => Ok(idle.saturating_sub(above)),
+        // A group that ended since it was listed keeps none: its files
+        // went with it, which is why they weren't read, and its cache
+        // stays in the count of the group it was in, under no floor.
+        Err(_) if !folder.exists() => Ok(0),
+        Err(why) => Err(why),
+    }
 }
 
 /// The groups inside the group in `folder` that count their own
@@ -638,7 +651,7 @@ pub mod stand_in {
     pub const GIB: u64 = 1 << 30;
 
     /// The group a case's idle cache is in unless it names others.
-    pub const GROUP: &str = "background.slice";
+    pub const GROUP: &str = "agents.slice";
 
     pub struct Stood {
         pub free: u64,
@@ -688,6 +701,8 @@ pub mod stand_in {
         /// The group each ask was of.
         pub of: Vec<String>,
         pub paused: Vec<Duration>,
+        /// What reclaim has cost every program so far.
+        pub cost: Reclaimed,
         /// What was done with it in order, but for the reads of the
         /// memory free, the idle cache and the floors.
         pub did: Vec<&'static str>,
@@ -718,6 +733,10 @@ pub mod stand_in {
                 asked: Vec::new(),
                 of: Vec::new(),
                 paused: Vec::new(),
+                cost: Reclaimed {
+                    stalls: 0,
+                    scanned: 0,
+                },
                 did: Vec::new(),
             }
         }
@@ -809,10 +828,7 @@ pub mod stand_in {
 
         fn reclaimed(&mut self) -> Result<Reclaimed, String> {
             self.did.push("reclaimed");
-            Ok(Reclaimed {
-                stalls: 0,
-                scanned: 0,
-            })
+            Ok(self.cost)
         }
     }
 }
@@ -954,10 +970,7 @@ mod tests {
             (2, GIB, 14 * GIB + GIB / 2, Some(GAVE)),
             "an ask met in part is counted as given, or the memory free after it isn't read"
         );
-        assert_eq!(
-            made.out,
-            ["background.slice gave less than it was asked for"]
-        );
+        assert_eq!(made.out, ["agents.slice gave less than it was asked for"]);
         assert_eq!(
             memory.asked,
             [GIB, GIB],
@@ -981,18 +994,18 @@ mod tests {
     #[test]
     fn a_group_whose_floor_is_taken_from_across_an_ask_is_asked_no_more_and_the_rest_are() {
         let mut memory = Stood::with(10 * GIB, 9 * GIB);
-        memory.others = vec![("agents.slice", 3 * GIB)];
+        memory.others = vec![("jobs.slice", 3 * GIB)];
         memory.breaks = Some((2, GROUP));
         let short = made(16 * GIB, &mut memory);
         assert_eq!(
             memory.of,
-            [GROUP, GROUP, "agents.slice", "agents.slice", "agents.slice"],
+            [GROUP, GROUP, "jobs.slice", "jobs.slice", "jobs.slice"],
             "a group went on being asked after a floor in it was taken from, or the group \
              with less was asked before the one with more, or not at all"
         );
         assert_eq!(
             short.out,
-            ["background.slice's floor was taken from across an ask of it"]
+            ["agents.slice's floor was taken from across an ask of it"]
         );
         assert_eq!(
             (short.asks, short.gave, short.after, short.short.as_deref()),
@@ -1006,27 +1019,35 @@ mod tests {
         assert_eq!(memory.paused.len(), 5, "an ask wasn't paused after");
         let mut memory = Stood::with(15 * GIB, 9 * GIB);
         memory.breaks = Some((1, GROUP));
-        let made = made(16 * GIB, &mut memory);
+        let reached = made(16 * GIB, &mut memory);
         assert_eq!(
-            (made.after, made.short, made.out.len()),
+            (reached.after, reached.short, reached.out.len()),
             (16 * GIB, None, 1),
             "a room the last ask made hid the floor that ask took from"
+        );
+        let mut memory = Stood::with(13 * GIB, 5 * GIB);
+        memory.gives = GIB / 2;
+        memory.breaks = Some((1, GROUP));
+        assert_eq!(
+            made(16 * GIB, &mut memory).out,
+            ["agents.slice's floor was taken from across an ask of it"],
+            "an ask met in part that took from a floor is said twice, or as only the lesser"
         );
     }
 
     #[test]
     fn the_group_with_the_most_is_asked_first_and_one_with_under_the_least_not_at_all() {
-        let idle = |agents: u64| {
+        let idle = |shared: u64| {
             vec![
-                ("agents.slice".to_owned(), agents),
-                ("background.slice".to_owned(), 5 * GIB),
+                (GROUP.to_owned(), 5 * GIB),
                 ("jobs.slice".to_owned(), 4 * GIB),
+                ("shared.slice".to_owned(), shared),
             ]
         };
         let out = |groups: &[&str]| -> BTreeSet<String> {
             groups.iter().map(|group| (*group).to_owned()).collect()
         };
-        let next = |agents: u64, groups: &[&str]| next(&idle(agents), &out(groups));
+        let next = |shared: u64, groups: &[&str]| next(&idle(shared), &out(groups));
         assert_eq!(
             next(3 * GIB, &[]),
             Some((GROUP.to_owned(), 5 * GIB)),
@@ -1039,7 +1060,7 @@ mod tests {
         );
         assert_eq!(
             next(LEAST, &[GROUP, "jobs.slice"]),
-            Some(("agents.slice".to_owned(), LEAST))
+            Some(("shared.slice".to_owned(), LEAST))
         );
         assert_eq!(
             next(LEAST - 1, &[GROUP, "jobs.slice"]),
@@ -1103,7 +1124,7 @@ mod tests {
         );
         assert_eq!(
             refused.out,
-            ["background.slice's cache wasn't to be asked for (permission denied)"]
+            ["agents.slice's cache wasn't to be asked for (permission denied)"]
         );
         assert_eq!(memory.asked.len(), 1, "asked again after a refusal");
         assert!(memory.paused.is_empty(), "paused after a refusal");
@@ -1470,8 +1491,18 @@ mod tests {
             Ok(figures(&[("agents.slice", 10000)])),
             "more was counted than the group holds above its own floor"
         );
+        assert_eq!(
+            kept_by(&unit.join("ended.scope")),
+            Ok(0),
+            "a unit that ended as its group was weighed kept the whole group from the asking"
+        );
         // A floor inside it that can't be read may keep anything.
         fs::remove_file(inner.join("memory.min")).unwrap();
+        let why = kept_by(&inner).expect_err("a floor that can't be read was read as none");
+        assert!(
+            why.starts_with(&format!("reading {}/memory.min: ", inner.display())),
+            "said otherwise: {why}"
+        );
         assert_eq!(kernel.idle(), Ok(Vec::new()));
         assert_eq!(
             kernel.uncounted.iter().collect::<Vec<_>>(),
