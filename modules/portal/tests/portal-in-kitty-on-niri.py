@@ -2220,8 +2220,9 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
 def to_a_look_s_cell(desk: Desk, pictures: Path, before: str, led_to: str) -> None:
     """Go back a cell, and hold Return on a look nothing here opens to showing its session's cell.
 
-    The look is at its session's own screen, so no opener is handed anything
-    and its session is told nothing: it is listed still once its cell is shown.
+    The look is at its session's own screen, so no opener is handed anything:
+    it is read in the cell Return shows, and its session is told he saw it,
+    so it has left the list once its cell is shown.
     """
     held, opens, shows = desk.held, desk.opens, desk.shows
     pages = Path(os.environ["HOME"]) / PAGES
@@ -2248,13 +2249,13 @@ def to_a_look_s_cell(desk: Desk, pictures: Path, before: str, led_to: str) -> No
     press(":Looks")
     press("-k", "Return")
     held(
-        lambda: shows(ITS_SCREEN),
-        "a look that led to its session's cell had left the list, its session told nothing",
+        lambda: shows(NO_LOOK) and not shows(ITS_SCREEN),
+        "a look that led to its session's cell was listed still, its session not told he saw it",
     )
     held(lambda: pages.read_text() == handed, "a look that led to a cell was handed on afterwards")
     press(":q")
     press("-k", "Return")
-    held(lambda: not shows(ITS_SCREEN) and opens(NORMAL), ":q and Return hadn't put the looks away")
+    held(lambda: not shows(NO_LOOK) and opens(NORMAL), ":q and Return hadn't put the looks away")
 
 
 def started_again(desk: Desk, pictures: Path, said: list[str], title: str) -> None:

@@ -2844,9 +2844,10 @@ mod tests {
         let stands = |by: &str, hour: u8, kind: &str, title: &str| {
             let at = format!("2026-12-08T{hour:02}:00:00Z");
             let look = json!({"id": format!("of-{by}"), "at": at, "title": title,
-                "kind": kind, "target": by});
+                "kind": kind, "target": by, "state": "waiting"});
             json!({"key": format!("session:{by}"), "presence": {"looks": [look]}})
         };
+        let told = |opened: &Opened| opened.lowered.try_iter().collect::<Vec<Tell>>();
         let sessions = vec![
             stands("s2", 11, "terminal", "Its window"),
             stands("s9", 9, "diff", "What changed"),
@@ -2871,6 +2872,7 @@ mod tests {
         );
         let said = under(&opened);
         assert!(said.trim().starts_with("nothing to open here"), "{said}");
+        assert_eq!(told(&opened), [], "told he saw what he was shown none of");
         let titled = opened.starting("Looks  ");
         assert!(titled.ends_with("  2 of 2"), "the list went: {titled}");
         // A session's own screen is read on its cell: Return asks
@@ -2889,6 +2891,17 @@ mod tests {
         );
         let said = under(&opened);
         assert!(said.contains("opening The Mirror Builds"), "{said}");
+        // Shown its cell, he has gone where the look sent him: its
+        // session is told he saw it, as his launcher's Return tells
+        // one, so a look he went to isn't one he goes to again.
+        let answer = answer::Answer {
+            address: "MIRROR".to_owned(),
+            names: answer::Names::Look("of-s2".to_owned()),
+            raised: None,
+            picked: None,
+        };
+        let by = "The Mirror Builds".to_owned();
+        assert_eq!(told(&opened), [Tell { answer, by }], "its session, once");
     }
 
     #[test]
