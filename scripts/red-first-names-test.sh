@@ -2100,6 +2100,95 @@ expect 0 unshut unshut-less "stood, changed, passes on main's code: twin" \
   "a test below a comment never shut under an attribute is asked"
 expect 0 unshut unshut-less "Tests that stood, changed: 2." \
   "and it is counted with the test whose string opened the comment"
+# A comment within a comment is counted: the outer one is still
+# open where the inner one shuts, so a function's line after that
+# is no function.
+git checkout -q -b nest-in main
+printf '%s\n' 'mod a {' '    #[test]' '    /* once /* and before */' \
+  '    fn outworn() {' '    } */' '    fn upper() {' '        let _ = 1;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' > tests/nestin.rs
+echo 'plain weak calm still spare upper twin outworn' > src/lib.rs
+commit 'feat(tests): two, the upper under a comment holding one'
+git checkout -q -b nest-less nest-in
+relaid tests/nestin.rs '        let _ = 1;' '        let _ = 4;'
+commit 'test(tests): ask less of the one under the two comments'
+echo 'plain weak calm still spare upper twin outworn more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 nest-in nest-less "stood, changed, passes on main's code: upper" \
+  "a test under a comment holding a comment is named by the function after both"
+expect 0 nest-in nest-less "Tests that stood, changed: 1." \
+  "and it is counted once"
+unsaid nest-in nest-less "outworn" \
+  "and a function's line after the inner comment shuts names no test"
+# A `//` ends what is read of its line: a `/*` after it opens no
+# comment.
+git checkout -q -b slashed main
+printf '%s\n' 'mod a {' '    #[test]' "    pub(crate) // the /* crate's" \
+  '    fn upper() {' '        let _ = 1;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' > tests/slashed.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): two, the upper under a word and a remark'
+git checkout -q -b slash-less slashed
+relaid tests/slashed.rs '        let _ = 1;' '        let _ = 4;'
+commit 'test(tests): ask less of the one under the remark'
+echo 'plain weak calm still spare upper twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 slashed slash-less "stood, changed, passes on main's code: upper" \
+  "a test under a word whose line ends in a remark opening a comment is asked"
+expect 0 slashed slash-less "Tests that stood, changed: 1." \
+  "and it is counted"
+# An attribute laid over lines stands over its test as it did.
+# Main's copy: upper, `Tests that stood, changed: 1.`
+git checkout -q -b long-held main
+printf '%s\n' 'mod a {' '    #[test]' '    #[expect(' '        unused,' \
+  '        reason = "held"' '    )]' '    fn upper() {' '        let _ = 1;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' > tests/longheld.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): two, the upper under an attribute of lines'
+git checkout -q -b long-less long-held
+relaid tests/longheld.rs '        let _ = 1;' '        let _ = 4;'
+commit 'test(tests): ask less of the one under the long attribute'
+echo 'plain weak calm still spare upper twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 long-held long-less "stood, changed, passes on main's code: upper" \
+  "a test under an attribute laid over lines, asked less of, is asked"
+expect 0 long-held long-less "Tests that stood, changed: 1." \
+  "and it is counted"
+# A line no function opens with ends the reading: the function
+# after it is no test, as Rust has it.
+# Main's copy: none, `Tests that stood, changed: 0.`
+git checkout -q -b barred main
+printf '%s\n' 'mod a {' '    #[test]' '    const LIMIT: usize = 1;' \
+  '    fn upper() {' '        let _ = 1;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' > tests/barred.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): two, a constant between the upper and its attribute'
+git checkout -q -b bar-less barred
+relaid tests/barred.rs '        let _ = 1;' '        let _ = 4;'
+commit 'test(tests): ask less of the one under the constant'
+echo 'plain weak calm still spare upper twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 barred bar-less "Tests that stood, changed: 0." \
+  "a function under a line no function opens with is no test that stood"
+# In a file read whole a test is told for its own lines alone, and
+# the line of comment under its attribute is one of them: taken
+# off the first of two tests of one name, it tells that name.
+git checkout -q -b whole-veil main
+printf '%s\n' 'mod a {' '    #[test]' '    /* kept */' '    fn twin() {' \
+  '        let _ = 7;' '    }' '}' \
+  'mod b {' '    #[test]' '    fn lower() {' '        let _ = 2;' '    }' \
+  '    #[test]' '    fn twin() {' '        let _ = 3;' '    }' '}' > tests/wholeveil.rs
+echo 'plain weak calm still spare lower twin' > src/lib.rs
+commit 'feat(tests): one of two of a name under a veil, read whole'
+git checkout -q -b whole-bare whole-veil
+gone tests/wholeveil.rs '    /* kept */'
+commit 'test(tests): bare the veiled one of a file read whole'
+echo 'plain weak calm still spare lower twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 whole-veil whole-bare "stood, changed, passes on main's code: twin" \
+  "a test of a file read whole, the comment under its attribute taken off, is asked"
+expect 0 whole-veil whole-bare "Tests that stood, changed: 1." \
+  "and the test between the two of that name is not"
 # In a file read whole a name held twice is asked only where a
 # line of it changed.
 # Main's copy: upper, `Tests that stood, changed: 1.`
