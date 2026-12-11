@@ -258,7 +258,7 @@ mod tests {
         pressed(&mut modes, &[key(KeyCode::Tab, NONE)]);
         let (rows, chosen) = listed(&modes);
         assert_eq!(rows.first().map(String::as_str), Some("quit closes"));
-        assert_eq!((rows.len(), chosen), (15, Some(0)));
+        assert_eq!((rows.len(), chosen), (16, Some(0)));
     }
 
     #[test]
@@ -387,6 +387,45 @@ mod tests {
         modes.places_fit("z", Ok(vec!["~/src/zinc".to_owned()]));
         assert_eq!(noted(&modes), none, "an older ask's answer was said");
         assert_eq!(modes.suggested(), None, "an older ask's places were listed");
+    }
+
+    #[test]
+    fn what_was_said_of_no_places_stays_under_the_next_letter_until_its_answer_comes() {
+        let mut modes = normal();
+        assert!(modes.asks_where("mend the gate"), "the ask wasn't opened");
+        let asks = ["it needs a place: a zone as //PATH, or none", FOR, LEAVES];
+        pressed(&mut modes, &[letter('z')]);
+        modes.places_fit("z", Ok(Vec::new()));
+        let none = ["no place matches z", FOR, LEAVES];
+        assert_eq!(noted(&modes), none);
+        // As the menu stays under the next letter, so do the words
+        // that stand where it would: they don't go and come back.
+        pressed(&mut modes, &[letter('i')]);
+        assert_eq!(noted(&modes), none, "the words left before the answer came");
+        modes.places_fit("zi", Err("the node didn't answer".to_owned()));
+        let unread = ["no places to offer", "the node didn't answer", LEAVES];
+        assert_eq!(noted(&modes), unread);
+        pressed(&mut modes, &[letter('n')]);
+        assert_eq!(
+            noted(&modes),
+            unread,
+            "the words left before the answer came"
+        );
+        modes.places_fit("zin", Ok(vec!["~/src/zinc".to_owned()]));
+        assert_eq!(noted(&modes), asks);
+        // A key that asks for nothing, the line emptied or the caret
+        // gone inside it, has nothing coming to say otherwise.
+        modes.places_fit("zin", Ok(Vec::new()));
+        pressed(&mut modes, &[key(KeyCode::Left, NONE)]);
+        assert_eq!(
+            noted(&modes),
+            asks,
+            "words of the line's end stood inside it"
+        );
+        pressed(&mut modes, &[key(KeyCode::End, NONE)]);
+        modes.places_fit("zin", Ok(Vec::new()));
+        pressed(&mut modes, &[key(KeyCode::Char('u'), CONTROL)]);
+        assert_eq!(noted(&modes), asks, "words of a line stood over none");
     }
 
     #[test]
