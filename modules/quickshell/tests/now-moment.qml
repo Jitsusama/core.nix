@@ -3769,6 +3769,15 @@ ShellRoot {
         const stoodIs = said => one => one.id === `stood:STOOD1:${said}`;
         const stoodOne = now.looks.waiting.find(stoodIs("stood-1")) ?? null;
         const stoodTwo = now.looks.reading.find(stoodIs("stood-2")) ?? null;
+        // Its session wanting Joel, as one that says a look most often does by that
+        // very look: neither is said to block it, which its row's side would say.
+        const stoodWanting = Sessions.wanting;
+        Sessions.wanting = [{ address: "STOOD1", title: "Session S",
+            presence: { session: "s-2", addresses: [] } }];
+        root.same("a look a presence says blocks no session, though its session wants Joel",
+            [stoodOne, stoodTwo].map(one => one === null ? null : now.lookThing(one).blocks),
+            [0, 0]);
+        Sessions.wanting = stoodWanting;
         const stoodFrom = Sessions.steered.length;
         const stoodSent = () => Sessions.steered.slice(stoodFrom).map(one => [one.address,
             one.fields?.act, one.fields?.look, one.fields?.value, one.fields?.raised]);

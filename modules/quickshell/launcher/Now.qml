@@ -2209,9 +2209,13 @@ Provider {
     }
 
     // A look as ForYou.js weighs it, blocking the session that left it
-    // while that session waits on Joel (ForYou.js's lookThing).
+    // while that session waits on Joel (ForYou.js's lookThing). One its
+    // session's presence says blocks none, as a want's look blocks none
+    // (LookWants.js's look): saying a look never stops its session, whose
+    // want is most often that look itself, so one only to read said
+    // "blocks 1 session" at its side (K205V7's read at home, 2026-12-11).
     function lookThing(one) {
-        return ForYou.lookThing(one, wantingHeard);
+        return ForYou.lookThing(one, LookStands.stood(one) ? [] : wantingHeard);
     }
 
     // A look's drawer: its quest, by its title in the index, and that it's
