@@ -26,15 +26,6 @@ pub(in crate::link) const UNSETTLED_LOOKS_MOST: u32 = 8;
 /// at the longest wait, so one that never settles is said again hourly.
 pub(in crate::link) const UNSETTLED_SAID_EVERY: u32 = 450;
 
-/// What a worker's `what` is refused with where the presences held, which
-/// say whose it may be, couldn't be read: dropped, never let through on
-/// a reading that isn't there.
-pub(in crate::link) fn unread_presences(other: &str, what: &str, error: &io::Error) -> Refused {
-    Refused::Dropped(format!(
-        "{other} said {what}, which a worker can't while the presences held go unread: {error}"
-    ))
-}
-
 /// How many looks a pass that is the `passes`th in a row to leave a
 /// worker's unkept waits before the next: two, doubling each time, to
 /// [`UNSETTLED_LOOKS_MOST`].

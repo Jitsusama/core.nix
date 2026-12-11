@@ -171,7 +171,7 @@ use presence::heard::left::left_now;
 use presence::heard::moving::Moving;
 use presence::heard::names::holds_name;
 use presence::heard::refusals::Refusals;
-use presence::heard::unkept::{unjudged, unread_presences};
+use presence::heard::unkept::unjudged;
 use sending::handover::Handover;
 use sending::share::{Doing, exchange_with};
 use starts::{Asked, Asking, Starting};
@@ -10580,6 +10580,15 @@ impl<S: Store> End<S> {
             ),
         }
     }
+}
+
+/// What a worker's `what` is refused with where the presences held, which
+/// say whose it may be, couldn't be read: dropped, never let through on
+/// a reading that isn't there.
+fn unread_presences(other: &str, what: &str, error: &io::Error) -> Refused {
+    Refused::Dropped(format!(
+        "{other} said {what}, which a worker can't while the presences held go unread: {error}"
+    ))
 }
 
 /// The carries the node of `machine` told, read once from `store` to
