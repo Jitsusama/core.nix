@@ -2021,6 +2021,47 @@ mod tests {
     }
 
     #[test]
+    fn a_stub_names_what_its_session_is_judged_by_in_the_order_it_said() {
+        // Proves a stub names its session's addresses as the session
+        // said them, the one it signs with first and each once, and of
+        // more than a presence is judged by only those its own node
+        // judges ([`crate::forage::judged_by`]), whether a home node
+        // tells it or a room tells its maker. Laid by spelling, as each
+        // was until 11 December, the node that held only the stub judged
+        // another 64 than the session's own node did, and reached the
+        // session by none of the names it had taken last.
+        let said = ["ZULU01", "ALFA01", "mike01", "ALFA01"];
+        let many: Vec<String> = (0..70).rev().map(|n| format!("TERN{n:02}")).collect();
+        let many: Vec<&str> = many.iter().map(String::as_str).collect();
+        let presences = [lane("k1", "kestrel", &said), lane("k2", "kestrel", &many)];
+        let judged = crate::forage::judged_by("k2", &json!(many));
+
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
+        let (to_a_maker, _) = beside(&presences, "osprey", &BTreeSet::new());
+
+        assert_eq!(
+            to_tern.stubs["k1"]["addresses"],
+            json!(["ZULU01", "ALFA01", "MIKE01"]),
+            "a home node's stub lists them otherwise than its session said them"
+        );
+        assert_eq!(
+            to_tern.stubs["k2"]["addresses"],
+            json!(judged),
+            "a home node's stub lists other than the 64 its session is judged by here"
+        );
+        assert_eq!(
+            to_a_maker["k1"]["addresses"],
+            json!(["ZULU01", "ALFA01", "MIKE01"]),
+            "a room's stub lists them otherwise than its session said them"
+        );
+        assert_eq!(
+            to_a_maker["k2"]["addresses"],
+            json!(judged),
+            "a room's stub lists other than the 64 its session is judged by here"
+        );
+    }
+
+    #[test]
     fn a_link_is_told_no_more_than_its_caps() {
         // Proves no more than MOST_FROM of one machine's sessions are told
         // a link, the first by their ids, and the rest are said unsaid.
