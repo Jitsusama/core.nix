@@ -2236,6 +2236,50 @@ QtObject {
                 SessionStarts.resuming("pi", "s-2", true, "m-1:high")],
             ["'/a b/pi' --session s-1", "pi --session-id s-2 --model m-1:high"]);
 
+        // Which of the last boot's sessions the shell's start brings back
+        // by itself (Sessions.qml's bootBrings): those held here, once,
+        // opened unfocused, as it first starts in a boot; null while
+        // nothing is decided, and none once it is decided with none to bring.
+        const ended = [{ id: "s-sat", way: "boot" }, { id: "s-adrift", way: "boot" },
+            { id: "s-held", way: "boot", focused: true },
+            { id: "s-far", way: "boot", machine: "lighthouse" }];
+        const booted = fields => SessionStarts.bootsOwn(Object.assign({ before: "b-1",
+            boot: "b-2", done: false, heard: true, lost: ended, counted: 4,
+            rows: { "s-adrift": { gone: true } }, restoring: "b-1",
+            kept: { "s-sat": { workspace: 1 } } }, fields));
+        const none = { go: [], waits: "" };
+        expect("a first start in a boot brings back what the boot before ended, each "
+            + "unfocused, told nothing and as none he asked for, whatever its entry says, but one "
+            + "whose folder is gone and one another machine holds", booted({}),
+            { go: [{ id: "s-sat", way: "boot", quiet: true, focused: false, untold: true },
+                { id: "s-held", way: "boot", focused: false, quiet: true, untold: true }],
+                waits: "" });
+        expect("and leaves each as it was listed", ended[0], { id: "s-sat", way: "boot" });
+        expect("a shell started again in the same boot decides nothing",
+            booted({ before: "b-2" }), null);
+        expect("nor the first shell to note a boot, which found none noted",
+            booted({ before: "" }), null);
+        expect("nor one that can't say which boot this is", booted({ boot: "" }), null);
+        expect("nor one that decided already", booted({ done: true }), null);
+        expect("nor one the node hasn't answered, which knows none running or parked here",
+            booted({ heard: false }), null);
+        expect("nor one the daemon hasn't named the boot it restores to, with any or none, "
+            + "nor one it names another boot than the one noted to",
+            [booted({ restoring: "" }), booted({ restoring: "", lost: [], counted: undefined }),
+                booted({ restoring: "b-0" })], [null, null, null]);
+        expect("while the daemon's list is still arriving, short or uncounted, none is decided",
+            [booted({ counted: 5 }), booted({ counted: undefined }),
+                booted({ lost: ended.slice(0, 2) })], [null, null, null]);
+        expect("with none of the boot's left it is decided that none comes, whatever was kept, "
+            + "so one listed later isn't brought",
+            [booted({ lost: [], counted: 0 }), booted({ lost: [], counted: undefined }),
+                booted({ lost: [], counted: 0, kept: {} })], [none, none, none]);
+        expect("as it is with every folder gone",
+            booted({ lost: ended.slice(1, 2), counted: 1 }), none);
+        const unkept = { go: [], waits: "the boot before this one kept no places" };
+        expect("where the boot before kept no places they wait for his press, which is said",
+            [booted({ kept: {} }), booted({ kept: undefined })], [unkept, unkept]);
+
         // What the node is asked where a session is begun again through
         // it, and how its answers and its holds are read (Sessions.qml's
         // begunAgain).

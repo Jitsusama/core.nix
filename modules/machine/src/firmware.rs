@@ -53,6 +53,24 @@ const FLAGS: [(u32, &str); 38] = [
     (53, "install-skip-version-check"),
 ];
 
+/// The feature fwupd is told its asker has (`SetFeatureFlags`): it shows
+/// a device's problems (`ShowProblems`, libfwupd/fwupd-enums.rs, since
+/// fwupd 1.8.1). fwupd hides a device for as long as anything holds its
+/// update back, the charger out or the lid shut, and offers a hidden one
+/// nothing unless its asker said so (`fu_engine_get_releases_for_device`,
+/// fwupd 2.1.9), so an update held back would read as none offered.
+pub const SHOWS_PROBLEMS: u64 = 1 << 7;
+
+/// A device's flags that say it takes updates: updatable, or hidden
+/// while something holds its update back (`fu_device_is_updatable`).
+const UPDATABLE: u64 = 1 << 1 | 1 << 37;
+
+/// Whether fwupd would offer a device with these flags anything, so it's
+/// worth asking: one that takes updates, hidden or not.
+pub fn takes_updates(flags: Option<u64>) -> bool {
+    flags.is_some_and(|flags| flags & UPDATABLE != 0)
+}
+
 /// What keeps fwupd from updating a device, by its bits.
 const PROBLEMS: [(u32, &str); 15] = [
     (0, "system-power-too-low"),
@@ -331,6 +349,23 @@ fn attribute(said: &Value) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_device_that_takes_updates_is_asked_hidden_or_not() {
+        for (flags, asked, what) in [
+            (Some(1 << 1), true, "an updatable device"),
+            (
+                Some(1 | 1 << 8 | 1 << 37),
+                true,
+                "one hidden while its update is held back",
+            ),
+            (Some(1 | 1 << 5), false, "one that takes none"),
+            (None, false, "one with no flags"),
+        ] {
+            assert_eq!(takes_updates(flags), asked, "whether {what} is asked");
+        }
+        assert_eq!(SHOWS_PROBLEMS, 128, "fwupd's ShowProblems");
+    }
 
     #[test]
     fn a_mask_says_its_names() {
