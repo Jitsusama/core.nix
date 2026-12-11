@@ -22741,30 +22741,31 @@ the most a link names of them to the machine that made it; where its
 README or that of a quest above it here is no plain file or can't be
 read; where a quest above it here isn't shared here, since the README
 that names one is the seat's to write, and that one is asked for
-first; and where its handover is a link, holds a `.git` that is no
-folder of plain files, or can't be shared as it stands. A mark of a
-person's stop that can't be told to be there or not is read as there,
-and the ledger of a quest above that can't be looked at as that quest
-not shared: each refuses so, and the node says no line of it. Where a
-file of the node's own can't be read or kept, the answer says only
-that nothing is known shared and the node's log alone says why, with
-the quest unless that file is the record of which machine made this
-one; the quest may then stand shared without its handover, which no
-seat's ask mends. Where the node's share ends before it answers, the
-answer says that and that nothing is known shared, and the node says
-no line of its own of it. One shared already, whole or as a quest
-above another, is left as it is: the answer says which, and how many
-of its files the machine that made the room has said it holds or was
-seen to take, and one shared only as a quest above another is made
-whole by no seat's ask. It answers `{"Ok": {"Shared": {"quest",
-"said"}}}`, `said` a sentence, or `{"Err": "why"}`, one line. Of one
-shared by the ask the sentence says that the machine that made the
-room takes it up at its next look where it holds no quest of that id
-and fewer than 64 quests this room began stand there, which the room
-can't count, and never that that machine holds it. The node's log says
-each quest so shared, once. A share on a connection holding a presence
-is refused. Of a node from before it took one, the command says so,
-and what shares the quest meanwhile.
+first; where its scratch folder is a link, which only a share asked by
+the node's own account follows, or can't be looked at; and where its
+handover is a link, holds a `.git` that is no folder of plain files,
+or can't be shared as it stands. A mark of a person's stop that can't
+be told to be there or not is read as there, and the ledger of a quest
+above that can't be looked at as that quest not shared: each refuses
+so, and the node says no line of it. Where a file of the node's own
+can't be read or kept, the answer says only that nothing is known
+shared and the node's log alone says why, with the quest unless that
+file is the record of which machine made this one; the quest may then
+stand shared without its handover, which no seat's ask mends. Where
+the node's share ends before it answers, the answer says that and that
+nothing is known shared, and the node says no line of its own of it.
+One shared already, whole or as a quest above another, is left as it
+is: the answer says which, and how many of its files the machine that
+made the room has said it holds or was seen to take, and one shared
+only as a quest above another is made whole by no seat's ask. It
+answers `{"Ok": {"Shared": {"quest", "said"}}}`, `said` a sentence, or
+`{"Err": "why"}`, one line. Of one shared by the ask the sentence says
+that the machine that made the room takes it up at its next look where
+it holds no quest of that id and fewer than 64 quests this room began
+stand there, which the room can't count, and never that that machine
+holds it. The node's log says each quest so shared, once. A share on a
+connection holding a presence is refused. Of a node from before it
+took one, the command says so, and what shares the quest meanwhile.
 
 ### A Worker's Gate
 
