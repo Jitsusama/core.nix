@@ -6,7 +6,9 @@
 //! and a machine where a carry of this node's failed at its start or
 //! its answer within the half hour is carried to by no look, by the
 //! record of carries as each look reads it, so a node started again
-//! holds the same.
+//! holds the same; a share holds its machine only where the line
+//! kept of it says the failure arose there, and a start this node
+//! refused itself, kept as arisen here, holds none.
 
 use std::collections::BTreeSet;
 
@@ -290,4 +292,77 @@ async fn a_failure_that_says_nothing_of_a_machine_now_holds_no_carry_to_it() {
             "{case}: tern takes the next: {lines:?}"
         );
     }
+}
+
+/// Adds to `carries` the node's own line that the carry `id` failed
+/// at `step`, said at `said`, with the word its writer keeps beside
+/// the step of where the failure arose.
+fn fails_where(carries: &Path, id: &str, (step, arose): (&str, &str), said: jiff::Timestamp) {
+    let mut failure = kept::failure(id, (step, "nothing answered there"), None, said);
+    failure["where"] = json!(arose);
+    let kept = fs::read_to_string(carries).expect("the carries read");
+    fs::write(carries, format!("{kept}{failure}\n")).expect("the failure is kept");
+}
+
+/// The lines of skiff's looks ([`looks_after_a_failure`]) where its
+/// record holds its own carry to tern and one line that the carry
+/// failed at `step`, said eight minutes ago, its failure arisen
+/// where `arose` says; with when that line was said.
+async fn looks_after_one_where(
+    socket: &Path,
+    (step, arose): (&str, &str),
+) -> (Vec<Value>, jiff::Timestamp) {
+    let own = ease::by("skiff");
+    let (shared, carries, id, now) = after_a_carry(socket, (&own, "tern"), 20).await;
+    let said = now - jiff::SignedDuration::from_mins(8);
+    fails_where(&carries, &id, (step, arose), said);
+    let mut easing = begun_from(&carries, now);
+    let began = now - jiff::SignedDuration::from_mins(12);
+    let lines = looks_from(&shared, &mut easing, began, (0, 13), true).await;
+    (lines, said)
+}
+
+// Our council on the hold above (000295, 11 December 2026), a term
+// of the mover's turn-on: a carry whose share failed because the
+// room never came to hold the handover held nothing, so that room
+// was still handed the next session each five minutes, each closed
+// here and started here again. The carry's writer now says beside
+// the step that the failure arose there, and such a share holds the
+// room as a failed start does; the look says the share, not a start.
+#[tokio::test]
+async fn a_share_the_room_never_held_holds_that_room() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (lines, said) = looks_after_one_where(&socket, ("share", "there")).await;
+    assert!(
+        lines.iter().all(|line| line["choice"] != "carry"),
+        "tern never held the handover minutes ago, and none goes there: {lines:?}"
+    );
+    let why = lines.last().and_then(|line| line["why"].as_str());
+    assert!(
+        why.is_some_and(|why| why.contains(&held("share", said))),
+        "and its last line says what holds tern, as the carry's share: {lines:?}"
+    );
+}
+
+// The same council, the other term: the node keeps a start that
+// began nowhere by one step, `start-unsent`, whether the room
+// refused the arrival or this node refused the start itself as it
+// admitted it: the person's stop, the limits pacing agents, its own
+// placement answering nowhere. The second held the room its half
+// hour, and the look said a carry «failed at its start» at a room
+// that was asked nothing: a stop of the person's own, laid to the
+// room. Where the writer says the failure arose here, no machine
+// is held.
+#[tokio::test]
+async fn a_start_this_node_refused_itself_holds_no_machine() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (lines, _) = looks_after_one_where(&socket, ("start-unsent", "here")).await;
+    let last = lines.last().expect("a line");
+    assert_eq!(
+        (&last["choice"], &last["to"]),
+        (&json!("carry"), &json!("tern")),
+        "tern was asked nothing, so it takes the next: {lines:?}"
+    );
 }
