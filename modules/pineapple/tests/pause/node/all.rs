@@ -133,7 +133,7 @@ fn a_room_that_holds_no_stop_on_everything_is_let_go_and_one_that_may_is_asked_a
     let unknown = "unknown: slow didn't answer within 30 s (exit status: 75)";
     let (away, full, slow) = (
         said(
-            "stop",
+            "reach it to stop",
             "unreached: no link reaches away now (exit status: 69)",
         ),
         said(

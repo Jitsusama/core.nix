@@ -1,6 +1,7 @@
 //! What a daemon minds, from look to look, of an undo whose record
 //! couldn't be written: what it undid isn't undone again, what it left
-//! is tried again each minute, and so is the writing.
+//! is tried again each minute, and so is the writing. What waits longer,
+//! machines out of reach alone being left, is in src/pause/undoing.rs.
 
 use std::fs;
 use std::path::{Path, PathBuf};
