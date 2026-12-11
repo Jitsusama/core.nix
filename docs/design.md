@@ -2418,8 +2418,10 @@ works the same way everywhere.
   ringing to an empty room for the hour after his last key, where
   something keeps the screen unlocked. The desktop says the same
   reading in `$XDG_RUNTIME_DIR/quickshell-still` for what outside it
-  asks whether he's at the machine: the word, still or here, and its
-  times, and nothing of what he typed or where. Nor
+  asks whether he's at the machine: the word, still or here, its
+  times, and whether the lock is asked for or up, since keys at a
+  locked screen are a password being typed, by him or not; and nothing
+  of what he typed or where. Nor
   does it sound while the screen is locked, from the lock being asked
   for until it is let go (his words, 2026-12-11: "my machine being
   locked would be another example. under any of those we should be
