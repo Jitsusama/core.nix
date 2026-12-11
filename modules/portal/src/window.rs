@@ -5970,11 +5970,23 @@ mod tests {
         assert_eq!(style(11), style(12), "a row not written is lit");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         assert_eq!(opened.rows()[9..13], cell[..], "the menu outlived the line");
-        // The cells a command takes stand over where one is written.
+        // The cells a command takes are listed as their name is
+        // typed, over where one is written, and none is written.
         opened.type_in(":e LA");
-        opened.press(KeyCode::Tab, KeyModifiers::NONE);
         let rows = opened.rows();
         let cells = ["   LANES2  Lanes", "   NEARBY  lanes Are Woven"];
+        assert_eq!(rows[10..12], cells, "not listed as typed");
+        assert_eq!(rows[14], ":e LA");
+        // A name none of them fits lists nothing, and says nothing.
+        opened.type_in("zz");
+        let rows = opened.rows();
+        assert_eq!(rows[9..13], cell[..], "none fits and something is listed");
+        assert_eq!(sides(&rows[13]).0, "CMD");
+        opened.press(KeyCode::Backspace, KeyModifiers::NONE);
+        opened.press(KeyCode::Backspace, KeyModifiers::NONE);
+        assert_eq!(opened.rows()[10..12], cells, "not listed again");
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        let rows = opened.rows();
         assert_eq!(rows[10..12], cells);
         assert_eq!(rows[14], ":e LANES2");
         assert_eq!(sides(&rows[13]), ("CMD", "W 1 needs you"));

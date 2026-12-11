@@ -8,6 +8,8 @@
 //! could come to be, each with what it does, none chosen until a key
 //! of the menu's chooses one; and whatever Tab went on to offer, a
 //! buffer, a cell or a place, is listed with the one written chosen.
+//! A buffer's or a cell's name being typed after its command lists
+//! those it could be as it's typed too, none chosen, as there.
 //! Nothing is listed over an empty line, as there, where Tab lists
 //! them all.
 
@@ -33,7 +35,43 @@ pub struct Suggested {
     pub from: usize,
 }
 
+/// What the window listed as able to finish the name typed after a
+/// command, and the line it listed them for: they're shown while the
+/// line still reads so, and no longer.
+#[derive(Debug)]
+pub(super) struct Listed {
+    typed: String,
+    rows: Vec<Row>,
+}
+
 impl Modes {
+    /// Takes the cells that could finish the name being typed after
+    /// a command, each by its address and its name, to list over the
+    /// line as it now reads. None is written: Tab asks for them
+    /// again and writes its first.
+    pub fn fitted(&mut self, cells: Vec<(String, String)>) {
+        let Mode::Command(typed) = &self.mode else {
+            return;
+        };
+        let row = |(word, about)| Row { word, about };
+        self.listed = Some(Listed {
+            typed: typed.clone(),
+            rows: cells.into_iter().map(row).collect(),
+        });
+    }
+
+    /// The cells listed for the line as it reads, under where the
+    /// name they would finish begins.
+    fn fitting(&self, typed: &str) -> Option<Suggested> {
+        let listed = self.listed.as_ref()?;
+        let (_, rest) = split(typed.trim_start());
+        (listed.typed == typed && !listed.rows.is_empty()).then(|| Suggested {
+            rows: listed.rows.clone(),
+            chosen: None,
+            from: typed.len() - rest.trim_start().len(),
+        })
+    }
+
     /// What the menu over the command line lists now, where anything
     /// could finish what's typed there.
     pub fn suggested(&self) -> Option<Suggested> {
@@ -61,7 +99,10 @@ impl Modes {
         }
         let line = typed.trim_start();
         let (name, rest) = split(line);
-        if name.is_empty() || !rest.is_empty() {
+        if !rest.is_empty() {
+            return self.fitting(typed);
+        }
+        if name.is_empty() {
             return None;
         }
         let over = self.over.is_some();
@@ -86,6 +127,7 @@ mod tests {
 
     use super::super::tests::{letter, normal};
     use super::*;
+    use crate::modes::Does;
     use crate::pressed::{CONTROL, NONE, SHIFT, key, pressed};
 
     /// What stands once `keys` are pressed in Normal, a letter each.
@@ -156,6 +198,37 @@ mod tests {
         assert_eq!(listed(&modes), (rows.to_vec(), Some(1)));
         // The addresses stand over where one is written on the line.
         assert_eq!(modes.suggested().map(|menu| menu.from), Some(7));
+    }
+
+    #[test]
+    fn a_cell_s_name_being_typed_asks_which_fit_and_lists_them_while_the_line_reads_so() {
+        let lists = |said: &str, every: bool| {
+            let said = said.to_owned();
+            vec![Does::Lists { said, every }]
+        };
+        let mut modes = after(":b g");
+        assert_eq!(pressed(&mut modes, &[letter('a')]), lists("ga", false));
+        assert_eq!(modes.suggested(), None, "listed before the window said");
+        let cells = [("GATE01", "Gate on a Room"), ("GATE02", "Gate Two")];
+        let cells = cells.map(|(address, called)| (address.to_owned(), called.to_owned()));
+        modes.fitted(cells.to_vec());
+        let rows = ["GATE01 Gate on a Room", "GATE02 Gate Two"].map(str::to_owned);
+        assert_eq!(listed(&modes), (rows.to_vec(), None), "none is written yet");
+        assert_eq!(modes.suggested().map(|menu| menu.from), Some(2));
+        // The list was for the line as it read: a letter more asks
+        // again, and nothing is listed until the window answers.
+        assert_eq!(pressed(&mut modes, &[letter('t')]), lists("gat", false));
+        assert_eq!(modes.suggested(), None, "a list outlived its line");
+        modes.fitted(Vec::new());
+        assert_eq!(modes.suggested(), None, "none fitting listed something");
+        // `:e` takes any cell, asked for as soon as its name can
+        // begin; a command that takes no cell asks nothing.
+        let mut modes = after(":e");
+        assert_eq!(pressed(&mut modes, &[letter(' ')]), lists("", true));
+        modes.fitted(cells.to_vec());
+        assert_eq!(listed(&modes), (rows.to_vec(), None));
+        let mut modes = after(":q");
+        assert_eq!(pressed(&mut modes, &[letter(' ')]), []);
     }
 
     #[test]
