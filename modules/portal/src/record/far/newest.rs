@@ -179,9 +179,10 @@ mod tests {
             // The block before fails once, and is asked for again.
             vec![entering(), failed],
             answer(&[two, caught("e2", true)]),
-            answer(&[]),
-            answer(&[one, caught("e1", false)]),
+            // The record gains an entry while the talk before comes.
             answer(&[five]),
+            answer(&[one, caught("e1", false)]),
+            answer(&[]),
         ];
         let node = Node::of("record-far-newest", answers);
         let mut shown = Vec::new();
@@ -201,8 +202,9 @@ mod tests {
             "nothing asked for at once of a node that failed"
         );
         assert_eq!(said(far.page()), newest, "the page stands");
-        assert_eq!(far.more().ok(), Some(false), "a block, and more before it");
-        assert_eq!(said(far.page()), newest, "nothing moved under him");
+        assert_eq!(far.more().ok(), Some(true), "a block, and an entry gained");
+        let gained = [newest[0], newest[1], newest[2], "Person e5: Five"];
+        assert_eq!(said(far.page()), gained, "under what he read, which stands");
         assert!(far.owed(), "the block before is owed");
         assert_eq!(far.more().ok(), Some(true), "the record's first is read");
         let whole = [
@@ -221,9 +223,27 @@ mod tests {
             before("e3"),
             json!({"lean": true, "after": "e4"}),
             before("e2"),
-            json!({"lean": true, "after": "e4"}),
+            json!({"lean": true, "after": "e5"}),
         ];
         assert_eq!(node.asked(), asked, "what each ask was for");
+    }
+
+    #[test]
+    fn a_block_that_begins_no_further_back_is_none_and_the_page_stands() {
+        let three = entry(&typed("e3", "Three"));
+        let answers = vec![
+            answer(&[three, caught("e3", true)]),
+            // A reader that says more is before the entry asked
+            // before, and none of it, would be asked for ever.
+            answer(&[caught("e3", true)]),
+        ];
+        let node = Node::of("record-far-stuck", answers);
+        let mut far = read(&node.socket()).expect("the node says the record's newest");
+        let why = far.more().expect_err("no block was read").to_string();
+        assert_eq!(why, "the node said none of the entries before those read");
+        assert!(!far.owed(), "nothing asked for at once");
+        let coming = format!("Missing : {COMING}");
+        assert_eq!(said(far.page()), [&coming, "Person e3: Three"], "it stands");
     }
 
     #[test]
