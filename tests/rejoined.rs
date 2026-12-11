@@ -1496,7 +1496,7 @@ fn a_join_at_a_terminal_its_ssh_left_raw_leaves_it_as_the_command_began() {
 #[test]
 fn a_window_stays_on_a_terminal_left_answering_at_once_and_says_once_its_session_is_unlisted() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    stand_ins_ending(dir.path(), 1, "exit 7");
+    stand_ins_failing(dir.path(), 1, "exit 7");
     let node = dir.path().join("work.sock");
     let lists = node_relisting(
         &node,
@@ -1533,7 +1533,7 @@ fn a_window_stays_on_a_terminal_left_answering_at_once_and_says_once_its_session
     );
     assert_eq!(
         window.ends(),
-        Some(3),
+        Some(9),
         "as that join ended, the node saying nothing of its session: {:?}",
         window.said
     );
