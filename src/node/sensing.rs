@@ -5311,6 +5311,47 @@ mod tests {
         gathering.abort();
     }
 
+    // Where a room's lane said a move first, the node's own reader
+    // saying the same found nothing moved, so the parked cell sensing
+    // it was never woken for that move at all.
+    #[tokio::test(start_paused = true)]
+    async fn a_parked_cell_is_woken_once_its_own_reader_says_what_a_lane_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let dir = fs::canonicalize(dir.path()).expect("its real path");
+        let dir = dir.as_path();
+        let shared = sensing_node(dir);
+        let (gathering, wake) = gathering_for_a_parked_cell(dir, &shared, &["CCCCCC"]).await;
+        let moved = json!({"unit": format!("{TERN}/12"), "fields": {"draft": "no"}});
+
+        let said = shared
+            .lanes_found("changes".to_owned(), vec![moved.clone()])
+            .await;
+        assert!(said.is_ok(), "the lane's word is taken: {said:?}");
+        tokio::time::sleep(Duration::from_secs(31)).await;
+        let unasked = questions_to(&shared, "@CCCCCC");
+        assert!(
+            unasked.is_empty(),
+            "a lane's word alone asked it: {unasked:?}"
+        );
+
+        let found = shared.sensing.tray.found("changes", &[moved], 2_000);
+        assert_eq!(
+            found.map(|found| found.same),
+            Ok(1),
+            "the node's own reader finds what the lane said"
+        );
+        tokio::time::sleep(Duration::from_secs(31)).await;
+        let asked = questions_to(&shared, "@CCCCCC");
+        assert_eq!(
+            asked.len(),
+            1,
+            "the node's own word of the lane's move asked it {} times",
+            asked.len()
+        );
+        assert!(wake.exists(), "the node's own word of it woke nothing");
+        gathering.abort();
+    }
+
     /// The node under `dir` once it has gathered the senses of the one
     /// cell `address`, whose pi `owner` began in `environ` naming no
     /// fence and says a sense of tern, open to every cell, and one of
