@@ -192,6 +192,8 @@ impl Waiting {
 /// link left again is let go at the same time whichever look finds
 /// it; and what a standing link took up is none of this, since
 /// taking it left none kept.
+///
+/// [`super::settle_left`]: crate::link::presence::heard::left::settle_left
 pub(super) fn let_go_lapsed(store: &impl Store, machine: &str) {
     let lapsed = store.take_waited(machine, Some(WAITS_FOR));
     if lapsed.is_empty() {

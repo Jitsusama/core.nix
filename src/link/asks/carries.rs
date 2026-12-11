@@ -6,9 +6,7 @@
 use crate::carry::kept;
 use crate::link::asks::asked_back::{AskedBack, names_its_own};
 use crate::link::tally::Counted;
-use crate::link::{
-    Arrivals, End, Frame, Here, asked_said, carried_in, membership, refusal, send, starts,
-};
+use crate::link::{Arrivals, End, Frame, Here, asked_said, membership, refusal, send, starts};
 use crate::share::exchange::Places;
 use crate::store::Store;
 use crate::wire::Start;
@@ -207,19 +205,6 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         self.store.put_told_carries(&self.other, told)
-    }
-
-    /// Whether this machine's node carried `session` to the other end's
-    /// machine within the last day, as the carries it told of say, or why
-    /// they can't be read. Those are kept in the store before the carry's
-    /// start is asked, and stand through a link that drops, as an end's
-    /// own word of the starts it asked wouldn't.
-    pub(in crate::link) fn carried_to_it(&self, session: &str) -> io::Result<bool> {
-        carried_in(
-            &self.store.told_carries_of(&self.here),
-            &self.other,
-            session,
-        )
     }
 
     /// Why a carry of `quest`'s sessions to `to` is asked of no worker

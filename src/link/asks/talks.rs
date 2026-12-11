@@ -11,9 +11,10 @@ use std::sync::Arc;
 use serde_json::Value;
 use tokio::io::AsyncWrite;
 
+use crate::link::presence::heard::unkept::looks_after;
 use crate::link::steers::{self, Replies};
 use crate::link::tally::Counted;
-use crate::link::{End, Frame, LOOK_EVERY, looks_after, send};
+use crate::link::{End, Frame, LOOK_EVERY, send};
 use crate::store::{Reading, Store};
 use crate::wire::Response;
 
@@ -115,7 +116,7 @@ impl<S: Store> End<S> {
     /// the next look. So while the writing fails in more talks than
     /// are counted, a look still asks for one or two of them.
     ///
-    /// [`UNSETTLED_LOOKS_MOST`]: crate::link::UNSETTLED_LOOKS_MOST
+    /// [`UNSETTLED_LOOKS_MOST`]: crate::link::presence::heard::unkept::UNSETTLED_LOOKS_MOST
     pub(in crate::link) fn keep_replies(&mut self, replies: &Replies) {
         let Some(inboxes) = self.inboxes.as_deref() else {
             return;
