@@ -487,6 +487,7 @@ pub(in crate::node::worker) mod beside;
 mod counted;
 mod ended;
 mod kept;
+mod made_there;
 pub(in crate::node::worker) mod named;
 mod no_repository;
 mod shown;

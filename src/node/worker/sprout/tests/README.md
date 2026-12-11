@@ -21,6 +21,16 @@ to an area, each a module of `tests.rs` that shares its helpers:
   agent fence opens a secret or a forge, or the hold wasn't said
   looser than strict by the node's word alone, with the log saying
   which bar held it.
+- `made_there.rs`: a lane's own folder where its sessions run as
+  another account than the node's, whose home the node can't write.
+  A machine that declares the program that makes one has the lane's
+  launcher run it for the sprout by name before the lane's command,
+  which begins in the folder printed, at each run of it; a program
+  that fails, prints nothing or prints no folder the words can enter
+  leaves the command to begin in its sessions' home, saying so. A
+  machine that declares none begins the lane in that home as before,
+  and a node whose own account runs its sessions makes the folder
+  itself whatever is declared.
 - `named.rs`: which machine a sprout beside may name. A room is one
   whose own node says no person works there, or one the machine that
   made this one names in the record it keeps here of the machines it

@@ -3956,6 +3956,31 @@ mod tests {
         }
     }
 
+    // A room's sessions run as another account than its node's, whose
+    // home the node can't write, so a lane asked for with no repository
+    // had no folder of its own there (a trial of 11 December 2026). The
+    // machine declares the program that makes one beside its cut.
+    #[test]
+    fn a_machine_declares_what_makes_a_sprouts_own_folder_beside_its_cut() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        fs::write(
+            &file,
+            r#"{"reach": ["internet"], "outlives": [], "costs_money": true, "taints": [],
+                "trees": {"cut": "/nix/store/cut/bin/cut", "own": "/nix/store/own/bin/own"}}"#,
+        )
+        .expect("the configuration is written");
+        let said = serde_json::to_value(read(&file).expect("it reads")).expect("it says itself");
+        assert_eq!(
+            said["trees"]["own"], "/nix/store/own/bin/own",
+            "the program reads as declared, and is said again when written out"
+        );
+        assert_eq!(
+            said["trees"]["cut"], "/nix/store/cut/bin/cut",
+            "beside the way to cut a tree"
+        );
+    }
+
     // Whatever packs the machines that cost money drains the emptiest,
     // and no machine could say it must stay: the one a realm's builds
     // are signed on, or one holding work no other machine can take.
