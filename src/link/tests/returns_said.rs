@@ -31,6 +31,8 @@ enum Answers {
     Saying(Option<Returned>),
     /// With an error of its own.
     Failing,
+    /// As a node older than the ask does.
+    Older,
 }
 
 /// What kestrel's node says of `0e50`: that it stood in `before`,
@@ -80,6 +82,10 @@ fn returns_node(
                                     .collect(),
                             )),
                             Answers::Failing => Err("the rows can't be read".to_owned()),
+                            Answers::Older => Err(format!(
+                                "not a request: unknown variant `Returns`, expected one \
+                                 of `Health`, `Place`: {line}"
+                            )),
                         }
                     }
                     Ok(crate::wire::Request::StartedBy(_)) => {
@@ -195,5 +201,31 @@ async fn what_a_node_last_said_of_a_return_stands_while_it_cannot_say() {
         kept(&skiff, RETURNING_AS)["was"],
         "hold01",
         "and so does its return"
+    );
+}
+
+// An end may run against a node older than the ask, as a room's does
+// between a take of the one and of the other. That node answers as it
+// answers any request it can't read, and the presence crosses all the
+// same, with neither word beside it: read once the refusal is taken
+// and a keep has asked and been refused again.
+#[tokio::test(start_paused = true)]
+async fn a_node_older_than_the_ask_of_returns_holds_back_no_presence() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let node = dir.path().join("node.sock");
+    let (_answers, answering) = watch::channel(Answers::Older);
+    let (asked, _asks) = mpsc::unbounded_channel();
+    returns_node(&node, answering, asked);
+    let (skiff, _ends) = holding_kestrel(dir.path(), node);
+
+    until(&skiff, |store| !store.presences().is_empty()).await;
+    tokio::time::sleep(KEEP_EVERY + PATIENCE).await;
+    assert!(
+        !skiff.presences().is_empty(),
+        "its presence stands through what its node refused"
+    );
+    assert!(
+        kept(&skiff, BEFORE_AS).is_null() && kept(&skiff, RETURNING_AS).is_null(),
+        "with neither word its node couldn't say"
     );
 }

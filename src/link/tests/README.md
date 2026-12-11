@@ -54,7 +54,8 @@ grow no further:
   its end of a link. The end asks its node by the session's id, apart
   from its loop, and both words cross beside the presence; a word the
   node moves or takes back crosses by the next minute's keep, and what
-  it last said stands while it can't say.
+  it last said stands while it can't say. A node older than the ask
+  holds back no presence.
 - `stops_kept.rs`: a stop's record asked kept or dropped. An end hands
   it to its node only for the machine that made this one, over a key a
   hand pinned, and each way it ends is told by a word of its own.
