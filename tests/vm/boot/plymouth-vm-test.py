@@ -274,11 +274,9 @@ def asking(machine: BaseMachine, values: dict[str, Any]) -> Boot:
 
 @pytest.fixture(scope="module")
 def held(asking: Boot) -> Boot:
-    """Give the machine with its disk opened by the passphrase and its boot held there.
-
-    The splash is the one the initrd started, on the disk's system now, and plymouth.nix's job
-    keeps the greeter from taking the screen from it.
-    """
+    """Give the machine with its disk opened by the passphrase and its boot held there."""
+    # The splash is the one the initrd started, on the disk's system now, and plymouth.nix's job
+    # keeps the greeter from taking the screen from it.
     asking.machine.send_chars(f"{asking.passphrase}\n")
     return asking
 
@@ -334,13 +332,11 @@ def test_a_wrong_one_is_refused_in_the_alert_frame(asking: Boot) -> None:
 
 
 def test_what_the_boot_waits_on_is_said_once_the_disk_is_open(held: Boot) -> None:
-    """What the boot waits on is said once the disk is open, by the splash the initrd started.
-
-    That splash read its fonts in the initrd and holds their folder's name, and without the
-    folder on the disk's system too it drew each letter as an empty box.
-    """
-    # Read off this screen, the last two words have come out run together, so the space
-    # between them may be missing.
+    """What the boot waits on is said once the disk is open, by the splash the initrd started."""
+    # That splash read its fonts in the initrd and holds their folder's name, and without the
+    # folder on the disk's system too it drew each letter as an empty box. Read off this
+    # screen, the last two words have come out run together, so the space between them may
+    # be missing.
     held.machine.wait_for_text("waiting on something to ?start", timeout=READING)
     held.shoot("waiting-after-the-disk")
 
