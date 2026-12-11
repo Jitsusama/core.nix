@@ -191,10 +191,12 @@ struct Stood {
     /// When the cell was first seen to have cleared what scrolled
     /// off, while it hasn't drawn as many lines again.
     cleared: Option<Instant>,
-    /// Whether the cursor has been put on his line among those such
-    /// a cell has drawn so far, which is done the once: a key of his
-    /// goes from there, and no later look takes it back.
-    found: bool,
+    /// How far down such a cell's talk the cursor stands, once it
+    /// has been put on his line among those drawn so far, which is
+    /// done the once: a key of his goes from there, and no later
+    /// look takes it back. Only the cell clearing again takes the
+    /// cursor from there with no key of his, and it's put once more.
+    found: Option<i64>,
 }
 
 impl Stood {
@@ -216,8 +218,17 @@ impl Stood {
             last: (line.clamp(top, bottom).0..bottom.0).all(wraps),
             other: screen.mode().contains(TermMode::ALT_SCREEN),
             cleared: None,
-            found: false,
+            found: None,
         }
+    }
+
+    /// How far down the cell's talk the cursor is, counted from the
+    /// first line the screen keeps: what stays as lines are added
+    /// under it, the screen taking the cursor up with its line.
+    fn down(self) -> i64 {
+        i64::try_from(self.off)
+            .unwrap_or(i64::MAX)
+            .saturating_add(i64::from(self.line))
     }
 
     /// Puts what's shown and the cursor on the lines they were on,
@@ -746,17 +757,27 @@ impl Joined {
     /// as the count puts him. A selection's end and a search being
     /// typed are left to the count, which they're counted by too.
     fn finds(&self, screen: &mut Term<Listener>, was: Stood) {
-        if screen.selection.is_some() || self.seeking().typed() {
-            return;
-        }
         let put = screen.vi_mode_cursor.point.line.0;
+        self.finds_near(screen, was, put);
+    }
+
+    /// Puts him on the rows that read as his did and are nearest
+    /// the line `near`, which is where the count would have him: a
+    /// line the screen may not hold, where the talk was drawn again
+    /// too short to reach it. Whether they were found.
+    fn finds_near(&self, screen: &mut Term<Listener>, was: Stood, near: i32) -> bool {
+        if screen.selection.is_some() || self.seeking().typed() {
+            return false;
+        }
         let found = self
             .read()
             .as_ref()
-            .and_then(|read| read::found(screen, read, put));
+            .and_then(|read| read::found(screen, read, near));
+        let put = screen.vi_mode_cursor.point.line.0;
         if let Some(line) = found.filter(|line| *line != put) {
             was.put_on(screen, line);
         }
+        found.is_some()
     }
 
     /// What `g v` goes by.
@@ -837,7 +858,13 @@ impl Joined {
                 cleared: was.cleared,
                 ..on
             },
-            Some(was) if owed => was,
+            // A key pressed once he's been put on his line went
+            // from there, and it's where the key left him that the
+            // cursor is then known to stand.
+            Some(was) if owed => Stood {
+                found: was.found.map(|_| on.down()),
+                ..was
+            },
             _ => on,
         });
         drop(stood);
@@ -969,6 +996,19 @@ impl Joined {
             *stood = Some(Stood::on(screen, &self.bare));
             return false;
         }
+        // A cursor found off the line it was put on, no key of his
+        // between, says the cell has cleared its lines again: the
+        // screen leaves it on the first row it shows. The wait begins
+        // again with that clearing, however long since the last, and
+        // he's put on his line once more. Without this a session that
+        // drew its talk shorter and then again left him at the top
+        // of the window, on whatever was drawn there.
+        let again = was.found.is_some_and(|down| down != seen.down());
+        let was = Stood {
+            cleared: if again { Some(now) } else { was.cleared },
+            found: was.found.filter(|_| !again),
+            ..was
+        };
         // A cell that has taken too long has begun anew, whenever the
         // window next looks.
         let cleared = was.cleared.unwrap_or(now);
@@ -1011,8 +1051,15 @@ impl Joined {
             // than it had, which the count knows nothing of. A talk
             // that nothing has scrolled off draws over its own rows,
             // his among them, and isn't known to have cleared any.
+            // Nor is one drawn again longer under a view no key has
+            // said he's kept on since the window last looked, which
+            // the screen wasn't left a line back for: there it's
+            // the cursor found off its line that says so, as only a
+            // clearing takes it, or more lines added than stood
+            // over it, whose count puts him on his own rows first.
             let fewer = seen.back < was.back || seen.off < was.off;
-            let anew = emptied || was.cleared.is_some() || fewer;
+            let taken = seen.down() != was.down();
+            let anew = emptied || was.cleared.is_some() || fewer || taken;
             if anew && was.off > 0 {
                 self.finds(screen, was);
             }
@@ -1037,14 +1084,26 @@ impl Joined {
         } else {
             screen.grid().cursor.point.line.0
         };
+        // A talk drawn again shorter by more lines than stood under
+        // his cursor ends above where the count has him, and no row
+        // is his by it. What his rows read may be there all the same:
+        // a block closed above him leaves them as far from the
+        // talk's end as they were. Without this he was left on the
+        // window's first row whenever a session folded a long
+        // block away over what he was reading.
         let there = row <= drawn;
-        if there && !was.found {
-            was.put(screen, seen.off);
-            self.finds(screen, was);
-        }
+        let found = was.found.or_else(|| {
+            if there {
+                was.put(screen, seen.off);
+                self.finds(screen, was);
+            } else if !self.finds_near(screen, was, row) {
+                return None;
+            }
+            Some(Stood::on(screen, &self.bare).down())
+        });
         *stood = Some(Stood {
             cleared: Some(cleared),
-            found: was.found || there,
+            found,
             ..was
         });
         true
@@ -3893,6 +3952,93 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A cell that draws thirty lines and, told to, clears its screen
+    /// and what scrolled off and draws them again from its line `$1`
+    /// on, and told again does the same from its line `$2` on.
+    const CLEARS_TWICE: &str = "stty -echo; lines() { i=$1; while [ $i -le 30 ]; do echo line $i; \
+                                i=$((i+1)); done; }; clears() { lines 1; printf end; \
+                                read -r go; printf '\\033[2J\\033[H\\033[3J'; lines $1; \
+                                printf again; read -r go; printf '\\033[2J\\033[H\\033[3J'; \
+                                lines $2; printf anew; sleep 30; }; clears";
+
+    #[test]
+    fn a_talk_drawn_shorter_and_then_again_leaves_the_cursor_on_what_he_read() {
+        // A talk drawn two lines shorter under a view of its newest
+        // never has as many lines above again, so its lines are owed
+        // until the wait runs out. Drawn once more before the window
+        // next looks, as short, a line longer or as long as it first
+        // was, it's still his lines he's put on: within the wait and
+        // long after it, with no key of his between.
+        for anew in [3, 2, 1] {
+            for late in [REDRAWN / 2, REDRAWN * 4] {
+                let (joined, _, _) = shown(&format!("{CLEARS_TWICE} 3 {anew}"), "end");
+                joined.stand(true);
+                joined.go(Motion::Up, 2);
+                let was = (((3, 3), "line 29".to_owned()), 0);
+                assert_eq!((stood(&joined), joined.back()), was);
+                told_until(&joined, "again");
+                let cleared = Instant::now();
+                joined.keep(cleared);
+                assert_eq!((stood(&joined), joined.back()), was, "drawn shorter");
+                told_until(&joined, "anew");
+                joined.keep(cleared + late);
+                assert_eq!(
+                    (stood(&joined), joined.back()),
+                    was,
+                    "drawn again from line {anew}, {late:?} after the first"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_talk_drawn_again_much_shorter_leaves_the_cursor_on_what_he_read() {
+        // Two rows stand under his cursor, and the talk is drawn
+        // again eight lines shorter above him, then nineteen: counted
+        // from its top his line is past its end, and it's what his
+        // rows read that finds them, as far from its end as they
+        // were.
+        for from in [9, 20] {
+            let script = format!("{CHANGES_ABOVE} 0 {from} 30");
+            let (joined, _, _) = shown(&script, "end");
+            joined.stand(true);
+            joined.go(Motion::Up, 2);
+            let was = (((3, 3), "line 29".to_owned()), 0);
+            assert_eq!((stood(&joined), joined.back()), was);
+            told_until(&joined, "again");
+            let cleared = Instant::now();
+            for after in [Duration::ZERO, REDRAWN] {
+                joined.keep(cleared + after);
+                assert_eq!(
+                    (stood(&joined), joined.back()),
+                    was,
+                    "from line {from}, {after:?} after"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_talk_drawn_again_longer_with_no_key_since_the_last_leaves_the_cursor_on_what_he_read() {
+        // A talk drawn again as it was is counted back to his lines
+        // by the window's own look, and no key says after it that
+        // he's kept there. Drawn once more with two lines more above
+        // him, it reads as lines added: it's the cursor taken off
+        // its line that says the cell cleared them.
+        let (joined, _, _) = shown(&format!("{CLEARS_TWICE} 1 -1"), "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        let was = (((3, 3), "line 29".to_owned()), 0);
+        assert_eq!((stood(&joined), joined.back()), was);
+        told_until(&joined, "again");
+        let cleared = Instant::now();
+        joined.keep(cleared);
+        assert_eq!((stood(&joined), joined.back()), was, "drawn as it was");
+        told_until(&joined, "anew");
+        joined.keep(cleared + REDRAWN * 4);
+        assert_eq!((stood(&joined), joined.back()), was, "drawn longer");
     }
 
     #[test]
