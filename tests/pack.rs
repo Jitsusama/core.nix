@@ -158,6 +158,7 @@ fn machine(name: &str, said: u32, used: u64, holds: u32, now: jiff::Timestamp) -
         lent: None,
         store_main_age: None,
         lacks: None,
+        lacks_unsaid: None,
     });
     machine
 }

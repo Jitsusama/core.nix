@@ -172,6 +172,25 @@ pub struct Room {
         deserialize_with = "lacks_heard"
     )]
     pub lacks: Option<Vec<String>>,
+    /// Why the room says none of what a session started there would
+    /// lack, where its node is told of a queue's record, or finds one,
+    /// that doesn't say: it isn't there, as after a boot until its
+    /// keeper first writes it, it can't be read as one, or nobody kept
+    /// it within two minutes ([`lacks_unsaid`]). One line of
+    /// [`LACKS_UNSAID_AT_MOST`] characters at most, which holds no age
+    /// and no time, so the same fault says the same word at every
+    /// look. Left out where the room says what it lacks, where its
+    /// record is kept and leaves that out, as an older harness's does,
+    /// and where its node is told of no record and finds none. A
+    /// machine whose room says it would rather not take a start,
+    /// carry or eased session, and takes one still where no other
+    /// will ([`crate::placement::ROOM_UNSAID`]).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lacks_unsaid_heard"
+    )]
+    pub lacks_unsaid: Option<String>,
 }
 
 /// Who holds a room whole, and until when: a run that must be alone
@@ -265,6 +284,67 @@ where
 fn lacks_unread(said: &str, how: &str) {
     let reads = "so none is said and the room takes work as one that says none of it";
     crate::facts::unread("what a room lacks", &format!("was {said} as {how}"), reads);
+}
+
+/// The most characters of why a room says none of what a session
+/// started there would lack ([`Room::lacks_unsaid`]): the longest the
+/// node says of itself is ninety-one, and a fault of the system's own
+/// words is cut here.
+pub const LACKS_UNSAID_AT_MOST: usize = 160;
+
+/// What a room says of a queue's record nobody kept within
+/// [`UNKEPT_SECONDS`] ([`lacks_unsaid`]): never how long ago, which
+/// would be another word at each look.
+const LACKS_UNSAID_UNKEPT: &str = "its queue's record wasn't kept within two minutes";
+
+/// Whether `letter` would part a line or steer a terminal: a control,
+/// or one of Unicode's own line and paragraph separators.
+fn parts_a_line(letter: char) -> bool {
+    letter.is_control() || matches!(letter, '\u{2028}' | '\u{2029}')
+}
+
+/// Why the room read from the queue's record at `queue`, as `told`
+/// read it ([`told`]), says none of what a session started there would
+/// lack ([`Room::lacks_unsaid`]): nothing where the record is kept,
+/// whether or not it says what is lacked; that nobody kept it within
+/// two minutes; or its fault, the path left out, since every node that
+/// hears the room is told the word and the path is its own machine's
+/// to know. One line of [`LACKS_UNSAID_AT_MOST`] characters at most:
+/// what would part a line is left out and the rest is cut there.
+#[must_use]
+pub fn lacks_unsaid(queue: &Path, told: &Result<Option<Told>, String>) -> Option<String> {
+    let why = match told {
+        Ok(Some(_)) => return None,
+        Ok(None) => LACKS_UNSAID_UNKEPT.to_owned(),
+        Err(fault) => {
+            let at = format!("{} ", queue.display());
+            let fault = fault.strip_prefix(&at).unwrap_or(fault);
+            format!("its queue's record {fault}")
+        }
+    };
+    let line = why.chars().filter(|&letter| !parts_a_line(letter));
+    Some(line.take(LACKS_UNSAID_AT_MOST).collect())
+}
+
+/// Why a room says none of what it lacks, as heard from another node:
+/// held to the one line a node says it by ([`lacks_unsaid`]), so no
+/// node passes on words no node could have said. What is no text, is
+/// empty, is longer or would part a line is none said, so it costs
+/// only itself and never the room it is said of: the room then reads
+/// as one that says none of it, as it did to a node older than the
+/// word.
+fn lacks_unsaid_heard<'de, D>(heard: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let heard = serde_json::Value::deserialize(heard)?;
+    let serde_json::Value::String(why) = heard else {
+        return Ok(None);
+    };
+    let formed = !why.is_empty()
+        && why.chars().count() <= LACKS_UNSAID_AT_MOST
+        && !why.chars().any(parts_a_line);
+    Ok(formed.then_some(why))
 }
 
 /// The heavy runs a queue has in hand, as its harness's record says
@@ -888,6 +968,7 @@ fn said(record: &[u8], now: i64) -> Option<Room> {
         lent: lent(record, now),
         store_main_age: store_main_age(record),
         lacks: lacks(record),
+        lacks_unsaid: None,
     })
 }
 
@@ -1021,6 +1102,7 @@ fn felt_from(cpu: &str, memory: &str, io: &str, meminfo: &str, at: &str) -> Opti
         lent: None,
         store_main_age: None,
         lacks: None,
+        lacks_unsaid: None,
     })
 }
 
@@ -1232,6 +1314,7 @@ mod tests {
                 lent: None,
                 store_main_age: None,
                 lacks: None,
+                lacks_unsaid: None,
             }),
             "its free memory in bytes, its pressure, what it would start, and \
              the limits it is past that this build knows"

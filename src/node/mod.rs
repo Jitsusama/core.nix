@@ -36195,6 +36195,7 @@ mod tests {
                 lent: None,
                 store_main_age: None,
                 lacks: None,
+                lacks_unsaid: None,
             }),
             ..kestrel_at("2026-10-29T06:00:00Z")
         };
@@ -42031,6 +42032,7 @@ esac
             lent: None,
             store_main_age: None,
             lacks: None,
+            lacks_unsaid: None,
         });
         tern
     }
@@ -57356,6 +57358,7 @@ exec sleep 30 >/dev/null 2>&1
                 lent: None,
                 store_main_age: None,
                 lacks: None,
+                lacks_unsaid: None,
             }),
             ..fenced("osprey", &["remote"])
         };
@@ -81492,6 +81495,7 @@ esac
                 lent: None,
                 store_main_age: None,
                 lacks: None,
+                lacks_unsaid: None,
             };
             let said = within::Said {
                 at: now,

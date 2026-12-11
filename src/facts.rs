@@ -1445,7 +1445,9 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
     if declared.is_some_and(|declared| declared.within.is_some()) {
         return None;
     }
-    let said = told.and_then(|told| room::told(told, now.as_second()).ok().flatten());
+    let read = told.map(|told| (told, room::told(told, now.as_second())));
+    let lacks_unsaid = (read.as_ref()).and_then(|(told, read)| room::lacks_unsaid(told, read));
+    let said = read.and_then(|(_, read)| read.ok().flatten());
     room::felt(&sources.procs, &now.to_string()).map(|felt| match said {
         Some(said) => Room {
             io_full_minute: io_full_minute(declared, sources),
@@ -1458,6 +1460,7 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
         },
         None => Room {
             io_full_minute: io_full_minute(declared, sources),
+            lacks_unsaid,
             ..felt
         },
     })
@@ -1565,6 +1568,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
                 lent: None,
                 store_main_age: None,
                 lacks: room.as_ref().and_then(|own| own.lacks.clone()),
+                lacks_unsaid: room.as_ref().and_then(|own| own.lacks_unsaid.clone()),
                 ..hosts
             }),
         ),
