@@ -388,7 +388,27 @@ Programs run beside the repository rather than built into the command:
   main back reads no names and says no count. That line, and the
   one a run that builds nothing ends on, then says how many tests
   that stood the head changed, a test both BASE and HEAD hold under
-  one name in one file whose lines differ. A run that ends 1 or 2
+  one name in one file whose lines differ. A case that only
+  changed file is no test added: a name one file of the change
+  loses and another gains in the same words, read from its test
+  attribute to its end with every blank out, and a comma before
+  what closes a bracket out too, since rustfmt lays lines again
+  where the margin moves; what stands between two double quotes
+  on a line is kept as written. It is said on a line of its own,
+  asked of no run and counted last on those lines, `Cases that
+  only changed file: N.`, where there is one. A name that arrives in
+  other words, or more often than it left, is a test added and is
+  judged as one; a pin whose name left another file in other words
+  is refused, since nothing shows what it asked before. A test
+  that left its file and arrives in none under its name, as one
+  cut whole or one that lost its attribute as it moved, is said
+  and counted there too, `Tests that left: N.`, and nothing is
+  refused for it. Not read: what stands over a case where it
+  arrives, as a module the build leaves out or a file no `mod`
+  names, which `writers-gate.sh` looks for where the tests ran;
+  a line that is no test's, as a helper beside the cases; and a
+  file whose tests are read less surely, which moves none. A run
+  that ends 1 or 2
   says no count of them in its last line, nor does a head that only
   takes main back or an ask of what is read. Each is said on a line
   of its own above: one a `test` commit changed as failing, passing
@@ -584,7 +604,15 @@ Programs run beside the repository rather than built into the command:
   where it names a program, red-first's word of why a head
   wasn't read as one that only takes main back, and each line of
   red-first's that says a name the plain reading alone has or a
-  file its reader lost its place in. It lays the head
+  file its reader lost its place in. Each case red-first says only
+  changed file is looked for where the tests ran: a line of cargo's
+  that says a test of that name passed or was ignored. One with no
+  such line is a red, `MOVED IS RED`, the first forty named, so a
+  case moved under a module the build leaves out, or into a file
+  no `mod` names, doesn't land as moved. A test of the same name
+  in another module stands in for it, and a case built for
+  another system alone can't be moved by a head this run passes.
+  It lays the head
   in the checkout it stands in, so it refuses one standing on a
   branch at another commit. Run main's copy, as the gate is run;
   its opening comment says the rest.
