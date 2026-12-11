@@ -3833,26 +3833,42 @@ fn a_window_read_that_a_signal_interrupts_is_read_again() {
 
 /// A stand-in for a window whose reads end in turn as it was
 /// scripted, each after `each`, and interrupted from then on,
-/// keeping every wait it was set.
+/// keeping every wait it was set. As a socket does, it refuses a
+/// wait of no time; and it fails the case at more reads than
+/// [`Ends::MOST`], so a read that lost its bound goes red where it
+/// would be made again for ever.
 struct Ends {
     scripted: std::collections::VecDeque<Result<&'static [u8], std::io::ErrorKind>>,
     each: Duration,
     waits: Vec<Duration>,
+    reads: usize,
 }
 
 impl Ends {
+    /// The most reads a case makes of one: several times what any
+    /// case here makes where its read keeps its bound.
+    const MOST: usize = 64;
+
     /// One whose reads end as `ends` says, each after `each`.
     fn of(ends: &[Result<&'static [u8], std::io::ErrorKind>], each: Duration) -> Self {
         Self {
             scripted: ends.iter().copied().collect(),
             each,
             waits: Vec::new(),
+            reads: 0,
         }
     }
 }
 
 impl Read for Ends {
     fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        self.reads += 1;
+        assert!(
+            self.reads <= Self::MOST,
+            "a read is made again within its wait, not {} times: it set {:?}",
+            self.reads,
+            self.waits
+        );
         std::thread::sleep(self.each);
         let end = self.scripted.pop_front();
         let shown = end.unwrap_or(Err(std::io::ErrorKind::Interrupted))?;
@@ -3864,6 +3880,9 @@ impl Read for Ends {
 impl timed::Timed for Ends {
     fn waits(&mut self, left: Duration) -> std::io::Result<()> {
         self.waits.push(left);
+        if left.is_zero() {
+            return Err(std::io::ErrorKind::InvalidInput.into());
+        }
         Ok(())
     }
 }
@@ -3871,15 +3890,18 @@ impl timed::Timed for Ends {
 /// A read that was interrupted is made again for what is left of
 /// its wait, and the window is left waiting as long as it was: made
 /// again for the whole wait each time, a look's patience bounded
-/// nothing where reads were interrupted (our council 000150). It
-/// needs no signal, so it holds wherever the case above shows
-/// nothing.
+/// nothing where reads were interrupted (our council 000150). Each
+/// wait is shorter than the one before by at least the time a read
+/// took, which a wait begun anew at each interrupt, less the little
+/// its setting takes, is not. It needs no signal, so it holds
+/// wherever the case above shows nothing.
 #[test]
 fn a_read_interrupted_is_made_again_for_what_is_left_of_its_wait() {
     let within = Duration::from_secs(10);
+    let each = Duration::from_millis(5);
     let interrupted = Err(std::io::ErrorKind::Interrupted);
     let ends = [interrupted, interrupted, Ok(&b"shown"[..])];
-    let mut window = Ends::of(&ends, Duration::from_millis(5));
+    let mut window = Ends::of(&ends, each);
     let mut buffer = [0u8; 16];
 
     let read = timed::read(&mut window, &mut buffer, within).expect("the third read's end");
@@ -3890,16 +3912,17 @@ fn a_read_interrupted_is_made_again_for_what_is_left_of_its_wait() {
     };
     assert_eq!(first, within, "the whole wait first");
     assert!(
-        third < second && second < within,
-        "then what is left of it: {second:?}, {third:?}"
+        second <= within.saturating_sub(each) && third <= second.saturating_sub(each),
+        "then what is left of it, less each read's time: {second:?}, {third:?}"
     );
     assert_eq!(last, within, "and the window is left waiting as it was");
 }
 
 /// A read that ends is answered as it ended, its wait set once:
-/// with what it showed, with nothing as a window that closed, timed
-/// out as a patience that ran out, or by any other error. Only an
-/// interrupted read is made again, so no real end is hidden by it.
+/// with what it showed, with nothing as a window that closed, with
+/// `WouldBlock` as a socket ends a patience that ran out, or by any
+/// other error. Only an interrupted read is made again, so no real
+/// end is hidden by it.
 #[test]
 fn a_read_that_ends_is_answered_as_it_ended() {
     let within = Duration::from_secs(10);
@@ -3921,8 +3944,11 @@ fn a_read_that_ends_is_answered_as_it_ended() {
     }
 }
 
-/// A read interrupted until its wait is over ends timed out, as a
-/// patience that ran out, and no sooner than that wait.
+/// A read interrupted until its wait is over ends timed out, by the
+/// read's own word and not a socket's, and no sooner than that wait.
+/// It never sets a wait of no time, which the stand-in refuses as a
+/// socket does; and one that lost its bound fails at the stand-in's
+/// count of reads, where it would hang.
 #[test]
 fn a_read_interrupted_until_its_wait_is_over_ends_timed_out() {
     let within = Duration::from_millis(40);
@@ -3936,4 +3962,36 @@ fn a_read_interrupted_until_its_wait_is_over_ends_timed_out() {
     assert_eq!(read, Err(std::io::ErrorKind::TimedOut), "its wait is over");
     assert!(began.elapsed() >= within, "and no sooner than that");
     assert_eq!(window.waits.last(), Some(&within), "left waiting as it was");
+    assert!(
+        window.waits.iter().all(|wait| !wait.is_zero()),
+        "no wait of no time is set: {:?}",
+        window.waits
+    );
+}
+
+/// A read of a socket that says nothing ends as the socket ends a
+/// patience that ran out, having waited for it, and leaves the
+/// socket waiting that long; what its far end says then is read.
+/// The pins above read a stand-in, so only this one shows the wait
+/// reaching a socket at all. The socket waits longer to begin with,
+/// so a wait that never reached it ends the case red, not never.
+#[test]
+fn a_read_of_a_silent_socket_ends_once_its_patience_runs_out() {
+    let (mut near, mut far) = UnixStream::pair().expect("a pair of sockets");
+    let within = Duration::from_millis(100);
+    near.set_read_timeout(Some(Duration::from_secs(5)))
+        .expect("a longer wait to begin with");
+    let mut buffer = [0u8; 16];
+    let began = Instant::now();
+
+    let read = timed::read(&mut near, &mut buffer, within);
+
+    let read = read.map_err(|error| error.kind());
+    assert_eq!(read, Err(std::io::ErrorKind::WouldBlock), "by the socket");
+    assert!(began.elapsed() >= within / 2, "having waited for it");
+    let left = near.read_timeout().expect("the socket says its wait");
+    assert_eq!(left, Some(within), "and left waiting that long");
+    far.write_all(b"shown").expect("the far end writes");
+    let read = timed::read(&mut near, &mut buffer, within).expect("the far end's words");
+    assert_eq!(&buffer[..read], b"shown", "what the far end said");
 }

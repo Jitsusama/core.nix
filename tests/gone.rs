@@ -204,9 +204,13 @@ impl Window {
     /// Reads, and lets go of, everything the window shows until it has
     /// shown nothing for `still`, so that a later look reads only what
     /// comes after: a run's late words, and the holder's line drawn again
-    /// after them, are never taken for the next run's.
+    /// after them, are never taken for the next run's. A wait that
+    /// can't be set fails the case: it is never read as a quiet.
     fn quiets(&mut self, still: Duration) {
         let mut buffer = [0u8; 4096];
+        self.stream
+            .set_read_timeout(Some(still))
+            .expect("the window's wait is set");
         while timed::read(&mut self.stream, &mut buffer, still).is_ok_and(|read| read > 0) {}
         self.unseen.clear();
     }
