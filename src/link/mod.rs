@@ -23032,17 +23032,19 @@ mod tests {
     /// only once all that was due before it is done, a read made
     /// away from the link's thread included, so what a look or a
     /// keep due before `long` ends does is done as this returns.
-    /// One due at the very instant it ends may be woken and not
-    /// yet run, the case's own body being run first. The clock
-    /// waits so for the whole runtime to stand idle and for each
-    /// thread it lent (`spawn_blocking`) to end, on a runtime of
-    /// one thread, and no case of this file asks for another; a
-    /// thread started any other way holds it back from nothing,
-    /// and a lent thread that never ends holds it for good, and
-    /// with it every wait a case bounds by it. A clock moved on by
-    /// hand (`tokio::time::advance`) waits for neither. On a clock
-    /// that runs this panics, where it would sleep `long` out for
-    /// real: moving a clock on by nothing is refused there.
+    /// One due in the millisecond it ends in may be woken and not
+    /// yet run: a timer is kept to the millisecond, rounded up,
+    /// and the case's own body is run first. The clock waits so
+    /// for the whole runtime to stand idle and for each thread it
+    /// lent (`spawn_blocking`) to end, as tokio 1.54 does on the
+    /// runtime of one thread a stopped clock asks for; a thread
+    /// started any other way holds it back from nothing, and a
+    /// lent thread that never ends holds it for good, and with it
+    /// every wait a case bounds by it. A clock moved on by hand
+    /// (`tokio::time::advance`) waits for neither. On a clock that
+    /// runs this panics before it waits, in tokio's own words,
+    /// where it would sleep `long` out for real: moving a clock on
+    /// by nothing is refused there.
     async fn time_passes(long: Duration) {
         tokio::time::advance(Duration::ZERO).await;
         tokio::time::sleep(long).await;
@@ -23057,7 +23059,10 @@ mod tests {
     // thread is out. Moved on by hand, all at once or a look at a
     // time, the clock is past that by then, or the task is not
     // done. The time passed is eight looks, so the task is not due
-    // at the instant this returns.
+    // at the instant this returns. The task is run once before the
+    // helper is called, so its sleep is set from `began` by this
+    // case and not by the helper's first step; a wait put between
+    // `began` and that would move the instant it falls due at.
     #[tokio::test(start_paused = true)]
     async fn time_that_passes_waits_out_a_thread_lent_to_what_fell_due_in_it() {
         let began = tokio::time::Instant::now();
@@ -23069,6 +23074,7 @@ mod tests {
                 .expect("joined");
             tokio::time::Instant::now()
         });
+        tokio::task::yield_now().await;
 
         time_passes(LOOK_EVERY * 8).await;
 
@@ -23083,13 +23089,50 @@ mod tests {
         );
     }
 
-    // The refusal itself: with the step of nothing gone the helper
-    // sleeps its time out for real on a clock that runs, which for
-    // no time at all is to return at once, with no panic.
+    // The clock moves to each thing due, not to each look: a task
+    // due between two looks is run at its own instant, and the
+    // time that passes is the time asked, no less and no more. A
+    // helper that stepped a look at a time, however long it then
+    // waited at each, would run the task at the look after.
+    #[tokio::test(start_paused = true)]
+    async fn time_that_passes_runs_what_falls_due_between_two_looks_at_its_own_instant() {
+        let began = tokio::time::Instant::now();
+        let between = LOOK_EVERY * 3 / 2;
+        let due = tokio::spawn(async move {
+            tokio::time::sleep(between).await;
+            tokio::time::Instant::now()
+        });
+        tokio::task::yield_now().await;
+
+        time_passes(LOOK_EVERY * 8).await;
+
+        assert!(
+            due.is_finished(),
+            "the time passed with what fell due in it not done"
+        );
+        assert_eq!(
+            due.await.expect("ended") - began,
+            between,
+            "what fell due between two looks was run at another instant"
+        );
+        assert_eq!(
+            tokio::time::Instant::now() - began,
+            LOOK_EVERY * 8,
+            "the time that passed is not the time asked"
+        );
+    }
+
+    // The refusal itself, and that it comes before any wait: an
+    // hour is asked on a clock that runs, under a bound of real
+    // time. Refused first, the helper panics as it is first run,
+    // however short the bound. With the step of nothing gone, or
+    // put after the sleep, it sleeps for real until the bound
+    // ends it, with no panic.
     #[tokio::test]
     #[should_panic(expected = "time is not frozen")]
     async fn time_that_passes_refuses_a_clock_that_runs() {
-        time_passes(Duration::ZERO).await;
+        let hour = Duration::from_secs(60 * 60);
+        let _slept = tokio::time::timeout(Duration::from_millis(100), time_passes(hour)).await;
     }
 
     /// What skiff, a machine that declares what `declared` says,
