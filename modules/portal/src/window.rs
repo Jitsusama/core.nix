@@ -4956,6 +4956,9 @@ mod tests {
             &[says("ROOMS1", "Rooms Link to Rooms", "moving")],
         );
         assert_eq!(opened.asked(), [""; 0], "another cell came");
+        // The node's cells moved and none is of that address: the
+        // session that holds the start is asked after as well, once.
+        assert_eq!(sprouts_asked(&opened), ["find fc4a5671"]);
         node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
         asked_for_and_shown(&mut opened, "NEARBY");
         assert_eq!(sprouts_asked(&opened), [""; 0], "an address names it");
@@ -4965,6 +4968,35 @@ mod tests {
         asked_for_and_shown(&mut opened, "GATE01");
         node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "moving")]);
         assert_eq!(opened.asked(), [""; 0], "it was opened again");
+    }
+
+    #[test]
+    fn a_sprout_whose_address_names_no_cell_is_found_by_the_session_that_holds_it() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "sprout mend it");
+        sprouts_asked(&opened);
+        // The node said an address: nothing more is asked of it until
+        // its cells move with no cell of that address among them.
+        hears_sprouted(&mut opened, Ok(started(Some("ELSEWHERE"))));
+        assert_eq!(sprouts_asked(&opened), [""; 0], "asked with nothing moved");
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+        assert_eq!(sprouts_asked(&opened), ["find fc4a5671"]);
+        assert_eq!(opened.asked(), [""; 0], "a cell was opened");
+        // A session no cell here is yet holds it: the node is asked
+        // no more as its cells move, and that session's cell is the
+        // one once it's here, whatever address the node had said.
+        let holder = Some("LATER1".to_owned());
+        let heard = Told::Reach(Answered::Held(started(Some("ELSEWHERE")), holder));
+        opened.window.hear(heard).expect("it hears");
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "moving")]);
+        assert_eq!(sprouts_asked(&opened), [""; 0], "asked, its session known");
+        assert_eq!(opened.asked(), [""; 0], "a cell was opened");
+        node_says(&mut opened, &[says("LATER1", "Mend It", "quiet")]);
+        asked_for_and_shown(&mut opened, "LATER1");
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+        assert_eq!(sprouts_asked(&opened), [""; 0], "it was looked for still");
     }
 
     #[test]
