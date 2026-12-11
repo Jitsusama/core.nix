@@ -111,6 +111,13 @@ let
   callIsOn = "/etc/profiles/per-user/${config.home.username}/bin/${callIsOnPackage.meta.mainProgram}";
   declaration = import ./declaration.nix {
     inherit lib callIsOn;
+    # The system's, where this home is a machine's and is the account
+    # the machine lets do them: another account's node would be told of
+    # acts it is refused, and an account set up apart from any system
+    # has no root to ask.
+    acts = lib.optionalAttrs ((osConfig.jitsusama.mycelium.account or null) == config.home.username) (
+      osConfig.jitsusama.mycelium.actsDeclared or { }
+    );
   } cfg;
   # The node reads the declaration from the store, where only root writes,
   # never from the account's config folder: anything running as the account

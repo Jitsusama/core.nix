@@ -79,6 +79,7 @@ mod named;
 mod recording;
 mod seeking;
 mod selecting;
+mod typing;
 mod waiting;
 
 use finding::{Awaiting, Finding};
@@ -621,7 +622,9 @@ impl<Out: Write> Window<Out> {
             Told::Terminal(Event::FocusGained, _) => self.focus.has = true,
             _ => {}
         }
+        let (typed, by) = (self.types_to_the_cell(), typing::by(&told));
         let ended = self.heard(told);
+        self.says_who_he_types_to(typed, by);
         self.says_the_focus();
         self.reads_newer();
         // A join that ended with its session ends the window after
@@ -773,6 +776,7 @@ impl<Out: Write> Window<Out> {
                         Does::Part { back, times } => self.joined.part(back, times),
                         Does::Jump(_) | Does::Mark(_) => self.jumps(&does),
                         Does::Out => self.out(),
+                        Does::Side(pages) => self.pages_side(pages),
                         Does::Back => self.back(),
                         Does::Next => self.next(),
                         other => self.buffer(other),
@@ -3136,6 +3140,127 @@ mod tests {
         opened.returns(went + Duration::from_secs(14));
         assert_eq!(under(&opened), another, "it offers no choice now");
         assert_eq!(told(&opened), [], "a look he didn't read was answered");
+    }
+
+    #[test]
+    fn shift_and_an_arrow_page_a_look_s_side_and_it_is_at_its_top_wherever_he_goes() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "Looks");
+        // A look that says thirty lines, each a word too long to
+        // share a row, over one that says none.
+        let word = |nth: usize| format!("word-{nth:02}-{}", "x".repeat(32));
+        let happened = (1..=30).map(word).collect::<Vec<String>>().join(" ");
+        let look = |id: &str, minute: u8, more: Value| {
+            let mut look = json!({"id": id, "title": format!("The plan {id}"),
+                "kind": "page", "target": "https://tern.example/plan", "state": "waiting",
+                "raised": 3, "at": format!("2026-12-08T11:{minute:02}:00Z")});
+            for (field, said) in more.as_object().expect("fields") {
+                look[field] = said.clone();
+            }
+            look
+        };
+        let wordy = json!({"happened": happened, "asks": true,
+            "choices": [{"label": "Keep It"}]});
+        let other = [look("L25", 25, wordy.clone()), look("L20", 20, json!({}))];
+        let looks = [look("L30", 30, wordy), look("L20", 20, json!({}))];
+        let session = json!({"key": "session:s2", "presence": {"looks": looks}});
+        let listing = || Told::Reach(Answered::Lines(Some(vec![session.clone()])));
+        opened.window.hear(listing()).expect("it hears");
+        let counted = |opened: &Opened, of: &str| {
+            let rows = floated(opened);
+            rows.iter().find(|row| row.ends_with(of)).cloned()
+        };
+        let above = |opened: &Opened| counted(opened, "lines above");
+        let more = |opened: &Opened| counted(opened, "more lines");
+        let shows = |opened: &Opened, nth: usize| floated(opened).contains(&word(nth));
+        let (on, back) = (KeyCode::Down, KeyCode::Up);
+        // Forty lines in the fifteen rows its side has under the
+        // list: fourteen shown, and the rest counted.
+        assert_eq!(above(&opened), None, "it began paged");
+        assert_eq!(more(&opened).as_deref(), Some("26 more lines"));
+        assert!(shows(&opened, 11) && !shows(&opened, 12), "its rows moved");
+        // Shift+Down begins at the first line not yet shown, the
+        // choice where it was, and says how many are above.
+        opened.press(on, KeyModifiers::SHIFT);
+        assert!(
+            opened.rested_on().contains("The plan L30"),
+            "the choice moved"
+        );
+        assert_eq!(above(&opened).as_deref(), Some("14 lines above"));
+        assert_eq!(more(&opened).as_deref(), Some("13 more lines"));
+        assert!(
+            shows(&opened, 12) && !shows(&opened, 11),
+            "a line was skipped"
+        );
+        // The last page ends on its last line, however many more
+        // times the key is pressed, and Shift+Up goes back a page.
+        for _ in 0..9 {
+            opened.press(on, KeyModifiers::SHIFT);
+        }
+        assert_eq!(more(&opened), None, "it passed its end");
+        assert_eq!(above(&opened).as_deref(), Some("26 lines above"));
+        let points = "https://tern.example/plan".to_owned();
+        assert!(
+            floated(&opened).contains(&points),
+            "its last line isn't shown"
+        );
+        assert!(
+            shows(&opened, 30),
+            "a line under the last page's first is gone"
+        );
+        opened.press(back, KeyModifiers::SHIFT);
+        assert!(
+            more(&opened).is_some() && above(&opened).is_some(),
+            "a page back from the last didn't count lines above and under"
+        );
+        // The node listing the looks again leaves it where he reads.
+        let paged = above(&opened);
+        opened.window.hear(listing()).expect("it hears");
+        assert_eq!(above(&opened), paged, "a listing moved what he reads");
+        // The look he leaves and comes back to is at its top, no
+        // other key pressed between.
+        opened.type_in("jk");
+        assert!(opened.rested_on().contains("The plan L30"), "left its row");
+        assert_eq!(above(&opened), None, "it kept a page he left");
+        // On a look that says no more than its side holds the keys
+        // do nothing and say nothing.
+        opened.type_in("j");
+        opened.press(on, KeyModifiers::SHIFT);
+        assert_eq!((above(&opened), more(&opened)), (None, None));
+        assert_eq!(under(&opened), "", "it said something");
+        opened.type_in("k");
+        // A level in is at its top, paged there too, and so is the
+        // list he comes out to.
+        opened.press(on, KeyModifiers::SHIFT);
+        let went = Instant::now() + Duration::from_secs(2);
+        opened.returns(went);
+        assert_eq!(opened.rested_on(), "Open it");
+        assert_eq!(above(&opened), None, "a level in began paged");
+        opened.press(on, KeyModifiers::SHIFT);
+        assert!(above(&opened).is_some(), "a level in has no pages");
+        opened.type_in("-");
+        assert!(opened.rested_on().contains("The plan L30"), "left its row");
+        assert_eq!(above(&opened), None, "going out kept a page");
+        // A window of another size begins it at its top: the row it
+        // was paged to would begin no page there.
+        opened.press(on, KeyModifiers::SHIFT);
+        assert!(above(&opened).is_some(), "it has no pages");
+        let sized = Told::Terminal(Event::Resize(80, 29), Instant::now());
+        opened.window.hear(sized).expect("it hears");
+        assert_eq!(above(&opened), None, "a new size kept the page");
+        assert!(more(&opened).is_some(), "its lines went");
+        // A look the list comes to by itself, the one he paged gone
+        // from it, is at its top as well: the page was that look's.
+        opened.press(on, KeyModifiers::SHIFT);
+        assert!(above(&opened).is_some(), "it has no pages");
+        let session = json!({"key": "session:s2", "presence": {"looks": other}});
+        let relisted = Told::Reach(Answered::Lines(Some(vec![session])));
+        opened.window.hear(relisted).expect("it hears");
+        assert!(opened.rested_on().contains("The plan L25"), "chose no look");
+        assert_eq!(above(&opened), None, "another look took the page");
+        assert!(more(&opened).is_some(), "its lines went");
     }
 
     #[test]
@@ -6117,7 +6242,20 @@ mod tests {
             words: "mend it".to_owned(),
             place: None,
         };
-        let heard = Told::Reach(Answered::Sprouted(Box::new(gate), asked, started));
+        let heard = Told::Reach(Answered::Sprouted(Box::new(gate), asked, None, started));
+        opened.window.hear(heard).expect("it hears");
+    }
+
+    /// Hears what became of work he said to start from the gate in
+    /// a zone that names none, asked in the reef in its place.
+    fn hears_taken(opened: &mut Opened, started: Result<Started, Vec<String>>) {
+        let gate = cells::at(&opened.window.held, "GATE01").expect("it's held");
+        let asked = Sprout {
+            words: "mend it".to_owned(),
+            place: Some(" //shore/system/reef".to_owned()),
+        };
+        let took = Some("//system/reef".to_owned());
+        let heard = Told::Reach(Answered::Sprouted(Box::new(gate), asked, took, started));
         opened.window.hear(heard).expect("it hears");
     }
 
@@ -6130,7 +6268,7 @@ mod tests {
             place: place.map(str::to_owned),
         };
         let why = UNPLACED.map(str::to_owned).to_vec();
-        let heard = Told::Reach(Answered::Sprouted(Box::new(gate), asked, Err(why)));
+        let heard = Told::Reach(Answered::Sprouted(Box::new(gate), asked, None, Err(why)));
         opened.window.hear(heard).expect("it hears");
     }
 
@@ -6138,7 +6276,7 @@ mod tests {
     /// place was named for it.
     const UNPLACED: [&str; 2] = [
         "not sprouted: it needs a repository to work in",
-        ":Sprout ++in=FOLDER WORDS names one",
+        "a //zone or ~/folder before the words names one",
     ];
 
     #[test]
@@ -6287,6 +6425,23 @@ mod tests {
         let asked = sprouts_asked(&opened);
         let from = "start [mend the gate's hinge] in [none] from ROOMS1";
         assert_eq!(asked, [from, from], "each was asked again");
+    }
+
+    #[test]
+    fn work_asked_in_another_zone_than_the_one_he_misnamed_says_both_first() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 15));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // Started: which zone he named and which it was asked in
+        // come before where it started.
+        let took = "no zone is named //shore/system/reef: asked in //system/reef";
+        hears_taken(&mut opened, Ok(started(Some("nearby"))));
+        let says = [took, "sprouted on kestrel", "its cell opens once it's here"];
+        notes(&opened, &says);
+        // Refused: the same before the node's own words, since the
+        // refusal is of the zone asked and not of the one he typed.
+        hears_taken(&mut opened, Err(vec!["not sprouted".to_owned()]));
+        notes(&opened, &[took, "not sprouted"]);
     }
 
     /// Hears which session the node says holds that start.
@@ -8829,6 +8984,41 @@ mod tests {
                 && back.ends_with("\nPORTAL_LOOKS=yes\nPORTAL_KEYS=yes\n"),
             "the keys coming back was said as {back:?}"
         );
+        journal::tests::gone(&folder);
+    }
+
+    #[test]
+    fn the_journal_says_each_time_the_keys_change_hands_and_by_what() {
+        let (heard, journal, folder) = journal::tests::listening("handed");
+        let mut opened = opened("seq 40; echo ready; sleep 30");
+        opened.window.journal = journal;
+        opened.until("ready");
+        let next = || journal::tests::next(&heard);
+        let hands = |entry: Option<String>| {
+            let entry = entry.expect("an entry");
+            let fields = entry
+                .split_once("PORTAL_TYPES_TO=")
+                .expect("whose they are");
+            fields.1.to_owned()
+        };
+        // A window opens with the keys its own, and a key that
+        // leaves them so says nothing.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert_eq!(next(), None, "said with the keys whose they were");
+        opened.gives();
+        assert_eq!(hands(next()), "the cell\nPORTAL_BY=a key\n");
+        // What the window hears that he didn't press changes
+        // nothing, and the wheel turned back takes the keys to read
+        // by, which is said to be the pointer's doing.
+        opened
+            .window
+            .hear(Told::Node(Heard::Silent))
+            .expect("it hears");
+        assert_eq!(next(), None, "said with nothing changed");
+        opened.points(MouseEventKind::ScrollUp, 2);
+        assert_eq!(hands(next()), "the window\nPORTAL_BY=the pointer\n");
+        opened.points(MouseEventKind::ScrollDown, 2);
+        assert_eq!(next(), None, "the wheel turned on said the keys moved");
         journal::tests::gone(&folder);
     }
 
@@ -12714,8 +12904,9 @@ mod tests {
     fn a_record_that_can_t_be_shown_says_why_over_its_cell() {
         let notes = |opened: &Opened| opened.window.modes.note.clone().unwrap_or_default();
         // The program that reads a record ends so where the session
-        // has no log on this machine and its node gave none
-        // (`Exit::NotFound`), having written what the node said.
+        // has no log on this machine and it was named no node to
+        // ask (`Exit::NotFound`), having written why: what a node
+        // refused in it keeps on its page, and doesn't end.
         let refused = "that session runs on kestrel, and no link carries a session's entries yet";
         let record = format!("echo \"{refused}\"; exit 66");
         let mut opened = recorded_by("echo the gate; sleep 30", &record);

@@ -32,10 +32,14 @@ use terminal_kit::{Exit, Failure};
 use crate::cells::{self, Asks, Cell, Waits, Wants};
 use crate::far::{self, Ask, Told};
 use crate::node::{self, Node, Watched};
-use crate::places::{self, Kept, Places};
+use crate::places::{Kept, Places};
 use crate::shell::{self, Back};
 use crate::sprout::{self, Sprout, Started};
 use crate::wrote::{Logs, Written};
+
+mod asking;
+
+use asking::asked_in;
 
 /// How long what's typed stands before the node is asked what cells
 /// with no log here wrote that holds it: a word typed a letter at a
@@ -223,9 +227,15 @@ pub enum Answered {
     /// what it was asked.
     Far(Ask, Told),
     /// What became of new work he said to start, with the cell the
-    /// window showed as he said it and the work as he said it: that
+    /// window showed as he said it, the work as he said it and the
+    /// zone it was asked in where the one he named names none: that
     /// it started, or why not, in parts for the line.
-    Sprouted(Box<Cell>, Sprout, Result<Started, Vec<String>>),
+    Sprouted(
+        Box<Cell>,
+        Sprout,
+        Option<String>,
+        Result<Started, Vec<String>>,
+    ),
     /// The session that holds a start, by its id, or nothing where
     /// the node lists none that does yet, or didn't say.
     Held(Started, Option<String>),
@@ -266,9 +276,10 @@ pub fn sprouting(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Se
     each(
         move |asked| match asked {
             Sprouting::Start(new, from) => {
-                let within = asked_in(&kept, || Places::here(reach.asks()), &new);
+                let read = || Places::here(reach.asks());
+                let (within, took) = asked_in(&kept, read, &new);
                 let started = sprout::start(reach.asks(), &within);
-                Answered::Sprouted(Box::new(from), new, started)
+                Answered::Sprouted(Box::new(from), new, took, started)
             }
             // Tab has the node asked where none are kept; a letter
             // typed is spared a read that just failed (places/kept.rs).
@@ -289,27 +300,6 @@ pub fn sprouting(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Se
         },
         answer,
     )
-}
-
-/// The work as the node is asked for it: a place he named is said
-/// as the node takes one (`Places::said`: a checkout by its folder,
-/// a `~` as his home), which no shell does on the way. Where the
-/// node's places can't be read the place goes as he typed it, and
-/// the node says what it makes of that. An answer of no repository
-/// goes as the node's own word for it (`places::NOWHERE`), with no
-/// place read.
-fn asked_in(kept: &Kept, read: impl FnOnce() -> Result<Places, String>, new: &Sprout) -> Sprout {
-    let said = |place: &str| {
-        if places::unhoused(place) {
-            return places::NOWHERE.to_owned();
-        }
-        let known = kept.with(read, |places| places.said(place));
-        known.unwrap_or_else(|_unread| place.to_owned())
-    };
-    Sprout {
-        words: new.words.clone(),
-        place: new.place.as_deref().map(said),
-    }
 }
 
 /// Starts the thread that watches the session of the cell the
@@ -543,35 +533,6 @@ mod tests {
         );
         let held = told_apart(Ok(Value::Null)).map_err(|silent| silent.exit);
         assert_eq!(held.map(|answered| answered.is_ok()), Ok(true));
-    }
-
-    #[test]
-    fn a_place_he_named_is_asked_for_as_the_node_takes_one_or_as_typed_where_none_is_read() {
-        let read = || {
-            let listed = r#"{"Ok":{"Places":[{"name":"~/src/core.nix",
-                "folder":"/home/joel/src/core.nix","kind":"checkout","out":false}]}}"#;
-            let listed = listed.replace('\n', "");
-            let home = Some(PathBuf::from("/home/joel"));
-            Places::read(Asks::default(), home, Box::new(move |_| Ok(listed.clone())))
-        };
-        let new = |place: Option<&str>| Sprout {
-            words: "mend it".to_owned(),
-            place: place.map(str::to_owned),
-        };
-        let within = asked_in(&Kept::default(), read, &new(Some("~/src/core.nix/modules")));
-        assert_eq!(within, new(Some("/home/joel/src/core.nix/modules")));
-        // Work that names no place has the node's places left unread.
-        let unread = || panic!("the places were read for work that named none");
-        assert_eq!(asked_in(&Kept::default(), unread, &new(None)), new(None));
-        // A node that lists none leaves the place as he typed it.
-        let silent = || Err("the node didn't answer".to_owned());
-        let typed = new(Some("~/src/core.nix"));
-        assert_eq!(asked_in(&Kept::default(), silent, &typed), typed);
-        // No repository is asked for by the node's own word for it,
-        // whatever case he typed it in, and no place is read for it.
-        let unread = || panic!("the places were read for no repository");
-        let within = asked_in(&Kept::default(), unread, &new(Some(" None ")));
-        assert_eq!(within, new(Some("none")));
     }
 
     #[test]

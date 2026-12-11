@@ -13,12 +13,13 @@
 //! own size free (freed.rs), and the journal says what that took and
 //! what the load then cost the machine. The asking takes time, a minute
 //! at the most asks, so the memory available is read again after it:
-//! a load starts only with the margin the gate passed it by. A summary
-//! turned back there has asked for cache and not loaded, which is
-//! weighed against a load begun with too little beside it: that one
-//! fails, and a third failure is the summary's last, where this one
-//! waits and finds the room it made still free at its next try unless
-//! other programs took it.
+//! a load starts only with the margin the gate passed it by, and with
+//! no less, since the driver ran out with less. A summary turned back
+//! there has asked for cache and not loaded, which is weighed against
+//! a load begun with too little beside it: that one fails, and a third
+//! failure is the summary's last, where this one waits and finds the
+//! room it made still free at its next try unless other programs took
+//! it.
 
 use std::io::{BufRead, Write};
 use std::path::Path;
@@ -143,15 +144,22 @@ fn load_into<M: Memory, T>(
     let loaded = load(memory);
     eprintln!(
         "call-transcripts: {}",
-        load_said(
-            loaded.is_ok(),
-            began.elapsed(),
-            memory.free(),
-            before,
-            memory.reclaimed()
-        )
+        load_ended(&loaded, began.elapsed(), memory, before)
     );
     loaded.map_err(Unloaded::Failed)
+}
+
+/// What the journal says of a load that ended as `loaded` in `took`,
+/// with the memory free and what reclaim has cost read from `memory`
+/// after it, against what it had cost `before`.
+fn load_ended<T>(
+    loaded: &Result<T, String>,
+    took: Duration,
+    memory: &mut dyn Memory,
+    before: Result<Reclaimed, String>,
+) -> String {
+    let free = memory.free();
+    load_said(loaded.is_ok(), took, free, before, memory.reclaimed())
 }
 
 /// Whether `needed` bytes are available in `memory`, said as short
@@ -445,6 +453,34 @@ mod tests {
     }
 
     #[test]
+    fn what_a_load_cost_is_read_after_it_against_what_was_read_before() {
+        let mut memory = Stood::with(17 * GIB, 4 * GIB);
+        memory.cost = Reclaimed {
+            stalls: 100,
+            scanned: 5000,
+        };
+        let before = memory.reclaimed();
+        memory.cost = Reclaimed {
+            stalls: 140,
+            scanned: 14000,
+        };
+        memory.free = 3 * GIB;
+        let failed: Result<(), String> = Err("CL_OUT_OF_RESOURCES".to_owned());
+        assert_eq!(
+            load_ended(&failed, Duration::from_secs(31), &mut memory, before),
+            "the summarizer's load failed after 31.0 s, the memory free 3072 MiB after, 40 \
+             allocations having waited in reclaim and 9000 pages been scanned by direct \
+             reclaim across it"
+        );
+        let before = memory.reclaimed();
+        assert!(
+            load_ended(&Ok(()), Duration::from_secs(31), &mut memory, before)
+                .starts_with("the summarizer loaded in 31.0 s, "),
+            "a load that ended well is said as one that failed"
+        );
+    }
+
+    #[test]
     fn memory_available_that_cant_be_read_again_after_the_asks_keeps_no_model_from_loading() {
         let mut memory = Stood::with(15 * GIB, 4 * GIB);
         memory.unread_available = Some((1, "reading /proc/meminfo: gone".to_owned()));
@@ -549,15 +585,14 @@ mod tests {
             idle: Some(9 * GIB + GIB / 2),
             before: GIB,
             after: 10 * GIB,
-            short: Some("its groups having given the idle cache they could".to_owned()),
+            short: Some("no group being left to ask for idle cache".to_owned()),
             out: Vec::new(),
         };
         assert_eq!(
             room_said(17 * GIB, &made, Duration::from_millis(9940)),
             "the summarizer loads with 10240 MiB of its room of 17408 MiB free after 9 asks, \
              which 3 groups met, of the 9728 MiB of idle cache above the floors, in 9.9 s, \
-             the memory free 1024 MiB before, its groups having given the idle cache they \
-             could"
+             the memory free 1024 MiB before, no group being left to ask for idle cache"
         );
         made.asks = 0;
         made.gave = 0;

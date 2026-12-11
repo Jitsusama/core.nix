@@ -6,9 +6,10 @@
 # said to open none, as the walk has it, and no other is said left by the walk, queued or
 # begun; and one handed over to open no window that's parked here is said woken as it is,
 # its window with it; and a want's bell is said held each time his desktop marks him away,
-# held by other words each time the shell itself says him away with his mark saying here,
-# the two counted apart and in sum, and rung each time neither does; and an answer he didn't
-# wait for is said sounded and held by words of its own, under either away; and a portal's
+# held by other words each time his keys alone have been an hour still with his mark saying
+# here, the two counted apart and in sum, and rung each time neither holds, ten still
+# minutes among them; and an answer he didn't wait for is said sounded and held by words of
+# its own, under either away; and a portal's
 # file that says something and isn't
 # believed is said once for each kind of reason until it is read believed or empty, by its
 # own name, eight lines a file at most, its line's own words never repeated; and a window
@@ -51,18 +52,23 @@ woken="sessions: s-DOZER4 was handed over to open no window, but it's parked her
 heard "one parked here handed over to open none" 1 "${woken}woken as it is, its window with it"
 heard "a hand-over's word to open none left, for the one above and no other" 1 \
   "was handed over to open no window, but"
-# Twice with the shell saying him here, and once with the shell saying him
-# away too, where the mark's words are the ones said.
+# Twice with his keys in use, and once with them an hour still too, where
+# the mark's words are the ones said.
 heard "the want bell held each time his desktop marks him away" 3 \
   "sessions: held the want bell for LIVE01 (a want), since his desktop marks him away"
-# Once as it was first heard, this run's shell saying him away from its
-# start, and once with his mark saying here and the shell away again.
-heard "the want bell held each time the shell alone says him away" 2 \
+# Once as it was first heard, his keys an hour still from this run's
+# start, and once with his mark saying here and his keys still again.
+heard "the want bell held each time his keys alone are an hour still" 2 \
   "sessions: held the want bell for LIVE01 (a want), since his desktop's keys have been still"
-# Four as the shell says him here and as he's marked here again, and four
-# where the window with the keys shows another cell, no running portal's,
-# or none.
-heard "the want bell rung, the shell saying him here, marked here again and not looked at" 8 \
+# Once, marked here with his keys not still.
+heard "the want bell held while his screen is locked" 1 \
+  "sessions: held the want bell for LIVE01 (a want), since his screen is locked"
+heard "a sound held by the lock, the one above and no other" 1 \
+  ", since his screen is locked"
+# Four with his keys in use or under an hour still and as he's marked
+# here again, and four where the window with the keys shows another cell,
+# no running portal's, or none.
+heard "the want bell rung, his keys not an hour still, marked here again and not looked at" 8 \
   "sessions: rang the want bell for LIVE01 (a want)"
 # Two for a call held until he's back, and one for an ask for his yes
 # that says an answer's mark, which only a question is believed on.
@@ -70,7 +76,7 @@ heard "the want bell rung for two calls held for him and an ask for his yes mark
   "sessions: rang the want bell for LIVE01 (approval)"
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
-heard "the want bell held for a call held for him, the shell saying him away" 1 \
+heard "the want bell held for a call held for him, his keys an hour still" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop's keys have been still"
 # An answer he didn't wait for is said by its own words, sounded and held,
 # so the two sounds are counted apart; a want marked no answer rings, as
@@ -80,13 +86,13 @@ heard "an answer he didn't wait for sounded in the bell's place, him marked here
   "sessions: sounded an answer for LIVE01, in the want bell's place"
 heard "the answer's sound held while his desktop marks him away" 1 \
   "sessions: held the answer's sound for LIVE01, since his desktop marks him away"
-heard "the answer's sound held while the shell itself says him away" 1 \
+heard "the answer's sound held while his keys alone are an hour still" 1 \
   "sessions: held the answer's sound for LIVE01, since his desktop's keys have been still"
 # Every sound held, by which away, whatever it was for: the rows above
 # and no other.
 heard "a sound held by his mark, the five above and no other" 5 \
   ", since his desktop marks him away"
-heard "a sound held by the shell's own away, the four above and no other" 4 \
+heard "a sound held by an hour of still keys, the four above and no other" 4 \
   ", since his desktop's keys have been still"
 heard "the want bell rung for a want that is marked no answer, its kind said" 3 \
   "sessions: rang the want bell for LIVE01 (question)"
