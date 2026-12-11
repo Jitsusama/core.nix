@@ -292,7 +292,6 @@ impl Tray {
     }
 
     /// The count the newest record or unit moved at.
-    #[cfg(test)]
     pub(super) fn seq(&self) -> u64 {
         self.lock().seq
     }
@@ -788,6 +787,7 @@ mod again;
 mod answer;
 mod aside;
 mod lanes;
+mod moved;
 mod record;
 mod rekeyed;
 mod rest;
@@ -797,4 +797,4 @@ mod source;
 mod tests;
 mod tied;
 mod wait;
-pub(super) use self::tied::Tied;
+pub(super) use self::{moved::Moved, tied::Tied};

@@ -46,7 +46,8 @@
 //! node's, and one that ended holds nothing. One parked here that
 //! was sensing is gathered as running while its park stands, its
 //! holder or host running, at the fence it was last judged at
-//! ([`Shared::parked_held`]), so a record can wake it. Where two
+//! ([`Shared::parked_held`]), so a record of its own moving wakes it
+//! ([`rousing`]). Where two
 //! presences name one session the look tells the fence of no cell, so
 //! every cell but one a hold tells is judged as strictly fenced while
 //! both stand, and no hold tells either of the two; each of the two is
@@ -97,6 +98,8 @@
 //! the kind (`sense::asked`), so what one cell can cost a gathering is
 //! bounded by that file, and what it can hold by the grammar.
 
+mod rousing;
+
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -113,6 +116,7 @@ use crate::receptor;
 use crate::record::{Session, State};
 use crate::sense::{self, Asked, Open, Refused, Unit, Wanted, changes};
 use crate::store::{self, Store};
+use rousing::Rousings;
 
 /// The kind of record that is one unit of the cover: what a receptor of
 /// this machine is to read.
@@ -577,6 +581,9 @@ pub(super) struct Sensing {
     /// Each unit each cell here sensed at the last gathering, by its
     /// session, so a cell that comes to sense a unit anew is told.
     sensed_last: Mutex<BTreeSet<(String, String)>>,
+    /// The cells parked here whose senses are kept, which a record of
+    /// their own moving wakes.
+    rousings: Rousings,
 }
 
 #[derive(Default)]
@@ -841,6 +848,7 @@ impl Sensing {
             serves_more: Arc::default(),
             shut_by_maker: Mutex::default(),
             sensed_last: Mutex::default(),
+            rousings: Rousings::default(),
         }
     }
 
@@ -1049,16 +1057,6 @@ impl Sensing {
     /// it: the cover and what rooms ask of beside it
     /// ([`Self::rooms_asked`]), a record a unit, saying the unit and
     /// nothing of who wants it.
-    /// The fence each cell held as sensing anything was judged at, by
-    /// its session: what the last gathering kept of each cell any of
-    /// whose senses it took.
-    fn fences_held(&self) -> BTreeMap<String, Kind> {
-        (self.lock().cells.iter())
-            .filter(|(_, cell)| !cell.taken.is_empty())
-            .map(|(session, cell)| (session.clone(), cell.fence))
-            .collect()
-    }
-
     pub(super) fn records(&self) -> BTreeMap<String, Value> {
         self.lock()
             .read()
@@ -1067,6 +1065,16 @@ impl Sensing {
                 let record = daemon::record(KIND, &unit, *since, json!({"unit": unit}));
                 (daemon::key(KIND, &unit), record)
             })
+            .collect()
+    }
+
+    /// The fence each cell held as sensing anything was judged at, by
+    /// its session: what the last gathering kept of each cell any of
+    /// whose senses it took.
+    fn fences_held(&self) -> BTreeMap<String, Kind> {
+        (self.lock().cells.iter())
+            .filter(|(_, cell)| !cell.taken.is_empty())
+            .map(|(session, cell)| (session.clone(), cell.fence))
             .collect()
     }
 
@@ -1543,13 +1551,21 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             said!("mycelium: {why}");
         }
         let mut told = self.said.sessions.subscribe();
-        loop {
-            let gathered = tokio::time::Instant::now();
-            self.gather_senses_once(&open).await;
-            if !self.sensing.behind() && told.changed().await.is_err() {
-                return;
+        let gathering = async {
+            loop {
+                let gathered = tokio::time::Instant::now();
+                self.gather_senses_once(&open).await;
+                if !self.sensing.behind() && told.changed().await.is_err() {
+                    return;
+                }
+                tokio::time::sleep_until(gathered + GATHERED_EVERY).await;
             }
-            tokio::time::sleep_until(gathered + GATHERED_EVERY).await;
+        };
+        // The cells it holds as parked are woken beside it, and end
+        // with it.
+        tokio::select! {
+            () = gathering => {}
+            () = self.clone().wake_for_moves() => {}
         }
     }
 
@@ -1684,6 +1700,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// or the strictest it was seen in, never loosened. One that
     /// sensed nothing at the last gathering, as one never seen
     /// running here, holds nothing, nor does one whose park went.
+    /// Those held are what a record of their own moving wakes
+    /// ([`Rousings::hold`]).
     fn parked_held(&self, mut sessions: Vec<Session>) -> (Vec<Session>, BTreeMap<String, Kind>) {
         let mut held = BTreeMap::new();
         let judged = self.sensing.fences_held();
@@ -1693,6 +1711,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .map(|session| session.id.clone())
             .collect();
         if parked.is_empty() {
+            self.sensing.rousings.hold(Vec::new(), 0);
             return (sessions, held);
         }
         let (parks, _) = super::feeding::wakeable(
@@ -1711,6 +1730,11 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 held.insert(session.id.clone(), last.max(seen));
             }
         }
+        let seq = self.sensing.tray.seq();
+        let roused = parks
+            .into_iter()
+            .filter(|park| held.contains_key(&park.session));
+        self.sensing.rousings.hold(roused.collect(), seq);
         (sessions, held)
     }
 }
@@ -5100,6 +5124,78 @@ mod tests {
             [""; 0],
             "once its host is gone, nothing it said stands"
         );
+    }
+
+    // A parked cell kept its senses, but nothing woke it as a record
+    // of one moved, so it still polled by its timer.
+    #[tokio::test(start_paused = true)]
+    async fn a_parked_cell_is_woken_once_a_while_for_what_it_senses() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let dir = fs::canonicalize(dir.path()).expect("its real path");
+        let dir = dir.as_path();
+        let shared = sensing_node(dir);
+        let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        assert_eq!(why, None, "the node's table is taken");
+        let mine = format!("{TERN}/12");
+        let host = (70, 700);
+        hosts_above_a_bubblewrap(dir, host, "work-background", "cccccc", 71);
+        let mut running = presence("CCCCCC", Some(host), &[&mine]);
+        running["owner"]["host"] = json!("work-background");
+        running["fence"] = json!("none");
+        shared.store.start_here("cccccc", running, true);
+        shared.gather_senses_once(&open).await;
+        let (parked, wake) = parked_by_host(dir, "CCCCCC", "work-background", &[&mine]);
+        shared.store.start_here("cccccc", parked, false);
+        shared.gather_senses_once(&open).await;
+        let gathering = tokio::spawn(shared.clone().gather_senses());
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let asked = |shared: &Shared<Memory>| -> Vec<(String, Value)> {
+            let store = &shared.store;
+            let ids = store.message_ids(0).into_iter();
+            ids.map(|id| (id.clone(), store.message(&id).expect("it is in the store")))
+                .filter(|(_, said)| said["intent"] == "question" && said["to"][0] == "@CCCCCC")
+                .collect()
+        };
+        assert_eq!(asked(&shared).len(), 0, "nothing moved, nothing asks");
+
+        let moved = |draft: &str| json!({"unit": mine, "fields": {"draft": draft}});
+        let found = shared.sensing.tray.found("changes", &[moved("no")], 2_000);
+        assert_eq!(found.map(|found| found.moved), Ok(1));
+        tokio::time::sleep(Duration::from_secs(31)).await;
+        let first = asked(&shared);
+        assert_eq!(first.len(), 1, "a record of its own moving asks it once");
+        let (id, first) = &first[0];
+        assert!(
+            (first["from"].as_str()).is_some_and(|from| from.starts_with("mycelium@")),
+            "from the node itself: {first}"
+        );
+        assert!(
+            (first["text"].as_str()).is_some_and(|text| text.contains(&mine)),
+            "naming what moved: {first}"
+        );
+        let said: Value =
+            serde_json::from_slice(&fs::read(&wake).expect("it is woken")).expect("a wake");
+        assert_eq!(said["session"], "cccccc");
+        assert_eq!(said["messageId"], json!(id), "for that question");
+
+        let found = shared
+            .sensing
+            .tray
+            .found("changes", &[moved("yes")], 40_000);
+        assert_eq!(found.map(|found| found.moved), Ok(1));
+        tokio::time::sleep(Duration::from_secs(31)).await;
+        assert_eq!(
+            asked(&shared).len(),
+            1,
+            "no cell is woken twice in two minutes"
+        );
+        tokio::time::sleep(Duration::from_secs(90)).await;
+        assert_eq!(
+            asked(&shared).len(),
+            2,
+            "what moved since is asked once the two minutes are out"
+        );
+        gathering.abort();
     }
 
     /// The node under `dir` once it has gathered the senses of the one

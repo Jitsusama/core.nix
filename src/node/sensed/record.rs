@@ -217,6 +217,16 @@ impl Record {
         self
     }
 
+    /// Each unit this sense taken was told of after the count `after`;
+    /// none where it is a refusal.
+    pub(super) fn told_after(&self, after: u64) -> Option<Vec<String>> {
+        let Stands::Taken(_) = &self.stands else {
+            return None;
+        };
+        let told = self.told.iter().filter(|(_, told)| told.seq > after);
+        Some(told.map(|(unit, _)| unit.to_string()).collect())
+    }
+
     /// Whether this is a sense taken of `unit`, or of one above it.
     pub(super) fn senses(&self, unit: &Unit) -> bool {
         matches!(&self.stands, Stands::Taken(sense) if sense.unit().holds(unit))
