@@ -744,7 +744,7 @@ fn counted(cap: &Cap, earlier: &[Cap], hours: &BTreeMap<i64, f64>) -> f64 {
 
 /// A period's cap resets on its own, whether or not its feed says so again:
 /// the first reset after now, from the one after it was read.
-fn next_reset(cap: &Cap, now: f64) -> Option<f64> {
+pub(crate) fn next_reset(cap: &Cap, now: f64) -> Option<f64> {
     let first = cap.resets?;
     let length = f64::from(cap.window_hours) * HOUR;
     let passed = ((now - first) / length).floor().max(-1.0) + 1.0;

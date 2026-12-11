@@ -143,9 +143,10 @@ pub struct Inputs {
     /// the figure says where it's from: the feed's name until the daemon
     /// gives the label.
     pub counter: String,
-    /// Where the cap's count stands now, once its reading is stale: the
-    /// reading, with what its budget was billed since and without what
-    /// has left its window since. The reading itself until then.
+    /// Where the cap's count stands now, once its reading is stale and
+    /// while its feed's bill is read: the reading, with what its budget
+    /// was billed since and without what has left its window since, or a
+    /// period's bill since its reset. The reading itself otherwise.
     pub stands: f64,
 }
 
@@ -283,28 +284,76 @@ fn billed(
     Ok(out)
 }
 
-/// Where a cap's count stands in the hour `hour`: its reading, with what
-/// its budget was billed in the hours wholly after it, each by whichever
-/// of the warehouse and the meter says more, since the warehouse's newest
-/// hours come late; and, for a window that rolls, without what the
-/// warehouse billed it in the hours that have left the window since.
-/// Never less than nothing, and the reading itself while it's of this
-/// hour. It's the estimate the cap's row under Budgets draws
-/// (`picture.rs`, `spent_now`), taken at the whole of the budget's bill
-/// as the runs ahead are: a period that reset since isn't started again,
-/// so it stands no lower than it should.
-fn stands(history: &History, capped: &Capped, cap: &Cap, hour: i64) -> Result<f64, String> {
-    let after = hour_of(cap.at) + 1;
-    if after > hour {
-        return Ok(cap.spent);
+/// Whether a cap's feed is reading its bill at `now`, so a count moved
+/// by that bill can be believed: its warehouse stands fine, its meter
+/// does where it has one, and the feed read some source within `STALE`.
+/// A feed signed out, failing or gone bills nothing while a week still
+/// rolls out, so a count moved by its bill could only fall while the
+/// spend went on.
+fn billing(history: &History, cap: &Cap, now: f64) -> Result<bool, String> {
+    let mut statement = history
+        .db
+        .prepare(
+            "SELECT source, state FROM health WHERE feed = ?1
+             AND source IN ('warehouse', 'meter')",
+        )
+        .map_err(fail)?;
+    let stand = statement
+        .query_map([&cap.feed], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(fail)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(fail)?;
+    let fine = stand.iter().any(|(source, _)| source == "warehouse")
+        && stand.iter().all(|(_, state)| state == "fine");
+    if !fine {
+        return Ok(false);
     }
-    let settled = billed(history, capped, "warehouse", after, hour + 1)?;
-    let metered = billed(history, capped, "meter", after, hour + 1)?;
-    let since: f64 = settled
-        .iter()
-        .zip(&metered)
-        .map(|(settled, metered)| settled.max(*metered))
-        .sum();
+    let newest: Option<f64> = history
+        .db
+        .query_row(
+            "SELECT MAX(at) FROM reads WHERE feed = ?1",
+            [&cap.feed],
+            |row| row.get(0),
+        )
+        .map_err(fail)?;
+    Ok(newest.is_some_and(|at| now - at <= STALE))
+}
+
+/// Where a stale reading's count stands at `now`. A period that has
+/// reset since the reading counts afresh: what its budget was billed
+/// from the reset on. Else it's the reading, with what its budget was
+/// billed in the hours wholly after it and, for a window that rolls,
+/// without what the warehouse billed it in the hours that have left the
+/// window since; never less than nothing. Each hour since is billed by
+/// whichever of the warehouse and the meter says more, since the
+/// warehouse's newest hours come late.
+///
+/// Its hours and its reset are those of the cap's row under Budgets
+/// (`picture.rs`, `spent_now`); its bill isn't. This takes the whole of
+/// the budget's bill by its feed, as the runs ahead do, where the row
+/// scales the bill to the cap's share of it and falls back on the logs:
+/// so the two figures can part, either way.
+fn stands(history: &History, capped: &Capped, cap: &Cap, now: f64) -> Result<f64, String> {
+    let hour = hour_of(now);
+    let since = |from: i64| -> Result<f64, String> {
+        let settled = billed(history, capped, "warehouse", from, hour + 1)?;
+        let metered = billed(history, capped, "meter", from, hour + 1)?;
+        Ok(settled
+            .iter()
+            .zip(&metered)
+            .map(|(settled, metered)| settled.max(*metered))
+            .sum())
+    };
+    let length = f64::from(cap.window_hours) * HOUR;
+    let reset = crate::picture::next_reset(cap, now)
+        .map(|next| next - length)
+        .filter(|start| cap.at < *start);
+    if let Some(start) = reset {
+        return since(hour_of(start));
+    }
+    let after = hour_of(cap.at) + 1;
     let left: f64 = if cap.resets.is_none() {
         let window = i64::from(cap.window_hours);
         billed(
@@ -319,7 +368,7 @@ fn stands(history: &History, capped: &Capped, cap: &Cap, hour: i64) -> Result<f6
     } else {
         0.0
     };
-    Ok((cap.spent + since - left).max(0.0))
+    Ok((cap.spent + since(after)? - left).max(0.0))
 }
 
 /// The session that spent most of the cap's budget over the last hour,
@@ -426,8 +475,8 @@ pub fn read(
     let rises = rises(history, &cap, now)?;
     let refused = refused(history, &capped, &cap, now)?;
     let counter = cap.feed.clone();
-    let stands = if now - cap.at > STALE {
-        stands(history, &capped, &cap, hour)?
+    let stands = if now - cap.at > STALE && billing(history, &cap, now)? {
+        stands(history, &capped, &cap, now)?
     } else {
         cap.spent
     };
@@ -590,6 +639,7 @@ pub fn outlook(inputs: &Inputs, before: Option<Level>, zone: &Zone, now: f64) ->
         // A reading this old is judged by where its count stands now: a
         // feed's job may write no count for an account clear of its cap,
         // so the reading says nothing of a week that rolled out since.
+        // Where the feed's bill isn't read either, that is the reading.
         let near = inputs.stands / allowance >= UNREAD_FROM;
         return near.then(|| unread(inputs, zone, now));
     }
@@ -941,6 +991,15 @@ mod tests {
             Some(Level::Unread),
             "a count risen near its cap since a far reading wasn't said as not read"
         );
+        let at = Inputs {
+            stands: 11_250.0,
+            ..inputs(9_000.0, 30.0, 0.0)
+        };
+        assert_eq!(
+            outlook(&at, None, &toronto(), days).map(|tokens| tokens.level),
+            Some(Level::Unread),
+            "a count at three quarters of its cap wasn't said as not read"
+        );
     }
 
     /// The columns a cap's reading had before budgets.
@@ -1044,21 +1103,16 @@ mod tests {
         let read_hour = hour_of(AT);
         let hour = read_hour + 72;
         let bill = |source: &str, hour: i64, dollars: f64, budget: &str| {
-            history
-                .db
-                .execute(
-                    "INSERT INTO billed VALUES ('proxy', ?1, ?2, 'pi', 'm', 'v', 's', 'a', 't',
-                     0, 0, 0, 0, ?3, 0, 0, ?4)",
-                    rusqlite::params![source, hour, dollars, budget],
-                )
-                .unwrap();
+            bill(&history, source, hour, dollars, budget);
         };
         // The reading's own hour is the reading's, coming or going.
         bill("warehouse", read_hour, 5_000.0, "");
         bill("warehouse", read_hour - 168, 5_000.0, "");
-        // Since: an hour the warehouse has, one only the meter has yet,
-        // and the hour now, where both say and the meter says more.
+        // Since: an hour both have, where the warehouse says more; one
+        // only the meter has yet; and the hour now, where both say and
+        // the meter says more.
         bill("warehouse", read_hour + 1, 200.0, "");
+        bill("meter", read_hour + 1, 50.0, "");
         bill("meter", hour - 1, 70.0, "");
         bill("warehouse", hour, 10.0, "");
         bill("meter", hour, 30.0, "");
@@ -1069,6 +1123,7 @@ mod tests {
         bill("warehouse", hour + 1 - 168, 700.0, "");
         bill("warehouse", read_hour + 2, 4_000.0, "delta");
         let now = hour_start(hour) + 1800.0;
+        feed(&history, "fine", "fine", now - 60.0);
         let read = read(&history, &Budgets::implicit(), now, Rate::Live)
             .unwrap()
             .unwrap();
@@ -1082,6 +1137,132 @@ mod tests {
             outlook(&read, None, &toronto(), now),
             None,
             "a reading at 93% of a cap its count is now at 29% of was said as not read"
+        );
+    }
+
+    /// A row of a source's bill for an hour, to a budget.
+    fn bill(history: &History, source: &str, hour: i64, dollars: f64, budget: &str) {
+        history
+            .db
+            .execute(
+                "INSERT INTO billed VALUES ('proxy', ?1, ?2, 'pi', 'm', 'v', 's', 'a', 't',
+                 0, 0, 0, 0, ?3, 0, 0, ?4)",
+                rusqlite::params![source, hour, dollars, budget],
+            )
+            .unwrap();
+    }
+
+    /// How the feed's bill is read: how its warehouse and its meter each
+    /// stand, and when it last read a source.
+    fn feed(history: &History, warehouse: &str, meter: &str, read: f64) {
+        history
+            .db
+            .execute_batch(&format!(
+                "INSERT INTO health VALUES
+                 ('proxy', 'warehouse', '{warehouse}', '', NULL, {read}, {read});
+                 INSERT INTO health VALUES ('proxy', 'meter', '{meter}', '', NULL, {read}, {read});
+                 INSERT INTO reads VALUES ('proxy', 'caps', {read}, 0, 0, '');"
+            ))
+            .unwrap();
+    }
+
+    /// A week's cap read at 13,000 of 15,000, and a day on: nothing billed
+    /// since, while 2,400 has left the week.
+    fn quiet_since() -> (History, f64) {
+        let history = History::memory();
+        history
+            .db
+            .execute_batch(&format!(
+                "INSERT INTO caps {CAPS} VALUES ('proxy', 'weekly', {AT}, 'weekly cap', 15000,
+                 168, 13000, 0.9, NULL, 'ok', NULL, 0, NULL);"
+            ))
+            .unwrap();
+        let hour = hour_of(AT) + 24;
+        bill(&history, "warehouse", hour - 168, 2_400.0, "");
+        (history, hour_start(hour) + 1800.0)
+    }
+
+    // A feed signed out, failing or gone bills nothing while the week
+    // still rolls out, so a count moved by its bill could only fall while
+    // the spend went on: the reading stands as it was read, and the row
+    // says it can't be read.
+    #[test]
+    fn a_stale_reading_stands_as_read_where_its_feeds_bill_is_not_read() {
+        let stood = |sources: Option<(&str, &str)>, read_ago: f64| {
+            let (history, now) = quiet_since();
+            if let Some((warehouse, meter)) = sources {
+                feed(&history, warehouse, meter, now - read_ago);
+            }
+            let read = read(&history, &Budgets::implicit(), now, Rate::Live)
+                .unwrap()
+                .unwrap();
+            let level = outlook(&read, None, &toronto(), now).map(|tokens| tokens.level);
+            (read.stands, level)
+        };
+        for (what, sources, read_ago) in [
+            ("signed out", Some(("signed-out", "fine")), 60.0),
+            ("failing", Some(("error", "fine")), 60.0),
+            ("stalled", Some(("stalled", "fine")), 60.0),
+            ("metering nothing", Some(("fine", "error")), 60.0),
+            ("read three hours ago", Some(("fine", "fine")), 3.0 * HOUR),
+            ("never heard from", None, 0.0),
+        ] {
+            let (stands, level) = stood(sources, read_ago);
+            assert!(
+                (stands - 13_000.0).abs() < 1e-9,
+                "with its feed {what}, a reading stands at {stands}, not 13000"
+            );
+            assert_eq!(
+                level,
+                Some(Level::Unread),
+                "with its feed {what}, a reading at 87% wasn't said as not read"
+            );
+        }
+        let (stands, level) = stood(Some(("fine", "fine")), 60.0);
+        assert!(
+            (stands - 10_600.0).abs() < 1e-9,
+            "with its feed's bill read, a reading stands at {stands}, not 10600"
+        );
+        assert_eq!(
+            level, None,
+            "a count at 71% of its cap by a bill that's read was said as not read"
+        );
+    }
+
+    // A period's cap that has reset since its reading counts afresh: it
+    // stands at what was billed since the reset, as its row under Budgets
+    // does, and not at the old period's count with all since.
+    #[test]
+    fn a_period_reset_since_its_reading_stands_at_its_bill_since() {
+        let history = History::memory();
+        let reset_hour = hour_of(AT) + 2;
+        history
+            .db
+            .execute_batch(&format!(
+                "INSERT INTO caps {CAPS} VALUES ('proxy', 'monthly', {AT}, 'month', 15000,
+                 720, 14000, 0.9, NULL, 'ok', NULL, 0, {resets});",
+                resets = hour_start(reset_hour),
+            ))
+            .unwrap();
+        let hour = reset_hour + 30;
+        // The hour before the reset is the old period's.
+        bill(&history, "warehouse", reset_hour - 1, 500.0, "");
+        bill(&history, "warehouse", reset_hour, 300.0, "");
+        bill(&history, "meter", hour, 40.0, "");
+        let now = hour_start(hour) + 1800.0;
+        feed(&history, "fine", "fine", now - 60.0);
+        let read = read(&history, &Budgets::implicit(), now, Rate::Live)
+            .unwrap()
+            .unwrap();
+        assert!(
+            (read.stands - 340.0).abs() < 1e-9,
+            "a period reset since its reading stands at {}, not 340",
+            read.stands
+        );
+        assert_eq!(
+            outlook(&read, None, &toronto(), now),
+            None,
+            "a period that began again at nothing was said as not read"
         );
     }
 }
