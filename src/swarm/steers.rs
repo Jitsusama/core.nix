@@ -983,6 +983,28 @@ mod tests {
         );
     }
 
+    // A session says its own address last and for its whole life, while
+    // the one it is listed by follows its quest; told by the address
+    // asked, the words lie in the inbox that session alone reads.
+    #[test]
+    fn one_session_goes_by_its_own_address_whatever_it_is_listed_by() {
+        let mut swarm = swarm();
+        swarm.sessions[5]["presence"] = json!({"addresses": ["ALONE", "0A1B2C3D"]});
+        let aimed = aim(&swarm, say("Hi"), "0a1b2c3d").expect("aimed");
+        assert_eq!(
+            (addresses(&aimed), &aimed.team),
+            (vec!["0A1B2C3D"], &None),
+            "by the address it says last, in any case"
+        );
+        assert_eq!(
+            told(&aimed, &[Ok("skiff".to_owned())]),
+            Ok("said to On its own".to_owned()),
+            "said back by its name alone"
+        );
+        let listed = aim(&swarm, say("Hi"), "alone").expect("aimed");
+        assert_eq!(addresses(&listed), ["ALONE"], "and still by the one listed");
+    }
+
     #[test]
     fn a_name_matching_nothing_or_several_is_said_plainly() {
         assert_eq!(

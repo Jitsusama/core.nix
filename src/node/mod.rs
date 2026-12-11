@@ -48907,6 +48907,40 @@ esac
         );
     }
 
+    // The harness reads the inbox of each address its session goes by,
+    // so a steer by its own address lies where that session alone
+    // reads, and none lies in the inbox every session of its quest does.
+    #[tokio::test]
+    async fn a_steer_reaches_a_session_by_its_own_address_in_that_address_s_inbox() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        store.start_here("here", listening("here", &["QUEST1", "0A1B2C3D"]), true);
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let mut client = Speaking::greeted(&socket).await;
+
+        let said = json!({"act": "pause", "from": "joel", "at": "2026-12-11T02:00:00Z"});
+        client
+            .ask(json!({"id": 2, "ask": "steer", "address": "0a1b2c3d", "steer": said}))
+            .await;
+        let steered = client.next().await;
+        assert_eq!(
+            (&steered["id"], &steered["steered"]["machine"]),
+            (&json!(2), &json!("skiff")),
+            "a session here is steered by its own address: {steered}"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("0A1B2C3D")).len(),
+            1,
+            "what was said is in its own address's inbox, once"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("QUEST1")),
+            Vec::<Value>::new(),
+            "and not in the inbox its quest's sessions share"
+        );
+    }
+
     #[tokio::test]
     async fn a_steer_asked_in_the_daemon_interface_reaches_its_sessions_inbox() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -72659,6 +72693,32 @@ exec sleep 30 >/dev/null 2>&1
             skiff.fork(fork_of("shared")).await,
             Err("shared runs on tern, whose node keeps its log: fork it from there".to_owned()),
             "the one listed by it is the one named"
+        );
+        assert_eq!(timed_in(dir.path()), Vec::new(), "no fork was begun");
+    }
+
+    // A session says its own address, the end of its id, from its first
+    // word to its last, while the address it is listed by follows the
+    // quest it is on: a name told of it early must still name it.
+    #[tokio::test]
+    async fn a_fork_names_a_session_by_its_own_address_whatever_it_is_listed_by() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[], By::Person);
+        skiff
+            .store
+            .put_presence(
+                "s-far",
+                "tern",
+                &json!({"session": "s-far", "addresses": ["QUEST1", "0A1B2C3D"], "groups": [],
+                        "busy": false, "state": "listening", "quest": "QEST-1",
+                        "at": jiff::Timestamp::now().to_string()}),
+            )
+            .expect("its session is kept");
+        skiff.read_sessions();
+        assert_eq!(
+            skiff.fork(fork_of("0a1b2c3d")).await,
+            Err("0a1b2c3d runs on tern, whose node keeps its log: fork it from there".to_owned()),
+            "found by the address it says last, in any case"
         );
         assert_eq!(timed_in(dir.path()), Vec::new(), "no fork was begun");
     }
