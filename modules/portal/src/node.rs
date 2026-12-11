@@ -32,6 +32,7 @@ use terminal_kit::{Exit, Failure};
 
 use crate::cells;
 use crate::looks::Answer;
+use crate::looks::answer::Names;
 
 /// How long to wait before asking a node that hung up again.
 const AGAIN: Duration = Duration::from_secs(2);
@@ -293,10 +294,16 @@ pub fn close(node: &Node, address: &str) -> Result<(), Failure> {
 /// The node's ask that tells a session Joel saw the look it wants
 /// seen, at `now` in seconds since 1970: the steer his launcher's
 /// answer to a want is (modules/agents/src/wants.rs, `answer_of`),
-/// with the one value a look that asks nothing offers.
+/// with the one value a look that asks nothing offers. A look no
+/// want stands behind is named in the want's place, by its id.
 fn seeing(answer: &Answer, now: i64) -> Value {
-    let mut steer = json!({"act": "answer", "want": answer.want, "from": "joel",
+    let (field, called) = match &answer.names {
+        Names::Want(want) => ("want", want),
+        Names::Look(look) => ("look", look),
+    };
+    let mut steer = json!({"act": "answer", "from": "joel",
         "at": cells::stamp(now), "value": "seen"});
+    steer[field] = json!(called);
     if let Some(raised) = answer.raised {
         steer["raised"] = json!(raised);
     }
@@ -306,7 +313,7 @@ fn seeing(answer: &Answer, now: i64) -> Value {
 /// Tells a session, as Joel, that he saw the look it wants seen,
 /// which lowers that want: the node hands the steer only to that
 /// session, whose harness takes it only from him and only for the
-/// want it names.
+/// want or the look it names.
 ///
 /// # Errors
 ///
@@ -635,7 +642,7 @@ mod tests {
     fn having_seen_a_look_is_the_steer_his_launcher_s_answer_is() {
         let answer = Answer {
             address: "mirror".to_owned(),
-            want: "look@2026-12-08T11:00:00.000Z".to_owned(),
+            names: Names::Want("look@2026-12-08T11:00:00.000Z".to_owned()),
             raised: Some(3),
         };
         let asked = seeing(&answer, 1_796_731_200);
@@ -650,6 +657,17 @@ mod tests {
         };
         let steer = &seeing(&uncounted, 0)["steer"];
         assert_eq!(steer.get("raised"), None, "{steer}");
+        // A look no want stands behind is named by its id, in the
+        // want's place, with the raising its presence says.
+        let stood = Answer {
+            names: Names::Look("L7".to_owned()),
+            raised: Some(0),
+            ..uncounted.clone()
+        };
+        let steer = json!({"act": "answer", "look": "L7", "from": "joel",
+            "at": "2026-12-08T12:00:00.000Z", "value": "seen", "raised": 0});
+        let whole = json!({"id": 2, "ask": "steer", "address": "MIRROR", "steer": steer});
+        assert_eq!(seeing(&stood, 1_796_731_200), whole);
         // A node that isn't there is said, never taken as told.
         let nowhere = Node {
             socket: PathBuf::from("/nonexistent/portal-test.sock"),

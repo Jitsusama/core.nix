@@ -11,7 +11,9 @@
 //! A look that asks only to be seen is answered so once its page
 //! has opened, as his launcher answers one it opens
 //! (looks/answer.rs): its session stops needing him and the look
-//! leaves the list. One nothing here opened is answered nothing.
+//! leaves the list, whether a want stands behind it or only its
+//! session's presence says it. One nothing here opened is
+//! answered nothing.
 
 use std::io::Write;
 
