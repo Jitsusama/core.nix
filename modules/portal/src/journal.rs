@@ -434,16 +434,24 @@ pub(crate) mod tests {
     fn a_journal_that_takes_no_more_holds_nothing_up() {
         let (heard, journal, folder) = listening("full");
         // Nobody reads: the socket fills, and every send past that
-        // returns at once.
-        let began = std::time::Instant::now();
-        let long = "x".repeat(MOST);
-        for _ in 0..4096 {
-            journal.ended("GATE01", Weight::Said, &long);
-        }
+        // returns at once. One that waited for room would wait for
+        // good, so they're sent on a thread of their own and the
+        // bound only tells that from a machine that is slow: no
+        // loaded one comes near it (a room took 5.9 s on 11
+        // December 2026, past the 5 s this was once held to).
+        let (sent, all_sent) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let long = "x".repeat(MOST);
+            for _ in 0..4096 {
+                journal.ended("GATE01", Weight::Said, &long);
+            }
+            // The test has gone where nothing reads it.
+            let _ = sent.send(());
+        });
+        let within = Duration::from_secs(60);
         assert!(
-            began.elapsed() < Duration::from_secs(5),
-            "a full journal was waited on for {:?}",
-            began.elapsed()
+            all_sent.recv_timeout(within).is_ok(),
+            "a full journal was still waited on {within:?} on"
         );
         drop(heard);
         gone(&folder);
