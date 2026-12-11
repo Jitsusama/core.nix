@@ -2236,11 +2236,14 @@ fi
 if ((${#unnamed[@]} + ${#skipped[@]} + ${#unclear[@]})); then
   exit 2
 fi
-# Tests ran here, so the line doesn't say nothing is judged, as it
-# did until the change after the one that built for them.
+# Tests were asked for here, so the line doesn't say nothing is
+# judged, as it did until the change after the one that built for
+# them. It says they ran only where a result of one was read.
 if [[ -n ${stood_alone} ]]; then
+  stood_ran="ran on main's code."
+  ((stood_fail + stood_pass)) || stood_ran="were asked of main's code, and none ran."
   echo "HEAD adds no test over BASE, so none is judged red first: those that stood" \
-    "and a \`test\` commit changed ran on main's code. ${lone_said} ${stood_said}"
+    "and a \`test\` commit changed ${stood_ran} ${lone_said} ${stood_said}"
   exit 0
 fi
 plural=pins
