@@ -242,3 +242,57 @@ async fn a_session_begun_and_here_already_costs_the_next_start_nothing() {
         let_go.push(held);
     }
 }
+
+// Five sessions on a machine with memory for three. A session begun
+// again takes its memory only as its pi reads its log, after its
+// holder answers, so the kernel's word read before the next start
+// sees none of it: a machine that parked sessions to make room
+// would bring every one up at once. The look allows each session it
+// began that isn't here yet half a gibibyte off what the kernel
+// says is free, begins three and stops itself, the log and each
+// waiting row saying why; a later look begins the other two.
+#[tokio::test]
+async fn a_look_begins_no_more_sessions_than_its_memory_allows() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = booted(dir.path());
+    // A fifth is 2,000,000 kB. Two not yet here leave 2,351,424 kB
+    // free of 3,400,000; three leave 1,827,136.
+    reads_memory(&mut skiff, dir.path(), 3_400_000, 10_000_000);
+    five_left(&skiff, dir.path());
+    let before = crate::lines::said().len();
+    skiff.settle_carries();
+    let (given, _three) = begun(dir.path(), 3).await;
+    let order: Vec<&str> = (given.iter())
+        .map(|given| given_after(given, "--session"))
+        .collect();
+    assert_eq!(order, ["s-1", "s-2", "s-3"], "the longest held first");
+    let stops = "once what this look began took its own (sessions begun and not here \
+                 yet: 3, each allowed 512 MiB)";
+    let fourth = dir.path().join("given");
+    tokio::time::timeout(PATIENCE, async {
+        while !fourth.exists() && !crate::lines::said()[before..].join("\n").contains(stops) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the look begins a fourth or says why it doesn't");
+    assert!(
+        !fourth.exists(),
+        "the look that began three begins no fourth"
+    );
+    let rows = skiff.holds_kept_told().expect("it tells what it keeps");
+    for session in ["s-4", "s-5"] {
+        let row = (rows.iter().find(|row| row.session == session)).expect("its row");
+        let why = row.again.as_ref().and_then(|again| again["why"].as_str());
+        assert!(
+            row.state == "waits" && why.is_some_and(|why| why.contains("memory")),
+            "{session} waits, and says it waits on memory: {row:?}"
+        );
+    }
+    skiff.settle_carries();
+    let (given, _two) = begun(dir.path(), 2).await;
+    let order: Vec<&str> = (given.iter())
+        .map(|given| given_after(given, "--session"))
+        .collect();
+    assert_eq!(order, ["s-4", "s-5"], "a later look begins the rest");
+}
