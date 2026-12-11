@@ -225,6 +225,18 @@ fn no_room(
     }
 }
 
+/// What moved of one sense taken ([`Tray::moved_after`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Moved {
+    /// The id the sense's want goes by.
+    pub want: String,
+    /// Its cell's address, as its presence says it.
+    pub cell: String,
+    /// Each unit it was told of since, none where only its change's
+    /// end moved.
+    pub units: Vec<String>,
+}
+
 /// What the cells of this machine are told.
 pub(super) struct Tray {
     /// The file what changes hold rests in.
@@ -292,9 +304,32 @@ impl Tray {
     }
 
     /// The count the newest record or unit moved at.
-    #[cfg(test)]
     pub(super) fn seq(&self) -> u64 {
         self.lock().seq
+    }
+
+    /// Told as any record moves or is newly held.
+    pub(super) fn moves(&self) -> watch::Receiver<u64> {
+        self.told.subscribe()
+    }
+
+    /// What moved of `session`'s senses taken after the count `after`:
+    /// each record that moved since, by the id its want goes by, with
+    /// its cell's address and the units it was told of since.
+    pub(super) fn moved_after(&self, session: &str, after: u64) -> Vec<Moved> {
+        let first = (session.to_owned(), String::new());
+        let held = self.lock();
+        (held.records.range(first..))
+            .take_while(|((kept_by, _), _)| kept_by == session)
+            .filter(|(_, record)| record.seq > after)
+            .filter_map(|((_, want), record)| {
+                Some(Moved {
+                    want: want.clone(),
+                    cell: record.cell.clone(),
+                    units: record.told_after(after)?,
+                })
+            })
+            .collect()
     }
 
     /// Holds a record for each sense of `cells`, each cell by its
