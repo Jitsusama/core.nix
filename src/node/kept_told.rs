@@ -32,7 +32,7 @@ use crate::wire::KeptHold;
 /// What it gives: a hand that joins the hold said joins the program
 /// that runs this session, never one another session chose that
 /// only names it loosely, and never one of two.
-fn begun_in(session: &str, lying: &[hold::Held]) -> Option<String> {
+pub(super) fn begun_in(session: &str, lying: &[hold::Held]) -> Option<String> {
     let mut naming =
         (lying.iter()).filter(|one| !views(one) && hold::turn::names(&one.command, session));
     let one = naming.next().filter(|_| naming.next().is_none())?;
@@ -152,7 +152,7 @@ impl<S: Store> Shared<S> {
             .map(|line| line.id.clone())
             .collect();
         let tells = |line: Line| {
-            let unasked = self.waits_on(&line);
+            let (_, unasked) = self.waits_on(&line);
             told(line, &boot, &lying, &unasked)
         };
         let mut said: Vec<KeptHold> = lines.into_iter().filter_map(tells).collect();
@@ -165,37 +165,57 @@ impl<S: Store> Shared<S> {
     /// haven't asked, waits on, in words a person can act on: the
     /// cause the last look said held it back, read from what the
     /// node remembers of that look ([`super::begins_again::Pace`]),
-    /// else the node's next look, which begins every one.
+    /// else the node's next look, which begins every one. First in
+    /// a few words read cold, which name nothing, as the session's
+    /// row says it ([`super::returning`]); then whole.
     ///
     /// What it gives: a hand reading `holds kept` after a boot reads
     /// why a session isn't back yet, where it read `waits` and no
     /// more.
-    fn waits_on(&self, line: &Line) -> String {
+    pub(super) fn waits_on(&self, line: &Line) -> (&'static str, String) {
         let pace = &self.begun_again;
         let twice = pace.twice.lock().unwrap_or_else(PoisonError::into_inner);
         let held = pace.held.lock().unwrap_or_else(PoisonError::into_inner);
-        if twice.contains(&line.session) {
-            "another line keeps this session as its own, and nothing here tells which hold \
-             it stood in: it is begun once one line stands alone"
-                .to_owned()
+        let (short, whole) = if twice.contains(&line.session) {
+            (
+                "two kept records name this session, so neither is begun",
+                "another line keeps this session as its own, and nothing here tells which \
+                 hold it stood in: it is begun once one line stands alone"
+                    .to_owned(),
+            )
         } else if pace.stopped.load(Ordering::Acquire) && line.ran != Some(Kind::None) {
-            "it ran in a fence, and the person stopped agents starting sessions or whether \
-             they did can't be read: it is begun at the look that finds agents' starts resumed"
-                .to_owned()
+            (
+                "agents' starts are stopped on its machine",
+                "it ran in a fence, and the person stopped agents starting sessions or \
+                 whether they did can't be read: it is begun at the look that finds agents' \
+                 starts resumed"
+                    .to_owned(),
+            )
         } else if pace.short.load(Ordering::Acquire) {
-            "this machine has under a fifth of its memory free, or would once the sessions \
-             the last look began took theirs: it is begun at a look that finds more free"
-                .to_owned()
+            (
+                "its machine is short of memory",
+                "this machine has under a fifth of its memory free, or would once the \
+                 sessions the last look began took theirs: it is begun at a look that finds \
+                 more free"
+                    .to_owned(),
+            )
         } else if let Some(why) = held.as_ref() {
-            format!(
-                "this machine would run no session now: {why}; it is begun at the look that \
-                 finds it so no longer"
+            (
+                "its machine can't run a session right now",
+                format!(
+                    "this machine would run no session now: {why}; it is begun at the look \
+                     that finds it so no longer"
+                ),
             )
         } else {
-            "this node hasn't asked it yet: a look comes each minute and begins every session \
-             the boot before this one ended, one after another"
-                .to_owned()
-        }
+            (
+                "its machine's node hasn't begun it yet",
+                "this node hasn't asked it yet: a look comes each minute and begins every \
+                 session the boot before this one ended, one after another"
+                    .to_owned(),
+            )
+        };
+        (short, whole)
     }
 
     /// What is told of each hold among `lying` that `kept` holds no

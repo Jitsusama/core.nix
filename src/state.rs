@@ -360,6 +360,7 @@ mod tests {
             starter_quest: None,
             made_by: None,
             asked_by: None,
+            returning: None,
             joined: None,
             unjoined_since: None,
             attach: None,

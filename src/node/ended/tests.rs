@@ -1,6 +1,5 @@
-use serde_json::{Value, json};
-
 use super::*;
+use serde_json::{Value, json};
 
 /// When the tests stand: 17 November 2026, 06:00 UTC.
 const NOW: i64 = 1_795_413_600_000;
@@ -41,6 +40,7 @@ pub(super) fn session(id: &str, machine: &str, state: State, presence: Value) ->
         starter_quest: None,
         made_by: None,
         asked_by: None,
+        returning: None,
         joined: None,
         unjoined_since: None,
         attach: None,
