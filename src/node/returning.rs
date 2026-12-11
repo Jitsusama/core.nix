@@ -35,7 +35,7 @@
 //! It is the session's own machine's word alone: a link carries no
 //! word of it, so a row of another machine's session says none.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::comes_back::{Again, Line};
@@ -44,6 +44,7 @@ use crate::carry::easing;
 use crate::hold;
 use crate::record::{Returning, Returns, Session, State};
 use crate::store::Store;
+use crate::wire::Returned;
 
 /// The most bytes of the why a row says of a return: a sentence a
 /// person reads cold, shown as it comes.
@@ -386,5 +387,44 @@ impl<S: Store> Shared<S> {
         if tokio::runtime::Handle::try_current().is_ok() {
             drop(self.judge_sessions_apart());
         }
+    }
+
+    /// What this node's rows say of the return, and of the holds it
+    /// stood in before, of each session of this machine among
+    /// `asked` ([`crate::wire::Request::Returns`]): as the row says
+    /// them, but for the node's own sentence, which is left here.
+    /// One whose row says neither, one of another machine and one
+    /// this node holds no row of are left out. What it gives: an
+    /// end of a link, which reads no row, says both beside the
+    /// session's presence.
+    ///
+    /// # Errors
+    ///
+    /// When more sessions are asked of than one ask names
+    /// ([`Returned::MOST`]).
+    pub(super) fn returns_told(
+        &self,
+        asked: &[String],
+    ) -> Result<BTreeMap<String, Returned>, String> {
+        if asked.len() > Returned::MOST {
+            return Err(format!(
+                "{} sessions were asked of, and one ask names {} at most",
+                asked.len(),
+                Returned::MOST
+            ));
+        }
+        let asked: HashSet<&str> = asked.iter().map(String::as_str).collect();
+        let inner = self.lock();
+        let told = (inner.state.each_session())
+            .filter(|one| one.machine == self.machine && asked.contains(easing::id(one)))
+            .filter_map(|one| {
+                let returning = one.returning.as_deref().cloned();
+                let told = Returned {
+                    held_before: one.held_before.clone(),
+                    returning: returning.map(|says| Returning { said: None, ..says }),
+                };
+                (told != Returned::default()).then(|| (easing::id(one).to_owned(), told))
+            });
+        Ok(told.collect())
     }
 }

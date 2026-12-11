@@ -20,7 +20,7 @@ use crate::flow::{Crossing, Refusal};
 use crate::group::{Group, Pattern};
 use crate::offer::Offer;
 use crate::placement::{Need, Placement, Work};
-use crate::record::{Intent, Message, Session, Window};
+use crate::record::{Intent, Message, Returning, Session, Window};
 
 /// How a session stands on the machine asked, as its node can say
 /// it of an id: exactly one of these. Whoever reads it purges what
@@ -159,6 +159,13 @@ pub enum Request {
     /// machine under the ids given, for an end of a link to say beside
     /// their presences, as one SSH started runs apart from the node.
     StartedBy(Vec<String>),
+    /// What this machine's node says of the return after a boot of
+    /// each of its sessions named by its id, and of the holds each
+    /// stood in before ([`Returned`]): [`Returned::MOST`] ids at
+    /// most. An end of a link asks it, to say both beside a
+    /// session's presence, as it asks [`Request::StartedBy`]. It
+    /// changes nothing.
+    Returns(Vec<String>),
     /// How each session named by its id stands on this machine, as
     /// its node can say it: [`Stands::MOST`] ids at most, each
     /// answered one of five ways ([`Stands`]). Whoever holds
@@ -2443,6 +2450,10 @@ pub enum Response {
     /// The starter of each held id asked about that the book names one
     /// for, by held id; an id it names none for is left out.
     StartedBy(BTreeMap<String, String>),
+    /// What the node's row says of each session asked about, by its
+    /// id; one whose row says neither word, and one it holds no row
+    /// of on its machine, is left out ([`Request::Returns`]).
+    Returns(BTreeMap<String, Returned>),
     /// How each session asked of stands here, by its id
     /// ([`Request::Stands`]).
     Stands(BTreeMap<String, Stands>),
@@ -2735,6 +2746,28 @@ pub enum DialTurn {
     /// address they come from. Ask again, held (`within`), to be
     /// told as the link stands and the count clears.
     NotYet,
+}
+
+/// What a session's own machine's node says of it for a link to
+/// carry beside its presence ([`Request::Returns`]): the two words of
+/// its row that only that node can say.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Returned {
+    /// The holds it stood in before the one it stands in now, newest
+    /// first, as its row says them ([`Session::held_before`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_before: Vec<String>,
+    /// How its return after a boot stands, as its row says it
+    /// ([`Session::returning`]), without the node's own sentence
+    /// (`said`): that is for a hand on its machine, and crosses no
+    /// link.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub returning: Option<Returning>,
+}
+
+impl Returned {
+    /// The most sessions one ask names.
+    pub const MOST: usize = 1024;
 }
 
 /// A session a node keeps a line of, so that it comes back after a
