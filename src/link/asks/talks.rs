@@ -1,7 +1,8 @@
-//! The talks one end follows for the other, as the end sees to them:
-//! which talks a link opens telling of, the replies kept of one, the
-//! talks asked for again once they can be, whether a talk is a
-//! worker's own to reply in, and a steer delivered to a session here.
+//! The talks one end follows and the other carries on with, as the
+//! end sees to them: which talks a link opens telling of, the replies
+//! kept of one, the talks asked for again once they can be, whether a
+//! talk is a worker's own to reply in, a steer delivered to a session
+//! here, and the following that waited on what the other end declares.
 
 use std::collections::BTreeMap;
 use std::io;
