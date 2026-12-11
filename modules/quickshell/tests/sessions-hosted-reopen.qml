@@ -1474,6 +1474,9 @@ ShellRoot {
         // looks the node is asked again, rather than the window given up
         // by their count, and it joins the hold listed then (KP0L6A,
         // 2026-12-11: the shell waits on that word ending, not on five tries).
+        // Asked a second time it says the same, so the looks go round again;
+        // asked a third it refuses in other words, and still no holder of the
+        // shell's own begins it, since the begin its node spoke of may yet land.
         asks() {
             root.startSaid = nodeRefuses("s-long is being reopened on skiff already");
             root.listings = [];
@@ -1481,15 +1484,22 @@ ShellRoot {
         },
         holds(spawned) {
             if (spawned.length === 0 && Sessions.relistTimer.running) {
-                // Its own listing, its start and six looks: its hold is listed after.
-                if (root.nodeAsks.length === 8)
+                // Each round is a listing, a start and six looks: sixteen asks in, two
+                // starts have said it is being begun, and the third says otherwise.
+                if (root.nodeAsks.length === 16)
+                    root.startSaid = nodeRefuses("no machine can take it");
+                // Its hold is listed only after the third round's looks.
+                if (root.nodeAsks.length === 24)
                     root.listings = [holdOf("h-5", "s-long")];
                 root.relistFires();
                 return false;
             }
             Expect.expect("one still being begun after every look has its node asked again, "
-                + "and its window joins the hold listed then",
-                root.nodeAsks.length === 9 && spawned.length === 1
+                + "round after round, begun by no holder of its own whatever a later ask "
+                + "is answered, and its window joins the hold listed then",
+                root.nodeAsks.length === 25
+                && root.nodeAsks.filter(ask => ask.includes(" start ")).length === 3
+                && spawned.length === 1
                 && spawned[0].endsWith(joins(root.classed, "h-5")),
                 `${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
             return true;

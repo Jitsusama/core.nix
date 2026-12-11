@@ -308,7 +308,13 @@ def test_a_boot_brings_each_session_back_once_as_it_was_and_tells_none(desktop: 
         f"the shell's first start this boot didn't bring back all {len(every)}: {read}"
     )
     holds = desktop.as_account("mycelium --realm harbour holds").splitlines()
+    # Read again now the node has looked: the shell's fall-back, a holder of its own, is
+    # one pi and one hold too, so only its own word tells it from a begin through the node.
+    after = journalled(desktop)
     for one in every:
+        assert f"sessions: {one} begun by a holder of its own" not in after, (
+            f"{one} was begun by a holder of the shell's own, not through its node: {after}"
+        )
         starts = begun(desktop, one)
         assert len(starts) == 1, f"{one} was begun {len(starts)} times after the boot: {starts}"
         under, *told = starts[0].split()[1:]
@@ -436,6 +442,10 @@ def test_a_node_silent_through_one_start_leaves_that_session_one_pi(desktop: Des
     after the boot, and let go on only once the shell has said it begins that one itself, so
     the ask the node never read lies before it as it wakes. That session has one pi all the
     same, counted after the node's next look, and the one before it came back as any does.
+
+    A node left to begin each may begin that session at its own look before the shell asks
+    for it: the shell then joins its hold and asks no start, so the node is never stopped,
+    and what is held there is that it has one pi, said in what the case prints.
     """
     cleared(desktop)
     windowed = ("0b03-prompt", "0b03-slow")
@@ -444,15 +454,29 @@ def test_a_node_silent_through_one_start_leaves_that_session_one_pi(desktop: Des
     desktop.as_account(f"printf %s {windowed[1]} > ~/slow-start")
     booted_again(desktop)
     word = begins_none(desktop)
-    own = f"sessions: {windowed[1]} begun by a holder of its own, since its node began none"
+    # With why, which tells a node that gave no answer from one that refused or said nothing
+    # the shell could read, after either of which the shell begins it at once.
+    own = (
+        f"sessions: {windowed[1]} begun by a holder of its own, since its node began none:"
+        ' "its node gave no answer in time"'
+    )
+
+    def ahead(read: str) -> bool:
+        """Say whether the shell found the node's own begin of it before asking any start."""
+        return not word and any(
+            f"sessions: {windowed[1]} not begun, since" in line
+            and "here resumes it already" in line
+            for line in read.splitlines()
+        )
 
     def begun_alone(last: bool) -> bool:
         read = journalled(desktop)
-        assert own in read or not last, (
+        came = own in read or ahead(read)
+        assert came or not last, (
             f"the shell never began {windowed[1]} by a holder of its own with its node"
-            f" stopped; it said:\n{read}"
+            f" stopped and unanswering; it said:\n{read}"
         )
-        return own in read
+        return came
 
     try:
         retry(begun_alone, timeout=BACK)
@@ -469,8 +493,13 @@ def test_a_node_silent_through_one_start_leaves_that_session_one_pi(desktop: Des
     retry(looked, timeout=BACK)
     holds = desktop.as_account("mycelium --realm harbour holds").splitlines()
     print(
-        f"the node, {'told to begin none' if word else 'left to begin each'}, was stopped as"
-        f" {windowed[1]}'s start was asked; it holds {holds}; the shell said:\n{read}\n"
+        f"the node, {'told to begin none' if word else 'left to begin each'}, "
+        + (
+            f"began {windowed[1]} before the shell asked for it, so it was never stopped"
+            if ahead(journalled(desktop))
+            else f"was stopped as {windowed[1]}'s start was asked"
+        )
+        + f"; it holds {holds}; the shell said:\n{read}\n"
         f"and its node said:\n{journalled(desktop, 'mycelium')}"
     )
     for one in windowed:

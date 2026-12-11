@@ -241,7 +241,7 @@
 # unit stopped after the clipboard's as the session's target stops, the
 # copies' directory gone once both have, and that unit left running
 # through a restart of the clipboard's, the copies where they were,
-# then by 343 that day to the 48050 counted, for a desktop booted twice:
+# then by 366 that day to the 48073 counted, for a desktop booted twice:
 # only a machine powered off and started again shows the kernel's id for
 # the boot moving, the node's kept holds, the agents daemon's kept places
 # and the shell's note of the boot it last started in meeting after one,
@@ -262,7 +262,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 48050;
+    vm-test-lines = 48073;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

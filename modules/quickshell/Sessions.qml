@@ -732,6 +732,18 @@ Singleton {
             root.listedAgain(one, opens, said.racing ? relistTries : 0);
             return;
         }
+        // One asked again while its node was still beginning it (listedAgain), whose
+        // second ask had no answer, none the shell could read or a refusal in other
+        // words, keeps to that road: its node said a begin of it is under way, so a
+        // holder of the shell's own would be a second pi on its log once that begin
+        // lands. Its holds are looked at again and its node asked after them.
+        if (opens.racing === true) {
+            console.info(`sessions: ${one.id} isn't begun by a holder of its own, though its `
+                + `node, asked again, began none (${Viewers.wordsSaid(said.failed, folderShown)})`
+                + ", since its node said it is being begun: its holds are looked at again");
+            root.listedAgain(one, opens, relistTries);
+            return;
+        }
         opens.racing = false;
         if (said.late === true)
             root.lateBegins(one, opens);
@@ -831,8 +843,11 @@ Singleton {
     // (KP0L6A, 2026-12-11 [a8d41ce7]: a clock is the wrong cure). A walk
     // waiting on its window goes on meanwhile (noWindowComes), and the
     // window opens at its place whenever its hold is listed. What it was
-    // told went with its first answer, so it is asked with none.
+    // told went with its first answer, so it is asked with none. Each ask
+    // says which it is, and from `relistLong` on as a warning: a begin
+    // said under way that long may be stuck, which only its node can say.
     readonly property int relistTries: 5
+    readonly property int relistLong: 20
     property var relisting: []
     function listedAgain(one, opens, again) {
         root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
@@ -842,9 +857,11 @@ Singleton {
                 return;
             }
             if (!root.holdResumes(holding) && opens.racing === true && opens.window) {
-                console.info(`sessions: ${one.id} has no hold listed after ${relistTries} `
-                    + "looks more, its node having said it is being begun, so its node "
-                    + "is asked again, a walk waiting on its window going on meanwhile");
+                opens.asked = (opens.asked ?? 1) + 1;
+                const say = opens.asked >= relistLong ? console.warn : console.info;
+                say(`sessions: ${one.id} has no hold listed after ${relistTries} looks more, `
+                    + "its node having said it is being begun, so its node is asked again, "
+                    + `ask ${opens.asked} of it, a walk waiting on its window going on meanwhile`);
                 opens.told = "";
                 root.noWindowComes(one.id);
                 root.listsAgain(one, () => root.begunAgain(one, opens));
