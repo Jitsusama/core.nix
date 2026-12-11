@@ -2111,20 +2111,20 @@ mod tests {
 
     #[test]
     fn a_held_update_keeps_its_row_through_an_ask_that_went_unanswered() {
-        use crate::firmware::answers::Answers;
-        use crate::firmware::{Declined, Offered, records};
-        // A hidden BIOS fwupd holds by its words alone, as it lists one.
-        let device = [
-            json!({ "DeviceId": "b10", "Name": "System Firmware", "Version": "1.12.0",
-            "Flags": 1u64 | 1 << 37, "UpdateError": "Device is busy." }),
-        ];
-        let asked = |answers: &mut Answers, offered: Offered| {
-            let offered = BTreeMap::from([("b10".to_owned(), offered)]);
-            let mut found = records(&device, &offered, &BTreeMap::new());
-            answers.carry(&mut found);
-            bios_said(found.remove(0))
+        use crate::firmware::answers::standing_in::Fwupd;
+        use crate::firmware::answers::{Answers, Heard};
+        // A hidden BIOS fwupd holds by its words alone, as it lists
+        // one, at a version; asked by a round as the daemon asks, so
+        // what is carried is what the daemon carries.
+        let at = |answers: &mut Answers, version: &str, heard: Heard| {
+            let device = json!({ "DeviceId": "b10", "Name": "System Firmware",
+                "Version": version, "Flags": 1u64 | 1 << 37,
+                "UpdateError": "Device is busy." });
+            let (mut said, _) = answers.round(&Fwupd::listing(&[device]).offering("b10", heard));
+            bios_said(said.records.remove(1))
         };
-        let slow = || Err(Declined::Unanswered("no reply in time".to_owned()));
+        let asked = |answers: &mut Answers, heard: Heard| at(answers, "1.12.0", heard);
+        let slow = || Err((None, "no reply in time".to_owned()));
         let held = || Ok(Some(json!({ "Version": "1.13.0" })));
         let mut answers = Answers::default();
         let listed = asked(&mut answers, held());
@@ -2151,6 +2151,18 @@ mod tests {
             asked(&mut answers, Ok(None)).0,
             None,
             "and gone once fwupd answers that it offers none"
+        );
+        assert_eq!(
+            asked(&mut answers, slow()).0,
+            None,
+            "an ask unanswered after that carries the none, and no update from before it"
+        );
+        let mut moved = Answers::default();
+        asked(&mut moved, held());
+        assert_eq!(
+            at(&mut moved, "1.13.0", slow()).0,
+            None,
+            "an update held isn't carried to the device once its version moved"
         );
         assert_eq!(
             asked(&mut Answers::default(), slow()).0,
@@ -2357,8 +2369,9 @@ mod tests {
         let mut another = writing.clone();
         another["id"] = json!("d1");
         // A record with no id that names an update going in, which no
-        // device's is: a key that is no install's matched it, none
-        // being equal to none.
+        // device's is, as the host's has none: it lists no device, so
+        // an install asked with no device named, whose key ends at
+        // the colon, isn't kept by it.
         let mut nameless = writing.clone();
         nameless["id"] = Value::Null;
         let refused = Ended::Refused("no".to_owned());
@@ -2371,7 +2384,8 @@ mod tests {
             (install, Ended::Done, &writing, false, "one done stayed"),
             (install, refused, &writing, false, "one refused stayed"),
             ("fix:b10", stop.clone(), &writing, false, "a fix stayed"),
-            ("setup", stop, &nameless, false, "a setup stayed"),
+            ("setup", stop.clone(), &writing, false, "a setup stayed"),
+            ("install:", stop, &nameless, false, "a nameless one kept it"),
         ] {
             let mut acting = Acting {
                 going: Some("fix:boot-order".to_owned()),
