@@ -1298,7 +1298,7 @@ fn lapses_at(since: i64, linked: Option<i64>) -> i64 {
 
 /// How many sessions standing go by each address, upper case, as
 /// addresses are matched: living, parked this boot or woken here, as a
-/// worker's word of a name is judged ([`super::stands`]), less the
+/// worker's word of an id is judged ([`super::kept_standing`]), less the
 /// addresses of one on a machine long out of reach at `now`, or of
 /// one whose own word says it ended, which holds none against such
 /// a word and its id still ([`super::holds_name`]): a lane kept

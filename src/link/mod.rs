@@ -8804,8 +8804,9 @@ impl<S: Store> End<S> {
     /// costs a lookup or two each rather than every presence's names
     /// each. A stub of a session on the worker's machine gives none
     /// ([`stub_naming`]), as in [`Self::speaks_as`], and a session
-    /// whose word says it ended gives its id alone, for as long as
-    /// it holds it ([`holds_name`]).
+    /// whose word says it ended, none of the worker's own, gives its
+    /// id alone, for as long as it holds it ([`holds_name`]): one of
+    /// the worker's own gives every name it says.
     fn named(&self, presences: &[store::Presence]) -> Named {
         let mut named = Named::default();
         let now = now();
@@ -16350,9 +16351,10 @@ fn kept_standing(presence: &store::Presence) -> bool {
 /// the word itself: a session that says it ended is said to no end as
 /// living, has no stub told of it and holds no address, whatever the
 /// store makes of its writer. Its id alone it holds for as long as
-/// the store keeps it standing ([`kept_standing`]), which for a
-/// word of this machine's is no longer than its writer runs, however
-/// long the word's file is kept after.
+/// the store keeps it standing ([`kept_standing`]): a word of this
+/// machine's while its writer runs or, where it says it parked, for
+/// the rest of this boot, however long the word's file is kept
+/// after, and never as one a pi host woke, which reads the end.
 fn says_ended(body: &Value) -> bool {
     body.get("ended").is_some_and(|ended| !ended.is_null())
 }
@@ -31079,7 +31081,7 @@ mod tests {
         }
     }
 
-    // Its own id it holds for as long as the store keeps its word:
+    // Its own id it holds for as long as the store keeps it standing:
     // the store refuses a worker's word under the id of a session
     // whose writer runs, whatever that session says of its end. A
     // link that let the id go with the addresses would pass the
