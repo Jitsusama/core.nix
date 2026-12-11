@@ -23,7 +23,7 @@ named=$(sed -n 's/^suites_for=(\(.*\))$/\1/p' "${gate}")
 
 git init -q --bare -b main "${work}/origin.git"
 git clone -q "${work}/origin.git" "${work}/tree" 2> /dev/null
-cd "${work}/tree"
+into "${work}/tree"
 mkdir -p nix src/share
 cp "${counts}" nix/counts.sh
 echo "a ledger" > src/share/ledger.rs
@@ -827,7 +827,7 @@ PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
 # keeping either alone, the taking out itself.
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
-if [[ " \$* " == *" ls-tree -r -z ${slip} -- src/share "* ]]; then
+if [[ " \$* " == *" ls-tree -r -z --full-name ${slip} -- src/share "* ]]; then
   echo "fatal: the objects can't be read" >&2
   exit 128
 fi
@@ -838,7 +838,7 @@ PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
   "nor one that fails listing the folder as the commit found holds it"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
-if [[ " \$* " == *" ls-tree -r -z ${plinthed} -- src/share "* ]]; then
+if [[ " \$* " == *" ls-tree -r -z --full-name ${plinthed} -- src/share "* ]]; then
   echo "fatal: the objects can't be read" >&2
   exit 128
 fi
@@ -881,15 +881,28 @@ PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
 # so, and that asking again ends the same.
 echo "a name git keeps in no index" > "${work}/unkept"
 unkept_blob=$(git hash-object -w "${work}/unkept")
-share_was=$(git rev-parse "${plinthed}:src/share")
-src_was=$(git rev-parse "${plinthed}:src")
-git ls-tree "${share_was}" > "${work}/entries"
+share_was=$(git rev-parse "${plinthed}:./src/share")
+src_was=$(git rev-parse "${plinthed}:./src")
+git ls-tree --full-tree "${share_was}" > "${work}/entries"
 printf '100644 blob %s\t.git\n' "${unkept_blob}" >> "${work}/entries"
 share_now=$(git mktree < "${work}/entries")
-git ls-tree "${src_was}" | sed "s/${share_was}/${share_now}/" > "${work}/entries"
+git ls-tree --full-tree "${src_was}" | sed "s/${share_was}/${share_now}/" > "${work}/entries"
 src_now=$(git mktree < "${work}/entries")
-git ls-tree "${plinthed}" | sed "s/${src_was}/${src_now}/" > "${work}/entries"
+git ls-tree --full-tree "${plinthed}:${crate_under}" | sed "s/${src_was}/${src_now}/" \
+  > "${work}/entries"
 whole_now=$(git mktree < "${work}/entries")
+# Where the crate lies under a folder that tree is the folder's, and
+# each folder above it is made again around it, up to the top.
+held=${crate_under}
+while [[ -n ${held} ]]; do
+  held_was=$(git rev-parse "${plinthed}:${held}")
+  up_one=""
+  [[ ${held} != */* ]] || up_one=${held%/*}
+  git ls-tree --full-tree "${plinthed}:${up_one}" | sed "s/${held_was}/${whole_now}/" \
+    > "${work}/entries"
+  whole_now=$(git mktree < "${work}/entries")
+  held=${up_one}
+done
 bore=$(git commit-tree "${whole_now}" -p "${plinthed}" \
   -m "a name git keeps in no index")
 unbore=$(git commit-tree "${plinthed}^{tree}" -p "${bore}" \

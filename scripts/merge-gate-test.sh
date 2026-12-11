@@ -21,7 +21,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 
 git init -q --bare -b main "${work}/origin.git"
 git clone -q "${work}/origin.git" "${work}/tree" 2> /dev/null
-cd "${work}/tree"
+into "${work}/tree"
 # Main holds the counts' rule and a list with one suppression waiting.
 mkdir nix src
 cp "${counts}" nix/counts.sh
@@ -244,7 +244,8 @@ fine=$(counted 'src/fine.rs=fn fine() {}')
 elsewhere=$(counted 'tools/loose.rs=#[allow(dead_code)]')
 cd src
 expect merges "${fine}" "holds main" "the gate run from a folder below the top finds the rule"
-MERGE_GATE_PASSED="../../kept here" expect merges "${fine}" "passed there, by what ${PWD}/../../kept\\ here keeps" \
+MERGE_GATE_PASSED="../../${crate_ups}kept here" expect merges "${fine}" \
+  "passed there, by what ${PWD// /\\ }/../../${crate_ups}kept\\ here keeps" \
   "the kept checks named from a folder below the top are read from there, and said so"
 expect refuses "${elsewhere}" "tools/loose.rs: 1, listed 0" \
   "the gate run from a folder below the top counts the whole tree"
@@ -336,7 +337,7 @@ done
 # A list linked to a copy of main's outside the tree, which would merge
 # were the link followed; read as the path it holds, it's no list line.
 outside=$(mktemp -d)
-git show "${first}:nix/suppressions-waiting.txt" > "${outside}/list"
+git show "${first}:./nix/suppressions-waiting.txt" > "${outside}/list"
 git checkout -q -B counted "${first}"
 ln -sf "${outside}/list" nix/suppressions-waiting.txt
 git add nix/suppressions-waiting.txt
@@ -399,14 +400,14 @@ if ((code != 128)) || [[ ${said} != *"not a git repository"* ]]; then
     "it ended ${code}, saying: ${said}" >&2
   failed=1
 fi
-cd "${work}/tree"
+into "${work}/tree"
 
 # A main without the rule, as before it first came in or were it taken
 # off: a head's own rule would judge the head by whatever it brought, so a
 # head is refused, with the rule or without.
 git init -q --bare -b main "${work}/bare.git"
 git clone -q "${work}/bare.git" "${work}/bare" 2> /dev/null
-cd "${work}/bare"
+into "${work}/bare"
 commit bare > /dev/null
 git push -q origin HEAD:main
 ruleless=$(commit ruleless)
@@ -424,14 +425,14 @@ ruled=$(git rev-parse HEAD)
 pass "${ruled}"
 expect refuses "${ruled}" "main has no nix/counts.sh" \
   "a head bringing its own rule is refused where main has none"
-cd "${work}/tree"
+into "${work}/tree"
 
 # Main keeping a list as a folder, which is no list: git would show the
 # names it holds, and one named as a head's list line would let that line
 # pass.
 git init -q --bare -b main "${work}/folded.git"
 git clone -q "${work}/folded.git" "${work}/folded" 2> /dev/null
-cd "${work}/folded"
+into "${work}/folded"
 mkdir -p nix/suppressions-waiting.txt
 cp "${counts}" nix/counts.sh
 : > "nix/suppressions-waiting.txt/loose.rs 1"
@@ -447,7 +448,7 @@ listed=$(git rev-parse HEAD)
 pass "${listed}"
 expect refuses "${listed}" "loose.rs 1, main has 0" \
   "a list main keeps as a folder is no list, not the names it holds"
-cd "${work}/tree"
+into "${work}/tree"
 
 # Main moves on past the head, as another change merges first.
 git checkout -q -b other "${first}"

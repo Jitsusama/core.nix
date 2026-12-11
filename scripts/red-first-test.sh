@@ -30,6 +30,11 @@ usage="red-first-test.sh RED_FIRST"
 check=$(realpath "${1:?Name the check: ${usage}}")
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
+# A crate under a folder of its repository is asked of where
+# GATE_TEST_UNDER names the folder, as crate-under-kit.sh says.
+# shellcheck source=scripts/crate-under-kit.sh
+source "$(dirname "${BASH_SOURCE[0]}")/crate-under-kit.sh"
+check=$(tried_copy "${check}")
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=red GIT_AUTHOR_EMAIL=red@example.org
 export GIT_COMMITTER_NAME=red GIT_COMMITTER_EMAIL=red@example.org
@@ -234,7 +239,11 @@ chmod +x "${work}/flock"
 export RED_FIRST_FLOCK="${work}/flock"
 
 git init -q -b main "${work}/tree"
-cd "${work}/tree"
+into "${work}/tree"
+# The crate's folder of that repository, and of a clone of it laid
+# as `tree`: the top where no folder is asked of.
+crate_at=${work}/tree${crate_under:+/${crate_under}}
+laid_as=tree${crate_under:+/${crate_under}}
 mkdir src
 echo 'plain weak calm still' > src/lib.rs
 echo '// tests' > src/tests.rs
@@ -1191,6 +1200,39 @@ for file in Cargo.lock .cargo/config.toml rust-toolchain rust-toolchain.toml ben
     "touches ${file}, which isn't a test's alone, so every pin is judged" \
     "a test commit that touches ${file} sets every pin aside"
 done
+# Where the crate lies in a folder of a larger repository, a file
+# outside that folder is none of the crate's tests: one cargo reads
+# from above the folder it runs in, and a Rust file a crate could
+# name by a path, stand as the crate's own code does, and any other
+# is passed over as a file no build reads is.
+if [[ -n ${crate_under} ]]; then
+  outside=0
+  for file in Cargo.lock Cargo.toml .cargo/config.toml rust-toolchain.toml "beside it/src/lib.rs"; do
+    outside=$((outside + 1))
+    git checkout -q -b "outside-${outside}" main
+    mkdir -p "$(dirname "${crate_ups}${file}")"
+    echo 'more' > "${crate_ups}${file}"
+    commit 'test(src): what the tests need'
+    add_test plain '#[test]'
+    commit 'test(src): pin that it is plain'
+    expect 1 main "outside-${outside}" \
+      "touches ${crate_ups}${file}, which isn't a test's alone, so every pin is judged" \
+      "a test commit that touches ${file} above the crate's folder sets every pin aside"
+  done
+  git checkout -q -b outside-note main
+  echo 'words' > "${crate_ups}NOTE.md"
+  commit 'test(src): say how the tests are run'
+  add_test plain '#[test]'
+  commit 'test(src): pin that it is plain'
+  expect 0 main outside-note "0 red first, 1 pin that passed before." \
+    "a file outside the crate's folder that no build reads, in a test commit, leaves a pin a pin"
+  git checkout -q -b outside-pin main
+  add_test plain '#[test]'
+  echo 'more' > "${crate_ups}Cargo.lock"
+  commit 'test(src): pin that it is plain'
+  expect 1 main outside-pin "says it pins, but touches ${crate_ups}Cargo.lock" \
+    "a pin in a commit that touches cargo's own file above the crate's folder is judged"
+fi
 
 # One more, from the tree itself: src/link/mod.rs is long, and the
 # reader of who declares a file stopped at the line it sought, so
@@ -1942,7 +1984,7 @@ commit 'test(src): pin that it is plain'
 mkdir "${work}/bin-show"
 printf '#!%s\n' "${BASH}" > "${work}/bin-show/git"
 cat >> "${work}/bin-show/git" << EOF
-if [[ " \$* " == *" show "*":examples/show.rs "* ]]; then
+if [[ " \$* " == *" show "*":./examples/show.rs "* ]]; then
   exit 128
 fi
 exec "${real_git}" "\$@"
@@ -2611,7 +2653,7 @@ if [[ ${told} == *"names a repository"* || ${told} != *"red: holds"* ]]; then
   echo "FAIL a shell that names the repository it asks in is told nothing of one" >&2
   failed=1
 fi
-told=$(GIT_DIR=.git bash "${check}" main red 2>&1) || true
+told=$(GIT_DIR="${crate_ups}.git" bash "${check}" main red 2>&1) || true
 if [[ ${told} == *"names a repository"* || ${told} != *"red: holds"* ]]; then
   echo "FAIL nor one that names it from where it stands" >&2
   failed=1
@@ -2860,23 +2902,26 @@ fi
 
 # A shell's CDPATH doesn't have the repository it names from where
 # it stands read as another, nor does a name that begins with a
-# dash: it is told nothing, as none was set aside.
+# dash: it is told nothing, as none was set aside. Asked of a crate
+# under a folder the repository is named by the way up to it, which
+# a shell looks for under no CDPATH, so the first of these judges
+# only where the crate is the top.
 mkdir -p "${work}/cdpath/.git"
-told=$(CDPATH="${work}/cdpath" GIT_DIR=.git bash "${check}" main red 2>&1) || true
+told=$(CDPATH="${work}/cdpath" GIT_DIR="${crate_ups}.git" bash "${check}" main red 2>&1) || true
 if [[ ${told} == *"names a repository"* || ${told} != *"red: holds"* ]]; then
   echo "FAIL a shell with a CDPATH that names the repository it asks in is told nothing" >&2
   failed=1
 fi
-ln -s .git "${asked_in}/-P"
+ln -s "${crate_ups}.git" "${crate_at}/-P"
 told=$(GIT_DIR=-P bash "${check}" main red 2>&1) || true
-rm "${asked_in}/-P"
+rm "${crate_at}/-P"
 if [[ ${told} == *"names a repository"* || ${told} != *"red: holds"* ]]; then
   echo "FAIL nor one that names it by a name beginning with a dash" >&2
   failed=1
 fi
-ln -s .git "${asked_in}/-"
+ln -s "${crate_ups}.git" "${crate_at}/-"
 told=$(OLDPWD="${work}" GIT_DIR=- bash "${check}" main red 2>&1) || true
-rm "${asked_in}/-"
+rm "${crate_at}/-"
 if [[ ${told} == *"names a repository"* || ${told} != *"red: holds"* ]]; then
   echo "FAIL nor one that names it by a dash alone" >&2
   failed=1
@@ -3037,7 +3082,7 @@ git clone -q "${work}/tree" "${work}/second"
 kept_run "${work}/tree" main red
 kept 0 "red: holds" built-into "${shared}/red-first-kept/1/built" \
   "main's code is built in a place kept under the build folder named"
-kept 0 "red: holds" laid-at "${shared}/red-first-kept/1/tree" \
+kept 0 "red: holds" laid-at "${shared}/red-first-kept/1/${laid_as}" \
   "and laid in that place, at a path that stays"
 if [[ -e ${shared}/red-first-kept/1/tree ]]; then
   echo "FAIL main's code is taken away as the run ends: it lies in ${shared}/red-first-kept/1/tree" >&2
@@ -3046,14 +3091,14 @@ fi
 kept_run "${work}/second" origin/main origin/red
 kept 0 "red: holds" built-into "${shared}/red-first-kept/1/built" \
   "a second tree builds where the first did, so it builds on the first's work"
-kept 0 "red: holds" laid-at "${shared}/red-first-kept/1/tree" \
+kept 0 "red: holds" laid-at "${shared}/red-first-kept/1/${laid_as}" \
   "and lays main's code at the path the first did"
 # Main's code is laid anew for every run: what a run left in its
 # place, were it left, is never the tree the next one builds.
-mkdir -p "${shared}/red-first-kept/1/tree/src"
-echo 'plain weak holds' > "${shared}/red-first-kept/1/tree/src/lib.rs"
+mkdir -p "${shared}/red-first-kept/1/${laid_as}/src"
+echo 'plain weak holds' > "${shared}/red-first-kept/1/${laid_as}/src/lib.rs"
 kept_run "${work}/tree" main red
-kept 0 "red: holds" laid-at "${shared}/red-first-kept/1/tree" \
+kept 0 "red: holds" laid-at "${shared}/red-first-kept/1/${laid_as}" \
   "a tree left in the place is taken away and main's code laid anew"
 # One run holds a place at a time: a run that finds the first held
 # takes the second, and one that finds all four held, or no flock to
@@ -3063,7 +3108,7 @@ echo 1 > "${work}/held"
 kept_run "${work}/tree" main red
 kept 0 "red: holds" built-into "${shared}/red-first-kept/2/built" \
   "a run that finds the first place held builds in the second"
-kept 0 "red: holds" laid-at "${shared}/red-first-kept/2/tree" "and lays main's code there"
+kept 0 "red: holds" laid-at "${shared}/red-first-kept/2/${laid_as}" "and lays main's code there"
 apart() {
   local why=$1 into at
   into=$(< "${work}/built-into")
@@ -3085,7 +3130,7 @@ apart "and so does one with no flock to hold a place by"
 # 5 December: it is not judged.
 BUILT_BEFORE=1 kept_run "${work}/tree" main red
 kept 2 "cargo said results without saying it compiled main's code as laid here" \
-  laid-at "${shared}/red-first-kept/1/tree" "a build cargo didn't make of the tree laid is not judged"
+  laid-at "${shared}/red-first-kept/1/${laid_as}" "a build cargo didn't make of the tree laid is not judged"
 if [[ ${said##*$'\n'} != "Next: run this again"* ]]; then
   echo "FAIL and its last line says what to run next: ${said##*$'\n'}" >&2
   failed=1
@@ -3517,17 +3562,17 @@ kept 0 "red: holds" built-for "every target" \
 # itself would read those words as, asked there.
 got=0
 rm -f "${work}/built-as"
-said=$(cd "${work}/tree/src" && BUILT_AS="${work}/built-as" RED_FIRST_THREADS=4 \
+said=$(cd "${crate_at}/src" && BUILT_AS="${work}/built-as" RED_FIRST_THREADS=4 \
   RED_FIRST_FLOCK="${work}/no-such-flock" CARGO_TARGET_DIR=built-here \
   bash "${check}" main red 2>&1) || got=$?
 read=""
 [[ ! -e ${work}/built-as ]] || read=$(< "${work}/built-as")
-if ((got != 0)) || [[ ${read} != *"/tree/src/built-here/red-first-"*"/red-first-compiler: ${on_threads}4" ]]; then
+if ((got != 0)) || [[ ${read} != *"/${laid_as}/src/built-here/red-first-"*"/red-first-compiler: ${on_threads}4" ]]; then
   echo "FAIL a build folder named from a folder under the top is named from there: it exited" \
     "${got}, cargo was asked: ${read}, and it said: ${said}" >&2
   failed=1
 fi
-rm -rf "${work}/tree/built-here" "${work}/tree/src/built-here" "${work}/built-as"
+rm -rf "${work}/tree/built-here" "${crate_at}/src/built-here" "${work}/built-as"
 
 # With the flock a host has, where it has one: a place another shell
 # holds is passed over for as long as that shell holds it, and taken

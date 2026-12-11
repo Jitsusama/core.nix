@@ -15,7 +15,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 
 git init -q --bare -b main "${work}/origin.git"
 git clone -q "${work}/origin.git" "${work}/tree" 2> /dev/null
-cd "${work}/tree"
+into "${work}/tree"
 mkdir nix
 cp "${counts}" nix/counts.sh
 git add nix
@@ -308,7 +308,7 @@ long=$(printf 'x%.0s' {1..300})
 GIT_INDEX_FILE="${work}/long-index" git read-tree "${remade}"
 blob=$(git hash-object -w said)
 GIT_INDEX_FILE="${work}/long-index" git update-index --add \
-  --cacheinfo "100644,${blob},${long}"
+  --cacheinfo "100644,${blob},${crate_under:+${crate_under}/}${long}"
 tree=$(GIT_INDEX_FILE="${work}/long-index" git write-tree)
 unwritable=$(git commit-tree "${tree}" -p "${remade}" -m "a name too long to write")
 pass "${unwritable}"
