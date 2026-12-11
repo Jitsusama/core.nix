@@ -47602,14 +47602,7 @@ mod tests {
 
         let heard = heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
 
-        let Some(Frame::Presence {
-            body,
-            leases,
-            held,
-            started_by,
-            ..
-        }) = heard.last()
-        else {
+        let Some(Frame::Presence { body, .. }) = heard.last() else {
             panic!("skiff tells tern of wren's session");
         };
         let who = json!({
@@ -47620,10 +47613,10 @@ mod tests {
             *body, who,
             "who it is and where it lives, with no fence, group or time"
         );
-        let leases = leases.as_ref().map(Vec::len);
         assert!(
-            leases.unwrap_or(0) == 0 && held.is_none() && started_by.is_none(),
-            "and with no lease, holder or starter beside it: {heard:?}"
+            heard.last().is_some_and(says_its_body_alone),
+            "and with no lease, holder or starter beside it, no hold stood in before and \
+             no return, as the end that hears it weighs it: {heard:?}"
         );
     }
 

@@ -396,3 +396,46 @@ async fn a_patch_says_the_holds_before_and_the_return_as_a_presence_does() {
         "a patch that says neither leaves neither kept: {lane}"
     );
 }
+
+// Our council 000148 (F11, F15): the case of a word in a shape this
+// build can't read said presences alone. A patch's words are read
+// by the same hand, so one misread costs that word and never the
+// patch: what moved is laid, and the word beside it stands.
+#[tokio::test]
+async fn a_patchs_word_in_a_shape_this_build_cant_read_costs_that_word_and_never_the_patch() {
+    let patch = |note: &str, beside: Value| {
+        let mut said = json!({"session": "lane01", "set": {"note": note}});
+        for (word, value) in beside.as_object().expect("the frame's words") {
+            said[word] = value.clone();
+        }
+        format!("{}\n", json!({"Patch": said}))
+    };
+    let first = presence_of("lane01", json!({}), &json!({"held": "hold03"}));
+    let later = json!({"state": "a-later-word", "was": "hold01"});
+    let unread = json!({"held": "hold03", "held_before": ["hold02"], "returning": later});
+    let kept = kept_once_said(&[first.clone(), patch("one", unread)]).await;
+    let lane = &kept["lane01"];
+    assert_eq!(lane["note"], "one", "the patch is laid: {lane}");
+    assert!(
+        lane.get(RETURNING_AS).is_none(),
+        "a return this build can't read is none: {lane}"
+    );
+    assert_eq!(
+        lane[BEFORE_AS],
+        json!(["hold02"]),
+        "and the holds beside it stand: {lane}"
+    );
+
+    let unread = json!({"held": "hold03", "held_before": "hold02", "returning": a_return()});
+    let kept = kept_once_said(&[first, patch("two", unread)]).await;
+    let lane = &kept["lane01"];
+    assert_eq!(lane["note"], "two", "the patch is laid: {lane}");
+    assert!(
+        lane.get(BEFORE_AS).is_none(),
+        "holds that are no list are none: {lane}"
+    );
+    assert_eq!(
+        lane[RETURNING_AS]["state"], "waits",
+        "and the return beside them stands: {lane}"
+    );
+}
