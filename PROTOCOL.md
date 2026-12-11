@@ -14174,8 +14174,9 @@ Beside `cut`, `trees` may give `own`, as `{"cut": "/bin/room-tree",
 a sprout's own folder, for a machine whose launcher runs its sessions
 as another account than its node's, whose home the node can't write.
 A start asked for with no repository names such a folder (a start's
-`folder`, below). Run by a launcher as another account, with no tree
-cut for it, it goes within that launcher's words and then `sh -c WORDS
+`folder`, below). One held strict, run by a launcher as another
+account, with no tree cut for it, goes within that launcher's words
+and then `sh -c WORDS
 own OWN NAME`, the shape of a cut's with `own` for `cut` and no zone,
 `NAME` the folder's last part, a sprout's id; a launcher that begins
 its sessions afresh reads them by their place, as it reads a cut's.
@@ -14184,13 +14185,19 @@ the start begins in, reading nothing, before each run of its command.
 The program makes the folder `NAME` under that account's
 `.local/state/mycelium-sprouts`, closed to every other account, or
 finds it standing, and prints the whole folder alone; the command then
-begins there, where the folder ends, not by any link on the way.
+begins where that folder ends. A link in what the program printed is
+followed, so it is the program that makes each part itself and
+follows none.
 Where it ends non-zero or prints no whole folder the words enter, the
 session's error output says `mycelium: no folder of its own was made
 for NAME, so it begins in FOLDER`, and the command begins where it
 would have, its sessions' home: no start is refused for it. The node
-answers and books such a start as begun in that home either way,
-since it can't see what the program made. A machine that gives no
+answers such a start as begun in the folder the program is to make,
+`.local/state/mycelium-sprouts/NAME` in its sessions' home, before
+the program has run, since it can't see what the program makes; its
+holder stands in that home. Of a program that fails, only the
+session's error output says where the command began. A machine that
+gives no
 `own`, a start whose tree is cut, and a start the node's own account
 runs, whose folder the node makes itself, are as they were. An `own`
 that is no whole path is left out alone, and the machine cuts its
