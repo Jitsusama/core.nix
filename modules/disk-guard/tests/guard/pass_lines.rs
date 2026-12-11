@@ -5,7 +5,7 @@
 
 use disk_guard::band::Band;
 use disk_guard::pass::{
-    End, Failing, Outcome, Report, failed_line, failing, told, unheard_line, unpaid_line,
+    Acted, End, Failing, Outcome, Report, failed_line, failing, told, unheard_line, unpaid_line,
 };
 use std::path::PathBuf;
 
@@ -20,7 +20,11 @@ fn report(freed: u64, outcomes: Vec<Outcome>) -> Report {
         actions: outcomes
             .into_iter()
             .enumerate()
-            .map(|(number, outcome)| (PathBuf::from(format!("/tmp/taken-{number}")), outcome))
+            .map(|(number, outcome)| Acted {
+                path: PathBuf::from(format!("/tmp/taken-{number}")),
+                kind: "temp",
+                outcome,
+            })
             .collect(),
     }
 }

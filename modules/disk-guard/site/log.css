@@ -1,0 +1,109 @@
+/* The disk's log and its stores: the kit's count (parts.css) turned to the
+   hold, a bar a day for what the drive was written, and a hairline row for
+   each kind of root that keeps the Nix store. site.css names the pigments
+   these rules draw in. */
+
+
+.tally {
+  max-inline-size: none;
+  margin-block-start: var(--groups);
+  margin-inline: 0;
+}
+
+.tally .days,
+.tally .wear {
+  margin-block: var(--apart) var(--mark);
+}
+
+.tally .note {
+  margin-block-start: var(--mark);
+}
+
+.days .day {
+  fill: var(--stowed);
+}
+
+/* The newest day isn't over, so its bar is drawn open. */
+.days .day.newest {
+  fill: none;
+  stroke: var(--stowed);
+  stroke-width: 1;
+}
+
+.days text {
+  fill: var(--muted);
+  font: 400 12px var(--mono);
+  font-feature-settings: var(--mono-features);
+  font-variation-settings: normal;
+}
+
+.keepers {
+  margin: var(--groups) 0 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--rule);
+}
+
+.keepers li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem 10.125rem 15rem;
+  gap: var(--tie) var(--items);
+  align-items: center;
+  min-block-size: 48px;
+  padding: var(--mark);
+  border-block-end: 1px solid var(--edge);
+}
+
+.keepers .what {
+  display: grid;
+}
+
+.keepers .nm {
+  color: var(--strong);
+}
+
+/* What a kind is for, and who makes it, may each take two lines, which break evenly. */
+@supports (text-wrap: balance) {
+  .keepers .what > span {
+    text-wrap: balance;
+  }
+}
+
+.keepers .by {
+  color: var(--muted);
+  font-size: var(--step-small);
+  font-style: italic;
+}
+
+.keepers .roots {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-feature-settings: var(--mono-features);
+  font-size: var(--step-small);
+  font-variation-settings: normal;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.keepers .keeps {
+  color: var(--muted);
+  font-size: var(--step-small);
+}
+
+@container part (width < 54rem) {
+  .keepers li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .keepers .gauge {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .keepers .keeps {
+    grid-column: 1 / -1;
+    text-align: start;
+    white-space: normal;
+  }
+}
+

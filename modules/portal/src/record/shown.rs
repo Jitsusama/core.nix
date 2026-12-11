@@ -226,6 +226,36 @@ impl Shown {
         out.flush()
     }
 
+    /// Writes `out` a row that says what the page waits `on` before
+    /// any of it is written, which the page's first lines take the
+    /// place of. Where nothing says a width, as into a pipe, it
+    /// writes nothing: what reads a pipe reads the page alone.
+    ///
+    /// # Errors
+    ///
+    /// The terminal couldn't be written to.
+    pub fn waits(&mut self, on: &str, inks: &Inks, out: &mut impl Write) -> io::Result<()> {
+        if self.wide.is_none() {
+            return Ok(());
+        }
+        let mut drawn = Vec::new();
+        self.noted(on, inks, &mut drawn)?;
+        self.anew = true;
+        out.write_all(&drawn)?;
+        out.flush()
+    }
+
+    /// Draws what the page says of itself, `said`, as a line that
+    /// is none of the talk's, cut to a row where a width is known.
+    fn noted(&self, said: &str, inks: &Inks, out: &mut Vec<u8>) -> io::Result<()> {
+        let room = self.wide.map(|wide| wide.saturating_sub(2 * EDGE).max(1));
+        let said = Marked::plain(&room.map_or(said.to_owned(), |room| cut(said, room)));
+        for piece in broken(&said.text, room.unwrap_or(0)) {
+            row(Kind::Missing, &said, piece, inks, out)?;
+        }
+        Ok(())
+    }
+
     /// Forgets what the terminal was written, which is cleared.
     fn forget(&mut self) {
         self.lines.clear();
@@ -249,12 +279,8 @@ impl Shown {
             "{} rows came before these, and aren't kept here",
             grouped(before)
         );
-        let room = self.wide.map(|wide| wide.saturating_sub(2 * EDGE).max(1));
-        let said = Marked::plain(&room.map_or(said.clone(), |room| cut(&said, room)));
         let mut newest = Vec::with_capacity(drawn.len() - from);
-        for piece in broken(&said.text, room.unwrap_or(0)) {
-            row(Kind::Missing, &said, piece, inks, &mut newest)?;
-        }
+        self.noted(&said, inks, &mut newest)?;
         if !drawn[from..].starts_with(b"\r\n") {
             newest.extend_from_slice(b"\r\n");
         }
@@ -678,6 +704,27 @@ mod tests {
         let whole = format!("{CLEARED}{first}\r\n It failed.{END}");
         assert_eq!(written(&mut shown, &talk, &INKS), whole, "the page whole");
         assert_eq!(written(&mut shown, &talk, &INKS), "", "nothing new again");
+    }
+
+    #[test]
+    fn what_a_page_waits_on_is_a_row_its_first_lines_take_the_place_of() {
+        let talk = page(&[replied("e1", "reply 1")]);
+        let waited = |shown: &mut Shown| {
+            let mut out = Vec::new();
+            let written = shown.waits("asking the node", &INKS, &mut out);
+            written.expect("the row is written");
+            String::from_utf8(out).expect("a row is text")
+        };
+        let mut shown = Shown::default();
+        assert_eq!(waited(&mut shown), "", "into a pipe, nothing");
+        shown.to(Some(40));
+        let row = waited(&mut shown);
+        assert!(row.contains(" asking the node"), "the row: {row:?}");
+        assert_eq!(row.matches("\r\n").count(), 1, "one row: {row:?}");
+        let first = written(&mut shown, &talk, &INKS);
+        let took = first.starts_with(CLEARED) && first.contains(" reply 1");
+        assert!(took, "the page in its place: {first:?}");
+        assert_eq!(written(&mut shown, &talk, &INKS), "", "cleared once");
     }
 
     #[test]

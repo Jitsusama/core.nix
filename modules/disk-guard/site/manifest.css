@@ -1,0 +1,289 @@
+/* The disk's manifest: a hairline row a class, its mark hung in the gutter so
+   every name starts on one edge, then what it holds, its gauge, what it may
+   hold and how it stands, each in a column of its own; what a row opens on;
+   the sum the rows come to; and the folds under them. site.css names the
+   pigments and draws the inks of every gauge. */
+
+.manifest {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--rule);
+}
+
+.mk {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+/* A figure is the strong ink wherever it's counted, and its unit small beside it. */
+.figure {
+  color: var(--strong);
+}
+
+.holds,
+.keeps {
+  color: var(--text);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.holds .figure {
+  font-size: var(--step-large);
+}
+
+.may {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-feature-settings: var(--mono-features);
+  font-size: var(--step-small);
+  font-variation-settings: normal;
+  white-space: nowrap;
+}
+
+.may .figure {
+  color: var(--text);
+}
+
+.says {
+  color: var(--text);
+}
+
+/* What a row may hold and how it stands, in the row's last two columns. */
+.against {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0 var(--items);
+  align-items: baseline;
+}
+
+/* The fold's one mark, which turns as its fold opens. */
+.turn {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: rotate var(--arrive) var(--ease);
+}
+
+.row {
+  border-block-end: 1px solid var(--edge);
+}
+
+.row summary {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) 6.5rem 10.125rem 7.5rem 11rem 1rem;
+  gap: 0 var(--items);
+  align-items: center;
+  min-block-size: 48px;
+  padding: var(--mark) var(--mark);
+  list-style: none;
+}
+
+.row summary::-webkit-details-marker {
+  display: none;
+}
+
+.row summary:focus-visible {
+  outline-offset: calc(-1 * var(--ring));
+}
+
+.row .mk {
+  grid-column: 1;
+}
+
+.row .nm {
+  grid-column: 2;
+  color: var(--strong);
+  font-size: var(--step-large);
+  font-weight: 440;
+  overflow-wrap: anywhere;
+}
+
+/* A name that takes two lines breaks evenly, never leaving a word alone. */
+@supports (text-wrap: balance) {
+  .row .nm {
+    text-wrap: balance;
+  }
+}
+
+.row .holds {
+  grid-column: 3;
+}
+
+.row .gauge {
+  grid-column: 4;
+}
+
+.row .against {
+  grid-column: 5 / 7;
+}
+
+.row .turn {
+  grid-column: 7;
+}
+
+.row .unit,
+.keepers .unit {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-feature-settings: var(--mono-features);
+  font-size: var(--step-small);
+  font-variation-settings: normal;
+}
+
+.row[data-standing="over"] .says {
+  color: var(--strong);
+  font-weight: 560;
+}
+
+details[open] > summary .turn {
+  rotate: 90deg;
+}
+
+/* What a row opens on: labels that recur and a sentence beside each, set
+   under the row's name, on the edge the names share. */
+.facts {
+  display: grid;
+  gap: var(--mark);
+  max-inline-size: 46rem;
+  margin: 0;
+  padding: var(--tie) var(--mark) var(--items) calc(var(--mark) + 1rem + var(--items));
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: var(--tie) var(--items);
+  align-items: baseline;
+}
+
+.facts dt {
+  color: var(--label-colour);
+  font-family: var(--mono);
+  font-feature-settings: var(--mono-features), "case";
+  font-size: var(--step-small);
+  font-variation-settings: normal;
+  font-weight: var(--label-weight);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+/* Where the row has no room for its columns it stacks: its name and what it
+   holds, its gauge under them, then what it may hold and how it stands. */
+@container part (width < 54rem) {
+  .row summary {
+    grid-template-columns: 1rem minmax(0, 1fr) auto 1rem;
+    gap: var(--tie) var(--apart);
+    padding-block: var(--apart);
+  }
+
+  .row .gauge {
+    grid-column: 2 / 4;
+    grid-row: 2;
+  }
+
+  .row .against {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--mark);
+    grid-column: 2 / 5;
+    grid-row: 3;
+  }
+
+  .may::after {
+    content: " ·";
+  }
+
+  .says {
+    white-space: nowrap;
+  }
+
+  .row .turn {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  .facts {
+    padding-inline-start: calc(var(--mark) + 1rem + var(--apart));
+  }
+
+  .facts > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The sum under the rows, as a ledger closes: a heavier rule, then what the
+   figures above come to. */
+.sum {
+  margin-block-start: var(--items);
+  padding-inline: var(--mark);
+  color: var(--text);
+}
+
+.manifest + .sum {
+  margin-block-start: 0;
+  padding-block: var(--items);
+  border-block-start: 2px solid var(--rule);
+}
+
+/* A fold is the reader's question, opened by its one mark. */
+.fold {
+  padding-inline: var(--mark);
+  border-block-start: 1px solid var(--edge);
+}
+
+.fold[hidden] {
+  display: none;
+}
+
+.fold summary {
+  display: flex;
+  gap: var(--mark);
+  align-items: center;
+  color: var(--text);
+  font-style: italic;
+  list-style: none;
+}
+
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold table {
+  margin-block: var(--mark) var(--items);
+}
+
+.fold td {
+  text-align: end;
+}
+
+.fold .said {
+  max-inline-size: var(--measure);
+  margin-block-end: var(--items);
+}
+
+.fold .facts {
+  padding-inline: 0;
+}
+
+/* That the count had notes, under the folds as one more thing the count says. The
+   notes themselves are the command's to say, so this is a sentence and no fold. */
+.noted {
+  padding: var(--items) var(--mark) 0;
+  border-block-start: 1px solid var(--edge);
+  color: var(--text);
+}
+
+.noted[hidden] {
+  display: none;
+}
+

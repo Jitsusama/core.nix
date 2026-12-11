@@ -1005,7 +1005,9 @@ impl Inputs {
     }
 
     /// Each session's drawer, the facts of a talk it answered, or of one
-    /// on its way, first, and the top level's drawers made of them.
+    /// on its way, first in its glance, or in its fold where it asks
+    /// him at length (`drawer::talked`), and the top level's drawers
+    /// made of them.
     fn drawers(
         &self,
         sessions: &[Session],
@@ -1040,7 +1042,7 @@ impl Inputs {
                 } else {
                     Vec::new()
                 };
-                drawer::talked(*one, &mut drawn, first);
+                drawer::talked(&mut drawn, first);
                 drawn
             })
             .collect();

@@ -495,11 +495,12 @@ pub fn stamped(_place: &Path, dir: &Dir) -> Result<Stamp, Unkept> {
     })
 }
 
-/// One thing the last survey offered: where, how big, and whether a clear
-/// asked for now would take it.
+/// One thing the last survey offered: where, of which class's kind, how
+/// big, and whether a clear asked for now would take it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Offered {
     pub path: PathBuf,
+    pub kind: &'static str,
     pub size: u64,
     pub now: bool,
 }
@@ -599,9 +600,10 @@ impl Offers {
         Self(offered)
     }
 
-    /// Forgets what was offered at `path`, once it's gone.
-    pub fn forget(&mut self, path: &Path) {
-        self.0.retain(|offer| offer.path != path);
+    /// Forgets what was offered at `path` as a `kind`, once it's gone.
+    pub fn forget(&mut self, path: &Path, kind: &str) {
+        self.0
+            .retain(|offer| offer.path != path || offer.kind != kind);
     }
 
     /// The offers at `place` or beneath it.

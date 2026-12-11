@@ -219,6 +219,56 @@ onLinux {
       FORAGE_SITE = "${forage}";
       NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
     } "${../mycelium/forage/tests}/forage-reads-live-test.py";
+  # The disk's page, built on the theme's own web kit as a machine builds it,
+  # read in headless Chromium through the server beside a stand-in
+  # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):
+  # live with the disk's sentence and every class listed the largest first,
+  # the disk's use moving as the daemon reads it and a class as it's counted
+  # while the reader's row keeps its place, its fold and the keys, through
+  # a reading that draws it afresh too, what has gone since the count said
+  # with the cargo kept under the water, its moments said again as the
+  # clock moves with nothing told, no disk drawn once its record goes,
+  # broken while the daemon is away with the account kept and live once
+  # it's back, stale once the server goes, a daemon never reached said
+  # unheard with no disk drawn, as none running on this machine where its
+  # socket isn't there and as not answering, with why and no path, where
+  # its socket refuses, and live once a daemon answers there, what it said
+  # of a machine that runs none kept while the server is away, the server
+  # back while the daemon is gone said over the account with why and no
+  # path, a record it can't read said so, the disk
+  # shown named wherever it might be taken for another, a line of the feed
+  # the page couldn't take said until the records come whole again, a path
+  # or a folder's name an older daemon tells drawn nowhere, a record's
+  # words drawn as words, its keys, from either end, and a tap on those the
+  # list its head's "?" opens names, a second disk as a place to go and one no longer told said
+  # so, within its budget, and the web-design skill's page checks passing
+  # at two widths in both looks with nothing logged. The feed is the one
+  # disk.nix declares,
+  # so the server under test passes the page what a machine's does: each
+  # field the feed declares and none it holds back (disk-fields.nix), of a
+  # day that tells them all, which the test hears on the wire. That those
+  # two lists are the fields at the top of the daemon's record and the
+  # page's needs no browser, and is checks.nix's to hold. What is inside
+  # a declared field is passed as told: only the daemon keeps a name out
+  # of one, and the test holds the page to drawing none it is told.
+  # Chromium builds only on Linux.
+  disk-site-reads-live =
+    let
+      page = sites.localSite {
+        name = "disk";
+        src = ../disk-guard/site;
+        inherit webKit;
+        tint = "voice";
+        # The page's own tests read the feed's fields as it builds.
+        env.DISK_KINDS = kinds;
+      };
+      kinds = builtins.toJSON inRealm.jitsusama.local-sites.feeds.disk.kinds;
+    in
+    readsLive "disk-site-reads-live" {
+      DISK_SITE = "${page}";
+      DISK_KINDS = kinds;
+      DISK_HELD_BACK = builtins.toJSON (import ./disk-fields.nix).heldBack;
+    } "${../disk-guard/site/tests}/disk-reads-live-test.py";
   # Code, built on the theme's own web kit as a machine builds it, read in
   # headless Chromium through the server beside a stand-in repos daemon and a
   # stand-in node (modules/repos/site/tests/code-reads-live-test.py): live

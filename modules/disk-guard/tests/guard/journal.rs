@@ -548,7 +548,7 @@ fn a_directory_is_begun_before_it_is_reclaimed_and_ended_after() {
         journal: &mut journal,
         roots: [&run, &file]
             .into_iter()
-            .map(|p| (p.clone(), dir.path().to_owned()))
+            .map(|p| (candidate(p).key(), dir.path().to_owned()))
             .collect(),
         at: 1.0,
         since: std::time::Instant::now(),
@@ -565,6 +565,49 @@ fn a_directory_is_begun_before_it_is_reclaimed_and_ended_after() {
     let read = lines(&path);
     assert_eq!(read.len(), 3);
     assert_eq!(read[2]["kind"], "scratch");
+}
+
+// A delete is anchored to the root of the offer it is for, told by
+// its kind too: an entry may lie at a command's very name, under
+// another root, and found by its path alone either was begun under
+// the other's.
+#[test]
+fn a_directory_is_begun_under_the_root_of_its_own_offer_whatever_shares_its_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let named = dir.path().join("work#sweep");
+    fs::create_dir(&named).unwrap();
+    let (entries, runs_in) = (dir.path().to_owned(), dir.path().join("work"));
+    let command = Candidate {
+        class: Class::Producer {
+            every: None,
+            from: None,
+        },
+        ..candidate(&named)
+    };
+    let mut journal = Journal::new(&path, 1 << 20);
+    let mut journaled = Journaled {
+        inner: Peeking {
+            journal: path.clone(),
+            seen: Vec::new(),
+        },
+        journal: &mut journal,
+        roots: [
+            (candidate(&named).key(), entries.clone()),
+            (command.key(), runs_in.clone()),
+        ]
+        .into(),
+        at: 1.0,
+        since: std::time::Instant::now(),
+        band: Band::Filling,
+    };
+    assert_eq!(journaled.reclaim(&candidate(&named)), Outcome::Reclaimed);
+    assert_eq!(journaled.reclaim(&command), Outcome::Reclaimed);
+    assert_eq!(
+        journaled.inner.seen,
+        [vec![(named.clone(), entries)], vec![(named, runs_in)]],
+        "each is begun under its own offer's root"
+    );
 }
 
 #[test]

@@ -78,8 +78,8 @@ fn account() -> Value {
     })
 }
 
-/// What a record tells of `account()`: the fixture a page is drawn
-/// against.
+/// What a record tells of `account()`, before the daemon adds what it
+/// serves a record with: its key, its kind and when it was read.
 fn tells() -> Value {
     let chunks = json!({"chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2});
     json!({
@@ -136,6 +136,142 @@ fn tells() -> Value {
         "holders_measured_at": 70.0,
         "holders_owed_since": 80.0,
     })
+}
+
+/// The record the daemon serves of `account()` for the root, read at a
+/// hundred seconds, kept as a file where the disk's page's own tests
+/// read it: the page is drawn against a record as it is served, its
+/// key, its kind and when it was read among its fields, and not
+/// against one made by hand beside it.
+const DRAWN: &str = include_str!("../../../../disk-guard/site/tests/daemons-record.json");
+
+/// That file, read.
+fn drawn() -> Value {
+    match serde_json::from_str(DRAWN) {
+        Ok(kept) => kept,
+        Err(why) => panic!("the record the page's tests draw isn't JSON: {why}"),
+    }
+}
+
+/// The record the daemon holds of the root once a whole read at a
+/// hundred seconds answers `account()`: made by the daemon's own read,
+/// as every record it serves is, so what it adds to the account, and
+/// under which names, is what `serve.rs` adds and nothing written here.
+fn served_of_the_root() -> Value {
+    let folder = tempfile::tempdir().expect("the case has a folder");
+    let set = Arc::new(Mutex::new(Set {
+        now: 100.0,
+        step: 0.0,
+        used: Some(HELD),
+        answer: Some(account()),
+        fails: false,
+        writes: None,
+        reads: 0,
+    }));
+    let root = vec![PathBuf::from("/")];
+    let (_shared, holder, _wakes) = serving(places(folder.path()), root, reads(&set));
+    holder.read();
+    let records = locked(&holder.last).records.clone();
+    let [record] = records.as_slice() else {
+        panic!("one disk read whole is one record, not {records:?}");
+    };
+    record.clone()
+}
+
+/// Each place `told` and `kept` differ, by the field's path and what
+/// each says there, so a failure names the field to mend.
+fn differs(told: &Value, kept: &Value, at: &str, into: &mut Vec<String>) {
+    match (told, kept) {
+        (Value::Object(told), Value::Object(kept)) => {
+            let dot = if at.is_empty() { "" } else { "." };
+            for (name, said) in told {
+                let at = format!("{at}{dot}{name}");
+                match kept.get(name) {
+                    Some(kept) => differs(said, kept, &at, into),
+                    None => into.push(format!("{at} is told as {said} and isn't in the file")),
+                }
+            }
+            for (name, said) in kept {
+                if !told.contains_key(name) {
+                    into.push(format!(
+                        "{at}{dot}{name} is {said} in the file and isn't told"
+                    ));
+                }
+            }
+        }
+        (Value::Array(told), Value::Array(kept)) if told.len() == kept.len() => {
+            for (nth, (told, kept)) in told.iter().zip(kept).enumerate() {
+                differs(told, kept, &format!("{at}[{nth}]"), into);
+            }
+        }
+        _ if told == kept => {}
+        _ => into.push(format!("{at} is told as {told} and is {kept} in the file")),
+    }
+}
+
+// The disk's page is drawn, in its own tests, against the record this
+// suite holds the daemon to: one file both read, which is the record
+// as served. A field the table comes to tell, or to tell another way,
+// and one the daemon comes to add as it serves, or to add under
+// another name, fails here until the file says it too, and the page's
+// tests then read it.
+#[test]
+fn the_record_the_pages_tests_draw_is_the_one_served_here() {
+    let mut differing = Vec::new();
+    differs(&served_of_the_root(), &drawn(), "", &mut differing);
+    assert!(
+        differing.is_empty(),
+        "what the daemon serves isn't what the page's tests draw, in \
+         modules/disk-guard/site/tests/daemons-record.json: {}",
+        differing.join("; ")
+    );
+}
+
+/// Each field `said` holds, beneath `at`, as the guard's list spells
+/// one: a member of a list as `[]`, a field of an object after a dot.
+/// A field that says nothing is one all the same.
+fn fields_of(said: &Value, at: &str, into: &mut BTreeSet<String>) {
+    match said {
+        Value::Object(fields) => {
+            let dot = if at.is_empty() { "" } else { "." };
+            for (name, said) in fields {
+                fields_of(said, &format!("{at}{dot}{name}"), into);
+            }
+        }
+        Value::Array(members) => {
+            for member in members {
+                fields_of(member, &format!("{at}[]"), into);
+            }
+        }
+        _ => {
+            into.insert(at.to_owned());
+        }
+    }
+}
+
+// The file is of an account that says every field, at every depth:
+// the page's tests draw no field the file lacks. `account()` is made
+// by hand and a field it leaves out is told of no record, so the
+// table's own case can pass while the file falls behind the guard's
+// list. Here each line of that list that stands unmarked is a field
+// of the file. That the file has no other field wants no case here:
+// it is the record served, which the case above holds, and the table
+// tells only what the list names, which
+// `each_field_the_command_answers_is_told_or_named_as_left_out` holds.
+#[test]
+fn the_record_the_pages_tests_draw_says_each_field_the_guards_list_names_as_told() {
+    let mut kept = BTreeSet::new();
+    fields_of(&drawn(), "", &mut kept);
+    let missing: Vec<&str> = ANSWERED
+        .lines()
+        .filter(|line| !line.starts_with('#') && !line.is_empty() && !line.contains(' '))
+        .filter(|line| !kept.contains(*line))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "the guard's list names {missing:?} as told, which the record the page's tests draw \
+         doesn't say: say each in `account()` and in the file"
+    );
 }
 
 // Asked over the socket, as a page asks: the record of a disk whose
