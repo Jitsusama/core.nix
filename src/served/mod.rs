@@ -2665,4 +2665,58 @@ mod tests {
             "and no watch is asked for meanwhile"
         );
     }
+
+    // Our round on the watch kept (council 000056, F37 and F43): a
+    // look that found another folder nearest made its watch anew and
+    // went back to look again with nothing awaited and no count. So
+    // where the folder above read as another at each look, as one a
+    // program swaps for another over and over does, the wait made a
+    // watcher at each, on the node's one thread, for as long as the
+    // swapping went on.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_folder_above_swapped_over_and_over_is_watched_anew_only_so_often() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        use rustix::fs::{CWD, RenameFlags, renameat_with};
+
+        // The most watches one wait makes with no quiet between.
+        const MOST: usize = 8;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (one, other) = (dir.path().join("one"), dir.path().join("other"));
+        fs::create_dir(&one).expect("a folder");
+        fs::create_dir(&other).expect("another");
+        let awaited = one.join("state/inbox");
+        let stop = Arc::new(AtomicBool::new(false));
+        let swapping = {
+            let stop = Arc::clone(&stop);
+            std::thread::spawn(move || {
+                // The two trade names in one step, so a folder named
+                // `one` is there throughout and is another each time;
+                // a file made in it says so to whatever watches it.
+                while !stop.load(Ordering::Relaxed) {
+                    renameat_with(CWD, &one, CWD, &other, RenameFlags::EXCHANGE)
+                        .expect("the two trade names");
+                    fs::write(one.join("said"), "").expect("a file in it");
+                    std::thread::sleep(Duration::from_millis(2));
+                }
+            })
+        };
+        let before = crate::watching::made();
+        let swapped_for = Duration::from_millis(1500);
+        let waited = tokio::time::timeout(swapped_for, made_or_after(&awaited, AGAIN_AFTER)).await;
+        stop.store(true, Ordering::Relaxed);
+        swapping.join().expect("the swapping ends");
+        assert!(
+            waited.is_err(),
+            "the folder was never made, so the wait goes on"
+        );
+        let made = crate::watching::made() - before;
+        assert!(
+            made <= MOST,
+            "{made} watches asked for in a second and a half of swapping, where {MOST} is \
+             the most one wait makes with no quiet between"
+        );
+    }
 }
