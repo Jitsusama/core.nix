@@ -1,0 +1,55 @@
+# The Lender
+
+The lend's end on the machine lending: each model call a machine it made
+asks of it, judged, carried to this machine's model relay with the key
+added here, and its answer streamed back as it comes. `mod.rs` says the
+rules whole in its opening note.
+
+`mod.rs` holds the lender itself: what it is made of and holds, what it
+is handed and hands on, and the file helpers the rest share. It is still
+too long, and is being cut a subject a head.
+
+## What Each File Holds
+
+A lend from the ask to its end, in the order it goes:
+
+- `answering.rs`: a lend answered. It is taken in a task of its own for
+  the machine that asked or a room beside it, counted in its day,
+  carried, charged as it ended and said in one line of the log.
+- `named.rs`: which lend of a lend file is a machine's own.
+- `cuts.rs`: the machines the lend is cut off from, read at every ask,
+  and the making and lifting of a cut.
+- `day.rs`: a machine's day, the tally its lends are counted in, and
+  what one more request is weighed against.
+- `allowed.rs`: what a machine may ask of its lend, judged before
+  anything is sent: the path, the body, the model and what it may spend.
+- `spend.rs`: each model's price, the most a request may cost and what
+  its answer says it used; and spend-watch's word on a budget.
+- `relay.rs`: a lend as it crosses to its budget's upstream and comes
+  back, its answer's head and body streamed to the borrower.
+- `refusal.rs`: a refusal as it is said to the borrower.
+- `drain.rs`: the lends in flight, counted so the node's stop lets each
+  end before the node does.
+
+What the lender reads and keeps:
+
+- `written.rs`: the sealed lend file read, and what a lender was handed
+  read as a lend.
+- `plain_file.rs`: reading the files a lend turns on so that nothing
+  standing in a file's place holds the reader.
+- `kept.rs`: what a lender was handed, kept through its node's start.
+
+What the lender hands the machines it lends to, and says of itself:
+
+- `looked.rs`: one look at what a lender hands one machine, its cuts and
+  its lend file read once.
+- `feeds.rs`: the tokens a lender feeds the workers it hands to.
+- `noted.rs`: why each machine was last said to be handed nothing, so
+  the log says a reason once.
+- `health.rs`: how the lend stands, for the node's `health`.
+
+## Tests
+
+`tests.rs` holds the lender's cases and the helpers they share, and
+`tests/` its cases by area; `tests/README.md` says which file holds
+what.
