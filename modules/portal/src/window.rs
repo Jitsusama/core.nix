@@ -481,6 +481,8 @@ impl<Out: Write> Window<Out> {
         // on a cell finds it said.
         window.shows.keep(&window.cell.address);
         window.takes_up_buffers();
+        let ran = window.where_he_was.beside("history");
+        window.modes.takes_up_lines(ran);
         window.sees();
         window.read_waits();
         if opens.came != Came::Named {
@@ -1009,6 +1011,9 @@ impl<Out: Write> Window<Out> {
         // What this frame tells him that the last didn't is kept where
         // it can be read once the line has moved on.
         self.journal.drawn(&self.cell, self.modes.note.as_deref());
+        if let Some(why) = self.modes.unkept() {
+            self.journal.failed(&why);
+        }
         frame.draw_over(self.last.as_ref(), &mut self.out)?;
         self.last = Some(frame);
         Ok(())
@@ -10850,6 +10855,52 @@ mod tests {
             "the line's note was said as {said:?}"
         );
         assert_eq!(journal::tests::next(&heard), None, "a note said twice");
+        journal::tests::gone(&folder);
+    }
+
+    #[test]
+    fn a_line_he_ran_is_at_up_in_the_realm_s_next_window_and_its_file_failing_is_journalled() {
+        let (opens, state) = keeping("history", "echo ready; sleep 30", Came::Named);
+        let mut opened = window_on(opens, (60, 14));
+        runs(&mut opened, "nonesuch");
+        drop(opened);
+        let next = Opens {
+            last: state.last("home"),
+            ..opens_on("echo ready; sleep 30", Came::Named)
+        };
+        let mut opened = window_on(next, (60, 14));
+        opened.type_in(":");
+        opened.press(KeyCode::Up, KeyModifiers::NONE);
+        let ran = Mode::Command("nonesuch".to_owned());
+        assert_eq!(opened.window.modes.mode, ran, "the last window's line");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // The file gone, and a link in its place into a folder that
+        // isn't there: the next line he runs can't be written, which
+        // no line tells him and the journal is told once.
+        let (heard, journal, folder) = journal::tests::listening("history");
+        opened.window.journal = journal;
+        let file = state.0.join("portal/history/home");
+        std::fs::remove_file(&file).expect("the file kept");
+        std::os::unix::fs::symlink(state.0.join("no folder/home"), &file).expect("a link");
+        let mut said = Vec::new();
+        for line in ["nonesuch", "nor this"] {
+            runs(&mut opened, line);
+            opened.window.draw().expect("it draws");
+            said.extend(std::iter::from_fn(|| journal::tests::next(&heard)));
+        }
+        let of_the_file = |entry: &&String| entry.contains("the command line's history at ");
+        let failed: Vec<_> = said.iter().filter(of_the_file).collect();
+        let [failed] = failed.as_slice() else {
+            panic!("the file's failing wasn't said once: {said:?}");
+        };
+        assert!(
+            failed.contains("/portal/history/home wasn't written: "),
+            "{failed:?} doesn't say what failed"
+        );
+        assert!(
+            failed.ends_with("\nPRIORITY=3\nSYSLOG_IDENTIFIER=portal\n"),
+            "{failed:?} isn't weighed as a failure"
+        );
         journal::tests::gone(&folder);
     }
 

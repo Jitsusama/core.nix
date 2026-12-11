@@ -6,12 +6,39 @@
 //! the line did when he first pressed it and Down to the one after,
 //! past the newest of which is that line as he typed it; Ctrl+P and
 //! Ctrl+N go the same two ways through every line, whatever it
-//! begins with. A line run again is kept once, as the newest. They
-//! are kept while the window lives and in no file.
+//! begins with. A line run again is kept once, as the newest.
+//!
+//! They outlive the window, as his editor's outlive it: each is
+//! written as it's run to a file of the realm's under the state
+//! folder, one line a command, which he alone can read, and the
+//! realm's next window opens with what the file holds (Joel,
+//! 2026-12-10: "so I can use solid vi motions in it and history").
+//! The file is the realm's and not the account's because a line
+//! names that realm's cells, buffers and places, and the words of a
+//! sprout typed for work are none to show a window at home. A window
+//! reads it once, as it opens: what another runs meanwhile is there
+//! in the next, as with his editor. A window with no realm or state
+//! folder keeps them while it lives, as every one did.
+
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
+
+use super::Modes;
 
 /// How many lines are kept, the oldest let go first: more than he
 /// goes back through by hand, and few enough to hold no count of.
 const KEPT: usize = 100;
+
+/// The most of the file that is read, in bytes, and from its end:
+/// far past what the lines kept fill, so a file something else
+/// filled holds a window's opening up no longer than his own would.
+const LONGEST: u64 = 256 * 1024;
+
+/// Who may read the file and write it: the account alone, since a
+/// line holds whatever he typed.
+const HIS_ALONE: u32 = 0o600;
 
 /// The lines run on the command line and which of them is written
 /// there now.
@@ -22,6 +49,24 @@ pub(super) struct History {
     /// What's being gone through, from the first key that recalls a
     /// line until any other.
     recalling: Option<Recalling>,
+    /// The realm's file, or none where nothing names a state folder
+    /// or a realm: nothing is written then, and nothing read.
+    file: Option<PathBuf>,
+    /// Whether the file couldn't be read or written, and whether
+    /// that's been told yet.
+    trouble: Trouble,
+}
+
+/// What's known of the file failing. The first failure is told once
+/// and the rest are left unsaid: a folder that can't be written
+/// fails at every line he runs, and says nothing new by the second.
+#[derive(Debug, Default)]
+enum Trouble {
+    #[default]
+    No,
+    /// Why it failed, until the window takes that for the journal.
+    Unsaid(String),
+    Said,
 }
 
 #[derive(Debug)]
@@ -35,17 +80,100 @@ struct Recalling {
 }
 
 impl History {
+    /// The lines `file` holds, the newest of them kept, and the file
+    /// each line run from now is written to. The file only grows as
+    /// lines are run, so it's cut back here to the lines kept once
+    /// it holds over twice as many, or more than is read: seldom,
+    /// since a line another window writes while this one cuts is
+    /// lost to the file.
+    fn kept(file: Option<PathBuf>) -> Self {
+        let mut history = Self {
+            file,
+            ..Self::default()
+        };
+        let Some(file) = history.file.clone() else {
+            return history;
+        };
+        match read(&file) {
+            Ok((lines, whole)) => {
+                for line in &lines {
+                    history.take(line);
+                }
+                if !whole || lines.len() > 2 * KEPT {
+                    history.cut_back(&file);
+                }
+            }
+            Err(error) => history.fails("read", &error),
+        }
+        history
+    }
+
     /// Keeps a line Return was pressed on as the newest, where it
-    /// says anything.
+    /// says anything, and writes it to the realm's file.
     pub(super) fn keep(&mut self, line: &str) {
         self.recalling = None;
-        if line.is_empty() {
+        // A line that held an end of line would be read back as two,
+        // neither of them one he ran.
+        if !self.take(line) || line.contains(char::is_control) {
             return;
+        }
+        let wrote = self.file.as_deref().map(|file| append(file, line));
+        if let Some(Err(error)) = wrote {
+            self.fails("written", &error);
+        }
+    }
+
+    /// Holds `line` as the newest, where it says anything, and says
+    /// whether it did.
+    fn take(&mut self, line: &str) -> bool {
+        if line.is_empty() {
+            return false;
         }
         self.ran.retain(|ran| ran != line);
         self.ran.push(line.to_owned());
         let over = self.ran.len().saturating_sub(KEPT);
         self.ran.drain(..over);
+        true
+    }
+
+    /// Writes the lines held as all `file` holds, beside it and then
+    /// over it, so a window that reads it meanwhile reads the old
+    /// lines or these, whole.
+    fn cut_back(&mut self, file: &Path) {
+        let beside = file.with_extension(std::process::id().to_string());
+        let lines = self.ran.join("\n") + "\n";
+        let wrote = his_alone()
+            .write(true)
+            .truncate(true)
+            .open(&beside)
+            .and_then(|mut beside| beside.write_all(lines.as_bytes()))
+            .and_then(|()| fs::rename(&beside, file));
+        if let Err(error) = wrote {
+            // What was begun beside it isn't left.
+            let _ = fs::remove_file(&beside);
+            self.fails("cut back", &error);
+        }
+    }
+
+    /// Notes that the file couldn't be `done` to, and why, where no
+    /// failure of it has been noted before. The lines held are his
+    /// to go back through all the same, for as long as the window is.
+    fn fails(&mut self, done: &str, error: &io::Error) {
+        if let (Trouble::No, Some(file)) = (&self.trouble, &self.file) {
+            let file = file.display();
+            let why = format!("the command line's history at {file} wasn't {done}: {error}");
+            self.trouble = Trouble::Unsaid(why);
+        }
+    }
+
+    /// Why the file failed, the once it's asked after it did.
+    fn untold(&mut self) -> Option<String> {
+        let Trouble::Unsaid(why) = &mut self.trouble else {
+            return None;
+        };
+        let why = std::mem::take(why);
+        self.trouble = Trouble::Said;
+        Some(why)
     }
 
     /// Whether a line is being gone through.
@@ -84,9 +212,82 @@ impl History {
     }
 }
 
+impl Modes {
+    /// Takes up the lines the realm's windows ran before this one,
+    /// from `file`, where each line run in this one is written too.
+    pub fn takes_up_lines(&mut self, file: Option<PathBuf>) {
+        self.history = History::kept(file);
+    }
+
+    /// Why the lines run couldn't be read from their file or written
+    /// to it, the once that's asked after it failed: no line showed
+    /// him so, and the journal is where it's looked for.
+    pub fn unkept(&mut self) -> Option<String> {
+        self.history.untold()
+    }
+}
+
+/// How a file of the lines is opened to be written: made where there
+/// is none, for the account alone.
+fn his_alone() -> OpenOptions {
+    let mut opens = OpenOptions::new();
+    opens.create(true).mode(HIS_ALONE);
+    opens
+}
+
+/// Writes `line` after what `file` holds, in one write, so a line
+/// another window runs meanwhile lands before it or after it, whole.
+fn append(file: &Path, line: &str) -> io::Result<()> {
+    if let Some(folder) = file.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    let mut file = his_alone().append(true).open(file)?;
+    file.write_all(format!("{line}\n").as_bytes())
+}
+
+/// The lines `file` holds, the oldest first, and whether they are
+/// all of it: no more than its last [`LONGEST`] bytes are read. A
+/// line the reading starts within isn't one he ran, nor is a last
+/// one that doesn't end, which another window is still writing: only
+/// whole lines are taken.
+fn read(file: &Path) -> io::Result<(Vec<String>, bool)> {
+    let mut file = match File::open(file) {
+        Ok(file) => file,
+        // No window of the realm's has run a line yet.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok((Vec::new(), true)),
+        Err(error) => return Err(error),
+    };
+    let from = file.metadata()?.len().saturating_sub(LONGEST);
+    file.seek(SeekFrom::Start(from))?;
+    let mut held = Vec::new();
+    file.take(LONGEST).read_to_end(&mut held)?;
+    let held = String::from_utf8_lossy(&held);
+    let ended = held.rsplit_once('\n').map_or("", |(ended, _)| ended);
+    let begun = if from == 0 {
+        ended
+    } else {
+        ended.split_once('\n').map_or("", |(_, begun)| begun)
+    };
+    Ok((begun.lines().map(str::to_owned).collect(), from == 0))
+}
+
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
     use super::*;
+    use crate::last::State;
+
+    /// The file a window of the realm `home` keeps its lines in,
+    /// under `state`.
+    fn home(state: &State) -> Option<PathBuf> {
+        state.last("home").beside("history")
+    }
+
+    /// What the file under `state` holds.
+    fn written(state: &State) -> String {
+        fs::read_to_string(home(state).expect("a file named")).expect("the file kept")
+    }
 
     /// A history of the lines given, the oldest first.
     fn of(lines: &[&str]) -> History {
@@ -169,6 +370,125 @@ mod tests {
         history.keep("ls");
         assert!(!history.recalling(), "a line run is gone through no more");
         assert_eq!(gone(&mut history, "", "<"), lines(&["ls"]));
+    }
+
+    #[test]
+    fn a_line_run_in_one_window_is_gone_back_to_in_the_realm_s_next_and_no_other_realm_s() {
+        let state = State::of("history-kept");
+        let mut history = History::kept(home(&state));
+        assert_eq!(gone(&mut history, "", "<"), [None], "nothing was run yet");
+        history.keep("b 2");
+        history.keep("Sprout mend the gate");
+        history.keep("b 2");
+        history.keep("");
+        // A line that holds an end of line is his while the window
+        // lives and no line of the file's, which would read as two.
+        history.keep("ls\nq");
+        assert_eq!(gone(&mut history, "", "<"), lines(&["ls\nq"]));
+        assert_eq!(written(&state), "b 2\nSprout mend the gate\nb 2\n");
+        let file = home(&state).expect("a file named");
+        let mode = fs::metadata(&file).expect("the file").permissions().mode();
+        assert_eq!(mode & 0o777, 0o600, "others can read what he typed");
+        // The next window has them as the last had: each once, the
+        // one run again the newest.
+        let mut next = History::kept(home(&state));
+        assert_eq!(
+            gone(&mut next, "", "<<<"),
+            [lines(&["b 2", "Sprout mend the gate"]), vec![None]].concat()
+        );
+        assert_eq!(next.untold(), None, "a file read and written failed");
+        let mut other = History::kept(state.last("work").beside("history"));
+        assert_eq!(gone(&mut other, "", "<"), [None], "another realm's lines");
+        let mut unnamed = History::kept(None);
+        unnamed.keep("b 3");
+        assert_eq!(gone(&mut unnamed, "", "<"), lines(&["b 3"]));
+        assert_eq!(written(&state), "b 2\nSprout mend the gate\nb 2\n");
+    }
+
+    #[test]
+    fn the_file_is_cut_back_to_the_lines_kept_once_it_holds_twice_as_many() {
+        let state = State::of("history-cut");
+        let file = home(&state).expect("a file named");
+        // The lines `b FIRST` to `b LAST`, as a file holds them.
+        let ran = |first: usize, last: usize| {
+            let lines: Vec<_> = (first..=last).map(|nth| format!("b {nth}")).collect();
+            lines.join("\n") + "\n"
+        };
+        fs::create_dir_all(file.parent().expect("its folder")).expect("the folder");
+        // Twice as many is left as it is, and a last line that
+        // doesn't end, which another window is writing, is no line.
+        let twice = format!("{}Sprout mend the", ran(1, 2 * KEPT));
+        fs::write(&file, &twice).expect("the file");
+        let mut history = History::kept(Some(file.clone()));
+        assert_eq!(written(&state), twice, "it was cut back early");
+        let newest = format!("b {}", 2 * KEPT);
+        assert_eq!(gone(&mut history, "", "<"), [Some(newest)]);
+        // One more and it holds the newest kept, for him alone.
+        fs::write(&file, ran(0, 2 * KEPT)).expect("the file");
+        let mut history = History::kept(Some(file.clone()));
+        assert_eq!(written(&state), ran(KEPT + 1, 2 * KEPT));
+        let mode = fs::metadata(&file).expect("the file").permissions().mode();
+        assert_eq!(mode & 0o777, 0o600, "others can read what he typed");
+        assert_eq!(
+            gone(&mut history, "", "<"),
+            [Some(format!("b {}", 2 * KEPT))]
+        );
+        let left: Vec<_> = fs::read_dir(file.parent().expect("its folder"))
+            .expect("the folder kept in")
+            .map(|entry| entry.expect("an entry").file_name())
+            .collect();
+        assert_eq!(left, ["home"], "nothing written beside the file is left");
+        assert_eq!(history.untold(), None, "a file cut back failed");
+    }
+
+    #[test]
+    fn no_more_of_a_file_is_read_than_its_end_and_the_line_that_cuts_is_none() {
+        let state = State::of("history-long");
+        let file = home(&state).expect("a file named");
+        fs::create_dir_all(file.parent().expect("its folder")).expect("the folder");
+        let long = usize::try_from(LONGEST).expect("a few bytes");
+        let filled = format!("{}\nb 2\nb 3\n", "x".repeat(long));
+        fs::write(&file, filled).expect("the file");
+        let mut history = History::kept(Some(file));
+        assert_eq!(
+            gone(&mut history, "", "<<<"),
+            [lines(&["b 3", "b 2"]), vec![None]].concat(),
+            "the end of a line that was cut is no line he ran"
+        );
+        assert_eq!(written(&state), "b 2\nb 3\n", "it wasn't cut back");
+    }
+
+    #[test]
+    fn a_file_that_can_t_be_read_or_written_says_why_once_and_the_lines_are_still_his() {
+        // It is a link into a folder that isn't there: nothing is
+        // read, for there is no file, and none can be made for the
+        // first line run.
+        let state = State::of("history-barred");
+        let file = home(&state).expect("a file named");
+        fs::create_dir_all(file.parent().expect("its folder")).expect("the folder");
+        let nowhere = state.0.join("no folder/home");
+        std::os::unix::fs::symlink(nowhere, &file).expect("a link that leads nowhere");
+        let mut history = History::kept(Some(file.clone()));
+        assert_eq!(history.untold(), None, "a file never written failed");
+        history.keep("b 2");
+        let why = history.untold().expect("why it wasn't written");
+        let begins = format!(
+            "the command line's history at {} wasn't written: ",
+            file.display()
+        );
+        assert!(why.starts_with(&begins), "{why:?} doesn't say what failed");
+        history.keep("b 3");
+        assert_eq!(history.untold(), None, "it was said twice");
+        assert_eq!(gone(&mut history, "", "<<"), lines(&["b 3", "b 2"]));
+        // The file is a folder: it opens and can't be read.
+        let state = State::of("history-folder");
+        let file = home(&state).expect("a file named");
+        fs::create_dir_all(&file).expect("a folder where the file goes");
+        let mut history = History::kept(Some(file));
+        let why = history.untold().expect("why it wasn't read");
+        assert!(why.contains(" wasn't read: "), "{why:?} doesn't say so");
+        history.keep("b 2");
+        assert_eq!(history.untold(), None, "a second failure was said");
     }
 
     #[test]
