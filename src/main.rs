@@ -2892,6 +2892,8 @@ struct Sprouting {
     /// `//system/reef` or `reef`; or `none`, for work with no
     /// repository, which begins in a folder of its own on whichever
     /// machine placement chooses, where no folder or place is so named.
+    /// From a worker's session `none` begins it on its own machine,
+    /// below no tree.
     #[arg(long = "in")]
     folder: Option<PathBuf>,
     /// The cell it comes from, by its address or its quest's id, which
@@ -11510,7 +11512,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// each is named, for the node to judge. A join named starts the lane
 /// and says that nothing joins it from here, since the worker socket
 /// answers no words to join one by. A folder named is made whole
-/// here, where its asker stands. Where a
+/// here, where its asker stands, but for the word that asks for no
+/// repository where nothing there is so named ([`says_none`]), which
+/// goes as said. Where a
 /// machine is named, a room beside this one as the node judges it,
 /// `--in` names the zone that room cuts a tree for, as `places` names
 /// one or bare, and goes as said: no folder here is one there. Such a
@@ -11549,7 +11553,12 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
         };
         serde_json::json!({"Sprout": {"words": asked.words, "on": on, "zone": zone}})
     } else {
-        let folder = asked.folder.map(std::path::absolute).transpose()?;
+        // The word for no repository goes as said, for the node to
+        // judge, where no folder here is so named.
+        let folder = match asked.folder {
+            Some(word) if says_none(&word) => Some(word),
+            folder => folder.map(std::path::absolute).transpose()?,
+        };
         serde_json::json!({"Sprout": {"words": asked.words, "folder": folder}})
     };
     if let Some(sprout) = ask["Sprout"].as_object_mut() {
@@ -11593,6 +11602,18 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
         }
         None => print_line(&answer),
     }
+}
+
+/// Whether `folder`, as `--in` names it from a worker's session, is
+/// the word that asks for no repository ([`mycelium::sprout::NONE`]),
+/// in any case and nothing more, where nothing is so named in the
+/// folder its asker stands in: a folder so named there is meant
+/// before the word, as the person's own sprout means one.
+fn says_none(folder: &Path) -> bool {
+    let word = folder.to_str();
+    word.is_some_and(|word| word.eq_ignore_ascii_case(mycelium::sprout::NONE))
+        && std::fs::symlink_metadata(folder)
+            .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
 }
 
 /// What the sprout `asked` names beside its words and where it

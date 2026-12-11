@@ -349,7 +349,9 @@ reader.
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below
   its own hold and on a room beside, a join named starting the lane
-  and saying it joins none, and one naming none of them sending none
+  and saying it joins none, and one naming none of them sending none;
+  and the word `none` sent as said for a lane with no repository,
+  where no folder is so named in the folder it is asked from
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly

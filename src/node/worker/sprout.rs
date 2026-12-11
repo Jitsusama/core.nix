@@ -13,7 +13,8 @@
 //! process, the node's own record of the holds names the one it runs
 //! below, and the node's own listing names the one session in that hold.
 //! The ask carries its words and, at most, a folder within that
-//! hold's tree, or a room beside and a zone; a name for its start; and
+//! hold's tree, the word that asks for no repository ([`asks_none`]),
+//! or a room beside and a zone; a name for its start; and
 //! what a person's sprout may say too: the model its session runs on,
 //! where the machine's choice is only the default, what the machine it
 //! begins on must be, and the cell its work comes from. None of those
@@ -88,27 +89,13 @@ pub(super) async fn sprout<S: Store>(
     let session = asking_in(shared, &hold)?;
     let begins = begins(shared, &hold, asked)?;
     let fence = fenced_as(shared, &hold, matches!(begins, Begins::Beside { .. }))?;
-    // Who asked, where and when, never the words, which are the work's.
-    let (on, folder, zone) = match begins {
-        Begins::Here(folder) => {
-            said!(
-                "{} in {hold} sprouts a lane in {}",
-                session.address,
-                folder.display()
-            );
-            (shared.machine.clone(), Some(folder), None)
-        }
-        Begins::Beside { room, zone } => {
-            said!(
-                "{} in {hold} sprouts a lane on {room}, in a tree cut there for {}",
-                session.address,
-                zone.display()
-            );
-            (room, None, Some(zone))
-        }
-    };
+    let own = matches!(begins, Begins::Own);
+    let (on, folder, zone) = named(shared, &hold, &session.address, begins);
     let beside = on != shared.machine;
-    let first = first_words(&session.address, from, words);
+    let mut first = first_words(&session.address, from, words);
+    if own {
+        first = format!("{first} {}", crate::sprout::NO_REPOSITORY);
+    }
     let needs = std::iter::once(Need::Machine(on));
     let start = Start {
         work: Work {
@@ -199,6 +186,55 @@ pub(super) fn listed_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Sess
         (None, _) => Err(false),
         (Some(_), Some(_)) => Err(true),
     }
+}
+
+/// Where the lane that `begins` so starts, as its start names it: the
+/// machine, the folder and the zone. Said in the node's log with who
+/// asked, where and when, never the words, which are the work's. A
+/// lane with no repository is named a folder of its own by an id made
+/// here, from home, as the person's own sprout names it: its start
+/// makes that folder, or begins in its sessions' home where another
+/// account runs them.
+fn named<S: Store>(
+    shared: &Shared<S>,
+    hold: &str,
+    address: &str,
+    begins: Begins,
+) -> (String, Option<PathBuf>, Option<PathBuf>) {
+    match begins {
+        Begins::Here(folder) => {
+            said!("{address} in {hold} sprouts a lane in {}", folder.display());
+            (shared.machine.clone(), Some(folder), None)
+        }
+        Begins::Own => {
+            said!("{address} in {hold} sprouts a lane with no repository");
+            let named = crate::sprout::own_folder(&crate::sprout::sprout_id());
+            (shared.machine.clone(), Some(named), None)
+        }
+        Begins::Beside { room, zone } => {
+            said!(
+                "{address} in {hold} sprouts a lane on {room}, in a tree cut there for {}",
+                zone.display()
+            );
+            (room, None, Some(zone))
+        }
+    }
+}
+
+/// Whether `asked` is the word that asks for no repository
+/// ([`crate::sprout::NONE`]), in any case and nothing more, where the
+/// hold's tree `tree` holds nothing so named. A folder so named there,
+/// a link or a file, is meant before the word, as the person's own
+/// sprout means one, and is judged as any folder named
+/// ([`folder_within`]); so is a path that only ends in the word, and
+/// the word where what the tree holds by that name can't be told.
+fn asks_none(tree: &Path, asked: Option<&Path>) -> bool {
+    let word = asked.and_then(Path::to_str);
+    word.is_some_and(|word| word.eq_ignore_ascii_case(crate::sprout::NONE))
+        && asked.is_some_and(|word| {
+            fs::symlink_metadata(tree.join(word))
+                .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
+        })
 }
 
 /// The folder a sprout from a hold whose tree is `tree` begins in, as

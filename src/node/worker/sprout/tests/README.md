@@ -33,6 +33,14 @@ to an area, each a module of `tests.rs` that shares its helpers:
   forge and no secret. The refusal says what the machine named lacks, a fault
   reading the record goes to the log alone, and a hold that sprouts
   nothing beside is told nothing of the machine it names.
+- `no_repository.rs`: a lane asked for with no repository, by the
+  word `none`. It begins below no tree, in a folder of its own the
+  node makes, closed to other accounts, its session told it has no
+  repository; where sessions run as another account it begins in
+  that account's home with nothing made. A folder so named in the
+  hold's tree is meant before the word, a path that only ends in it
+  names a folder still, and on a room beside the word is a folder,
+  refused as one.
 - `kept.rs`: what a node keeps of its sprouts beside the book of
   starts. A sprout ends with the hold it came from though the book let
   its line go, one from before its parent was kept is kept while the

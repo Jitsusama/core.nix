@@ -32,6 +32,9 @@ pub(super) enum Begins {
     Here(PathBuf),
     /// On a room beside this one, in a tree that room cuts for a zone.
     Beside { room: String, zone: PathBuf },
+    /// On this machine, with no repository: below no tree, in a folder
+    /// of its own the node makes ([`crate::node::no_repository`]).
+    Own,
 }
 
 /// What a machine lacks to be a room beside this one that a sprout
@@ -478,7 +481,9 @@ pub(in crate::node::worker) fn lacking<S: Store>(
 }
 
 /// Where the sprout `asked` from `hold` begins: in the folder it names
-/// within that hold's tree here ([`super::folder_within`]); or, where it names
+/// within that hold's tree here ([`super::folder_within`]); with no
+/// repository, where it names the word for none and that tree holds
+/// nothing so named ([`super::asks_none`]); or, where it names
 /// a room beside this one ([`Known::lacks`]), in a tree that room cuts for
 /// the zone it names, since the hold's tree isn't there and a folder
 /// named there could be another session's. Refused in a line where it
@@ -503,6 +508,9 @@ pub(super) fn begins<S: Store>(
             .find(|one| one.id == hold)
             .map(|one| one.folder)
             .ok_or_else(|| format!("{hold} is no longer held here, so it sprouts nothing"))?;
+        if super::asks_none(&tree, asked.folder.as_deref()) {
+            return Ok(Begins::Own);
+        }
         return super::folder_within(&tree, asked.folder.as_deref())
             .map(Begins::Here)
             .map_err(|why| format!("{why}, so {hold} sprouts nothing there"));
