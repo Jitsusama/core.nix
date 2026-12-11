@@ -363,7 +363,9 @@ reader.
   moves asked of the node as the zone's own folder, and by its name
   where no rule moves it; and a zone's path that names no place asked
   of the node as the one place that ends as it does, its asker told
-  which was taken
+  which was taken; and one naming no place, asked from no repository,
+  asked of the node as the word `none`, and with no place beside a
+  folder of that name
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly
