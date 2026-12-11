@@ -326,7 +326,8 @@ fn a_users_service_with_little_surely_idle_leaves_the_jobs_slices_own_cache_unas
             "kswapd gave up reclaiming, 285 MiB short of its high marks, and under a mebibyte \
              of the cache the user's service holds reads as surely idle, so the jobs slice \
              gave back 570 MiB off cache and programs alike to bring it back."
-        ]
+        ],
+        "the line says whose cache reads as little, and who gave"
     );
 }
 
@@ -342,6 +343,18 @@ fn a_users_service_with_no_memory_stat_is_said_once_and_the_jobs_slice_asked_as_
         "still standing at the next look: asked for the rest"
     );
     assert!(!reviver.step(&laptop(461_199, 0), at(2)), "cleared: no ask");
+    let refusals = |said: &[String]| {
+        said.iter()
+            .filter(|line| line.starts_with("The user's service"))
+            .count()
+    };
+    assert_eq!(
+        refusals(&reviver.said),
+        1,
+        "the refusal is said once, not again at the second ask, which finds no memory.stat \
+         either: {:?}",
+        reviver.said
+    );
     // A memory.stat that comes later changes nothing: the service is
     // asked no more while this sorter runs.
     holds(&own.0, 8 * WHOLE);
@@ -379,9 +392,8 @@ fn a_users_service_with_no_memory_stat_is_said_once_and_the_jobs_slice_asked_as_
              gave back 400 MiB of idle cache and 170 MiB more off cache and programs alike \
              to bring it back.",
         ],
-        "the refusal is said once, in a line of its own before the ask it met, not again \
-         at the next ask, which finds no memory.stat either; each line after reads as it \
-         did before"
+        "the refusal is in a line of its own before the ask it met, and each line after \
+         reads as it did before"
     );
 }
 
@@ -460,7 +472,8 @@ fn a_kernel_that_takes_no_ask_for_cache_alone_says_so_of_the_service_then_of_its
             "kswapd gave up reclaiming, 285 MiB short of its high marks, and the kernel takes \
              no ask for cache alone, so the jobs slice gave back 570 MiB off cache and \
              programs alike to bring it back.",
-        ]
+        ],
+        "the service's refusal is said in its line, and the kernel's in the ask's"
     );
 }
 
@@ -490,7 +503,9 @@ fn a_service_that_refuses_after_giving_is_told_apart_in_the_give_ups_ending() {
             plain(ASKED - 400 * MIB),
             own_cache(300 * MIB),
             plain(REST - 300 * MIB),
-        ]
+        ],
+        "the service's idle cache at the first ask, and the jobs slice's own at the second, \
+         which finds the service's figures unreadable"
     );
     assert_eq!(
         reviver.said[1..],
@@ -563,7 +578,11 @@ fn a_jobs_slice_with_no_group_over_it_is_asked_as_before() {
         reviver.step(&laptop(23_044, 1), Instant::now()),
         "asked at once"
     );
-    assert_eq!(*heard.lock().unwrap(), [plain(ASKED)]);
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [plain(ASKED)],
+        "the one ask is of the jobs slice, the plain way, where it has no memory.stat"
+    );
     assert_eq!(
         reviver.said,
         [
