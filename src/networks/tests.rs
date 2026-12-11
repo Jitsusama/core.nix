@@ -3253,7 +3253,7 @@ fn a_cut_record_without_its_id_says_when_it_began_and_where() {
         .and_then(|cut| cut.remove("id"))
         .expect("its id");
     cut["since"] = json!("2026-11-12T15:00:00.001Z");
-    cut["presence"] = json!({"cwd": "/world/trees/other"});
+    cut["presence"] = json!({"cwd": "/basin/trees/other"});
     let mycelium = Mycelium::of("work", &[], &[cut], &[]);
     let cell = mycelium.cell("CUT001").expect("the cut cell");
     assert_eq!(
@@ -3264,7 +3264,7 @@ fn a_cut_record_without_its_id_says_when_it_began_and_where() {
         ),
         (
             Some("2026-11-12T15:00:00.001Z"),
-            Some("/world/trees/other"),
+            Some("/basin/trees/other"),
             None
         ),
         "a cut record from {began} says when it began and where, and no id"
