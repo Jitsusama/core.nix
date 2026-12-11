@@ -1707,18 +1707,20 @@ group = "finder/rows"
 # that close took, or as the count before it says, and closes nothing
 # until Return either. Over the list of buffers a row is a buffer, and
 # the same keys take it off that list as :bd does, asking nothing: its
-# cell runs on.
+# cell runs on. Over :Looks a row is a look, and the same keys are his
+# launcher's Clear: its session is told he saw it, with nothing opened
+# and nothing asked, and one that wants more than to be seen stays.
 
 [[key]]
 chord = "d d"
-does = "Close the cell chosen, after asking; over :ls, unlist the buffer"
+does = "Close the cell chosen, after asking; over :ls, unlist it; over :Looks, clear the look"
 when = "in the finder's list"
 act = "ending"
 group = "finder/rows"
 
 [[key]]
 chord = "d"
-does = "Close the cells selected, after asking; over :ls, unlist them"
+does = "Close the cells selected, after asking; over :ls, unlist them; over :Looks, clear them"
 when = "while selecting rows"
 act = "delete-motion"
 group = "finder/rows"

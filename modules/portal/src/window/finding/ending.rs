@@ -9,7 +9,8 @@
 //! goes when the node says the cell has ended, the line then saying
 //! it closed, and a node that refuses, or doesn't answer, is said in
 //! its own words. A row that is no cell has nothing to close, and the
-//! line says that. Several cells are asked about by how many, which
+//! line says that, save a look, whose session is told he saw it with
+//! nothing asked (pointing.rs). Several cells are asked about by how many, which
 //! names none: so an ask about several is let go, closing nothing,
 //! once the list lays other cells on the rows it was asked over.
 //! What each close took is kept, for `u` to bring back
@@ -141,6 +142,9 @@ impl<Out: Write> Window<Out> {
         let selected = self.finding.picked.is_some();
         let taken = self.rows_taken(count);
         let cells = taken.map_or_else(Vec::new, |rows| self.cells_on(rows));
+        if cells.is_empty() && taken.is_some_and(|rows| self.clears(rows)) {
+            return;
+        }
         if cells.is_empty() {
             let several = taken.is_some_and(|(first, last)| last > first);
             let none = if several {
