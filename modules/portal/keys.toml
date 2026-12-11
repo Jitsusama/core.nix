@@ -92,6 +92,11 @@ does = "Give the keys to the cell"
 group = "cells"
 
 [[key]]
+chord = "g I"
+does = "Give the keys to the cell"
+group = "cells"
+
+[[key]]
 chord = "Return"
 does = "Give the keys to the cell"
 group = "cells"

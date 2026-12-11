@@ -22,7 +22,8 @@ if TYPE_CHECKING:
 
     from test_driver.machine import BaseMachine
 
-ACCOUNT = "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service"
+OVER = "/sys/fs/cgroup/user.slice/user-1000.slice"
+ACCOUNT = f"{OVER}/user@1000.service"
 BACKGROUND = f"{ACCOUNT}/background.slice"
 AGENTS = f"{ACCOUNT}/agents.slice"
 MIB = 2**20
@@ -32,8 +33,11 @@ FILES = "/var/lib/asked-cache"
 IDLE = 64 * MIB
 # How long a unit may take to start or to read its file, and its cgroup to go once it has ended.
 APPEARING = dt.timedelta(seconds=30)
-# What the kernel answers an ask it met only in part.
+# What the kernel answers an ask it met only in part, and one of a group that isn't the asker's.
 SHORT = "Resource temporarily unavailable"
+REFUSED = "Permission denied"
+# The words that hold an ask to file cache, as the askers write them after the size.
+ALONE = " swappiness=0"
 
 
 class Asked:
@@ -42,7 +46,8 @@ class Asked:
     def __init__(self, machine: BaseMachine, values: dict[str, Any]) -> None:
         """Act on alice's account on that machine, running the values' programs."""
         self.machine = machine
-        self.values = values
+        self.bash, self.bin = values["bash"], values["bin"]
+        self.staying: list[str] = []
 
     def figure(self, path: str, file: str, name: str) -> int:
         """Give a named figure from one of a cgroup's files."""
@@ -53,13 +58,24 @@ class Asked:
         """Give the file cache, in bytes, a cgroup and those inside it hold unused of late."""
         return self.figure(path, "memory.stat", "inactive_file")
 
+    def cache(self, path: str) -> int:
+        """Give the file cache a cgroup and those inside it hold, however the kernel sorts it."""
+        return self.figure(path, "memory.stat", "file")
+
+    def programs(self, path: str) -> int:
+        """Give the memory, in bytes, the programs in a cgroup hold that is no file's."""
+        return self.figure(path, "memory.stat", "anon")
+
     def floor_taken_from(self, path: str) -> int:
         """Give how often memory was taken from under a soft floor in a cgroup or inside it."""
         return self.figure(path, "memory.events", "low")
 
     @contextlib.contextmanager
     def files(self, *names: str) -> Iterator[None]:
-        """Keep a file of the idle size for each name, in no cache, and remove them after."""
+        """Keep a file of the idle size for each name, in no cache, and remove them after.
+
+        The units that stayed go with them, and a stop that fails says so.
+        """
         paths = " ".join(f"{FILES}/{name}" for name in names)
         try:
             for name in names:
@@ -67,44 +83,66 @@ class Asked:
             self.machine.succeed("sync && echo 1 > /proc/sys/vm/drop_caches")
             yield
         finally:
-            self.machine.succeed(f"systemctl -M alice@ --user stop {' '.join(names)} || true")
+            for name in self.staying:
+                self.machine.succeed(f"systemctl -M alice@ --user stop {name}")
+            self.staying.clear()
             self.machine.succeed(f"rm -f {paths}")
 
-    def read_in(self, slice_of: str, name: str, *, floor: int = 0) -> str:
-        """Have a unit of alice's read its file once in the slice, and give the unit's cgroup.
+    def stays(self, slice_of: str, name: str, does: str, *properties: str) -> str:
+        """Have a unit of alice's do that in the slice and then sleep, and give its cgroup.
 
-        The file was in no cache, so its pages are charged to the unit and sit unused. With no
-        floor the unit ends, its cgroup going with it; with a soft floor it stays, holding them.
+        It is given once a program in it was started as sleep, so what it did before is whole.
+        A program's name won't say so, since every tool here is one program under many names.
         """
-        read = f"{self.values['cat']} {FILES}/{name} > /dev/null"
         unit = f"{slice_of}/{name}.service"
-        run = f"systemd-run -M alice@ --user --collect --slice={slice_of.rsplit('/', 1)[1]}"
-        if floor:
-            self.machine.succeed(
-                f"{run} --unit={name} -p MemoryLow={floor} {self.values['bash']} -c"
-                f" '{read}; exec {self.values['sleep']} infinity'"
-            )
-            self.machine.wait_until_succeeds(
-                f"test $(awk '/^inactive_file / {{ print $2 }}' {unit}/memory.stat)"
-                f" -ge {IDLE // 2}",
-                timeout=APPEARING,
-            )
-        else:
-            self.machine.succeed(f"{run} --unit={name} --wait {self.values['bash']} -c '{read}'")
-            self.machine.wait_until_fails(f"test -e {unit}", timeout=APPEARING)
+        self.staying.append(name)
+        self.machine.succeed(
+            f"systemd-run -M alice@ --user --collect --slice={slice_of.rsplit('/', 1)[1]}"
+            f" --unit={name} {' '.join(properties)} {self.bash} -c '{does}'"
+        )
+        self.machine.wait_until_succeeds(
+            f"for of in $(cat {unit}/cgroup.procs); do cut -d '' -f1 /proc/$of/cmdline; done"
+            " | grep -q '/sleep$'",
+            timeout=APPEARING,
+        )
         return unit
 
-    def ask(self, path: str, size: int, *, succeed: bool = True) -> str:
+    def read_in(self, slice_of: str, name: str, *, stays: bool = False, floor: int = 0) -> str:
+        """Have a unit of alice's read its file once in the slice, and give the unit's cgroup.
+
+        The file was in no cache, so its pages are charged to the unit and sit unused. The unit
+        ends, its cgroup going with it, unless it stays, holding them, under a soft floor or none.
+        """
+        read = f"{self.bin}/cat {FILES}/{name} > /dev/null"
+        if stays:
+            sleeps = f"{read}; exec {self.bin}/sleep infinity"
+            return self.stays(slice_of, name, sleeps, f"-p MemoryLow={floor}")
+        unit = f"{slice_of}/{name}.service"
+        self.machine.succeed(
+            f"systemd-run -M alice@ --user --collect --slice={slice_of.rsplit('/', 1)[1]}"
+            f" --unit={name} --wait {self.bash} -c '{read}'"
+        )
+        self.machine.wait_until_fails(f"test -e {unit}", timeout=APPEARING)
+        return unit
+
+    def holds_in(self, slice_of: str, name: str, size: int) -> str:
+        """Have a unit of alice's hold that many bytes of its own in the slice, and give it.
+
+        Its shell holds them, and would become its last command, so the sleep isn't its last.
+        """
+        held = f"held=$({self.bin}/head -c {size} /dev/urandom | {self.bin}/base64 -w0)"
+        return self.stays(slice_of, name, f"{held}; {self.bin}/sleep infinity; :")
+
+    def ask(self, path: str, size: int, *, words: str = ALONE, fails: bool = False) -> str:
         """Ask a cgroup for that many bytes of cache and none of programs', as alice's unit.
 
         A unit of her manager's writes the askers' own bytes, with no line's end, and what the
-        kernel answers it comes back.
+        kernel answers it comes back. Without the words the ask is for any memory.
         """
-        run = self.machine.succeed if succeed else self.machine.fail
+        run = self.machine.fail if fails else self.machine.succeed
         return run(
             "systemd-run -M alice@ --user --wait --pipe --quiet --collect --slice=shared.slice"
-            f" {self.values['bash']} -c"
-            f" \"printf %s '{size} swappiness=0' > {path}/memory.reclaim\" 2>&1"
+            f" {self.bash} -c \"printf %s '{size}{words}' > {path}/memory.reclaim\" 2>&1"
         )
 
 
@@ -113,18 +151,28 @@ def asked(machine: BaseMachine, values: dict[str, Any]) -> Asked:
     """Give alice's slices once background.slice and agents.slice are held open."""
     vm_helpers.pace_the_driver({})
     machine.wait_for_unit("user@1000.service")
-    # Which kernel answers, and whether it sorts pages by generation, for reading a failure.
-    machine.succeed("uname -r >&2; cat /sys/kernel/mm/lru_gen/enabled >&2 || true")
-    machine.succeed(f"mkdir -p {FILES}")
+    # The answers are one kernel's, so the check holds itself to the series the machines run.
+    kernel = machine.succeed("uname -r").strip()
+    assert kernel.startswith(f"{values['series']}."), (
+        f"the machines run {values['series']}, and this check {kernel}: move asked-cache.nix's"
+    )
+    # Whether it sorts pages by generation, for reading a failure.
+    machine.succeed(f"cat /sys/kernel/mm/lru_gen/enabled >&2 || true; mkdir -p {FILES}")
     for name in ["background", "agents"]:
         machine.succeed(
             f"systemd-run -M alice@ --user --slice={name}.slice --unit=held-{name}"
-            f" {values['sleep']} infinity"
+            f" {values['bin']}/sleep infinity"
         )
         machine.wait_until_succeeds(
             f"systemctl -M alice@ --user is-active held-{name}.service", timeout=APPEARING
         )
     return Asked(machine, values)
+
+
+def test_an_account_may_not_ask_a_group_over_its_own(asked: Asked) -> None:
+    """An account's unit may not ask a group over its own, so its asks are no root's."""
+    refused = asked.ask(OVER, IDLE // 4, fails=True)
+    assert REFUSED in refused, refused
 
 
 def test_cache_an_ended_unit_left_stays_in_its_slices_count_and_is_given(asked: Asked) -> None:
@@ -142,12 +190,30 @@ def test_an_ask_for_more_than_is_idle_gives_what_is_and_says_it_fell_short(asked
     """An ask for more cache than is idle gives what is, and says it fell short."""
     with asked.files("reads-short"):
         asked.read_in(BACKGROUND, "reads-short")
-        left = asked.idle_cache(BACKGROUND)
-        assert left >= IDLE // 2, f"nothing was idle to give: {left}"
-        short = asked.ask(BACKGROUND, 8 * IDLE, succeed=False)
+        idle, held = asked.idle_cache(BACKGROUND), asked.cache(BACKGROUND)
+        assert idle >= IDLE // 2, f"nothing was idle to give: {idle}"
+        short = asked.ask(BACKGROUND, 8 * IDLE, fails=True)
         assert SHORT in short, short
-        after = asked.idle_cache(BACKGROUND)
-        assert after < IDLE // 8, f"an ask met in part left cache idle: {left} to {after}"
+        after = asked.cache(BACKGROUND)
+        assert held - after >= IDLE // 2, f"an ask met in part gave little: {held} to {after}"
+
+
+def test_an_ask_for_cache_alone_leaves_what_programs_hold(asked: Asked) -> None:
+    """An ask for cache alone, though it falls short, leaves what programs hold of their own.
+
+    The machine has swap to take it to, and an ask without the words takes it there.
+    """
+    with asked.files("reads-alone"):
+        asked.holds_in(BACKGROUND, "holds", IDLE // 2)
+        asked.read_in(BACKGROUND, "reads-alone")
+        held = asked.programs(BACKGROUND)
+        assert held >= IDLE // 2, f"a program held little of its own: {held}"
+        asked.ask(BACKGROUND, 8 * IDLE, fails=True)
+        after = asked.programs(BACKGROUND)
+        assert held - after < MIB, f"an ask for cache alone took programs' own: {held} to {after}"
+        asked.ask(BACKGROUND, IDLE // 4, words="")
+        after = asked.programs(BACKGROUND)
+        assert held - after >= IDLE // 8, f"no swap took what programs hold: {held} to {after}"
 
 
 def test_a_slices_own_floors_keep_nothing_from_an_ask_of_it(asked: Asked) -> None:
@@ -174,21 +240,23 @@ def test_a_slices_own_floors_keep_nothing_from_an_ask_of_it(asked: Asked) -> Non
 def test_a_floor_inside_a_slice_keeps_its_cache_until_no_other_is_left(asked: Asked) -> None:
     """A floor inside a slice keeps its cache from an ask of the slice until no other is left.
 
-    Then the kernel takes from under it, and the slice's count of that rises: the summarizer
-    reads that count across each ask, and asks a slice no more once it has.
+    Then the kernel meets the ask from under it and says nothing but in the slice's count of
+    that: the summarizer reads that count across each ask, and asks a slice no more once it rose.
     """
     with asked.files("keeps", "reads-beside"):
-        kept = asked.read_in(BACKGROUND, "keeps", floor=4 * IDLE)
-        asked.read_in(BACKGROUND, "reads-beside")
-        under, taken = asked.idle_cache(kept), asked.floor_taken_from(BACKGROUND)
+        kept = asked.read_in(BACKGROUND, "keeps", stays=True, floor=4 * IDLE)
+        beside = asked.read_in(BACKGROUND, "reads-beside", stays=True)
+        under, other = asked.cache(kept), asked.cache(beside)
+        assert min(under, other) >= IDLE, f"a unit read less than its file: {under}, {other}"
+        taken = asked.floor_taken_from(BACKGROUND)
         asked.ask(BACKGROUND, IDLE // 4)
-        after = asked.idle_cache(kept)
+        after, left = asked.cache(kept), asked.cache(beside)
         assert under - after < MIB, f"cache under a floor went before other: {under} to {after}"
+        assert other - left >= IDLE // 8, f"a unit with no floor kept its cache: {other} to {left}"
         counted = asked.floor_taken_from(BACKGROUND)
         assert counted == taken, f"an ask other cache met counted a floor: {taken} to {counted}"
-        short = asked.ask(BACKGROUND, 8 * IDLE, succeed=False)
-        assert SHORT in short, short
-        after = asked.idle_cache(kept)
-        assert after < IDLE // 8, f"a soft floor kept cache nothing else could give: {after}"
+        asked.ask(BACKGROUND, left + IDLE // 4)
+        after = asked.cache(kept)
+        assert under - after >= IDLE // 8, f"a soft floor kept cache an ask needed: {after}"
         counted = asked.floor_taken_from(BACKGROUND)
         assert counted > taken, f"cache taken from under a floor wasn't counted: {counted}"

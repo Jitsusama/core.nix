@@ -287,7 +287,13 @@
 # by a real systemd, shows the node's account starting the unit an act
 # names, each time it asks, and refused every other unit, every other
 # verb and every other account, which the checks beside it read only
-# as the rule's text.
+# as the rule's text,
+# then raised by 54 that day to the 48481 counted, for what the second
+# review of the check of an account's asks found it couldn't tell: that
+# an ask for cache alone leaves programs' own memory where there is swap
+# to take it to, that the asker is refused a group over its own, and
+# that an ask met in full from under a floor is counted, each of which
+# needs its own units and its own asks.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -304,7 +310,7 @@
   held = {
     duplicated-lines = 10771;
     suppressions = 564;
-    vm-test-lines = 48427;
+    vm-test-lines = 48481;
   };
   setOn = {
     duplicated-lines = "2026-12-11";

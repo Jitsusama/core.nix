@@ -1001,6 +1001,9 @@ def test_a_link_no_checkout_is_of_begins_in_a_folder_of_its_own(
         assert "asked for with no repository" in told, (
             f"pi wasn't told it works in no repository: {told!r}"
         )
+        assert "Its link leads to github.com/harbour/nowhere" in told, (
+            f"pi wasn't told which repository its link leads to: {told!r}"
+        )
         # Seen through to its window, as the link's walk is, so the shell waits on no
         # opening of this start into the cases after it.
         machine.wait_until_succeeds(
