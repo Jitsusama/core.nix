@@ -9,6 +9,7 @@ import {
   gib,
   headline,
   lede,
+  listed,
   setPoint,
   share,
   sinceSaid,
@@ -416,6 +417,13 @@ it("a line passed says since when, as far as the days kept say", () => {
     "Last within it on 2 Dec, and past it on each of the 7 days kept since.",
     "a line last kept says the day, and the days kept since",
   );
+});
+
+it("names are listed as a sentence lists them", () => {
+  assert.equal(listed([]), "", "no name said something");
+  assert.equal(listed(["/"]), "/", "one name wasn't said alone");
+  assert.equal(listed(["/", "/home"]), "/ and /home", "two weren't joined by and");
+  assert.equal(listed(["/", "/home", "/nix"]), "/, /home and /nix", "three weren't listed");
 });
 
 it("a daemon never heard is said by why: none on this machine, or one that didn't answer", () => {

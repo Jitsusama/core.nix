@@ -1281,8 +1281,9 @@ or launchd, and [`home.nix`][2] the account's.
   `tests/guard/account_fields.txt`, which a case holds the answer to:
   add a field there too, or no record tells it.
 - **The page.** The same account is one page Joel opens, at
-  `http://sites.localhost:8484/disk/` (`site/`): the disk drawn as a ship's
-  hold in section, each class a crate to scale under his load line, then
+  `http://sites.localhost:8484/disk/` (`site/`): one sentence under its
+  title, then under the head the disk drawn as a ship's hold in section,
+  each class a crate to scale under his load line, then
   every class as a row against what it may hold, what the drives were
   written and how worn they are, and what keeps the store. It is a live
   site on the local sites' kit (modules/local-sites/AGENTS.md), fed by the
@@ -1318,7 +1319,38 @@ or launchd, and [`home.nix`][2] the account's.
   away, when it says only that it isn't reaching the server and is
   trying again. A page whose address names a disk not told still shows
   the other disks' figures as places to go, so it keeps the kit's
-  line, since when and how it stood. What a page holding no account
+  line, since when and how it stood. The address names a disk as
+  `#disk=` and its mount, and only by a name that opens on `/`, is no
+  longer than a path can be, 4,096 as a script counts a string's
+  length, and holds no control, mark of format or line break; any other
+  leaves the page as it is and is drawn nowhere. The slashes a name
+  ends on are dropped, `/` itself kept, so `#disk=/home/` names `/home`.
+  Those are four
+  categories of character (Cc, Cf, Zl and Zp), and not every character
+  a reader cannot see: a variation selector passes, and so does a space
+  at a name's end, so a name may read letter for letter as a told
+  disk's and name none. The address is
+  anyone's to write, and that rule bounds what
+  a link can do with it without refusing a link its words: a name that
+  passes is a link's choosing all the same, and where the daemon tells
+  no disk of it the page says it back under its title, cut to 64
+  characters and isolated from the page's own sentence, with the
+  account off the page until the reader follows a link to a disk that
+  is told. The page calls it the disk its address names, so the name
+  goes with its address: once the address comes to hold no fragment at
+  all with no load, as Back to the page's plain address leaves it, a
+  name no told disk has is forgotten and the first disk shown, as a
+  load of that address shows it. `#main` and any other fragment that
+  names no disk leave the name said, as they leave a told disk shown.
+  The name is weighed so only as the address changes, and not when an
+  account goes later: a told disk shown through Back to the plain
+  address and told no more after is still said, with no account, as
+  the disk this address names, and is shown again once told again. A
+  link followed asks for another, and a load shows the first disk.
+  Where the daemon's record of the disk asked for came
+  and read into no account, the page says it couldn't read that
+  account, and never that the daemon tells nothing of the disk or that
+  it may be unmounted. What a page holding no account
   said of its daemon under its title and under its head stays through
   the server's going and its return, pointing at no other line, until
   an account is held, the daemon answers or the watch breaks for
@@ -1351,7 +1383,39 @@ or launchd, and [`home.nix`][2] the account's.
   the rest in a terminal. A record's key is `disk-account:` then its
   disk's mount, which the feed always passes and the page draws wherever
   it must say which disk it shows: where more than one is told, where the
-  one shown isn't `/`, and where any record went unread. A word holding a
+  one shown isn't `/`, where any record went unread, and where the one
+  asked for has no account. A key whose mount opens on no slash, the
+  empty mount among them, names no disk, as the address has it: the
+  page reads that record into no account and says it unread on its
+  standing line. A key is held to that one rule of the address's and
+  no other, so two kinds of record are still read into an account and
+  drawn as a place its own address cannot open. A record whose mount
+  holds a control or a mark of format has an address that names no
+  disk, so a press on its place, or its digit, shows no disk. One
+  whose mount ends on a slash and isn't `/` has an address that names
+  the mount less those slashes: a press on its place, or its digit,
+  shows the disk told at that shorter mount, `/home` for `/home/` and
+  `/` for `//`, and where none is told there takes the account off
+  the page, which says no account of the shorter mount, beside a link
+  to the place pressed that leads to the same. The daemon keys a disk
+  by the kernel's spelling of its mount, so it tells no such key.
+  The disks are then a row of places under
+  the head, laid out of the flow over room the page already keeps,
+  between the standing line and the hold's first ink, so a disk told
+  later moves nothing: the row and the hold share one positioned box
+  after the head, and the head and the hero stay unpositioned for the
+  head's "?". The drawing writes no word in that room however full the
+  disk: a figure the water or a line would lift over its hull's rail
+  stands under the line or under the swell. The row is one line, which
+  scrolls sideways within itself
+  where the mounts outrun it and never wraps onto the drawing. The place
+  of a disk newly shown is brought to the row's middle, or to its start
+  where the place is wider than the row, and a reading of the same disk
+  leaves the row where the reader left it. The row shows no scrollbar,
+  which would take room it doesn't have, and a place the keyboard's
+  focus reaches is brought wholly into it, or to its start where it is
+  wider than the row, from whichever side it is reached, its ring drawn
+  inside its own box. A word holding a
   slash the daemon tells as nothing, so a class a machine names with one
   comes with its sizes and no name: the page draws it as a class not
   named, its bytes in the sums, judges it against no line, since the
@@ -1810,7 +1874,25 @@ or launchd, and [`home.nix`][2] the account's.
   is `running programs`, and one no kind names is `other roots`, the
   forty of those that keep most alone said by their own links in a
   table of their own, each with what no other root at all keeps; roots
-  of one path are walked once. Each kind's closure is said as what it
+  of one path are walked once. Those roots are said by their owners
+  too, every one, each told by its link's path alone: the quest whose
+  id the path names, said by the end of its id so a quest is one owner
+  however a path spells it (the end of an id alone counts straight
+  under a `quest-workspace` folder), else the tree it lies under, a folder
+  straight under one named `trees`, else the link's own folder, at five
+  parts of its path at the most. An owner's roots are one holder, so
+  links that share their paths among themselves are said by what they
+  keep together: alone is what no kind and no other owner keeps. The
+  account says whether each has ended as its own guard's quests say,
+  the machine's guard knowing none: a quest once concluded or retired,
+  a tree once every quest listing it is and `no` while one still going
+  lists it, and `not said` of any other, of a quest whose README won't
+  read and of a tree while one won't. An account's config that is
+  there and isn't one the guard reads is said under the owners with
+  why. An owner is told by a path any account may write, so `ended` is
+  a word to read and never leave to clear. Nix's own links to links
+  gone aren't counted: Nix removes them each time it lists its roots,
+  as the read itself has it do. Each kind's closure is said as what it
   alone keeps and what it keeps with another. Sizes are Nix's own, of
   each path unpacked, so they say which kind to look at, not what
   letting one go would free. The
@@ -1824,6 +1906,7 @@ or launchd, and [`home.nix`][2] the account's.
   drops the reading an earlier one kept, and drops one kind by setting
   it to null. The guard clears no root: this is said, never
   acted on. `src/store_holders.rs` holds the sorting,
+  `src/store_holders/owners.rs` the owners,
   `src/store_kept.rs` the read and the file,
   `src/daemon/counting/store.rs` the night's read and
   `src/cli/store.rs` its words.
@@ -2446,6 +2529,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/survey/`             | what builds and every other kind of source offer, what a survey read, and one narrowed to some folders |
 | `src/store_roots.rs`      | the links a tool keeps its builds by, found through Nix  |
 | `src/store_holders.rs`    | what keeps the Nix store, its roots sorted into declared kinds |
+| `src/store_holders/owners.rs` | who owns each root no kind names, by its link's shape |
 | `src/store_kept.rs`       | the store's holders as read of Nix, kept for every account |
 | `src/surveyed.rs`         | the last pass's survey, kept a boot long for `disk-guard plan` |
 | `src/state.rs`            | what the guard keeps between runs, each file written whole |

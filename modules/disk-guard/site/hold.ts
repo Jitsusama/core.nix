@@ -1,4 +1,4 @@
-// The hold, in section: the one drawing at the top of the disk's page. The
+// The hold, in section: the one drawing of the disk's page, under its head. The
 // machines page stands each machine as a pier filled as far as its disk is;
 // this goes below deck. The hull's inside is the disk, to scale by area:
 // each class a crate stowed from the keel up, the largest lowest, over the
@@ -11,6 +11,9 @@
 // is as the disk reads now, so once more has gone since the count than the
 // classes held then, every crate is drawn that much smaller, the cargo
 // stands at the water and never over it, and the hold says what has gone.
+// No word of it stands over the hull's rail, however full the disk: the
+// room over the rail is the disks' row's (site.css), so a figure the water
+// or a line would lift there is written under the line or under the swell.
 //
 // It is drawn for the width it's given, wide with its figures beside the
 // hull and narrow with them inside it, never one scaled to the other, and
@@ -36,6 +39,8 @@ const HOLD = {
   /** The room over it for the deck, and under it for the bilge and keel. */
   over: 30,
   under: 26,
+  /** How far over the deck the hull's rail stands. */
+  rail: 13,
   /** From this width up the figures stand beside the hull. */
   wide: 720,
   /** The room each side of a wide hull, for its figures, and the most its inside spans. */
@@ -58,6 +63,17 @@ const NOTE_WIDE = 7.4;
 const INSET = 8;
 const LINE = 22;
 const LINES = 46;
+/**
+ * How far over its lower line a label stands: its name's line is 16 over that, and the
+ * name's letters reach 14 over their own, as a browser boxes them.
+ */
+const LABEL_TALL = 30;
+/**
+ * How far under the water's line a label's lower line is where it stands under the swell:
+ * the swell's last line is 14 under the water's and rolls 2 under that, and the name
+ * keeps 4 clear of it, as one written under Joel's line does of that.
+ */
+const SUNK = 50;
 
 /** One crate in the hold: a row of the manifest, placed. */
 interface Crate {
@@ -139,13 +155,20 @@ function stowed(account: Account, wide: number, tall: number): readonly Crate[] 
   return [...crates, ...tiered(cargo, wide, floor, perByte * shrunk(account))];
 }
 
-/** The crates over the ballast, tier on tier up from `floor`, at `perByte` pixels a byte. */
+/**
+ * The crates over the ballast, tier on tier up from `floor`, at `perByte` pixels a byte:
+ * none where that is nothing or no number, as of a record that divides nothing while its
+ * classes are counted, since a crate drawn to no scale has no place and no size to write.
+ */
 function tiered(
   cargo: readonly Cargo[],
   wide: number,
   from: number,
   perByte: number,
 ): readonly Crate[] {
+  if (!(perByte > 0)) {
+    return [];
+  }
   const crates: Crate[] = [];
   let floor = from;
   const rest = cargo.filter((row) => row.kind !== "own" && row.holds > 0);
@@ -234,7 +257,7 @@ function sea(frame: Frame, level: number): string {
 function hull(frame: Frame): string {
   const left = frame.x - HOLD.skin;
   const right = frame.x + frame.wide + HOLD.skin;
-  const rail = frame.y - 13;
+  const rail = frame.y - HOLD.rail;
   const foot = frame.y + frame.tall + HOLD.skin;
   const turn = HOLD.bilge;
   const middle = frame.x + frame.wide / 2;
@@ -339,6 +362,38 @@ function labelled(name: string, figure: string, place: Place): string {
   return `<text class="name" ${at} y="${px(place.y - 16)}">${escaped(name)}</text><text class="note" ${at} y="${px(place.y)}">${escaped(figure)}</text>`;
 }
 
+/**
+ * Whether a label whose lower line is at `y` would stand over the hull's rail. The room
+ * over the rail is kept clear of every word, however full the disk: the disks' row lies
+ * over it (site.css), and past it is the head's.
+ */
+function overRail(frame: Frame, y: number): boolean {
+  return y - LABEL_TALL < frame.y - HOLD.rail;
+}
+
+/**
+ * The lower line of what's in the hold, beside a wide hull: over the water, or under its
+ * swell where over the water it would stand over the rail, as of a disk nearly full.
+ */
+function sounded(frame: Frame, level: number): number {
+  return overRail(frame, level - 9) ? level + SUNK : level - 9;
+}
+
+/**
+ * The lower line of the figure of Joel's line at `y`, beside a wide hull: over the line,
+ * or under it where the water stands just over it and would cross the words, or where
+ * over it would stand over the rail; and under the water's swell where the line is that
+ * high and the water, at it or just under, would cross words written under it.
+ */
+function lineSaidAt(frame: Frame, y: number, level: number): number {
+  const drowned = level < y - 4 && y - level < 40;
+  if (!(drowned || overRail(frame, y - 9))) {
+    return y - 9;
+  }
+  // Written under the line, the words reach 37 under it, and the waves roll 2 over theirs.
+  return drowned || level >= y + 43 ? y + 34 : level + SUNK;
+}
+
 /** Joel's line across the hold, its disc on the hull, and its figure where there's room. */
 function loadLine(account: Account, frame: Frame, level: number): string {
   const { line } = account;
@@ -360,9 +415,7 @@ function loadLine(account: Account, frame: Frame, level: number): string {
         : "";
     return drawn + words;
   }
-  // Over the line, or under it where the water stands just over it and would cross the words.
-  const drowned = level < y - 4 && y - level < 40;
-  const place: Place = { x: wall + reach + 8, y: drowned ? y + 34 : y - 9, anchor: "start" };
+  const place: Place = { x: wall + reach + 8, y: lineSaidAt(frame, y, level), anchor: "start" };
   return drawn + labelled("your line", figure, place);
 }
 
@@ -374,8 +427,10 @@ function oldLine(account: Account, frame: Frame, level: number): string {
   }
   const y = frame.y + frame.tall * (1 - budget.may / account.size);
   const tick = `<path class="old-line" d="M${px(frame.x - HOLD.skin - 9)} ${px(y)}h15"/>`;
-  // Its words give way to the water's, which stand to the same side.
-  if (frame.narrow || Math.abs(y - level) < 52) {
+  // Its words give way to the water's, which stand to the same side: over the water, or
+  // from 20 to 53 under it where they are under the swell, with 4 kept between the two.
+  const sunk = sounded(frame, level) > level;
+  if (frame.narrow || (sunk ? y - level < SUNK + 17 : Math.abs(y - level) < 52)) {
     return tick;
   }
   const place: Place = { x: frame.x - HOLD.skin - 20, y: y + 20, anchor: "end" };
@@ -425,7 +480,7 @@ function soundings(account: Account, frame: Frame, level: number): string {
   if (frame.narrow) {
     return room;
   }
-  const place: Place = { x: frame.x - HOLD.skin - 20, y: level - 9, anchor: "end" };
+  const place: Place = { x: frame.x - HOLD.skin - 20, y: sounded(frame, level), anchor: "end" };
   return room + labelled("in the hold", size(account.used), place);
 }
 

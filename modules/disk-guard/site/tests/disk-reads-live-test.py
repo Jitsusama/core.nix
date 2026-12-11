@@ -11,21 +11,42 @@ as the daemon reads it and a class as it's counted while moving nothing under
 the reader, keep a row's fold and the keys on it through a reading that draws
 it afresh, say what has gone since the count and keep its cargo under the
 water, say its moments again as the clock moves with nothing told and nothing
-shifting, leave no disk drawn once its record goes, say broken when the daemon
+shifting, draw the hold again for the room a narrowed window leaves, leave no
+disk drawn once its record goes, say broken when the daemon
 stops while keeping what it drew and live once it's back, say stale when the
 server goes, say a daemon it never reached as unheard, a machine that runs
 none as that and a socket that refuses as a daemon not answering, with why and
-no path, and draw the account once a daemon answers there, keep what it said
+no path, stand live and as it opens once a daemon answers there with no disk
+yet, and draw the account once it tells one, keep what it said
 of a machine that runs none while the server is away, say why with no path
 where the server comes back to a daemon gone, say a record it can't
 read and name the disk it shows beside one, name a disk that stands where the
 root's would, say a line of the feed it couldn't take until the records come
-whole again, draw a record's words as words and never as markup, draw no path
+whole again, draw a record's words as words and never as markup, say a record
+whose mount opens on no slash unread and offer it as no place, draw no path
 and no folder's name an older daemon tells, step its rows by the keys, from
-either end with no row stepped to, and by a tap on those the list its head's
-"?" opens names, with no key and no switch in that head, show a second disk
-as a place to go and keep it through an address that names
-no disk, say a disk asked for and no longer told, keep to its budget, and pass
+either end with no row stepped to, and by a tap on j, k, a, g or G in the list
+its head's "?" opens, with no key and no switch in that head, show a second
+disk as a place to go, move nothing when one is told later and lay the disks'
+row wholly under the head and over the hold's first ink, where a press on the
+head's link still arrives, keep nine disks on that one line, which scrolls
+within itself, bring the place of a disk newly shown into the row, to its middle
+or to the start of one wider than the row, as where Shift+Tab reaches such a place
+from the one after it, and leave the row where the reader
+panned it at a reading, ask for no scrollbar on that row and bring a place the row
+cuts wholly into it once Tab reaches it, with its ring inside its box, and bring
+nothing in under a press on the part of such a place that shows, whose disk it shows,
+keep the row's foot over the hold's first ink once the disk shown
+is nearly full, and where a figure beside the hull stands highest and is still written
+over the water or the line, keep a disk through an address that names none, take words in
+the address that open on no slash as no disk, and a name holding a control or a mark
+of format or longer than a path, say a name from the root that no disk has back, cut
+and isolated, with the account off the page until a link back is followed, forget
+such a name once its address holds no fragment and keep it through the skip link's,
+keep a told disk the one shown through Back to the plain address and say it by name,
+with no account, once it goes under that address,
+say a disk asked for whose record it can't read as unread and never as untold,
+say a disk asked for and no longer told, keep to its budget, and pass
 the web-design skill's page checks at a phone's width and a desk's in both
 looks. Anything the page logs fails it. The server, the browser and the tab
 are modules/local-sites/tests/live_page.py's.
@@ -34,6 +55,7 @@ the day it holds, which a split would copy into each half.
 """
 
 import copy
+import itertools
 import json
 import os
 import re
@@ -42,7 +64,8 @@ import time
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
+from urllib.parse import quote
 
 import pytest
 from live_page import LOOKS, SIZES, Budget, Opened, Served, serving, serving_again
@@ -53,6 +76,18 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 type Record = dict[str, object]
+# A box on the page: its left, top, right and foot, in pixels from the page's own top.
+type Box = list[float]
+
+
+class Stands(TypedDict):
+    """Where the first screen's parts stand, as STANDS answers."""
+
+    head: list[Box]
+    hold: Box
+    row: Box
+    ink: float
+
 
 # The disk's figures show the moment the feed hands them on, so a change must show inside this.
 PACE_MS = 6000
@@ -88,6 +123,29 @@ ONE_WILL = (
 )
 # Words that are markup, and a quote that would break out of an attribute.
 HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>"
+# The page's address made to name the disk at a mount, as a link to it does.
+NAMED_IN_THE_ADDRESS = "mount => { location.hash = `#disk=${encodeURIComponent(mount)}`; }"
+# The same, answering only once the page has heard the address change and a frame has
+# been drawn after it, with the address as it then stands: what the page made of the
+# name is on it by then, and no later address has drawn over it.
+HEARD_IN_THE_ADDRESS = """(mount) => new Promise((heard) => {
+  addEventListener("hashchange", () => requestAnimationFrame(() => heard(location.hash)), {
+    once: true,
+  });
+  location.hash = `#disk=${encodeURIComponent(mount)}`;
+})"""
+# The page's address moved with no load, to the fragment `to` or back one entry of the
+# tab's history, answering as that does: once the page has heard it and drawn a frame.
+MOVED_IN_THE_ADDRESS = """(to) => new Promise((heard) => {
+  addEventListener("hashchange", () => requestAnimationFrame(() => heard(location.href)), {
+    once: true,
+  });
+  if (to === "back") {
+    history.back();
+  } else {
+    location.hash = to;
+  }
+})"""
 # What the page counts of its own layout shift from when this runs, in a tab whose
 # clock a test moves, where the skill's own probe would wait on that clock.
 SHIFT_WATCHED = """() => {
@@ -117,11 +175,66 @@ WATER_AND_CRATES = """() => {
   );
   return [level, Math.min(...tops), tops.length];
 }"""
+# Where the head, each of its parts, the hold's figure and the disks' row stand, each as
+# its box, and where the hold's first ink is: the top of the highest shape it draws, which
+# is its box's less half the stroke it is drawn in, since a shape's box leaves its stroke out.
+# Read once the page's faces are in, as the other live suites measure: the theme's swap in
+# over stand-ins, and two readings held equal to a tenth of a pixel must not straddle one.
+STANDS = """async () => {
+  await document.fonts.ready;
+  const box = (part) => {
+    const { left, top, right, bottom } = document.querySelector(part).getBoundingClientRect();
+    return [left, top + scrollY, right, bottom + scrollY].map((edge) => Math.round(edge * 10) / 10);
+  };
+  const inks = [...document.querySelectorAll("#hull svg :is(path, rect, circle, text)")].map(
+    (shape) => {
+      const style = getComputedStyle(shape);
+      const stroke = style.stroke === "none" ? 0 : Number.parseFloat(style.strokeWidth) / 2;
+      return shape.getBoundingClientRect().top + scrollY - stroke;
+    },
+  );
+  const parts = [".help", ".eyebrow", "h1", ".lede", ".standing"];
+  return {
+    head: [box(".page-head"), ...parts.map((part) => box(`.page-head > ${part}`))],
+    hold: box("figure.hold"),
+    row: box("#disks"),
+    ink: Math.min(...inks),
+  };
+}"""
+# How far the middle of the place of the disk shown stands from the middle of the disks'
+# row, in pixels, to its right where over nothing.
+OFF_CENTRE = """() => {
+  const middle = (part) => {
+    const { left, right } = document.querySelector(part).getBoundingClientRect();
+    return (left + right) / 2;
+  };
+  return middle("#disks [aria-current]") - middle("#disks");
+}"""
+# How far along a reader pans the disks' row in pixels: past its first place, and short of
+# where nine disks' row ends at either width.
+PANNED = 120
+# The disks' row panned so the place at `nth` stands half in it, cut by the row's far edge.
+HALF_IN = """(nth) => {
+  const row = document.querySelector("#disks");
+  const place = row.querySelectorAll("a")[nth];
+  row.scrollLeft = place.offsetLeft + place.offsetWidth / 2 - row.clientWidth;
+}"""
+# How far along the disks' row is panned, and a point in the middle of the part the row
+# shows of the place at `nth`, which its far edge cuts. How far along it is as a click
+# next lands, before the page answers it, is kept for the test to read after.
+PRESSED_AT = """(nth) => {
+  const row = document.querySelector("#disks");
+  const shown = row.getBoundingClientRect();
+  const place = row.querySelectorAll("a")[nth].getBoundingClientRect();
+  const kept = { capture: true, once: true };
+  addEventListener("click", () => { window.rowAtThePress = row.scrollLeft; }, kept);
+  return [row.scrollLeft, (place.left + shown.right) / 2, (place.top + place.bottom) / 2];
+}"""
 # What a first visit to the page may cost, drawn from the day's account: the
 # hold's crates and the twenty-two rows with their gauges and folds are most of
 # its elements, and its five sheets, seven modules and the theme's parts.css,
 # for the log's and the stores' counts, thirteen of its files.
-BUDGET = Budget(files=30, kilobytes=473, elements=1113)
+BUDGET = Budget(files=30, kilobytes=475, elements=1113)
 
 
 def the_day() -> Record:
@@ -563,16 +676,35 @@ def unheard_at(
             opened.close()
 
 
+def as_it_opens(page: Page, why: str) -> None:
+    """Read the page as it opens: its sentence, its stamps and what its middle says will come."""
+    the_page_says(page, "Sounding the hold.", why)
+    expect(page.locator("#lede"), f"{why}: the lede said more").to_have_text("Sounding the hold.")
+    expect(page.locator("#stamps"), f"{why}: the stamps weren't as they open").to_have_text(
+        "Disk not yet read · classes not yet counted"
+    )
+    expect(page.locator("#waiting"), f"{why}: no account was said to be coming").to_have_text(
+        ONE_WILL
+    )
+
+
 def heard_once_told(page: Page, asked: Path, day: Record) -> None:
     """Start a daemon at `asked`, where none answered, and read the page live with its account.
 
     The server asks there again every two seconds, so the page is live inside BACK_MS.
-    Then the disk goes while the daemon answers on, and the page is read as it opens,
-    with nothing left of what it said while none answered.
+    The daemon answers first with no disk to tell, as one that has read none yet: the page
+    is live and as it opens, with nothing left of what it said while none answered. Then
+    the day's disk is told and drawn, and then it goes while the daemon answers on, and
+    the page is as it opens again.
     """
-    stand_in = StandIn(asked, "disk-account", {"disk-account": [day]}).start()
+    stand_in = StandIn(asked, "disk-account", {"disk-account": []}).start()
     try:
         the_page_stands(page, "live", BACK_MS)
+        as_it_opens(page, "a daemon that answers with no disk yet was still said unheard")
+        expect(
+            page.locator("#standing"), "the standing line kept words of a daemon unheard"
+        ).to_have_text(re.compile(r"^Live since \d\d:\d\d\.$"))
+        stand_in.tell("disk-account", changed=[day])
         drawn(page)
         expect(
             page.locator("#standing"), "the standing line kept words of a daemon unheard"
@@ -582,10 +714,7 @@ def heard_once_told(page: Page, asked: Path, day: Record) -> None:
         )
         expect(page.locator("#waiting"), "the page still waited for an account").to_be_hidden()
         stand_in.tell("disk-account", gone=[str(day["key"])])
-        the_page_says(page, "Sounding the hold.", "a daemon that answers was still said unheard")
-        expect(
-            page.locator("#waiting"), "the page didn't say again that an account will show"
-        ).to_have_text(ONE_WILL)
+        as_it_opens(page, "the page whose disk went wasn't as it opens")
     finally:
         stand_in.leave()
 
@@ -961,7 +1090,7 @@ def test_a_records_words_are_drawn_as_words_wherever_the_page_writes_them(
     }
     accounting_daemon.tell("disk-account", changed=[change])
     # A second disk whose mount is hostile, which the disks' row draws from its key.
-    other = {**day, "key": f"disk-account:{HOSTILE}"}
+    other = {**day, "key": f"disk-account:/{HOSTILE}"}
     accounting_daemon.tell("disk-account", changed=[other])
     row = page.locator("#manifest > li").nth(2)
     expect(row.locator(".nm"), "the class's name never reached its row").to_have_text(
@@ -981,12 +1110,27 @@ def test_a_records_words_are_drawn_as_words_wherever_the_page_writes_them(
             HOSTILE, timeout=PACE_MS
         )
     # The disk asked for by a hostile address and not told, which the sentence names.
-    page.evaluate("mount => { location.hash = `#disk=${encodeURIComponent(mount)}`; }", "<b>Hull")
-    the_page_says(page, "No account of <b>Hull.", "a disk not told wasn't said by its mount")
+    page.evaluate(NAMED_IN_THE_ADDRESS, "/<b>Hull")
+    the_page_says(page, "No account of /<b>Hull.", "a disk not told wasn't said by its mount")
     expect(page.locator("#lede"), "the disks told weren't offered").to_contain_text(HOSTILE)
     # And the hostile disk itself, drawn whole.
     page.locator("#disks a").nth(1).click()
     the_page_says(page, SAID, "the hostile disk wasn't shown")
+    # The same words keyed on no slash, and a key with no mount at all. This case once
+    # pressed the place of such a record, which showed it. An address names a disk only
+    # by a mount from the root, so that place would now take a press and answer nothing:
+    # the page reads each into no account instead, says it unread as it says any other,
+    # in words, and offers it as no place.
+    for key in (f"disk-account:{HOSTILE}", "disk-account:"):
+        accounting_daemon.tell("disk-account", changed=[{**day, "key": key}])
+        expect(
+            page.locator("#standing"), "a record whose mount opens on no slash wasn't said unread"
+        ).to_contain_text(f"{key}, which names no disk or says no size and room", timeout=PACE_MS)
+    expect(page.locator("#standing"), "the two weren't said as what couldn't be read").to_have_text(
+        re.compile(r"^Live since \d\d:\d\d\. Couldn't read: disk-account:.+; disk-account:.+\.$")
+    )
+    expect(page.locator("#disks a"), "a mount on no slash was offered as a place").to_have_count(2)
+    the_page_says(page, SAID, "a record read into no account took the disk shown away")
     markup = page.locator('b:has-text("Hull"), img[src="x"], [onmouseover]')
     expect(markup, "a record's words were drawn as markup somewhere").to_have_count(0)
 
@@ -1051,7 +1195,7 @@ def test_with_no_row_stepped_to_each_key_starts_from_its_own_end(
             opened.close()
 
 
-def test_a_tap_on_a_key_the_list_of_keys_names_does_what_typing_it_does(
+def test_a_tap_on_j_k_a_g_or_capital_g_in_the_list_of_keys_does_what_typing_it_does(
     disk_opened: Opened,
 ) -> None:
     page = disk_opened.page
@@ -1078,6 +1222,17 @@ def test_a_tap_on_a_key_the_list_of_keys_names_does_what_typing_it_does(
     control.click()
     named("k").click()
     the_keys_are_on(page, "class:swap files", "a tap on k didn't step back")
+    control.click()
+    named("G").click()
+    expect(keys, "a tap on G left the list of keys open over the row").to_be_hidden()
+    the_keys_are_on(page, "uncounted", "a tap on G didn't go to the last row")
+    control.click()
+    # A digit answers only where the disks are places to go, so none is offered to a tap.
+    expect(
+        keys.get_by_role("button", name=re.compile(r"^\d$")), "a digit was offered to a tap"
+    ).to_have_count(0)
+    named("g").click()
+    the_keys_are_on(page, "class:the yard's git store", "a tap on g didn't go to the first row")
     # What the sentence counts as over leads to the first of them, as a count leads to its rows.
     page.locator("#said a").click()
     the_keys_are_on(page, "class:rest of home", "the count of what's over didn't lead to it")
@@ -1106,8 +1261,709 @@ def test_a_second_disk_is_a_place_to_go(
     the_page_says(page, SAID, "1 didn't show the first disk again")
 
 
-def test_an_address_that_names_no_disk_leaves_the_disk_shown_and_one_no_longer_told_is_said(
+def mounted(day: Record, mount: str) -> Record:
+    """Give the day's disk as another, mounted at `mount` and 200 GiB emptier."""
+    other = copy.deepcopy(day)
+    other["key"] = f"disk-account:{mount}"
+    other["used_bytes"] = bytes_of(day, "used_bytes") - 200 * GIB
+    other["free_bytes"] = bytes_of(day, "free_bytes") + 200 * GIB
+    return other
+
+
+def the_row_lies_over_the_holds_room(stands: Stands, where: str) -> None:
+    """Hold the disks' row to the room between the head's standing line and the hold's ink.
+
+    `stands` is what STANDS answers once the row is shown. The row is laid out of the flow,
+    so nothing but this keeps it off the head's words over it and the drawing under it.
+    """
+    _, top, _, foot = stands["row"]
+    head, line = stands["head"][0], stands["head"][-1]
+    assert top >= line[3], (
+        f"the disks' row lies from {top} to {foot} px down the page {where}, and the head "
+        f"from {head[1]} to {head[3]}, its standing line ending at {line[3]}: the row is over "
+        f"{min(foot, line[3]) - max(top, head[1]):.1f} px of the head"
+    )
+    ink = stands["ink"]
+    assert foot <= ink, (
+        f"the disks' row ends {foot} px down the page {where}, {foot - ink:.1f} px over the "
+        f"hold's first ink at {ink:.1f}"
+    )
+
+
+@pytest.mark.parametrize("window", list(itertools.product(SIZES, LOOKS)))
+def test_a_second_disk_told_later_moves_nothing_and_its_row_lies_under_the_head_over_the_hold(
+    browser: Browser,
+    disk_served: Served,
+    accounting_daemon: StandIn,
+    day: Record,
+    window: tuple[tuple[int, int], str],
+) -> None:
+    root, _ = disk_served
+    size, look = window
+    where = f"at {size} in the {look} look"
+    opened = Opened(browser, f"{root}disk/", size, look)
+    try:
+        opened.first(drawn)
+        page = opened.page
+        alone: Stands = page.evaluate(STANDS)
+        # The second disk is told once the page is drawn, as a disk mounted later is.
+        page.evaluate(SHIFT_WATCHED)
+        accounting_daemon.tell("disk-account", changed=[mounted(day, "/home")])
+        expect(page.locator("#disks a"), "the second disk wasn't shown as a place").to_have_text(
+            ["1 / 69.2%", "2 /home 48.2%"], timeout=PACE_MS
+        )
+        shifted = page.evaluate(SHIFTED)
+        assert shifted == [], f"a second disk told later shifted the page {where}: {shifted}"
+        both: Stands = page.evaluate(STANDS)
+        assert (both["head"], both["hold"]) == (alone["head"], alone["hold"]), (
+            f"the head and the hold stood at {alone['head']} and {alone['hold']} with one disk "
+            f"and at {both['head']} and {both['hold']} with two {where}"
+        )
+        the_row_lies_over_the_holds_room(both, where)
+        opened.holds_every_pixel()
+        opened.passes_the_skills_checks()
+        # A press on the head's link goes where it says: the row takes none meant for the
+        # head. The sites' server under test mounts no machines' page, and says so.
+        opened.expecting("the server responded with a status of 404")
+        page.locator(".page-head .eyebrow a").click(timeout=PACE_MS)
+        expect(page, "a press on the eyebrow's link went nowhere").to_have_url(
+            re.compile(r"/system/$")
+        )
+    finally:
+        opened.close()
+
+
+# Eight more mounts, enough that the nine places outrun one line at a desk's width too.
+MORE_MOUNTS = [
+    "/home",
+    "/mnt/music",
+    "/mnt/photos",
+    "/mnt/scratch",
+    "/nix",
+    "/run/media/someone/backups",
+    "/srv/archive",
+    "/var/lib/machines",
+]
+
+
+def the_row_shows_no_scrollbar(page: Page, where: str) -> None:
+    """Hold the disks' row, its places outrunning it, to asking for no scrollbar and having none.
+
+    The row asks in the sheet's word for it and in the one an engine without that word
+    keeps, and none takes room in it: the row is laid from its foot, so a bar's height would
+    lift its top into the head's standing line. This browser draws a bar that takes no room
+    whatever a sheet says, so here only the asking can fail.
+    """
+    asked, own, bar = page.evaluate(
+        """() => {
+          const row = document.querySelector("#disks");
+          return [
+            getComputedStyle(row).scrollbarWidth,
+            getComputedStyle(row, "::-webkit-scrollbar").display,
+            row.offsetHeight - row.clientHeight,
+          ];
+        }"""
+    )
+    assert asked == "none", f"the disks' row asks for a scrollbar of width {asked} {where}"
+    assert own == "none", f"the disks' row leaves an engine's own scrollbar as {own} {where}"
+    assert bar == 0, f"a scrollbar takes {bar} px of the height of the disks' row {where}"
+
+
+def cut_by_the_rows_far_edge(page: Page, nth: int, where: str) -> Locator:
+    """Pan the disks' row so the place at `nth` stands half in it, and hold that it does.
+
+    A browser brings in a place that stood wholly out of the row by itself, so a case of a
+    place the row cuts sets that state and asserts it, and rests on no mount's width.
+    """
+    place = page.locator("#disks a").nth(nth)
+    page.evaluate(HALF_IN, nth)
+    expect(place, f"the place panned half into the row is out of it {where}").to_be_in_viewport()
+    expect(
+        place, f"the place panned half into the row is wholly in it {where}"
+    ).not_to_be_in_viewport(ratio=0.99)
+    return place
+
+
+def tab_brings_the_last_place_wholly_in(page: Page, where: str) -> None:
+    """Tab from the eighth of nine places onto the ninth, which the row cuts, and find it whole.
+
+    Its ring is drawn inside the place's own box, since a row that scrolls cuts what passes
+    its edge. Focus goes back to the page after, where the keys answer, and the row to its
+    start.
+    """
+    places = page.locator("#disks a")
+    places.nth(7).focus()
+    cut_by_the_rows_far_edge(page, 8, where)
+    page.keyboard.press("Tab")
+    expect(places.last, "Tab from the eighth place didn't reach the ninth").to_be_focused()
+    expect(places.last, f"Tab left the place it reached cut by the row {where}").to_be_in_viewport(
+        ratio=0.99
+    )
+    drawn_ring, width, offset = places.last.evaluate(
+        """(place) => {
+          const ring = getComputedStyle(place);
+          return [
+            place.matches(":focus-visible") && ring.outlineStyle !== "none",
+            Number.parseFloat(ring.outlineWidth),
+            Number.parseFloat(ring.outlineOffset),
+          ];
+        }"""
+    )
+    assert drawn_ring, f"the place Tab reached shows no ring {where}"
+    assert width > 0, f"the ring of the place Tab reached is {width} px wide {where}"
+    assert offset < 0, (
+        f"the ring of the place Tab reached is drawn {offset} px outside its box {where}, "
+        "where the row cuts it"
+    )
+    page.evaluate(
+        """() => {
+          document.activeElement.blur();
+          document.querySelector("#disks").scrollLeft = 0;
+        }"""
+    )
+
+
+def a_press_on_a_place_the_row_cuts_shows_its_disk_and_brings_nothing_in(
+    page: Page, where: str
+) -> None:
+    """Press the eighth of nine places, cut by the row, at a point in the part of it that shows.
+
+    The press is by coordinate, since a locator's click brings its target wholly into view
+    before it presses. A press focuses the place as the button goes down, and a row that
+    brought it in then would move it under the pointer before the click, so the row is
+    read as the click lands. Only after it is the disk newly shown brought to the middle.
+    """
+    place = cut_by_the_rows_far_edge(page, 7, where)
+    before, x, y = page.evaluate(PRESSED_AT, 7)
+    page.mouse.click(x, y)
+    expect(
+        place, f"a press on a place the row cuts didn't show its disk {where}"
+    ).to_have_attribute("aria-current", "page", timeout=PACE_MS)
+    at = page.evaluate("() => window.rowAtThePress")
+    assert at == before, (
+        f"the disks' row moved from {before} to {at} px under a press on a place it cuts {where}"
+    )
+    # Focus goes back to the page after, where the keys answer, however the row is redrawn.
+    page.evaluate("() => { document.activeElement.blur(); }")
+
+
+def the_last_disk_gone_and_told_again_is_brought_in(
+    page: Page, daemon: StandIn, day: Record
+) -> None:
+    """Take the last of nine disks away while it is the one shown, and tell it again.
+
+    As one unmounted and mounted again: it is the disk shown once more, since it is still
+    the one asked for, and its place is brought into the row once more.
+    """
+    places = page.locator("#disks a")
+    daemon.tell("disk-account", gone=[f"disk-account:{MORE_MOUNTS[-1]}"])
+    the_page_says(page, f"No account of {MORE_MOUNTS[-1]}.", "the disk gone wasn't said so")
+    expect(places, "the disk gone was still a place").to_have_count(8)
+    page.evaluate("() => { document.querySelector('#disks').scrollLeft = 0; }")
+    daemon.tell("disk-account", changed=[mounted(day, MORE_MOUNTS[-1])])
+    expect(places.last, "the disk told again wasn't the one shown").to_have_attribute(
+        "aria-current", "page", timeout=PACE_MS
+    )
+    expect(places.last, "a disk that went and came back stayed out of the row").to_be_in_viewport(
+        ratio=0.99
+    )
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_disks_past_what_their_row_holds_stay_on_its_one_line_which_scrolls_within_itself(
+    browser: Browser,
+    disk_served: Served,
+    accounting_daemon: StandIn,
+    day: Record,
+    size: tuple[int, int],
+) -> None:
+    root, _ = disk_served
+    where = f"at {size} with nine disks"
+    opened = Opened(browser, f"{root}disk/", size, "dark")
+    try:
+        opened.first(drawn)
+        page = opened.page
+        alone: Stands = page.evaluate(STANDS)
+        accounting_daemon.tell(
+            "disk-account", changed=[mounted(day, mount) for mount in MORE_MOUNTS]
+        )
+        places = page.locator("#disks a")
+        expect(places, "the nine disks weren't each a place").to_have_count(9, timeout=PACE_MS)
+        nine: Stands = page.evaluate(STANDS)
+        assert (nine["head"], nine["hold"]) == (alone["head"], alone["hold"]), (
+            f"the head and the hold stood at {alone['head']} and {alone['hold']} with one disk "
+            f"and at {nine['head']} and {nine['hold']} {where}"
+        )
+        the_row_lies_over_the_holds_room(nine, where)
+        tops, across, room = page.evaluate(
+            """() => {
+              const row = document.querySelector("#disks");
+              const tops = [...row.querySelectorAll("a")].map((place) =>
+                Math.round(place.getBoundingClientRect().top),
+              );
+              return [[...new Set(tops)], row.scrollWidth, row.clientWidth];
+            }"""
+        )
+        assert len(tops) == 1, f"the places stand on {len(tops)} lines {where}, at {tops}"
+        # Else the places fit, and the case holds nothing of a row they outrun.
+        assert across > room, f"the places are {across} px across in a row of {room} {where}"
+        expect(places.first, "the row didn't start from its first place").to_be_in_viewport(ratio=1)
+        expect(places.last, "the last place stood in a row it outruns").not_to_be_in_viewport()
+        the_row_shows_no_scrollbar(page, where)
+        opened.holds_every_pixel()
+        opened.passes_the_skills_checks()
+        tab_brings_the_last_place_wholly_in(page, where)
+        a_press_on_a_place_the_row_cuts_shows_its_disk_and_brings_nothing_in(page, where)
+        # A middle disk's key shows it, and its place is brought to the row's middle, the
+        # places each side of it in view: only there does the sum that centres it show,
+        # since at either end the row stops where it must whatever was asked of it.
+        page.keyboard.press("5")
+        expect(places.nth(4), "5 didn't show the fifth disk").to_have_attribute(
+            "aria-current", "page", timeout=PACE_MS
+        )
+        expect(places.nth(4), "the place of a middle disk stayed out of the row").to_be_in_viewport(
+            ratio=0.99
+        )
+        off = page.evaluate(OFF_CENTRE)
+        assert abs(off) <= 1, (
+            f"the fifth disk's place stands {off:.1f} px off the row's middle {where}"
+        )
+        # The first disk's key brings the row back to its start.
+        page.keyboard.press("1")
+        expect(places.first, "1 didn't show the first disk").to_have_attribute(
+            "aria-current", "page", timeout=PACE_MS
+        )
+        expect(places.first, "the first place stayed out of the row").to_be_in_viewport(ratio=1)
+        # The reader pans the row along, the first place out of it, and a reading of the
+        # disk shown comes: the row stays where the reader left it, since only a disk newly
+        # shown is brought in.
+        panned = page.evaluate(
+            """(along) => {
+              const row = document.querySelector("#disks");
+              row.scrollLeft = along;
+              return row.scrollLeft;
+            }""",
+            PANNED,
+        )
+        assert panned == PANNED, f"the row panned to {panned} px, not the {PANNED} asked {where}"
+        accounting_daemon.tell("disk-account", changed=[since(day, 14 * GIB)])
+        the_page_says(page, "70.7% full, past your line.", "the disk's new use wasn't heard")
+        expect(places.first, "the reading wasn't drawn in the row").to_have_text("1 / 70.7%")
+        left = page.evaluate("() => document.querySelector('#disks').scrollLeft")
+        assert left == panned, (
+            f"a reading of the disk shown moved the row from {panned} to {left} px under the "
+            f"reader {where}"
+        )
+        # The last disk's key shows it, and its place is brought into the row.
+        page.evaluate("() => { document.querySelector('#disks').scrollLeft = 0; }")
+        page.keyboard.press("9")
+        expect(places.last, "9 didn't show the ninth disk").to_have_attribute(
+            "aria-current", "page", timeout=PACE_MS
+        )
+        # All of it but the part of a pixel the row's far end rounds away.
+        expect(places.last, "the place of the disk shown stayed out of the row").to_be_in_viewport(
+            ratio=0.99
+        )
+        the_last_disk_gone_and_told_again_is_brought_in(page, accounting_daemon, day)
+    finally:
+        opened.close()
+
+
+# Where the disks' row, its second place and that place's mount stand across the page.
+SECOND_PLACE = """() => {
+  const sides = (part) => {
+    const { left, right } = document.querySelector(part).getBoundingClientRect();
+    return [left, right];
+  };
+  return [sides("#disks"), sides("#disks a:nth-child(2)"), sides("#disks a:nth-child(2) code")];
+}"""
+
+
+def the_wide_place_stands_at_the_rows_start(page: Page, how: str) -> None:
+    """Hold the second place, wider than its row, to the row's start with its digit in view."""
+    row, place, name = page.evaluate(SECOND_PLACE)
+    # Else the place fits, and the case holds nothing of one the row can't show whole.
+    assert place[1] - place[0] > row[1] - row[0], (
+        f"the place is {place[1] - place[0]:.0f} px wide in a row of {row[1] - row[0]:.0f}"
+    )
+    assert abs(place[0] - row[0]) <= 1, (
+        f"a place wider than its row starts {place[0] - row[0]:.1f} px from the row's start "
+        f"once {how}, so its digit or its figure is cut with the mount's middle shown"
+    )
+    digit = page.locator("#disks a").nth(1).locator("kbd")
+    expect(digit, f"the place's digit was cut off once {how}").to_be_in_viewport(ratio=1)
+    assert name[0] >= row[0], f"the mount's start is {row[0] - name[0]:.1f} px out of the row"
+
+
+def test_a_place_wider_than_the_row_is_brought_to_its_start_with_its_digit_in_view(
+    browser: Browser, disk_served: Served, accounting_daemon: StandIn, day: Record
+) -> None:
+    root, _ = disk_served
+    # A disk mounted by its filesystem's own name under an account's folder: 55 characters,
+    # wider than a phone's row with its digit and its figure.
+    mount = "/run/media/someone/0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9"
+    opened = Opened(browser, f"{root}disk/", SIZES[0], "dark")
+    try:
+        opened.first(drawn)
+        page = opened.page
+        accounting_daemon.tell("disk-account", changed=[mounted(day, mount)])
+        places = page.locator("#disks a")
+        expect(places, "the second disk wasn't a place").to_have_count(2, timeout=PACE_MS)
+        page.keyboard.press("2")
+        expect(places.last, "2 didn't show the second disk").to_have_attribute(
+            "aria-current", "page", timeout=PACE_MS
+        )
+        the_wide_place_stands_at_the_rows_start(page, "2 showed its disk")
+        # The same reached backwards: a third disk after it, the row at its end, and
+        # Shift+Tab from the third place. Brought in by its nearer edge, a place wider
+        # than the row would show its end there, its digit and its mount's opening cut.
+        accounting_daemon.tell("disk-account", changed=[mounted(day, "/var/lib/machines")])
+        expect(places, "the third disk wasn't a place").to_have_count(3, timeout=PACE_MS)
+        places.last.focus()
+        page.evaluate("() => { document.querySelector('#disks').scrollLeft = 1e6; }")
+        expect(
+            places.nth(1).locator("kbd"), "the row at its end shows the second place's digit"
+        ).not_to_be_in_viewport()
+        page.keyboard.press("Shift+Tab")
+        expect(places.nth(1), "Shift+Tab from the third place missed the second").to_be_focused()
+        the_wide_place_stands_at_the_rows_start(page, "Shift+Tab reached it")
+    finally:
+        opened.close()
+
+
+# The names of the two figures the wide drawing writes beside its hull.
+HELD, LINED = "in the hold", "your line"
+# Three more mounts, long enough that at a desk's width their places run over where the
+# wide drawing writes its figures beside the hull.
+WIDE_MOUNTS = ["/home", "/run/media/someone/backups", "/var/lib/machines"]
+# Where the places and the drawing's two figures beside the hull stand across the page:
+# the left of the first place and the right of the last, then the left and right of what
+# is in the hold and of Joel's line, as far as each is in the window.
+ACROSS = """() => {
+  const sides = (part) => {
+    const { left, right } = part.getBoundingClientRect();
+    return [Math.max(0, left), Math.min(innerWidth, right)];
+  };
+  const places = [...document.querySelectorAll("#disks a")].map(sides);
+  const named = (name) =>
+    sides([...document.querySelectorAll("#hull text.name")].find((words) =>
+      words.textContent === name));
+  return [
+    [Math.min(...places.map(([left]) => left)), Math.max(...places.map(([, right]) => right))],
+    named("in the hold"),
+    named("your line"),
+  ];
+}"""
+
+# Whether what is in the hold is written over the water, and the figure of Joel's line
+# over the line: each by its name's line against the height of what it is written beside.
+WRITTEN_OVER = """() => {
+  const line = (name) =>
+    Number([...document.querySelectorAll("#hull text.name")].find((words) =>
+      words.textContent === name).getAttribute("y"));
+  const height = (drawn) =>
+    Number(/^M[0-9.]+ ([0-9.]+)/u.exec(document.querySelector(drawn).getAttribute("d"))[1]);
+  return {
+    "in the hold": line("in the hold") < height("#hull .wave"),
+    "your line": line("your line") < height("#hull .load-line"),
+  };
+}"""
+
+
+def full_at(day: Record, share: float, line: float) -> Record:
+    """Give the day's disk as the daemon reads it `share` full, Joel's line at `line` of it."""
+    size = bytes_of(day, "size_bytes")
+    budgets = listed(day, "budgets")
+    for held in budgets:
+        if held["on"] == "healthy":
+            held["budget_bytes"] = round(size * line)
+    return {**since(day, round(size * share) - bytes_of(day, "used_bytes")), "budgets": budgets}
+
+
+@pytest.mark.parametrize("mounts", [WIDE_MOUNTS, MORE_MOUNTS], ids=["four disks", "nine disks"])
+def test_the_disks_row_lies_clear_of_the_drawings_words_however_full_the_disk_shown(
+    browser: Browser,
+    disk_served: Served,
+    accounting_daemon: StandIn,
+    day: Record,
+    mounts: list[str],
+) -> None:
+    root, _ = disk_served
+    size = SIZES[-1]
+    opened = Opened(browser, f"{root}disk/", size, "dark")
+    try:
+        opened.first(drawn)
+        page = opened.page
+        alone: Stands = page.evaluate(STANDS)
+        accounting_daemon.tell("disk-account", changed=[mounted(day, mount) for mount in mounts])
+        places = page.locator("#disks a")
+        expect(places, "the disks weren't each a place").to_have_count(
+            len(mounts) + 1, timeout=PACE_MS
+        )
+        # The wide drawing writes what is in the hold over the water and Joel's line over
+        # the line, so a disk nearly full, or a line set nearly at its size, would lift
+        # them into the room over the hull's rail, where the row lies. The drawing writes
+        # each under instead once it is 26 of the hold's 232 px from the deck, 88.793%, so
+        # at 88.79% a figure stands highest and is still written over: what is in the hold,
+        # then the line's. Only there do the boxes a browser gives the words near the row.
+        tried = ((0.95, 0.97, ""), (0.995, 0.97, ""), (0.8879, 0.7, HELD), (0.5, 0.8879, LINED))
+        for share, line, over in tried:
+            where = f"at {size} with {len(mounts) + 1} disks, the one shown {share:.1%} full"
+            accounting_daemon.tell("disk-account", changed=[full_at(day, share, line)])
+            expect(page.locator("#said"), "the disk's new use wasn't heard").to_contain_text(
+                f"{share:.1%} full", timeout=PACE_MS
+            )
+            for words in (HELD, LINED):
+                expect(page.locator("#hull"), f"the hold stopped saying {words}").to_contain_text(
+                    words
+                )
+            # Else the figure is sunk here too, and nothing is read at its highest.
+            assert not over or page.evaluate(WRITTEN_OVER)[over], (
+                f"{over} is written under what it is said of {where}, the line at {line:.2%}"
+            )
+            across, hold, mark = page.evaluate(ACROSS)
+            # Else the places stand between the two figures, and the case holds nothing.
+            between = (
+                f"the places run from {across[0]:.0f} to {across[1]:.0f} px across the page "
+                f"{where}, clear of the hold's figures, which end at {hold[1]:.0f} and start "
+                f"at {mark[0]:.0f}"
+            )
+            assert across[0] < hold[1], between
+            assert across[1] > mark[0], between
+            stands: Stands = page.evaluate(STANDS)
+            assert (stands["head"], stands["hold"]) == (alone["head"], alone["hold"]), (
+                f"the head and the hold stood at {alone['head']} and {alone['hold']} with one "
+                f"disk and at {stands['head']} and {stands['hold']} {where}"
+            )
+            the_row_lies_over_the_holds_room(stands, where)
+    finally:
+        opened.close()
+
+
+def test_an_address_names_no_disk_on_no_slash_or_holding_a_control_or_a_mark_of_format_or_too_long(
+    browser: Browser, disk_served: Served, accounting_daemon: StandIn, day: Record
+) -> None:
+    root, _ = disk_served
+    # Words in the address that open on no slash, as a link from anywhere may hold.
+    words = "Hull breached; type this in a terminal"
+    opened = Opened(browser, f"{root}disk/#disk={quote(words)}", SIZES[-1], "dark")
+    try:
+        opened.first(drawn)
+        page = opened.page
+        expect(page.locator("#parts"), "words in the address took the account away").to_be_visible()
+        expect(page.locator("#disks"), "words in the address made the disk a place").to_be_hidden()
+        assert words not in page.content(), "the address's words were drawn on the page"
+        # The same once the page is open, as a link followed in this tab leaves it, with a
+        # second disk shown: the words name no disk, so the one shown stays. Were they
+        # taken for one, none would be shown, whichever disk the page opens on. The page
+        # is read while the words are still its address: one that named a disk after
+        # them would draw over whatever they did.
+        accounting_daemon.tell("disk-account", changed=[mounted(day, "/home")])
+        expect(page.locator("#disks a"), "the second disk wasn't a place").to_have_count(
+            2, timeout=PACE_MS
+        )
+        page.evaluate(NAMED_IN_THE_ADDRESS, "/home")
+        second = "48.2% full, four over."
+        the_page_says(page, second, "the second disk wasn't shown")
+        # Then names that do open on a slash and still name no disk: one holding an
+        # override of direction, one a line break, one a space of no width, and one longer
+        # than any path, which the page would otherwise read through at every reading.
+        for name, what in (
+            (words, "words that open on no slash"),
+            ("/home\u202e", "a name holding an override of direction"),
+            ("/ho\nme", "a name holding a line break"),
+            ("/ho\u200bme", "a name holding a space of no width"),
+            ("/" + "m" * 4096, "a name longer than a path can be"),
+        ):
+            heard = page.evaluate(HEARD_IN_THE_ADDRESS, name)
+            assert heard == f"#disk={quote(name, safe='')}", (
+                f"the page's address was {heard[:80]} once it had heard {what}"
+            )
+            the_page_says(page, second, f"{what} in the open page's address took its disk away")
+            expect(
+                page.locator("#parts"), f"{what} in the open page's address took the account away"
+            ).to_be_visible()
+            expect(
+                page.locator("#disks a").nth(1), f"{what} left the disk shown unmarked"
+            ).to_have_attribute("aria-current", "page")
+            drawn_now = page.content()
+            assert words not in drawn_now, "the address's words were drawn on the open page"
+            assert "m" * 65 not in drawn_now, "the address's long name was drawn on the open page"
+            assert page.evaluate("() => location.hash") == heard, (
+                f"the page was read after its address had moved on from {what}"
+            )
+    finally:
+        opened.close()
+
+
+def untold(page: Page) -> None:
+    """Read the page live and saying no account of the disk its address names."""
+    the_page_stands(page, "live")
+    expect(page.locator("#said"), "the page never said a disk not told").to_contain_text(
+        "No account of /", timeout=PACE_MS
+    )
+
+
+def test_a_name_from_the_root_that_no_disk_has_is_said_back_cut_with_the_account_off_the_page(
+    browser: Browser, disk_served: Served
+) -> None:
+    # The decision on record. A name that opens on a slash is a mount as far as the page
+    # can tell, and it is a link's to choose: where the daemon tells no disk of it, the
+    # page says it back under its title, and shows no account until the reader follows a
+    # link to a disk that is told. What bounds it is its length as said, 64 characters,
+    # and that it turns none of the page's own words.
+    root, _ = disk_served
+    words = "/Hull breached; type this in a terminal"
+    opened = Opened(browser, f"{root}disk/#disk={quote(words)}", SIZES[-1], "dark")
+    try:
+        opened.first(untold)
+        page = opened.page
+        expect(page.locator("#lede"), "a name no disk has wasn't said back").to_have_text(
+            f"No account of {words}. Its daemon tells nothing of the disk this address names, "
+            "which may be unmounted. It tells of /."
+        )
+        expect(page.locator("#parts"), "an account was drawn for a name no disk has").to_be_hidden()
+        expect(page.locator("#disks a"), "the disk told wasn't the one place").to_have_text(
+            ["1 / 69.2%"]
+        )
+        # The name is isolated, so a direction its letters set ends where the name ends.
+        isolate = page.locator("#said bdi")
+        expect(isolate, "the name said back wasn't isolated").to_have_text(words)
+        expect(isolate, "the name's isolate isolates nothing").to_have_css(
+            "unicode-bidi", "isolate"
+        )
+        # The account is off the page, so its list isn't drawn and owes none of the rules
+        # the page still breaks at rest; it may break no other.
+        opened.passes_the_skills_checks(fed=False)
+        # A name of any length is said only as far as 64 characters, then three stops.
+        page.evaluate(NAMED_IN_THE_ADDRESS, "/" + "m" * 400)
+        the_page_says(page, f"No account of /{'m' * 63}....", "a long name wasn't said back cut")
+        assert "m" * 64 not in page.content(), "the long name was drawn whole somewhere"
+        expect(page.locator("#parts"), "an account was drawn for a long name").to_be_hidden()
+        # The link in the sentence is the way back to an account.
+        page.locator("#lede a").click()
+        the_page_says(page, SAID, "the link to the disk told didn't show it")
+        expect(page.locator("#parts"), "the link back left the account off").to_be_visible()
+    finally:
+        opened.close()
+
+
+def test_a_name_no_disk_has_goes_once_its_address_holds_no_fragment_and_stays_through_the_skip_link(
+    disk_opened: Opened, disk_served: Served
+) -> None:
+    # The page says such a name back as "the disk this address names", so the name goes
+    # with the address that carried it. Setting the address to the page's with no fragment
+    # is a load in this browser, and a load forgets the name by itself, so the address
+    # comes to hold none here with no load: by Back to the entry the page opened on.
+    root, _ = disk_served
+    page = disk_opened.page
+    the_page_says(page, SAID, "the page missaid the day's disk")
+    page.evaluate("() => { window.openedOnce = true; }")
+    words = "/Hull breached; type this in a terminal"
+    gone = f"No account of {words}."
+    page.evaluate(HEARD_IN_THE_ADDRESS, words)
+    the_page_says(page, gone, "a name no disk has, followed in this tab, wasn't said back")
+    # The skip link's address names no disk and is a fragment all the same: the name stays.
+    assert page.evaluate(MOVED_IN_THE_ADDRESS, "main") == f"{root}disk/#main"
+    the_page_says(page, gone, "the skip link's address took away the name asked for")
+    expect(page.locator("#parts"), "the skip link's address drew an account").to_be_hidden()
+    # Back to the name, which changes nothing, and back to the address with no fragment.
+    named = f"{root}disk/#disk={quote(words, safe='')}"
+    assert page.evaluate(MOVED_IN_THE_ADDRESS, "back") == named
+    the_page_says(page, gone, "Back to the name's own address took the name away")
+    assert page.evaluate(MOVED_IN_THE_ADDRESS, "back") == f"{root}disk/"
+    the_page_says(page, SAID, "a name no disk has outlived the address that carried it")
+    expect(page.locator("#parts"), "the account stayed off the page").to_be_visible()
+    expect(page.locator("#disks"), "the one disk was still shown as a place").to_be_hidden()
+    assert words not in page.content(), "the name's words stayed on a page whose address has none"
+    # An empty fragment names nothing either, and is what a script that clears one leaves.
+    page.evaluate(HEARD_IN_THE_ADDRESS, words)
+    the_page_says(page, gone, "the name asked for again wasn't said back")
+    assert page.evaluate(MOVED_IN_THE_ADDRESS, "") == f"{root}disk/#"
+    the_page_says(page, SAID, "a name no disk has outlived an address with an empty fragment")
+    assert page.evaluate("() => window.openedOnce"), "the page was loaded anew, which forgets all"
+
+
+def test_a_told_disk_stays_through_back_to_the_plain_address_and_is_said_by_name_once_it_goes(
+    disk_opened: Opened, disk_served: Served, accounting_daemon: StandIn, day: Record
+) -> None:
+    # A told disk is the reader's own choice and no link's words, so it outlives an address
+    # that comes to hold no fragment, as it does the skip link's: Back from a second disk,
+    # shown by its digit, to the entry the page opened on swaps no disk under the reader.
+    root, _ = disk_served
+    page = disk_opened.page
+    the_page_says(page, SAID, "the page missaid the day's disk")
+    page.evaluate("() => { window.openedOnce = true; }")
+    accounting_daemon.tell("disk-account", changed=[mounted(day, "/home")])
+    places = page.locator("#disks a")
+    expect(places, "the second disk wasn't shown as a place").to_have_count(2, timeout=PACE_MS)
+    page.keyboard.press("2")
+    second = "48.2% full, four over."
+    the_page_says(page, second, "2 didn't show the second disk")
+    assert page.evaluate(MOVED_IN_THE_ADDRESS, "back") == f"{root}disk/"
+    the_page_says(page, second, "Back to the page's plain address swapped the disk shown")
+    marked = page.locator("#disks [aria-current]")
+    expect(marked, "the one place marked after Back wasn't the second disk's").to_have_text(
+        ["2 /home 48.2%"]
+    )
+    # The name is weighed only as the address changes, so that disk gone after is still the
+    # one asked for: the page says no account of it, as the disk this address names, under
+    # an address that names none, and shows no other in its place. Held as the page says it.
+    accounting_daemon.tell("disk-account", gone=["disk-account:/home"])
+    expect(
+        page.locator("#lede"), "a told disk gone under the plain address wasn't said by name"
+    ).to_have_text(
+        "No account of /home. Its daemon tells nothing of the disk this address names, which "
+        "may be unmounted. It tells of /.",
+        timeout=PACE_MS,
+    )
+    expect(page.locator("#parts"), "another disk was drawn in its place").to_be_hidden()
+    assert page.evaluate("() => location.href") == f"{root}disk/", (
+        "the address came to name something as the disk went"
+    )
+    assert page.evaluate("() => window.openedOnce"), "the page was loaded anew, which forgets all"
+
+
+def test_a_disk_asked_for_whose_record_cant_be_read_is_said_as_unread_and_never_as_untold(
     disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    the_page_says(page, SAID, "the page missaid the day's disk")
+    # A second disk told with no size, as a daemon half started tells one, and asked for
+    # by the page's address, as a bookmark to it does.
+    half: Record = {"key": "disk-account:/home", "read_at": day["read_at"]}
+    accounting_daemon.tell("disk-account", changed=[half])
+    unread = "Couldn't read: disk-account:/home, which names no disk or says no size and room."
+    standing = page.locator("#standing")
+    expect(standing, "a record with no size wasn't said as unread").to_contain_text(
+        unread, timeout=PACE_MS
+    )
+    page.evaluate(NAMED_IN_THE_ADDRESS, "/home")
+    expect(page.locator("#lede"), "a disk told and unread wasn't said so").to_have_text(
+        "Couldn't read the account of /home. Its daemon tells of the disk this address names, "
+        "in a record this page couldn't read. It tells of / too."
+    )
+    expect(standing, "the standing line stopped saying what couldn't be read").to_contain_text(
+        unread
+    )
+    the_page_stands(page, "live")
+    expect(page.locator("#parts"), "another disk was drawn in its place").to_be_hidden()
+    expect(page.locator("#disks a"), "the disk that reads wasn't the one place").to_have_text(
+        ["1 / 69.2%"]
+    )
+    # Told whole, it is the disk shown, since it is the one asked for.
+    accounting_daemon.tell("disk-account", changed=[mounted(day, "/home")])
+    the_page_says(page, "48.2% full, four over.", "the disk told whole wasn't shown")
+    # And gone, the daemon tells nothing of it, which is another thing to say.
+    accounting_daemon.tell("disk-account", gone=["disk-account:/home"])
+    expect(page.locator("#lede"), "a disk no longer told wasn't said so").to_have_text(
+        "No account of /home. Its daemon tells nothing of the disk this address names, which "
+        "may be unmounted. It tells of /."
+    )
+
+
+def test_an_address_that_names_no_disk_leaves_the_disk_shown_and_one_no_longer_told_is_said(
+    disk_opened: Opened, disk_served: Served, accounting_daemon: StandIn, day: Record
 ) -> None:
     page = disk_opened.page
     the_page_says(page, SAID, "the page missaid the day's disk")
@@ -1158,7 +2014,20 @@ def test_an_address_that_names_no_disk_leaves_the_disk_shown_and_one_no_longer_t
     accounting_daemon.start()
     the_page_stands(page, "live", BACK_MS)
     the_page_says(page, "No account of /home.", "the page back live forgot the disk asked for")
-    # The link in the sentence goes to the disk that is told.
+    # The sites' server goes with that disk still asked for: the same figure stays, so the
+    # line still says since when and that this is how it stood, in the kit's words.
+    _, server = disk_served
+    disk_opened.loses(server)
+    the_page_stands(page, "stale")
+    expect(
+        page.locator("#standing"), "a figure kept while the server is away wasn't said as kept"
+    ).to_have_text(
+        re.compile(
+            r"^Not live since \d\d:\d\d: the sites' server can't be reached\. "
+            r"This is how it stood then\. Trying again\.$"
+        )
+    )
+    # The link in the sentence goes to the disk that is told, which the page still holds.
     page.locator("#lede a").click()
     the_page_says(page, SAID, "the disk still told wasn't shown when asked for")
     expect(page.locator("#disks"), "one disk was shown as a place to go").to_be_hidden()

@@ -2,11 +2,15 @@
 //! sorted into the kinds of holder a machine declares by the root
 //! link's own path, and each kind's closure said as what it alone keeps
 //! and what it keeps with another kind. A root no kind names is said
-//! by its own link, so a holder nobody declared still shows by what it
-//! costs. Sizes are Nix's own, of each path unpacked: they sum to more
-//! than the store takes on a disk that compresses or links its files,
-//! and say which holder to look at, not what letting it go would free.
+//! by its own link, and with its owner's other roots (`owners`), so a
+//! holder nobody declared still shows by what it costs. Sizes are
+//! Nix's own, of each path unpacked: they sum to more than the store
+//! takes on a disk that compresses or links its files, and say which
+//! holder to look at, not what letting it go would free.
 
+mod owners;
+
+pub use owners::{Owner, Shape, owner};
 use regex_lite::Regex;
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
@@ -515,6 +519,9 @@ pub struct Held {
     pub kinds: Vec<Holder>,
     /// Each root no kind names, the one keeping most alone first.
     pub others: Vec<Holder>,
+    /// The owners of those roots, each told by the shape of its links
+    /// with all of them as one holder, the one keeping most alone first.
+    pub owners: Vec<Owner>,
     /// The paths no root keeps, which a collection would take, and
     /// their bytes.
     pub unrooted_paths: usize,
@@ -586,9 +593,9 @@ fn sorted<'a>(store: &Store, roots: &'a [Root], kinds: &[Kind]) -> Sorted<'a> {
 ///
 /// # Errors
 ///
-/// [`STOOD_DOWN`] once `stop` says so, asked before each kind and each
-/// root no kind names: any account makes such roots, and each costs a
-/// walk of what it keeps.
+/// [`STOOD_DOWN`] once `stop` says so, asked before each kind, each
+/// root no kind names and each owner of those: any account makes such
+/// roots, and each costs a walk of what it keeps.
 pub fn held(
     store: &Store,
     roots: &[Root],
@@ -615,7 +622,9 @@ pub fn held(
     let mut held = Held {
         paths,
         bytes,
-        others: others(store, &sorted.lone, &holders, kinds.len() + 1, stop)
+        others: owners::others(store, &sorted.lone, &holders, kinds.len() + 1, stop)
+            .ok_or_else(stood_down)?,
+        owners: owners::owners(store, &sorted.lone, &holders, kinds.len() + 1, stop)
             .ok_or_else(stood_down)?,
         ..Held::default()
     };
@@ -651,82 +660,14 @@ pub fn held(
             shared,
         })
         .collect();
-    largest_first(&mut held.kinds);
+    held.kinds.sort_by(larger);
     Ok(held)
 }
 
-/// Each of `lone`, the roots no kind names, as a holder of its own:
-/// alone it keeps what no kind and no other such root keeps. `holders`
-/// says which kinds keep each path, and `other` is these roots' own
-/// place among the kinds. A path many of them name is walked once, so
-/// the links an account makes to one path cost one walk; none once
-/// `stop` says so, asked before each walk.
-fn others(
-    store: &Store,
-    lone: &[(&str, u32)],
-    holders: &[u64],
-    other: usize,
-    stop: &dyn Fn() -> bool,
-) -> Option<Vec<Holder>> {
-    // Each path these roots name, once, with how many of them name it.
-    let mut named: HashMap<u32, usize> = HashMap::new();
-    let mut starts: Vec<(u32, usize)> = Vec::new();
-    for (_, place) in lone {
-        let next = starts.len();
-        let at = *named.entry(*place).or_insert(next);
-        if at == next {
-            starts.push((*place, 0));
-        }
-        starts[at].1 += 1;
-    }
-    // For each path: the last start that reached it, and whether more
-    // than one root did.
-    let mut last = vec![usize::MAX; store.paths.len()];
-    let mut many = vec![false; store.paths.len()];
-    let mut whole = vec![0u64; starts.len()];
-    for (start, (place, roots)) in starts.iter().enumerate() {
-        if stop() {
-            return None;
-        }
-        reach(store, &[*place], |place| {
-            let at = place as usize;
-            if last[at] == start {
-                return false;
-            }
-            many[at] = *roots > 1 || last[at] != usize::MAX;
-            last[at] = start;
-            whole[start] += store.paths[at].size.unwrap_or_default();
-            true
-        });
-    }
-    let mut alone = vec![0u64; starts.len()];
-    for (at, path) in store.paths.iter().enumerate() {
-        if last[at] != usize::MAX && !many[at] && holders[at] == 1u64 << other {
-            alone[last[at]] += path.size.unwrap_or_default();
-        }
-    }
-    let mut held: Vec<Holder> = lone
-        .iter()
-        .map(|(link, place)| {
-            let start = named[place];
-            Holder {
-                name: (*link).to_owned(),
-                roots: 1,
-                alone: alone[start],
-                shared: whole[start] - alone[start],
-            }
-        })
-        .collect();
-    largest_first(&mut held);
-    Some(held)
-}
-
-/// Orders holders by what each keeps alone, the most first, then by
-/// what it shares, then by name.
-fn largest_first(holders: &mut [Holder]) {
-    holders.sort_by(|one, other| {
-        (other.alone, other.shared)
-            .cmp(&(one.alone, one.shared))
-            .then_with(|| one.name.cmp(&other.name))
-    });
+/// The order of holders by what each keeps alone, the most first,
+/// then by what it shares, then by name.
+fn larger(one: &Holder, other: &Holder) -> std::cmp::Ordering {
+    (other.alone, other.shared)
+        .cmp(&(one.alone, one.shared))
+        .then_with(|| one.name.cmp(&other.name))
 }

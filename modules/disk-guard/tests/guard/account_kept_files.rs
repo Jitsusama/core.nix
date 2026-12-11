@@ -1,4 +1,4 @@
-//! Each file the account reads moves a field of its answer: the eight
+//! Each file the account reads moves a field of its answer: the nine
 //! `cli::account_kept_files` names, by which the disk-account daemon
 //! (../../../disk-account) sees when to read a disk again, and the
 //! guard's memory, which is saved every five minutes whatever it holds
@@ -110,11 +110,9 @@ fn measured() -> String {
     serde_json::to_string(&[entry(DECEMBER_9 - 86_400.0), entry(DECEMBER_9)]).unwrap()
 }
 
-#[test]
-fn each_file_the_account_reads_moves_a_field_of_its_answer() {
-    let machine = Machine::new();
-    let (env, root) = (&machine.env, &machine.root);
-    let disk = disk_guard::pool::pool(root).unwrap();
+/// The file a store read keeps: a kind, a root of no kind and its
+/// owner, a quest.
+fn store_read() -> String {
     let holder = |name: &str, made_by: &str| disk_guard::store_kept::Said {
         name: name.to_owned(),
         roots: 1,
@@ -127,10 +125,36 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         store: PathBuf::from("/nix/store"),
         kinds: vec![holder("generations", "a switch")],
         other_roots: vec![holder("/home/someone/result", "")],
+        owners: vec![disk_guard::store_kept::Owned {
+            shape: disk_guard::store_holders::Shape::Quest,
+            name: "AAAAAA".to_owned(),
+            roots: 1,
+            alone_bytes: 0,
+            shared_bytes: 0,
+        }],
         keeps_outputs: true,
         ..Default::default()
     };
+    serde_json::to_string(&store).unwrap()
+}
+
+#[test]
+fn each_file_the_account_reads_moves_a_field_of_its_answer() {
+    let machine = Machine::new();
+    let (env, root) = (&machine.env, &machine.root);
+    let disk = disk_guard::pool::pool(root).unwrap();
     let machines = |file: &str| env.system_state.join(file);
+    // The quest the store's owner is, over before any file comes: it
+    // is the account's config that says where it is read.
+    let quests = root.join("quests");
+    let readme = quests.join("QEST-20261115-AAAAAA/README.md");
+    write_file(&readme, "---\nstatus: concluded\n---\n# A quest\n");
+    let reads_quests = format!(
+        r#"{{ "version": 1, "scope": "user", "sources": {{ "workspaces": {{
+             "kind": "workspaces", "path": "{}", "quests": "{}" }} }} }}"#,
+        root.join("workspaces").display(),
+        quests.display()
+    );
     // The config comes first: the days a guard kept are said beside a
     // budget, and a machine that declares none says none.
     let steps = [
@@ -144,8 +168,9 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         (
             machines(disk_guard::store_kept::FILE),
             "store",
-            serde_json::to_string(&store).unwrap(),
+            store_read(),
         ),
+        (env.config.clone(), "store", reads_quests),
         (
             machines(disk_guard::least::FILE),
             "budgets",
@@ -185,7 +210,7 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
     named.sort();
     assert_eq!(
         named, written,
-        "the files the account says it reads, and its guard's memory, aren't the nine \
+        "the files the account says it reads, and its guard's memory, aren't the ten \
          this case moves"
     );
     assert_eq!(owed_at_a_glance(env), None, "a guard that never ran owes");
@@ -206,6 +231,10 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         (&Value::from(DECEMBER_9), &Value::from(OWED)),
         "the account doesn't say when its guard last measured what holds the disks, or \
          since when it owes a measure of them"
+    );
+    assert_eq!(
+        said["store"]["owners"][0]["ended"], "yes",
+        "the account's config came and its quest doesn't say the store's owner ended"
     );
     assert_eq!(
         Value::from(owed_at_a_glance(env)),
