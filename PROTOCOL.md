@@ -13941,7 +13941,11 @@ needing `"cloud"` weighs every machine's kit, so it goes to the
 newest kit's machines alone, spreading only among them. A start that
 needs none weighs a kit among the rooms this node holds for agents
 that declare `costs_money`, whose kit says which image each was made
-from, so it lands on no image left behind while a newer has room. A
+from, so it lands on no image left behind while a room of a newer one,
+ranked alike with it and meeting the same preferences, qualifies: the
+tier and the preferences are weighed before the kit. A kit that one
+room alone carries, heard last, takes each such start that room has
+room for. A
 machine that is no such room is weighed as the newest of those rooms
 that qualify, are ranked alike with it and meet the same preferences,
 so it stands among them as it stood among all. A run that needs no
