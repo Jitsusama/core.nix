@@ -1151,24 +1151,40 @@ check 1 has "${log}" "COUNT IS RED: 3 test programs said a result and cargo list
   "a test program that said no result is a red"
 
 # A case red-first says only changed file is looked for where the
-# tests ran: a test of its name that passed, one that should panic
-# and did, or one ignored. Red-first asks it of no run, and what
-# stands over it where it arrives is read by nothing else. A head
-# with none says nothing of them.
+# tests ran: a test of its name that passed, or one that should
+# panic and did. Red-first asks it of no run, and what stands over
+# it where it arrives is read by nothing else. A head with none
+# says nothing of them.
 orders
 ran "${work}/origin" "${plain}"
 check 0 lacks "${log}" "only changed file" "a head that moves no case says nothing of one"
 orders
 was="moved, the same words in another file:"
-printf '%s\n' "${was} kept_whole" "${was} trips" "${was} left_out" \
+printf '%s\n' "${was} kept_whole" "${was} trips" "${was} twice" \
   "a hook says: ${was} said_by_a_hook" > "${STUB}/moved"
 printf '%s\n' "test share::tests::kept_whole ... ok" \
-  "test share::trips - should panic ... ok" "test left_out ... ignored, slow" \
+  "test share::trips - should panic ... ok" "test link::twice ... ignored" \
+  "test share::twice ... ok" \
   "test result: ok. 4 passed; 0 failed; 1 ignored" > "${STUB}/lib"
 ran "${work}/origin" "${plain}"
-check 0 has "${log}" "moved: 3 cases only changed file, by red-first's word, and a test of each name passed, or was ignored, where the tests ran" \
+check 0 has "${log}" "moved: 3 cases only changed file, by red-first's word, and a test of each name passed where the tests ran" \
   "cases that only changed file and ran where the tests ran are said and counted"
 check 0 lacks "${log}" "MOVED IS RED" "and nothing is red"
+# One that cargo ignored where the tests ran, and that passed
+# nowhere, is a red, named apart: both of red-first's readings can
+# miss an `#[ignore]` laid over a case as it moves, and a case they
+# read as moved that ran nowhere is one that stopped running. Until
+# the change after the one of 11 December 2026 that said a case
+# moved, a moved case cargo ignored was taken as one that ran.
+orders
+printf '%s\n' "${was} kept_whole" "${was} left_out" "${was} slow_one" > "${STUB}/moved"
+printf '%s\n' "test share::tests::kept_whole ... ok" "test left_out ... ignored" \
+  "test share::slow_one ... ignored, it is slow" \
+  "test result: ok. 1 passed; 0 failed; 2 ignored" > "${STUB}/lib"
+ran "${work}/origin" "${plain}"
+check 1 has "${log}" "MOVED IS RED: 2 of the 3 cases that only changed file, by red-first's word, were ignored where the tests ran and passed nowhere: left_out slow_one" \
+  "a case that only changed file and is ignored where the tests ran is a red, named"
+check 1 lacks "${log}" "passed in no test program" "and it isn't said as one no program ran"
 # One that no line of cargo's says passed is a red, named: a longer
 # name that ends or begins as it does and a line a test wrote
 # don't stand in for it, and a line of a shell's hook that holds
@@ -1180,7 +1196,7 @@ printf '%s\n' "test share::tests::kept_whole ... ok" "test share::not_lost ... o
   "test share::lost_too ... ok" "it says: test lost ... ok" \
   "test result: ok. 5 passed; 0 failed; 0 ignored" > "${STUB}/lib"
 ran "${work}/origin" "${plain}"
-check 1 has "${log}" "MOVED IS RED: 2 of the 3 cases that only changed file, by red-first's word, passed in no test program where the tests ran, nor were ignored there: lost never_built" \
+check 1 has "${log}" "MOVED IS RED: 2 of the 3 cases that only changed file, by red-first's word, passed in no test program where the tests ran: lost never_built" \
   "a case that only changed file and no test program ran is a red, named"
 check 1 lacks "${log}" "said_by_a_hook" "and a hook's line names none"
 
