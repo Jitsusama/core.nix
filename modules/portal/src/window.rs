@@ -572,7 +572,8 @@ impl<Out: Write> Window<Out> {
         };
         // The cell shown is said for as long as he looks at a window
         // still open on one, and whichever cell that has come to be.
-        if self.looked_at && matches!(ended, Ok(None)) {
+        // A record over it is what he looks at, and its cell isn't.
+        if self.looked_at && matches!(ended, Ok(None)) && !self.reads_a_record() {
             self.shows.keep(&self.cell.address);
         } else {
             self.shows.gone();
@@ -1680,11 +1681,12 @@ mod tests {
         line == "NOR" || line.starts_with("NOR ")
     }
 
-    /// What a line says at its right, after the squares that part its
-    /// two sides, or all it says where it has one side.
+    /// What a line says at its right, after the first squares of
+    /// nothing, which part its two sides: its right parts what it says
+    /// by two more. All it says where it has one side.
     fn at_right(line: &str) -> &str {
-        line.rsplit_once("  ")
-            .map_or(line.trim(), |(_, right)| right)
+        line.split_once("  ")
+            .map_or(line.trim(), |(_, right)| right.trim())
     }
 
     /// What the row under the line says, the window's last: a note
@@ -9359,9 +9361,7 @@ mod tests {
     /// where his editor's line says them.
     fn sides(line: &str) -> (&str, &str) {
         let right = at_right(line);
-        let first = right
-            .split_once(" \u{b7} ")
-            .map_or(right, |(first, _)| first);
+        let first = right.split_once("  ").map_or(right, |(first, _)| first);
         (at_left(line), first)
     }
 
@@ -11493,6 +11493,37 @@ mod tests {
         // The answer is where the cell's own cursor was, on the
         // cell's own screen, and no place on the record's.
         assert!(said.ends_with("gate went on at 3;1"), "its last: {said:?}");
+        assert_eq!(opened.window.record_says(), None, "the record stayed");
+    }
+
+    #[test]
+    fn a_record_read_leaves_its_cell_unsaid_as_looked_at_and_what_is_sent_the_cell_s() {
+        let cell = "echo the gate; read -r go; echo gate heard $go; sleep 30";
+        let (opens, state) = showing("shows-record", cell, Came::Named);
+        let mut opened = window_on(opens, (60, 15));
+        opened.until("the gate");
+        let record = "echo all said in $1; sleep 30";
+        opened.window.recorded.program = ["sh", "-c", record, "sh"].map(str::to_owned).to_vec();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let said = |name: &str| shown_under(&state, name);
+        assert_eq!(said("kitty-4242").as_deref(), Some("GATE01"));
+        // The record is what he looks at, so a cell that comes to
+        // want him under it rings as one he can't see.
+        records(&mut opened);
+        assert_eq!(said("kitty-4242"), None, "said under its record");
+        assert_eq!(said("GATE01"), None, "said under its record");
+        // What is sent while he reads is the cell's, which hears it
+        // though its screen isn't the one shown.
+        let rest = opened
+            .window
+            .recording(vec![Does::Send(b"this\n".to_vec())]);
+        assert_eq!(rest, [], "the record was sent it");
+        // Keys given back show the cell, said looked at from that
+        // key, with what it was sent heard meanwhile.
+        opened.type_in("i");
+        assert_eq!(said("kitty-4242").as_deref(), Some("GATE01"));
+        assert_eq!(said("GATE01").as_deref(), Some("GATE01"));
+        opened.until("gate heard this");
         assert_eq!(opened.window.record_says(), None, "the record stayed");
     }
 

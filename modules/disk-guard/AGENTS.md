@@ -2291,14 +2291,25 @@ else.
   `tests/guard/waiting.rs`, by what it waits for, and never gives up by a
   time sized to the machine: a thread at idle priority has waited past
   thirty seconds for a turn on a busy builder. A wait is taken as hung by
-  turns: once a thread of the suite's own, at idle priority too, has had
-  24,000 of them since the wait began, two minutes on a quiet machine and
-  as long as they take on a busy one, and it says what never came. A wait
-  that tells a kill from a child ending by itself keeps its time, since
-  there the time is what is told. Still giving up by a time, each to
-  become a wait on its event: the waits of `tests/guard/collecting.rs`,
-  each `recv_timeout` of the suite, `seen` of `tests/guard/opens.rs` and
-  `status_until` of `tests/guard/serve.rs`.
+  the processor an idle thread was given: while any wait is under way a
+  thread of the suite's own works without rest, at idle priority too, and
+  a wait fails once that thread has been given two minutes of processor
+  time since the wait began, saying what never came. That is two minutes
+  on a quiet machine, up to a look's pause more, and as long as the same
+  work takes on a busy one. The thread has to work: one that slept
+  between its turns kept its pace while working threads starved, and
+  failed a healthy wait on a loaded builder on 2026-12-11. A wait the
+  disk holds up is measured by none of that and names a longer patience
+  through `Waited::outlasting`. From a ten-second pause a wait says in
+  the build's log what it still waits for, so a build ended from outside
+  leaves word of it. A wait that tells a kill from a child ending by
+  itself keeps its time, since there the time is what is told, and where
+  a signal can tell the two apart the case reads the signal: what a
+  stopped shell's trap wrote says it was let end, and a ten-minute grace
+  half unused says the guard didn't wait it out. Still giving up by a
+  time, each to become a wait on its event: the waits of
+  `tests/guard/collecting.rs`, each `recv_timeout` of the suite, `seen`
+  of `tests/guard/opens.rs` and `status_until` of `tests/guard/serve.rs`.
 - The package builds in Nix's sandbox, at the idle scheduling policy and on
   a disk other builds are filling, so a scenario expects the policy it runs
   under and never the real disk's trend.

@@ -3,8 +3,8 @@
 // expression in the page (the browser tool's eval, or the console), and it
 // answers with what the page lacks or gets wrong, each in a line saying what
 // to do. An empty answer passes this step; anything else and the page isn't
-// published. It finds the parts every page has, the switch and keys of its
-// head, and the faults a guard on the writing catches. gates.md says why
+// published. It finds the parts every page has, its Keys list and its
+// switch, and the faults a guard on the writing catches. gates.md says why
 // each is there; this file only finds them, so a page built by any model,
 // from any first draft, is held to the same bar. It ends without a
 // semicolon, since an eval asked for one expression answers nothing for a
@@ -73,9 +73,8 @@
   }
 
   // The masthead: the site's mark, drawn inline (not one of the switch's
-  // icons), one title, the key line, the switch and a skip link first. A
-  // page on the live sites' head draws its mark just before the head rather
-  // than in it, since the head holds only its parts (sites.md), so what
+  // icons), one title and a skip link first. A page on the live sites'
+  // head draws its mark just before the head rather than in it, since the head holds only its parts (sites.md), so what
   // comes just before the first <header> counts as its masthead too: only
   // that one element, and nothing in it that skips to a part of the page,
   // so a banner further up, or a skip link's icon where the skip link (or
@@ -105,12 +104,11 @@
   if (titles !== 1) {
     missing.push(`one <h1>, the page's title: it has ${titles}`);
   }
-  if (page.querySelector('[role="radiogroup"][aria-label="Theme"]') === null) {
-    missing.push('the switch in the head: role="radiogroup" aria-label="Theme"');
-  }
   // The Keys list is on the page or opens on ?, and Escape closes it with
   // focus back where it was. An interface often draws it only once ? asks,
-  // so a list not shown at load is asked for the way a reader asks.
+  // so a list not shown at load is asked for the way a reader asks. The
+  // switch is looked for at rest and again while the list is open, since a
+  // page to read keeps it there (ask.js) and may build its list only then.
   // A page may keep a shut fold with a Keys group of its own mounted, ahead
   // of the list ? opens, so the heading shown wins over the first in the page.
   const keysHeading = () => {
@@ -143,7 +141,9 @@
         composed: true,
       }),
     );
+  const theSwitch = '[role="radiogroup"][aria-label="Theme"]';
   let keysList = keysHeading();
+  let switchDrawn = page.querySelector(theSwitch) !== null;
   if (!shown(keysList)) {
     // Asked from the first control, as a reader on the page asks, since
     // focus that starts on the body has nowhere to come back to.
@@ -251,6 +251,7 @@
     press("?", "Slash");
     if (await within(() => shown(keysHeading()))) {
       keysList = keysHeading();
+      switchDrawn = switchDrawn || page.querySelector(theSwitch) !== null;
       // A modal <dialog> closes on a real Escape by the browser's own hand,
       // which a made-up key never triggers, so it's asked to close the way
       // that Escape asks it.
@@ -273,26 +274,13 @@
       page.activeElement?.blur();
     }
   }
-  const keyLine = [...page.querySelectorAll("kbd")].find(
-    (key) =>
-      key.textContent.trim() === "?" &&
-      key.checkVisibility() &&
-      !keysList?.parentElement?.contains(key),
-  );
-  // It's in the head, where a reader finds it as the page opens: inside the
-  // first <header>, or anywhere before <main>, never in a footer the length
-  // of the page away. A key outside <main> and before it finds <main>
-  // following it, and nothing more, since neither holds the other.
-  const main = page.querySelector("main");
-  const following = Node.DOCUMENT_POSITION_FOLLOWING;
-  const upTop = (key) =>
-    head?.contains(key) === true ||
-    (main !== null && key.compareDocumentPosition(main) === following);
-  if (keyLine === undefined) {
-    missing.push("the key line under the head, naming ? for the keys");
-  } else if (!upTop(keyLine)) {
-    missing.push("the key line in the head, not further down the page");
+  // No line of key help is asked for: the keys work unannounced, and a page
+  // whose key line and switch took its room was turned down on 11 December
+  // 2026 (rulings.md, The First Screen). ask.js holds a page to read to it.
+  if (!switchDrawn) {
+    missing.push('the switch, in the Keys list: role="radiogroup" aria-label="Theme"');
   }
+  const main = page.querySelector("main");
   const first = page.querySelector("a[href], button, input, select, textarea, [tabindex]");
   // The target is found by its id rather than as a selector, since a link to
   // a route such as "#/" is no selector at all.

@@ -216,6 +216,7 @@ fn a_keeper_writes_a_days_most_and_the_next_guard_goes_on_from_it() {
 /// Waits for `path` to be there, which the guard's own thread makes it
 /// when it gets a turn.
 #[cfg(target_os = "linux")]
+#[track_caller]
 fn there(path: &std::path::Path) {
     crate::waiting::until("the guard's own thread to keep swap's most", || {
         path.exists()
