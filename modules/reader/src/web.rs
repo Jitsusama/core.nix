@@ -150,6 +150,14 @@ pub const UNREAD: &str = "No picture asked for: the page could not be read; \
                           :pictures asks once it can be";
 /// What he is told where it ended since he opened another file first.
 pub const LEFT: &str = "No picture asked for: another page was opened first";
+/// What he is told as he leaves a page whose ask a set of other words
+/// had ended, its page yet to take the screen. It names the page left
+/// and advises no ask: the line stands under the page being opened,
+/// whose pictures an ask there would be for (a council, 2026-12-10).
+pub const LEFT_LAPSED: &str =
+    "No picture asked for on the page left: it was no longer as it was shown";
+/// What he is told there where a set that read no words had ended it.
+pub const LEFT_UNREAD: &str = "No picture asked for on the page left: it could not be read";
 
 /// Why an ask ended with nothing asked for, where he is told later than
 /// it ended.
@@ -167,6 +175,15 @@ impl Lapse {
         match self {
             Self::Changed => LAPSED,
             Self::Unread => UNREAD,
+        }
+    }
+
+    /// What the foot says of it as another file is opened in the page's
+    /// place.
+    pub fn left(self) -> &'static str {
+        match self {
+            Self::Changed => LEFT_LAPSED,
+            Self::Unread => LEFT_UNREAD,
         }
     }
 }
@@ -482,16 +499,18 @@ fn set_from(led: &Path, words: &str) -> bool {
     asked
 }
 
-/// Ends his ask of the page `file` where no set will take it, as when
-/// another file is opened in its place. Left standing, it was taken by
-/// whichever set of the page came next, no key pressed then. Gives
-/// whether one stood, for the window to say so there: nothing is kept
-/// to tell later, when another page shows.
+/// Ends his ask of the page `file`, giving whether one stood: how a
+/// case asks whether an ask still stands.
+#[cfg(test)]
 pub fn ask_over(file: &Path) -> bool {
     over(&kept_by(file))
 }
 
-/// Ends his ask of the page kept by `led`, giving whether one stood.
+/// Ends his ask of the page kept by `led` where no set will take it, as
+/// when another file is opened in its place. Left standing, it was taken
+/// by whichever set of the page came next, no key pressed then. Gives
+/// whether one stood, for the window to say so there: nothing is kept
+/// to tell later, when another page shows.
 fn over(led: &Path) -> bool {
     let mut stood = false;
     if let Ok(mut asks) = ASKS.lock() {
@@ -519,14 +538,19 @@ pub fn ask_unread(file: &Path) {
 /// one did since this was last taken or since his last ask of it: said
 /// once, by whoever takes it.
 pub fn take_lapse(file: &Path) -> Option<Lapse> {
-    let led = kept_by(file);
+    taken(&kept_by(file))
+}
+
+/// Takes why an ask of the page kept by `led` ended with nothing asked
+/// for.
+fn taken(led: &Path) -> Option<Lapse> {
     let mut why = None;
     if let Ok(mut kept) = LAPSED_OF.lock() {
         kept.retain(|(of, lapse)| {
-            if *of == led {
+            if of == led {
                 why = Some(*lapse);
             }
-            *of != led
+            of != led
         });
     }
     why
@@ -538,11 +562,17 @@ pub fn take_lapse(file: &Path) -> Option<Lapse> {
 /// kept, that one was said whenever he next came back, of words long
 /// gone (a council, 2026-12-10). Nothing where he asked for none.
 pub fn left_said(file: &Path) -> Option<&'static str> {
-    let kept = take_lapse(file);
-    if ask_over(file) {
+    // Led once, and the ask ended before the lapse is taken. Taken
+    // first, a set that took the ask between the two kept a lapse this
+    // left for his next return; led twice, a name turned between the
+    // two ended one page's ask and took another's lapse.
+    let led = kept_by(file);
+    let stood = over(&led);
+    let kept = taken(&led);
+    if stood {
         Some(LEFT)
     } else {
-        kept.map(Lapse::said)
+        kept.map(Lapse::left)
     }
 }
 

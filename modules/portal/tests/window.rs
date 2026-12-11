@@ -41,7 +41,7 @@ const ITS_OWN: &str = "before the portal";
 /// Whether the portal's line names Normal, alone or before what else
 /// it says.
 fn names_normal(line: &str) -> bool {
-    line == " NOR" || line.starts_with(" NOR ")
+    line == "NOR" || line.starts_with("NOR ")
 }
 
 /// The portal running in a terminal of the test's own.
@@ -238,10 +238,10 @@ impl Running {
 
     /// Takes the keys from the cell and closes the window by `:q`.
     fn closes(&self) {
-        self.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        self.press(KeyCode::Esc, KeyModifiers::NONE);
         self.until("normal mode named", |rows| names_normal(&rows[23]));
         self.type_in(":q");
-        self.until("the command typed", |rows| rows[23].starts_with(" CMD :q"));
+        self.until("the command typed", |rows| rows[23].starts_with("CMD :q"));
         self.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(self.ended(), Some(0), "closing it isn't a failure");
     }
@@ -419,10 +419,11 @@ fn a_terminal_that_can_t_tell_shift_escape_is_named_the_chord_it_delivers() {
         "attach": ["sh", "-c", "echo the held cell; cat"]});
     let running = asked_in("xterm-256color", &["gate", "room"], cells, session, None);
     let rows = running.until("the cell over the line", |rows| rows[0] == "the held cell");
-    assert_eq!(
-        rows[23], " Ctrl+\\ Ctrl+N normal",
-        "the line under the cell"
-    );
+    assert_eq!(rows[23], "Ctrl+\\ Ctrl+N normal", "the line under the cell");
+    // Escape stays the cell's there, said back by it, and the keys too.
+    running.press(KeyCode::Esc, KeyModifiers::NONE);
+    let rows = running.until("Escape said back by the cell", |rows| rows[1] == "^[");
+    assert_eq!(rows[23], "Ctrl+\\ Ctrl+N normal", "the keys stayed its");
     // And the chord it names is one it takes.
     running.press(KeyCode::Char('\\'), KeyModifiers::CONTROL);
     running.press(KeyCode::Char('n'), KeyModifiers::CONTROL);
@@ -439,7 +440,7 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
     // At rest, with no cell needing him, the line says only the chord
     // that gives Normal: the cell's own program says which it is and
     // how it stands.
-    assert_eq!(rows[23], " Shift+Esc normal", "the line under the cell");
+    assert_eq!(rows[23], "Esc normal", "the line under the cell");
 
     running.type_in("typed here");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -458,8 +459,8 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         rows[23].ends_with("  \u{25cf} 1 needs you \u{b7} Alt+n next")
     });
 
-    // Escape is the cell's, which says it back as a terminal draws it;
-    // Shift+Escape stops the typing.
+    // Shift+Escape is the cell's Escape, which says it back as a
+    // terminal draws it; Escape stops the typing.
     assert_eq!(
         running.kept(),
         [
@@ -472,14 +473,14 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         ],
         "the window didn't take its terminal whole"
     );
-    running.press(KeyCode::Esc, KeyModifiers::NONE);
-    running.until("Escape going to the cell", |rows| rows[3] == "^[");
     running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.until("Escape going to the cell", |rows| rows[3] == "^[");
+    running.press(KeyCode::Esc, KeyModifiers::NONE);
     running.until("normal mode named, and no cell with it", |rows| {
         names_normal(&rows[23]) && !rows[23].contains("Gate on a Room")
     });
     running.type_in(":q");
-    running.until("the command typed", |rows| rows[23].starts_with(" CMD :q"));
+    running.until("the command typed", |rows| rows[23].starts_with("CMD :q"));
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(running.ended(), Some(0), "closing it isn't a failure");
     assert_eq!(
@@ -546,7 +547,7 @@ fn its_terminal_is_titled_by_the_theme_s_mark_and_the_cell_and_gets_its_own_titl
     running.until_said("the title the node holds", held);
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until_said("the cell's own title", titled("\u{2302} its own"));
-    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.press(KeyCode::Esc, KeyModifiers::NONE);
     running.type_in(":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     // The title the terminal had before is the one it's given back.
@@ -674,7 +675,7 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
             "presence": {"strip": {"now": {"text": "Polishing the glass"}}}},
     ]));
     running.until("the cell", |rows| rows[0] == "ready");
-    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.press(KeyCode::Esc, KeyModifiers::NONE);
     running.until("normal mode named", |rows| names_normal(&rows[23]));
     running.type_in(" f");
     running.until("the finder over the cell", |rows| {
@@ -705,7 +706,7 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
             .any(|row| row.trim() == "now       The glass is clear")
     });
     assert!(
-        !names_normal(&rows[23]) && !rows[23].contains("Shift+Esc"),
+        !names_normal(&rows[23]) && !rows[23].contains("Esc "),
         "the line names a mode under the finder, or a chord that is the finder's: {:?}",
         rows[23]
     );
@@ -756,7 +757,7 @@ fn minus_and_return_go_out_and_in_through_what_the_finder_lists_to_a_cell_that_n
         None,
     );
     running.until("the cell", |rows| rows[0] == "the gate");
-    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.press(KeyCode::Esc, KeyModifiers::NONE);
     running.until("normal mode named", |rows| names_normal(&rows[23]));
     running.type_in(" f");
     let lists = |title: &'static str| {
@@ -843,7 +844,7 @@ fn the_finder_lists_a_cell_he_was_in_that_took_a_turn_since_until_a_window_shows
     };
     let out_a_level = |running: &Running| {
         running.until("the gate he named", |rows| rows[0] == "the gate");
-        running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        running.press(KeyCode::Esc, KeyModifiers::NONE);
         running.until("normal mode named", |rows| names_normal(&rows[23]));
         running.type_in(" f");
         running.until("the finder over the cell", |rows| {
@@ -1000,7 +1001,7 @@ fn with_no_cell_named_and_none_that_needs_him_it_opens_the_cell_he_was_in_last()
     bare.type_in("no");
     bare.press(KeyCode::Enter, KeyModifiers::NONE);
     let rows = bare.until("the cell he was in last", |rows| {
-        rows[0] == "the gate" && rows[23] == " Shift+Esc normal"
+        rows[0] == "the gate" && rows[23] == "Esc normal"
     });
     assert!(
         !rows
@@ -1282,7 +1283,7 @@ fn a_signal_sent_while_an_end_is_held_lets_go_with_the_terminal_given_back() {
 fn asked_to_hold_a_window_he_closed_goes_at_once() {
     let running = held("echo ready; sleep 300");
     running.until("the cell", |rows| rows[0] == "ready");
-    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.press(KeyCode::Esc, KeyModifiers::NONE);
     running.until("normal mode named", |rows| names_normal(&rows[23]));
     running.type_in(":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -1331,7 +1332,7 @@ fn a_signal_ends_it_as_interrupted_with_the_terminal_given_back() {
 fn closing_it_doesn_t_wait_on_a_join_that_ignores_the_hang_up() {
     let running = running("trap '' HUP; echo deaf; sleep 300");
     running.until("the cell", |rows| rows[0] == "deaf");
-    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.press(KeyCode::Esc, KeyModifiers::NONE);
     running.until("normal mode named", |rows| names_normal(&rows[23]));
     running.type_in(":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -1342,7 +1343,7 @@ fn closing_it_doesn_t_wait_on_a_join_that_ignores_the_hang_up() {
 fn the_leader_s_verbs_float_once_it_has_waited_and_one_of_them_closes_the_window() {
     let running = running("echo ready; sleep 300");
     running.until("the cell", |rows| rows[0] == "ready");
-    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.press(KeyCode::Esc, KeyModifiers::NONE);
     running.until("normal mode named", |rows| names_normal(&rows[23]));
     running.type_in(" ");
     // No key follows the leader, so only the window waking itself

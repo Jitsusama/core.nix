@@ -21,8 +21,8 @@ use std::time::Instant;
 
 mod walks;
 pub use walks::{
-    CLEARS, COSTLY, Clears, LastWalk, RESTS, SAID, SLOW, Sizing, Unkept, forget, left_short, size,
-    took,
+    CLEARS, COSTLY, Clears, Folded, LastWalk, RESTS, SAID, SLOW, Sizing, Unkept, forget,
+    left_short, size, took,
 };
 
 /// How many holders a status file lists, biggest first.

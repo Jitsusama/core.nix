@@ -16219,8 +16219,9 @@ Scope {
             ? Pacing.stallSpent(spans, stallAt, stallAt + feltTicks.stall) : "";
         // The turns of the loop that held the thread in a stall, which its
         // ticks alone can't tell from one hold (Thread.turned).
-        const turns = KeyTimes.heldTurns(feltFrom, now);
-        const turned = (from, to) => Thread.turned(turns, from, to,
+        const loop = { turns: KeyTimes.heldTurns(feltFrom, now),
+            since: KeyTimes.turnsKeptSince() };
+        const turned = (from, to) => Thread.turned(loop, from, to,
             (began, ended) => Pacing.stallSpent(spans, began, ended));
         // What ran in the stall it was usable only after, worked out only
         // where the line says that stall apart from its head's (Felt.said).

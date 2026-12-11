@@ -20,8 +20,8 @@ by its deadline:
   that numbered line on the clipboard, and after a click a few rows lower
   they put there a line the cell numbered higher, which takes kitty telling
   the portal of a button and the portal putting Normal's cursor under it;
-- after Shift+Escape the portal's line says Normal, which takes kitty
-  sending the chord as the portal reads it;
+- after Escape the portal's line says Normal, which takes kitty
+  sending the key as the portal reads it;
 - after a search, V and y the desktop's clipboard holds the line searched
   for, which takes the portal reading Vim's keys and kitty passing on what
   was copied; and after w, v and $ the portal's line says letters are
@@ -112,12 +112,15 @@ by its deadline:
 - after Page Up, pressed and let go while the keys are that cell's, the
   cell's screen holds the key as kitty spells it for a cell that asked for
   its keyboard protocol, pressed and then let go, each ended once, which
-  the cell's terminal echoes there since the stand-in reads no keys;
-- after Shift+Escape, [ and b the window is titled by the cell over that
+  the cell's terminal echoes there since the stand-in reads no keys; and
+  after Shift+Escape there it holds Escape alone, spelled the same way,
+  which takes kitty telling the two apart and the portal sending the cell
+  its own;
+- after Escape, [ and b the window is titled by the cell over that
   one in the finder's list, the one whose turn was the next newer, which
   takes the cells he goes round being in the list's order: by their names
   the one before it is another;
-- Shift+Escape, `:q` and Return close the window, and the portal and kitty
+- Escape, `:q` and Return close the window, and the portal and kitty
   end well.
 
 Then the stand-in node is told Joel answered the cell that needed him, and a
@@ -129,7 +132,7 @@ work started on, and then, no key pressed, the window titled by the cell of
 that work, which takes the portal running the node's command with the work
 as its last word, here the stand-in for it (mycelium-standing-in.py),
 finding the cell by the hold that command answered, and opening it;
-and unless Shift+Escape, `:q` and Return close that window as well.
+and unless Escape, `:q` and Return close that window as well.
 
 What is on the screen is read as kitty tells it over its own socket, which
 is text and what a step waits on before the next key goes. After each step
@@ -220,6 +223,8 @@ AGED = ("A Drawer Draws", " 5 h")
 # its keyboard protocol, the escape said as the terminal echoes one.
 PAGE_UP = ("-k", "Prior")
 PAGED = "^[[5~^[[5;1:3~"
+# Escape as kitty spells it for that cell, pressed and then let go.
+ESCAPED = "^[[27u^[[27;1:3u"
 # His keys for the buffer before the one shown, which over the cell chosen,
 # the second he opened, is the cell the window started on and no row beside
 # the chosen one in the list of every cell. Then what heads the list of
@@ -244,7 +249,7 @@ COME_TO = "2 %a"
 CHOSEN_NAMED = "The Steward Keeps What Waits on Joel"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
-CELL = "Shift+Esc"
+CELL = "Esc"
 FINDER = "Cells"
 # The list a level out names the list of what needs Joel by this, and in
 # that list the stand-in node's one cell that needs him asks this.
@@ -474,8 +479,8 @@ class Desk:
 
     def closed(self) -> None:
         """Take the keys from the cell, type `:q` and Return, and hold the window to going."""
-        press(*SHIFT_ESCAPE)
-        self.held(lambda: self.opens(NORMAL), "Shift+Escape hadn't given Normal")
+        press("-k", "Escape")
+        self.held(lambda: self.opens(NORMAL), "Escape hadn't given Normal")
         press(":q")
         self.held(lambda: ":q" in line(self.listening), "the line didn't hold the command typed")
         press("-k", "Return")
@@ -620,9 +625,9 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: not shows(OPENED), "the name of the cell opened was still over its screen")
     widened(pictures)
     by_the_wheel(desk, pictures)
-    press(*SHIFT_ESCAPE)
-    held(lambda: opens(NORMAL), "Shift+Escape hadn't given Normal")
-    shot(pictures, "2-shift-escape")
+    press("-k", "Escape")
+    held(lambda: opens(NORMAL), "Escape hadn't given Normal")
+    shot(pictures, "2-escape")
     press(f"/{SOUGHT}")
     held(lambda: f"/{SOUGHT}" in line(desk.listening), "the line didn't hold the search typed")
     press("-k", "Return")
@@ -654,11 +659,9 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: not shows(LARGE), "the chosen cell's name was still over its screen")
     shot(pictures, "29-a-cell-chosen")
     away_and_back(desk, pictures)
-    press(*PAGE_UP)
-    held(lambda: shows(PAGED), "Page Up hadn't reached the cell as kitty spells it, ended once")
-    shot(pictures, "29a-page-up")
-    press(*SHIFT_ESCAPE)
-    held(lambda: opens(NORMAL), "Shift+Escape hadn't taken the keys from the chosen cell")
+    heard_by_the_cell(desk, pictures)
+    press("-k", "Escape")
+    held(lambda: opens(NORMAL), "Escape hadn't taken the keys from the chosen cell")
     among_buffers(desk, pictures, title, left)
     narrowed(pictures)
     desk.closed()
@@ -743,6 +746,18 @@ def away_and_back(desk: Desk, pictures: Path) -> None:
     glimpsed(desk, pictures, "29-focus-come-back", LARGE)
     held(lambda: not shows(LARGE), "the cell's name was still over it once he had come back")
     held(lambda: opens(CELL), "the keys weren't the cell's once he had come back to its window")
+
+
+def heard_by_the_cell(desk: Desk, pictures: Path) -> None:
+    """Press two keys that are the cell's, each held to what the cell echoes of it."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    press(*PAGE_UP)
+    held(lambda: shows(PAGED), "Page Up hadn't reached the cell as kitty spells it, ended once")
+    shot(pictures, "29a-page-up")
+    press(*SHIFT_ESCAPE)
+    held(lambda: shows(ESCAPED), "Shift+Escape hadn't reached the cell as Escape alone")
+    held(lambda: opens(CELL), "Shift+Escape had taken the keys from the cell")
+    shot(pictures, "29aa-shift-escape-is-the-cells")
 
 
 def by_the_wheel(desk: Desk, pictures: Path) -> None:
@@ -1347,8 +1362,8 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     niri("action", "maximize-column")
     desk.held(lambda: not desk.shows(LARGE), "the name of the cell he left was still over it")
     shot(pictures, "30-bare-again")
-    press(*SHIFT_ESCAPE)
-    desk.held(lambda: desk.opens(NORMAL), "Shift+Escape hadn't taken the keys from the cell")
+    press("-k", "Escape")
+    desk.held(lambda: desk.opens(NORMAL), "Escape hadn't taken the keys from the cell")
     press(":ls")
     press("-k", "Return")
     desk.held(
@@ -1366,8 +1381,8 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
         "Ctrl and 6 hadn't opened, in the next window, the cell the window before showed last",
     )
     shot(pictures, "30b-ctrl-6-in-the-next-window")
-    press(*SHIFT_ESCAPE)
-    desk.held(lambda: desk.opens(NORMAL), "Shift+Escape hadn't left the keys the window's")
+    press("-k", "Escape")
+    desk.held(lambda: desk.opens(NORMAL), "Escape hadn't left the keys the window's")
     press(SPROUTS)
     press("-k", "Return")
     desk.held(
