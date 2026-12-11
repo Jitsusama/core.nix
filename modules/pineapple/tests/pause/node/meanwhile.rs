@@ -527,28 +527,38 @@ fn a_stop_whose_pause_is_undone_is_none_a_held_lock_keeps_its_road_from() {
 /// couldn't be noted.
 const UNNOTED: &str = "couldn't note how it took the stop, so it stays named as asked";
 
-/// What the road tells of a machine asked a stop whose record here
-/// can't be read once it answers.
-const UNREAD: &str = "couldn't note how it took the stop, whose record here can't be read now: \
-                      nothing more is noted of it, and nothing asks the machine again, until \
-                      that reads";
+/// What the journal is told once of `bare`, asked a stop whose record
+/// here can't be read once it answers.
+const UNREAD: &str = "<4>asked bare the stop stop-all-1, and couldn't note how it took it: the \
+                      stop's record here, or what its press paused, can't be read now, and \
+                      the press's road asks no machine of it while that is so";
 
 /// One look at a stop on everything the press's road asks of `bare`,
 /// the pause folder's lock swapped while `bare` is asked for one that
 /// names itself, which nothing opens, after `first` is done then.
-/// Answers what the look gave.
-fn asked_under_a_lock_that_then_shuts(state: &Path, first: &dyn Fn()) -> Vec<Carried> {
+/// Answers what the look gave, and each line told aside from it.
+fn asked_under_a_lock_that_then_shuts(
+    state: &Path,
+    first: &dyn Fn(),
+) -> (Vec<Carried>, Vec<String>) {
     asked_while(state, &|| {
         first();
-        let lock = state.join("paused/.lock");
-        fs::remove_file(&lock).expect("the lock the press made");
-        symlink(".lock", &lock).expect("a lock that names itself, which nothing opens");
+        shut(state);
     })
 }
 
+/// Swaps the pause folder's lock under `state` for one that names
+/// itself, which nothing opens.
+fn shut(state: &Path) {
+    let lock = state.join("paused/.lock");
+    fs::remove_file(&lock).expect("the lock the press made");
+    symlink(".lock", &lock).expect("a lock that names itself, which nothing opens");
+}
+
 /// One look at a stop on everything the press's road asks of `bare`,
-/// `then` done while `bare` is asked. Answers what the look gave.
-fn asked_while(state: &Path, then: &dyn Fn()) -> Vec<Carried> {
+/// `then` done while `bare` is asked. Answers what the look gave, and
+/// each line told aside from it.
+fn asked_while(state: &Path, then: &dyn Fn()) -> (Vec<Carried>, Vec<String>) {
     let (fake, mut carrier) = pressed_alone(state, 1);
     let mut here = Meanwhile {
         machine: fake,
@@ -557,21 +567,22 @@ fn asked_while(state: &Path, then: &dyn Fn()) -> Vec<Carried> {
     };
     let gives = look_through(&mut carrier, &naming(&["bare"]), state, 1_000, &mut here);
     assert_eq!(runs_on(&here.machine, "bare"), 1, "asked once");
-    gives
+    (gives, carrier.take_aside())
 }
 
 #[test]
 fn a_stop_resumed_while_a_machine_is_asked_is_told_of_no_more_though_its_lock_then_shuts() {
     let state = scratch("node-meanwhile-resumed-shut");
 
-    let gives = asked_under_a_lock_that_then_shuts(&state, &|| resumed(&state, 2_000));
+    let (gives, aside) = asked_under_a_lock_that_then_shuts(&state, &|| resumed(&state, 2_000));
 
     assert_eq!(
-        (gives, pressed(&state, "bare")),
-        (vec![], Some(true)),
+        (gives, aside, pressed(&state, "bare")),
+        (vec![], Vec::<String>::new(), Some(true)),
         "a stop resumed while the machine is asked has nothing more noted of it, \
          so a lock that can't be asked for once it answers is told of no more \
-         than one still held is: nothing asks the machine again"
+         than one still held is, in what the look gave or aside from it: \
+         nothing asks the machine again"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -580,7 +591,7 @@ fn a_stop_resumed_while_a_machine_is_asked_is_told_of_no_more_though_its_lock_th
 fn a_lock_that_shuts_while_a_machine_is_asked_a_standing_stop_is_told_of() {
     let state = scratch("node-meanwhile-shut-after");
 
-    let gives = asked_under_a_lock_that_then_shuts(&state, &|| {});
+    let (gives, _) = asked_under_a_lock_that_then_shuts(&state, &|| {});
 
     let told = gives[0]
         .failed
@@ -596,41 +607,54 @@ fn a_lock_that_shuts_while_a_machine_is_asked_a_standing_stop_is_told_of() {
 }
 
 #[test]
-fn a_record_that_cant_be_read_once_a_machine_answers_is_told_whatever_became_of_the_lock() {
+fn a_record_that_cant_be_read_once_a_machine_answers_is_told_once_and_as_no_failed_give() {
     let rows = [
         ("paused", "pause", true, true),
         ("stops", "stop", true, true),
         ("paused", "pause-unopened", false, true),
         ("stops", "stop-lock-had", true, false),
     ];
-    for (folder, case, torn, shut) in rows {
+    for (folder, case, torn, shuts) in rows {
         let state = scratch(&format!("node-meanwhile-unread-{case}"));
         let record = state.join(format!("{folder}/{ALL}.json"));
-        let asked = if shut {
-            asked_under_a_lock_that_then_shuts
-        } else {
-            asked_while
+        let (fake, mut carrier) = pressed_alone(&state, 1);
+        let mut here = Meanwhile {
+            machine: fake,
+            then: Some(Box::new(|| {
+                if torn {
+                    fs::write(&record, "{").expect("the record torn");
+                } else {
+                    // A folder in its place is there and can't be
+                    // opened as a record.
+                    fs::remove_file(&record).expect("the record gone");
+                    fs::create_dir(&record).expect("a folder in its place");
+                }
+                if shuts {
+                    shut(&state);
+                }
+            })),
+            rested: None,
         };
+        let named = naming(&["bare"]);
 
-        let gives = asked(&state, &|| {
-            if torn {
-                fs::write(&record, "{").expect("the record torn");
-            } else {
-                // A folder in its place is there and can't be opened
-                // as a record.
-                fs::remove_file(&record).expect("the record gone");
-                fs::create_dir(&record).expect("a folder in its place");
-            }
-        });
+        let gives = look_through(&mut carrier, &named, &state, 1_000, &mut here);
+        let told = carrier.take_aside();
+        look_through(
+            &mut carrier,
+            &named,
+            &state,
+            1_000 + 2 * AGAIN_MS,
+            &mut here,
+        );
 
-        let told = gives.first().and_then(|one| one.failed.as_deref());
+        let failed = gives.iter().filter(|one| one.failed.is_some()).count();
         assert_eq!(
-            (gives.len(), told),
-            (1, Some(UNREAD)),
+            (failed, told, runs_on(&here.machine, "bare")),
+            (0, vec![UNREAD.to_owned()], 1),
             "{case}: a record that is torn, or there and not to be opened, says \
-             nothing of whether the stop was resumed, so it is told, with the lock \
-             had or not, and as it is: nothing asks the machine again while it \
-             reads so"
+             nothing of whether the stop was resumed, so it is told once, with the \
+             lock had or not, and as no failed give, which would say it is tried \
+             again: the press's road asks the machine no more while it reads so"
         );
         let _ = fs::remove_dir_all(&state);
     }
@@ -641,15 +665,19 @@ fn a_lock_that_shuts_over_a_stop_taken_away_while_a_machine_is_asked_is_told_of_
     let state = scratch("node-meanwhile-shut-gone");
     let gone = state.join(format!("stops/{ALL}.json"));
 
-    let gives = asked_under_a_lock_that_then_shuts(&state, &|| {
+    let (gives, aside) = asked_under_a_lock_that_then_shuts(&state, &|| {
         fs::remove_file(&gone).expect("the stop's record taken away");
     });
 
     assert_eq!(
-        gives.iter().filter(|one| one.machine == "bare").count(),
-        0,
+        (
+            gives.iter().filter(|one| one.machine == "bare").count(),
+            aside
+        ),
+        (0, Vec::<String>::new()),
         "a stop kept here no longer is one the machine itself says is gone, so \
-         nothing more is noted of it and the lock is told of no more: {gives:?}"
+         nothing more is noted of it, the lock is told of no more and no record \
+         is told as unread: {gives:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

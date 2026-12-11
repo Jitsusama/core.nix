@@ -108,7 +108,7 @@ fn a_room_no_link_reached_for_a_stop_is_owed_no_resume_of_it() {
             asks(&here) - asked,
             kept_on(&here, "room"),
             noted(&state, NAME),
-            carrier.take_let_go()
+            carrier.take_aside()
         ),
         (
             Vec::new(),

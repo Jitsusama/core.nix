@@ -317,7 +317,7 @@ impl Carrier {
         }
         let gone = note.let_go_lacking();
         let what = gift.said();
-        self.let_go.extend(gone.iter().map(|machine| {
+        self.aside.extend(gone.iter().map(|machine| {
             format!(
                 "let {} go without {what} {}: nothing of the stop was ever put there, \
                  by what this daemon saw since the stop began",
@@ -328,10 +328,12 @@ impl Carrier {
         doubted || !gone.is_empty()
     }
 
-    /// The line of each machine let go unasked at a resume or an end
-    /// since this was last asked, for the journal to tell once.
-    pub fn take_let_go(&mut self) -> Vec<String> {
-        std::mem::take(&mut self.let_go)
+    /// Each line told once aside from what a look gave, since this
+    /// was last asked: of each machine let go unasked at a resume or
+    /// an end, and of one asked a stop whose record couldn't be read
+    /// once it answered (`every.rs`).
+    pub fn take_aside(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.aside)
     }
 }
 

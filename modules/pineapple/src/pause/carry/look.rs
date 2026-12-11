@@ -97,7 +97,7 @@ impl Looking {
         for one in self.carrier.take_left_out() {
             tell(one.line());
         }
-        for line in self.carrier.take_let_go() {
+        for line in self.carrier.take_aside() {
             tell(line);
         }
         for one in gives {

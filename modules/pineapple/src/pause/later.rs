@@ -82,6 +82,12 @@ pub(super) enum Unasked {
     /// The machine couldn't be noted as asked, so nothing was sent,
     /// and why.
     Unsent(String),
+    /// The machine was asked, and once it answered the stop's record,
+    /// or what its press paused, was there and couldn't be read: that
+    /// says nothing of whether the stop was resumed, so nothing is
+    /// noted of how the machine took it. With how the ask itself
+    /// failed, where it did.
+    Unread(String),
 }
 
 /// What an ask goes by, read and noted under the lock before it.
@@ -125,7 +131,8 @@ pub(super) fn asked(
     match end(state, name, (machine, &one), &begun, runs) {
         Ok(true) => {}
         Ok(false) => return Err(Unasked::Nothing),
-        Err(why) => one.failed.push(why),
+        Err(None) => return Err(Unasked::Unread(one.failed.join("; "))),
+        Err(Some(why)) => one.failed.push(why),
     }
     Ok((one, fell))
 }
@@ -166,6 +173,8 @@ pub(super) fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
 /// Whether the stop kept under `name` beneath `state`, or what its
 /// press paused, is there and can't be read, so that [`standing`]
 /// finding no stop to ask of says nothing of whether it was resumed.
+/// One that is JSON and no record, which no writer here leaves, is
+/// taken as it reads to a resume: a stop that stands no longer.
 fn unread(state: &Path, name: &str) -> bool {
     let record = |folder: &&str| state.join(folder).join(format!("{name}.json"));
     ["stops", PAUSED]
@@ -222,14 +231,6 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
 const UNNOTED: &str = "couldn't note how it took the stop, so it stays named as asked, which a \
                        resume undoes, and is asked again";
 
-/// What a machine's line says where the stop's record, or what its
-/// press paused, is there and can't be read once the machine has
-/// answered: the road reads whom to ask from both, so it asks none
-/// while either reads so.
-const UNREAD_NOW: &str = "couldn't note how it took the stop, whose record here can't be read \
-                          now: nothing more is noted of it, and nothing asks the machine \
-                          again, until that reads";
-
 /// Notes under the lock, taken again, how `machine` took the stop it
 /// was `begun` to be asked and `one` says, in the record as it reads
 /// now. Answers whether it was noted: not where the stop stands no
@@ -240,29 +241,30 @@ const UNREAD_NOW: &str = "couldn't note how it took the stop, whose record here 
 ///
 /// # Errors
 ///
-/// What the machine's line says of it: that the record can't be
-/// read ([`UNREAD_NOW`]), or why it couldn't be noted, the lock
-/// being still held by another or not to be asked for, or the
-/// record not to be written ([`UNNOTED`]).
+/// Nothing where the record can't be read, which its caller tells
+/// apart ([`Unasked::Unread`]); else what the machine's line says
+/// of why it couldn't be noted ([`UNNOTED`]), the lock being still
+/// held by another or not to be asked for, or the record not to be
+/// written.
 fn end(
     state: &Path,
     name: &str,
     (machine, one): (&Reached, &Took),
     begun: &Begun,
     runs: &mut dyn Runs,
-) -> Result<bool, String> {
+) -> Result<bool, Option<String>> {
     let retaken = retake(&mut || try_lock(state), &mut || runs.rest(RETAKE_EVERY));
     // Read before the lock is told: a stop resumed meanwhile has
     // nothing more noted of it, whatever became of the lock. One
     // whose record can't be read isn't known to be, so that is told.
     let Some((_, mut paused)) = standing(state, name) else {
         return if unread(state, name) {
-            Err(UNREAD_NOW.to_owned())
+            Err(None)
         } else {
             Ok(false)
         };
     };
-    let unnoted = |why: String| format!("{UNNOTED}: {why}");
+    let unnoted = |why: String| Some(format!("{UNNOTED}: {why}"));
     let _held = match retaken {
         Ok(Some(held)) => held,
         Ok(None) => return Err(unnoted("the pause's folder is held by another".to_owned())),

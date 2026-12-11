@@ -144,6 +144,7 @@ use super::super::beyond::{Fell, HELD};
 use super::super::later::{self, Unasked};
 use super::super::reach::{self, Reached};
 use super::super::{AT_ONCE, PAUSED, Runs, Took, held_now, one_line, unstarted};
+use super::look::BROKE;
 use super::node::{self, Act, Answer};
 use super::note::Note;
 use super::{
@@ -172,6 +173,27 @@ const SHUT: &str = "couldn't hold the pause's folder to ask it to stop";
 pub(super) struct Slow {
     failed_at: u64,
     wait: u64,
+}
+
+/// What the journal is told, once, of `machine` asked the stop kept
+/// under `name` whose record, or what its press paused, was there
+/// and couldn't be read once the machine had answered, with how the
+/// ask `fared` where it failed. It is no failed give, which is told
+/// as tried again: the road reads whom to ask from both records, so
+/// it asks no machine of the stop while either reads so. What the
+/// carrier itself gives then is its own to tell.
+fn unread_now(machine: &str, name: &str, fared: &str) -> String {
+    let failed = match fared {
+        "" => String::new(),
+        why => format!("; the ask itself failed: {}", one_line(why, BROKE)),
+    };
+    format!(
+        "<4>asked {} the stop {}, and couldn't note how it took it: the stop's record \
+         here, or what its press paused, can't be read now, and the press's road asks \
+         no machine of it while that is so{failed}",
+        one_line(machine, " "),
+        one_line(name, " ")
+    )
 }
 
 /// A give of the stop kept under `name` that the press's road tried
@@ -464,6 +486,10 @@ impl Carrier {
                     self.hold_alone(&one.machine, name, answered);
                     Some(why)
                 }
+                Err(Unasked::Unread(fared)) => {
+                    self.aside.push(unread_now(&one.machine, name, &fared));
+                    continue;
+                }
                 Ok((took, fell)) => {
                     let away = fell
                         .as_ref()
@@ -695,5 +721,24 @@ impl Carrier {
         });
         self.slow
             .retain(|(_, name), _| stops.iter().any(|(kept, _)| kept == name));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unread_now;
+
+    #[test]
+    fn a_machine_asked_a_stop_whose_record_then_cant_be_read_is_told_with_how_its_ask_failed() {
+        let told = unread_now("room\n1", "stop-all-1", "no link\n<0>reaches it");
+        assert_eq!(
+            told,
+            "<4>asked room 1 the stop stop-all-1, and couldn't note how it took it: the \
+             stop's record here, or what its press paused, can't be read now, and the \
+             press's road asks no machine of it while that is so; the ask itself failed: \
+             no link; <0>reaches it",
+            "how the ask itself failed is told with it, on the one line, since nothing \
+             else tells it once the record can't be read"
+        );
     }
 }

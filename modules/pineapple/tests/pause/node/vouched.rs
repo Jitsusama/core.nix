@@ -190,7 +190,7 @@ fn a_machine_waiting_untried_alone_is_let_go_of_a_stop_ended_before_it_was_asked
             lacking,
             runs_on(&here, "mac") - ran,
             note.exists(),
-            carrier.take_let_go()
+            carrier.take_aside()
         ),
         (
             Some(json!("lacking")),
@@ -268,6 +268,12 @@ fn a_typed_resume_names_what_went_unread_of_a_stop_a_machine_may_hold() {
         ),
         ("read-gone", None, Some(holds.as_str()), None),
         ("record-torn", Some("{"), Some(holds.as_str()), Some(&kept)),
+        (
+            "record-no-fields",
+            Some("[]"),
+            Some(holds.as_str()),
+            Some(&kept),
+        ),
         ("record-torn-lacking", Some("{"), Some(lacks.as_str()), None),
         (
             "unlisted",
@@ -297,7 +303,8 @@ fn a_typed_resume_names_what_went_unread_of_a_stop_a_machine_may_hold() {
             unread.map(|path| state.join(path).display().to_string()),
             "{case}: a note that is torn, or is no note, names no machine though one \
              may hold the stop, whatever its record, as notes that can't be listed \
-             name none, and a record that is torn leaves a machine noted as holding \
+             name none, and a record that is torn, or holds no fields, leaves a machine \
+             noted as holding \
              it neither resumed nor ended: a resume typed names each by its path; \
              not a note that reads beside a record resumed or gone, nor a torn \
              record no machine is noted as holding"
@@ -307,18 +314,19 @@ fn a_typed_resume_names_what_went_unread_of_a_stop_a_machine_may_hold() {
 }
 
 #[test]
-fn a_typed_resume_names_the_first_by_name_of_two_notes_that_went_unread() {
-    let state = scratch("node-vouched-typed-two-torn");
+fn a_typed_resume_names_the_first_by_name_of_the_notes_that_went_unread() {
+    let state = scratch("node-vouched-typed-six-torn");
     let folder = state.join("carried");
     fs::create_dir_all(&folder).expect("a folder for notes");
-    for name in ["b-later", "a-sooner"] {
+    for name in ["d", "b", "f", "a-sooner", "e", "c"] {
         fs::write(folder.join(format!("{name}.json")), "{").expect("a torn note");
     }
 
     assert_eq!(
         after(&state).1.carried_unread,
         Some(folder.join("a-sooner.json").display().to_string()),
-        "one path is named, the first by name, whichever the folder lists first"
+        "one path is named, the first by name of six, kept neither first nor \
+         last, however the folder lists them"
     );
     let _ = fs::remove_dir_all(&state);
 }

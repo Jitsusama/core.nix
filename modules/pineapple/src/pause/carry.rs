@@ -299,9 +299,11 @@ pub struct Carrier {
     passed: passed::Passed,
     /// The stops this daemon saw begin, and where it has put each.
     begun: note::Begun,
-    /// The line of each machine let go unasked since the journal was
-    /// last told ([`Carrier::take_let_go`]).
-    let_go: Vec<String>,
+    /// Each line the journal is told once, aside from what a look
+    /// gave, since it was last told ([`Carrier::take_aside`]): of a
+    /// machine let go unasked, and of one asked a stop whose record
+    /// couldn't be read once it answered.
+    aside: Vec<String>,
 }
 
 /// Where a look of the carrier stands: the plan, the state folder, this

@@ -50,9 +50,10 @@ pub(super) fn live(stops: &Path) -> Vec<(String, Value)> {
 /// That is a note that is there and reads as none, whatever its
 /// stop's record, since the daemon finds in it no machine to give a
 /// resume or an end; the notes' folder where it can't be listed
-/// whole; and the record of a stop that is there and reads as none
-/// beside a note of a machine holding it, which is given neither
-/// while the record reads so (src/placed.rs).
+/// whole; and the record of a stop that is there and reads as none,
+/// being no JSON or none with fields, beside a note of a machine
+/// holding it, which is given neither while the record reads so
+/// (src/placed.rs).
 #[must_use]
 pub fn resume_owed(state: &Path) -> (Vec<String>, Option<String>) {
     let stops = state.join("stops");
@@ -67,8 +68,8 @@ pub fn resume_owed(state: &Path) -> (Vec<String>, Option<String>) {
         let file = format!("{name}.json");
         let unsaid = match crate::record::in_place(&stops, &name) {
             _ if note::unread(state, &name) => Some(folder.join(&file)),
-            Ok(Some(kept)) if stands(&kept) => None,
-            Ok(Some(_)) => {
+            Ok(Some(kept)) if kept.is_object() && stands(&kept) => None,
+            Ok(Some(kept)) if kept.is_object() => {
                 machines.extend(holding(state, &name));
                 None
             }
