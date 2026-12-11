@@ -95,8 +95,7 @@ pub fn call(method: &str, query: &[(&str, &str)]) -> Option<Value> {
 /// gateway answered with an error of its own, or its text isn't an
 /// answer of Slack's.
 pub fn said(body: &str) -> Result<Value, Refused> {
-    let unreachable =
-        |why: &str| Refused::Unreachable(format!("the tool gateway's answer {why}"));
+    let unreachable = |why: &str| Refused::Unreachable(format!("the tool gateway's answer {why}"));
     let answers = std::iter::once(body.trim()).chain(
         body.lines()
             .filter_map(|line| line.strip_prefix("data:"))
@@ -177,9 +176,10 @@ impl Slack {
                 "the tool gateway answered {status}"
             )));
         }
-        let body = answer.body_mut().read_to_string().map_err(|error| {
-            Refused::Unreachable(format!("the tool gateway's answer: {error}"))
-        })?;
+        let body = answer
+            .body_mut()
+            .read_to_string()
+            .map_err(|error| Refused::Unreachable(format!("the tool gateway's answer: {error}")))?;
         said(&body)
     }
 }

@@ -99,8 +99,11 @@ fn what_cells_sense_of_slack_is_read_through_a_gateway_as_with_a_sign_in_of_its_
         );
     }
     assert!(
-        heard.iter().all(|heard| heard.headers.iter().any(|header| header
-            .eq_ignore_ascii_case(&format!("authorization: Bearer {LENT}")))),
+        heard
+            .iter()
+            .all(|heard| heard.headers.iter().any(
+                |header| header.eq_ignore_ascii_case(&format!("authorization: Bearer {LENT}"))
+            )),
         "every call carries the token lent: {heard:?}"
     );
     assert_eq!(

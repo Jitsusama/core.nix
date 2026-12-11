@@ -118,7 +118,10 @@ fn sense_through(mut sense: Sense, team: &str, gateway: &str, token: &Path, ever
         let lent = std::fs::read_to_string(token).is_ok_and(|lent| !lent.trim().is_empty());
         if lent {
             if unlent {
-                eprintln!("<5>a token for the gateway is lent in {} again", token.display());
+                eprintln!(
+                    "<5>a token for the gateway is lent in {} again",
+                    token.display()
+                );
             }
             sense.round(&slack, &account, &said, &listed, &mut std::io::stderr());
         } else if !unlent {

@@ -6,7 +6,10 @@ use crate::Refused;
 #[test]
 fn a_channels_newest_message_is_asked_of_the_gateways_channel_reader_as_slacks_json() {
     assert_eq!(
-        call("conversations.history", &[("channel", "C2"), ("limit", "1")]),
+        call(
+            "conversations.history",
+            &[("channel", "C2"), ("limit", "1")]
+        ),
         Some(json!({
             "name": "slack_read_channel",
             "arguments": {"channel_id": "C2", "limit": 1, "format": "json"},
@@ -19,7 +22,11 @@ fn a_threads_newest_reply_is_asked_of_the_gateways_thread_reader_by_its_stamp() 
     assert_eq!(
         call(
             "conversations.replies",
-            &[("channel", "C2"), ("ts", "1796490000.000100"), ("limit", "1")],
+            &[
+                ("channel", "C2"),
+                ("ts", "1796490000.000100"),
+                ("limit", "1")
+            ],
         ),
         Some(json!({
             "name": "slack_read_thread",
@@ -50,10 +57,17 @@ fn nothing_but_the_three_reads_is_ever_asked_of_the_gateway() {
     for (method, query) in [
         ("search.messages", &[("query", "in:@ada")][..]),
         ("users.info", &[("user", "U7")][..]),
-        ("chat.postMessage", &[("channel", "C2"), ("text", "hello")][..]),
+        (
+            "chat.postMessage",
+            &[("channel", "C2"), ("text", "hello")][..],
+        ),
         ("client.counts", &[][..]),
     ] {
-        assert_eq!(call(method, query), None, "{method} is asked of nobody here");
+        assert_eq!(
+            call(method, query),
+            None,
+            "{method} is asked of nobody here"
+        );
     }
 }
 
@@ -69,7 +83,10 @@ fn a_field_the_mapping_does_not_name_or_a_limit_that_is_no_number_is_never_sent(
          unasked"
     );
     assert_eq!(
-        call("conversations.history", &[("channel", "C2"), ("limit", "one")]),
+        call(
+            "conversations.history",
+            &[("channel", "C2"), ("limit", "one")]
+        ),
         None
     );
 }
@@ -98,7 +115,10 @@ fn slacks_own_answer_is_read_from_the_text_the_gateway_answers_with() {
 fn an_answer_sent_as_server_sent_events_is_read_the_same() {
     let slack = r#"{"ok": true, "messages": []}"#;
     let events = format!("event: message\ndata: {}\n\n", answer(slack, false));
-    assert_eq!(said(&events).ok(), Some(json!({"ok": true, "messages": []})));
+    assert_eq!(
+        said(&events).ok(),
+        Some(json!({"ok": true, "messages": []}))
+    );
 }
 
 #[test]
@@ -117,8 +137,7 @@ fn a_gateway_that_answers_no_answer_of_slacks_is_slack_out_of_reach() {
         answer("the gateway could not reach Slack", true),
         answer(r#"{"messages": []}"#, false),
         answer(r#"[{"ok": true}]"#, false),
-        json!({"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "message": "no"}})
-            .to_string(),
+        json!({"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "message": "no"}}).to_string(),
         json!({"jsonrpc": "2.0", "id": 2, "result": {"content": []}}).to_string(),
         "<html>busy</html>".to_owned(),
         String::new(),

@@ -108,7 +108,10 @@ struct StandIn {
 fn as_slack_was_asked(body: &[u8]) -> String {
     let call: serde_json::Value = serde_json::from_slice(body).unwrap_or_default();
     let tool = call.pointer("/params/name").and_then(|tool| tool.as_str());
-    let given = call.pointer("/params/arguments").cloned().unwrap_or_default();
+    let given = call
+        .pointer("/params/arguments")
+        .cloned()
+        .unwrap_or_default();
     let field = |name: &str| match given.get(name) {
         Some(serde_json::Value::String(text)) => text.clone(),
         Some(other) => other.to_string(),
@@ -121,11 +124,13 @@ fn as_slack_was_asked(body: &[u8]) -> String {
         ),
         "slack_read_thread" => (
             "conversations.replies",
-            &[("channel", "channel_id"), ("ts", "message_ts"), ("limit", "limit")],
+            &[
+                ("channel", "channel_id"),
+                ("ts", "message_ts"),
+                ("limit", "limit"),
+            ],
         ),
-        "slack_read_conversation_info" => {
-            ("conversations.info", &[("channel", "channel_id")])
-        }
+        "slack_read_conversation_info" => ("conversations.info", &[("channel", "channel_id")]),
         _ => ("unknown", &[]),
     };
     let named = given.as_object().map_or(0, serde_json::Map::len);
