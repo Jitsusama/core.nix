@@ -293,8 +293,10 @@ async fn a_lane_in_a_hold_its_node_started_in_the_agent_fence_is_refused_as_fenc
         "it senses what is open to every cell alone"
     );
     let refused = format!(
-        "mycelium: a sense of 7WRKR1 (sense@1) isn't taken: {OSPREY} isn't open on this \
-         machine to a cell that runs fenced"
+        "mycelium: a sense of 7WRKR1 (sense@1) isn't taken: {OSPREY} isn't open on this machine to \
+         a cell that runs fenced: the fence is why, and no ask of a cell under it lifts that, nor \
+         is it the person's to do by hand: tell your orchestrator, as a finding, that a cell that \
+         runs fenced wants {OSPREY}"
     );
     assert!(
         crate::lines::said().contains(&refused),
