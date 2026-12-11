@@ -2835,19 +2835,15 @@ impl Returned {
     /// build reads. A word left out or said as null is none said.
     /// Holds that are no list are none, and anything among them but
     /// a string is left out; a return that doesn't read is none; and
-    /// anything but a map of words says neither. Each of those is
-    /// noted by its key.
+    /// anything but a map of words, null among it, says neither. Each
+    /// of those is noted by its key.
     fn read(said: serde_json::Value) -> Self {
         use serde_json::Value;
-        let mut words = match said {
-            Value::Object(words) => words,
-            Value::Null => return Self::default(),
-            _ => {
-                return Self {
-                    unread: vec![Unread::Entry],
-                    ..Self::default()
-                };
-            }
+        let Value::Object(mut words) = said else {
+            return Self {
+                unread: vec![Unread::Entry],
+                ..Self::default()
+            };
         };
         let mut unread = Vec::new();
         let held_before = match words.remove("held_before") {
