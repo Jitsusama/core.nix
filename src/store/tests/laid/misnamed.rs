@@ -60,9 +60,10 @@
 //! named, and the case that a file of two links is read under
 //! neither of its names, end at once and hold nothing.
 //!
-//! No case here runs a closed folder, a look the folder fails, a
-//! file written whole between the folder's looks, or a file whose
-//! name ends in other letters than the suffix's own.
+//! No case here runs a closed folder, a look the folder fails
+//! (`symlinked.rs` runs one, at a symbolic link), a file written
+//! whole between the folder's looks, or a file whose name ends in
+//! other letters than the suffix's own.
 //!
 //! The row of our own review of the pins in `stray.rs` (10 December
 //! 2026), which the seat that reads for the machines' safety ranked
@@ -73,7 +74,7 @@ use crate::store::out_of_reach_of_unclaimed;
 
 /// A store on a mesh whose presence folder is the account's alone,
 /// with that folder.
-fn alone() -> (tempfile::TempDir, Folders, PathBuf) {
+pub(super) fn alone() -> (tempfile::TempDir, Folders, PathBuf) {
     let (dir, mesh, claims) = unopened();
     for own in ["presence", "messages"] {
         fs::set_permissions(mesh.join(own), fs::Permissions::from_mode(0o755)).expect("its own");
@@ -92,18 +93,18 @@ fn folds(folder: &Path) -> bool {
 }
 
 /// What a presence of `session` carried from skiff says.
-fn carried(session: &str) -> Value {
+pub(super) fn carried(session: &str) -> Value {
     json!({"session": session, "machine": "skiff", "addresses": ["LONE01"],
            "groups": [], "state": "listening"})
 }
 
 /// What a session `tern01` says of itself, on whichever machine.
-fn tern01() -> Value {
+pub(super) fn tern01() -> Value {
     json!({"session": "tern01", "addresses": ["TERN01"], "groups": [], "state": "listening"})
 }
 
 /// The session of each presence `store` reads, in order.
-fn sessions_of(store: &Folders) -> Vec<String> {
+pub(super) fn sessions_of(store: &Folders) -> Vec<String> {
     let mut sessions: Vec<String> = (store.presences().into_iter())
         .map(|presence| presence.session)
         .collect();
