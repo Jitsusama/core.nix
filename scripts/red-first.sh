@@ -877,9 +877,11 @@ named() {
 # and gained one stood unchanged. An attribute is one all the
 # same where a `/* */` comment stands before it on its line, or
 # shuts there with no `//` before the mark, and a line that opens
-# with one is one whatever a comment on it holds: until the change
-# after the next, `#[ignore] // why */` was read from past its
-# mark and so was none. Its brackets are counted on its lines less
+# with one, or stands in one laid over lines, is read whole and
+# never from past a mark: until the change after the next,
+# `#[ignore] // why */` was read from past its mark and so was
+# none, and so was an attribute's own line whose string held one.
+# Its brackets are counted on its lines less
 # their comments and the strings a line holds whole, never below
 # none, and anew in each file: until the change after that one, a
 # comment before `#[ignore]` on its line hid it, a `]` in a string
@@ -1009,9 +1011,9 @@ stood_by() {
       probe = line
       gsub(/"([^"\\]|\\.)*"/, "", probe)
       at = index(probe, "*/")
-      if (!veil[s] && at && !index(substr(probe, 1, at), "/*") &&
-        !index(substr(probe, 1, at), "//")) probe = substr(probe, at + 2)
       plain = !veil[s] && line ~ /^[[:space:]]*#\[/
+      if (!plain && high[s] <= 0 && !veil[s] && at && !index(substr(probe, 1, at), "/*") &&
+        !index(substr(probe, 1, at), "//")) probe = substr(probe, at + 2)
       bare = bared(s, probe)
       if (high[s] > 0 || plain || bare ~ /^[[:space:]]*#\[/) {
         over[s] = over[s] line "\n"
