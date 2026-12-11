@@ -72639,6 +72639,30 @@ exec sleep 30 >/dev/null 2>&1
         assert_eq!(timed_in(dir.path()), Vec::new(), "no fork was begun");
     }
 
+    // The address a session is listed by names it before any other a
+    // session says it goes by, so a name that found one session still
+    // finds that one, whatever another comes to list.
+    #[tokio::test]
+    async fn a_fork_names_the_session_listed_by_an_address_before_one_that_only_says_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[("s-far", "SHARED", "tern")], By::Person);
+        skiff.store.start_here(
+            "s-here",
+            json!({"session": "s-here", "addresses": ["OTHER1", "SHARED"], "groups": [],
+                   "busy": false, "state": "listening", "quest": "QEST-1",
+                   "at": jiff::Timestamp::now().to_string(),
+                   "cwd": dir.path().join("harbour")}),
+            true,
+        );
+        skiff.read_sessions();
+        assert_eq!(
+            skiff.fork(fork_of("shared")).await,
+            Err("shared runs on tern, whose node keeps its log: fork it from there".to_owned()),
+            "the one listed by it is the one named"
+        );
+        assert_eq!(timed_in(dir.path()), Vec::new(), "no fork was begun");
+    }
+
     // KP0L6A, 28 November: a fork is judged as a reopening, so an agent
     // that couldn't reopen the session can't fork it; and its first words
     // must read as a prompt.
