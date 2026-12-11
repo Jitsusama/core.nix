@@ -252,41 +252,23 @@ fn fields_of(said: &Value, at: &str, into: &mut BTreeSet<String>) {
 // by hand and a field it leaves out is told of no record, so the
 // table's own case can pass while the file falls behind the guard's
 // list. Here each line of that list that stands unmarked is a field
-// of the file, and the file has no other but those the daemon adds as
-// it serves, which are whatever its record has that the account told
-// doesn't.
+// of the file. That the file has no other field wants no case here:
+// it is the record served, which the case above holds, and the table
+// tells only what the list names, which
+// `each_field_the_command_answers_is_told_or_named_as_left_out` holds.
 #[test]
 fn the_record_the_pages_tests_draw_says_each_field_the_guards_list_names_as_told() {
-    let paths = |said: &Value| {
-        let mut found = BTreeSet::new();
-        fields_of(said, "", &mut found);
-        found
-    };
-    let told = paths(&told::told(&account(), &told::ACCOUNT));
-    let added: BTreeSet<String> = paths(&served_of_the_root())
-        .difference(&told)
-        .cloned()
-        .collect();
-    let listed: BTreeSet<String> = ANSWERED
+    let mut kept = BTreeSet::new();
+    fields_of(&drawn(), "", &mut kept);
+    let missing: Vec<&str> = ANSWERED
         .lines()
         .filter(|line| !line.starts_with('#') && !line.is_empty() && !line.contains(' '))
-        .map(str::to_owned)
+        .filter(|line| !kept.contains(*line))
         .collect();
-    let kept = paths(&drawn());
-    let missing: Vec<&String> = listed.difference(&kept).collect();
     assert!(
         missing.is_empty(),
         "the guard's list names {missing:?} as told, which the record the page's tests draw \
          doesn't say: say each in `account()` and in the file"
-    );
-    let unlisted: Vec<&String> = kept
-        .iter()
-        .filter(|field| !listed.contains(*field) && !added.contains(*field))
-        .collect();
-    assert!(
-        unlisted.is_empty(),
-        "the record the page's tests draw says {unlisted:?}, which the guard's list doesn't \
-         name as told and the daemon doesn't add as it serves"
     );
 }
 
