@@ -7,7 +7,7 @@
 //! keeps the window, and tries again while the host is still down.
 
 use std::fs;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
@@ -18,6 +18,8 @@ use std::time::Duration;
 use mycelium::hold::holder::GONE_AGAIN;
 use mycelium::hold::{Said, socket, watch};
 use mycelium::record;
+
+mod timed;
 
 /// How long anything here has to happen before the test gives up.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -112,23 +114,6 @@ fn holder(home: &Path) -> Running {
     Running(holder)
 }
 
-/// Reads `from` into `buffer` as [`Read::read`] does, and again
-/// where a read was interrupted. A read under a timeout ends so,
-/// nothing read, when the word of a signal wakes its thread, as the
-/// end of another case's child does while the thread that started
-/// it starts one more. Taken for the window's end, it failed a case
-/// whose window, holder and join all stood, well inside its patience
-/// (a gate of 10 December 2026, and 5 of 360 runs of the window
-/// cases twelve at once).
-fn read_through(from: &mut impl Read, buffer: &mut [u8]) -> std::io::Result<usize> {
-    loop {
-        match from.read(buffer) {
-            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
-            read => return read,
-        }
-    }
-}
-
 /// A window joined to the holder, keeping what it has been shown past
 /// each thing looked for, so the next look sees it.
 struct Window {
@@ -195,9 +180,6 @@ impl Window {
     /// that run's own words: one drawn for an earlier run is never taken
     /// for it.
     fn sees_then(&mut self, first: &str, then: &str, patience: Duration) {
-        self.stream
-            .set_read_timeout(Some(patience))
-            .expect("the window's patience is set");
         let mut buffer = [0u8; 4096];
         loop {
             let after = self.unseen.find(first).map(|at| at + first.len());
@@ -207,12 +189,13 @@ impl Window {
                 self.unseen.drain(..end);
                 return;
             }
-            let read = read_through(&mut self.stream, &mut buffer).unwrap_or(0);
-            assert!(
-                read > 0,
-                "the window never showed {first:?} then {then:?}; it showed {:?}",
-                self.unseen
-            );
+            let read = timed::read(&mut self.stream, &mut buffer, patience);
+            let Ok(read @ 1..) = read else {
+                panic!(
+                    "the window never showed {first:?} then {then:?}; it showed {:?}, its last read {read:?}",
+                    self.unseen
+                )
+            };
             self.unseen
                 .push_str(&String::from_utf8_lossy(&buffer[..read]));
         }
@@ -223,11 +206,8 @@ impl Window {
     /// comes after: a run's late words, and the holder's line drawn again
     /// after them, are never taken for the next run's.
     fn quiets(&mut self, still: Duration) {
-        self.stream
-            .set_read_timeout(Some(still))
-            .expect("the window's patience is set");
         let mut buffer = [0u8; 4096];
-        while read_through(&mut self.stream, &mut buffer).is_ok_and(|read| read > 0) {}
+        while timed::read(&mut self.stream, &mut buffer, still).is_ok_and(|read| read > 0) {}
         self.unseen.clear();
     }
 
