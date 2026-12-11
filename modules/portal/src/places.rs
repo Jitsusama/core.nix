@@ -76,7 +76,7 @@ const FOLDERS: Duration = Duration::from_millis(300);
 
 /// The refs a repository's trunk is looked for among, as git matches
 /// them: a main or a master, a remote's or its own. The remote is
-/// whichever it has, World's being `delta` and not `origin`.
+/// whichever it has, since not every one is named `origin`.
 const TRUNKS: [&str; 4] = [
     "refs/remotes/*/main",
     "refs/heads/main",
@@ -577,7 +577,7 @@ mod tests {
         assert_eq!(found("~/src/core"), ["~/src/core", "~/src/core.nix"]);
         // A zone of a checkout the node doesn't list, and a folder
         // outside every place, find nothing.
-        assert_eq!(found("//areas/scm/delta"), [""; 0]);
+        assert_eq!(found("//areas/tide/pool"), [""; 0]);
         assert_eq!(found("/home/joel/Documents"), [""; 0]);
         // No repository is an answer too, before every place and only
         // where it begins with what he typed, whatever its case; it
@@ -655,8 +655,8 @@ mod tests {
     fn a_repository_s_folders_are_read_from_the_trunk_it_has_or_say_why_not() {
         fn git(words: &[&str]) -> Result<String, String> {
             match words.join(" ") {
-                words if words == REFS => Ok("refs/remotes/delta/main\n".to_owned()),
-                words if words == format!("{TREE} refs/remotes/delta/main") => {
+                words if words == REFS => Ok("refs/remotes/kestrel/main\n".to_owned()),
+                words if words == format!("{TREE} refs/remotes/kestrel/main") => {
                     Ok("docs\0".to_owned())
                 }
                 words => Err(format!("fatal: git was asked {words}")),
@@ -667,7 +667,7 @@ mod tests {
                 "refs/heads/main\nrefs/remotes/origin/main\n",
                 "refs/remotes/origin/main",
             ),
-            ("refs/remotes/delta/main\n", "refs/remotes/delta/main"),
+            ("refs/remotes/kestrel/main\n", "refs/remotes/kestrel/main"),
             (
                 "refs/remotes/fork/main\nrefs/remotes/origin/main",
                 "refs/remotes/origin/main",
@@ -685,10 +685,10 @@ mod tests {
         for (refs, read) in trunks {
             assert_eq!(trunk(refs), Some(read), "the trunk among {refs:?}");
         }
-        let (delta, asked) = places(git);
+        let (hosted, asked) = places(git);
         // A zone's folders are read from its own folder, where git
         // lists what is below it.
-        let found = delta.complete("//system/reef/");
+        let found = hosted.complete("//system/reef/");
         assert_eq!(found.as_deref(), Ok(&["//system/reef/docs".to_owned()][..]));
         let asked: Vec<String> = asked.lock().expect("what was asked").clone();
         let from = "git Some(\"/home/joel/src/reef-build/system/reef\") ";
@@ -731,7 +731,7 @@ mod tests {
             ("~/Documents/notes", "/home/joel/Documents/notes"),
             ("~", "/home/joel"),
             ("~kelp/src", "~kelp/src"),
-            ("//areas/scm/delta", "//areas/scm/delta"),
+            ("//areas/tide/pool", "//areas/tide/pool"),
             ("reef", "reef"),
             ("/srv/work", "/srv/work"),
         ];
