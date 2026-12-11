@@ -477,6 +477,11 @@ Scope {
         const listedRows = listedAs(composed);
         const puttingAt = KeyTimes.now();
         matches = listedRows;
+        // Which rows these are and the spell they were listed in, for home
+        // kept from them (keepHome): one only where the card is up, as a
+        // list made shut says none.
+        foundRows = matches;
+        foundSpell = (open || opening) && !keeping ? spellNow() : -1;
         const selectingAt = KeyTimes.now();
         const drawerPutting = drawerJoining;
         // An answer only started gives way to a name that starts the same,
@@ -12185,9 +12190,10 @@ Scope {
             // Whether, closed, it holds home kept for the next opening.
             kept: root.homeHeld,
             // Whether the screen may be shared, as it may until niri has
-            // said its casts, so a chord opens home, and every kept place
-            // not listed afresh, whole (Wanted.keptPlaceListed), and a case
-            // timing one kept waits for this to be false.
+            // said its casts, so the first chord under it opens home, and
+            // every kept place not listed afresh, whole
+            // (Wanted.keptPlaceListed), and a case timing one kept waits
+            // for this to be false.
             shared: root.screenShared(),
             path: root.path,
             // Whether each of the path's steps is said whole in the field.
@@ -12827,12 +12833,13 @@ Scope {
         // whole, saying why, so a call's slower chord reads apart from a
         // lost kept place (Wanted.keptPlaceListed).
         const shared = screenShared();
+        const card = shared === false ? null : { spell: kept.spell, now: shareSpell,
+            rows: Wanted.keptRows(kept.held, kept.matches) };
         const how = Wanted.keptPlaceListed({ listed: source?.keptListed === true, asNow: asNow,
-            named: listedNow === true, led: kept.led === true, shared: shared,
-            card: shared === false ? null : { spell: kept.spell, now: shareSpell,
-                rows: Wanted.keptRows(kept.held, kept.matches) } });
+            named: listedNow === true, led: kept.led === true, shared: shared, card: card });
         if (how === "") {
-            console.info(`launcher: ${name} opened afresh, as ${sharedWhy()}`);
+            console.info(`launcher: ${name} opened afresh, as ${sharedWhy()}, its card`
+                + ` ${Wanted.keptUnseen(card)}`);
             return false;
         }
         // Making its rows and giving them to the card are lapped apart from
@@ -13743,22 +13750,43 @@ Scope {
     // what's kept where it can be (opening), or else made whole first, as
     // the first opening since the shell started is, with nothing kept.
     function toggled() {
+        openedShared = false;
+        if (opening) {
+            unopened();
+            return;
+        }
+        if (open) {
+            open = false;
+            return;
+        }
         // While the screen may be shared, home opens whole, never from a
         // card kept before the share, which can name a waiting ask or a
         // copy; from one found under it, it's drawn as kept, as ever
-        // (Wanted.opensKept). That opening isn't one said whole.
-        openedShared = !open && !opening && !Wanted.opensKept(screenShared(),
-            { spell: homeKeptSpell, now: shareSpell, rows: homeKept });
+        // (Wanted.opensKept). That opening isn't one said whole. Home
+        // found unheld is held again from rows that may be others than
+        // those judged (homeRescued, keepHome), so what it then holds is
+        // judged too, and no card is drawn that wasn't.
+        let drawn = homeKeptSeen();
+        if (drawn && !homeHeld)
+            drawn = homeRescued() && homeKeptSeen();
         if (openedShared)
-            console.info(`launcher: home opened afresh, as ${sharedWhy()}`);
-        if (opening)
-            unopened();
-        else if (open)
-            open = false;
-        else if (!openedShared && (homeHeld || homeRescued()))
+            console.info(`launcher: home opened afresh, as ${sharedWhy()}, its card`
+                + ` ${Wanted.keptUnseen(homeCard())}`);
+        if (drawn)
             beginOpening();
         else
             wakeOpen();
+    }
+    // Home's kept rows with the spell they say and the one it is now, as
+    // Wanted.keptUnderShare reads a card.
+    function homeCard() {
+        return { spell: homeKeptSpell, now: shareSpell, rows: homeKept };
+    }
+    // Whether what's seeing the screen may see home as it's kept now,
+    // noting an opening it may not as one opened for the share.
+    function homeKeptSeen() {
+        openedShared = !Wanted.opensKept(screenShared(), homeCard());
+        return !openedShared;
     }
     property bool openedShared: false
     // Whether another program may be seeing the screen, as Asks and Copies
@@ -13775,7 +13803,16 @@ Scope {
         shareSpell += 1;
         Qt.callLater(sharedMidOpening);
     }
-    // How many times the screen has turned between shared and not since
+    // niri saying its casts, or no longer saying them, turns the spell
+    // too, though the screen may be shared on both sides of it: Asks makes
+    // each row again then, its hidden ones worded for niri's word before
+    // and for the share after, so a card kept before would draw an ask as
+    // waiting on niri under a share niri has named (a council,
+    // 2026-12-11). It costs one whole opening after niri first speaks.
+    readonly property bool castsSaid: Niri.castsHeard === true
+    onCastsSaidChanged: shareSpell += 1
+    // How many times the screen has turned between shared and not, or
+    // niri between saying its casts and not (castsSaid), since
     // the shell started, so what's kept can say which spell of sharing its
     // rows were made in (spellNow). It reads the binding the sources' own
     // hiding reads the like of, so a share that ends and another that
@@ -14421,9 +14458,17 @@ Scope {
     property var homeKept: []
     // The spell of sharing home was found in as an opening kept it
     // (spellNow), by which a chord under a share may draw it as kept. Home
-    // kept any other way, as the shell warms, says none, so the first
-    // chord under a share opens whole.
+    // kept from rows the card listed since, as its sources woke, says the
+    // spell those were listed in (foundRows, foundSpell). Kept any other
+    // way it says none (keepHome, Wanted.spellKept): as the shell warms,
+    // or from rows put back that no search with the card up listed, so a
+    // chord after either opens whole under a share.
     property int homeKeptSpell: -1
+    // The rows the top level last listed, and the spell of sharing they
+    // were listed in (spellNow) where the card was up, -1 where it was
+    // shut or keeping.
+    property var foundRows: null
+    property int foundSpell: -1
     // Whether the opening under way is into a place, by its chord (into).
     property bool openingInto: false
     property bool homeHeld: false
@@ -15169,7 +15214,11 @@ Scope {
         }
         // Home found while shut, as the shell starts (warmNext), is kept as
         // an opening's find is, so the first chord after a restart goes into
-        // its place alone rather than finding home again on its way.
+        // its place alone rather than finding home again on its way. Rows
+        // that aren't the ones an opening found say no spell, so the
+        // stamp is never read of rows it wasn't written beside.
+        homeKeptSpell = Wanted.spellKept(home, { rows: homeKept, spell: homeKeptSpell },
+            { rows: foundRows, spell: foundSpell });
         homeKept = home;
         keeping = true;
         try {

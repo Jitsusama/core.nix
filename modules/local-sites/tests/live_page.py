@@ -151,6 +151,41 @@ requestAnimationFrame(seeing);"""
 # help.js presses the head's "?" and closes the list it opens, and first.js reads the
 # first screen at the window the tab was opened at.
 PAGE_CHECKS = ["gate.js", "help.js", "first.js", "layout.js", "svgtext.js"]
+# The rules of the skill's rest.js, by the words its lines open with: what an interface shows
+# before anything is pressed that it shouldn't.
+EXPLAINS, TWICE, FIRST_CUT, OVER = (
+    "explains at rest",
+    "said twice",
+    "first thing cut",
+    "words over words",
+)
+PHONE, DESK = SIZES[0][0], SIZES[-1][0]
+# The rules each live page still broke when all eight were first measured, on 11 December
+# 2026, by the name its test mounts it under and the window's width; the home, mounted at
+# the root, broke none. A page is held to exactly its entry: a fault not listed fails, and
+# so does a rule listed that the page now keeps, so take each off as its page is mended,
+# and a mended page can't slip back. Nothing joins the list: a page not named keeps every
+# rule, and a rule put back is a way past the hold that review alone catches.
+AT_REST_STILL: dict[str, dict[int, frozenset[str]]] = {
+    "code": {PHONE: frozenset({EXPLAINS}), DESK: frozenset({EXPLAINS})},
+    "disk": {PHONE: frozenset({EXPLAINS, FIRST_CUT}), DESK: frozenset({EXPLAINS, FIRST_CUT})},
+    "forage": {
+        PHONE: frozenset({EXPLAINS, TWICE, FIRST_CUT}),
+        DESK: frozenset({EXPLAINS, TWICE}),
+    },
+    "mycelium": {PHONE: frozenset({TWICE}), DESK: frozenset({TWICE})},
+    "system": {PHONE: frozenset({EXPLAINS, TWICE}), DESK: frozenset({EXPLAINS, TWICE})},
+    # Murmurs, as its test mounts it.
+    "web": {PHONE: frozenset({EXPLAINS, FIRST_CUT}), DESK: frozenset({EXPLAINS})},
+}
+# A rule a page breaks only at times, which it may show and doesn't owe, so its test is
+# neither red by the clock nor excused for good. The network's drawing sets how long ago
+# its speed was measured beside the next card's label, and the age is told from the clock:
+# "1122 days, 23 hours ago" ran 9 px into the label, and an hour later "1123 days ago"
+# cleared it. Take it off once the drawing gives the age room at any length.
+AT_REST_AT_TIMES: dict[str, dict[int, frozenset[str]]] = {
+    "network": {DESK: frozenset({OVER})},
+}
 # Where the head's "?" stands with the page at its top: said empty when it is in the page's
 # top corner, at the top edge and a target's width or less from the far one, and otherwise
 # said where it is. A head under a mark or in a narrow column once kept it in its own corner,
@@ -694,20 +729,45 @@ class Opened:
             return False
         return any(words in line and at >= since for words, since in self.expected)
 
-    def passes_the_skills_checks(self) -> None:
+    def passes_the_skills_checks(self, *, fed: bool = True) -> None:
         """Hold the page to the web-design skill's checks, each finding nothing.
 
-        The head's "?" is held to the page's top corner first, the same place on every page,
-        and its list to edging the keys that act when pressed and no others.
+        What the page shows at rest is read first, before a check presses or opens anything,
+        and held to the rules it still breaks (AT_REST_STILL, and AT_REST_AT_TIMES for one
+        that comes and goes with its data). A test that opens the page
+        with nothing feeding it, its daemon away or its node quiet, says `fed=False`: the
+        page may then break no rule but those listed, and owes none of them, since a list
+        that isn't drawn can't be cut. The head's "?" is then held to the page's top corner,
+        the same place on every page, and its list to edging the keys that act when pressed
+        and no others.
         """
         skill = Path(os.environ["WEB_SKILL"])
         self.unfolded = True
+        self.holds_at_rest(self.page.evaluate((skill / "rest.js").read_text()), fed=fed)
         for held in (HELP_CORNER, KEYS_EDGED):
             astray = self.page.evaluate(held)
             assert astray == "", f"{astray} at {self.size} in the {self.look} look"
         for check in PAGE_CHECKS:
             found = self.page.evaluate((skill / check).read_text())
             assert found == [], f"{check} at {self.size} in the {self.look} look found {found}"
+
+    def holds_at_rest(self, found: list[str], *, fed: bool) -> None:
+        """Hold the page to what rest.js `found` on it: no rule but its listed ones, and those owed.
+
+        Apart from the browser, so its own test can hand it an answer no page gave.
+        """
+        mount = urlsplit(self.address).path.strip("/").partition("/")[0]
+        width = self.size[0]
+        still = AT_REST_STILL.get(mount, {}).get(width, frozenset())
+        may = still | AT_REST_AT_TIMES.get(mount, {}).get(width, frozenset())
+        new = [line for line in found if line.partition(":")[0] not in may]
+        where = f"at {self.size} in the {self.look} look"
+        assert new == [], f"rest.js {where} found {new}"
+        kept = sorted(still - {line.partition(":")[0] for line in found})
+        assert not fed or kept == [], (
+            f"the page under /{mount} no longer shows {kept} {where}: take that off its entry "
+            "at this width in live_page.py's AT_REST_STILL, so it can't come back"
+        )
 
     def holds_every_pixel(self) -> None:
         """Hold the page to the pixels, words and names probes: width, shift, type, contrast, names.

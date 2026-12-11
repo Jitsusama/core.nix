@@ -127,6 +127,9 @@ by its deadline:
   after Shift+Escape there it holds Escape alone, spelled the same way,
   which takes kitty telling the two apart and the portal sending the cell
   its own;
+- after Escape there, I, then A, then g and i each give that cell the keys
+  as i did, Escape taking them back between, which takes every key his
+  editor begins typing with on a line beginning it here;
 - after Escape, [ and b the window is titled by the cell over that
   one in the finder's list, the one whose turn was the next newer, which
   takes the cells he goes round being in the list's order: by their names
@@ -199,12 +202,18 @@ look's whole file out of its quest's folder, here the one his launcher
 runs, and handing the opener the copy and never the path the look names;
 unless Return on that row lists the look's answers under a row that opens
 it, `-` puts the list of looks back with that look still in it, Return
-again and `jj` and Return have the row under the line say its session is
-told he picked the second answer by its label, nothing more handed to the
-opener, and the list, no key pressed, says no look has come, which takes
-the portal going a level in from a look that offers answers, sending
-nothing as he leaves it, and answering by the look's id with the answer's
-own words;
+again has its side, which says more than its rows hold, count the lines
+under them and say nothing yet of what Return does, Shift+Down pages it
+on to where it says that with the lines above counted, Shift+Up pages it
+back to its top, `jj` and Shift+Down have it say Return picks the second
+answer, and Return has the row under the line say its session is told he
+picked that answer by its label, nothing more handed to the opener, and
+the list, no key pressed, says no look has come, which takes the portal
+going a level in from a look that offers answers, sending nothing as he
+leaves it, kitty telling Shift held with an arrow from the arrow alone,
+the portal paging a side by the keys his editor's finder pages its
+preview by and beginning the side of each row he comes to at its top, and
+answering by the look's id with the answer's own words;
 and unless Escape, `:q` and Return close that window as well.
 
 Then a third portal is run in a kitty of its own, with no name, and the walk
@@ -446,6 +455,10 @@ OPENS_IT = "Open it"
 # answer's row.
 RETURN_OPENS = "Return: open it"
 RETURN_PICKS = 'Return: pick "The second room"'
+# What the last row of that side says while it holds more lines than it has
+# rows for, after their count, and its first once it is paged on.
+MORE_LINES = "more lines"
+LINES_ABOVE = "lines above"
 PICKED_IT = 'Keys for Rooms, Cut by the Node is told you picked "The second room"'
 # The address of the cell the fourth window is asked for, whose session's
 # log is written here, and the title the stand-in node gives that cell; its
@@ -467,6 +480,8 @@ NO_LOOK = "no look has come from the node"
 # word that heads the finder's list.
 CELL = "insert"
 FINDER = "Cells"
+# The other keys his editor begins typing with on a line, each as it is typed.
+TYPES = ("I", "A", "gi")
 # Every mode the portal's line names, and what the row under it opens with
 # while something is typed there: a command, a search either way, or a place
 # asked for.
@@ -642,6 +657,10 @@ REALM = "check"
 ENDING = ("sh", "-c", '"$@"; echo "$?" > "$0"')
 # Shift held around Escape, as wtype is told it.
 SHIFT_ESCAPE = ("-M", "shift", "-k", "Escape", "-m", "shift")
+# Shift held around the arrows down and up, the keys his editor's finder
+# pages its preview by.
+SHIFT_DOWN = ("-M", "shift", "-k", "Down", "-m", "shift")
+SHIFT_UP = ("-M", "shift", "-k", "Up", "-m", "shift")
 # Ctrl held around f, the key his editor turns a page on by.
 CTRL_F = ("-M", "ctrl", "f", "-m", "ctrl")
 # Ctrl held around e, the key his editor moves its window a line on by.
@@ -1002,6 +1021,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     heard_by_the_cell(desk, pictures)
     press("-k", "Escape")
     held(lambda: opens(NORMAL), "Escape hadn't taken the keys from the chosen cell")
+    by_each_key_that_types(desk)
     among_buffers(desk, pictures, title, left)
     narrowed(pictures)
     desk.closed()
@@ -1142,13 +1162,32 @@ def an_answer_picked(desk: Desk, pictures: Path, handed: Callable[[], list[str]]
     press("-k", "Return")
     held(lambda: shows(OPENS_IT), "Return hadn't listed the look's answers a second time")
     held(
-        lambda: shows(RETURN_OPENS),
-        "on the row that opens a look its side didn't say Return opens it",
+        lambda: shows(MORE_LINES) and not shows(LINES_ABOVE) and not shows(RETURN_OPENS),
+        "a side that says more than its rows hold didn't count the lines under them at its top",
     )
+    press(*SHIFT_DOWN)
+    held(
+        lambda: shows(LINES_ABOVE) and shows(RETURN_OPENS),
+        "Shift+Down hadn't paged a look's side on to where it says Return opens it",
+    )
+    held(lambda: shows(OPENS_IT), "paging a look's side moved the list beside it")
+    shot(pictures, "28c5a-a-look-s-side-paged")
+    press(*SHIFT_UP)
+    held(
+        lambda: shows(MORE_LINES) and not shows(LINES_ABOVE),
+        "Shift+Up hadn't paged a look's side back to its top",
+    )
+    press(*SHIFT_DOWN)
+    held(lambda: shows(LINES_ABOVE), "Shift+Down hadn't paged a look's side on a second time")
     press("jj")
     held(
+        lambda: not shows(LINES_ABOVE),
+        "the side of a row he came to didn't begin at its top",
+    )
+    press(*SHIFT_DOWN)
+    held(
         lambda: shows(RETURN_PICKS) and not shows(RETURN_OPENS),
-        "on an answer's row the look's side didn't say Return picks that answer",
+        "on an answer's row the look's side, paged on, didn't say Return picks that answer",
     )
     press("-k", "Return")
     held(
@@ -1302,6 +1341,17 @@ def heard_by_the_cell(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(ESCAPED), "Shift+Escape hadn't reached the cell as Escape alone")
     held(lambda: opens(CELL), "Shift+Escape had taken the keys from the cell")
     shot(pictures, "29aa-shift-escape-is-the-cells")
+
+
+def by_each_key_that_types(desk: Desk) -> None:
+    """Give the cell the keys by each other key his editor types with, Escape between."""
+    held, opens = desk.held, desk.opens
+    for keys in TYPES:
+        for key in keys:
+            press(key)
+        held(lambda: opens(CELL), f"{keys} hadn't given the chosen cell the keys")
+        press("-k", "Escape")
+        held(lambda: opens(NORMAL), f"Escape hadn't taken the keys back after {keys}")
 
 
 def by_the_wheel(desk: Desk, pictures: Path) -> None:

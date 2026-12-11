@@ -105,24 +105,7 @@ impl Running {
     /// Starts it writing to a terminal of the test's own, `wide`
     /// squares across, as the window runs it.
     fn on_a_terminal(mut asked: Command, wide: u16) -> Self {
-        let (mut ours, mut its) = (0, 0);
-        let mut size = libc::winsize {
-            ws_row: 24,
-            ws_col: wide,
-            ws_xpixel: 0,
-            ws_ypixel: 0,
-        };
-        // Each is asked for as one that may be written, which macOS
-        // has them be and Linux takes as well.
-        let (name, set) = (std::ptr::null_mut(), std::ptr::null_mut());
-        // SAFETY: the two numbers and the size are this function's
-        // own and outlive the call, and no name or settings are
-        // asked for.
-        let opened =
-            unsafe { libc::openpty(&raw mut ours, &raw mut its, name, set, &raw mut size) };
-        assert_eq!(opened, 0, "a terminal is opened");
-        // SAFETY: each is an open descriptor nothing else holds.
-        let (ours, its) = unsafe { (fs::File::from_raw_fd(ours), OwnedFd::from_raw_fd(its)) };
+        let (ours, its) = terminal(wide);
         let program = asked.stdout(its).spawn().expect("the program runs");
         Self::heard(program, ours)
     }
@@ -159,6 +142,32 @@ impl Running {
             }
         }
     }
+}
+
+/// A terminal `wide` squares across: the end its holder reads, and
+/// the end a program writes to.
+fn terminal(wide: u16) -> (fs::File, OwnedFd) {
+    let (mut ours, mut its) = (0, 0);
+    let mut size = libc::winsize {
+        ws_row: 24,
+        ws_col: wide,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+    // Each is asked for as one that may be written, which macOS
+    // has them be and Linux takes as well.
+    let (name, set) = (std::ptr::null_mut(), std::ptr::null_mut());
+    // SAFETY: the two numbers and the size are this function's own
+    // and outlive the call, and no name or settings are asked for.
+    let opened = unsafe { libc::openpty(&raw mut ours, &raw mut its, name, set, &raw mut size) };
+    assert_eq!(opened, 0, "a terminal is opened");
+    // SAFETY: each is an open descriptor nothing else holds.
+    let (ours, its) = unsafe { (fs::File::from_raw_fd(ours), OwnedFd::from_raw_fd(its)) };
+    // The holder's end is kept as a copy of it, which no program
+    // started here is handed as the end first opened is: one that
+    // held its own terminal's far end would keep it from going.
+    let ours = ours.try_clone().expect("the holder's end is copied");
+    (ours, its)
 }
 
 impl Drop for Running {
@@ -314,6 +323,40 @@ fn a_session_with_no_log_here_is_asked_of_the_node_and_written_on_as_it_says_mor
     running.until("It passed.");
 }
 
+/// Where a reader that knows the words that ask for less says it
+/// is caught up, a line as the node says one, in base64: having
+/// said e2 alone with an entry before it, and having said e1, the
+/// log's first.
+const NEWEST: &str = "\
+    eyJ0eXBlIjoiY2F1Z2h0LXVwIiwibGFzdCI6ImUyIiwiZmlyc3QiOiJlMiIsImVhcmxpZXIiOnRydWV9\
+    Cg==";
+const FIRST: &str = "\
+    eyJ0eXBlIjoiY2F1Z2h0LXVwIiwibGFzdCI6ImUxIiwiZmlyc3QiOiJlMSIsImVhcmxpZXIiOmZhbHNl\
+    fQo=";
+
+#[test]
+fn a_record_read_from_its_newest_is_written_again_whole_once_the_talk_before_is_read() {
+    // The newest entry, then the one before it, then nothing gained.
+    let pieces: [&[&str]; 3] = [&[REPLIED, NEWEST], &[TYPED, FIRST], &[]];
+    let (mut running, _folder) = asked_afar("newest", &pieces);
+    running.until("Run the gate");
+    let before = running.written.join("\n");
+    // The newest came a piece before the reader said more is
+    // before it, so it was written once without that said.
+    let (owed, newest) = (before.find("still being read"), before.rfind("It passed."));
+    assert!(
+        owed.is_some() && owed < newest,
+        "its newest first, under what is owed: {before:?}"
+    );
+    running.written.clear();
+    running.until("It passed.");
+    let whole = running.written.join("\n");
+    assert!(
+        !whole.contains("still being read"),
+        "nothing owed: {whole:?}"
+    );
+}
+
 #[test]
 fn a_record_the_node_is_still_saying_is_written_as_far_as_it_has_come() {
     let (mut running, _folder) = asked_afar("coming", &[&[TYPED, HOLD]]);
@@ -341,6 +384,51 @@ fn a_record_the_node_refuses_stays_on_a_terminal_as_a_page_that_says_why_whole()
     thread::sleep(Duration::from_millis(300));
     let ended = running.program.try_wait().expect("it is asked after");
     assert_eq!(ended, None, "the page went from under him");
+}
+
+#[test]
+fn a_page_that_stays_ends_once_its_terminal_is_gone_though_nothing_hangs_up_on_it() {
+    let folder = Folder::of("refused-gone");
+    let refusal = json!({"Err": "kestrel refused the entries"}).to_string();
+    let socket = node(&folder, vec![vec![refusal]]);
+    let mut asked = asked(&folder, "s1");
+    asked.arg("--socket").arg(&socket);
+    // Eighty across is what a terminal that is gone is read as, so
+    // its width never says that it went, and a program that leads
+    // no session, as this one, is sent no hang-up as it goes.
+    let (mut ours, its) = terminal(80);
+    let program = asked.stdout(its).spawn().expect("the program runs");
+    drop(asked);
+    let mut running = Running {
+        program,
+        rows: mpsc::channel().1,
+        written: Vec::new(),
+    };
+    // The page is read here, so the terminal is the test's to close.
+    let shown = thread::spawn(move || {
+        let (mut said, mut piece) = (String::new(), [0; 1024]);
+        while !said.contains("kestrel refused") {
+            let read = ours.read(&mut piece).expect("its terminal is read");
+            said.push_str(&String::from_utf8_lossy(&piece[..read]));
+        }
+        ours
+    });
+    let started = Timed::start();
+    while !shown.is_finished() {
+        assert!(started.within(PATIENCE), "the page was never written");
+        thread::sleep(Duration::from_millis(10));
+    }
+    drop(shown.join().expect("the terminal is given back"));
+    let started = Timed::start();
+    while running
+        .program
+        .try_wait()
+        .expect("it is asked after")
+        .is_none()
+    {
+        assert!(started.within(PATIENCE), "it outlived its terminal");
+        thread::sleep(Duration::from_millis(10));
+    }
 }
 
 #[test]

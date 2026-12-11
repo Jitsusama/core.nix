@@ -47,11 +47,11 @@ function kindOf(target) {
 }
 
 // The look `title` and `target` say, of `kind` where it's one of KINDS, or null where either
-// is missing or the target isn't on the web.
+// is missing or the target is neither on the web nor a page of this machine's own sites.
 function pointing(title, target, kind) {
     const called = String(title ?? "").trim();
     const at = String(target ?? "").trim();
-    if (called === "" || !WEB.test(at)) {
+    if (called === "" || !(WEB.test(at) || LookCopies.sitePage(at))) {
         return null;
     }
     return { title: called, target: at, kind: KINDS.includes(kind) ? kind : kindOf(at) };

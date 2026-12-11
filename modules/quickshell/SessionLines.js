@@ -221,10 +221,11 @@ function markedAway(records, machine) {
 
 // What becomes of a want's bell: "rung"; "held" while he's marked away,
 // since it rang twice in his sleep on 2026-12-10 with nobody to hear it;
-// "stilled" while the shell itself says him away (`shellAway`, which is
-// given Away.qml's `now`: nothing typed or moved for ten minutes with
-// nothing keeping the screen awake, or the shell before this one having
-// said so and no key since); "hushed" while notices are held (`quiet`,
+// "locked" while his screen is, and "stilled" once his keys have been
+// still an hour (`shell`, shellSays' word: the lock as the shell holds
+// it, then Still.qml's `gone`, nothing typed or moved for an hour
+// whatever keeps the screen awake, carried over a restart of the shell,
+// until his next key); "hushed" while notices are held (`quiet`,
 // Quiet.qml's `on`), as they are for as long as a call shares the
 // screen; or "" where no sound is set, which says nothing. Hushed, it
 // said nothing either, so two wants that came in a call with him at his
@@ -232,17 +233,25 @@ function markedAway(records, machine) {
 // 18:06Z). The mark alone was asked, and it says only
 // that he told a session of this machine he was leaving: on 2026-12-11 it
 // read "here", unwritten for fifteen hours, and the bell rang at 06:25Z
-// with the shell saying him away, against his "when i am away it should
-// be silenced" (2026-12-10). One held is never rung later: For You lists
+// with his keys long still, against his "when i am away it should be
+// silenced" (2026-12-10). Ten still minutes held it from then, which
+// silenced a bell he'd have heard from across the room, until he named
+// the hour (2026-12-11: "i am fine if our logic for away gets extended,
+// any time i do not interface with the computer for an hour"). One held
+// is never rung later: For You lists
 // what gathered, and a bell for each as he sits down is the ringing he
 // asked to be rid of.
 //
-// What the shell's away leaves open, both ways: he may sit in the room
-// with his keys still past ten minutes, and the bell that would have
-// called him over stays silent; and a call or a video left keeping the
-// screen awake, or a screen he locked under ten minutes ago, leaves the
-// shell saying him here, so it may still ring with nobody there.
-function wantBell(sound, quiet, away, shellAway) {
+// The lock is a silence he named himself (2026-12-11: "my machine being
+// locked would be another example. under any of those we should be
+// silent"). Until then a screen he locked under ten minutes ago left the
+// shell saying him here, and the bell rang at a lock.
+//
+// What that leaves open, both ways: he may sit in the room an hour with
+// his keys still, and the bell that would have called him over stays
+// silent; and where something keeps the screen unlocked, it rings to an
+// empty room for the hour after his last key.
+function wantBell(sound, quiet, away, shell) {
     if (sound === "") {
         return "";
     }
@@ -252,16 +261,34 @@ function wantBell(sound, quiet, away, shellAway) {
     if (away) {
         return "held";
     }
-    return shellAway ? "stilled" : "rung";
+    if (shell === "locked") {
+        return "locked";
+    }
+    return shell === "still" ? "stilled" : "rung";
+}
+
+// What the shell itself says of him, for the bell: "locked" while the
+// lock is asked for or up, which is certain, ahead of "still" once his
+// keys have been an hour, which is a reading; or "" where it says him
+// here.
+function shellSays(locked, still) {
+    if (locked) {
+        return "locked";
+    }
+    return still ? "still" : "";
 }
 
 // Why a sound was held, by what became of it (wantBell), as its line ends:
 // the mark's words first, as they were before the shell's own away held
 // one too, so a count of either reads the journal apart, and the held
-// notices' own where they hushed it, whichever away stood beside them.
+// notices' own where they hushed it, whichever away stood beside them,
+// and the lock's.
 function heldSince(bell) {
     if (bell === "hushed") {
         return "since notices are held";
+    }
+    if (bell === "locked") {
+        return "since his screen is locked";
     }
     return bell === "stilled" ? "since his desktop's keys have been still"
         : "since his desktop marks him away";
