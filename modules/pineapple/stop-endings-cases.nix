@@ -159,8 +159,8 @@ let
   broken =
     line:
     "${reader} holds a `const` or `static`, in code, a comment or a string, standing as a"
-    + " declaration's opening would with no `=` after it on its line outside a line comment,"
-    + " where a declaration is read from one line: "
+    + " declaration's opening would with no `=` between it and the next `//` or its line's"
+    + " end, where a declaration is read from one line: "
     + builtins.toJSON line;
   # What is `said` of a line, of one holding the marks `numbers` names.
   holding =
@@ -665,6 +665,12 @@ let
           "const E2BIG: // i32 = UNREACHED;\n    i32 = 66;";
       must = [ (broken "const E2BIG: // i32 = UNREACHED;") ];
     };
+    "a reader breaking a status off before a comment that declares it by a declared name" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: i32 // const OLD: i32 = UNREACHED;\n    = 66;";
+      must = [ (unseen "const E2BIG: i32 // const OLD: i32 = UNREACHED;") ];
+    };
     "a reader breaking a status off inside its type, after the i32" = {
       gave =
         gaining "reader" "const UNREACHED: i32 = 11;"
@@ -762,6 +768,20 @@ let
     "a reader ending a line at a raw borrow in a list" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "        &raw const length,";
       must = [ ];
+    };
+    "a reader ending a line at a raw borrow a call closes on" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "        ptr::read(&raw const made)";
+      must = [ ];
+    };
+    "a reader ending a line at a raw borrow a list closes on" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "        [&raw const made, &raw const kept]";
+      must = [ ];
+    };
+    "a reader ending a line at a string whose address holds a keyword's setting" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const HELP: &str = \"see static files: https://host/?page=1\";";
+      must = [ (broken "const HELP: &str = \"see static files: https://host/?page=1\";") ];
     };
     "a reader ending a line at a string's last words, a keyword among them" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "    why: \"no const here\"";
@@ -1119,6 +1139,16 @@ let
       must = [
         (unseen "const UNKEPT: [i32; 4] = [NO_FOLDER, TOO_OLD, UNREAD_HERE, NOT_ITS_MAKER, 12];")
       ];
+    };
+    "a reader holding a status in a list whose length is a division" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG: [i32; 4 / 2] = [66, 67];";
+      must = [ (unseen "const E2BIG: [i32; 4 / 2] = [66, 67];") ];
+    };
+    "a reader holding a status in a type that divides before its i32" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: Table<{ 4 / 2 }, i32> = Table([66, 67]);";
+      must = [ (unseen "const E2BIG: Table<{ 4 / 2 }, i32> = Table([66, 67]);") ];
     };
     "a reader holding a status by a name it doesn't declare" = {
       gave = stood "reader" "NOT_ITS_MAKER];" "NOT_ITS_MAKER, ELSEWHERE];";
