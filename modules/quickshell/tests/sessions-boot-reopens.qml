@@ -46,6 +46,8 @@ ShellRoot {
     // The boot's entry of the one its walk holds queued, as Agents' row
     // would hand it to his press, and the walk's own entry of it.
     property var hisEntry: null
+    // The boot's entry of the one its walk began, telling it nothing.
+    property var begunEntry: null
     function queued() {
         return (Sessions.reopening?.queue ?? []).find(entry => entry.one.id === "s-held");
     }
@@ -218,6 +220,7 @@ ShellRoot {
         Expect.same("once brought, the shell decides nothing more, so none comes twice",
             Sessions.bootsOwn, null);
         root.hisEntry = Sessions.lastBoot.find(one => one.id === "s-held");
+        root.begunEntry = Sessions.lastBoot.find(one => one.id === "s-sat");
         // None of the boot's is left, as the daemon says once each is back.
         root.tells([], ["s-sat", "s-held", "s-adrift", "s-far"]
             .map(id => `reopen:agents:${id}`).concat(["to-reopen:agents"]));
@@ -286,12 +289,37 @@ ShellRoot {
             + "and an entry's own word to tell it nothing is no word of his press's",
             [Sessions.toTell(root.queued()), Sessions.lastBoot.map(one => one.untold)],
             ["", [false]]);
-        Sessions.reopenThemAll([root.hisEntry]);
+        // A list handed over, which nobody pressed, joins the walk: the
+        // one the walk holds queued and one it doesn't.
+        const home = Quickshell.env("HOME");
+        Sessions.reopenAll([{ id: "s-held", cwd: home, way: "carried" },
+            { id: "s-handed", cwd: home, way: "carried" }],
+            (one, cwd) => Expect.fail(`${one.id}'s ${cwd} gone`), undefined, "");
+        stage = "handed";
+    }
+
+    // A hand-over's list as the boot's walk still goes takes over none
+    // that walk holds: it stays the walk's, unfocused and told nothing.
+    // On 2026-12-11 a council found the hand-over's entry put in its
+    // place, its window then opened focused in a boot nobody pressed.
+    function handed() {
+        ScreensCases.answerOutputs(Niri, { "Virtual-1": root.laptop,
+            "Virtual-2": root.monitor });
+        const queue = Sessions.reopening?.queue ?? [];
+        if (!queue.some(entry => entry.one.id === "s-handed"))
+            return;
+        const held = root.queued();
+        Expect.same("a hand-over's list joining the boot's walk leaves the one that walk "
+            + "holds queued as the walk has it, and none it began is told",
+            [held?.one.untold, held?.one.quiet, Sessions.carryingOn.pending.length],
+            [true, true, 0]);
+        Sessions.reopenThemAll([root.hisEntry, root.begunEntry]);
         stage = "taken";
     }
 
     // His press as the boot's walk still goes, over one that walk holds
-    // queued: the walk's entry of it is his press's from then.
+    // queued and one it began: the walk's entry of the first is his
+    // press's from then, and the second is told to carry on once it runs.
     function taken() {
         ScreensCases.answerOutputs(Niri, { "Virtual-1": root.laptop,
             "Virtual-2": root.monitor });
@@ -301,6 +329,9 @@ ShellRoot {
         Expect.same("his press tells the one the boot's walk held queued to carry on, and "
             + "opens it as his press opens one", [Sessions.toTell(held), held.one.quiet === true],
             [Sessions.carryOn, false]);
+        Expect.same("and the one that walk began telling it nothing waits to be told to carry "
+            + "on once it runs, and no other does",
+            Sessions.carryingOn.pending.map(one => one.id), ["s-sat"]);
         console.log("the shell's first start in a boot reopens what the boot before ended");
         Qt.exit(0);
     }

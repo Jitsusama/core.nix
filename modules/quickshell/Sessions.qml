@@ -644,7 +644,7 @@ Singleton {
             const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
             if (root.holdResumes(holding)) {
                 console.info(`sessions: ${one.id} not begun, since ${root.holdSaid(holding)} `
-                    + `here resumes it already${root.untold(one.id, opens)}`);
+                    + `here resumes it already${root.untold(one.id, opens, true)}`);
                 root.joinsHeld(one.id, holding, opens);
                 return;
             }
@@ -682,12 +682,19 @@ Singleton {
     // is told nothing, since it runs already and spends nothing until
     // Joel or a peer speaks to it: it counts as untold, so the carry-ons
     // behind it aren't held back for it, and the journal's line says so
-    // with what this gives.
-    function untold(id, opens) {
+    // with what this gives. But his press tells every one it reaches,
+    // whoever began it (KP0L6A, 2026-12-11): one a hold here resumes
+    // already (`held`) that Reopen Them All would have told to carry on is
+    // told so through its inbox once it runs here, at its turn on the
+    // uplink, as one the walk queued behind a busy uplink always was.
+    function untold(id, opens, held) {
         if (typeof opens.told !== "string" || opens.told === "")
             return "";
         carryingOn.told = carryingOn.told.filter(told => told.id !== id);
-        return ", and is told nothing";
+        if (held !== true || opens.told !== root.carryOn)
+            return ", and is told nothing";
+        root.carryOnLater({ id }, null);
+        return ", and is told to carry on once it runs here";
     }
     // What follows the node's answer to a start (SessionStarts.begunSaid).
     function begunSaid(one, opens, said) {
@@ -3148,6 +3155,26 @@ Singleton {
         lookAtScreens(() => reopenHere(here, gone, kept, told ?? "", momentOf, arranged,
             counted));
     }
+    // One the walk begins, joins or wakes telling it nothing, as a boot's
+    // own walk does each, is kept by id for his press to tell, should it
+    // join the walk (reopenHere). A walk made without the list, as a
+    // test's stand-in is, gains it here.
+    function beganUntold(next) {
+        if (next.one.untold === true)
+            reopening.untold = (reopening.untold ?? []).concat([next.one.id]);
+    }
+    // His press reaches one that runs here held in no window too, as each
+    // the node began after a boot is (KP0L6A, 2026-12-11: "his press tells
+    // all it reaches, whoever began them"): joined, it is told to carry on
+    // through its inbox, now while the uplink has room, else at its turn
+    // (carryOnLater), as one woken is (wakeReopened).
+    function carryOnJoined(session, next) {
+        if (carryOnNow(next.one, next.kept))
+            steerUnasked(session.address,
+                { text: carryOn, id: `carry-on-${Date.now()}-${next.one.id}` });
+        else
+            carryOnLater(next.one, next.kept);
+    }
     // What Reopen Them All tells each session it reopens, so a boot never
     // leaves them waiting to be poked one by one (P9R1KI, 2026-11-02
     // [2c47b9fa], after the 14:50 boot left every session idle until Joel
@@ -3199,12 +3226,21 @@ Singleton {
                 reopening.tally = tally;
             // His press as a boot's own walk still goes takes over each
             // that walk holds queued and untold, as his press would open
-            // and tell it: a press tells every one it reaches, whoever
-            // queued it (KP0L6A, 2026-12-11). One begun already stays as
-            // it was begun.
-            reopening.queue = reopening.queue.map(held => held.one.untold !== true ? held
-                : queue.find(entry => entry.one.untold !== true
-                    && entry.one.id === held.one.id) ?? held);
+            // and tell it, and tells each it had begun untold once it
+            // runs: a press tells every one it reaches, whoever queued or
+            // began it (KP0L6A, 2026-12-11). Only his press does, never a
+            // hand-over's list (GivingBack.takenOver), and it is said.
+            const his = GivingBack.takenOver(reopening.queue, queue, walk,
+                reopening.untold ?? []);
+            reopening.queue = his.queue;
+            for (const entry of his.tells)
+                root.carryOnLater(entry.one, entry.kept);
+            const tells = his.tells.map(entry => entry.one.id);
+            reopening.untold = (reopening.untold ?? []).filter(id => !tells.includes(id));
+            const took = GivingBack.tookSaid(his.taken, tells,
+                id => Viewers.idSaid(id, wordsShown));
+            if (took !== "")
+                console.info(took);
             const joined = Reopening.queuedOnce(reopening.queue, queue, reopening.begun,
                 { begun: root.begunAt, handedBack: root.handedBack });
             // One the walk queued or began already stays as the walk has it,
@@ -3266,6 +3302,9 @@ Singleton {
             // (SessionStarts.leftByWalk). Keyed by ids from outside, so it
             // has no prototype.
             begunHeld: Object.create(null),
+            // Those it began, joined or woke telling nothing, as a boot's
+            // own walk does each, so his press joining it tells them.
+            untold: [],
             // What Reopen Them All's lists found gone, or null for a walk
             // only the harness's lists are in.
             tally
@@ -3606,6 +3645,7 @@ Singleton {
         if (found.as === "parked") {
             if (SessionStarts.wordBecomes(next.back, found.as, root.holds) === "parked")
                 console.info(SessionLines.wordUnkept(next.one.id, "parked", wordsShown));
+            root.beganUntold(next);
             root.wakeReopened(found.session, next);
             reopenNext();
             return;
@@ -3614,8 +3654,10 @@ Singleton {
         // after a boot does, has its window opened where the walk would
         // open it, joining its hold, unless it comes back with none: its
         // pi is begun by nobody, and Reopen Them All still brings its
-        // window back. One a window was asked to join moments ago, by Go
-        // To or a Reopen, is left to that window (joiningNow).
+        // window back, and tells it to carry on as it tells one it begins
+        // (carryOnJoined), which a boot's own walk never does. One a
+        // window was asked to join moments ago, by Go To or a Reopen, is
+        // left to that window (joiningNow).
         const unjoined = found.as === "running" && root.holds
             && !SessionStarts.comesHeld(next.back, true)
             ? SessionStarts.heldUnjoined(found.session) : "";
@@ -3623,7 +3665,8 @@ Singleton {
         if (found.as === "running") {
             console.info(`sessions: ${Viewers.idSaid(next.one.id, wordsShown)} not reopened, `
                 + (joining === "" ? "since it runs here"
-                    : `since it runs here, held as ${joining} in no window, which one joins`));
+                    : `since it runs here, held as ${joining} in no window, which one joins`
+                        + (root.toTell(next) === root.carryOn ? ", told to carry on" : "")));
             // The mark its give-back handed the walk goes with it, as the
             // walk began nothing under it (Reopening.passedBy).
             root.begunAt = Reopening.passedBy(turnHeld, next.one.id);
@@ -3649,6 +3692,7 @@ Singleton {
             console.info(SessionLines.presenceStale(next.one.id,
                 found.session.presence.owner.host, wordsShown));
         reopening.begun.push(next.one.id);
+        root.beganUntold(next);
         const placed = there => {
             reopening.looking = null;
             if (!there[0]) {
@@ -3737,7 +3781,7 @@ Singleton {
             // Reopen Them All's carry-on is said as it opens while the
             // uplink has room, else it opens untold and waits its turn
             // (carryOnSoon).
-            // One joined runs already and is told nothing.
+            // One joined runs already, so it is told through its inbox.
             const waits = joining === "" && root.toTell(next) === root.carryOn
                 && !root.carryOnNow(next.one, next.kept);
             reopening.waiting.classed = joining === ""
@@ -3746,6 +3790,8 @@ Singleton {
                     kind: quiet ? "pi-spawned" : "pi-session" });
             if (waits)
                 root.carryOnLater(next.one, next.kept);
+            if (joining !== "" && root.toTell(next) === root.carryOn)
+                root.carryOnJoined(found.session, next);
             paceFromNow(next.one.id);
             reopenPatience.restart();
         };
