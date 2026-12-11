@@ -77,3 +77,30 @@ async fn a_unit_home_reads_is_told_to_a_rooms_cell_whatever_fence_it_runs_in() {
          since what a fence reaches on a room is the room's own table's to say"
     );
 }
+
+#[tokio::test]
+async fn a_unit_asked_for_a_rooms_strict_cell_is_told_only_where_open_to_every_cell() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let tray = &shared.sensing.tray;
+    tray.stand(&one(&[SKIFF, OSPREY]), 1_000);
+    let skiffs = json!({"unit": format!("{SKIFF}/3"), "fields": {"draft": "no"}});
+    let ospreys = json!({"unit": format!("{OSPREY}/4"), "fields": {"draft": "no"}});
+    assert_eq!(found(tray, &[skiffs, ospreys], 2).moved, 2, "both held");
+
+    let fences = json!({SKIFF: "strict", OSPREY: "strict"});
+    let answer = asks_fenced(&shared, &[SKIFF, OSPREY], &fences);
+
+    let Ok(Response::RoomSensed { lines, shut, .. }) = answer else {
+        panic!("a room's ask is answered what it senses: {answer:?}");
+    };
+    assert_eq!(
+        (lines, shut),
+        (
+            Vec::<Value>::new(),
+            vec![OSPREY.to_owned(), SKIFF.to_owned()]
+        ),
+        "a cell that reads strangers' text is told no more on a room than here, so \
+         what the table opens to looser cells alone is shut to it"
+    );
+}
