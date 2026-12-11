@@ -5927,7 +5927,7 @@ mod tests {
         assert_eq!(opened.window.modes.mode, Mode::Command(String::new()));
         assert!(!in_normal(&opened), "a place being typed reads as Normal");
         let asks = [
-            "it needs a repository: a folder, a place or none",
+            "it needs a place: a zone such as //system/scm/delta, or none",
             "for: mend the gate's hinge",
             "Esc leaves it",
         ];
