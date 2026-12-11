@@ -418,18 +418,27 @@ Programs run beside the repository rather than built into the command:
   back as BASE held it. One a `test` commit changed and
   a later commit of another kind changed again is said as the
   `test` commit left it. A test whose closing line is not a bare
-  `}` as far in as its function ends where the next begins, at a
-  test attribute as far in or less or at its file's end, and the
-  lines under no test below it in its file are kept with it, so
-  what changed in them is said as its own; one under an
-  attribute whose brackets are open still at its function's line
-  is read from that line. The file is then said on a line of its
-  own, and a test a `test` commit changed there is run and said
-  though a later commit laid it back, which can't be told there
-  from one misread. Until the change after the one of 11 December
+  `}` as far in as its function ends where the next begins, at
+  the next test attribute however far in or at its file's end,
+  and every line under it in its file is kept with it, those of
+  the tests below it too, so it is said as changed for a change
+  anywhere below it; one under an attribute whose brackets are
+  open still at the next test attribute, or at its file's end, is
+  named by the first function's line met since they last closed
+  and read to there.
+  The file is then said on a line of its own, and there a test
+  only one side holds is said as changed, as is one a `test`
+  commit changed though a later commit laid it back: neither can
+  be told there from one misread, so a test cut whole or given
+  another name in such a file is asked of the run by the name it
+  stood by, and cargo says nothing of it. A string in a test's
+  body that holds a test attribute's line cuts that test short so,
+  and with a function's line under it reads as a test, whose name
+  is asked as one. Until the change after the one of 11 December
   2026 that ended a run in which cargo ran no test, the first ran
-  on through each under it in its file, none of which was then
-  said or run, and the second was never named. A change of tests
+  on to the next closing line as far in, through each test
+  between, none of which was then said or run, and the second was
+  never named. A change of tests
   alone is built no second time: where no commit of the range is
   other than a `test` commit, every test added is a pin, and the
   range touches no file of any kind other than as a test's alone,
