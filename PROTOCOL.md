@@ -16086,17 +16086,34 @@ next look. What the other node answers decides what is told:
   say (` `` `unknown` `` `)`. A room's node answers `unknown` of an
   end it has yet to settle and of every end while its park markers
   can't be read, so a hush on it would tell such a loss to nobody.
-- no answer in time, a refusal, or an answer that names no word
-  for the session: told as before, saying `its node, asked how its
-  session stands, gave no answer`. Of a refusal or no answer in
-  time the log says `MACHINE's node said nothing of how the
-  sessions of N lanes stand there, so each is told as before it
-  was asked, saying so: WHY`. Where S of the N are lanes told on
-  `ended` alone (below), which are then told to nobody, it says
-  before the colon `, but the S of them a presence that names
-  this machine shuts out, told to nobody`.
-- a link from before the ask, at either end: told as before,
-  saying `its node couldn't be asked how its session stands`.
+- no answer in time, a link that took the ask and dropped before
+  it answered, a refusal, an answer of another kind, or an answer
+  that names no word for the session: told as before, saying `its
+  node, asked how its session stands, gave no answer`.
+- a link from before the ask, at either end, or an ask that
+  couldn't be put: told as before, saying `its node couldn't be
+  asked how its session stands`.
+
+Wherever the ask comes back with a reason, the log says one line
+of all the lanes that ask named: of a refusal, of no answer in
+time, of a link that took the ask and dropped before it answered,
+of an answer of another kind, of a link from before the ask and
+of an ask that couldn't be put, and not of an answer that names
+no word for a session. It says `MACHINE's node said nothing of how
+the sessions of N lanes stand there, so each is told as before it
+was asked, saying so: WHY`, though a node a link from before the
+ask reaches, or one the ask couldn't be put to, was handed nothing
+to answer. Where S of the N, fewer than all, are lanes told on
+`ended` alone (below), which are then told to nobody, it says
+before the colon `, but the S of them a presence that names this
+machine shuts out, told to nobody`. Where all N are, it says in
+place of `so each is told as before it was asked, saying so` the
+words `and a presence that names this machine shuts each of them
+out, so none is told to anybody`, and nothing more before the
+colon. Of a refusal WHY is what the asked machine said, word for
+word, and a refusal may say anything, this node's own reasons
+among them; of every other way it is what this node, or its link,
+says came back, and no word of the asked machine's.
 
 One lane is told on `ended` alone: one whose session's id a
 presence under the node's own machine that names that machine
