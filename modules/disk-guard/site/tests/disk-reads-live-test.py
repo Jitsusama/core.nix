@@ -160,7 +160,10 @@ WATER_AND_CRATES = """() => {
 # Where the head, each of its parts, the hold's figure and the disks' row stand, each as
 # its box, and where the hold's first ink is: the top of the highest shape it draws, which
 # is its box's less half the stroke it is drawn in, since a shape's box leaves its stroke out.
-STANDS = """() => {
+# Read once the page's faces are in, as the other live suites measure: the theme's swap in
+# over stand-ins, and two readings held equal to a tenth of a pixel must not straddle one.
+STANDS = """async () => {
+  await document.fonts.ready;
   const box = (part) => {
     const { left, top, right, bottom } = document.querySelector(part).getBoundingClientRect();
     return [left, top + scrollY, right, bottom + scrollY].map((edge) => Math.round(edge * 10) / 10);
