@@ -460,6 +460,8 @@ pub enum Does {
     Buffers,
     /// The finder floats on every cell, as `:Explore` lists a folder.
     Browse,
+    /// The finder floats on what cells point him at.
+    Looks,
     /// What could finish the name being typed after a command is
     /// offered to the command line, which writes the first of them,
     /// or the last: every cell, or the buffers alone.

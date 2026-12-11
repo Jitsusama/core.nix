@@ -15,6 +15,7 @@ use crate::cells::{self, Cell, Order, Standing};
 use crate::finder::{self, Choice, Found, Lists, Shows};
 use crate::frame::{Caret, Frame};
 use crate::keys;
+use crate::looks;
 use crate::modes::{Mode, Step};
 use crate::reach::Asked;
 
@@ -402,6 +403,13 @@ impl<Out: Write> Window<Out> {
             }
             Some(Found::Help(row)) => {
                 self.modes.note = Some(vec![row.only_read()]);
+                return;
+            }
+            // Nothing here opens what a look points at yet: the line
+            // says it, an address on the web whole, which his
+            // terminal opens under the mouse and `y` copies.
+            Some(Found::Look(look)) => {
+                self.modes.note = Some(vec![looks::said(&look)]);
                 return;
             }
             None => return,

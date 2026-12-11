@@ -2266,7 +2266,7 @@ mod tests {
         opened.type_in("-");
         assert_eq!(opened.asked(), ["look away"]);
         let (titled, needing) = (row(&opened, "Portal  "), row(&opened, "Needs you  "));
-        assert!(titled.ends_with("  10 of 10"), "ten lists: {titled}");
+        assert!(titled.ends_with("  11 of 11"), "eleven lists: {titled}");
         assert!(needing.ends_with("  1"), "one needs him: {needing}");
         assert!(
             chosen(&opened).starts_with("Cells  "),
@@ -2562,6 +2562,75 @@ mod tests {
             both.starts_with("W The Mirror Builds  ") && both.ends_with("  2"),
             "the quest lacks a cell, or isn't called what its worst is: {both}"
         );
+    }
+
+    #[test]
+    fn looks_lists_what_cells_point_him_at_and_return_says_what_one_points_at() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.asked();
+        // The list asks the node for its sessions, and says that no
+        // look has come until the node has listed them.
+        runs(&mut opened, "Looks");
+        assert_eq!(opened.gathers(), 1, ":Looks asked the node for none");
+        let said = |opened: &Opened, words: &str| {
+            let rows = opened.rows();
+            rows.iter().any(|row| row.trim() == words)
+        };
+        let unread = "no look has come from the node";
+        assert!(said(&opened, unread), "{:#?}", opened.rows());
+        let pull = "https://git.example/tern/nest/pull/12";
+        let wanting = |id: &str, hour: u8, look: Value| {
+            json!({"key": format!("session:{id}"), "wants": {"ask": {"look": look},
+                "since": format!("2026-12-08T{hour:02}:00:00Z")}})
+        };
+        let sessions = vec![
+            wanting(
+                "s2",
+                9,
+                json!({"title": "Mirror rebuilt", "kind": "pr", "target": pull}),
+            ),
+            wanting(
+                "s9",
+                11,
+                json!({"title": "The plan", "kind": "file",
+                "target": "/work/plan.md", "text": "# The plan\n\nfirst the mirror\n"}),
+            ),
+            json!({"key": "session:s1", "wants": {"since": "2026-12-08T11:30:00Z",
+                "said": "Which rooms?", "asked": "Which rooms?"}}),
+        ];
+        let heard = Told::Reach(Answered::Lines(Some(sessions)));
+        opened.window.hear(heard).expect("it hears");
+        assert_eq!(opened.gathers(), 0, "an answer was asked for again");
+        // The newest is first, each ending in the cell that wants
+        // it, by its name where the node holds its cell; a want that
+        // points at nothing is no row.
+        let titled = opened.starting("Looks  ");
+        assert!(titled.ends_with("  2 of 2"), "two looks: {titled}");
+        let first = opened.rested_on();
+        assert!(
+            first.contains(" The plan  ") && first.ends_with("  s9"),
+            "the newest isn't first, or isn't its session's: {first}"
+        );
+        assert!(said(&opened, "first the mirror"), "its words aren't shown");
+        opened.type_in("j");
+        let second = opened.rested_on();
+        assert!(
+            second.contains(" Mirror rebuilt  ") && second.ends_with("  The Mirror Builds"),
+            "the older isn't second, or isn't its cell's: {second}"
+        );
+        // Return on a look opens nothing and asks the node nothing:
+        // the line says the address it points at, and the list stays.
+        opened.returns(Instant::now());
+        assert_eq!(opened.asked(), [""; 0], "Return on a look asked the node");
+        assert_eq!(under(&opened).trim(), pull);
+        let titled = opened.starting("Looks  ");
+        assert!(titled.ends_with("  2 of 2"), "the list went: {titled}");
+        // A level out names the list with how many it holds.
+        opened.type_in("-");
+        let counted = opened.starting("Looks  ");
+        assert!(counted.ends_with("  2"), "two looks: {counted}");
     }
 
     /// Hears the node list its two cells' sessions with the lines

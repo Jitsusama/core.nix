@@ -459,16 +459,27 @@ pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
 
 /// Every session the node holds, each with the three lines it keeps
 /// above its prompt (`presence.strip`), what it says it did lately
-/// (`events`) and nothing else of it but its key, as the node lists
-/// them cut to those: what a search across the cells reads, which
-/// the cells' own records don't hold. None where
+/// (`events`), what it points him at where its want is a look (its
+/// `wants`, cut to since when, its words, the look and what it
+/// offers) and nothing else of it but its key, as the node lists
+/// them cut to those: what a search across the cells reads and the
+/// looks are read from, which the cells' own records don't hold.
+/// None where
 /// the node isn't answering, or won't list them so: nothing is then
 /// known of what any cell says, which isn't that they say nothing.
 /// After them, what its cells murmured, each a record of its own
 /// kind by its key; a node that didn't say those either says none
 /// of it, so what was last read stands.
 pub fn lines(node: &Node) -> Option<Vec<Value>> {
-    let fields = ["presence.strip", "events"];
+    let fields = [
+        "presence.strip",
+        "events",
+        "wants.since",
+        "wants.said",
+        "wants.asked",
+        "wants.ask.look",
+        "wants.ask.choices",
+    ];
     let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
     let answer = asked(node, &list).ok()?.ok()?;
     let mut listed = answer.get("records")?.as_array().cloned()?;
