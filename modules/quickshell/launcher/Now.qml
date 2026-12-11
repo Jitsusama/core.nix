@@ -2217,11 +2217,15 @@ Provider {
     // one that takes nothing of his, no choice and no words, whatever its
     // act is called: three such, hours old, each said "blocks 1 session"
     // under their seat's row the minute that seat asked him something
-    // else, and left To Look At for it (the same day, 15:03Z). One that
-    // takes a choice or his words is weighed as it was, so what lifts it
-    // and lights the tray is.
+    // else, and left To Look At for it (the same day, 15:03Z). What it
+    // takes is what he can give it now, the choices its row offers
+    // (lookOffers), so it blocks where its row says it asks and nowhere
+    // else; one in its first form that words an ask and offers no choice
+    // takes nothing either. One that takes a choice or his words is
+    // weighed as it was, so what lifts it and lights the tray is.
     function lookThing(one) {
-        const waitsOnNone = Looks.asksNothing(one) || LookStands.takesNothing(one);
+        const waitsOnNone = Looks.asksNothing(one)
+            || LookStands.takesNothing(one, lookOffers(one));
         return ForYou.lookThing(one, waitsOnNone ? [] : wantingHeard);
     }
 

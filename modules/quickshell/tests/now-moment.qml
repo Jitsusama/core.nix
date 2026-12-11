@@ -3803,10 +3803,13 @@ ShellRoot {
         Sessions.running = heldBefore[0].concat([lister, ownOne, { address: "STOOD1",
             title: "Session S", reachable: true, presence: { session: "s-2", wants: null,
                 quest: "QEST-1-ABCDEF", looks: [stoodSaid({}), stoodSaid({ id: "stood-2",
-                    title: "Stood T", choices: [], asks: false })] } }]);
+                    title: "Stood T", choices: [], asks: false }), stoodSaid({ id: "stood-3",
+                    title: "Stood U", choices: [] })] } }]);
         const stoodIs = said => one => one.id === `stood:STOOD1:${said}`;
         const stoodOne = now.looks.waiting.find(stoodIs("stood-1")) ?? null;
         const stoodTwo = now.looks.reading.find(stoodIs("stood-2")) ?? null;
+        // One to look at that takes nothing of his, as a seat's file left for him to read.
+        const stoodThree = now.looks.waiting.find(stoodIs("stood-3")) ?? null;
         // Its session wanting Joel by something else: the one only to read blocks none
         // and its row's side says none, as one of the looks folder's that asks nothing;
         // the one that asks blocks its session still, and its side says so, as before.
@@ -3819,15 +3822,21 @@ ShellRoot {
         // one to look at: only one he can give a choice or his words can be what its
         // session waits on.
         const blocksOf = (asks, more) => now.lookThing(Object.assign({ session: "s-2",
-            address: "STOOD1", asks, since: 1 }, more)).blocks;
+            address: "STOOD1", asks, since: 1, state: "waiting", offers: [] }, more)).blocks;
         const aChoice = { offers: [{ value: "Keep", label: "Keep" }] };
-        root.same("a look that asks nothing, or takes no choice and no words of his, blocks "
-            + "no session and its side says none, read from a presence or the looks folder, "
-            + "where one that takes a choice or his words blocks its session",
-            [blocksSaid(stoodTwo), blocksSaid(stoodOne), blocksOf(false, aChoice),
-                blocksOf(true, aChoice), blocksOf(true, {}),
-                blocksOf(true, { wants: { words: true } })],
-            [[0, false], [1, true], 0, 1, 0, 1]);
+        // What it takes is what he can give it now, as its row says it asks: one whose
+        // every choice is named as an act of the launcher's own offers him none, so it
+        // blocks none, and one that wants a choice it offers none for blocks still.
+        const heldBack = { offers: [{ value: "x", label: now.lookActNames[0] }] };
+        const unoffered = { wants: { choices: ["Keep"] } };
+        root.same("a look that asks nothing, or takes no choice he can press and no words "
+            + "of his, blocks no session and its side says none, read from a presence or "
+            + "the looks folder, where one that takes a choice or his words blocks its session",
+            [blocksSaid(stoodTwo), blocksSaid(stoodOne), blocksSaid(stoodThree),
+                blocksOf(false, aChoice), blocksOf(true, aChoice), blocksOf(true, {}),
+                blocksOf(true, { wants: { words: true } }), blocksOf(true, heldBack),
+                blocksOf(true, unoffered)],
+            [[0, false], [1, true], [0, false], 0, 1, 0, 1, 0, 1]);
         Sessions.wanting = stoodWanting;
         const stoodFrom = Sessions.steered.length;
         const stoodSent = () => Sessions.steered.slice(stoodFrom).map(one => [one.address,
@@ -5567,6 +5576,16 @@ ShellRoot {
                 ["on:waiting:want:LEFTC", ""], ["on:look:c", ""],
                 ["on:waiting:item:Sign In", ""]]),
             JSON.stringify(read));
+        // One that takes nothing of his stays with the looks while its session asks him
+        // something else, as three left To Look At for their seat's row (2026-12-11).
+        now.lookTexts = { "c.json": lookAt("c", "Read C", "s-c") };
+        const unlifted = [shown().map(row => row[0]), top()];
+        expect("a look that takes nothing of his stands with the looks, under no cell's "
+            + "heading, though its session asks him",
+            !unlifted[0].includes("on:look:c")
+                && unlifted[1].includes("on:waitingOnYou:kind:look"),
+            JSON.stringify(unlifted));
+        now.lookTexts = { "c.json": lookAt("c", "Read C", "s-c", [{ value: "Keep" }]) };
         // Two asking stand in Agents, each under its own heading over
         // what it asks and left, and no ask stands loose.
         const asking = { address: "WANTD", title: "Session D", presence: { session: "s-d",
