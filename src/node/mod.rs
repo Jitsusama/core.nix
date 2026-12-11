@@ -15487,6 +15487,7 @@ impl<S: Store> Shared<S> {
             Request::Fared(_) => Err("how lines fared is answered by `fared`".to_owned()),
             Request::Stands(asked) => self.stands(&asked).map(Response::Stands),
             Request::StartedBy(held) => Ok(self.started_by(held)),
+            Request::Returns(asked) => self.returns_told(&asked).map(Response::Returns),
             Request::Place(_) | Request::PlaceToStart(_) => {
                 Err("a placement is answered by `place_asked`".to_owned())
             }
