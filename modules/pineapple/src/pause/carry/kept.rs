@@ -3,6 +3,7 @@
 //! given whose record is kept here no longer.
 
 use std::fs;
+use std::io;
 use std::path::Path;
 
 use serde_json::Value;
@@ -37,8 +38,11 @@ pub(super) fn live(stops: &Path) -> Vec<(String, Value)> {
 /// machine doesn't wait to be tried again, and nothing else
 /// does, so a resume Joel types names them as still to be given it
 /// (src/pause/typed.rs). None noted as lacking the stop, which is
-/// owed no resume, and none of a stop whose record here stands, is
-/// gone or can't be read.
+/// owed no resume where the daemon that noted it runs still, and
+/// none of a stop whose record here stands, is gone or can't be
+/// read. A daemon started since takes no note's word that a machine
+/// lacks a stop and gives it the resume, so until its first look
+/// has noted that, a resume typed names one machine too few.
 #[must_use]
 pub fn resume_owed(state: &Path) -> Vec<String> {
     let stops = state.join("stops");
@@ -96,11 +100,30 @@ fn names(folder: &Path) -> Vec<String> {
     };
     entries
         .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
-        .filter_map(|path| Some(path.file_stem()?.to_string_lossy().into_owned()))
-        .filter(|name| plain(name))
+        .filter_map(|entry| named(&entry))
         .collect()
+}
+
+/// The name `entry` keeps a record under, where it is a `.json` file
+/// named as one is.
+fn named(entry: &fs::DirEntry) -> Option<String> {
+    let path = entry.path();
+    let name = path.file_stem()?.to_string_lossy().into_owned();
+    (path.extension().is_some_and(|kind| kind == "json") && plain(&name)).then_some(name)
+}
+
+/// The name of each record in `stops`, read or not, where the machine
+/// says what is there: none with no folder there at all, and nothing
+/// where the folder can't be listed whole, which says of no name
+/// that it isn't kept.
+pub(super) fn listed(stops: &Path) -> Option<Vec<String>> {
+    let entries = match fs::read_dir(stops) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Some(Vec::new()),
+        Err(_) => return None,
+    };
+    let entries: Vec<fs::DirEntry> = entries.collect::<io::Result<_>>().ok()?;
+    Some(entries.iter().filter_map(named).collect())
 }
 
 /// Whether `name` is one a record is kept under (src/record.rs), so it

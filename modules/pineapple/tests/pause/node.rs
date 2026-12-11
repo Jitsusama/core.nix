@@ -34,6 +34,7 @@ mod sent;
 mod takers;
 mod unlisted;
 mod until;
+mod vouched;
 
 /// The name the stop of these cases is kept under here.
 const NAME: &str = "slack-C1-1.000000";

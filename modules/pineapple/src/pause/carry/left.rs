@@ -218,7 +218,7 @@ fn unchanged(word: &str) -> bool {
 /// them, is read before the mark, and it reads as no other
 /// machine's or stop's: one shown other than as it is isn't to the
 /// letter, and one shown as it is may not be drawn or read so.
-fn near(word: &str) -> String {
+pub(super) fn near(word: &str) -> String {
     if whole(word) {
         return typed(word);
     }

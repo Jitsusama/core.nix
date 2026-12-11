@@ -166,6 +166,18 @@ pub(super) fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
     (own && stands(&said) && paused["undone"].is_null()).then_some((said, paused))
 }
 
+/// Whether the stop kept under `name` beneath `state`, or what its
+/// press paused, is there and can't be read, so that [`standing`]
+/// finding no stop to ask of says nothing of whether it was resumed.
+fn unread(state: &Path, name: &str) -> bool {
+    ["stops", PAUSED].iter().any(|folder| {
+        match fs::read_to_string(state.join(folder).join(format!("{name}.json"))) {
+            Ok(kept) => serde_json::from_str::<Value>(&kept).is_err(),
+            Err(why) => why.kind() != io::ErrorKind::NotFound,
+        }
+    })
+}
+
 /// Notes `machine` under the lock as asked the stop kept under `name`,
 /// with when its copy says it was sent, and lets the lock go.
 fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result<Begun, Unasked> {
@@ -215,7 +227,8 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
 /// now. Answers whether it was noted: not where the stop stands no
 /// longer, which nothing more is noted of, whether or not the lock
 /// could be had, since a resume holds it through each machine it
-/// asks.
+/// asks. A record that can't be read says nothing of that, so a
+/// lock that couldn't be had is told over one.
 ///
 /// # Errors
 ///
@@ -234,7 +247,9 @@ fn end(
         unheld => {
             // Read before either is told: a stop resumed meanwhile has
             // nothing more noted of it, whatever became of the lock.
-            if standing(state, name).is_none() {
+            // One whose record can't be read isn't known to be, so
+            // the lock is told over it.
+            if standing(state, name).is_none() && !unread(state, name) {
                 return Ok(false);
             }
             let held_still = || "the pause's folder is held by another".to_owned();

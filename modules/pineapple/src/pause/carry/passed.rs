@@ -41,7 +41,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use super::every::{self, Left};
-use super::{AGAIN_MS, Carrier, Gift, Here, answered_at, note, stands};
+use super::{AGAIN_MS, Carrier, Gift, Here, answered_at, stands};
 use crate::pause::reach::Reached;
 use crate::pause::tending::TELL_AGAIN_MS;
 use crate::pause::{Runs, one_line};
@@ -264,14 +264,12 @@ impl Carrier {
     /// ([`Carrier::reached`]) that isn't noted as holding it, or one
     /// its press's road is still to ask ([`Carrier::the_presss`]),
     /// which the lock alone keeps it from. A machine waiting to be
-    /// tried again is owed it all the same; one noted as lacking the
-    /// stop is owed it only while it stands, and no resume.
+    /// tried again is owed it all the same. None is noted as lacking
+    /// a stop on everything, which its press puts too (`note.rs`).
     fn owes(&self, here: Here<'_>, (name, record): (&str, &Value), machines: &[Reached]) -> bool {
         let note = self.given(here.state, name);
         let lacks = |machine: &str| note.holds(machine) != Some(record);
-        let let_go = |holds: &Value| !stands(record) && *holds == note::lacking();
-        let mut named = note.machines.iter();
-        let noted = named.any(|(one, holds)| lacks(&one.machine) && !let_go(holds));
+        let noted = note.machines.iter().any(|(one, _)| lacks(&one.machine));
         let reached = || self.reached(here.state, name, machines);
         noted
             || (stands(record)

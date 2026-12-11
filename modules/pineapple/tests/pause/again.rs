@@ -314,9 +314,9 @@ fn a_run_killed_late_in_a_look_holds_what_follows_a_minute_from_its_answer() {
     let state = scratch("carry-killed-late");
     keep(&state, C1, &heard("slack:C1:1.000000"));
     // The look begins at 10, and the stop's run there answers a minute
-    // into it, its link dropped once it began, so it may have landed.
+    // into it, killed at its limit behind another lot.
     let mut here = Machine {
-        dropped: Some("machine=mac"),
+        unreached: Some("machine=mac"),
         clock: Some(10 + AGAIN_MS),
         ..machine()
     };
@@ -336,7 +336,7 @@ fn a_run_killed_late_in_a_look_holds_what_follows_a_minute_from_its_answer() {
 
     pineapple::resume::resume(&state.join("stops"), "all", 10 + AGAIN_MS + 2_000, "joel")
         .expect("resumed");
-    here.dropped = None;
+    here.unreached = None;
     here.clock = None;
     let next = carry(&mut carrier, &state, 10 + AGAIN_MS + 5_000, &mut here);
     assert!(

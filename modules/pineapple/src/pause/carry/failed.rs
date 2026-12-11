@@ -1,0 +1,61 @@
+//! Why a machine couldn't take what it was given, and what that says
+//! of what the try left there.
+
+use super::node;
+
+/// Why a machine couldn't take what it was given: said plainly, whether
+/// mycelium never ran it there at all, or never put the act to its
+/// node, as on a machine out of reach,
+/// rather than failing here or once it began, and whether the failure
+/// is this stop's alone and not its machine's: it couldn't even start
+/// here, so nothing was sent, or the machine's node refused the record,
+/// which is said apart, since a node that refused did answer.
+pub(in crate::pause) struct Failed {
+    pub(in crate::pause) why: String,
+    pub(super) never_ran: bool,
+    pub(super) alone: bool,
+    pub(super) refused: bool,
+    pub(super) road: node::Road,
+}
+
+impl Failed {
+    /// Whether what was asked may have landed there all the same, so
+    /// that its undoing is owed: not where mycelium never ran it or put
+    /// it to no node, nor where the failure is the stop's alone, which
+    /// leaves there what was there. What that is can't be said here of
+    /// an end a node refused, which its caller notes so (`take_away`).
+    /// Of a run that mycelium says never ran this is the reading the
+    /// press's road and an end go by, and it isn't certain
+    /// ([`Failed::left_nothing`]): mycelium ends the same way a run
+    /// no machine was handed, as each on a room another machine made
+    /// is, and one whose link dropped as it began. Until its ending
+    /// tells the two apart, reading each as landed would have a
+    /// resume ask every such room for as long as it is listed.
+    pub(in crate::pause) fn may_have_landed(&self) -> bool {
+        !(self.never_ran || self.alone)
+    }
+
+    /// Whether what was asked left nothing there for certain, and
+    /// changed nothing: it can't have landed, and no node answered
+    /// that it refused it, which says its machine holds something
+    /// else of the stop. A run that never ran isn't certain, though
+    /// it waits as one: where its link dropped as it began, its word
+    /// that it did may be lost and the stop written (`reach.rs`).
+    pub(super) fn left_nothing(&self) -> bool {
+        !self.refused && (self.alone || (self.never_ran && self.road == node::Road::Act))
+    }
+
+    /// Whether mycelium never ran what was asked there, or never put
+    /// the act to its node. Of an act's answer that is a machine out
+    /// of reach alone, which asking again mends nothing of until it
+    /// is back, so an undo waits longer on it (src/pause/beyond.rs).
+    /// Of a run it is also a mycelium too old to run one and a link
+    /// not yet proven, which a minute may mend: whoever lengthens a
+    /// wait by this asks it of an act's answer only, but for the
+    /// press's later road, which can't tell such a run from one on a
+    /// room another machine made and says what that costs
+    /// (`Carrier::slowed`).
+    pub(in crate::pause) fn never_ran(&self) -> bool {
+        self.never_ran
+    }
+}

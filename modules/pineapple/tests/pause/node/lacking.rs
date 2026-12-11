@@ -4,7 +4,7 @@
 //! stop while that stands and nothing after it, where a machine that
 //! may hold the stop is owed its resume and its end: one whose note
 //! was lost, one a daemon started since can't vouch for, one whose
-//! next give was cut off, and one a run was to stop. And what a
+//! next give is being put, and one a run was to stop. And what a
 //! refused resume tells: the way out by hand. And which machines a
 //! resume Joel types names as still owed it, which the daemon gives.
 
@@ -21,12 +21,12 @@ use super::super::{FORKS, Machine, asked_with, json, machine, scratch};
 use super::all::UNSTARTED;
 use super::ended::to_room;
 use super::refused::resumed;
-use super::sent::{cut_off_at_room, noted_at_first_put, peeking};
+use super::sent::{noted_at_first_put, peeking};
 use super::{BY_HAND, HOLDS, LATER, NAME, kept_on, look, naming, runs_on};
 
 /// What the note under `state` of the stop kept under `name` says the
 /// room holds; none where no note is kept or it names no room.
-fn noted(state: &Path, name: &str) -> Option<Value> {
+pub(super) fn noted(state: &Path, name: &str) -> Option<Value> {
     let path = state.join(format!("carried/{name}.json"));
     if !path.exists() {
         return None;
@@ -40,10 +40,19 @@ fn of_room(note: &Value) -> Option<Value> {
 }
 
 /// What `note` says `machine` holds; none where it doesn't name it.
-fn of(note: &Value, machine: &str) -> Option<Value> {
+pub(super) fn of(note: &Value, machine: &str) -> Option<Value> {
     let mut machines = note["machines"].as_array().into_iter().flatten();
     let named = machines.find(|one| one["machine"] == machine);
     named.map(|named| named["holds"].clone())
+}
+
+/// The journal's line of `machine` let go unasked at `what` of the
+/// stop kept under `name`.
+pub(super) fn let_go(machine: &str, what: &str, name: &str) -> String {
+    format!(
+        "let {machine} go without {what} {name}: nothing of the stop was ever put \
+         there, by what this daemon saw since the stop began"
+    )
 }
 
 /// The look at which the carrier next gives the room the resume of
@@ -54,14 +63,14 @@ fn resume_due(carrier: &Carrier) -> u64 {
 }
 
 /// How many times the room's node was asked to keep anything.
-fn asks(here: &Machine) -> usize {
+pub(super) fn asks(here: &Machine) -> usize {
     asked_with(here, "mycelium stops keep -- room ").len()
 }
 
 /// A stop heard under `state`, since the daemon's first look, that
 /// no link carried to the room at its first give: the record, the
 /// machine with its link down still, and the carrier.
-fn never_reached(state: &Path) -> (Value, Machine, Carrier) {
+pub(super) fn never_reached(state: &Path) -> (Value, Machine, Carrier) {
     let mut here = machine();
     let mut carrier = Carrier::default();
     look(&mut carrier, &naming(&["room"]), state, 0, &mut here);
@@ -98,12 +107,20 @@ fn a_room_no_link_reached_for_a_stop_is_owed_no_resume_of_it() {
             to_room(gives),
             asks(&here) - asked,
             kept_on(&here, "room"),
-            noted(&state, NAME)
+            noted(&state, NAME),
+            carrier.take_let_go()
         ),
-        (Vec::new(), 0, None, None),
+        (
+            Vec::new(),
+            0,
+            None,
+            None,
+            vec![let_go("room", "the resume of", NAME)]
+        ),
         "resumed here, the stop owes the room nothing: its node is asked no keep, \
          which would write there the record of a stop it never held, and the note \
-         names it no longer, within the minute its failed give left it waiting"
+         names it no longer, within the minute its failed give left it waiting; \
+         the journal is told the room was let go, the one word that it was"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -351,7 +368,12 @@ fn a_machine_that_waits_is_noted_as_lacking_a_stop_before_any_other_is_put_it() 
 /// Holds that the room, noted under `state` as one that may hold the
 /// stop `record`, is given its resume once that is kept here and a
 /// link reaches it.
-fn owed_the_resume(state: &Path, record: &Value, mut here: Machine, mut carrier: Carrier) {
+pub(super) fn owed_the_resume(
+    state: &Path,
+    record: &Value,
+    mut here: Machine,
+    mut carrier: Carrier,
+) {
     assert_eq!(
         (noted(state, NAME), unreached(state, NAME)),
         (Some(Value::Null), vec!["room".to_owned()]),
@@ -504,7 +526,7 @@ fn a_machine_waiting_untried_alone_is_let_go_of_a_stop_resumed_before_it_was_ask
 }
 
 #[test]
-fn a_room_lacking_a_stop_is_noted_as_asked_while_its_next_give_is_put() {
+fn a_room_lacking_a_stop_is_noted_as_one_that_may_hold_it_while_its_next_give_is_put() {
     let state = scratch("node-lacking-asked-again");
     let named = naming(&["room"]);
     let mut here = peeking(&state);
@@ -526,22 +548,21 @@ fn a_room_lacking_a_stop_is_noted_as_asked_while_its_next_give_is_put() {
     let first = noted_at_first_put(&here, asked);
     assert_eq!(
         (lacking, of_room(&first), noted(&state, NAME)),
-        (Some(json!("lacking")), Some(json!("asking")), Some(record)),
+        (Some(json!("lacking")), Some(Value::Null), Some(record)),
         "as its next give is put, the room noted as lacking the stop is noted as \
-         asked, which may hold it: a daemon cut off there leaves it owed the \
-         resume, where one that found it noted as lacking would let it go with the \
-         stop landed: {first}"
+         one that may hold it or not: Joel's row names it through the give, and a \
+         resume typed then names it as owed the resume: {first}"
     );
     let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
-fn a_room_lacking_a_stop_whose_next_give_was_cut_off_is_owed_its_resume_by_a_daemon_since() {
-    let state = scratch("node-lacking-cut-off");
+fn a_note_that_says_a_room_lacks_a_stop_is_the_word_of_its_daemon_alone() {
+    let state = scratch("node-lacking-restarted");
     let (record, mut here, _) = never_reached(&state);
-    // Its next give is cut off as it is put, which leaves it noted as
-    // asked, and the daemon started since finds no link to it.
-    cut_off_at_room(&state.join(format!("carried/{NAME}.json")));
+    // The daemon started since didn't see the stop begin, so the note
+    // it finds may be one put back, or one that took no write as a
+    // give landed; it finds no link to the room.
     let mut carrier = Carrier::default();
 
     look(
@@ -634,7 +655,7 @@ fn a_resume_a_rooms_node_refuses_tells_the_drop_that_ends_the_stop_there_by_hand
 
 /// Each machine a resume typed under `state` now would name as
 /// still to be given it.
-fn named_at_a_resume(state: &Path) -> Vec<String> {
+pub(super) fn named_at_a_resume(state: &Path) -> Vec<String> {
     after(state).1.carried
 }
 

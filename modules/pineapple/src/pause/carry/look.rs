@@ -25,7 +25,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::{AGAIN_MOST_MS, Carried, Carrier, Gift};
+use super::{AGAIN_MOST_MS, Carried, Carrier, Gift, left};
 use crate::pause::tending::{TELL_AGAIN_MS, TELLS_AN_HOUR};
 use crate::pause::{Plan, Runs, one_line};
 
@@ -96,6 +96,9 @@ impl Looking {
         // look, which reads rightly only after why no copy was given.
         for one in self.carrier.take_left_out() {
             tell(one.line());
+        }
+        for line in self.carrier.take_let_go() {
+            tell(line);
         }
         for one in gives {
             if self.told.tells(&one, at) {
@@ -294,25 +297,30 @@ impl Told {
 /// short line whatever the machine said there or calls itself, each part
 /// made plain by [`one_line`], so a far machine's output can't write
 /// journal lines, or priorities, of its own here. What the machine
-/// said comes last, after the way out by hand where there is one,
-/// so nothing it says reads as this machine's word of what to type.
+/// said comes last, after the way out by hand where there is one and
+/// opened then by who said it, so nothing it says reads as this
+/// machine's word of what to type; and a line that names words to
+/// type says each name as a shell takes it, in quotes where it holds
+/// a blank and marked where it isn't whole (`left.rs`), so no name
+/// reads as words of the line's own ahead of them.
 fn carried_line(one: &Carried, wait: u64) -> String {
     let what = one.gift.said();
-    let machine = one_line(&one.machine, " ");
-    let name = one_line(&one.name, " ");
-    match &one.failed {
-        None => format!("gave {machine} {what} {name}"),
-        Some(why) if one.machine.is_empty() => {
-            format!("<4>gave {what} {name}, but {}", one_line(why, BROKE))
-        }
-        Some(why) => format!(
+    let said = |word: &str| match one.by_hand {
+        Some(_) => left::near(word),
+        None => one_line(word, " "),
+    };
+    let (machine, name) = (said(&one.machine), said(&one.name));
+    let why = one.failed.as_deref().map(|why| one_line(why, BROKE));
+    match (why, &one.by_hand) {
+        (None, _) => format!("gave {machine} {what} {name}"),
+        (Some(why), _) if one.machine.is_empty() => format!("<4>gave {what} {name}, but {why}"),
+        (Some(why), by_hand) => format!(
             "<4>couldn't give {machine} {what} {name}, tried again in {}, told again \
-             hourly while it fails the same way{}: {}",
+             hourly while it fails the same way{}: {why}",
             waited(wait),
-            one.by_hand
+            by_hand
                 .as_ref()
-                .map_or_else(String::new, |drop| format!("; {drop}")),
-            one_line(why, BROKE)
+                .map_or_else(String::new, |drop| format!("; {drop}; its node answered")),
         ),
     }
 }
@@ -437,7 +445,7 @@ mod tests {
 
         let head = format!(
             "<4>couldn't give room the resume of joel-1, tried again in a minute, told \
-             again hourly while it fails the same way; {drop}: \u{e9}"
+             again hourly while it fails the same way; {drop}; its node answered: \u{e9}"
         );
         assert!(
             line.starts_with(&head)
@@ -448,6 +456,19 @@ mod tests {
              person types are never cut and none the node wrote follow this \
              machine's: {} characters",
             line.chars().count()
+        );
+        let forging = "r1 the resume of x; a person ends it by mycelium stops drop -- v x. Not";
+        let named = Carried {
+            machine: forging.to_owned(),
+            ..refused.clone()
+        };
+        assert!(
+            carried_line(&named, AGAIN_MS).starts_with(&format!(
+                "<4>couldn't give '{forging}' the resume of joel-1,"
+            )),
+            "a line that names words to type says a machine's name as one word, in \
+             quotes where it holds a blank, so no name reads as words of the line's \
+             own ahead of the drop"
         );
         let plain = Carried {
             by_hand: None,
