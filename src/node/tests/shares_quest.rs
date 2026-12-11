@@ -713,3 +713,36 @@ async fn a_readme_a_seat_lays_as_a_pipe_is_read_by_nothing_and_holds_no_ask() {
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
+
+// The README's bound from its other side, and the honest record
+// with no README: one of exactly a mebibyte is read and its quest
+// shared, and one that isn't there names no quest above and refuses
+// nothing.
+#[tokio::test]
+async fn a_readme_of_exactly_the_bound_is_read_and_one_not_there_refuses_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated_alone(dir.path(), &store).await;
+    let quests = places(dir.path()).join("quests");
+
+    let full = "QEST-20261210-FULL01";
+    made_here(dir.path(), full);
+    let readme = quests.join(full).join("README.md");
+    fs::write(&readme, "x".repeat(1 << 20)).expect("a README of exactly the bound");
+    let shared = asks(&room, share_of(full)).await;
+    assert!(said_of(&shared).is_ok(), "a mebibyte is read: {shared}");
+    assert!(
+        ledger_of(dir.path(), full).exists(),
+        "and its ledger is kept"
+    );
+
+    let none = "QEST-20261210-NONE01";
+    fs::create_dir_all(quests.join(none)).expect("a record with no README");
+    let shared = asks(&room, share_of(none)).await;
+    assert!(
+        said_of(&shared).is_ok(),
+        "no README refuses nothing: {shared}"
+    );
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+}

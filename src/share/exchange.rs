@@ -32289,6 +32289,181 @@ mod tests {
         );
     }
 
+    // A shared quest's README that is a link is read through when a
+    // look asks whether the quest ended, as it has been: the word of
+    // the file it leads to is taken.
+    #[test]
+    fn a_readme_that_is_a_link_is_read_through_for_its_end() {
+        let skiff = Machine::new("skiff");
+        skiff.write("README.md", "# Shared\n");
+        assert!(!skiff.places.ended(QUEST), "the control: a live README");
+        let readme = skiff.places.quests.join(QUEST).join("README.md");
+        let elsewhere = skiff.places.quests.join("elsewhere.md");
+        fs::write(&elsewhere, "---\nstatus: concluded\n---\n# Ended\n").expect("written");
+        fs::remove_file(&readme).expect("the README taken away");
+        std::os::unix::fs::symlink(&elsewhere, &readme).expect("linked");
+        assert!(skiff.places.ended(QUEST), "a linked README's end is read");
+    }
+
+    // The page's clause on a folder whose `.git` is a link: one that
+    // leads to anything this machine can look at marks a clone, which
+    // reads as none and is refused when named; one that leads nowhere
+    // marks no clone, and its folder is named as a plain one is.
+    #[test]
+    fn a_folder_whose_git_is_a_link_is_a_clone_only_where_the_link_leads() {
+        let skiff = Machine::new("skiff");
+        skiff.write("README.md", "# Shared\n");
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        let scratch = skiff.places.scratch.join(QUEST);
+        let elsewhere = skiff.places.scratch.join("elsewhere");
+        fs::create_dir_all(elsewhere.join("repo/.git")).expect("made");
+        fs::write(elsewhere.join("file"), "gitdir: nowhere\n").expect("written");
+        // A clone whole, with an origin over the network, is named as
+        // it stands: a folder whose `.git` is a link to its is not.
+        let origin = "[remote \"origin\"]\n\turl = https://example.com/whole.git\n";
+        for (file, holds) in [("config", origin), ("HEAD", "ref: refs/heads/main\n")] {
+            let at = scratch.join("whole/.git").join(file);
+            fs::create_dir_all(at.parent().expect("a folder")).expect("made");
+            fs::write(at, holds).expect("written");
+        }
+        let whole = skiff.places.name_scratch(QUEST, "whole");
+        assert_eq!(
+            whole.map_err(|error| error.to_string()),
+            Ok(()),
+            "the control: a clone with an origin is named"
+        );
+        let whole = scratch.join("whole/.git");
+        for (folder, leads_to, clone) in [
+            ("tofolder", elsewhere.join("repo/.git"), true),
+            ("tofile", elsewhere.join("file"), true),
+            ("towhole", whole, true),
+            ("tonothing", elsewhere.join("gone"), false),
+        ] {
+            let at = scratch.join(folder);
+            fs::create_dir_all(&at).expect("made");
+            fs::write(at.join("notes.md"), "notes\n").expect("written");
+            std::os::unix::fs::symlink(leads_to, at.join(".git")).expect("linked");
+            let named = skiff.places.name_scratch(QUEST, folder);
+            let named = named.map_err(|error| error.to_string());
+            if clone {
+                let why = named.expect_err("a clone that reads as none is refused");
+                assert!(
+                    why.contains("it is a git clone with no origin"),
+                    "{folder}: {why}"
+                );
+            } else {
+                assert_eq!(named, Ok(()), "{folder}: a plain folder is named");
+            }
+        }
+    }
+
+    // A README longer than a look reads says its word all the same:
+    // what a look asks of one lies in the front matter that opens
+    // it, so one whose front matter closes before a long body says
+    // whether its quest ended or lives again, which quest it names
+    // above and which group its sessions hear. A letter cut where
+    // the read stops is no fault of its text.
+    #[test]
+    fn a_long_readme_says_its_word_by_the_front_matter_that_opens_it() {
+        const ABOVE: &str = "QEST-20261013-ABOVE1";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        let far = skiff.exchange(&kestrel);
+        let ledgers = skiff.places.ledgers();
+        put(
+            &skiff.places.quests,
+            &format!("{ABOVE}/README.md"),
+            "# Above\n",
+        );
+        // Letters of two bytes each, laid so that the 1,048,576th
+        // byte of the file falls inside one.
+        let long = |front: &str| {
+            let odd = ((1 << 20) - front.len()) % 2 == 1;
+            let pad = if odd { "" } else { "x" };
+            format!("{front}{pad}{}", "\u{e9}".repeat(1 << 20))
+        };
+
+        let ended = format!("---\nstatus: concluded\nparent: {ABOVE}\n---\n# Ended\n");
+        skiff.write("README.md", &long(&ended));
+        assert!(skiff.places.ended(QUEST), "its end is read");
+        let named = skiff.places.named_above(QUEST);
+        assert_eq!(
+            named.map_err(|error| error.to_string()),
+            Ok(Some(ABOVE.to_owned())),
+            "and the quest it names above"
+        );
+        let sharing = BTreeSet::from([QUEST.to_owned()]);
+        assert!(
+            skiff.places.may_name_above(QUEST, ABOVE, &sharing),
+            "which may be above it"
+        );
+        assert!(
+            !skiff
+                .places
+                .may_name_above(QUEST, "QEST-20261013-OTHER1", &sharing),
+            "as no other may"
+        );
+        assert_eq!(
+            skiff.places.group(QUEST),
+            Group::new("quest.above1.4uhc5q").ok(),
+            "and the group its sessions hear"
+        );
+
+        {
+            let mut held = ledgers.hold(QUEST).expect("held");
+            held.ledger.ended_by = Some("tern".to_owned());
+            held.keep().expect("kept");
+        }
+        skiff.write("README.md", &long("---\nstatus: active\n---\n# Live\n"));
+        let after = far.lives_again(&ledgers, QUEST).expect("looked");
+        assert_eq!(
+            after.ended_by, None,
+            "one that says it live lets it live again"
+        );
+
+        skiff.write("README.md", &long("# No front matter\n"));
+        let named = skiff.places.named_above(QUEST);
+        assert_eq!(
+            named.map_err(|error| error.to_string()),
+            Ok(None),
+            "and one that opens with no front matter names none above"
+        );
+    }
+
+    // Only a worker's README is weighed by where its front matter
+    // closes: a plan a worker wrote with one left open far in is
+    // taken as it is, and so is the README of a machine that is no
+    // worker.
+    #[test]
+    fn a_front_matter_left_open_far_in_is_weighed_of_a_workers_readme_alone() {
+        const PLAN: &str = "plans/PLAN-20261211-OPEN01.md";
+        let open = format!("---\npad: {}\n---\n# Open\n", "x".repeat(1 << 18));
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        tern.write(PLAN, &open);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read(PLAN).as_deref(),
+            Some(open.as_str()),
+            "a worker's plan is taken as it is"
+        );
+
+        let (pier, osprey) = (Machine::new("pier"), Machine::new("osprey"));
+        shared(&pier, QUEST, "# A Quest\n");
+        shared(&osprey, QUEST, "# A Quest\n");
+        let mut near = pier.exchange(&osprey);
+        let mut far = osprey.exchange(&pier);
+        talk(&mut near, &mut far);
+        osprey.write("README.md", &open);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            pier.read("README.md").as_deref(),
+            Some(open.as_str()),
+            "and so is the README of a machine that is no worker"
+        );
+    }
+
     #[test]
     fn only_a_readme_saying_so_has_ended() {
         for (readme, ended) in [

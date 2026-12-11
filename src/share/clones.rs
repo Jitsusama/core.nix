@@ -470,6 +470,111 @@ mod tests {
         reading.join().expect("the reader ended").expect("said");
     }
 
+    /// What reading the clone at `folder` says within ten seconds. A
+    /// reader found waiting on `pipe` after them is let go: a
+    /// writer's open finds it and closes at once, tried until the
+    /// reader says, since it may not have reached its open yet.
+    fn read_within(
+        folder: &Path,
+        pipe: &Path,
+    ) -> Result<Option<Clone>, std::sync::mpsc::RecvTimeoutError> {
+        let (said, heard) = std::sync::mpsc::channel();
+        let reading = folder.to_owned();
+        thread::spawn(move || said.send(Clone::read(&reading)));
+        let read = heard.recv_timeout(std::time::Duration::from_secs(10));
+        if read.is_err() {
+            let flags = rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::NONBLOCK;
+            for _ in 0..100 {
+                let _ = rustix::fs::open(pipe, flags, rustix::fs::Mode::empty());
+                let let_go = heard.recv_timeout(std::time::Duration::from_millis(100));
+                if let_go.is_ok() {
+                    break;
+                }
+            }
+        }
+        read
+    }
+
+    // A clone's `HEAD` is a session's to lay as its `config` is: read
+    // through no link, and no further than its own bound, which a
+    // `HEAD` of exactly that length is within.
+    #[test]
+    fn a_clones_head_is_read_through_no_link_and_to_its_bound() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let folder = dir.path().join("ttc");
+        let git = laid(&folder);
+        let whole = Some(clone("git@github.com:example/widgets.git", Some("main")));
+        assert_eq!(
+            Clone::read(&folder),
+            whole,
+            "the control: a clone as git lays it"
+        );
+
+        let elsewhere = dir.path().join("elsewhere");
+        fs::create_dir_all(&elsewhere).expect("made");
+        fs::rename(git.join("HEAD"), elsewhere.join("HEAD")).expect("moved");
+        std::os::unix::fs::symlink(elsewhere.join("HEAD"), git.join("HEAD")).expect("linked");
+        assert_eq!(
+            Clone::read(&folder),
+            None,
+            "a HEAD that is a link is not read"
+        );
+        fs::remove_file(git.join("HEAD")).expect("the link taken away");
+
+        let head = "ref: refs/heads/main";
+        let at_bound = format!("{head}{}", "\n".repeat(4096 - head.len()));
+        fs::write(git.join("HEAD"), &at_bound).expect("written");
+        assert_eq!(Clone::read(&folder), whole, "a HEAD of 4,096 bytes is read");
+        fs::write(git.join("HEAD"), format!("{at_bound}\n")).expect("written");
+        assert_eq!(Clone::read(&folder), None, "a HEAD of 4,097 bytes is not");
+    }
+
+    // The bound from its other side: a `config` of exactly a
+    // mebibyte is read whole, its origin on its last lines.
+    #[test]
+    fn a_clones_config_of_exactly_its_bound_is_read_whole() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let folder = dir.path().join("ttc");
+        let git = laid(&folder);
+        let config = fs::read_to_string(git.join("config")).expect("read");
+        let at_bound = format!("{}{config}", "\n".repeat((1 << 20) - config.len()));
+        assert_eq!(at_bound.len(), 1 << 20, "exactly a mebibyte");
+        fs::write(git.join("config"), at_bound).expect("written");
+        let whole = Some(clone("git@github.com:example/widgets.git", Some("main")));
+        assert_eq!(
+            Clone::read(&folder),
+            whole,
+            "a config of a mebibyte is read"
+        );
+    }
+
+    // A pipe laid as a clone's `HEAD`, or as its `.git` itself, holds
+    // no read either: each is no clone, said at once.
+    #[test]
+    fn a_clones_head_or_git_laid_as_a_pipe_holds_no_read_of_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let pipe = |at: &Path| {
+            let made = Command::new("mkfifo")
+                .arg(at)
+                .status()
+                .expect("mkfifo runs");
+            assert!(made.success(), "a pipe laid at {}", at.display());
+        };
+
+        let folder = dir.path().join("ttc");
+        let git = laid(&folder);
+        fs::remove_file(git.join("HEAD")).expect("the HEAD taken away");
+        pipe(&git.join("HEAD"));
+        let read = read_within(&folder, &git.join("HEAD"));
+        assert_eq!(read, Ok(None), "a pipe is no HEAD, and holds no read");
+
+        let bare = dir.path().join("bare");
+        fs::create_dir_all(&bare).expect("made");
+        pipe(&bare.join(".git"));
+        let read = read_within(&bare, &bare.join(".git"));
+        assert_eq!(read, Ok(None), "a pipe is no `.git`, and holds no read");
+    }
+
     #[test]
     fn only_a_remote_over_the_network_may_be_cloned() {
         for remote in [
