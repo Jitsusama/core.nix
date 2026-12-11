@@ -12406,7 +12406,7 @@ impl<S: Store> Shared<S> {
         // is told, and only for a finding that waits on its answer.
         let due = |lane: &lost::Lost| ended::finding::due(lane, sessions, &self.machine, told);
         let elsewhere = lost::elsewhere(&gone, sessions, &known, now);
-        lanes.extend(self.lanes_asked_there(elsewhere, &due));
+        lanes.extend(self.lanes_asked_there(elsewhere, &due, now));
         for notice in ended::finding::notices(&lanes, sessions, &self.machine, told) {
             let draft = peer(&notice.cell).map(|session| Draft {
                 from: self.speaker(),
