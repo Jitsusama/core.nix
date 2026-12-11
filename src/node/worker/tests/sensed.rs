@@ -312,11 +312,12 @@ async fn a_lane_reads_only_its_holds_cell_and_what_every_cell_may() {
         assert!(!own.to_string().contains("osprey"), "{own}");
         for cell in ["4UHC5Q", "9AWAY1"] {
             let anothers = Client::connect(&worker).ask(&json!({"Sensed": {"cell": cell}}));
-            assert!(
-                anothers["Ok"]["Unheld"]
-                    .as_str()
-                    .is_some_and(|why| why.contains("runs no cell that senses by that address")),
-                "naming another's cell reads nothing: {anothers}"
+            assert_eq!(
+                anothers["Ok"]["Unheld"],
+                "the hold that asks runs no cell that senses by that address: the same ask \
+                 naming a cell it runs, `mycelium sensed --cell 8HOME1`, reads what that cell \
+                 senses",
+                "naming another's cell reads nothing, and it is told its own: {anothers}"
             );
             assert!(!anothers.to_string().contains("jsama"), "{anothers}");
         }
@@ -647,10 +648,12 @@ async fn a_hold_refused_a_cells_tray_is_said_once_by_its_hold_and_not_its_words(
             json!({"Sensed": {"cell": "4UHC5Q"}}),
         ] {
             let answer = Client::connect(&worker).ask(&asked);
-            assert!(
-                answer["Ok"]["Unheld"]
-                    .as_str()
-                    .is_some_and(|why| why.contains("runs no cell that senses by that address")),
+            assert_eq!(
+                answer["Ok"]["Unheld"],
+                "the hold that asks runs no cell that senses by that address, and it runs none \
+                 that senses here, so no read through it works, nor is it the person's to do by \
+                 hand: tell your orchestrator, as a finding, that this hold runs no cell that \
+                 senses",
                 "{asked} was answered {answer}"
             );
         }

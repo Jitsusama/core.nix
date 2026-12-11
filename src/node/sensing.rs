@@ -505,7 +505,10 @@ fn shut_to(unit: &Unit, open: &Open, fence: Fence) -> (String, Option<String>) {
                 )
             }
             Err(untold) => format!(
-                "{unit} isn't open on this machine to a cell whose fence can't be told: {untold}"
+                "{unit} isn't open on this machine to a cell whose fence can't be told: \
+                 {untold}; it is held to what is open to every cell, and no ask of such a cell \
+                 tells its fence, nor is it the person's to do by hand: tell your orchestrator, \
+                 as a finding, that a cell whose fence can't be told wants {unit}"
             ),
         };
         return (why, None);
@@ -1121,7 +1124,9 @@ impl Sensing {
                 let maker = &held.maker;
                 let why = format!(
                     "{unit} isn't open on {maker}, the machine that made this room and \
-                     reads it for it, to {judged}"
+                     reads it for it, to {judged}: no ask of a cell here opens it, nor is it \
+                     the person's to do by hand: tell your orchestrator, as a finding, that \
+                     {judged} on this room wants {unit}"
                 );
                 Some((unit, why))
             };
@@ -2194,7 +2199,10 @@ mod tests {
                 "refs/git.example/jsama/tern/main",
                 Fence::Untold(UNSEEN),
                 "to a cell whose fence can't be told: what was kept of the fences seen here \
-                 can't be read",
+                 can't be read; it is held to what is open to every cell, and no ask of such a \
+                 cell tells its fence, nor is it the person's to do by hand: tell your \
+                 orchestrator, as a finding, that a cell whose fence can't be told wants \
+                 refs/git.example/jsama/tern/main",
                 "and to one whose fence can't be told, with why",
             ),
             (
@@ -2616,7 +2624,10 @@ mod tests {
                 id: "sense@1".to_owned(),
                 why: format!(
                     "{SKIFF}/3 isn't open on this machine to a cell whose fence can't be told: \
-                     the look at this machine's processes didn't tell it"
+                     the look at this machine's processes didn't tell it; it is held to what \
+                     is open to every cell, and no ask of such a cell tells its fence, nor is \
+                     it the person's to do by hand: tell your orchestrator, as a finding, that \
+                     a cell whose fence can't be told wants {SKIFF}/3"
                 ),
                 named: None,
             }],
@@ -2686,7 +2697,9 @@ mod tests {
             [format!(
                 "mycelium: a sense of AAAAAA (sense@1) isn't taken: {SKIFF}/3 isn't open on \
                  this machine to a cell whose fence can't be told: the look at this machine's \
-                 processes didn't tell it"
+                 processes didn't tell it; it is held to what is open to every cell, and no ask of \
+                 such a cell tells its fence, nor is it the person's to do by hand: tell your \
+                 orchestrator, as a finding, that a cell whose fence can't be told wants {SKIFF}/3"
             )],
             "left out for half a minute, it is refused in the words it was before"
         );
@@ -3236,7 +3249,9 @@ mod tests {
         let refusal = format!(
             "mycelium: a sense of AAAAAA (sense@0) isn't taken: {SKIFF}/3 isn't open on this \
              machine to a cell whose fence can't be told: the look at this machine's \
-             processes didn't tell it"
+             processes didn't tell it; it is held to what is open to every cell, and no ask of \
+             such a cell tells its fence, nor is it the person's to do by hand: tell your \
+             orchestrator, as a finding, that a cell whose fence can't be told wants {SKIFF}/3"
         );
 
         let (mut cells, mut looks) = (judged(), BTreeMap::new());
@@ -3517,7 +3532,9 @@ mod tests {
             [format!(
                 "mycelium: a sense of AAAAAA (sense@1) isn't taken: {SKIFF}/3 isn't open on \
                  this machine to a cell whose fence can't be told: the look at this machine's \
-                 processes didn't tell it"
+                 processes didn't tell it; it is held to what is open to every cell, and no ask of \
+                 such a cell tells its fence, nor is it the person's to do by hand: tell your \
+                 orchestrator, as a finding, that a cell whose fence can't be told wants {SKIFF}/3"
             )],
             "and half a minute from that start it is refused, whenever the line was said"
         );
@@ -4298,8 +4315,24 @@ mod tests {
         };
         assert_eq!(
             unheld(shared.sensed("BBBBBB".to_owned(), 0).await),
-            "the session that asks isn't the cell it names",
-            "an address is no secret, so naming another's reads nothing of it"
+            "the session that asks isn't the cell it names: a session reads what its own cell \
+             senses, and the same ask naming its own, `mycelium sensed --cell AAAAAA`, reads it",
+            "an address is no secret, so naming another's reads nothing of it, and it is \
+             told the address its own presence stands at"
+        );
+        // A pi whose session stands here and senses nothing.
+        let third = (66, 700);
+        runs_pi(dir.path(), third, "cccccc", "HOME=/home/jsama\0");
+        store.start_here("cccccc", presence("CCCCCC", Some(third), &[]), true);
+        shared.gather_senses_once(&open).await;
+        (shared.client, shared.client_started) = (Some(third.0), Some(third.1));
+        assert_eq!(
+            unheld(shared.sensed("AAAAAA".to_owned(), 0).await),
+            "the session that asks isn't the cell it names, and no cell of this machine that \
+             senses is that session, so no read here works for it, nor is it the person's to \
+             do by hand: tell your orchestrator, as a finding, that this session stands as no \
+             cell here that senses",
+            "one whose session no cell that senses stands as is told no call"
         );
         (shared.client, shared.client_started) = (Some(4), None);
         let stranger = unheld(shared.sensed("AAAAAA".to_owned(), 0).await);
@@ -4369,6 +4402,13 @@ mod tests {
             Ok(Response::Unheld(why)) => why,
             other => panic!("told it holds none: {other:?}"),
         };
+        assert_eq!(
+            unheld(shared.sensed("CCCCCC".to_owned(), 0).await),
+            "no cell of this machine senses by that address: `mycelium --realm work cells --all` \
+             lists each cell by its address, and the same ask naming one of this machine's reads \
+             what it senses",
+            "the person naming an address no cell here senses by is told where they're listed"
+        );
         // A unit an agent started lands among the agents' own.
         runs_in(dir.path(), 71, "jobs.slice/jobs-work.slice/look.service");
         (shared.client, shared.client_started) = (Some(71), None);
@@ -6670,7 +6710,9 @@ mod tests {
             whys,
             [format!(
                 "{twelve} isn't open on osprey, the machine that made this room and reads it \
-                 for it, to a cell that runs strictly fenced"
+                 for it, to a cell that runs strictly fenced: no ask of a cell here opens it, \
+                 nor is it the person's to do by hand: tell your orchestrator, as a finding, \
+                 that a cell that runs strictly fenced on this room wants {twelve}"
             )],
             "its refusal says the maker and the fence"
         );
@@ -6743,7 +6785,9 @@ mod tests {
         let why = |fence: &str| {
             format!(
                 "{twelve} isn't open on osprey, the machine that made this room and reads it \
-                 for it, to a cell that runs {fence}"
+                 for it, to a cell that runs {fence}: no ask of a cell here opens it, nor is \
+                 it the person's to do by hand: tell your orchestrator, as a finding, that a \
+                 cell that runs {fence} on this room wants {twelve}"
             )
         };
         assert_eq!(
@@ -6791,7 +6835,10 @@ mod tests {
             whys,
             [format!(
                 "{twelve} isn't open on osprey, the machine that made this room and reads it \
-                 for it, to a cell whose fence can't be told ({UNSHOWN})"
+                 for it, to a cell whose fence can't be told ({UNSHOWN}): no ask of a cell \
+                 here opens it, nor is it the person's to do by hand: tell your orchestrator, \
+                 as a finding, that a cell whose fence can't be told ({UNSHOWN}) on this room \
+                 wants {twelve}"
             )],
             "its refusal says why its fence can't be told"
         );
