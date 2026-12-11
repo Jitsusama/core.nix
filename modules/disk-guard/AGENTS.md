@@ -1223,6 +1223,88 @@ or launchd, and [`home.nix`][2] the account's.
   and each field the answer says is named in
   `tests/guard/account_fields.txt`, which a case holds the answer to:
   add a field there too, or no record tells it.
+- **The page.** The same account is one page Joel opens, at
+  `http://sites.localhost:8484/disk/` (`site/`): the disk drawn as a ship's
+  hold in section, each class a crate to scale under his load line, then
+  every class as a row against what it may hold, what the drives were
+  written and how worn they are, and what keeps the store. It is a live
+  site on the local sites' kit (modules/local-sites/AGENTS.md), fed by the
+  disk-account daemon's `disk-account` records through `/feed/disk`, and
+  mounted and listed on every machine that imports the local sites
+  (modules/local-sites/disk.nix), as the network page is. The feed asks
+  at the daemon's socket, `daemons/disk-account.sock` in the account's
+  runtime folder, which the daemon's unit and the feed both read from
+  one file (modules/disk-account/socket.nix). A machine runs the daemon
+  by importing its module (modules/disk-account/home.nix), as the
+  workstation role does for every account of a NixOS machine: systemd
+  then holds that socket from login and starts the daemon at the first
+  ask there. On a machine that imports the sites without that module,
+  which the workstation role brings to every account, or one whose
+  socket is gone, the page says no disk-account daemon runs on this
+  machine and draws no disk, the line under its head says only that the
+  account shows on a machine that runs its daemon, and its stamps say
+  nothing: it names no command, since such a machine needn't have the
+  guard's, and promises no reading, since none will come. The page
+  tells that machine by the server's own line for a socket it couldn't
+  reach, ending in the kernel's number for one that isn't there, so a
+  daemon that was reached and refused in words holding the same is one
+  that isn't answering.
+  Where a daemon runs and doesn't answer, the page says it isn't
+  answering, or, where it has drawn the account, keeps what it drew and
+  says since when that isn't live and why. No reason reaches the
+  standing line with the socket's whole path, which takes lines the
+  head keeps no room for: the page cuts the server's line for a socket
+  it couldn't reach to why, over a disk drawn as over none. A page
+  holding no account says why on its standing line in its own words,
+  and never that this is how it stood then, since nothing stood: not
+  while its daemon doesn't answer, and not while the sites' server is
+  away, when it says only that it isn't reaching the server and is
+  trying again. A page whose address names a disk not told still shows
+  the other disks' figures as places to go, so it keeps the kit's
+  line, since when and how it stood. What a page holding no account
+  said of its daemon under its title and under its head stays through
+  the server's going and its return, pointing at no other line, until
+  an account is held, the daemon answers or the watch breaks for
+  another reason.
+  The feed passes the fields the page reads off a record's top and no
+  other, from a list written by hand beside the list of those the
+  daemon tells there that it holds back, each with its reason
+  (modules/local-sites/disk-fields.nix). Two checks hold the pair, to
+  every field the daemon's record has at its top (the guard's own list
+  of them, `tests/guard/account_fields.txt`, and what the daemon adds
+  as it serves) and to what the page reads there, so a field added at
+  the account's top reaches no reader of the feed until it is decided
+  there. The gate is at a record's top and no deeper: the server trims
+  by a top field's name and passes it whole, so a field added inside
+  one the feed passes reaches every reader of the feed with no decision
+  there, and the daemon's own table (modules/disk-account/src/serve/told.rs,
+  held to the guard's list) is still the only gate, as it is for what
+  it tells there today that no part of the page reads. The daemon tells
+  no path and no folder's name there. The page's tests read and draw
+  the record as the daemon's own suite has it served
+  (`site/tests/daemons-record.json`), which a case of the daemon's
+  holds to what it serves, and read the same account from it trimmed to
+  the fields the feed passes. A feed can be read by any page and
+  any process on the machine, and it passes each field it declares
+  whole, so keeping places out of those is the daemon's to do: it tells
+  the account as `disk-guard account --json`
+  does, less every path but the mount its key names, every class's roots
+  and each folder's and root's own name, with the count's notes as how
+  many they are and unread budgets as a yes or no, and the command says
+  the rest in a terminal. A record's key is `disk-account:` then its
+  disk's mount, which the feed always passes and the page draws wherever
+  it must say which disk it shows: where more than one is told, where the
+  one shown isn't `/`, and where any record went unread. A word holding a
+  slash the daemon tells as nothing, so a class a machine names with one
+  comes with its sizes and no name: the page draws it as a class not
+  named, its bytes in the sums, judges it against no line, since the
+  budget on it comes with no class, and says so once over the rows. The
+  page reads no field that would hold a place, and shows sizes, the names
+  a machine declares for its classes and kinds of root, the kernel's names
+  for its drives, and when: when the disk was read and when its classes
+  were counted, both on its face and said again each minute, so a count is
+  never taken for now. It reads and never acts, and says nothing is cleared
+  for being over a line.
 - **The count.** A file's size says what it holds once read, and on a
   compressed disk that copies by reference it's several times what the
   file takes. What a thing takes is the runs of the disk its files name,
@@ -2320,6 +2402,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/dial.rs`             | dialling a bus no longer than a call waits               |
 | `src/words.rs`            | the sentences the status file carries for the desktop     |
 | `src/cli.rs`, `cli/`      | the command line: reads, acts and the two daemons        |
+| `site/`                   | the disk's live page: the account as a hold and a manifest |
 | `tests/guard/`            | the scenarios, one file per module                       |
 | `tests/*.sh`              | the check of `merged-on-github.sh`, over a stand-in gh   |
 
