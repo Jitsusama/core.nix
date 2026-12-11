@@ -455,3 +455,36 @@ async fn each_hold_a_boot_ended_is_told_with_who_begins_it() {
         "a hand begins the fenced one, since nothing here runs its fence: {fenced}"
     );
 }
+
+// A later build may say a word of who begins a session, or why,
+// that this one can't read. It costs a reader that word and not
+// the return: the row still says how the return stands.
+#[test]
+fn a_word_of_who_begins_a_session_that_cant_be_read_is_read_as_none() {
+    let said = json!({"state": "waits", "was": "w1", "begins": "later", "cause": 7});
+    let read: record::Returning =
+        serde_json::from_value(said).expect("a return is read all the same");
+    assert_eq!(
+        serde_json::to_value(read).expect("a return in JSON"),
+        json!({"state": "waits", "was": "w1"}),
+        "each word it can't read is none, and the rest stands"
+    );
+}
+
+// Where more than one cause holds, the fence is said first: a wait
+// mends neither, but only the fence says that no hand may begin
+// the session outside it. So a fenced session on a node started to
+// begin none, where nothing runs its fence, says the fence.
+#[tokio::test]
+async fn a_fenced_session_on_a_node_that_begins_none_says_the_fence_first() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = booted(dir.path());
+    skiff.after_boot = AfterBoot::BeginsNone;
+    fs::remove_file(&skiff.declared).expect("it declares nothing now");
+    left_by_a_boot(&skiff, dir.path(), "w1", ("s-fenced", "LANE01"), &json!({}));
+    let says = row(&skiff, "s-fenced")["returning"].clone();
+    assert!(
+        says["state"] == "waits" && says["begins"] == "hand" && says["cause"] == "fence",
+        "the fence is its cause, though its node begins none: {says}"
+    );
+}
