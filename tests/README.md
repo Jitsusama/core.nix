@@ -279,6 +279,13 @@ reader.
   started before it took the word, at an answer that names nothing
   it weighed, and at one that weighs more than this build reads,
   where its rows would be printed short, naming the words it can't
+- `entered.rs`: `mycelium entries` asking the node, by a word of
+  its own, for a session's entries, and printing what its reader
+  said as it is, a whole line at a time; ending as not now, saying
+  the entry to ask again after, where the node ended its answer at
+  a bound of its own; and failing, saying why, where the node
+  refuses, the reader failed, the node hung up before its answer
+  ended or the node was started before it took the word
 - `rests.rs`: `mycelium rests` asking the node, by a word of its
   own, which links it would let rest, and printing its answer as one
   line; and failing, printing no machine, at a node started before

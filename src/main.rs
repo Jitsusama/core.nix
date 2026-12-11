@@ -45,8 +45,8 @@ use mycelium::store::Store as _;
 use mycelium::store::folders::Folders;
 use mycelium::web::Said;
 use mycelium::wire::{
-    Answer, Draft, NO_SUCH_ASK, Ran, Reply, Request, Response, RoomsAct, Run, Sprout, Start,
-    StartsAct, title_refused,
+    Answer, Draft, Entered, Entries, NO_SUCH_ASK, Ran, Reply, Request, Response, RoomsAct, Run,
+    Sprout, Start, StartsAct, title_refused,
 };
 use mycelium::{carry, hold, hosted_attach, install, link, node, place, rejoin, served};
 use terminal_kit::{Colour, Environment, Exit, Failure, Ink, Pen, Room};
@@ -986,6 +986,24 @@ enum Action {
     /// `cloud`, which holds it to the paid ones.
     #[command(after_help = "Example:\n  mycelium run --need machine=kestrel -- nix flake check")]
     Run(Running),
+    /// Prints the entries of a session's log, as JSON lines.
+    ///
+    /// The lines of the log the session SESSION writes, as the reader
+    /// this machine's node was started with prints them, unchanged.
+    /// Where an answer ends short, what follows its last line break
+    /// is not printed. Only the person's own login is answered. It
+    /// ends 75 where the node ended its answer at a bound of its
+    /// own, saying the entry it ended after: ask again with --after
+    /// and that entry for what follows.
+    #[command(after_help = "Example:\n  mycelium entries 01a2b3c4 --after 9f8e7d6c")]
+    Entries {
+        /// The session's id.
+        session: String,
+        /// The id of the entry to read on from; the whole where none
+        /// is named.
+        #[arg(long, value_name = "ID")]
+        after: Option<String>,
+    },
     /// Steers a session by its address, from standard input.
     ///
     /// What is said goes into the steer inbox of the session going by
@@ -4642,6 +4660,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Lend {
             act: LendAct::Uncut(cutting),
         } => lend_cuts(mycelium::lend::lender::uncut, &cutting.into()),
+        Action::Entries { session, after } => return entries(&socket, session, after),
         Action::Steer { address } => steer(&socket, address),
         Action::Orchestrates {
             heads,
@@ -9598,6 +9617,67 @@ fn run_once(socket: &Path, run: &Run) -> io::Result<Went> {
     loop {
         if let Some(code) = run_said(client.next_ran()?)? {
             return Ok(Went::Ended { machine, code });
+        }
+    }
+}
+
+/// Asks the node at `socket` for the entries of `session` after the
+/// entry `after`, the whole where none is named, and prints what its
+/// reader said as it is, a whole line at a time: what came after the
+/// last line break is no line until its own break comes, and none
+/// at all where the answer ends short. It ends well where the reader
+/// did; as not now ([`Exit::TryAgain`]) where the node ended its
+/// answer at a bound of its own, saying the entry to ask again
+/// after; and fails, saying why, where the node refused, the reader
+/// failed or the node hung up before its answer ended.
+fn entries(socket: &Path, session: String, after: Option<String>) -> io::Result<ExitCode> {
+    let mut client = Client::connect(socket)?;
+    match client.ask(&Request::Entries(Entries { session, after }))? {
+        Ok(Response::Entering { .. }) => {}
+        Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
+        Err(why) if why.starts_with("not a request: unknown variant") => {
+            return Err(io::Error::other(format!(
+                "the node here was started before it said a session's entries: \
+                 restart it on this build ({why})"
+            )));
+        }
+        Err(why) => return Err(io::Error::other(why)),
+    }
+    let mut out = io::stdout().lock();
+    let mut held = Vec::new();
+    loop {
+        match client.next_entered()? {
+            Some(Entered::Out(said)) => {
+                let piece = mycelium::run::bytes(&said)
+                    .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+                // Only the piece is searched: a line may come over
+                // as many pieces as hold it.
+                let Some(broke) = piece.iter().rposition(|byte| *byte == b'\n') else {
+                    held.extend(piece);
+                    continue;
+                };
+                out.write_all(&held)?;
+                out.write_all(&piece[..=broke])?;
+                out.flush()?;
+                held.clear();
+                held.extend(&piece[broke + 1..]);
+            }
+            Some(Entered::Ended) => {
+                out.write_all(&held)?;
+                out.flush()?;
+                return Ok(ExitCode::SUCCESS);
+            }
+            Some(Entered::Cut { after, why }) => {
+                tell!("mycelium: the node ended its answer after the entry {after}: {why}");
+                return Ok(ExitCode::from(Exit::TryAgain.code()));
+            }
+            Some(Entered::Failed(why)) => return Err(io::Error::other(why)),
+            None => {
+                return Err(io::Error::other(
+                    "the node hung up before its answer ended: ask again after the last \
+                     entry printed",
+                ));
+            }
         }
     }
 }

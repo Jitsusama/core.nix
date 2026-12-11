@@ -214,6 +214,12 @@ impl Client {
         self.next()
     }
 
+    /// The next of what a node says of a session's entries, or
+    /// nothing once the node has gone.
+    pub fn next_entered(&mut self) -> io::Result<Option<crate::wire::Entered>> {
+        self.next()
+    }
+
     fn next<T: for<'de> serde::Deserialize<'de>>(&mut self) -> io::Result<Option<T>> {
         let mut line = String::new();
         if self.reading.read_line(&mut line)? == 0 {
