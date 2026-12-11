@@ -135,6 +135,13 @@ CLOSED: set[str] = set()
 # closed, and how it says so: that it waits to be started, and why.
 RETURNS = "LAUNCH"
 RETURNING = {"state": "waits", "why": "its machine is short of memory"}
+# What the one cell the walk closes and then asks for says its session is for,
+# after its quest's title, which is its name: what the node keeps of a session
+# that ended, and all that says what it was about once its cell is gone.
+WORKS = {"STEWRD": "what he is asked is listed once and stays until he answers it"}
+# The fields the portal asks how each session stands by (src/node.rs's
+# `states`), said whole as the lines' are.
+STANDS = ["state", "machine", "at", "presence.unreachableSince", "returning", "presence.worksOn"]
 # The one cell whose session's log is on another machine, where a reader the
 # node asks finds what it wrote: who wrote each line, the newest first, and
 # how many older lines that reader says hold whatever words it found any of.
@@ -414,14 +421,17 @@ def states() -> list[dict[str, object]]:
     A session keeps its record once its cell has gone, so one a steer closed is
     listed still, ended as of now, as the one whose session ended is. The one
     the node brings back says so beside that, for as long as its cell is closed.
+    One that says what it is for says so after its quest's title, its name.
     """
     now = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     records: list[dict[str, object]] = []
-    for address, _, _, _ in CELLS:
+    for address, name, _, _ in CELLS:
         state = "ended" if address in CLOSED or address == ENDED else "idle"
         record: dict[str, object] = {"key": f"{SESSION}{address}", "kind": "session"}
         if address == RETURNS and address in CLOSED:
             record |= {"returning": RETURNING}
+        if address in WORKS:
+            record |= {"presence": {"worksOn": f"{name}: {WORKS[address]}"}}
         records.append(record | {"state": state, "machine": MACHINE, "at": now})
     return records
 
@@ -439,7 +449,7 @@ def listed(fields: object, *, needing: bool) -> list[dict[str, object]]:
     """Give the node's sessions cut to `fields`: lines, holds, states, or their waits."""
     if fields == LINES:
         return lines()
-    if fields == ["state", "machine", "at", "presence.unreachableSince", "returning"]:
+    if fields == STANDS:
         return states()
     return holds() if fields == ["held", "machine"] else waits(needing=needing)
 

@@ -140,6 +140,9 @@ pub struct Joined {
     /// What the rows round the cursor read where he stood, by which
     /// he's found on a talk drawn again with other lines above him.
     read: Mutex<Option<read::Read>>,
+    /// What his line opened with as the window was last made
+    /// another width, while he's still looked for by it.
+    rewrapped: Mutex<Option<Rewrapped>>,
     /// The folds of this screen he has closed.
     folds: Mutex<Folds>,
     /// The rows of nothing a key of his left under the screen's last
@@ -153,6 +156,24 @@ pub struct Joined {
     /// `HISTORY` for a cell, and what it was started with for a
     /// join that says its own, as a session's record does.
     keeps: usize,
+}
+
+/// Where he stood as the window was made another width: there every
+/// row is broken anew, by the screen at once and then by a session
+/// that draws its talk again for the width, so no count of rows
+/// finds his line and none reads as it did.
+#[derive(Debug)]
+struct Rewrapped {
+    /// The letters his line opened with.
+    opening: read::Opening,
+    /// The row of the window his cursor was on.
+    over: i32,
+    /// How far down the cell's talk he was put by them last.
+    found: Option<i64>,
+    /// When the window was made that width. A session draws its
+    /// talk again at once, and he's looked for only as long as one
+    /// is given to (`REDRAWN`).
+    at: Instant,
 }
 
 /// What `g v` goes by, as his editor's does by its last Visual area.
@@ -283,14 +304,8 @@ impl Stood {
     /// and what's shown as far over it as it was, or as near that as
     /// the screen has lines for.
     fn put_on(self, screen: &mut Term<Listener>, line: i32) {
-        let count = |lines: usize| i32::try_from(lines).unwrap_or(i32::MAX);
-        screen.vi_mode_cursor.point.line = Line(line);
-        seat(screen);
-        let over = self.line.saturating_add(count(self.back));
-        let by = over.saturating_sub(line) - count(screen.grid().display_offset());
-        if by != 0 {
-            screen.scroll_display(Scroll::Delta(by));
-        }
+        let back = i32::try_from(self.back).unwrap_or(i32::MAX);
+        shown_on(screen, line, self.line.saturating_add(back));
     }
 
     /// Where a search given up from here began: `lines` under the
@@ -404,6 +419,7 @@ impl Joined {
             seeking: Mutex::new(Seeking::default()),
             stood: Mutex::new(None),
             read: Mutex::new(None),
+            rewrapped: Mutex::new(None),
             folds: Mutex::new(Folds::default()),
             bare: Bare::default(),
             selected: Mutex::new(Selected::default()),
@@ -428,8 +444,9 @@ impl Joined {
         if size.rows != self.size.rows {
             self.half.store(0, Ordering::Relaxed);
         }
+        let width = size.columns != self.size.columns;
         self.size = size;
-        self.screen.lock().resize(size);
+        self.rewraps(size, width);
         // And no row reads as it did, so none is found again by it.
         self.selected().past = None;
         // Lines wrap anew at another width, and the screen itself
@@ -439,6 +456,42 @@ impl Joined {
         self.bare.set(0);
 
         let _ = self.told.send(Msg::Resize(size.window()));
+    }
+
+    /// Gives the screen its new size, and at another width keeps
+    /// what the line he's on opens with, for the next look to find
+    /// him by (`finds_rewrapped`). Following the cell he's on its
+    /// newest whatever it does, and a search being typed begins
+    /// where he is.
+    fn rewraps(&self, size: Size, width: bool) {
+        let mut screen = self.screen.lock();
+        let his = screen.mode().contains(TermMode::VI) && self.moved.load(Ordering::Relaxed);
+        let on = Stood::on(&screen, &self.bare);
+        let now = Instant::now();
+        // A window made another size again while he's looked for is
+        // looked for still by what he was on first: a window dragged
+        // is made many, each before the cell has drawn for the last,
+        // and the cursor is on nothing of his meanwhile.
+        let lasts = |was: &Rewrapped| now.saturating_duration_since(was.at) < REDRAWN;
+        let sought = self.rewrapped().take().filter(lasts);
+        let taken = || {
+            let back = i32::try_from(on.back).unwrap_or(i32::MAX);
+            let over = on.line.saturating_add(back);
+            let reads = width && !on.other && !on.follows(&screen);
+            let opening = reads.then(|| read::opening(&screen)).flatten();
+            opening.map(|opening| (opening, over))
+        };
+        let kept = (his && !self.seeking().typed())
+            .then(|| sought.map(|was| (was.opening, was.over)).or_else(taken))
+            .flatten();
+        screen.resize(size);
+        *self.rewrapped() = kept.map(|(opening, over)| Rewrapped {
+            opening,
+            // A window made shorter too has no such row: its last.
+            over: over.min(i32::from(size.rows) - 1),
+            found: None,
+            at: now,
+        });
     }
 
     pub fn size(&self) -> Size {
@@ -784,6 +837,55 @@ impl Joined {
         self.read.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// What he's looked for by in a window made another width.
+    fn rewrapped(&self) -> MutexGuard<'_, Option<Rewrapped>> {
+        self.rewrapped
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Where a look leaves him in a window made another width a
+    /// moment ago, or nothing once he's looked for no more and it
+    /// leaves him as any other look would. The screen breaks every
+    /// row anew and leaves its own cursor on whatever row is there,
+    /// and a session then draws its talk again for the width, the
+    /// cursor on nothing of his until the letters his line opened
+    /// with are drawn: he's put on the row that reads them, on the
+    /// row of the window he was on, and until then the cell's newest
+    /// is shown as the cell leaves it. Without this a window made
+    /// narrower or wider over a session left him on its newest, or
+    /// as many rows off his line as the talk had other rows above it.
+    fn finds_rewrapped(&self, screen: &mut Term<Listener>, now: Instant) -> Option<Stood> {
+        let his = screen.mode().contains(TermMode::VI) && self.moved.load(Ordering::Relaxed);
+        let mut rewrapped = self.rewrapped();
+        let lasts = |was: &&mut Rewrapped| his && now.saturating_duration_since(was.at) < REDRAWN;
+        let Some(was) = rewrapped.as_mut().filter(lasts) else {
+            *rewrapped = None;
+            return None;
+        };
+        let on = Stood::on(screen, &self.bare);
+        // A look that finds him where the last put him, on a row
+        // that reads the letters still, reads no more of the talk
+        // for them: it's as long as all the screen keeps.
+        let here = was.found == Some(on.down()) && read::opens_from(screen, &was.opening);
+        let whole = screen.history_size() < self.keeps;
+        let found = here.then_some(on.line);
+        let Some(line) = found.or_else(|| read::opens(screen, &was.opening, whole)) else {
+            was.found = None;
+            return Some(Stood {
+                cleared: Some(was.at),
+                ..on
+            });
+        };
+        shown_on(screen, line, was.over);
+        let put = Stood::on(screen, &self.bare);
+        was.found = Some(put.down());
+        *self.read() = read::taken(screen);
+        // He wasn't following the cell, and a talk half drawn that
+        // ends on his line for now doesn't have him follow it.
+        Some(Stood { last: false, ..put })
+    }
+
     /// Puts him on the rows that read as his did, where the count
     /// of a talk drawn again has put him on others: asked the once,
     /// as the count puts him. A selection's end and a search being
@@ -864,6 +966,11 @@ impl Joined {
     /// them: the key moved over what the cell has drawn so far, and
     /// he's put back on his lines all the same once they're there.
     fn left(&self, screen: &mut Term<Listener>, owed: bool) {
+        // A key pressed where he's kept went from there: he's looked
+        // for no more by what he was on at another width.
+        if !owed {
+            *self.rewrapped() = None;
+        }
         // A search being typed counts its view from the grid's own,
         // which is left as its keys leave it until it ends.
         if self.moved.load(Ordering::Relaxed) && !self.seeking().typed() {
@@ -1014,6 +1121,10 @@ impl Joined {
         if stood.is_some_and(|was| was.other != other) {
             self.bare.set(0);
             *stood = stood.map(|was| Stood { bare: 0, ..was });
+        }
+        if let Some(left) = self.finds_rewrapped(screen, now) {
+            *stood = Some(left);
+            return left.cleared.is_some();
         }
         let seen = Stood::on(screen, &self.bare);
         let emptied = self.screen.found_cleared();
@@ -1908,6 +2019,19 @@ fn seat(screen: &mut Term<Listener>) {
     let (top, bottom) = (screen.topmost_line(), screen.bottommost_line());
     let point = &mut screen.vi_mode_cursor.point;
     point.line = point.line.clamp(top, bottom);
+}
+
+/// Puts the cursor on `line` and what's shown so that the line is
+/// on the window's row `over`, or as near that as the screen has
+/// lines for.
+fn shown_on(screen: &mut Term<Listener>, line: i32, over: i32) {
+    screen.vi_mode_cursor.point.line = Line(line);
+    seat(screen);
+    let back = i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX);
+    let by = over.saturating_sub(line) - back;
+    if by != 0 {
+        screen.scroll_display(Scroll::Delta(by));
+    }
 }
 
 /// Moves the window's own cursor once, as Vim's key for the motion
@@ -3871,10 +3995,12 @@ mod tests {
     }
 
     #[test]
-    fn a_window_made_wider_leaves_the_view_where_the_screen_wrapped_it_to() {
+    fn a_window_made_wider_over_lines_the_screen_wrapped_leaves_him_on_his() {
         // Lines that took two rows each take one in a window twice as
         // wide, so half as many have scrolled off: no cell cleared
-        // them, and the view isn't counted back to where it was.
+        // them, and the view isn't counted back to where it was. It's
+        // put where his line is on the row of the window it was on:
+        // the screen itself left the cursor four lines over it.
         let script = "i=1; while [ $i -le 30 ]; do \
                       echo line $i is as long as a row and half of another, to wrap; \
                       i=$((i+1)); done; printf end; sleep 30";
@@ -3895,10 +4021,10 @@ mod tests {
             ..SIZE
         });
         joined.keep(Instant::now());
-        let whole = "line 7 is as long as a row and half of another, to wrap";
+        let whole = "line 11 is as long as a row and half of another, to wrap";
         assert_eq!(
             (stood(&joined), joined.back()),
-            (((3, 0), whole.into()), 19)
+            (((3, 2), whole.into()), 17)
         );
     }
 
@@ -4813,6 +4939,343 @@ mod tests {
             (stood(&joined), joined.back()),
             (((2, 5), "again".into()), 0)
         );
+    }
+
+    /// A cell that says four hundred words in paragraphs of forty,
+    /// eight to a row and a row of nothing after each, and told how
+    /// many to a row clears what it drew with what scrolled off and
+    /// says them again so: a session's talk, drawn again broken at
+    /// its words for a window made another width. The words are
+    /// numbered, and begin again from nought at every `$1`. One
+    /// told `$2` under four hundred says only so many of them
+    /// again and waits to be told once more, as a long talk is
+    /// found half drawn.
+    const WORDS: &str = "stty -echo; talk() { i=1; row=; n=0; while [ $i -le $3 ]; do \
+                         row=\"$row word$((i % $2))\"; n=$((n+1)); \
+                         if [ $n -eq $1 ]; then echo \"$row\"; row=; n=0; fi; \
+                         if [ $((i % 40)) -eq 0 ]; then echo; fi; i=$((i+1)); done; }; \
+                         again() { read -r by; printf '\\033[2J\\033[H\\033[3J'; \
+                         talk $by $1 $2; }; \
+                         said() { talk 8 $1 400; printf end; again $1 $2; \
+                         if [ $2 -lt 400 ]; then printf half; again $1 400; fi; \
+                         printf again; sleep 30; }; said";
+
+    /// A window eighty squares wide, which holds eight words a row.
+    const WIDE: Size = Size {
+        columns: 80,
+        ..TALL
+    };
+
+    /// The same made narrower than eight words.
+    const NARROW: Size = Size {
+        columns: 50,
+        ..TALL
+    };
+
+    /// A cell saying `WORDS` in a wide window, the cursor `up` rows
+    /// over its last line.
+    fn worded(numbered: u32, up: u32) -> Joined {
+        worded_to(numbered, 400, up)
+    }
+
+    /// The same, saying no more than `first` of its words the first
+    /// time it says them again.
+    fn worded_to(numbered: u32, first: u32, up: u32) -> Joined {
+        let script = format!("{WORDS} {numbered} {first}");
+        let (joined, _, _) = shown_in(&script, "end", WIDE);
+        joined.stand(true);
+        joined.go(Motion::Up, up);
+        joined
+    }
+
+    /// A window with room for ten words a row.
+    const WIDER: Size = Size {
+        columns: 100,
+        ..TALL
+    };
+
+    /// Tells the cell to say its words again `by` to a row, and
+    /// looks once it has.
+    fn said_again(joined: &Joined, by: u32) {
+        said_until(joined, by, "again");
+    }
+
+    /// The same, of a cell that ends what it then says with `word`.
+    fn said_until(joined: &Joined, by: u32, word: &str) {
+        joined.write(format!("{by}\n").into_bytes());
+        awaits(joined, "the cell never said its words again", |joined| {
+            joined.lines(1).iter().any(|line| line.trim_end() == word)
+        });
+        joined.keep(Instant::now());
+    }
+
+    /// How many rows over the screen's last the cursor is.
+    fn over_the_last(joined: &Joined) -> usize {
+        let row = stood(joined).0.1;
+        joined.back() + usize::from(joined.size().rows - 1 - row)
+    }
+
+    #[test]
+    fn a_window_made_another_width_leaves_the_cursor_on_what_he_read() {
+        let mut joined = worded(1000, 20);
+        let was = stood(&joined);
+        assert_eq!(
+            was.1,
+            " word273 word274 word275 word276 word277 word278 word279 word280"
+        );
+        // The screen breaks every row in two, and the cursor is on
+        // the first half of his, on the row of the window it was on.
+        joined.resize(NARROW);
+        let narrow = stood(&joined);
+        assert_eq!(
+            narrow.1,
+            " word273 word274 word275 word276 word277 word278 w"
+        );
+        assert_eq!(narrow.0.1, was.0.1, "the row of the window he's on");
+        // And the cell says its words again five to a row: his row's
+        // first word is then the third of another.
+        said_again(&joined, 5);
+        let again = stood(&joined);
+        assert_eq!(again.1, " word271 word272 word273 word274 word275");
+        assert_eq!(again.0.1, was.0.1, "the row of the window he's on");
+        // What his rows read is taken as it is there, for a talk
+        // drawn again later to find him by.
+        let reads = format!("{:?}", read::taken(&joined.screen.lock()));
+        assert_eq!(format!("{:?}", *joined.read()), reads);
+        // A key goes from there, and no later look takes it back.
+        joined.go(Motion::Up, 1);
+        joined.keep(Instant::now());
+        assert_eq!(stood(&joined).1, " word266 word267 word268 word269 word270");
+    }
+
+    #[test]
+    fn a_window_made_another_width_finds_his_among_rows_that_read_the_same() {
+        // Every paragraph reads as the one before it, and his is the
+        // seventh: twenty rows over the last, and thirty once each
+        // has eight rows where it had five.
+        let mut joined = worded(40, 20);
+        let was = stood(&joined);
+        assert_eq!(
+            was.1,
+            " word33 word34 word35 word36 word37 word38 word39 word0"
+        );
+        assert_eq!(over_the_last(&joined), 20);
+        joined.resize(NARROW);
+        let narrow = over_the_last(&joined);
+        // A cursor the cell's drawing leaves a paragraph up, on the
+        // row that reads as his, is on the sixth: he's put back.
+        joined.screen.lock().vi_mode_cursor.point.line.0 -= 10;
+        assert_eq!(over_the_last(&joined), narrow, "the seventh is his");
+        said_again(&joined, 5);
+        assert_eq!(stood(&joined).1, " word31 word32 word33 word34 word35");
+        assert_eq!(over_the_last(&joined), 30);
+        // Half the talk drawn, five paragraphs of it, none is the
+        // seventh: he's on none of them, and known to be on none.
+        let mut joined = worded_to(40, 200, 20);
+        joined.resize(NARROW);
+        let put = |joined: &Joined| joined.rewrapped().as_ref().and_then(|was| was.found);
+        assert_eq!(
+            (over_the_last(&joined), put(&joined).is_some()),
+            (narrow, true)
+        );
+        said_until(&joined, 5, "half");
+        assert_eq!(put(&joined), None);
+        said_again(&joined, 5);
+        assert_eq!(over_the_last(&joined), 30);
+    }
+
+    #[test]
+    fn a_window_made_wider_leaves_the_cursor_on_what_he_read() {
+        let mut joined = worded(1000, 20);
+        let was = stood(&joined);
+        // The screen joins no rows the cell ended, and his is as it
+        // was until the cell says its words again ten to a row.
+        joined.resize(WIDER);
+        assert_eq!(stood(&joined), was);
+        said_again(&joined, 10);
+        let again = stood(&joined);
+        assert_eq!(
+            again.1,
+            " word271 word272 word273 word274 word275 word276 word277 word278 word279 word280"
+        );
+        assert_eq!(again.0.1, was.0.1, "the row of the window he's on");
+    }
+
+    #[test]
+    fn a_window_made_another_width_twice_before_the_cell_draws_finds_him_by_the_first() {
+        // A window dragged is made many widths, each before the cell
+        // has drawn for the last.
+        let mut joined = worded(1000, 20);
+        joined.resize(NARROW);
+        joined.resize(Size {
+            columns: 40,
+            ..TALL
+        });
+        assert_eq!(stood(&joined).1, " word273 word274 word275 word276 word277");
+        said_again(&joined, 4);
+        assert_eq!(stood(&joined).1, " word273 word274 word275 word276");
+        // And one made another width again while the cell has drawn
+        // only half its talk for the last, his line not among it:
+        // the cursor is then on nothing of his to be found by.
+        let mut joined = worded_to(1000, 200, 20);
+        joined.resize(NARROW);
+        said_until(&joined, 5, "half");
+        assert_eq!(stood(&joined).1, " word156 word157 word158 word159 word160");
+        joined.resize(Size {
+            columns: 40,
+            ..TALL
+        });
+        said_again(&joined, 4);
+        assert_eq!(stood(&joined).1, " word273 word274 word275 word276");
+    }
+
+    #[test]
+    fn a_window_made_another_width_leaves_a_cursor_between_paragraphs_there() {
+        // A row of nothing is told by the row under it, the next
+        // paragraph's first.
+        let mut joined = worded(1000, 19);
+        assert_eq!(
+            (stood(&joined).1, over_the_last(&joined)),
+            (String::new(), 19)
+        );
+        // The fifteen rows of words under him are each two now.
+        joined.resize(NARROW);
+        assert_eq!(
+            (stood(&joined).1, over_the_last(&joined)),
+            (String::new(), 34)
+        );
+        said_again(&joined, 5);
+        assert_eq!(
+            (stood(&joined).1, over_the_last(&joined)),
+            (String::new(), 28)
+        );
+    }
+
+    #[test]
+    fn a_window_made_another_width_is_followed_from_the_last_line() {
+        let mut joined = worded(1000, 0);
+        joined.go(Motion::Left, 1);
+        joined.resize(NARROW);
+        // The window looks as it's made another size, before the
+        // cell has heard of it.
+        joined.keep(Instant::now());
+        said_again(&joined, 5);
+        assert_eq!((stood(&joined).1, joined.back()), ("again".into(), 0));
+    }
+
+    #[test]
+    fn a_window_made_another_width_long_ago_finds_him_by_nothing_of_then() {
+        let mut joined = worded(1000, 20);
+        joined.resize(NARROW);
+        // As long as a cell is given to draw its talk again, and
+        // one that then does is a cell that has begun anew.
+        joined.keep(Instant::now() + REDRAWN);
+        said_again(&joined, 5);
+        let read = stood(&joined).1;
+        assert!(!read.contains("word273"), "he was put on {read:?}");
+    }
+
+    #[test]
+    fn a_window_made_another_width_long_after_the_last_finds_him_by_where_he_is() {
+        // His line not among the half the cell drew for the first
+        // width, he's where the cell left him, and no look since:
+        // it's by that row that a window made another width as long
+        // after as a cell is given to draw finds him.
+        let mut joined = worded_to(1000, 200, 20);
+        joined.resize(NARROW);
+        said_until(&joined, 5, "half");
+        let mut sought = joined.rewrapped();
+        let was = sought.as_mut().expect("he's looked for still");
+        was.at = was.at.checked_sub(REDRAWN).expect("a clock run so long");
+        drop(sought);
+        joined.resize(Size {
+            columns: 40,
+            ..TALL
+        });
+        said_again(&joined, 4);
+        assert_eq!(stood(&joined).1, " word153 word154 word155 word156");
+    }
+
+    #[test]
+    fn a_key_pressed_before_the_cell_has_drawn_his_line_again_leaves_him_looked_for() {
+        // Half its talk drawn and his line not among it, the cursor
+        // is on nothing of his, and a key moves it over nothing of
+        // his: he's put on his line all the same once it's there.
+        let mut joined = worded_to(1000, 200, 20);
+        joined.resize(NARROW);
+        said_until(&joined, 5, "half");
+        joined.go(Motion::Up, 1);
+        said_again(&joined, 5);
+        assert_eq!(stood(&joined).1, " word271 word272 word273 word274 word275");
+    }
+
+    #[test]
+    fn a_window_made_narrower_and_shorter_shows_his_line_on_its_last_row() {
+        // Three rows over the last he's on the window's ninth row,
+        // and a window of six has none: its last is the nearest.
+        let mut joined = worded(1000, 3);
+        let was = stood(&joined);
+        assert_eq!(
+            (was.0.1, was.1.as_str()),
+            (
+                8,
+                " word385 word386 word387 word388 word389 word390 word391 word392"
+            )
+        );
+        joined.resize(Size { rows: 6, ..NARROW });
+        let narrow = stood(&joined);
+        assert_eq!(
+            (narrow.0.1, narrow.1.as_str()),
+            (5, " word385 word386 word387 word388 word389 word390 w")
+        );
+    }
+
+    #[test]
+    fn a_window_made_another_height_or_under_a_search_being_typed_keeps_no_letters() {
+        // Another height breaks no row anew: the count finds him.
+        let mut joined = worded(1000, 20);
+        joined.resize(Size { rows: 8, ..WIDE });
+        assert!(joined.rewrapped().is_none(), "a window made shorter");
+        // And a search being typed begins where he is.
+        let mut joined = worded(1000, 20);
+        let tries = Seek::Tries {
+            said: "word100".to_owned(),
+            back: true,
+        };
+        assert_eq!(joined.seek(&tries), None);
+        joined.resize(NARROW);
+        assert!(joined.rewrapped().is_none(), "a search being typed");
+    }
+
+    /// A cell that says thirty numbered lines and, told to, clears
+    /// them and says twenty-five again, the last with no line under
+    /// it yet; told again it goes on with two more.
+    const ENDS_ON_HIS: &str = "stty -echo; say() { i=1; while [ $i -lt $1 ]; do \
+                               echo a line numbered $i; i=$((i+1)); done; \
+                               printf 'a line numbered %s' $1; }; say 30; printf '\\nend'; \
+                               read -r go; printf '\\033[2J\\033[H\\033[3J'; say 25; \
+                               read -r go; printf '\\nmore\\nagain'; sleep 30";
+
+    #[test]
+    fn a_talk_half_drawn_that_ends_on_his_line_doesn_t_have_him_follow_it() {
+        let (mut joined, _, _) = shown_in(ENDS_ON_HIS, "end", WIDE);
+        joined.stand(true);
+        joined.go(Motion::Up, 6);
+        assert_eq!(stood(&joined).1, "a line numbered 25");
+        joined.resize(NARROW);
+        said_until(&joined, 0, "a line numbered 25");
+        assert_eq!(stood(&joined).1, "a line numbered 25");
+        // The cell goes on, and is looked at next once the time a
+        // cell is given to draw its talk again has gone by.
+        joined.write(b"\n".to_vec());
+        awaits(&joined, "the cell never went on", |joined| {
+            joined
+                .lines(1)
+                .iter()
+                .any(|line| line.trim_end() == "again")
+        });
+        joined.keep(Instant::now() + REDRAWN);
+        assert_eq!(stood(&joined).1, "a line numbered 25");
     }
 
     /// A cell that draws more lines than the screen keeps and, told

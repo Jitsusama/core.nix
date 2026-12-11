@@ -23,7 +23,10 @@
   under Now, Now's own noticesMoved says them outright, though not with Mail there; and the
   notices a session raised are gathered under it with its addresses read once for the list,
   under whichever session answers first at each gathering, the headings heard again for one
-  come since, and a parked session's under it as a running one's; and the history set inside
+  come since, and a parked session's under it as a running one's; and what the agents daemon
+  serves of an ask, its answers reaching the shell after the session's own word of it, is
+  heard alone by what For You lists from, and said again as it was is not; and the history set
+  inside
   its daemon's telling while an opening listens, the join, Now's banding, its saying the
   notices moved, For You's holding, Now's rows, what it holds of the notices and the critical
   of them each say what they took of the line, the join with its counts, each one's work inside

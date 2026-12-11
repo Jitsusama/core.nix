@@ -61,13 +61,17 @@ pub fn key(address: &str) -> String {
 /// 202 drawers that day, which as the ruling's second fact wrapped past
 /// the first screen of a 288-pixel drawer, hiding every figure after it.
 ///
-/// One asking him at length keeps the first place alone, what it needs
-/// him for, and the rest lead its fold in this order: its ask is its
-/// prose under the glance, and under six facts its first line stood
-/// below the drawer's foot, so he opened a session that had asked for
-/// him and read everything but what it asked ("You needed me for
-/// somtehing?", 2026-12-11; laid on a nested niri, the ask's first line
-/// at 444.5 under a foot at 426).
+/// One asking him at length keeps what it needs him for alone, and
+/// the rest lead its fold in this order: its ask is its prose under
+/// the glance, and under six facts its first line stood below the
+/// drawer's foot, so he opened a session that had asked for him and
+/// read everything but what it asked ("You needed me for somtehing?",
+/// 2026-12-11; laid on a nested niri, the ask's first line at 444.5
+/// under a foot at 426). Where its want says no line, so nothing says
+/// what it needs him for, the first place gives way with the rest:
+/// kept, it held what the session does, alone over the ask and under
+/// a rule that says only what it needs him for stands there (a
+/// council, 2026-12-11).
 const GLANCE: [&[&str]; 6] = [
     &["wants", "now", "step"],
     &["waits-on"],
@@ -87,7 +91,11 @@ const GLANCE: [&[&str]; 6] = [
 /// hours old, and the landing it recorded where its own words took that
 /// place, with when, so its ref is never lost (two councils, 2026-12-10
 /// and 2026-12-11). Before them all go the places of its glance that an
-/// ask at length took (`GLANCE`), in the glance's order.
+/// ask at length took (`GLANCE`), in the glance's order, the landing it
+/// recorded straight after its own words of one: both are named Last
+/// Landing, and four bits apart in one list nothing said which was
+/// which (a council, 2026-12-11). And before those, a talk of Joel's
+/// with it (`talked`).
 const FOLD: [&str; 16] = [
     "last-turn",
     "step-measured",
@@ -235,12 +243,21 @@ fn needed(want: &str, to_dos: &[String], words: &Words) -> String {
         };
         joined(&[&joined(&said, DOT), &more], DOT)
     };
-    let most = to_dos.len().min(least + LINE / (DOT.chars().count() + 1));
-    (least..=most)
+    (least..=most_named(to_dos.len(), least))
         .rev()
         .map(|named| (named, naming(named)))
         .find(|(named, said)| *named == least || said.chars().count() <= LINE)
         .map_or_else(String::new, |(_, said)| said)
+}
+
+/// The most to-dos one line could ever name, of `count` and after
+/// `least` that are named whatever their length: each one more adds a
+/// dot and a letter at least. It is the bound on the lines `needed`
+/// tries, apart from it so a case can hold it from above, where the
+/// words said can't: a bound set higher, or none, names the same
+/// to-dos and only tries more lines (a council, 2026-12-11).
+fn most_named(count: usize, least: usize) -> usize {
+    count.min(least + LINE / (DOT.chars().count() + 1))
 }
 
 /// The budget a session drew on last and how it stands, as its Budget
@@ -445,8 +462,14 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
     told.extend(hears(session, words));
     let asks = asked(presence);
     // What its glance holds, and what gave way to an ask at length,
-    // which leads its fold so none is lost.
-    let (glance, under) = GLANCE.split_at(if asks.is_empty() { GLANCE.len() } else { 1 });
+    // which leads its fold so none is lost: every place but what it
+    // needs him for, and that one too where it says no such thing.
+    let kept = if asks.is_empty() {
+        GLANCE.len()
+    } else {
+        usize::from(told.iter().any(|(id, _)| id == "wants"))
+    };
+    let (glance, under) = GLANCE.split_at(kept);
     let mut placed = |places: &[&[&str]]| -> Vec<Value> {
         places
             .iter()
@@ -454,7 +477,7 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
             .collect()
     };
     let facts = placed(glance);
-    let gave_way = placed(under);
+    let gave_way = placed(&given_way(under));
     // Its prose: the whole of what it asks him where it asks more than
     // its line, cut by the shell to its lines at rest; else what it
     // stands for at the top, else what its quest is about, that one
@@ -512,6 +535,47 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
         drawn["drawer"]["nerd"] = Value::Array(nerd);
     }
     drawn
+}
+
+/// The places of its glance that gave way to an ask at length, as
+/// they lead its fold: the landing it recorded has a place straight
+/// after the one its own words of a landing hold.
+fn given_way(under: &[&'static [&'static str]]) -> Vec<&'static [&'static str]> {
+    const RECORDED: &[&str] = &["landing-recorded"];
+    under
+        .iter()
+        .flat_map(|place| {
+            let after = place.contains(&"last-landing").then_some(RECORDED);
+            std::iter::once(*place).chain(after)
+        })
+        .collect()
+}
+
+/// A talk of Joel's with it put on its drawer, what he asked and what
+/// it answered or how that goes: ahead of its glance, where he reads
+/// them first. Where it asks him at length they lead its fold as bits
+/// instead, ahead of what gave way: put over its glance all the same,
+/// two sentences as long as the session made them stood between what
+/// it needs him for and its ask, which is what the glance gave way to
+/// end. An answer has Talks to be read in as well; the whole of what a
+/// session asks has only this drawer (a council, 2026-12-11).
+pub fn talked(session: Session, drawn: &mut Value, talk: Vec<Value>) {
+    if talk.is_empty() {
+        return;
+    }
+    let card = &mut drawn["drawer"];
+    if asked(session.presence()).is_empty() {
+        if let Some(facts) = card["facts"].as_array_mut() {
+            facts.splice(0..0, talk);
+        }
+        return;
+    }
+    let bits = talk.into_iter().map(folded);
+    if let Some(nerd) = card["nerd"].as_array_mut() {
+        nerd.splice(0..0, bits);
+    } else {
+        card["nerd"] = Value::Array(bits.collect());
+    }
 }
 
 /// The whole of what it asks Joel, where its want says more than its one
@@ -1084,13 +1148,13 @@ mod tests {
             ),
         ] {
             assert_eq!(
-                first(want, to_dos),
+                first_fact(want, to_dos),
                 format!("Needs You For={said}"),
                 "{what}"
             );
         }
         assert_eq!(
-            first("", &["\u{200b}", " "]),
+            first_fact("", &["\u{200b}", " "]),
             "Doing=edit Drawer.qml",
             "a quest whose only to-dos draw nothing needs him for nothing"
         );
@@ -1099,7 +1163,7 @@ mod tests {
     /// The first fact of a busy session's drawer, as "label=value", where
     /// it says `want` (nothing where that's empty) and its quest holds
     /// `to_dos`.
-    fn first(want: &str, to_dos: &[&str]) -> String {
+    fn first_fact(want: &str, to_dos: &[&str]) -> String {
         let mut presence = busy();
         if !want.is_empty() {
             presence["wants"] = json!({"said": want});
@@ -1123,7 +1187,8 @@ mod tests {
     /// to-dos alone and as forty-nine after a want of a letter. One more
     /// and the count's words leave room for forty-eight. A start set
     /// lower named fewer than fit and counted the rest, and no case said
-    /// so (a council, 2026-12-11).
+    /// so (a council, 2026-12-11). And the start is no higher however
+    /// many to-dos a quest has, so the lines tried stay as few.
     #[test]
     fn the_most_to_dos_that_can_fit_are_all_named() {
         let letters = ["a"; 51];
@@ -1139,11 +1204,20 @@ mod tests {
             ),
         ] {
             assert_eq!(
-                first(want, to_dos),
+                first_fact(want, to_dos),
                 format!("Needs You For={said}"),
                 "{what}: the most to-dos that fit aren't the ones named"
             );
         }
+        assert_eq!(
+            (
+                most_named(10_000, 1),
+                most_named(10_000, 0),
+                most_named(3, 1)
+            ),
+            (51, 50, 3),
+            "the lines tried aren't held to the most a line names, or pass a quest's to-dos"
+        );
     }
 
     /// A secret a session asks for is no want of Joel's (joels.rs), so its
@@ -1255,13 +1329,14 @@ mod tests {
         };
         let rest = "Waiting On=Its gate@clock; \
                     Last Landing=Serve rows \u{b7} core.nix#1@clock; Context=84k of 200k";
+        // Its glance says what it waits on as words and its context
+        // with a stroke, which no folded bit has.
+        let glance = "Needs You For=Which way?; Waiting On=Its gate@clock:words; \
+                      Last Landing=Serve rows \u{b7} core.nix#1@clock; Context=84k of 200k:stroke";
         let line = asks("Which way?");
         assert_eq!(
             facts(&line),
-            format!(
-                "Needs You For=Which way?; {}",
-                rest.replace("@clock; L", "@clock:words; L")
-            ) + ":stroke",
+            glance,
             "one asking in a line lost a place of its glance"
         );
         let length = asks("Left or right?\n\nWhich way?");
@@ -1283,6 +1358,148 @@ mod tests {
                 folded(&line)
             ),
             "its fold after what gave way isn't the fold it had"
+        );
+    }
+
+    /// Every place that gives way to an ask at length leads its fold,
+    /// once each and in the glance's order: what it waits on, what it
+    /// landed in its own words with the landing it recorded straight
+    /// after, what its orchestration spent, its context and its
+    /// sessions, which the fold has no place of its own for; then its
+    /// last turn, once. A secret it asks for gives nothing way, its
+    /// whole ask being no words to stand under a glance.
+    #[test]
+    fn every_place_that_gives_way_to_an_ask_leads_its_fold_once() {
+        let spend = json!({"sessions": {"s-1": "$4.20"},
+            "families": {"QEST-1": {"all": "$9.00", "own": "$4.20", "under": "$4.80"}}});
+        let drawn = |wants: Value| {
+            let mut presence = busy();
+            presence["strip"] = json!({
+                "waitingOn": {"text": "Its gate", "at": "2026-11-10T21:01:00Z"},
+                "landed": {"text": "Rows are served", "at": "2026-11-10T21:00:00Z"}});
+            presence["wants"] = wants;
+            let mut record = record(&presence);
+            record["here"] = json!(false);
+            drawer(Session(&record), true, &words(), &known(Some(&spend), None))
+        };
+        let length = drawn(json!({"kind": "question", "said": "Which way?",
+            "asked": "Left or right?\n\nWhich way?"}));
+        assert_eq!(
+            facts(&length),
+            "Needs You For=Which way?",
+            "a place of its glance stands over its ask"
+        );
+        let fold = folded(&length);
+        assert!(
+            fold.starts_with(
+                "Waiting On=Its gate@clock; Last Landing=Rows are served@clock; \
+                 Last Landing=Serve rows \u{b7} core.nix#1@clock; Spent Today=$9.00 in all; \
+                 Context=84k of 200k; Its Sessions=$4.80; Last Turn="
+            ),
+            "a place that gave way is lost from its fold, or out of the glance's order: {fold}"
+        );
+        for name in [
+            "Last Landing=",
+            "Last Turn=",
+            "Spent Today=",
+            "Its Sessions=",
+        ] {
+            let times = fold.matches(name).count();
+            let most = if name == "Last Landing=" { 2 } else { 1 };
+            assert_eq!(times, most, "{name} is folded {times} times: {fold}");
+        }
+        let secret = drawn(json!({"kind": "secret-ask", "said": "a secret for gh",
+            "asked": r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#}));
+        assert_eq!(
+            secret["drawer"]["facts"].as_array().map(Vec::len),
+            Some(6),
+            "a secret it asks for took places from its glance: {}",
+            facts(&secret)
+        );
+    }
+
+    /// An ask at length whose want says no line has nothing saying what
+    /// it needs him for, so no place of its glance stands over the ask:
+    /// what it does leads its fold with the rest.
+    #[test]
+    fn an_ask_at_length_with_no_line_keeps_no_place_of_its_glance() {
+        let mut presence = busy();
+        presence["wants"] = json!({"kind": "question", "asked": "Left or right?\n\nWhich way?"});
+        let drawn = alone(&presence);
+        assert_eq!(
+            (facts(&drawn).as_str(), &drawn["drawer"]["body"]),
+            ("", &json!("Left or right?\n\nWhich way?")),
+            "a place that isn't what it needs him for stands over its ask"
+        );
+        let fold = folded(&drawn);
+        assert!(
+            fold.starts_with("Doing=edit Drawer.qml; Last Landing=Serve rows"),
+            "what it does doesn't lead its fold, ahead of what else gave way: {fold}"
+        );
+    }
+
+    /// A talk of Joel's with it leads its glance, as sentences, and
+    /// where it asks him at length leads its fold instead, as bits, so
+    /// only what it needs him for stands over its ask; with nothing
+    /// else folded the talk is its fold. No talk leaves it as drawn.
+    #[test]
+    fn a_talk_leads_its_glance_or_its_fold_where_it_asks_at_length() {
+        let talk = || {
+            vec![
+                json!({"label": "You Asked", "value": "still lit?", "words": true}),
+                json!({"label": "Its Answer", "value": "Yes.", "words": true}),
+            ]
+        };
+        let said = "You Asked=still lit?; Its Answer=Yes.";
+        let put = |wants: Value, talk: Vec<Value>| {
+            let mut presence = busy();
+            presence["wants"] = wants;
+            let record = record(&presence);
+            let mut drawn = alone(&presence);
+            talked(Session(&record), &mut drawn, talk);
+            drawn
+        };
+        let line = json!({"kind": "question", "said": "Which way?"});
+        let length = json!({"kind": "question", "said": "Which way?",
+            "asked": "Left or right?\n\nWhich way?"});
+        let in_a_line = put(line.clone(), talk());
+        assert!(
+            facts(&in_a_line).starts_with(&format!(
+                "{}; Needs You For=Which way?; ",
+                said.replace(';', ":words;") + ":words"
+            )),
+            "a talk doesn't lead the glance of one asking in a line: {}",
+            facts(&in_a_line)
+        );
+        assert_eq!(
+            folded(&in_a_line),
+            folded(&put(line, Vec::new())),
+            "a talk moved the fold of one asking in a line"
+        );
+        let at_length = put(length.clone(), talk());
+        assert_eq!(
+            facts(&at_length),
+            "Needs You For=Which way?",
+            "a talk stands between what it needs him for and its ask"
+        );
+        assert_eq!(
+            folded(&at_length),
+            format!("{said}; {}", folded(&put(length.clone(), Vec::new()))),
+            "a talk doesn't lead the fold of one asking at length, as bits"
+        );
+        let bare = json!({"key": "session:s-2", "kind": "session", "here": true,
+            "presence": {"addresses": ["V"], "wants": length}});
+        let mut drawn = drawer(Session(&bare), false, &words(), &known(None, None));
+        assert_eq!(
+            folded(&drawn),
+            "",
+            "this case's bare session folds something"
+        );
+        talked(Session(&bare), &mut drawn, talk());
+        assert_eq!(
+            folded(&drawn),
+            said,
+            "a talk isn't the fold of one that folded nothing"
         );
     }
 
