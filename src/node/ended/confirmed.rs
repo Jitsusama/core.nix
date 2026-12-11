@@ -149,11 +149,15 @@ impl Confirming {
 
     /// Leaves the lane `stretch`, which a cell was told of and a
     /// presence now shuts out, to be asked once more after that
-    /// presence, and answers whether it is left so. It is not
-    /// where its ask is out, where what came back says it ended,
-    /// which is told under the presence, or where a look is yet
-    /// to say, or said, that its session may run.
-    fn left_anew(&self, stretch: &Stretch) -> bool {
+    /// presence, and answers how its ask then stands:
+    /// [`Asked::Anew`] where it is left so. It is not where its
+    /// ask is out, where what came back says it ended, which is
+    /// told under the presence, or where a look is yet to say, or
+    /// said, that its session may run. It is left and read under
+    /// one take of the lock, so an answer that comes in beside
+    /// the look is read whole at the next and never between the
+    /// two.
+    fn anew_or(&self, stretch: &Stretch) -> Option<Asked> {
         let mut lanes = self.lanes.lock().unwrap_or_else(PoisonError::into_inner);
         let left = match lanes.get(stretch) {
             None | Some(Asked::Anew) => true,
@@ -164,7 +168,7 @@ impl Confirming {
         if left {
             lanes.insert(stretch.clone(), Asked::Anew);
         }
-        left
+        lanes.get(stretch).cloned()
     }
 
     /// Lets go of every lane that is not among `due`: one that came
@@ -333,40 +337,44 @@ impl<S: Store> Shared<S> {
             // the answer kept is from before words of the session
             // were shut out: it is asked nothing and told nothing
             // while the presence stands, and asked once more after.
-            if lane.shut_out
-                && self.lost.told_a_cell(&lane.machine, &session)
-                && asking.left_anew(&stretch)
-            {
-                continue;
-            }
-            let there = match asking.of(&stretch) {
-                // It waits for the ask it is owed: no word from
-                // before the presence tells a cell of it, and none
-                // can be had of a name its machine would refuse the
-                // whole ask for.
-                Some(Asked::Anew)
-                    if untold(&lane)
-                        && !(self.asks_reach(&lane.machine)
-                            && Stands::named_within(std::slice::from_ref(&session))) =>
-                {
-                    continue;
-                }
-                None | Some(Asked::Anew) if !untold(&lane) || !self.asks_reach(&lane.machine) => {
-                    if !lane.shut_out {
-                        told.push(lane);
-                    }
-                    continue;
-                }
-                // Its machine would refuse the whole ask for it.
-                None if !Stands::named_within(std::slice::from_ref(&session)) => There::Unasked,
+            let told_before = lane.shut_out && self.lost.told_a_cell(&lane.machine, &session);
+            let kept = if told_before {
+                asking.anew_or(&stretch)
+            } else {
+                asking.of(&stretch)
+            };
+            let there = match kept {
+                Some(Asked::Anew) if told_before => continue,
                 None | Some(Asked::Anew) => {
-                    asking.keep(stretch.clone(), Asked::Out);
-                    if lane.shut_out {
-                        shut.insert(stretch.clone());
+                    // Each read once, so no arm below sees a link
+                    // another saw differently.
+                    let due = untold(&lane);
+                    let asks = due && self.asks_reach(&lane.machine);
+                    let named = Stands::named_within(std::slice::from_ref(&session));
+                    if asks && named {
+                        asking.keep(stretch.clone(), Asked::Out);
+                        if lane.shut_out {
+                            shut.insert(stretch.clone());
+                        }
+                        let of_machine = asked.entry(lane.machine.clone()).or_default();
+                        of_machine.push((session, stretch));
+                        continue;
                     }
-                    let of_machine = asked.entry(lane.machine.clone()).or_default();
-                    of_machine.push((session, stretch));
-                    continue;
+                    // It waits for the ask it is owed: no word from
+                    // before the presence tells a cell of it, and
+                    // none can be had of a name its machine would
+                    // refuse the whole ask for.
+                    if due && kept.is_some() {
+                        continue;
+                    }
+                    if !asks {
+                        if !lane.shut_out {
+                            told.push(lane);
+                        }
+                        continue;
+                    }
+                    // Its machine would refuse the whole ask for it.
+                    There::Unasked
                 }
                 Some(Asked::Out | Asked::Hushed) => continue,
                 Some(Asked::Told(there)) => there,
