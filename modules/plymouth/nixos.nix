@@ -582,9 +582,11 @@ in
     # initrd's one folder of them, and goes on into the disk's system
     # holding that folder's name. With no such folder there, what it said
     # once the disk was open, such as what the boot waits on, was drawn as
-    # a row of empty boxes. So the disk's system has the initrd's folder too.
-    environment.etc."plymouth/fonts".source =
-      config.boot.initrd.systemd.contents."/etc/plymouth/fonts".source;
+    # a row of empty boxes. So the disk's system has the initrd's folder too,
+    # where there is one: a machine with the splash turned off has none.
+    environment.etc."plymouth/fonts" = lib.mkIf config.boot.plymouth.enable {
+      inherit (config.boot.initrd.systemd.contents."/etc/plymouth/fonts") source;
+    };
 
     # systemd writes a line for each unit to the console unless told
     # otherwise, and the first woke the console over the firmware's logo,
