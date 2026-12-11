@@ -16364,7 +16364,9 @@ JSON line, `{"at", "by", "started_by", "folder", "program",
 "relayed_from", "relay_proven", "failed", "refused", "title",
 "owner", "quest",
 "sprouted_from", "made_by", "asked"}`: `at` in milliseconds, `asked` who
-its maker's node said asked it, kept of that machine's relay alone (see
+its maker's node said asked it, kept of that machine's relay, or what
+this node said asked a sprout it counted for a session of its own,
+with how the asking hold stood, and of no other start (see
 `"Start"`), `sprouted_from` the hold
 here whose session sprouted it through the worker socket (The Worker
 Socket),
@@ -16691,6 +16693,49 @@ relays a start without it and passes over it on one relayed to it, so
 between a newer node and an older one a start begins as it did and no
 session is told who asked. A session reads it by `StartedOwn` (The
 Worker Socket).
+
+A sprout a session asks through its node's worker socket (The Worker
+Socket) is said apart. Its command hands its lane no seed, so until
+11 December 2026 its node said no `asked` of it. That node now says
+one where it could read how the asking hold stood: `by` the cell
+whose session asked, `at` when it counted the start, `words` the hash
+a seed of what the lane is told first and no link would have (the
+SHA-256 of those first words, byte for byte as the lane's command
+hands them to its session, then one line feed, so a seat hashes what
+it was handed and parses nothing), and among those three up to three
+keys more. `"joined":
+COUNT` is how many terminals were joined to the hold the asking
+session runs in as the sprout was asked, and `"unjoined_since":
+TIME` since when none was, an RFC 3339 time, only where that hold's
+record says one: both read from the record the hold's own holder
+keeps of it. `"typed": {"line": HASH, "at": MILLISECONDS,
+"changes": [CHANGE, ...]}` is what the asking session said the
+person typed to it, only where it said so: the SHA-256 of the typed
+line in 64 lowercase hex digits, when it was typed, and one to eight
+changes that line asks a look at, each text of 1 to 512 bytes. Who
+may say which, and what each is worth:
+
+| Key | Whose word | Worth | Who is refused it |
+|---|---|---|---|
+| `joined`, `unjoined_since`, and `asked_of`, which answers them to the lane (`StartedOwn`) | the node's own reading of the asking hold | where that hold's terminals stood as its session asked, as far as the node that says so is believed | every session and every client: a worker's `"Sprout"` that says `joined`, `unjoined_since`, `asked_of` or `asked` is refused whole, as one saying any key that socket doesn't take, and of every other ask a node counts itself it drops whatever `asked` was handed, as above |
+| `typed` | the asking session's, handed with its sprout by a process its pi started itself | nothing of a person: no node reads its line, time or changes, and none judges by them | nobody is refused a start for it, and it is dropped, the start begun all the same, where it isn't its shape or says a key of its own twice, and where the node that takes the sprout can't tell its asking process from a command the session fenced, as below (`"Sprout"`); it is never said or answered without the node's `joined` beside it |
+
+Both are left out, and the start begins as it would with neither:
+where the asking hold's record can't be read or counts no terminals,
+as one whose holder is from before the count; where the start was
+asked any other way than by such a sprout, at a node's own socket
+among them, whose asker's hold the node doesn't read yet; where the
+node the start is relayed to doesn't take it as its maker's, as
+above, so on a room a room beside relayed it to; where either node is
+from before these keys, an older one passing over them inside an
+`asked` it otherwise keeps; and, in what a seat is answered, of a
+hold the node has marked (`StartedOwn`). They are read only of a
+cell's ask, and an `unjoined_since` that is no time or is said twice
+costs an `asked` all three keys, as a `joined` said twice or as no
+count does. A room keeps them on its line by the very rule it keeps
+`asked` by, and a node that counts such a sprout keeps on its line
+the `asked` it said, which it keeps of no other start it counts
+itself.
 
 A start a node relays for a carry's arrival may carry `starter`, the
 cell that node's book of starts names the starter of the hold the
@@ -21655,14 +21700,30 @@ kept of its maker's relay alone), the answer says it too, as
 `"asked": {"by": "person" | {"cell": "<address>"}, "at":
 <milliseconds>, "words": "<hash>", "from": "<machine>"}`: `by`, `at`
 and `words` as that node said them, `at` by its own clock, and `from`
-the machine that said so, the one that made this one. It is the
+the machine that said so, the one that made this one. Where that
+line keeps how the hold its start was asked from stood (a start's
+`asked`, The Socket), the answer says that apart, as
+`"asked_of": {"address": "<address>", "at": <milliseconds>,
+"words": "<hash>", "joined": <count>, "unjoined_since": "<time>",
+"from": "<machine>"}`: the cell whose session asked, when its node
+counted the start and of which words, how many terminals were joined
+to that session's hold as it asked and since when none was, the last
+only where the line says one, and `from` the machine whose node read
+that hold and relayed the start here, left out where this node read
+it itself. It is a node's own reading of a hold it keeps, never a
+session's word. Beside it the answer says `"typed"`, what the asking
+session said the person typed, as the line keeps it and only where
+it does: that session's word alone, which proves nothing of a
+person. `typed` is never answered without `asked_of`. Of a sprout
+this node counted itself the answer says `asked_of` and no `asked`,
+which stays its maker's word alone. Each is the
 hold's first start's, and the node says it only until the hold may
 have begun another program by a road the node sees. A process below
 the hold's program may ask the node to name what the hold starts
 next (`AgainOwn`). Once the node has found the hold for such an ask
 and said the agent fence of it, it marks the hold, and the answer
-leaves `asked` out of a marked hold whatever became of the naming
-after: refused as no command of pi's, written, or taken back
+leaves `asked`, `asked_of` and `typed` out of a marked hold whatever
+became of the naming after: refused as no command of pi's, written, or taken back
 (`UnnameOwn`), since which of them began another session is not the
 node's to tell. One naming marks nothing: the hold's own session
 again and nothing more, word for word `pi`, `--session`, that
@@ -22647,7 +22708,7 @@ says anything more.
 
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
-"needs"?, "from"?}}`, a
+"needs"?, "from"?, "typed"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
@@ -22666,7 +22727,40 @@ isn't each of them, and none is made. A cell named is told to the
 lane alone, which ties its quest to that cell and answers it and its
 asker: who asked is the kernel's word, never the request's, so the
 lane counts toward the asking session and its quest whatever cell is
-named. Any other field
+named. It may say `typed`, what the person typed to its session that
+the lane comes of, as a start's `asked` carries it (`"Start"`): that
+session's word alone, which the node keeps beside its own reading of
+the asking hold and judges nothing by. One that isn't its shape is
+read as none and the lane starts all the same, never refused for it
+and never cut to what would fit. A command a session fenced reaches
+this socket as its harness does, and a model writes its commands, so
+the node keeps `typed` only where the kernel tells it the asking
+process is one the session's pi started by itself and fenced in
+nothing: its parent is named `pi`, so no shell, spawner or
+bubblewrap stands between them; its `status` says `NoNewPrivs: 0`,
+which a command the harness fences never says, since bubblewrap and
+Landlock each bar it from gaining privileges; and it is still the
+process that connected, read after. Where the node can't tell so, as
+of a kernel that says nothing of privileges, of a pi that is itself
+barred, as one a fence started whole, and on a machine with no
+kernel's folder of processes, as a Mac, `typed` is dropped, the lane
+starts all the same with the node's own reading alone, and the
+node's log says `ADDRESS in HOLD said what was typed, but the node
+can't tell the asking process is one its pi started itself that may
+still gain privileges, as no fenced command is, so none of it is
+kept: its sprout starts all the same`. A session whose commands run
+in no fence is held by nothing here: a command of it that takes its
+shell's place reads as its pi's own. A node from before it took the
+key
+refuses a sprout that says it, as it does any key it doesn't know,
+and begins nothing; `mycelium sprout --typed` then asks once more
+without it, at once, and on no other refusal, saying on its error
+stream `mycelium sprout: the node here is from before a sprout said
+what was typed, so it is asked once more without it: the lane is
+told nothing of what was typed`. Words after `--typed` that are no
+JSON are left out before anything is asked, and said so there, as
+they are where the sprout goes to the node's own socket, which takes
+no such word yet. Any other field
 refuses it, so it names no machine but such a room, and no fence,
 variable or setting. It is refused where the process runs in no
 hold here or in more than one or can't be told from one that took
