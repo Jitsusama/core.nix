@@ -107,23 +107,6 @@
       touch $out
     '';
 
-  # The whole file a look from another machine names is copied out of its
-  # quest's folder by the script the shell links only where no part of its
-  # path is a link, it is a plain file of at most 5 MiB and its bytes are
-  # the ones the look named, through each of those
-  # (modules/quickshell/tests/look-whole-doors.sh), and a copy an earlier
-  # Open made is left as it was where it isn't. The whole is cut at a
-  # minute.
-  a-looks-whole-file-is-copied-through-no-link =
-    let
-      linked = (account graphical).xdg.configFile."quickshell/look-whole.sh".source;
-    in
-    pkgs.runCommandLocal "a-looks-whole-file-is-copied-through-no-link" { } ''
-      ${pkgs.coreutils}/bin/timeout 60 ${pkgs.bash}/bin/bash \
-        ${../tests/look-whole-doors.sh} ${pkgs.bash}/bin/sh ${linked}
-      touch $out
-    '';
-
   # For You stands what needs Joel now under the cell behind each, the cells
   # by their heaviest and what a cell asks leading it, heads each in Agents'
   # words for it, finds a session's own notices by the cell they name, and

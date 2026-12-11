@@ -90,6 +90,7 @@
     homeModules.kitty
     homeModules.lag-watch
     homeModules.load-proof
+    homeModules.looks
     homeModules.meaning
     homeModules.noise-cancelled
     homeModules.notices
