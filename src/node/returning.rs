@@ -22,6 +22,16 @@
 //! boot has forgotten it, and the row then says nothing of a
 //! return.
 //!
+//! A row is made of a presence, and a session the boot ended may
+//! have left none: where the node keeps the presences itself, as
+//! on a room, it takes each away as its session's connection
+//! closes. On 11 December 2026 such a session had its line kept
+//! and no row to say its return on. So the book keeps beside each
+//! word the row its line makes ([`row_of`]), and the judgement
+//! sets that row where no presence makes one
+//! ([`Book::unseated`]): it gives way to the presence's row once
+//! the session is back, and goes with its line.
+//!
 //! It is the session's own machine's word alone: a link carries no
 //! word of it, so a row of another machine's session says none.
 
