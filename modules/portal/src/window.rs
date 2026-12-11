@@ -3208,7 +3208,10 @@ mod tests {
             "a line under the last page's first is gone"
         );
         opened.press(back, KeyModifiers::SHIFT);
-        assert!(more(&opened).is_some() && above(&opened).is_some());
+        assert!(
+            more(&opened).is_some() && above(&opened).is_some(),
+            "a page back from the last didn't count lines above and under"
+        );
         // The node listing the looks again leaves it where he reads.
         let paged = above(&opened);
         opened.window.hear(listing()).expect("it hears");
