@@ -173,6 +173,8 @@ mod tests {
         for written in [&plan, &script] {
             fs::write(written, "# Plan\n").expect("a file is written");
         }
+        let posed = path("posed.md");
+        fs::write(&posed, "#!/bin/sh\n").expect("a file is written");
         let at = "2026-12-08T11:00:00Z";
         let stood = |here: Value, target: &str| {
             let look = json!({"id": "L1", "title": "The plan", "kind": "file",
@@ -195,9 +197,10 @@ mod tests {
             assert_eq!(there.kind, Kind::There);
             assert_eq!(opens(&there), None, "a file elsewhere opens");
         }
-        // A file that isn't words or a picture, or that no longer
-        // stands, is said by its path and never handed over.
-        for kept in [&script, &gone] {
+        // A file that isn't words or a picture, by its name or by
+        // what it opens with, or that no longer stands, is said by
+        // its path and never handed over.
+        for kept in [&script, &gone, &posed] {
             let look = stood(json!(true), kept);
             assert_eq!(look.kind, Kind::Here);
             assert_eq!(opens(&look), None, "{kept} opens");
