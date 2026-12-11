@@ -186,6 +186,12 @@ ShellRoot {
             return wants[address] ?? null;
         }
 
+        // What it serves of a session's ask, as words, as Agents' servedSaid has it.
+        function servedSaid(address) {
+            void remade;
+            return JSON.stringify([rows[address] ?? null, wants[address] ?? null]);
+        }
+
         // Why answerKept refuses an answer (a walk's, or a second to an ask), or "" where it
         // takes it. Agents' own keeps one refused for its ask having moved, to show in its
         // Talk (TalkAnswers.refusedKept); this keeps none, since no case here reads a Talk.
@@ -5427,6 +5433,30 @@ ShellRoot {
                     ["on:heading:cell:LEFTC", "Session C \u00b7 working"],
                     ["on:waiting:want:LEFTC", ""], ["on:look:c", ""]]),
             JSON.stringify([root.forYouHeardTimes - heardBefore, listening, working]));
+        // What the daemon serves of an ask reaching the shell after the session's own word
+        // of it, as its answers did on a builder (2026-12-11: a level held went on showing
+        // the ask before, its drawer already saying the new one): For You hears that alone,
+        // the session's presence as it was, so a row held says what is asked now.
+        const asksOf = () => forYou().find(row => row.key === "on:waiting:want:LEFTC")?.side;
+        const heardUnserved = root.forYouHeardTimes;
+        agents.wants = { LEFTC: { answers: { want: "question@2026-12-11T07:00:00.000Z",
+            own: false, choices: [{ value: "a", label: "This", description: "",
+                recommended: true },
+            { value: "b", label: "That", description: "", recommended: false }] } } };
+        const servedSide = asksOf();
+        expect("an ask's answers served after its session said it are heard alone, and its "
+            + "row says them",
+            root.forYouHeardTimes > heardUnserved
+                && servedSide === "needs your answer \u00b7 2 choices",
+            JSON.stringify([root.forYouHeardTimes - heardUnserved, servedSide]));
+        const heardServed = root.forYouHeardTimes;
+        agents.wants = { LEFTC: agents.wants.LEFTC };
+        agents.remade += 1;
+        asksOf();
+        expect("what's served of it said again as it was leaves For You alone",
+            root.forYouHeardTimes === heardServed,
+            String(root.forYouHeardTimes - heardServed));
+        agents.wants = {};
         Sessions.running = [];
         Sessions.wanting = [];
         delete agents.rows.LEFTC;
