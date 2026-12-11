@@ -2,9 +2,9 @@
 # idle cache, with no privilege: the call summarizer does before its model
 # loads (modules/dictation's freed.rs), and jobs-sorter of the jobs slice
 # (leftovers.rs), and both are proven on stand-in kernels written from
-# these answers. Whether the account may write the ask and read what it
-# weighs, what an ended unit's cache is counted in, what an ask met in
-# part says, and what a slice's own floor keeps from an ask of it show
+# these answers. Whether an account's unit may write the ask, what an
+# ended unit's cache is counted in, what an ask met in part says, and
+# what a floor keeps from an ask, a slice's own and one inside it, show
 # only with the account's manager handing a real kernel's cgroups down.
 # The tests are asked-cache-vm-test.py, which pytest runs inside the
 # driver.
@@ -12,10 +12,18 @@
 import ../../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "asked-cache";
 
-  # Memory enough that agents.slice's soft floor, a share of it, is well
-  # over the cache one test leaves there.
   nodes.machine = {
-    imports = [ self.nixosModules.slices ];
+    imports = [
+      self.nixosModules.memory
+      self.nixosModules.slices
+    ];
+    # The machines' series as nixpkgs builds it, with the machines' own
+    # memory settings, which choose how the kernel sorts pages by age.
+    # Their own kernel (modules/kernel) is built for one CPU with
+    # another scheduler, and is too dear to build for a check.
+    boot.kernelPackages = pkgs.linuxPackages_7_3;
+    # Memory enough that agents.slice's soft floor, a share of it, is well
+    # over the cache one test leaves there.
     virtualisation.memorySize = 2048;
     users.users.alice = {
       isNormalUser = true;
