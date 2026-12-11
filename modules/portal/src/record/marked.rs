@@ -283,6 +283,7 @@ fn listed(words: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record::broken::broken;
 
     const PLAIN: Face = Face {
         ink: Ink::Plain,
@@ -378,6 +379,10 @@ mod tests {
         assert_eq!(runs("## What ran"), [run(strong, "What ran")]);
         assert_eq!(runs("### Rooms"), [run(strong, "### Rooms")]);
         assert_eq!(runs("#9577 merged"), [run(PLAIN, "#9577 merged")]);
+        // Hashes with no space after them head nothing.
+        assert_eq!(runs("###"), [run(PLAIN, "###")]);
+        assert_eq!(runs("###x"), [run(PLAIN, "###x")]);
+        assert_eq!(runs("### "), [run(strong, "### ")], "no title");
         let item = [run(PLAIN, "  "), run(MUTED, "- "), run(BOLD, "Core:")];
         assert_eq!(runs("  - **Core:** two landed")[..3], item);
         let numbered = [run(MUTED, "12. "), run(PLAIN, "Then merge.")];
@@ -441,5 +446,23 @@ mod tests {
         let bare = Marked::called("standing");
         let row: Vec<_> = bare.runs(0, 8).collect();
         assert_eq!(row, [(title, "standing")]);
+    }
+
+    #[test]
+    fn a_row_broken_inside_a_run_of_wide_letters_ends_between_two_of_them() {
+        // A row cut inside a letter of several bytes would end the
+        // record's program, not a row: each row is sliced of the line.
+        let line = "**naïve — 日本語を読む 🎉 façade** *über* `→` then";
+        let marked = Marked::of(line, &mut false, 80);
+        let letters = |text: &str| text.replace(' ', "");
+        for cells in 1..=marked.text.len() {
+            let rows = broken(&marked.text, cells);
+            let read: String = rows
+                .iter()
+                .flat_map(|row| marked.runs(row.from, row.to))
+                .map(|(_, run)| run)
+                .collect();
+            assert_eq!(letters(&read), letters(&marked.text), "at {cells} squares");
+        }
     }
 }
