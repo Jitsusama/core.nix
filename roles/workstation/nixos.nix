@@ -45,6 +45,7 @@
     homeModules.workstation
     homeModules.cargo
     homeModules.collector
+    homeModules.disk-account
     homeModules.disk-guard
     homeModules.libvirt
     homeModules.night-shift

@@ -40,6 +40,10 @@ in
       nix.bin = lib.mkDefault nix;
       # A Mac has no scopes to confine a run to, and no cgroups to limit.
       dedupe.systemd_run = lib.mkDefault null;
+      # A Mac asleep through the night would measure what holds its disk
+      # in no night's hours, so a measure begins at any hour, by how far
+      # the disk moved.
+      holders.hours = lib.mkDefault null;
       sources = {
         nix = lib.mkDefault {
           kind = "cache";

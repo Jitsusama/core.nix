@@ -236,8 +236,9 @@ in
   # keyTimed's callers in Launcher.qml says its key is, a key listed without
   # an answer and the answer late count its letters, and a program's lagging
   # drawer says its desktop entry's id, never its name; pacing.qml holds the
-  # ids said as program. Asked to say every arrow's move, or to hold open the
-  # quiet Agents' wrapping gives a key, it refuses, the second in its journal,
+  # ids said as program. Asked to say every arrow's move, to hold the rows run
+  # once it is gone, or to hold open the quiet Agents' wrapping gives a key, it
+  # refuses, the last two in its journal,
   # as it refuses to say how a source's search stands, its head saying none,
   # and it names no row its sources made and gives no trace of his steps
   # (modules/quickshell/tests/lagging-keys-on-niri-test.py).
@@ -1030,7 +1031,8 @@ in
   # never two refreshes closer than that however the first was asked for, and
   # a source's rows are wanted only where they're shown or searched, and a
   # key's act is said shown by the first frame begun after its refresh, and
-  # what waits on a frame runs each in turn though one throws, and
+  # what waits on a frame runs each in turn though one throws, and a row
+  # asked to run once the launcher is gone joins what's waited for already, and
   # an opening weighs the foot's verbs only once its words or face change,
   # and a daemon's changes are said presented by place, and they and keys
   # with where their time went, and a closing makes again only the spots of
@@ -1039,7 +1041,10 @@ in
   # as it was asked, and an open launcher collects only once it's been quiet
   # and grown, and an opening's laps give a part said apart its own time and
   # its settling each moment once, as modules/quickshell/tests/pacing.qml
-  # holds in Qt's own engine. The copy lines below are the list of launcher files its cases
+  # holds in Qt's own engine; and what the key-times plugin keeps of the
+  # shell's own loop is handed to a stall's words in Quickshell itself
+  # (modules/quickshell/tests/loop-turns.qml), the plugin being no part of
+  # Qt's engine alone. The copy lines below are the list of launcher files its cases
   # read, kept nowhere else: one left out fails the run, in the folder's lint
   # or in qml, while a list in a comment would drift unseen. Only that way is
   # held: a line for a file nothing reads any more still passes.
@@ -1062,6 +1067,7 @@ in
       cp ${../launcher/KeysSaid.js} KeysSaid.js
       cp ${../launcher/Laps.js} Laps.js
       cp ${../launcher/Makings.js} Makings.js
+      cp ${../launcher/OnceGone.js} OnceGone.js
       cp ${../launcher/Order.js} Order.js
       cp ${../launcher/Pacing.js} Pacing.js
       cp ${../launcher/Presented.js} Presented.js
@@ -1073,6 +1079,11 @@ in
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml pacing.qml
+      mkdir -m 700 runtime loop
+      cp ${../tests/loop-turns.qml} loop/shell.qml
+      cp Thread.js loop/Thread.js
+      cp ${../../../tests/lib/Expect.js} loop/Expect.js
+      XDG_RUNTIME_DIR=$PWD/runtime timeout 60 ${qs} -p loop/shell.qml
       touch $out
     '';
 

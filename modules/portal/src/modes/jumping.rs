@@ -37,6 +37,31 @@ pub enum Jump {
     Named { letter: char, square: bool },
 }
 
+impl Jump {
+    /// Whether it goes to a place's line, at its first letter, and
+    /// not to its square.
+    pub fn by_line(self) -> bool {
+        let (Jump::Before { square } | Jump::Named { square, .. }) = self else {
+            return false;
+        };
+        !square
+    }
+
+    /// Where a key pressed after one of the two that go to a mark
+    /// goes: to the place of the last jump by the same key again, to
+    /// his own by a small letter, and nowhere by any other.
+    pub(super) fn after(mark: char, code: KeyCode) -> Option<Self> {
+        let square = mark == '`';
+        match code {
+            KeyCode::Char(again) if again == mark => Some(Jump::Before { square }),
+            KeyCode::Char(letter) if letter.is_ascii_lowercase() => {
+                Some(Jump::Named { letter, square })
+            }
+            _ => None,
+        }
+    }
+}
+
 /// The two keys that go to a mark: the last jump's by the same key
 /// again, or his own by its letter.
 const MARKS: [char; 2] = ['\'', '`'];
@@ -67,16 +92,12 @@ impl Modes {
         let small = |letter: &char| plain && letter.is_ascii_lowercase();
         let goes = |key: &char| plain && MARKS.contains(key);
         let jump = match (mark, key.code) {
-            (Some(mark), KeyCode::Char(again)) if plain && again == mark => Jump::Before {
-                square: mark == '`',
-            },
-            (Some(mark), KeyCode::Char(letter)) if small(&letter) => Jump::Named {
-                letter,
-                square: mark == '`',
-            },
             (Some(mark), code) => {
-                self.spends(mark, code, &named(code, control, plain));
-                return Some(vec![]);
+                let Some(to) = Jump::after(mark, code).filter(|_| plain) else {
+                    self.spends(mark, code, &named(code, control, plain));
+                    return Some(vec![]);
+                };
+                to
             }
             (None, KeyCode::Char(by)) if names && (small(&by) || goes(&by)) => {
                 return Some(vec![Does::Mark(Some(by).filter(small))]);
@@ -265,6 +286,50 @@ mod tests {
         let escaped = [letter('m'), key(KeyCode::Esc, NONE)];
         assert_eq!(pressed(&mut modes, &escaped), [], "Escape after m");
         assert_eq!(noted(&modes), [""; 0], "Escape said something");
+    }
+
+    #[test]
+    fn y_and_a_mark_s_key_copy_up_to_the_place_a_letter_or_the_key_again_names() {
+        let mut modes = normal();
+        let down = [Does::Go(Motion::Down, 1)];
+        for (mark, square) in [('\'', false), ('`', true)] {
+            let waits = [letter('y'), letter(mark)];
+            assert_eq!(pressed(&mut modes, &waits), [], "y {mark} alone");
+            assert_eq!(noted(&modes), [format!("y{mark}")], "y {mark} waiting");
+            assert!(!modes.flashes(), "y {mark} that waits lit something");
+            let before = Does::YanksTo(Jump::Before { square });
+            assert_eq!(pressed(&mut modes, &[letter(mark)]), [before]);
+            assert_eq!(noted(&modes), [""; 0], "y {mark} twice still said");
+            assert!(modes.flashes(), "what y {mark} twice copied isn't lit");
+            // A count on either side of the y is spent, as one before
+            // a mark's key is, and nothing waits after.
+            let counted = "2y3".chars().chain([mark, 'q', 'j']).map(letter);
+            let named = Does::YanksTo(Jump::Named {
+                letter: 'q',
+                square,
+            });
+            let counted: Vec<Event> = counted.collect();
+            assert_eq!(pressed(&mut modes, &counted), [named, down[0].clone()]);
+            // Any other key after the two is spent with them and said.
+            let other = if square { '\'' } else { '`' };
+            for (after, said) in [
+                (letter('A'), "A".to_owned()),
+                (letter(other), other.to_string()),
+                (held('a'), "Ctrl+a".to_owned()),
+            ] {
+                assert_eq!(
+                    pressed(&mut modes, &[waits[0].clone(), waits[1].clone(), after]),
+                    []
+                );
+                assert_eq!(noted(&modes)[0], format!("y {mark} {said} not here"));
+                assert_eq!(pressed(&mut modes, &[letter('j')]), down);
+            }
+            // Escape lets them go and says nothing.
+            let escaped = [letter('y'), letter(mark), key(KeyCode::Esc, NONE)];
+            assert_eq!(pressed(&mut modes, &escaped), [], "Escape after y {mark}");
+            assert_eq!(noted(&modes), [""; 0], "Escape said something");
+            assert_eq!(pressed(&mut modes, &[letter('j')]), down);
+        }
     }
 
     #[test]

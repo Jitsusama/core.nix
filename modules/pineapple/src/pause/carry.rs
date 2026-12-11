@@ -141,6 +141,7 @@ mod left;
 mod look;
 pub(super) mod node;
 mod note;
+mod passed;
 mod waits;
 
 use every::Put;
@@ -152,6 +153,7 @@ use node::Act;
 pub use node::copy;
 use note::Note;
 pub use note::unreached;
+pub use passed::PassedOver;
 pub use waits::WAITS;
 use waits::Waiting;
 
@@ -249,6 +251,9 @@ pub struct Carrier {
     /// Each machine left out so since the journal was last told
     /// ([`Carrier::take_left_out`]).
     left_out: Vec<LeftOut>,
+    /// Each stop on everything that look after look leaves alone, the
+    /// pause folder's lock being held (`passed.rs`).
+    passed: passed::Passed,
 }
 
 /// Why a machine couldn't take what it was given: said plainly, whether
@@ -311,6 +316,7 @@ impl Carrier {
         // Before anything ends the look, so a stop kept here no longer
         // is forgotten though it was the last.
         self.ask_again(&stops, at);
+        self.passed_still(&stops);
         let mut gone = gone(state);
         // A stop whose note couldn't be written is taken away as one
         // noted is, once it is kept here no longer.
@@ -351,7 +357,7 @@ impl Carrier {
         for (name, record) in &stops {
             // A stop on everything whose press or resume is under way
             // is left to it this look (`every.rs`).
-            if every::under_way(state, name, record) {
+            if self.leaves(here, runs, (name, record), &machines, listing.is_empty()) {
                 continue;
             }
             carried.extend(self.give_each(here, runs, name, record, &machines));
@@ -489,7 +495,7 @@ impl Carrier {
             let holds = if failed.is_none() {
                 record.clone()
             } else {
-                note::after_failing(gift, note.holds(&target.machine))
+                note::after_failing(note.holds(&target.machine))
             };
             note.machines
                 .retain(|(reached, _)| reached.machine != target.machine);
@@ -571,7 +577,7 @@ impl Carrier {
                 // there, which the note can't say (the stop, a later copy or
                 // none); one never sent leaves what it held.
                 let held = if failed.may_have_landed() || failed.refused {
-                    Value::Null
+                    note::after_failing(Some(&holds))
                 } else {
                     holds
                 };

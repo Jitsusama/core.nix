@@ -3,9 +3,14 @@
 //! once and heard again, one session got by its id, one of several
 //! cells asked in a row told apart from a node that isn't answering,
 //! since when the cells that need Joel have, read from its sessions,
+//! how each session stands, read from them too and on its thread,
 //! what every cell keeps above its prompt, read from them too,
 //! one session watched while its cell is looked at and no longer,
-//! and a cell closed by the steer only its person sends.
+//! a cell closed by the steer only its person sends, and the session
+//! that holds new work found among its sessions.
+//!
+//! Long because every ask is tried here against the one stand-in node,
+//! an ask at a time.
 
 mod support;
 
@@ -19,7 +24,8 @@ use std::time::Duration;
 use portal::cells;
 use portal::lines;
 use portal::node::{self, Heard, Named, Node};
-use portal::reach::{self, Reach};
+use portal::reach::{self, Reach, Sprouting};
+use portal::sprout::Started;
 use serde_json::{Value, json};
 use support::{Folder, cell, start};
 use terminal_kit::Exit;
@@ -557,6 +563,114 @@ fn what_every_cell_keeps_above_its_prompt_is_read_from_the_node_s_sessions() {
         json!({"key": "session:id-GATE01", "unlisted": true}),
     );
     assert_eq!(node::lines(&node_of(&unlisting)), None, "no list at all");
+}
+
+#[test]
+fn the_session_that_holds_a_start_is_found_among_the_node_s_sessions() {
+    // The stand-in gives what it is asked for, as it does the waits:
+    // each session's hold and machine, and nothing else of it.
+    let sessions = json!([
+        {"key": "session:id-GATE01", "held": "h1", "machine": "kestrel",
+            "here": true, "presence": {"cwd": "/home/joel/src/core.nix"},
+            "wants": {"kind": "question", "said": "Which?"}},
+        {"key": "session:id-MIRROR", "machine": "kestrel"},
+    ]);
+    let mirror = cell("MIRROR", "π - The Mirror Builds - world", "quiet");
+    let stand_in = start(json!([gate("quiet"), mirror]), sessions);
+    let node = node_of(&stand_in);
+    // New work asked from a cell is asked from the folder the node
+    // says its session works in, and from none where it says none.
+    let held = node::cells(&node, |_| {}).expect("the stand-in answers");
+    let from = |address: &str| {
+        let reach = Reach {
+            node: node.clone(),
+            socket: None,
+        };
+        reach.works_in(&cells::at(&held, address).expect("it's held"))
+    };
+    let works = Path::new("/home/joel/src/core.nix").to_owned();
+    assert_eq!((from("GATE01"), from("MIRROR")), (Some(works), None));
+    let listed = node::holds(&node).expect("the stand-in lists them");
+    assert_eq!(
+        listed[0],
+        json!({"key": "session:id-GATE01", "kind": "session",
+            "held": "h1", "machine": "kestrel"})
+    );
+    // Asked on its thread which session holds a start, it says the
+    // one, and none for a hold no session names.
+    let (tell, told) = mpsc::channel();
+    let reach = Reach { node, socket: None };
+    let asks = reach::sprouting(reach, move |answered| {
+        // A test that has ended hears nothing more.
+        let _ = tell.send(answered);
+    });
+    let started = |held: &str| Started {
+        machine: "kestrel".to_owned(),
+        held: held.to_owned(),
+        address: None,
+    };
+    for (held, holder) in [("h1", Some("id-GATE01")), ("h2", None)] {
+        let find = Sprouting::Find(started(held));
+        asks.send(find).expect("the thread is there");
+        let reach::Answered::Held(of, by) = heard(&told, "which session holds it") else {
+            panic!("a hold was answered with something else");
+        };
+        assert_eq!((of, by.as_deref()), (started(held), holder));
+    }
+    // A node that isn't there lists none, which isn't that none holds it.
+    let folder = Folder::new();
+    let nowhere = Node {
+        socket: folder.0.join("node.sock"),
+        realm: None,
+    };
+    assert_eq!(node::holds(&nowhere), None);
+}
+
+#[test]
+fn how_every_session_stands_is_read_from_the_node_s_sessions() {
+    // The stand-in gives what it is asked for: each session's state,
+    // its machine, when its record last changed and since when its
+    // machine hasn't been reached, and nothing else of it.
+    let since = 1_796_731_020_000_i64;
+    let sessions = json!([
+        {"key": "session:id-GATE01", "state": "ended", "machine": "kestrel",
+            "at": "2026-12-08T11:48:00.000Z", "held": "h1",
+            "presence": {"cwd": "/home/joel/src/core.nix"}},
+        {"key": "session:id-MIRROR", "state": "unreachable", "machine": "room-7",
+            "presence": {"unreachableSince": since, "cwd": "/world"}},
+    ]);
+    let stand_in = start(json!([gate("quiet")]), sessions);
+    let node = node_of(&stand_in);
+    let listed = node::states(&node).expect("the stand-in lists them");
+    let ended = json!({"key": "session:id-GATE01", "kind": "session",
+        "state": "ended", "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z"});
+    let unreached = json!({"key": "session:id-MIRROR", "kind": "session",
+        "state": "unreachable", "machine": "room-7",
+        "presence": {"unreachableSince": since}});
+    assert_eq!(listed, [ended, unreached], "each cut to how it stands");
+    // Asked on its thread, the window is answered the same list,
+    // and nothing of a node that isn't there, which isn't that no
+    // session ended.
+    let folder = Folder::new();
+    let nowhere = Node {
+        socket: folder.0.join("node.sock"),
+        realm: None,
+    };
+    assert_eq!(node::states(&nowhere), None);
+    for (node, said) in [(node, Some(listed)), (nowhere, None)] {
+        let (tell, told) = mpsc::channel();
+        let reach = Reach { node, socket: None };
+        let asks = reach::asking(reach, move |answered| {
+            // A test that has ended hears nothing more.
+            let _ = tell.send(answered);
+        });
+        asks.send(reach::Asked::States)
+            .expect("the thread is there");
+        let reach::Answered::States(states) = heard(&told, "how they stand") else {
+            panic!("how they stand was answered with something else");
+        };
+        assert_eq!(states, said);
+    }
 }
 
 /// A node that answers the hello and then whatever is asked after it

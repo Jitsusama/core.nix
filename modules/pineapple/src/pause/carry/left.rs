@@ -7,8 +7,16 @@
 //! how that went in a line of its own (src/pause/later.rs); of a stop
 //! pressed elsewhere this line is the only word anywhere that the
 //! machine was passed over. It is a warning in the two cases where
-//! agents' work may then run on or stay stopped with nothing the
-//! carrier does to change that.
+//! the answer or the note itself tells that agents' work may then run
+//! on or stay stopped with nothing the carrier does to change that.
+//! An answer with no words is told plainly, though it is what a room another
+//! machine made gives as well as one of Joel's own: such a room is
+//! its maker's to stop, by the stop that machine holds, and nothing
+//! here tells the two apart. The line is held in memory from the
+//! answer to the look's end, when the journal is told, and the note
+//! is written without the machine before that: a restart in between
+//! loses the line, and the machine, asked again where the stop
+//! stands, is then told of plainly, with no word of a copy.
 
 use super::Gift;
 use super::look::BROKE;
@@ -46,7 +54,10 @@ impl LeftOut {
     /// here resumes or ends that copy now, so the line names the drop
     /// a person ends it by, each word as a shell takes it, and where
     /// it is typed: a room's node drops a record only at the word of
-    /// the machine that made it. Where making a name plain for the
+    /// the machine that made it. Of a stop that stands the drop is
+    /// named for after its resume, since the machine is asked the
+    /// stop again in an hour and the drop would end a copy that
+    /// stands rightly. Where making a name plain for the
     /// line changed it, the words typed would name another machine
     /// or stop, so the drop is named without them. Any other is told
     /// plainly: one of Joel's own machines answers so each time it
@@ -71,8 +82,14 @@ impl LeftOut {
             let warned = self.gift == Gift::Stop && self.said.is_some();
             return format!("{}{left}", if warned { "<4>" } else { "" });
         }
-        let stands = "though it is noted as holding a copy it took from here, which may \
-                      stand there with nothing here to end it; a person ends such a copy by";
+        let stands = if self.gift == Gift::Stop {
+            "though it is noted as holding a copy it took from here, which may stand \
+             there with nothing here to end it unless its node keeps the stop when asked \
+             again; once the stop is resumed here a person ends such a copy by"
+        } else {
+            "though it is noted as holding a copy it took from here, which may stand \
+             there with nothing here to end it; a person ends such a copy by"
+        };
         let whole = |word: &str| one_line(word, " ") == word;
         let realm = self.realm.as_deref().unwrap_or_default();
         if !(whole(&self.machine) && whole(&self.name) && whole(realm)) {
@@ -167,6 +184,23 @@ mod tests {
              the machine that made it, whose word alone its node takes",
             "a copy that may stand with nothing here to end it is a warning that names \
              the drop and where it is typed, in mycelium's own realm where none was asked"
+        );
+        let standing = LeftOut {
+            held: true,
+            ..left("room", Gift::Stop, None)
+        };
+        assert_eq!(
+            standing.line(),
+            format!(
+                "<4>left room out of the stop stop-all-1: its node takes no word of this \
+                 machine's, {ASKED_AGAIN}, though it is noted as holding a copy it took \
+                 from here, which may stand there with nothing here to end it unless its \
+                 node keeps the stop when asked again; once the stop is resumed here a \
+                 person ends such a copy by mycelium stops drop -- room stop-all-1, typed \
+                 on the machine that made it, whose word alone its node takes"
+            ),
+            "of a stop that stands the drop is named for after its resume, the machine \
+             being asked the stop again meanwhile"
         );
         let odd = LeftOut {
             name: "it's all".to_owned(),

@@ -593,10 +593,13 @@ fn a_room_is_given_a_stop_on_everything_whose_press_couldnt_write_what_it_pauses
             cleared_at: None,
         };
         let stop = pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here);
+        let asks =
+            ["mycelium stops keep", "mycelium run"].map(|ask| asked_with(&here.machine, ask).len());
         assert_eq!(
-            (stop.is_err(), keeps_at(&here.machine, "room")),
-            (true, 0),
-            "the stop fails having asked no machine, noted once: {noted}"
+            (stop.is_err(), asks),
+            (true, [0, 0]),
+            "the stop fails having asked no machine, by its node or by a run, noted \
+             once: {noted}"
         );
 
         let gives = look(

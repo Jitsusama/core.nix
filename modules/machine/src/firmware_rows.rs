@@ -31,6 +31,8 @@ use crate::words::Words;
 pub const PLACE: &str = "firmware";
 /// A device fwupd keeps from people, as it does each region of the BIOS's
 /// flash chip and the Secure Boot keys, which it updates only as a whole.
+/// It hides one whose update is in and waits for the restart too, until
+/// the restart flashes it: that one stays listed (`devices_of`).
 const HIDDEN: &str = "updatable-hidden";
 /// An update that finishes only at a restart, as the BIOS's does.
 const AT_RESTART: &str = "needs-reboot";
@@ -176,18 +178,24 @@ fn holds(record: &Value, field: &str, name: &str) -> bool {
 /// Each device worth listing: a named device with a version that fwupd
 /// doesn't hide, those with an update first, two of one name numbered,
 /// as two USB-C controllers of one dock are, so neither reads as the
-/// other.
+/// other. One fwupd hides while its update waits for the restart is
+/// listed all the same: fwupd turns the BIOS from updatable to hidden
+/// the moment its capsule is staged, and left out then, its row went
+/// just as the install ended and the headline read "up to date", which
+/// read as an update that had failed (Joel, 2026-12-10: "a firmware
+/// update failed?").
 fn devices_of(records: &[Value]) -> Vec<Device<'_>> {
-    let shown = records.iter().filter(|record| {
+    let named = records.iter().filter(|record| {
         record["kind"] == "firmware"
             && record["key"] != "firmware:host"
             && !text(record, "name").is_empty()
             && !text(record, "version").is_empty()
-            && !holds(record, "flags", HIDDEN)
     });
-    let (mut list, rest): (Vec<Device>, Vec<Device>) = shown
+    let shown = named
         .map(device_of)
-        .partition(|device| device.offered.is_some());
+        .filter(|device| device.waits.is_some() || !holds(device.record, "flags", HIDDEN));
+    let (mut list, rest): (Vec<Device>, Vec<Device>) =
+        shown.partition(|device| device.offered.is_some());
     list.extend(rest);
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     for device in &list {
@@ -676,8 +684,13 @@ impl Say<'_> {
         let takes = takes.map_or_else(String::new, |m| {
             self.said("firmware:takes", "minutes", &[("count", &m.to_string())])
         });
+        // One that waits for the restart is held by nothing, as its side
+        // says: what fwupd lists of it then is that very update, pending
+        // or in progress, which read as another's holding it back (a
+        // council, 2026-12-11).
         let held: Vec<String> = listed("problems")
             .into_iter()
+            .filter(|_| device.waits.is_none())
             .map(|problem| self.problem(problem))
             .collect();
         let none = if device.offered.is_none() {
@@ -1211,6 +1224,14 @@ mod tests {
             (install["note"].clone(), install["acts"].clone()),
             (json!("no charger"), json!([]))
         );
+        let facts = row(&ready, "row:firmware:b10")["drawer"]["facts"].clone();
+        assert!(
+            facts
+                .as_array()
+                .is_some_and(|facts| facts.contains(&json!({ "name": "Blocked By",
+                    "said": "an update waiting to go in \u{b7} no charger" }))),
+            "its drawer says each thing that holds it back: {facts}"
+        );
     }
 
     #[test]
@@ -1474,6 +1495,54 @@ mod tests {
             side(&waiting("pending", "1.13.0")),
             json!([{ "said": "1.13.0" }]),
             "flashed at the restart, it waits no more"
+        );
+        // As fwupd says a BIOS whose capsule is staged: hidden, no longer
+        // updatable, an update in progress, the new version only in its
+        // history's release.
+        let staged = |state: &str| {
+            let mut record = bios();
+            record["update"] = Value::Null;
+            record["flags"] = json!(["internal", "needs-reboot", "updatable-hidden"]);
+            record["problems"] = json!(["update-in-progress"]);
+            record["last_update"] = json!({ "state": state, "version": "1.13.0" });
+            read_of(&[record, dock(1)])
+        };
+        let waits = staged("needs-reboot");
+        let head = waits
+            .head
+            .as_ref()
+            .expect("a headline with a device listed");
+        assert_eq!(
+            (side(&waits), head["said"].clone(), head["hue"].clone()),
+            (
+                json!([{ "said": "1.13.0 at the restart \u{b7} from 1.12.0" }]),
+                json!("1 update ready"),
+                json!("warning")
+            ),
+            "a device fwupd hides while its update waits for the restart stays listed"
+        );
+        assert_eq!(
+            row(&waits, "row:firmware:b10:install")["note"],
+            "restart to finish",
+            "what its install says while it waits"
+        );
+        for (ready, how) in [(&waits, "staged"), (&pending, "pending")] {
+            let facts = row(ready, "row:firmware:b10")["drawer"]["facts"].clone();
+            assert!(
+                facts
+                    .as_array()
+                    .is_some_and(|facts| facts.iter().all(|fact| fact["name"] != "Blocked By")),
+                "one {how}, waiting for the restart, is blocked by nothing: {facts}"
+            );
+        }
+        let failed = staged("failed");
+        assert!(
+            failed
+                .rows
+                .iter()
+                .all(|row| row["key"] != "row:firmware:b10"),
+            "a hidden device with nothing waiting stays out: {:?}",
+            failed.rows
         );
         let locked = json!({ "key": "firmware:pk", "kind": "firmware", "id": "pk",
             "name": "Platform Key", "version": "1", "problems": ["firmware-locked"] });

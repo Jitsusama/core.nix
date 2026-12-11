@@ -22,6 +22,11 @@
 //! waiting message links to ([`receptor`]), and reads for the node the
 //! units of Slack its cells sense, handing it a stamp, a count and ids
 //! alone ([`sense`]).
+//!
+//! A machine holding no Slack sign-in of its own, as a cloud machine
+//! lent only a token for a tool gateway, reads for its cells through
+//! that gateway instead ([`gateway`]), with the slack-senses program
+//! (src/bin/slack-senses.rs), by the same rules.
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -34,6 +39,7 @@ use ureq::Agent;
 
 pub mod daemon;
 pub mod done;
+pub mod gateway;
 pub mod message_rows;
 pub mod messages;
 pub mod person;
@@ -548,6 +554,10 @@ pub fn retry_after(header: Option<&str>) -> Duration {
 pub struct Slack {
     agent: Agent,
     origin: String,
+    /// The file a tool gateway's token is read from at each ask, where
+    /// Slack is asked through that gateway at `origin` ([`gateway`]),
+    /// and none where `origin` is Slack's own.
+    through: Option<PathBuf>,
     /// Searches asked since [`Slack::searched`] was last asked, which a
     /// grid allows only about 20 of a minute.
     searches: Cell<u32>,
@@ -565,8 +575,19 @@ impl Slack {
         Slack {
             agent,
             origin: origin.into(),
+            through: None,
             searches: Cell::new(0),
             quiet_until: Cell::new(None),
+        }
+    }
+
+    /// Slack asked through the tool gateway at `at`, with the token the
+    /// file `token` holds when each ask is made, so a token lent anew is
+    /// taken without a restart ([`gateway`]).
+    pub fn through_gateway(at: impl Into<String>, token: impl Into<PathBuf>) -> Slack {
+        Slack {
+            through: Some(token.into()),
+            ..Slack::new(at)
         }
     }
 
@@ -706,6 +727,9 @@ impl Slack {
         if method == "search.messages" {
             self.searches.set(self.searches.get() + 1);
         }
+        if let Some(token) = &self.through {
+            return self.ask_gateway(token, method, query);
+        }
         let mut asked = self
             .agent
             .get(format!("{}/api/{method}", self.origin))
@@ -717,16 +741,8 @@ impl Slack {
         let mut answer = asked
             .call()
             .map_err(|error| Refused::Unreachable(format!("couldn't reach Slack: {error}")))?;
+        self.rest_if_busy(&answer)?;
         let status = answer.status().as_u16();
-        if status == 429 {
-            let asked = answer
-                .headers()
-                .get("retry-after")
-                .and_then(|value| value.to_str().ok());
-            self.quiet_until
-                .set(Some(Instant::now() + retry_after(asked)));
-            return Err(Refused::Unreachable(search::BUSY.to_owned()));
-        }
         if status != 200 {
             return Err(Refused::Unreachable(format!("Slack answered {status}")));
         }
@@ -734,6 +750,22 @@ impl Slack {
             .body_mut()
             .read_json()
             .map_err(|error| Refused::Unreachable(format!("Slack's answer: {error}")))
+    }
+
+    /// Where an answer, Slack's or a gateway's, is 429, rests every read
+    /// for as long as it asks and says Slack busy; any other answer
+    /// passes on.
+    fn rest_if_busy(&self, answer: &ureq::http::Response<ureq::Body>) -> Result<(), Refused> {
+        if answer.status().as_u16() != 429 {
+            return Ok(());
+        }
+        let asked = answer
+            .headers()
+            .get("retry-after")
+            .and_then(|value| value.to_str().ok());
+        self.quiet_until
+            .set(Some(Instant::now() + retry_after(asked)));
+        Err(Refused::Unreachable(search::BUSY.to_owned()))
     }
 }
 

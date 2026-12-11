@@ -8,11 +8,41 @@
 //! another cell than it did. Looking a cell over in the list of every
 //! cell (`:Explore`) makes it no buffer; opening it from there does.
 //!
-//! A buffer is a cell's address and nothing of what the node says of
-//! it, so one whose cell the node doesn't hold stays listed here, is
-//! said gone and passed over wherever the cells are asked of, and is
-//! found again where the node holds it once more. A buffer leaves
-//! the list by `:bd` alone, as one of his editor's does.
+//! A buffer is a cell's address and what its cell last said of
+//! itself while the node held it (`Was`): what it was called, its
+//! quest, its session, when a window last saw it held and, where one
+//! watched the node let it go, when that was; and, once it has no
+//! cell, what the node says became of its session (`Became`): that
+//! it ended, or that its machine isn't reached, which are not one
+//! thing to him (Joel, 2026-12-10: "I don't know if it just
+//! actually ended or not"). So one whose cell the
+//! node doesn't hold stays listed here and says what it was, since
+//! he can't be asked to remember what a bare address stood for
+//! (Joel, 2026-12-10: "have no clue what the session was because
+//! its title is gone"); it's passed over wherever the cells are
+//! asked of, and is found again where the node holds it once more.
+//! A buffer leaves the list by `:bd` alone, as one of his editor's
+//! does.
+//!
+//! A buffer is its session's, whatever address the node holds that
+//! under: a cell goes by its session's letters until its quest
+//! names it, and the node then holds the one session under a new
+//! address and lets the old go. So a buffer whose own address the
+//! node holds no more takes the address its remembered session is
+//! held under now, with its number and its place, rather than read
+//! as gone beside a session that lives (Joel, 2026-12-11: "the
+//! portal needs to be able to cope with name changes"). Where that
+//! address is a buffer already the two are one cell, and the one
+//! left behind is taken off.
+//!
+//! One he asks for while its cell may only be yet to come up, the
+//! node silent or just back, is remembered as wanted, with the cell
+//! he asked from, so the window opens it once the node holds it
+//! rather than refuse him what a minute would bring (Joel,
+//! 2026-12-10, after a restart: "from the portal I could not load
+//! the buffers with them at all, i got an error"). One buffer is
+//! wanted at a time, the last asked for, and no file keeps it: it
+//! is this window's.
 //!
 //! The list outlives the window: it's kept in a file of the realm's
 //! under the state folder, written at each cell opened or taken off,
@@ -24,11 +54,26 @@
 //! started. Of two windows of one realm the one that changed its
 //! list last is the one the next window reads.
 //!
+//! A line of the file is a buffer: its address, then what it was,
+//! parted by tabs, each thing as `key=value`: `name`, `quest`,
+//! `session`, `machine`, and `seen`, `gone`, `ended` and `unreached`
+//! in seconds since 1970. A line
+//! that is an address alone, as every line was until 10 December
+//! 2026, is a buffer nothing is remembered of, and a key this
+//! portal doesn't know is passed over, so a later one may keep
+//! more. What a buffer was changes the list in nothing, so between
+//! the list's own changes it's written only while the file still
+//! holds this window's list, and the window that changed its list
+//! last stays the one read.
+//!
 //! So does the cell before: beside the list the realm keeps the cell
 //! its window shows and the one it showed before, written at each
 //! cell opened, and the next window's Ctrl+^ goes back to the first
 //! of the two that isn't the cell it opened on, where that is a
 //! buffer still, as his editor's session keeps its alternate file.
+//!
+//! Long because what the file keeps of a buffer is tested here
+//! beside it, a file written and read back for each test.
 
 use std::fmt::Write as _;
 use std::fs::File;
@@ -38,18 +83,75 @@ use std::path::{Path, PathBuf};
 use crate::last;
 
 /// The most of the file that is read, in bytes: far past what the
-/// cells he is on at once could fill.
-const LONGEST: u64 = 32 * 1024;
+/// cells he is on at once could fill, each with what it was.
+const LONGEST: u64 = 64 * 1024;
+
+/// The most letters kept of anything a cell says of itself, as a
+/// name cut to fit a row is far under.
+const WORD: usize = 160;
 
 /// The longest an address kept may be, as the node's own are far
 /// under: a line longer names no cell.
 const ADDRESS: usize = 96;
+
+/// How old what the file says of when a buffer was last seen may
+/// grow, in seconds, before it's written again with nothing else
+/// of it changed.
+const STALE: i64 = 600;
+
+/// How old what the node said became of the sessions may be, in
+/// seconds, before it's asked again as he comes to look at them.
+const LOOKED: i64 = 60;
+
+/// What the node says became of a session it holds no cell for, and
+/// since when, in seconds since 1970.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Became {
+    /// It ended: the node's `state`, and when its record last
+    /// changed, which says neither who ended it nor why.
+    Ended(i64),
+    /// Its machine isn't reached, since then: it may run on there.
+    Unreached(i64),
+}
+
+/// What a buffer's cell last said of itself while the node held it,
+/// and when that was: what the buffer says it was once the node
+/// holds no cell for it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Was {
+    /// What it was called, as the list of cells named it.
+    pub name: String,
+    /// The quest it worked on, by id; empty where it said none.
+    pub quest: String,
+    /// Its session's id, by which the node may yet be asked of its
+    /// end.
+    pub session: String,
+    /// When a window last saw the node hold it, in seconds since
+    /// 1970.
+    pub seen: Option<i64>,
+    /// When a window watched the node let it go; none while it is
+    /// held, and none where no window was watching as it went.
+    pub gone: Option<i64>,
+    /// The machine its session runs on, as the node named it when
+    /// asked what became of it; empty until then.
+    pub machine: String,
+    /// What the node last said became of its session; none while
+    /// its cell is held, where the node says it lives yet, and
+    /// where it was never asked.
+    pub became: Option<Became>,
+}
 
 /// One buffer: a cell by its address, under the number it was given.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Buffer {
     pub number: u32,
     pub address: String,
+    /// What its cell last said of itself; none until a window has
+    /// seen the node hold it.
+    pub was: Option<Was>,
+    /// Whether this window has seen the node hold it and not let it
+    /// go since, which no file keeps.
+    held: bool,
 }
 
 /// The buffers, in the order of their numbers.
@@ -61,28 +163,75 @@ pub struct Buffers {
     /// The realm's file the list is kept in, or none where nothing
     /// names one: the list then lasts as long as the window does.
     kept: Option<PathBuf>,
+    /// When what each buffer was last went to the file, or would
+    /// have were the file this window's, in seconds since 1970.
+    written: i64,
+    /// When the node last answered again after a silence, as this
+    /// window heard it; none where it has never fallen silent.
+    back: Option<i64>,
+    /// When the node was last asked what became of sessions, and
+    /// the sessions it was asked of; none where no buffer lacked a
+    /// cell when it was last weighed.
+    asked: Option<(i64, Vec<String>)>,
+    /// The buffer he asked for whose cell wasn't up yet, and the
+    /// cell the window showed as he asked.
+    wanted: Option<(String, String)>,
 }
 
-/// The addresses a file of buffers names, a line each, in its order.
-/// One that can't be read names none, and a line that couldn't be an
-/// address is passed over.
-fn read(file: &Path) -> Vec<String> {
+/// Something a cell says of itself as it's kept: on one line, with
+/// nothing that steers a terminal or parts a line of the file, and
+/// no longer than a row could say.
+fn word(said: &str) -> String {
+    let plain = said.chars().map(|c| if c.is_control() { ' ' } else { c });
+    let kept: String = plain.take(WORD).collect();
+    kept.trim().to_owned()
+}
+
+/// The buffer a line of the file names: its address, and what it
+/// was where the line says anything of that. None where the line's
+/// first word couldn't be an address.
+fn buffer(line: &str) -> Option<(String, Option<Was>)> {
+    let mut words = line.split('\t');
+    let address = words.next()?.trim();
+    let blank = |c: char| c.is_whitespace() || c.is_control();
+    if address.is_empty() || address.len() > ADDRESS || address.contains(blank) {
+        return None;
+    }
+    let mut was = None;
+    for (key, value) in words.filter_map(|word| word.split_once('=')) {
+        let was = was.get_or_insert_with(Was::default);
+        match key {
+            "name" => was.name = word(value),
+            "quest" => was.quest = word(value),
+            "session" => was.session = word(value),
+            // A time that is no number is as none kept.
+            "seen" => was.seen = value.trim().parse().ok(),
+            "gone" => was.gone = value.trim().parse().ok(),
+            "machine" => was.machine = word(value),
+            "ended" => was.became = value.trim().parse().ok().map(Became::Ended),
+            "unreached" => was.became = value.trim().parse().ok().map(Became::Unreached),
+            _ => {}
+        }
+    }
+    Some((address.to_owned(), was))
+}
+
+/// The buffers a file names, a line each, in its order. One that
+/// can't be read names none, and a line that names no cell is
+/// passed over.
+fn read(file: &Path) -> Vec<(String, Option<Was>)> {
     let mut kept = String::new();
     // What can't be read, or isn't text, leaves nothing read.
     let _ = File::open(file).and_then(|file| file.take(LONGEST).read_to_string(&mut kept));
-    let word = |line: &&str| {
-        let blank = |c: char| c.is_whitespace() || c.is_control();
-        !line.is_empty() && line.len() <= ADDRESS && !line.contains(blank)
-    };
-    let lines = kept.lines().map(str::trim).filter(word);
-    lines.map(str::to_owned).collect()
+    kept.lines().filter_map(buffer).collect()
 }
 
 /// The cell to go back to from `shown` as a window opens on it, by
 /// what the realm's last window kept in `file`: the cell that one
 /// showed, or where this is that cell, the one it showed before.
 pub fn before(file: Option<&Path>, shown: &str) -> Option<String> {
-    read(file?).into_iter().find(|address| address != shown)
+    let kept = read(file?).into_iter().map(|(address, _)| address);
+    kept.into_iter().find(|address| address != shown)
 }
 
 /// Keeps in `file` the cell a window shows and the one it showed
@@ -102,22 +251,106 @@ impl Buffers {
     pub fn kept(file: Option<PathBuf>) -> Self {
         let mut buffers = Self::default();
         let named = file.as_deref().map(read).unwrap_or_default();
-        for address in &named {
-            buffers.opened(address);
+        for (address, was) in named {
+            let listed = buffers.listed.len();
+            buffers.opened(&address);
+            // An address named twice is the buffer its first line
+            // says.
+            if let Some(buffer) = buffers.listed.get_mut(listed) {
+                buffer.was = was;
+            }
         }
         buffers.kept = file;
         buffers
     }
 
-    /// Writes the list where it's kept, each address on a line.
+    /// Writes the list where it's kept, a buffer on each line: its
+    /// address, and after it what it was, where anything is
+    /// remembered of it.
     fn keep(&self) {
         let Some(file) = &self.kept else { return };
         let mut lines = String::new();
-        for address in self.addresses() {
-            // Writing to a string can't fail.
-            let _ = writeln!(lines, "{address}");
+        for buffer in &self.listed {
+            lines.push_str(&buffer.address);
+            if let Some(was) = &buffer.was {
+                let (name, quest, session) = (&was.name, &was.quest, &was.session);
+                // Writing to a string can't fail.
+                let _ = write!(lines, "\tname={name}\tquest={quest}\tsession={session}");
+                for (key, at) in [("seen", was.seen), ("gone", was.gone)] {
+                    if let Some(at) = at {
+                        let _ = write!(lines, "\t{key}={at}");
+                    }
+                }
+                if !was.machine.is_empty() {
+                    let _ = write!(lines, "\tmachine={}", was.machine);
+                }
+                match was.became {
+                    Some(Became::Ended(at)) => _ = write!(lines, "\tended={at}"),
+                    Some(Became::Unreached(at)) => _ = write!(lines, "\tunreached={at}"),
+                    None => {}
+                }
+            }
+            lines.push('\n');
         }
         last::write_whole(file, &lines);
+    }
+
+    /// Writes what each buffer was where the file still holds this
+    /// window's list: what a cell says of itself changes the list
+    /// in nothing, so it's never written over the list another
+    /// window of the realm's changed since.
+    fn keep_while_ours(&mut self, now: i64) {
+        self.written = now;
+        if self.ours() {
+            self.keep();
+        }
+    }
+
+    /// Whether the file still holds this window's list, cell for
+    /// cell; not where nothing names a file.
+    fn ours(&self) -> bool {
+        let theirs = self.kept.as_deref().map(read).unwrap_or_default();
+        let theirs = theirs.iter().map(|(address, _)| address.as_str());
+        self.kept.is_some() && theirs.eq(self.addresses())
+    }
+
+    /// Has each buffer follow its session: `under` gives the address
+    /// the node holds a buffer's session under now, where it holds
+    /// the buffer's own no more, and the buffer is at that address
+    /// from then, under its number. Where that is a buffer already,
+    /// the one left behind is taken off, the two being one cell.
+    /// Says each address left and the one taken for it. One nothing
+    /// is remembered of has no session to follow. The file is
+    /// written where it held this window's list until now, the
+    /// move being the node's and no change he made to his list.
+    pub fn follows(
+        &mut self,
+        under: impl Fn(&str, &str) -> Option<String>,
+    ) -> Vec<(String, String)> {
+        let takes = |buffer: &Buffer| {
+            let session = &buffer.was.as_ref()?.session;
+            let now = under(&buffer.address, session).filter(|_| !session.is_empty())?;
+            (now != buffer.address).then(|| (buffer.address.clone(), now))
+        };
+        let moved: Vec<_> = self.listed.iter().filter_map(takes).collect();
+        let ours = !moved.is_empty() && self.ours();
+        for (from, to) in &moved {
+            if self.number(to).is_some() {
+                self.listed.retain(|buffer| buffer.address != *from);
+            }
+            let wanted = self
+                .wanted
+                .iter_mut()
+                .flat_map(|(wanted, asked)| [wanted, asked]);
+            let left = self.listed.iter_mut().map(|buffer| &mut buffer.address);
+            for address in left.chain(wanted).filter(|address| *address == from) {
+                address.clone_from(to);
+            }
+        }
+        if ours {
+            self.keep();
+        }
+        moved
     }
 
     /// Lists the cell at `address` as one he opened, under the next
@@ -130,6 +363,8 @@ impl Buffers {
         self.listed.push(Buffer {
             number: self.given,
             address: address.to_owned(),
+            was: None,
+            held: false,
         });
         self.keep();
         self.given
@@ -140,8 +375,159 @@ impl Buffers {
     pub fn deleted(&mut self, address: &str) -> Option<u32> {
         let number = self.number(address)?;
         self.listed.retain(|buffer| buffer.address != address);
+        // One taken off the list is wanted no more.
+        self.wanted.take_if(|(wanted, _)| wanted == address);
         self.keep();
         Some(number)
+    }
+
+    /// Remembers the buffer at `address` as wanted, asked for from
+    /// the cell at `from` while its own wasn't up yet, in the place
+    /// of any wanted before it. One that is no buffer is not wanted.
+    pub fn wants(&mut self, address: &str, from: &str) {
+        if self.number(address).is_some() {
+            self.wanted = Some((address.to_owned(), from.to_owned()));
+        }
+    }
+
+    /// The buffer wanted, and the cell it was asked for from.
+    pub fn wanted(&self) -> Option<(&str, &str)> {
+        let (address, from) = self.wanted.as_ref()?;
+        Some((address, from))
+    }
+
+    /// Wants no buffer, as once the one wanted is up, or won't be.
+    pub fn unwants(&mut self) {
+        self.wanted = None;
+    }
+
+    /// What the cell of the buffer at `address` last said of itself
+    /// while the node held it; none where no window has seen it
+    /// held since such things were kept.
+    pub fn was(&self, address: &str) -> Option<&Was> {
+        let mut listed = self.listed.iter();
+        let buffer = listed.find(|buffer| buffer.address == address)?;
+        buffer.was.as_ref()
+    }
+
+    /// Notes what the node says of each buffer's cell as of `now`:
+    /// `says` gives what a cell is called, its quest and its session
+    /// where the node holds it, and none where it doesn't. A cell
+    /// held is seen now and gone no more; one this window saw held
+    /// and the node holds no longer went now; one it never saw held
+    /// went at no time it can say, so when it was last seen stands
+    /// alone. It's kept as any of that changes, and else once what
+    /// the file says of when they were seen has grown old.
+    pub fn heard(&mut self, says: impl Fn(&str) -> Option<Was>, now: i64) {
+        let mut moved = false;
+        for buffer in &mut self.listed {
+            let Some(said) = says(&buffer.address) else {
+                if std::mem::take(&mut buffer.held) {
+                    let was = buffer.was.get_or_insert_with(Was::default);
+                    was.gone = Some(now);
+                    moved = true;
+                }
+                continue;
+            };
+            // A cell held is no session to ask after: what became
+            // of it is said no more, and its machine stands.
+            let machine = buffer
+                .was
+                .as_mut()
+                .map(|was| std::mem::take(&mut was.machine));
+            let said = Was {
+                name: word(&said.name),
+                quest: word(&said.quest),
+                session: word(&said.session),
+                seen: Some(now),
+                gone: None,
+                machine: machine.unwrap_or_default(),
+                became: None,
+            };
+            let same = buffer.was.as_ref().is_some_and(|was| {
+                let stood = (&was.name, &was.quest, &was.session, was.gone);
+                stood == (&said.name, &said.quest, &said.session, None) && was.became.is_none()
+            });
+            moved |= !same || !buffer.held;
+            buffer.held = true;
+            buffer.was = Some(said);
+        }
+        if moved || now - self.written >= STALE {
+            self.keep_while_ours(now);
+        }
+    }
+
+    /// Notes that the node answers again after a silence, as of
+    /// `now`: for a while from then a cell it doesn't hold may only
+    /// be one it has yet to hear of again.
+    pub fn came_back(&mut self, now: i64) {
+        self.back = Some(now);
+    }
+
+    /// When the node last answered again after a silence, as this
+    /// window heard it.
+    pub fn back(&self) -> Option<i64> {
+        self.back
+    }
+
+    /// The sessions of the buffers this window doesn't see the node
+    /// hold a cell for, where a session is remembered of them.
+    fn unheld(&self) -> Vec<String> {
+        let unheld = self.listed.iter().filter(|buffer| !buffer.held);
+        let sessions = unheld.filter_map(|buffer| buffer.was.as_ref());
+        let sessions = sessions.map(|was| was.session.clone());
+        sessions.filter(|session| !session.is_empty()).collect()
+    }
+
+    /// Whether the node is to be asked now what became of the
+    /// sessions of the buffers it holds no cell for, and if so,
+    /// notes that it was: once as which buffers those are changes,
+    /// again once that is ten minutes old, and where he has `looked`
+    /// at them, once it is a minute old. Never where every buffer
+    /// has its cell.
+    pub fn asks(&mut self, now: i64, looked: bool) -> bool {
+        let unheld = self.unheld();
+        if unheld.is_empty() {
+            self.asked = None;
+            return false;
+        }
+        let fresh = self.asked.as_ref().is_some_and(|(at, of)| {
+            let old = now - at;
+            *of == unheld && old < STALE && !(looked && old >= LOOKED)
+        });
+        if !fresh {
+            self.asked = Some((now, unheld));
+        }
+        !fresh
+    }
+
+    /// Notes what the node says became of the session of each
+    /// buffer it holds no cell for, as of `now`: `states` gives, by
+    /// a session's id, what became of it and the machine it runs
+    /// on, where the node lists it, and none where it doesn't. A
+    /// session the node says lives yet is said nothing of. One it
+    /// lists no more leaves what it last said: an end is for good,
+    /// and a node just started lists little. It's kept as any of
+    /// that changes.
+    pub fn told(&mut self, states: impl Fn(&str) -> Option<(Option<Became>, String)>, now: i64) {
+        let mut moved = false;
+        let unheld = self.listed.iter_mut().filter(|buffer| !buffer.held);
+        for was in unheld.filter_map(|buffer| buffer.was.as_mut()) {
+            let Some((became, machine)) = states(&was.session) else {
+                continue;
+            };
+            let machine = word(&machine);
+            if was.became != became || (!machine.is_empty() && was.machine != machine) {
+                was.became = became;
+                if !machine.is_empty() {
+                    was.machine = machine;
+                }
+                moved = true;
+            }
+        }
+        if moved {
+            self.keep_while_ours(now);
+        }
     }
 
     /// The number the cell at `address` is listed under.
@@ -306,6 +692,314 @@ mod tests {
         assert_eq!(before(file, "ROOMS1"), mirror, "written to another");
         let other = state.last("work").beside("alternate");
         assert_eq!(before(other.as_deref(), "ROOMS1"), None, "another realm's");
+    }
+
+    /// What a cell says of itself while the node holds it.
+    fn says(name: &str, quest: &str, session: &str) -> Was {
+        Was {
+            name: name.to_owned(),
+            quest: quest.to_owned(),
+            session: session.to_owned(),
+            ..Was::default()
+        }
+    }
+
+    #[test]
+    fn a_buffer_keeps_what_its_cell_was_for_the_realm_s_next_window_to_say_of_it() {
+        let state = State::of("buffers-was");
+        let file = || state.last("home").beside("buffers");
+        let kept = file().expect("a file");
+        let read = || fs::read_to_string(&kept).unwrap_or_default();
+        let mut buffers = Buffers::kept(file());
+        buffers.opened("GATE01");
+        buffers.opened("MIRROR");
+        assert_eq!(buffers.was("GATE01"), None, "nothing is said of it yet");
+        // The node holds both: what each says of itself is kept.
+        let gate = says("Gate on a Room", "QEST-GATE", "s1");
+        let mirror = says("The Mirror\tBuilds\n", "", "s2");
+        let both = |address: &str| match address {
+            "GATE01" => Some(gate.clone()),
+            _ => Some(mirror.clone()),
+        };
+        buffers.heard(both, 1_000);
+        let was = buffers.was("GATE01").expect("what the gate was");
+        assert_eq!(was.name, "Gate on a Room", "what it was called");
+        assert_eq!((was.seen, was.gone), (Some(1_000), None), "it is held");
+        assert_eq!(
+            read(),
+            "GATE01\tname=Gate on a Room\tquest=QEST-GATE\tsession=s1\tseen=1000\n\
+             MIRROR\tname=The Mirror Builds\tquest=\tsession=s2\tseen=1000\n",
+            "a line a buffer, its address first and what it was after"
+        );
+        // The node lets the gate go while the window watches: when
+        // is kept, and what it was called stands.
+        let mirror_alone = |address: &str| (address == "MIRROR").then(|| mirror.clone());
+        buffers.heard(mirror_alone, 1_090);
+        let next = Buffers::kept(file());
+        let was = next.was("GATE01").expect("what the gate was");
+        assert_eq!(was.name, "Gate on a Room", "its name outlives its cell");
+        assert_eq!(was.quest, "QEST-GATE", "and its quest");
+        assert_eq!(was.session, "s1", "and its session");
+        assert_eq!(
+            (was.seen, was.gone),
+            (Some(1_000), Some(1_090)),
+            "when it went"
+        );
+        // One a window finds not held, having watched nothing, went
+        // at no time it can say: when it was last seen stands alone.
+        let mut next = next;
+        next.heard(|_| None, 5_000);
+        let was = next.was("MIRROR").expect("what the mirror was");
+        assert_eq!(
+            (was.seen, was.gone),
+            (Some(1_090), None),
+            "nothing was watched"
+        );
+        // Held again, it is gone no more, under the name it has now.
+        let renamed = says("Gate on Two Rooms", "QEST-GATE", "s1");
+        next.heard(
+            |address| (address == "GATE01").then(|| renamed.clone()),
+            6_000,
+        );
+        let was = next.was("GATE01").expect("what the gate is");
+        assert_eq!(was.name, "Gate on Two Rooms", "as it is called now");
+        assert_eq!((was.seen, was.gone), (Some(6_000), None), "held again");
+        assert!(
+            read().starts_with("GATE01\tname=Gate on Two Rooms\t"),
+            "kept"
+        );
+    }
+
+    #[test]
+    fn a_file_of_addresses_alone_still_reads_and_a_word_not_known_is_passed_over() {
+        let state = State::of("buffers-old");
+        let file = state.last("home").beside("buffers").expect("a file");
+        fs::create_dir_all(file.parent().expect("its folder")).expect("it's made");
+        // As every line was until what a buffer was came to be kept.
+        fs::write(&file, "GATE01\nMIRROR\n").expect("it's written");
+        let buffers = Buffers::kept(Some(file.clone()));
+        let listed: Vec<&str> = buffers.addresses().collect();
+        assert_eq!(listed, ["GATE01", "MIRROR"], "each a buffer still");
+        assert_eq!(buffers.was("GATE01"), None, "with nothing remembered");
+        // A word a later portal keeps is passed over, one with no
+        // key too, and a time that is none is as none kept.
+        let lines = "GATE01\tname=Gate on a Room\thow=closed\tloose\tseen=soon\tgone=7\n";
+        fs::write(&file, lines).expect("it's written");
+        let buffers = Buffers::kept(Some(file));
+        let was = buffers.was("GATE01").expect("what the gate was");
+        assert_eq!(was.name, "Gate on a Room", "the words known are read");
+        assert_eq!((was.seen, was.gone), (None, Some(7)), "each time by itself");
+    }
+
+    #[test]
+    fn what_a_buffer_was_is_kept_only_while_the_file_holds_this_window_s_own_list() {
+        let state = State::of("buffers-two");
+        let file = || state.last("home").beside("buffers");
+        let kept = file().expect("a file");
+        let read = || fs::read_to_string(&kept).unwrap_or_default();
+        let mut first = Buffers::kept(file());
+        first.opened("GATE01");
+        // Another window of the realm changes its list last: the
+        // file is its list from then.
+        let mut second = Buffers::kept(file());
+        second.opened("MIRROR");
+        let theirs = read();
+        assert_eq!(theirs, "GATE01\nMIRROR\n", "the second window's list");
+        // What the first window's buffer says of itself is no change
+        // to its list, so the second's list stands for the next.
+        let gate = says("Gate on a Room", "", "s1");
+        first.heard(|_| Some(gate.clone()), 1_000);
+        assert_eq!(read(), theirs, "the list last changed was written over");
+        assert_eq!(
+            first.was("GATE01").map(|was| was.name.as_str()),
+            Some("Gate on a Room")
+        );
+        // Its own next change writes its list, and what each was.
+        first.opened("ROOMS1");
+        assert_eq!(
+            read(),
+            "GATE01\tname=Gate on a Room\tquest=\tsession=s1\tseen=1000\nROOMS1\n"
+        );
+        // A cell that says the same again is written again only once
+        // what's kept of when it was seen is ten minutes old.
+        first.heard(
+            |address| (address == "GATE01").then(|| gate.clone()),
+            1_000 + STALE - 1,
+        );
+        assert!(
+            read().contains("seen=1000\n"),
+            "written at each thing heard"
+        );
+        first.heard(
+            |address| (address == "GATE01").then(|| gate.clone()),
+            1_000 + STALE,
+        );
+        assert!(
+            read().contains(&format!("seen={}\n", 1_000 + STALE)),
+            "never written"
+        );
+    }
+
+    #[test]
+    fn what_the_node_says_became_of_a_session_is_kept_until_its_cell_is_held_again() {
+        let state = State::of("buffers-became");
+        let file = || state.last("home").beside("buffers");
+        let kept = file().expect("a file");
+        let read = || fs::read_to_string(&kept).unwrap_or_default();
+        let mut buffers = Buffers::kept(file());
+        for address in ["GATE01", "MIRROR", "ROOMS1"] {
+            buffers.opened(address);
+        }
+        let cell = |address: &str| match address {
+            "GATE01" => Some(says("Gate on a Room", "", "s1")),
+            "MIRROR" => Some(says("The Mirror Builds", "", "s2")),
+            _ => Some(says("Rooms Are Shared", "", "s3")),
+        };
+        buffers.heard(cell, 1_000);
+        assert!(!buffers.asks(1_000, true), "every buffer has its cell");
+        // The node lets all three go: it's asked what became of
+        // them once, and again only as that grows old.
+        buffers.heard(|_| None, 1_090);
+        assert!(buffers.asks(1_090, false), "asked as the cells go");
+        assert!(!buffers.asks(1_091, false), "asked twice of the same");
+        assert!(
+            !buffers.asks(1_090 + LOOKED - 1, true),
+            "asked at each look"
+        );
+        assert!(buffers.asks(1_090 + LOOKED, true), "a look asks nothing");
+        let asked = 1_090 + LOOKED;
+        assert!(!buffers.asks(asked + STALE - 1, false), "asked too soon");
+        assert!(buffers.asks(asked + STALE, false), "never asked again");
+        // One ended, one's machine isn't reached, one lives yet.
+        let states = |session: &str| match session {
+            "s1" => Some((Some(Became::Ended(900)), "kestrel".to_owned())),
+            "s2" => Some((Some(Became::Unreached(1_050)), "room\t7".to_owned())),
+            "s3" => Some((None, "kestrel".to_owned())),
+            _ => None,
+        };
+        buffers.told(states, 1_095);
+        let became = |buffers: &Buffers, address: &str| {
+            let was = buffers.was(address).expect("what it was");
+            (was.became, was.machine.clone())
+        };
+        let ended = (Some(Became::Ended(900)), "kestrel".to_owned());
+        let unreached = (Some(Became::Unreached(1_050)), "room 7".to_owned());
+        assert_eq!(became(&buffers, "GATE01"), ended, "it ended");
+        assert_eq!(became(&buffers, "MIRROR"), unreached, "not reached");
+        assert_eq!(became(&buffers, "ROOMS1").0, None, "it lives yet");
+        assert_eq!(
+            read(),
+            "GATE01\tname=Gate on a Room\tquest=\tsession=s1\tseen=1000\tgone=1090\
+             \tmachine=kestrel\tended=900\n\
+             MIRROR\tname=The Mirror Builds\tquest=\tsession=s2\tseen=1000\tgone=1090\
+             \tmachine=room 7\tunreached=1050\n\
+             ROOMS1\tname=Rooms Are Shared\tquest=\tsession=s3\tseen=1000\tgone=1090\
+             \tmachine=kestrel\n",
+            "kept with what each was"
+        );
+        // The realm's next window says the same before it asks, and
+        // a node that lists a session no more unsays nothing.
+        let mut next = Buffers::kept(file());
+        assert_eq!(became(&next, "GATE01"), ended, "read back");
+        assert_eq!(became(&next, "MIRROR"), unreached, "read back");
+        next.heard(|_| None, 2_000);
+        next.told(|_| None, 2_000);
+        assert_eq!(became(&next, "GATE01"), ended, "an end is for good");
+        // A machine reached again whose session lives is said
+        // nothing of, and a cell held again has become nothing.
+        let lives = |session: &str| (session == "s2").then(|| (None, String::new()));
+        next.told(lives, 2_010);
+        assert_eq!(became(&next, "MIRROR"), (None, "room 7".to_owned()));
+        next.heard(
+            |address| cell(address).filter(|_| address == "GATE01"),
+            2_020,
+        );
+        assert_eq!(became(&next, "GATE01"), (None, "kestrel".to_owned()));
+        assert!(!read().contains("ended="), "an end is kept of a cell held");
+    }
+
+    #[test]
+    fn a_buffer_is_wanted_one_at_a_time_and_no_more_once_off_the_list() {
+        let mut buffers = of(&["GATE01", "MIRROR", "ROOMS1"]);
+        assert_eq!(buffers.wanted(), None, "none was asked for");
+        buffers.wants("MIRROR", "GATE01");
+        assert_eq!(buffers.wanted(), Some(("MIRROR", "GATE01")));
+        buffers.wants("ROOMS1", "GATE01");
+        assert_eq!(buffers.wanted(), Some(("ROOMS1", "GATE01")), "the last");
+        buffers.wants("DRAWER", "GATE01");
+        assert_eq!(buffers.wanted(), Some(("ROOMS1", "GATE01")), "no buffer");
+        buffers.deleted("MIRROR");
+        assert_eq!(buffers.wanted(), Some(("ROOMS1", "GATE01")), "another's");
+        buffers.deleted("ROOMS1");
+        assert_eq!(buffers.wanted(), None, "off the list");
+        buffers.wants("GATE01", "GATE01");
+        buffers.unwants();
+        assert_eq!(buffers.wanted(), None, "called off");
+    }
+
+    #[test]
+    fn a_buffer_follows_its_session_to_another_address_under_its_own_number() {
+        let state = State::of("buffers-follows");
+        let file = || state.last("home").beside("buffers");
+        let kept = file().expect("a file");
+        let read = || fs::read_to_string(&kept).unwrap_or_default();
+        let mut buffers = Buffers::kept(file());
+        for address in ["GATE01", "MIRROR", "ROOMS1", "DRAWER"] {
+            buffers.opened(address);
+        }
+        let each = |address: &str| {
+            let session = format!("s-{address}");
+            (address != "DRAWER").then(|| says(address, "", &session))
+        };
+        buffers.heard(each, 1_000);
+        buffers.wants("MIRROR", "GATE01");
+        // The address the node holds a session under, where it is
+        // another than the buffer's own.
+        let moved = |from: &'static str, to: &'static str| {
+            move |address: &str, session: &str| {
+                let it = address == from && session == format!("s-{from}");
+                it.then(|| to.to_owned())
+            }
+        };
+        let pair = |from: &str, to: &str| (from.to_owned(), to.to_owned());
+        assert_eq!(buffers.follows(|_, _| None), [], "each is where it was");
+        // The node holds the mirror's session under another address:
+        // the buffer is there from now, under its number, and so is
+        // the want of it, here and in the realm's next window.
+        let glass = buffers.follows(moved("MIRROR", "GLASS2"));
+        assert_eq!(glass, [pair("MIRROR", "GLASS2")]);
+        assert_eq!(buffers.number("GLASS2"), Some(2), "its own number");
+        assert_eq!(buffers.number("MIRROR"), None, "the old names none");
+        assert_eq!(buffers.wanted(), Some(("GLASS2", "GATE01")));
+        assert!(read().contains("\nGLASS2\tname=MIRROR\t"), "{:?}", read());
+        assert_eq!(Buffers::kept(file()).number("GLASS2"), Some(2));
+        // One nothing is remembered of has no session to follow.
+        let any = |_: &str, _: &str| Some("OTHER1".to_owned());
+        let mut bare = of(&["DRAWER"]);
+        assert_eq!(bare.follows(any), [], "it follows nothing");
+        // Where the new address is a buffer already, the two are one
+        // cell: the one left behind is taken off.
+        buffers.opened("ROOMS2");
+        let rooms = buffers.follows(moved("ROOMS1", "ROOMS2"));
+        assert_eq!(rooms, [pair("ROOMS1", "ROOMS2")]);
+        assert_eq!(buffers.number("ROOMS1"), None, "taken off");
+        assert_eq!(buffers.number("ROOMS2"), Some(5), "the one he opened");
+        // A list another window of the realm's changed since is not
+        // written over for a move he didn't make.
+        let theirs = "GATE01\n";
+        fs::write(&kept, theirs).expect("it's written");
+        let gate = buffers.follows(moved("GATE01", "GATE02"));
+        assert_eq!(gate, [pair("GATE01", "GATE02")]);
+        assert_eq!(buffers.number("GATE02"), Some(1), "followed here");
+        assert_eq!(read(), theirs, "their list was written over");
+    }
+
+    #[test]
+    fn a_node_just_back_from_silence_is_told_from_one_that_never_left() {
+        let mut buffers = of(&["GATE01"]);
+        assert_eq!(buffers.back(), None, "it never left");
+        buffers.came_back(2_000);
+        assert_eq!(buffers.back(), Some(2_000), "when it came back");
     }
 
     fn of(addresses: &[&str]) -> Buffers {

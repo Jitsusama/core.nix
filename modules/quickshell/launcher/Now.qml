@@ -1405,13 +1405,14 @@ Provider {
     // keys held back. Asked from outside (the launcher's walking) nothing stays or
     // opens, as no press of his asked it, and the walk is told why, so it answers
     // refused: told nothing, it answered done for a look that opened nothing. Who
-    // hears is the launcher's one rule (heardNothing), as for a look's Go To that
-    // went nowhere (goToCell).
+    // hears is the launcher's one rule, asked before the word is told and the
+    // word told only where he hears it (its toldNothing), as for a look's Go To
+    // that went nowhere (goToCell): told first, a program's walk wrote on a foot
+    // he had up, and his own late Open over a launcher a link had opened took
+    // that foot (Y2YBTS's ruling, 2026-12-10 [0410d3a1]).
     function copyUnwritten(one) {
         const why = waitingSaid("copyUnwritten", {});
-        const launcher = provider.launcher ?? null;
-        launcher?.tellOnOpen([[why, ""]], true, one.id);
-        launcher?.heardNothing(why);
+        provider.launcher?.toldNothing({ told: [[why, ""]], loose: true, about: one.id }, why);
     }
 
     // Writes the copy of a room's file that carried look `one` opens to `at`, in the
@@ -1481,9 +1482,10 @@ Provider {
     // its session has ended, has moved on to another quest where it's
     // still held (Looks.js's movedOn), or isn't heard yet while no session
     // here was (the launcher's goneSaid). Who hears it is the launcher's
-    // one rule for an act that did nothing (heardNothing): a walk is told
-    // why, whatever is up; a launcher up, as it is when a look raised as a
-    // want runs its Open (lookRow's `now`), stays with it on its foot,
+    // one rule for an act that did nothing (its toldGone): a walk is told
+    // why, whatever is up, and nothing is said to him; a launcher up, as
+    // it is when a look raised as a want runs its Open (lookRow's `now`),
+    // stays with it on its foot,
     // where the Return that ran the act shut it on a press that showed
     // nothing (Y2YBTS's finding, #9446's round); over a talk line Joel has
     // up nothing opens over what he's typing and it waits for his next
@@ -1538,17 +1540,13 @@ Provider {
         return true;
     }
     // Says a look's session is gone, `moved` on or not, and gives who heard
-    // it (the launcher's heardNothing), for the journal. The word is told
-    // first, which says it on a foot that is up and keeps it for his next
-    // opening where none is; with no why to tell a walk, the word itself
-    // is its why (heardNothing's `what`), since an empty one reads as done.
+    // it, for the journal: the launcher's own telling of a session gone
+    // (its toldGone), which asks who hears before it tells, so a walk's
+    // word goes to its walk alone and his own waits where the launcher up
+    // isn't his. Told first, as it was here, a walked look's word was
+    // written on a foot he had up (Y2YBTS's ruling, 2026-12-10 [0410d3a1]).
     function heardGone(moved) {
-        const launcher = provider.launcher ?? null;
-        if (launcher === null)
-            return "nobody, with no launcher";
-        const gone = launcher.goneSaid(moved);
-        launcher.toldThat(gone.gone, gone.why);
-        return launcher.heardNothing(gone.why, gone.gone);
+        return provider.launcher?.toldGone(moved) ?? "nobody, with no launcher";
     }
 
     // What a look's row does with the cell behind it (Joel, 2026-11-16:
@@ -2202,6 +2200,8 @@ Provider {
             now: wanted,
             run: () => provider.openLook(one)
         // One raised as a want has no file to clear: it goes as its session lowers it.
+        // One of those that asks ends with Put It Off, as what its session asks does: its
+        // want rings still, and a row in what needs him is one he can take out (wantPutOff).
         })], provider.cellActs(one), waits && one.want === undefined ? [thing(Object.assign({
             key: `verb:on:look:clear:${one.id}`,
             verb: Words.verb("verb:on:look:clear"),
@@ -2210,7 +2210,9 @@ Provider {
             hue: "action",
             stays: true,
             run: () => provider.settleLook(one, "cleared", waitingSaid("clearedHow", {}))
-        }, Words.ending("verb:on:look:clear")))] : []);
+        }, Words.ending("verb:on:look:clear")))] : [],
+            waits && one.want !== undefined && one.asks ? [putOffWant(one.want.address,
+                `on:look:${one.id}`, Sessions.wantKnown(one.want.address))] : []);
         return member(Object.assign({
             thing: true,
             key: `on:look:${one.id}`,

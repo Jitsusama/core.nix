@@ -82,7 +82,7 @@ impl Modes {
                 .into_iter()
                 .collect();
         }
-        // The keys are taken as Shift+Escape takes them: whatever was
+        // The keys are taken as Escape takes them: whatever was
         // held for the cell behind Ctrl+\ is let go unsent.
         self.held.clear();
         self.mode = Mode::Normal;

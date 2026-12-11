@@ -51,10 +51,14 @@ fn say_parked(line: &mut Value, (held, untold): &(usize, Vec<PathBuf>)) {
     }
 }
 
-/// Says in a walk's `line` how many places it `spared` and how many it
-/// `rested`, where it tells, and that a hold cut it short, where one did.
-fn say_spared(line: &mut Value, spared: [Option<usize>; 2], cut_short: bool) {
-    let [spared, rested] = spared;
+/// A walk's `line` saying too how many places it `spared`, how many it
+/// `rested` and how many a fault left short, where it tells, and that a
+/// hold cut it short, where one did.
+fn said_spared(mut line: Value, spared: [Option<usize>; 3], cut_short: bool) -> Value {
+    let [spared, rested, short] = spared;
+    if let Some(short) = short {
+        line["short"] = json!(short);
+    }
     if let Some(spared) = spared {
         line["spared"] = json!(spared);
     }
@@ -64,6 +68,7 @@ fn say_spared(line: &mut Value, spared: [Option<usize>; 2], cut_short: bool) {
     if cut_short {
         line["cut_short"] = json!(true);
     }
+    line
 }
 
 /// A place a measure sized, as its line says it but for its path: the
@@ -176,6 +181,9 @@ pub enum Line {
         /// gave, costly to walk and under a day old; none for any other
         /// step, or where it was cut short.
         rested: Option<usize>,
+        /// For `holders`, the places a fault left short or with no size,
+        /// where any were: the guard's log names the first few with why.
+        short: Option<usize>,
         /// Whether a writers' hold beginning cut it short, as it does a
         /// measure of the holders, which begins again as the hold ends;
         /// for `store`, whether the read failed or was stopped.
@@ -283,13 +291,13 @@ impl Line {
                 read,
                 spared,
                 rested,
+                short,
                 cut_short,
             } => {
-                let mut line = json!({
+                let line = json!({
                     "event": "walk", "at": at, "step": step, "seconds": seconds, "read": read,
                 });
-                say_spared(&mut line, [*spared, *rested], *cut_short);
-                line
+                said_spared(line, [*spared, *rested, *short], *cut_short)
             }
             Line::Sized { at, walk, .. } => sized(*at, walk),
             Line::Survey {

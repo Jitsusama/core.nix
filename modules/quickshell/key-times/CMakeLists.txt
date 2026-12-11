@@ -9,6 +9,9 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Gui Qml)
+# The loop Qt runs its own on, for the source that tells its turns.
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GLIB REQUIRED IMPORTED_TARGET glib-2.0)
 
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -23,7 +26,7 @@ qt_add_qml_module(keytimes
 
 # Every warning is an error, as the repository's other code is linted.
 target_compile_options(keytimes PRIVATE -Wall -Wextra -Wpedantic -Werror)
-target_link_libraries(keytimes PRIVATE Qt6::Gui Qt6::Qml)
+target_link_libraries(keytimes PRIVATE Qt6::Gui Qt6::Qml PkgConfig::GLIB)
 
 # What it says a press and a held key's repeat were pressed at, and when a
 # wall timer ends, run as the module is built (keytimes_test.cpp, and
@@ -32,7 +35,7 @@ enable_testing()
 qt_add_executable(keytimes_test keytimes_test.cpp keytimes.h keytimes.cpp
     walltimer.h walltimer.cpp walltimer_test.h walltimer_test.cpp)
 target_compile_options(keytimes_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
-target_link_libraries(keytimes_test PRIVATE Qt6::Gui Qt6::Qml)
+target_link_libraries(keytimes_test PRIVATE Qt6::Gui Qt6::Qml PkgConfig::GLIB)
 add_test(NAME keytimes_test COMMAND keytimes_test)
 
 install(TARGETS keytimes LIBRARY DESTINATION ${QML_INSTALL_DIR}/KeyTimes)

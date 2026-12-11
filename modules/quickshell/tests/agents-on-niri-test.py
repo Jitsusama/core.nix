@@ -163,6 +163,17 @@ LANDINGS = [
         "person": TRY,
     },
 ]
+# The three lines the paused session pins above its input, as the harness says them into its
+# presence, said as the walk began: no earlier than its newest landing, so what it says it
+# landed is its last landing.
+STRIP = {
+    part: {"text": said, "at": LANDED.isoformat()}
+    for part, said in (
+        ("now", "Mending the foot"),
+        ("waitingOn", "Its gate"),
+        ("landed", "Rows are served: merged"),
+    )
+}
 # Landed holds hundreds on Joel's shell, so a run of older ones, past To Try's day and today's
 # count, each going nowhere but read, as the first two do: rows saying the same keys. They
 # run back from noon two days before, so they land on one day whatever the hour: run back
@@ -324,7 +335,13 @@ def shell() -> Iterator[Shell]:
     lay(
         "PAUSED",
         "Paused Quest",
-        {**under, "state": "paused", "landings": LANDINGS, "groups": ["#repo/core-nix"]},
+        {
+            **under,
+            "state": "paused",
+            "landings": LANDINGS,
+            "strip": STRIP,
+            "groups": ["#repo/core-nix"],
+        },
     )
     lay("CLOSED", "Closed Quest", {"state": "idle", "repo": "tidepool"}, closed=True)
     lost_on_the_last_boot()
@@ -972,15 +989,29 @@ def test_a_sessions_drawer_glances_at_six_facts_at_most_and_folds_the_rest(
     # Nor does its row's note, under the same title; found by typing, whom it's under leads.
     note = shell.showing()["selected"]["note"]
     assert note == f"under BOSSES \u00b7 {summary}", note
-    # One that landed something folds what it landed last, out of its glance.
+    # One that says where it stands leads its glance with its own three lines, what it does,
+    # what it waits on and what it landed last, each in its words on its first screen. The
+    # landing it recorded is folded under z a where its own words took its place, so the
+    # change it names is never lost.
     found(shell, "paused quest", "Paused Quest")
+    stands = ["Doing", "Waiting On", "Last Landing"]
     shell.launcher_until(
         lambda shown: (
             shown["drawer"]["shown"]
-            and "Last Landing" not in shown["drawer"]["facts"]
+            and shown["drawer"]["facts"][:3] == stands
             and "Last Landing" in shown["drawer"]["nerd"]
         )
     )
+    stood = shell.showing()["drawer"]
+    assert shown_first(stood)[:3] == stands, f"its first screen hides where it stands: {stood}"
+    # Each as it's drawn, by its name, its words before when it said them.
+    drawn = dict(zip(stood["drawnFacts"], stood["values"], strict=True))
+    parts = [str(drawn.get(name)).split(" \u00b7 ") for name in stands]
+    lines = [text["text"] for text in STRIP.values()]
+    assert [said[0] for said in parts] == lines, f"its own words are not its glance's: {stood}"
+    whens = [said[1:] for said in parts]
+    timed = all(len(when) == 1 and any(digit.isdigit() for digit in when[0]) for when in whens)
+    assert timed, f"a line of its own is drawn without when it said it: {whens}"
 
 
 def test_za_shows_a_sessions_fold_above_its_more_line_its_prose_giving_way(shell: Shell) -> None:
@@ -2563,6 +2594,56 @@ def test_a_later_act_a_terminal_does_runs_as_walked_as_the_catalogues_does(shell
     gone = "~/trees/ebb-tide is gone"
     with ebb_to_reopen(shell):
         told_shut(shell, terminal=True)
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: shown["open"] and gone in foot(shown))
+        shell.send_chars("x")
+        shell.launcher_until(lambda shown: shown["open"] and gone not in foot(shown))
+
+
+def gone_held(shell: Shell, *, hold: bool) -> str:
+    """Hold the rows waiting for the launcher to be gone from running, or let them run."""
+    return shell.as_account(shell.ipc("holdGone", "true" if hold else "false")).strip()
+
+
+def test_rows_held_once_the_launcher_is_gone_wait_together_and_run_when_let_go(
+    shell: Shell,
+) -> None:
+    """Two reopens asked from outside while held wait together, and both run once let go.
+
+    A case lays what happens between a row's asking and its run by holding the rows that
+    wait for the launcher to be gone (the launcher's holdGone), since their moment's length
+    gives it no time for a step of its own. Held, neither runs however long its moment has
+    been over, and let go, both run at once, each as walked. The word they tell is let go by
+    a key after, so no later case counts it. Not held here: that a row of his own still
+    waiting for the launcher's closed frame is never brought forward, which tests/pacing.qml
+    holds the rule and the launcher's source to.
+    """
+    gone = "~/trees/ebb-tide is gone"
+    asked = 2
+    with ebb_to_reopen(shell):
+        stood = shell.showing()
+        ebb = ebb_listed(shell)
+        EBB_FOLDER.rmdir()
+        held = gone_held(shell, hold=True)
+        try:
+            assert held == "held, 0 waiting, not due", f"holding the rows answered {held!r}"
+            for _ in range(asked):
+                did = json.loads(shell.as_account(shell.ipc("run", shlex.quote(ebb))))
+                assert did.get("done"), f"reopening Ebb Tide from outside wasn't done: {did}"
+            shell.launcher_until(lambda shown: shown["goneWaiting"] == asked and shown["goneDue"])
+            ran = shell.showing()["laterWalked"] - stood["laterWalked"]
+            assert ran == 0, f"{ran} rows ran while held, their moment over"
+        finally:
+            let = gone_held(shell, hold=False)
+        assert let == f"let go, {asked} waiting, due", f"letting the rows go answered {let!r}"
+        shell.launcher_until(
+            lambda shown: (
+                shown["goneWaiting"] == 0
+                and shown["laterWalked"] == stood["laterWalked"] + asked
+                and shown["toldWaiting"] > stood["toldWaiting"]
+            )
+        )
         shell.as_account(shell.ipc("toggle"))
         shell.launcher_ready()
         shell.launcher_until(lambda shown: shown["open"] and gone in foot(shown))
@@ -7101,10 +7182,14 @@ def journal_says(shell: Shell, since: int, words: str) -> None:
         time.sleep(0.2)
 
 
-NOWHERE = 'Go To found no session at "EARLYQ", the sessions here not heard yet, heard by: '
+def went_nowhere(address: str, heard: str) -> str:
+    """Give Agents' journal line for a Go To that found no session, none here heard yet."""
+    return (
+        f'Go To found no session at "{address}", the sessions here not heard yet, heard by: {heard}'
+    )
 
 
-def walked_go_to_unheard_stays_shut(shell: Shell, name: str) -> None:
+def walked_go_to_unheard_stays_shut(shell: Shell, name: str, address: str) -> None:
     """Walk the Go To of a session not heard yet from outside, the launcher shut: it stays so.
 
     The act waits for the launcher to be gone and runs as walked, so its why is told to its
@@ -7118,10 +7203,137 @@ def walked_go_to_unheard_stays_shut(shell: Shell, name: str) -> None:
     did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
     assert did.get("done"), f"a Go To walked from outside wasn't answered done: {did}"
     journal_says(shell, since, "run once the launcher was gone, was refused as it ran")
-    journal_says(shell, since, f"{NOWHERE}late")
+    journal_says(shell, since, went_nowhere(address, "late"))
     shown = shell.showing()
     up = shown["open"] or shown["opening"]
     assert not up, f"a walked Go To's refusal opened the launcher, saying {shown['saying']}"
+
+
+# What the foot says of a Go To whose session isn't heard yet, as far as a case reads it.
+UNHEARD_YET = "its session isn't heard yet"
+
+
+@contextlib.contextmanager
+def one_row_held(shell: Shell) -> Iterator[None]:
+    """Hold the rows waiting for the launcher to be gone while the body lays what stands.
+
+    Leaving lets them go, the one row the body asked running at once, its moment over.
+    """
+    held = gone_held(shell, hold=True)
+    try:
+        assert held == "held, 0 waiting, not due", f"holding the rows answered {held!r}"
+        yield
+        shell.launcher_until(lambda shown: shown["goneWaiting"] == 1 and shown["goneDue"])
+    finally:
+        let = gone_held(shell, hold=False)
+    assert let == "let go, 1 waiting, due", f"letting the row go answered {let!r}"
+
+
+def chord_pressed(shell: Shell) -> None:
+    """Press the launcher's chord as niri runs it, down the socket launcher-say writes."""
+    with socket.socket(socket.AF_UNIX) as said:
+        said.connect(str(Path(os.environ["XDG_RUNTIME_DIR"]) / "launcher.sock"))
+        said.sendall(b"toggle\n")
+    shell.launcher_ready()
+
+
+def word_let_go(shell: Shell) -> None:
+    """Type a key so the foot lets the word go, and close the launcher."""
+    shell.send_chars("x")
+    shell.launcher_until(lambda shown: shown["open"] and UNHEARD_YET not in foot(shown))
+    shell.close_launcher()
+
+
+def pressed_go_to(shell: Shell, name: str) -> int:
+    """Press a session's Go To, which shuts the launcher, and give the journal's mark before."""
+    stepped_into_its_acts(shell, name)
+    shell.down_to("Go To")
+    pressed = shell.mark()
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: not shown["open"] and shown["goneWaiting"] == 1)
+    return pressed
+
+
+def late_go_to_stays_where_he_opened(shell: Shell, name: str, address: str) -> None:
+    """Run his Go To of a session not heard yet once he has the launcher open again.
+
+    The press shuts the launcher and its row waits; by the time it runs he has opened the
+    launcher by his chord, so its word is said on that foot and the launcher stays.
+    """
+    with one_row_held(shell):
+        pressed = pressed_go_to(shell, name)
+        chord_pressed(shell)
+    journal_says(shell, pressed, went_nowhere(address, "stayed"))
+    shell.launcher_until(lambda shown: shown["open"] and UNHEARD_YET in foot(shown))
+    word_let_go(shell)
+
+
+def late_walk_says_nothing_where_he_opened(shell: Shell, name: str, address: str) -> None:
+    """Run a Go To walked from outside once he has the launcher open: his foot stays as it was.
+
+    A walk is a program's, so its word goes to its walk, answered by then, and the journal:
+    nothing is said on a launcher he has up, and nothing kept for an opening of his.
+    """
+    asked = json.dumps({"steps": ["Agents", name, "Go To"], "sure": True})
+    with one_row_held(shell):
+        since = shell.mark()
+        did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
+        assert did.get("done"), f"a Go To walked from outside wasn't answered done: {did}"
+        chord_pressed(shell)
+        stood = shell.showing()
+    journal_says(shell, since, went_nowhere(address, "late"))
+    shown = shell.showing()
+    before, after = (
+        (one["open"], one["saying"], one["toldWaiting"], one["toldKept"]) for one in (stood, shown)
+    )
+    assert after == before, f"a walk's late word reached him: {before} became {after}"
+    assert after[0], f"the launcher he opened didn't stay up: {after}"
+    assert after[-1] == 0, f"a walk's late word was kept for his opening: {after}"
+    shell.close_launcher()
+
+
+def late_go_to_waits_out_a_links_launcher(shell: Shell, name: str, address: str) -> None:
+    """Run his Go To of a session not heard yet over a launcher a link opened meanwhile.
+
+    That launcher's first keys are held from him and its foot says the link's own word, so
+    his waits: kept apart, left kept by the next opening a link makes, and said at the
+    first his chord makes, by the road niri's binds take.
+    """
+    with one_row_held(shell):
+        pressed = pressed_go_to(shell, name)
+        did = followed(shell, "goTo", "GONE44")
+        assert did == {"done": False, "said": NOT_HEARD}, did
+        told_in_agents(shell, UNHEARD_YET)
+        stood = shell.showing()
+    journal_says(shell, pressed, went_nowhere(address, "waits"))
+    shown = shell.showing()
+    told = (shown["open"], shown["saying"], shown["toldKept"] - stood["toldKept"])
+    assert told == (True, stood["saying"], 1), f"his late word didn't wait over a link's: {told}"
+    word_let_go(shell)
+    did = followed(shell, "goTo", "GONE44")
+    assert did == {"done": False, "said": NOT_HEARD}, did
+    told_in_agents(shell, UNHEARD_YET)
+    kept = shell.showing()["toldKept"]
+    assert kept == 1, f"an opening a link made left {kept} kept for his own, not the one"
+    word_let_go(shell)
+    taken = shell.mark()
+    chord_pressed(shell)
+    shell.launcher_until(
+        lambda shown: shown["open"] and UNHEARD_YET in foot(shown) and shown["toldKept"] == 0
+    )
+    journal_says(shell, taken, "1 kept for an opening of his own taken in")
+    word_let_go(shell)
+
+
+def late_go_tos_reach_who_hears(shell: Shell, name: str, address: str) -> None:
+    """Run a Go To of a session not heard yet late each way its word can go.
+
+    Each waits for the launcher to be gone, held there (holdGone) while the case lays what
+    stands as it runs, which the moment's length left no time for.
+    """
+    late_go_to_stays_where_he_opened(shell, name, address)
+    late_walk_says_nothing_where_he_opened(shell, name, address)
+    late_go_to_waits_out_a_links_launcher(shell, name, address)
 
 
 def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_session(
@@ -7170,9 +7382,10 @@ def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_se
                 f"a Go To pressed before any session was heard wasn't said as not heard: {early}"
             )
             assert "ended" not in early, f"it was said ended on no evidence: {early}"
-            journal_says(shell, pressed, f"{NOWHERE}opened")
+            journal_says(shell, pressed, went_nowhere("EARLYQ", "opened"))
             shell.close_launcher()
-            walked_go_to_unheard_stays_shut(shell, "Early Quest")
+            walked_go_to_unheard_stays_shut(shell, "Early Quest", "EARLYQ")
+            late_go_tos_reach_who_hears(shell, "Early Quest", "EARLYQ")
             # A link's Go To and its carry, asked meanwhile of a session nothing names, say the
             # same: whichever key asks, nothing has said it ended.
             for verb in ("goTo", "carryTo"):

@@ -5,7 +5,7 @@
   read them by, and on to its newest line at the wheel turned as far on, puts Normal's
   cursor on the line clicked on so that V and y yank that line and after a click lower a line
   under it, goes
-  to Normal at Shift+Escape sent with Shift held, puts the line searched for on the desktop's
+  to Normal at Escape, sends the cell Escape alone at Shift+Escape sent with Shift held, puts the line searched for on the desktop's
   clipboard after a search, V and y, says on the finder's row of a cell how long ago that cell
   took a turn, follows in its finder's preview what the chosen cell does
   now as the node says it changed with no key pressed, selects three rows of the finder's
@@ -66,7 +66,9 @@
   the cell shown before and comes back by the same key, opens at ] and B the last buffer
   and at [ and B the first, takes the second off the list at
   d and d on its row, nothing asked, and finds it still among every cell at :Ex, and
-  closes the window at :q with it and kitty ending well; and opened again with no cell named
+  closes the window at :q with it and kitty ending well, the socket that stands in for the
+  login's journal then holding what the portal said of that window under its own name, that
+  it opened, a note its line showed him and that he closed it; and opened again with no cell named
   once none needs him, it is on the cell he chose, the keys that cell's and no finder over it,
   lists at :ls the buffer the window before kept, marked as the one to go back to, then
   the cell it opened on, and opens at Ctrl and 6 that buffer, the cell that window showed last;

@@ -17,8 +17,17 @@
   words changed, the first width from the window kept, the first screen setting the block
   after a long one, and a page in the runtime folder or beneath it, by name or by where a link
   leads, asking for none of the pictures on the web it names where a page anywhere else asks,
-  one others write, or one such a page or a copy led to by a name however it leads since,
+  one others write, one whose name passes a link in their folder on its way out of it, or
+  one such a page or a copy led to by a name however it leads since,
   asking only once he asks and only for those in the words it shows, each once, an ask a set
-  of other words ended, or one ended untaken, said lapsed once,
+  of other words ended, or one of a page whose file is gone, opened by a link, ended by a set
+  that read none, kept with why to be said once, one ended as told keeping nothing, what
+  the window is given to say as the page is left being that an ask standing ended there, or
+  why a set had ended it in a line naming the page left, kept no longer, none of those lines
+  advising an ask, and what it is given as a set fails being that the page could not be read
+  whatever ended the ask, in a line advising none at once, an ask made by a name found by it
+  as he leaves, at a set and as its ending is told, wherever the name leads since, a page's
+  words read from a regular file, by its name or a link's, and from no pipe, device or
+  folder, the read of a pipe nobody writes coming back,
   and a link written as a file's address set as words with nothing to follow
 ''

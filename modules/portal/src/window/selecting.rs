@@ -8,7 +8,7 @@ use crossterm::clipboard::CopyToClipboard;
 use crossterm::queue;
 
 use super::Window;
-use crate::modes::{Does, Mode, Move, Object, Span, Taken};
+use crate::modes::{Does, Jump, Mode, Move, Object, Span, Taken};
 use crate::select::Picked;
 
 impl<Out: Write> Window<Out> {
@@ -110,6 +110,25 @@ impl<Out: Write> Window<Out> {
     pub(super) fn yanks_from_normal(&mut self, taken: Taken, times: u32) -> io::Result<()> {
         let yanked = self.joined.operated(taken, times);
         self.copies_yanked(yanked, "nothing there to yank")
+    }
+
+    /// Copies what stands between the cursor and the place the last
+    /// jump was made from, or one he named, as his editor's `y` and
+    /// a key to a mark copy it: lit and said as any other `y` from
+    /// Normal is. Where there's no such place it copies nothing and
+    /// says why, where his editor only rings.
+    ///
+    /// # Errors
+    ///
+    /// The window's terminal couldn't be written to.
+    pub(super) fn yanks_to(&mut self, to: Jump) -> io::Result<()> {
+        match self.joined.operated_to(to) {
+            Ok(yanked) => self.copies_yanked(yanked, "nothing there to yank"),
+            Err(why) => {
+                self.modes.note = Some(vec![why.to_owned()]);
+                Ok(())
+            }
+        }
     }
 
     /// Hands his clipboard what was yanked, or says `nothing` where

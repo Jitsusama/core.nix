@@ -1596,6 +1596,7 @@ fn a_measure_the_last_guard_did_not_finish_is_taken_again_at_once() {
             used: std::collections::BTreeMap::new(),
             took: 0.0,
             sources: Some(config.sources.keys().cloned().collect()),
+            asked: false,
         }),
         ..Default::default()
     };
@@ -3132,6 +3133,9 @@ fn a_rest_counts_from_when_its_pass_ended() {
         files: 1,
         rest: disk_guard::units::Span(std::time::Duration::from_secs(4)),
     };
+    // At any hour, as `unpaced` has it, so the case does the same
+    // whenever it runs: a measure's hours are the night's otherwise.
+    config.holders.hours = None;
     let mut guard = Guard::new(config, &home.places()).unwrap();
     let passes = || {
         home.journal()
@@ -3284,6 +3288,9 @@ fn a_routine_pass_rests_after_each_batch_it_unlinks() {
         files: 1,
         rest: disk_guard::units::Span(std::time::Duration::from_secs(1)),
     };
+    // At any hour, as `unpaced` has it, so the case does the same
+    // whenever it runs.
+    config.holders.hours = None;
     let mut guard = Guard::new(config, &home.places()).unwrap();
     let began = std::time::Instant::now();
     guard.step(&tick(), &CALM).unwrap();
@@ -3810,7 +3817,7 @@ fn a_holder_whose_name_isnt_utf8_is_told_by_its_text_and_its_bytes() {
         (place(&plain, "plain"), 1 << 30),
     ];
     let rested = std::collections::BTreeMap::new();
-    disk_guard::ledger::record(&home.root.join("state"), 1000.0, &measured, &rested)
+    disk_guard::ledger::record(&home.root.join("state"), 1000.0, &measured, &[], &rested)
         .unwrap_or_else(|error| panic!("the ledger was refused: {error}"));
     let mut config = home.config("0%", "0%");
     config.holders.roots.push(home.root.join("piles"));

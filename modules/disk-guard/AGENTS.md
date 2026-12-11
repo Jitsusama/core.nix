@@ -1208,6 +1208,19 @@ or launchd, and [`home.nix`][2] the account's.
   bytes only it holds and those it shares, and what no class has counted
   as a line of its own, never left out. Anyone may ask, and asking walks
   nothing: the classes are as the machine's guard last counted them.
+  `--json` says too when the account's guard began its last whole
+  measure of what holds the disks (`holders_measured_at`), which dates
+  the sizes its status says, or nothing where none has ended.
+  `--json` answers one function's value (`cli::account_answer`), which
+  the [disk-account daemon][5] holds ready on a socket for a page that
+  watches, so the command and the page never say a disk differently;
+  neither guard serves it. The daemon's record tells no path and no
+  folder's name, which the command says to whoever runs it. It tells a
+  class's name, a store kind's name and each `made_by` and `for` as the
+  words they are, so none may come to hold a path or a folder's name,
+  and each field the answer says is named in
+  `tests/guard/account_fields.txt`, which a case holds the answer to:
+  add a field there too, or no record tells it.
 - **The count.** A file's size says what it holds once read, and on a
   compressed disk that copies by reference it's several times what the
   file takes. What a thing takes is the runs of the disk its files name,
@@ -1738,18 +1751,55 @@ or launchd, and [`home.nix`][2] the account's.
   root or a cache whole, and each folder in the config's `holders.roots`,
   with whose it is (a quest, a worktree, a cache, containers or other),
   whether the guard may clear any of it and, when not, why. Sizing them
-  reads millions of entries, so a thread at idle priority does it at most
-  every half hour, never sooner than a hundred times as long as the last
-  took, a hundredth of the day, or twelve hours if that is sooner, so the
-  ledger has a measure within the day to read growth from, and while the
-  disks' use has moved less than a gibibyte since the last, only every
-  six hours; `holders_at` says when. At twenty times, a laptop's guard
-  read 98 GB for it in 19.5 hours on 8 December, and a cheaper measure
-  only came round sooner.
+  reads millions of entries, so a thread at idle priority does it, and
+  by night: once within `holders.hours` (01:37 to 07:00 unless the
+  config says otherwise), at the first step in them at which none has
+  begun since they did, on a disk nearly full too. The hours begin
+  seven minutes past the half hour, off the quarter hours timers start
+  work on and off 01:30, when the night's count and linking begin: on
+  11 December a measure and a sweep of trees began in one second and
+  read 13 GB between them. It tells what holds
+  a disk and takes nothing, so no state of a disk asks it by day: on 10
+  December the account's guard read 7 GB in three minutes beside the
+  person at the machine, at 15:19 and again at 20:20, for the disks
+  having moved. One cut short, or owed a source the last didn't size,
+  goes on within its hours only, and one under way as they end reads
+  on. A clear someone asked for is measured at once, at any hour, and
+  goes on at once where a hold or the guard's own end cut it short:
+  the memory keeps that it was asked for. A night's measure rests a
+  costly place only on a walk made since its hours began, and no
+  place on a disk nearly full; one at any other hour rests on a walk
+  within the day. The night the clocks are set back the hours began
+  when they first did, so the second 01:37 begins no second measure.
+  `holders_at` says when the last to end whole began, and `status`
+  says in words how long ago that is beside what holds the most, as a
+  warning from two days, or that nothing was measured yet.
+  With `holders.hours` null, as a Mac has it, which sleeps through its
+  night, a measure goes by the disks' movement instead: at most every
+  half hour, never sooner than a hundred times as long as the last
+  took, a hundredth of the day, or twelve hours if that is sooner, and
+  while the disks' use has moved less than a gibibyte since the last,
+  only every six hours. At twenty times, a laptop's guard read 98 GB
+  for it in 19.5 hours on 8 December, and a cheaper measure only came
+  round sooner.
+  The guard's log says a line as a measure begins, with when, why,
+  how many places it sizes and what they may rest on, a line as a hold
+  has it stand down, and a line as it ends, with what it read, how
+  long it took and how many places it walked, rested and spared, how
+  many weren't there to walk and how many weren't sized whole; one cut
+  short says when it goes on, in its hours or as the hold ends. A
+  thread that failed is said, and the next measure waits for its
+  hours; one that wouldn't start is tried again at the next step. A
+  guard whose last whole measure is two days old says so once a day,
+  as one that has measured nothing whole does, with what mends it: a
+  machine never awake in the hours needs `holders.hours` set to hours
+  it is awake in, or to null. It goes by the last to end whole, so
+  nights of measures each cut short show too.
   The memory keeps when the last began, so a restarted guard waits for
-  the next as the last would have, unless the last didn't finish, which
-  it says, or the config names a source the last didn't size. A clear
-  measures again at once. `src/holders.rs` holds it.
+  the next as the last would have; one the last didn't finish, which it
+  says, is taken as cut short. `src/holders.rs` holds it,
+  `src/daemon/measuring/why.rs` when one begins and why, and
+  `src/daemon/measuring/says.rs` each line the log says of one.
 - **A measure sizes only what changed.** On Btrfs every tree a broker
   clones is a subvolume, and Btrfs stamps a subvolume's own record with
   each change in it as the change is made, before any commit: the
@@ -1797,7 +1847,11 @@ or launchd, and [`home.nix`][2] the account's.
   of a second of the ask, `missed` for a fault that hid part of it,
   `failed`). A place whose stamp doesn't spare it, and whose last walk
   read 16 MiB or more from disk within the day, isn't walked: it takes
-  that walk's size. A walk reads only what the page cache doesn't
+  that walk's size. At a measure begun within its hours the walk must
+  also have been made since they began, so each night walks what that
+  night hasn't: a night's measure begins seconds apart from the last,
+  and a day's rest alone would hand every other night the sizes of the
+  night before. A walk reads only what the page cache doesn't
   hold, so one that read less is cheap to make again and is made each
   measure. What a walk cost outlives a boot, as a size kept by a stamp
   doesn't. Three things end a rest before its day:
@@ -1808,8 +1862,18 @@ or launchd, and [`home.nix`][2] the account's.
     where its path lies with links resolved and, for a command's
     clear, the folder it ran in; a guard starting reads them from its
     journal's end, so one started between a clear and the next measure
-    sizes the place all the same. Past 4,096 the root stands for them
-    all, and no place rests on a walk older than the newest.
+    sizes the place all the same, taking none a day old or more. Past
+    4,096 paths each folder holding more than one of them stands for
+    those, the deepest such folders first and a level at a time until
+    half as many are kept, each folder at the newest of its clears'
+    times: no place in or over one rests on a walk older than that, a
+    place elsewhere keeps its rest, and the guard's log says so,
+    naming the shallowest folder that came to stand. A path alone in
+    its folder stays as it is, however deep: carried up with the
+    crowded ones it would stand over places nothing took from. The
+    root stands only where nothing nearer holds what is left. A clear
+    a day older than the one being noted is let go first, so only a
+    day's count towards that, and a path kept already is no new one.
   - Another folder at the path: a rest is of the folder walked, by its
     device and inode, so one removed and made again is walked.
   - A disk nearly full or worse: no place rests at a measure begun
@@ -1827,8 +1891,8 @@ or launchd, and [`home.nix`][2] the account's.
   `src/holders/walks.rs` holds it. Known and left:
   - The day bounds which measure may still rest a place, not how old
     a size a holder says: that is older by the wait for the next
-    measure, twelve hours at most while a disk is pressed and nothing
-    holds the measure off, and stands as long as none runs.
+    measure, a day where one is made each night, and stands as long as
+    none runs.
   - The ledger reads no growth of a place while it rests, then what
     it grew since its last walk at once.
   - What anything but the guard removed or wrote it never knew: such a
@@ -1899,8 +1963,11 @@ or launchd, and [`home.nix`][2] the account's.
   `src/cli/written.rs` its words.
 - **The ledger.** Each measurement of the holders goes in the state
   folder's `ledger.json`, kept two days. A holder's `grew` is how much it
-  grew since the earliest measurement within the last day that's at least
-  an hour old, said in its sentence from a gibibyte, and one that grew
+  grew since the measurement nearest a day old, of those at least an
+  hour old, over the time between the two, which its sentence says:
+  measures by night begin seconds earlier or later than the night
+  before's, and after a night with none the growth is two days'. It
+  is said in its sentence from a gibibyte, and one that grew
   5 GiB or more is listed beside the ten biggest, so a leak shows by name
   before it's big. A folder that measurement didn't size isn't said to
   grow. `src/ledger.rs` holds it. A quest's scratch holding more than
@@ -1980,7 +2047,36 @@ or launchd, and [`home.nix`][2] the account's.
   begins stands down at the next folder, keeping what it sized, and
   begins again as the hold ends: on 8 December one read 20 GB in nine
   minutes at 70 MB a second, and would have read on through a call
-  begun under it. Its `walk` line says `cut_short`. A call holds as a
+  begun under it. Its `walk` line says `cut_short`. Only a stop cuts
+  a measure short: a walk told to stop ends with a word of its own
+  (`anchor::NoSize`) and never with an error's kind, since the kernel
+  answers a call it interrupted with the kind a stop once ended as.
+  Such a call beneath a walk leaves its folder out of the size, as any
+  fault does (`anchor::fault`: anything but a name gone or refused).
+  One at a place's own listing, or its open, leaves the place with no
+  size: it is among no holders and in no ledger entry until a measure
+  sizes it, since a nought kept for it would read as all it holds
+  having gone and, at the next measure, as all of it grown. What was
+  kept of a place that wouldn't open stands, so the measure that next
+  opens it may spare or rest it. A place short by a folder keeps its
+  size among the holders, and that measure's ledger entry keeps it
+  apart from the sizes whole (`short`, by `Measured::record`), so a
+  guard started again says it as this one does. Growth is read
+  neither up to a short size nor from one, since the folder hidden
+  would read as growth once it is counted: such a place says nothing
+  of growth until it is sized whole and the entry growth is read from
+  sized it whole too. The
+  guard's log says, once a measure, how many places weren't sized
+  whole and the first three with what each one's call answered, a
+  folder left out named by its path beneath the place; each name is
+  quoted, since any process of the account may write one. The
+  measure's `walk` line counts those places as `short`, where any
+  were, and the journal's text says them as not sized whole. On 10
+  December a
+  Mac's guard had taken an interrupted call for a hold 3,153 times,
+  each some six seconds into a measure, and finished none, so the
+  fullest disk had nothing said of what held it.
+  A call holds as a
   mark does: `calls_heard` names the folder of the accounts' runtime
   folders, `/run/user` on Linux by default, in each of which calls-heard
   (`modules/calls`, started by `modules/shaper`) keeps `on` or `off` in
@@ -2091,6 +2187,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/written.rs`          | what each disk was written each day, and its wear, kept 30 days |
 | `src/clears.rs`           | the folders Joel asked cleared now                       |
 | `src/anchor.rs`           | removal that never leaves its root                       |
+| `src/anchor/counted.rs`   | what a size walk counts once, and how it ends            |
 | `src/footprint.rs`        | what files take on a compressed disk, read as root       |
 | `src/accounting.rs`       | a disk's own lines and what holds its data, by class      |
 | `src/budgets.rs`          | what the account is held to, and how far past each it is  |
@@ -2115,6 +2212,8 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/holds.rs`     | the writers' hold, by a mark or by a call an account hears |
 | `src/daemon/keeps_now.rs` | the keeps judged again as a pass takes each thing        |
 | `src/daemon/measuring.rs` | the thread that measures who holds a disk, and its standing down |
+| `src/daemon/measuring/why.rs` | when a measure begins, in its hours or for a clear, and why |
+| `src/daemon/measuring/says.rs` | what the log says as a measure begins, stands down and ends |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
 | `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
@@ -2190,3 +2289,4 @@ else.
 [2]: home.nix
 [3]: darwin.nix
 [4]: system.nix
+[5]: ../disk-account/AGENTS.md

@@ -67,6 +67,24 @@ pub struct Cell {
     pub quest: String,
 }
 
+impl Cell {
+    /// Whether `said` is the address this cell's session was first
+    /// present as, whatever its case: the last eight letters of its
+    /// id, its dashes left out, which is what the mesh calls a
+    /// session that works on no quest yet. A sprout's answer names
+    /// its cell so, and the cell goes by its quest's address half a
+    /// minute on (Joel, 2026-12-10: "mycelium sprout still does not
+    /// return me anything useful in pointing portal at a cell it
+    /// creates"), so the name he was given finds it for its whole
+    /// life. An id shorter than that is no session's the mesh named.
+    pub fn was_present_as(&self, said: &str) -> bool {
+        let plain: Vec<char> = self.session.chars().filter(|one| *one != '-').collect();
+        let own = plain.len().checked_sub(8).map(|from| &plain[from..]);
+        let own = own.map(|own| own.iter().collect::<String>());
+        own.is_some_and(|own| own.eq_ignore_ascii_case(said))
+    }
+}
+
 /// A window's title as the name of what it works on: the words between
 /// "π - " and the last " - ", which its folder follows, as the agents'
 /// rows read it (modules/agents, session.rs `labelled`).
@@ -251,7 +269,7 @@ pub fn waits(wants: &Wants, sessions: &[Value]) -> Waits {
 /// days are counted by the civil calendar with each year begun in
 /// March, so a leap day is a year's last and no month's length is
 /// looked up.
-fn seconds(instant: &str) -> Option<i64> {
+pub fn seconds(instant: &str) -> Option<i64> {
     let figure = |from: usize| instant.get(from..from + 2)?.parse::<i64>().ok();
     let year = instant.get(..4)?.parse::<i64>().ok()?;
     let (month, day) = (figure(5)?, figure(8)?);
@@ -272,12 +290,17 @@ fn seconds(instant: &str) -> Option<i64> {
 /// `span`), so a wait reads alike wherever Joel meets it. None where
 /// the instant can't be read.
 pub fn waited(since: &str, now: i64) -> Option<String> {
-    let waited = (now - seconds(since)?).max(0);
-    Some(match waited {
-        0..3600 => format!("{} min", (waited / 60).max(1)),
-        3600..86_400 => format!("{} h", waited / 3600),
-        _ => format!("{} d", waited / 86_400),
-    })
+    Some(span(now - seconds(since)?))
+}
+
+/// So many seconds as a wait is said (`waited`): never less than a
+/// minute, and one that would be less than none as a minute.
+pub fn span(seconds: i64) -> String {
+    match seconds.max(0) {
+        waited @ 0..3600 => format!("{} min", (waited / 60).max(1)),
+        waited @ 3600..86_400 => format!("{} h", waited / 3600),
+        waited => format!("{} d", waited / 86_400),
+    }
 }
 
 /// Now, in seconds since 1970; nought where the clock reads before it.
@@ -317,8 +340,9 @@ pub fn wanting(held: &Held) -> (usize, usize) {
 const NAMED: usize = 6;
 
 /// The one session's cell `asked` means: the cell of that address,
-/// whatever its case, else the one cell whose name holds every word
-/// asked, whatever their case.
+/// whatever its case, else the one cell whose session was first
+/// present as that (`Cell::was_present_as`), else the one cell whose
+/// name holds every word asked, whatever their case.
 ///
 /// # Errors
 ///
@@ -333,6 +357,10 @@ pub fn found(held: &Held, asked: &str) -> Result<Cell, Failure> {
         .iter()
         .find(|cell| cell.address.eq_ignore_ascii_case(asked))
     {
+        return Ok(cell.clone());
+    }
+    let mut own = cells.iter().filter(|cell| cell.was_present_as(asked));
+    if let (Some(cell), None) = (own.next(), own.next()) {
         return Ok(cell.clone());
     }
     let words: Vec<String> = asked.split_whitespace().map(str::to_lowercase).collect();
@@ -576,7 +604,7 @@ pub fn joining(session: &Value, asks: Asks, cell: &Cell) -> Result<Vec<String>, 
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use serde_json::json;
 
     use super::*;
@@ -633,6 +661,48 @@ mod tests {
                 && said.contains("portal ROOMS1"),
             "the failure doesn't name what matched: {said}"
         );
+    }
+
+    #[test]
+    fn a_cell_gone_by_another_address_is_found_by_the_one_its_session_began_as() {
+        // A sprout's answer names its cell by its session's own
+        // address, the last eight of its id; the cell goes by its
+        // quest's a moment later, and is the cell he was told of.
+        let mut sprouted = session("QUEST1", "π - Mend the Hinge - core.nix", "moving");
+        sprouted["id"] = json!("01a24bc5-d650-77bd-8eba-c0d0b4a7ded3");
+        let mut twin = session("B4A7DED3", "π - A Quest So Called - world", "quiet");
+        twin["id"] = json!("01a24bc5-d650-77bd-8eba-c0d094a241b1");
+        let gate = session("GATE01", "π - Gate - world", "quiet");
+        let cells = held(&json!([sprouted.clone(), gate]));
+        for asked in ["B4A7DED3", "b4a7ded3"] {
+            let cell = found(&cells, asked).expect("its session's own address");
+            assert_eq!(cell.address, "QUEST1", "{asked}");
+        }
+        // The dashes of an id are no letters of it.
+        let cell = found(&cells, "idgate01").expect("its session's own address");
+        assert_eq!(cell.address, "GATE01");
+        // No part of it does, nor it with more: it is a name, whole.
+        for asked in ["4A7DED3", "0B4A7DED3", "c0d0b4a7ded3", ""] {
+            let failure = found(&cells, asked).expect_err("no cell is named so");
+            assert_eq!(failure.code(), Exit::NotFound.code(), "{asked:?}");
+        }
+        // A cell that goes by that address now is the one it names.
+        let both = held(&json!([sprouted.clone(), twin]));
+        let cell = found(&both, "b4a7ded3").expect("the address itself");
+        assert_eq!(cell.address, "B4A7DED3");
+        // Two sessions whose ids end alike are told apart by neither.
+        let mut other = session("QUEST2", "π - Oil the Latch - core.nix", "quiet");
+        other["id"] = json!("77777777-d650-77bd-8eba-c0d0b4a7ded3");
+        let alike = held(&json!([sprouted, other]));
+        let failure = found(&alike, "b4a7ded3").expect_err("one of two was chosen");
+        assert_eq!(failure.code(), Exit::NotFound.code());
+        // An id too short to end in eight names none by its end.
+        let mut short = session("LANES1", "π - Lanes - world", "quiet");
+        short["id"] = json!("s-1");
+        let short = held(&json!([short]));
+        for asked in ["s-1", "s1"] {
+            found(&short, asked).expect_err("a short id named a cell");
+        }
     }
 
     #[test]
@@ -831,7 +901,7 @@ mod tests {
     }
 
     /// The realm named, and no socket given.
-    fn work() -> Asks<'static> {
+    pub(crate) fn work() -> Asks<'static> {
         Asks {
             realm: Some("work"),
             socket: None,

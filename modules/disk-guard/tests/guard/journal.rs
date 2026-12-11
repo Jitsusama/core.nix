@@ -79,6 +79,7 @@ fn each_line_is_one_json_record() {
             read: None,
             spared: None,
             rested: None,
+            short: None,
             cut_short: false,
         })
         .unwrap();
