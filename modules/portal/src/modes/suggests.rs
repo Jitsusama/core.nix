@@ -354,19 +354,20 @@ mod tests {
         pressed(&mut modes, &[letter('c'), letter('o')]);
         modes.places_fit("co", Ok(places.clone()));
         // The caret inside the line lists nothing, and what's typed
-        // there asks for nothing: back at the end it asks again.
+        // there asks for nothing, nor do places that come late list
+        // any: back at the end it asks again, and lists them.
         let inside = [key(KeyCode::Left, NONE), letter('x')];
         assert_eq!(pressed(&mut modes, &inside), []);
+        assert_eq!(modes.suggested(), None, "listed with the caret inside");
+        modes.places_fit("cxo", Ok(places.clone()));
         assert_eq!(modes.suggested(), None, "listed with the caret inside");
         let typed = "cxo".to_owned();
         assert_eq!(
             pressed(&mut modes, &[key(KeyCode::Right, NONE)]),
             [Does::Fit { typed }]
         );
-        assert_eq!(modes.suggested(), None, "listed what fit another line");
-        // A line emptied lists nothing and asks for nothing.
-        modes.places_fit("cxo", Ok(places.clone()));
         assert_eq!(listed(&modes), (places.clone(), None));
+        // A line emptied lists nothing and asks for nothing.
         assert_eq!(pressed(&mut modes, &[key(KeyCode::Char('u'), CONTROL)]), []);
         assert_eq!(modes.suggested(), None, "an empty line listed places");
         // An ask opened after one that listed some lists none of
@@ -377,11 +378,10 @@ mod tests {
         assert!(modes.asks_where("mend the hinge"), "the ask wasn't opened");
         assert_eq!(modes.suggested(), None, "the last ask's places stood");
         // Places that come for a line that asks for none are
-        // nobody's, and the commands it lists stay.
-        let mut command = after(":bu");
-        command.places_fit("bu", Ok(places));
-        let both = ["buffer opens", "buffers lists"].map(str::to_owned);
-        assert_eq!(listed(&command), (both.to_vec(), None));
+        // nobody's, and aren't listed as the cells a command names.
+        let mut command = after(":b g");
+        command.places_fit("b g", Ok(places));
+        assert_eq!(command.suggested(), None, "a command listed places");
     }
 
     #[test]
