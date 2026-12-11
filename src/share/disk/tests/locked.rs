@@ -137,3 +137,56 @@ fn a_link_under_a_quests_locks_name_is_taken_at_once() {
         std::os::unix::fs::symlink("nowhere", lock).expect("a link laid");
     });
 }
+
+// A holder in another pid namespace, or in one its record doesn't
+// name, can't be looked for from here, so its lock is judged by its
+// date alone and waited on, whatever its process: one fifteen
+// seconds old and one half a second ahead as one dated now. So is
+// one whose holder, in this namespace, stands: this very process.
+// And a record past what is read of one is no record, so its lock
+// is judged by its file's date, whatever the record says of its own.
+#[test]
+fn a_quests_lock_held_where_its_process_cant_be_seen_is_waited_on() {
+    let now = now();
+    let other = "pid:[1]";
+    let long = "x".repeat(5000);
+    let mut held = vec![
+        serde_json::json!({"pid": NOBODY, "startedAt": now, "pidns": other}),
+        serde_json::json!({"pid": NOBODY, "startedAt": now}),
+        serde_json::json!({"pid": NOBODY, "startedAt": now - 15_000, "pidns": other}),
+        serde_json::json!({"pid": NOBODY, "startedAt": now + 500, "pidns": other}),
+        serde_json::json!({"pid": 1, "startedAt": now - 31_000, "pidns": other, "pad": long}),
+    ];
+    if let Some(here) = here() {
+        let own = std::process::id();
+        held.push(serde_json::json!({"pid": own, "startedAt": now, "pidns": here}));
+    }
+    // Each is waited on for as long as a lock is, so all at once.
+    std::thread::scope(|scope| {
+        for record in &held {
+            scope.spawn(move || {
+                let dir = tempfile::tempdir().expect("a temporary folder");
+                fs::write(dir.path().join(LOCK), record.to_string()).expect("a lock held");
+                let refused = QuestLock::take(dir.path()).err().map(|error| error.kind());
+                let timed_out = Some(std::io::ErrorKind::TimedOut);
+                assert_eq!(refused, timed_out, "{record} is waited on");
+                let stands = fs::read_to_string(dir.path().join(LOCK)).ok();
+                assert_eq!(stands, Some(record.to_string()), "and left as it stood");
+            });
+        }
+    });
+}
+
+// A lock with no record that reads, as one whose holder died before
+// it wrote any, is judged by its file's own date.
+#[test]
+fn a_quests_lock_with_no_record_is_left_once_its_file_is_thirty_seconds_old() {
+    for text in ["", "{}"] {
+        taken_at_once("a lock with no record, dated back", |lock| {
+            fs::write(lock, text).expect("a lock left");
+            let old = SystemTime::now() - Duration::from_secs(31);
+            let file = fs::File::options().write(true).open(lock).expect("opened");
+            file.set_modified(old).expect("dated back");
+        });
+    }
+}
