@@ -456,7 +456,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_name_is_a_zones_path_or_one_plain_step() {
-        for name in ["//system/reef", "reef", "aquifer-pi", "v2.1"] {
+        for name in ["//system/reef", "reef", "estuary-pi", "v2.1"] {
             assert!(is_name(name), "{name}");
         }
         for not in [
