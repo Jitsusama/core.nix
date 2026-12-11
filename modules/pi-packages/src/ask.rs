@@ -19,7 +19,20 @@ use crate::run::Pace;
 pub const COMMANDS: [&str; 5] = ["status", "update", "sweep", "hold", "release"];
 
 /// The options it reads itself; the kit takes the shared ones first.
-const OPTIONS: [&str; 3] = ["--config", "--now", "--for"];
+const OPTIONS: [&str; 4] = ["--config", "--now", "--for", "--at"];
+
+/// One package's commit, named whole, that an update takes in place of its
+/// branch's head: `--at KEY=COMMIT`, KEY as status names the package.
+///
+/// On 11 December the harness's main moved four times in an hour, and two
+/// releases a reader had cleared for one commit were called off because
+/// the head had moved on inside their wait. Named, the commit a reader
+/// cleared is the one swapped in, whatever lands meanwhile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Named<'a> {
+    pub key: &'a Path,
+    pub commit: &'a str,
+}
 
 /// One thing the command line asks for, naming the settings file it reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,6 +41,7 @@ pub enum Asked<'a> {
     Update {
         file: &'a Path,
         pace: Pace,
+        at: Option<Named<'a>>,
     },
     Sweep(&'a Path),
     Status(&'a Path),
@@ -50,6 +64,7 @@ struct Given<'a> {
     config: Option<&'a str>,
     now: bool,
     length: Option<Duration>,
+    at: Option<Named<'a>>,
     words: Vec<&'a str>,
 }
 
@@ -77,6 +92,7 @@ fn given<'a>(words: &[&'a str]) -> Result<Given<'a>, Failure> {
                 })?;
                 given.length = Some(length);
             }
+            "--at" => given.at = Some(named(value()?)?),
             flag if flag.len() > 1 && flag.starts_with('-') => {
                 return Err(flags::unknown("option", flag, &OPTIONS));
             }
@@ -84,6 +100,29 @@ fn given<'a>(words: &[&'a str]) -> Result<Given<'a>, Failure> {
         }
     }
     Ok(given)
+}
+
+/// A package's commit as `--at` names it, KEY=COMMIT, the commit whole.
+fn named(said: &str) -> Result<Named<'_>, Failure> {
+    let (key, commit) = said
+        .rsplit_once('=')
+        .filter(|(key, _)| !key.is_empty())
+        .ok_or_else(|| {
+            usage(format!("{said} names no package"))
+                .because("--at takes KEY=COMMIT, KEY as status names the package")
+        })?;
+    let whole = matches!(commit.len(), 40 | 64)
+        && commit
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
+    if !whole {
+        return Err(usage(format!("{commit} is no whole commit"))
+            .because("--at takes the commit as git names it whole, in lower-case hex"));
+    }
+    Ok(Named {
+        key: Path::new(key),
+        commit,
+    })
 }
 
 /// What `words`, the arguments after the program's name and the kit's own
@@ -107,6 +146,9 @@ pub fn asked<'a>(words: &[&'a str]) -> Result<Asked<'a>, Failure> {
     if given.length.is_some() && command != "hold" {
         return Err(usage("--for is for hold alone"));
     }
+    if given.at.is_some() && command != "update" {
+        return Err(usage("--at is for update alone"));
+    }
     if !COMMANDS.contains(&command) {
         return Err(flags::unknown("command", command, &COMMANDS));
     }
@@ -128,6 +170,7 @@ pub fn asked<'a>(words: &[&'a str]) -> Result<Asked<'a>, Failure> {
         ("update", []) => Ok(Asked::Update {
             file,
             pace: if given.now { Pace::Now } else { Pace::Spaced },
+            at: given.at,
         }),
         ("sweep", []) => Ok(Asked::Sweep(file)),
         ("release", []) => Ok(Asked::Release(file)),

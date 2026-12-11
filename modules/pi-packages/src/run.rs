@@ -2,7 +2,7 @@
 //! most once an hour, and never while a hold stands (hold.rs).
 
 use std::fs::{self, File, TryLockError};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use crate::config::{Config, Package};
@@ -42,7 +42,8 @@ pub enum Wait {
 /// What an update did for one package.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Done {
-    /// `current` already pointed at the branch's head.
+    /// `current` already pointed at the commit asked for: the branch's
+    /// head, or the one an update named.
     Current { commit: String },
     /// `current` was moved, from the version it pointed at, if any.
     Moved { from: Option<String>, to: String },
@@ -89,11 +90,7 @@ pub fn update(
     now: SystemTime,
     pace: Pace,
 ) -> Vec<(Package, Result<Outcome, String>)> {
-    let wait = match (hold::standing(config, now), pace) {
-        (Some(hold), _) => Some(Wait::Hold(hold)),
-        (None, Pace::Spaced) => held_until(config, now).map(Wait::Spacing),
-        (None, Pace::Now) => None,
-    };
+    let wait = waited(config, now, pace);
     config
         .packages
         .iter()
@@ -102,6 +99,33 @@ pub fn update(
             (package.clone(), outcome)
         })
         .collect()
+}
+
+/// Update the one package whose key is `key` to `commit` rather than its
+/// branch's head, leaving every other package as it is: `None` when no
+/// package has that key. The hour and a hold are weighed as for
+/// [`update`].
+#[must_use]
+pub fn update_at(
+    config: &Config,
+    now: SystemTime,
+    pace: Pace,
+    key: &Path,
+    commit: &str,
+) -> Option<(Package, Result<Outcome, String>)> {
+    let package = config.packages.iter().find(|package| package.key == key)?;
+    let wait = waited(config, now, pace);
+    let outcome = update_to(config, package, now, wait.as_ref(), Some(commit));
+    Some((package.clone(), outcome))
+}
+
+/// What an update waits on, decided once for every package it updates.
+fn waited(config: &Config, now: SystemTime, pace: Pace) -> Option<Wait> {
+    match (hold::standing(config, now), pace) {
+        (Some(hold), _) => Some(Wait::Hold(hold)),
+        (None, Pace::Spaced) => held_until(config, now).map(Wait::Spacing),
+        (None, Pace::Now) => None,
+    }
 }
 
 /// Where the time of the last swap on this machine is kept, as a file's
@@ -146,6 +170,47 @@ pub fn update_one(
     now: SystemTime,
     wait: Option<&Wait>,
 ) -> Result<Outcome, String> {
+    update_to(config, package, now, wait, None)
+}
+
+/// The commit an update takes: the branch's head, or the one named once
+/// it is on the branch's line and at or past what is installed.
+fn chosen(
+    config: &Config,
+    package: &Package,
+    place: &Place,
+    head: String,
+    named: Option<&str>,
+    env: &[(String, String)],
+) -> Result<String, String> {
+    let Some(named) = named else {
+        return Ok(head);
+    };
+    if !version::reaches(config, place, named, &head, env)? {
+        return Err(format!(
+            "{named} is not on {}'s line, so nothing was built",
+            package.branch
+        ));
+    }
+    if let Some(installed) = place.current_commit()
+        && !version::reaches(config, place, &installed, named, env)?
+    {
+        return Err(format!(
+            "{named} is behind {installed}, which is installed, so nothing was built; \
+             a step back is its own act"
+        ));
+    }
+    Ok(named.to_owned())
+}
+
+/// [`update_one`], to `named` in place of the branch's head when given.
+fn update_to(
+    config: &Config,
+    package: &Package,
+    now: SystemTime,
+    wait: Option<&Wait>,
+    named: Option<&str>,
+) -> Result<Outcome, String> {
     let place = Place::of(config, package);
     let Some(_held) = hold(&place)? else {
         return Ok(Outcome {
@@ -156,7 +221,8 @@ pub fn update_one(
         });
     };
     let env = version::build_env(config);
-    let (commit, unfetched) = version::fetch(config, package, &place, &env)?;
+    let (head, unfetched) = version::fetch(config, package, &place, &env)?;
+    let commit = chosen(config, package, &place, head, named, &env)?;
     let from = place.current_commit();
     let mut unwarmed = Vec::new();
     let stale = from.as_deref() == Some(commit.as_str())
