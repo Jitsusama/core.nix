@@ -43,12 +43,18 @@ const ITS_OWN: &str = "before the portal";
 
 /// Whether the portal's line reads as Normal's: it names no mode, as
 /// his editor's names none there, where it names Insert and a
-/// selection by their words. A screen not drawn yet reads so too, so
-/// each wait on it follows one for what the cell shows.
+/// selection by their words. The cell's name opens the line and two
+/// squares of nothing end it, so a mode is read after them and a cell
+/// whose name opens with a mode's word names none; a name holding two
+/// squares together would be read as ended there, and no case names a
+/// cell so. A screen not drawn
+/// yet reads so too, so each wait on it follows one for what the cell
+/// shows.
 fn names_normal(line: &str) -> bool {
+    let after = line.split_once("  ").map_or("", |(_, after)| after);
     !["insert", "visual"]
         .iter()
-        .any(|mode| line.starts_with(mode))
+        .any(|mode| after.trim_start().starts_with(mode))
 }
 
 /// Whether the screen reads as Normal's: its line names no mode and
@@ -70,17 +76,32 @@ fn normal_is_told_from_a_mode_named_and_from_what_is_typed_under_the_line() {
         rows[24] = under.to_owned();
         rows
     };
-    for (line, under) in [("", ""), ("3 lines back", "2 lines yanked")] {
+    let gate = "Gate on a Room";
+    let back = format!("{gate}  3 lines back");
+    let counted = format!("{gate}{}\u{25cf} 1 needs you", " ".repeat(51));
+    // A cell named by a mode's word is no mode named.
+    let coins = "insert Coins to Play";
+    for (line, under) in [
+        ("", ""),
+        (gate, ""),
+        (back.as_str(), "2 lines yanked"),
+        (counted.as_str(), ""),
+        (coins, ""),
+    ] {
         assert!(
             in_normal(&screen(line, under)),
             "{line:?} over {under:?} doesn't read as Normal"
         );
     }
-    for line in ["insert", "visual", "visual line  2 lines"] {
-        assert!(!in_normal(&screen(line, "")), "{line:?} reads as Normal");
+    for mode in ["insert", "visual", "visual line  2 lines"] {
+        let line = format!("{gate}  {mode}");
+        assert!(!in_normal(&screen(&line, "")), "{line:?} reads as Normal");
     }
     for under in [":", ":q", "/gate", "?gate", "in: core.nix"] {
-        assert!(!in_normal(&screen("", under)), "{under:?} reads as Normal");
+        assert!(
+            !in_normal(&screen(gate, under)),
+            "{under:?} reads as Normal"
+        );
     }
 }
 
@@ -469,13 +490,13 @@ fn a_terminal_that_can_t_tell_shift_escape_is_named_the_chord_it_delivers() {
     assert!(in_normal(&rows), "it didn't open in Normal");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
     running.until("the chord named once the cell has the keys", |rows| {
-        rows[23] == "insert Ctrl+\\ Ctrl+N normal"
+        rows[23] == "Gate on a Room  insert Ctrl+\\ Ctrl+N normal"
     });
     // Escape stays the cell's there, said back by it, and the keys too.
     running.press(KeyCode::Esc, KeyModifiers::NONE);
     let rows = running.until("Escape said back by the cell", |rows| rows[1] == "^[");
     assert_eq!(
-        rows[23], "insert Ctrl+\\ Ctrl+N normal",
+        rows[23], "Gate on a Room  insert Ctrl+\\ Ctrl+N normal",
         "the keys stayed its"
     );
     // And the chord it names is one it takes.
@@ -492,14 +513,19 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
     let running = running("echo the held cell; cat");
     let rows = running.until("the cell over the line", |rows| rows[0] == "the held cell");
     // It opens with the keys the window's, as a terminal's buffer
-    // opens in his editor, where the line names no mode, and i gives
-    // them to the cell.
-    assert_eq!(rows[23], "", "the line under the cell as it opens");
+    // opens in his editor, where the line names the buffer and no
+    // mode, and i gives them to the cell.
+    assert_eq!(
+        rows[23], "Gate on a Room",
+        "the line under the cell as it opens"
+    );
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
     // At rest, with no cell needing him, the line says only the mode,
     // as his editor's names Insert: the cell's own program says which
     // it is and how it stands.
-    running.until("the line in Insert", |rows| rows[23] == "insert");
+    running.until("the line in Insert", |rows| {
+        rows[23] == "Gate on a Room  insert"
+    });
 
     running.type_in("typed here");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -535,8 +561,8 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
     running.press(KeyCode::Esc, KeyModifiers::SHIFT);
     running.until("Escape going to the cell", |rows| rows[3] == "^[");
     running.press(KeyCode::Esc, KeyModifiers::NONE);
-    running.until("normal mode named, and no cell with it", |rows| {
-        names_normal(&rows[23]) && !rows[23].contains("Gate on a Room")
+    running.until("the cell named, and no mode after it", |rows| {
+        names_normal(&rows[23]) && rows[23].starts_with("Gate on a Room  ")
     });
     running.type_in(":q");
     running.until("the command typed", |rows| rows[24] == ":q");
@@ -1128,7 +1154,7 @@ fn with_no_cell_named_and_none_that_needs_him_it_opens_the_cell_he_was_in_last()
     bare.type_in("ino");
     bare.press(KeyCode::Enter, KeyModifiers::NONE);
     let rows = bare.until("the cell he was in last", |rows| {
-        rows[0] == "the gate" && rows[23].is_empty()
+        rows[0] == "the gate" && rows[23] == "Gate on a Room"
     });
     assert!(
         !rows
@@ -1138,7 +1164,9 @@ fn with_no_cell_named_and_none_that_needs_him_it_opens_the_cell_he_was_in_last()
     );
     assert!(!bare.read(), "the portal ended");
     bare.press(KeyCode::Char('i'), KeyModifiers::NONE);
-    bare.until("the gate given the keys", |rows| rows[23] == "insert");
+    bare.until("the gate given the keys", |rows| {
+        rows[23] == "Gate on a Room  insert"
+    });
     bare.type_in("yes");
     bare.press(KeyCode::Enter, KeyModifiers::NONE);
     let rows = bare.until("what the cell heard", |rows| {
