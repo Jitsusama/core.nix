@@ -1024,6 +1024,7 @@ mod tests {
     #[test]
     fn one_session_goes_by_its_own_address_whatever_it_is_listed_by() {
         let mut swarm = swarm();
+        swarm.sessions[5]["id"] = json!("s-0a1b2c3d");
         swarm.sessions[5]["presence"] = json!({"addresses": ["ALONE", "0A1B2C3D"]});
         let aimed = aim(&swarm, say("Hi"), "0a1b2c3d").expect("aimed");
         assert_eq!(
@@ -1038,14 +1039,38 @@ mod tests {
         );
         let listed = aim(&swarm, say("Hi"), "alone").expect("aimed");
         assert_eq!(addresses(&listed), ["ALONE"], "and still by the one listed");
+        let typed = aim(&swarm, say("Hi"), "0A1B2C3D").expect("aimed");
+        assert_eq!(addresses(&typed), ["0A1B2C3D"], "and typed in capitals");
+        let paused = aim(&swarm, Act::Pause, "0a1b2c3d").expect("aimed");
+        assert_eq!(
+            addresses(&paused),
+            ["0A1B2C3D"],
+            "a pause by it lies where that session alone reads too"
+        );
     }
 
-    // An address two sessions say and neither is listed by names
-    // neither, as it named none before: which was meant can't be told.
+    // A session reads the inbox of each address it says, so one that
+    // does not say its own address is not named by it.
+    #[test]
+    fn an_own_address_its_session_does_not_say_names_none() {
+        let mut swarm = swarm();
+        swarm.sessions[5]["id"] = json!("s-0a1b2c3d");
+        assert_eq!(
+            aim(&swarm, say("Hi"), "0a1b2c3d"),
+            Err("nothing in the swarm is named 0a1b2c3d".to_owned()),
+            "its id's end names it only where it says so"
+        );
+    }
+
+    // An address two sessions say as their own and neither is listed
+    // by names neither, as it named none before: which was meant can't
+    // be told.
     #[test]
     fn an_address_two_sessions_say_and_neither_is_listed_by_names_neither() {
         let mut swarm = swarm();
+        swarm.sessions[4]["id"] = json!("t-0a1b2c3d");
         swarm.sessions[4]["presence"] = json!({"addresses": ["0A1B2C3D"]});
+        swarm.sessions[5]["id"] = json!("s-0a1b2c3d");
         swarm.sessions[5]["presence"] = json!({"addresses": ["ALONE", "0A1B2C3D"]});
         assert_eq!(
             aim(&swarm, say("Hi"), "0a1b2c3d"),
