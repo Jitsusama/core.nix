@@ -442,6 +442,7 @@ impl<Out: Write> Window<Out> {
                     self.points(&look);
                     return;
                 };
+                self.seen_there(&look);
                 cell
             }
             None => return,
