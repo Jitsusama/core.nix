@@ -122,8 +122,9 @@
   drawer saying which opens and how its words begin; a file a session's presence says,
   naming its whole copy under that session's quest, has the copy copied out and opened the
   same way, its session told he saw it only once it has opened and only by his own Open,
-  a walk's telling it nothing and a copy that fails opening nothing and tried no more, its
-  drawer saying the whole file opens; and a send refused over an answer
+  a walk's telling it nothing and its failed copy holding back no Open of his, his own
+  that finds no file opening nothing and his next asking no copy and leading to its
+  session, its drawer saying its file opens; and a send refused over an answer
   an hour out is warned of in the journal with how long it's been out, where one refused
   inside the node's answering is said there with no warning
 ''

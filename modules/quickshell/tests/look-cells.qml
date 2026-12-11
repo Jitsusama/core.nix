@@ -1002,13 +1002,22 @@ QtObject {
             path: "attachments/looks/night.md", sha256: "0".repeat(64) }, more);
         const leads = more => listed([seat("2AF2DH", [said(more)])]).waiting
             .map(each => [each.kind, each.target, LookStands.opensWhole(each)]);
-        expect("one whose copy is another quest's, out of shape or unsaid, and a diff "
-            + "naming one, lead to their session",
+        expect("one whose copy is another quest's, out of shape or unsaid, or a file of no "
+            + "kind opened here, and a diff naming one, lead to their session",
             [leads({ copy: copyOf({ quest: "QEST-20261201-VICTIM" }) }),
                 leads({ copy: copyOf({ sha256: "0".repeat(63) }) }),
                 leads({ copy: copyOf({ path: "attachments/../../etc/passwd" }) }),
+                leads({ copy: copyOf({ path: "attachments/looks/report.pdf" }) }),
+                leads({ copy: copyOf({ path: "attachments/looks/night" }) }),
                 leads({ copy: null }), leads({ kind: "diff" })],
-            Array.from({ length: 5 }, () => [["terminal", "2AF2DH", false]]));
+            Array.from({ length: 7 }, () => [["terminal", "2AF2DH", false]]));
+        const said2 = path => listed([seat("2AF2DH", [said({ copy: copyOf({ path }) })])])
+            .waiting.map(each => [each.kind, LookStands.opensSaid(each)]);
+        expect("a picture and plain words by their names stay files, their drawers saying "
+            + "which opens, with no start promised in its place",
+            [said2("a/shot.PNG"), said2("a/notes.txt"), LookStands.opensSaid(one),
+                LookStands.opensSaid({})],
+            [[["file", "opensPicture"]], [["file", "opensFile"]], "opensFile", ""]);
         const filedSo = Looks.looks([{ file: "night.json",
             text: LookStands.files([again])[0].text }], {}, now).waiting[0];
         expect("and only one read from a presence opens so: a file of the looks folder "
@@ -1079,16 +1088,19 @@ QtObject {
         expect("the first sixteen of a presence are read",
             LookStands.files([seat("ROOM01", many)]).length, 16);
         expect("a look two sessions of one quest both say is one, the same whichever is "
-            + "listed first; under another title, or on another quest, each is its own",
+            + "listed first; under another title, on another quest, or naming a copy of "
+            + "another sum or at another path, each is its own",
             [LookStands.files([again, seat("ANOTHR", [said({})])]).map(each => each.file),
                 LookStands.files([seat("ANOTHR", [said({})]), again]).map(each => each.file),
                 LookStands.files([again, seat("ANOTHR", [said({ title: "Mine" })])]).length,
                 LookStands.files([again, seat("ANOTHR", [said({})], "QEST-2-OTHERS")]).length,
                 LookStands.files([again, seat("ANOTHR", [said({})], "")]).length,
-                LookStands.files([again, seat("ANOTHR", [said({ copy: { path: "a/night.md",
-                    quest: "QEST-20261201-2AF2DH", sha256: "1".repeat(64) } })])]).length],
+                LookStands.files([again, seat("ANOTHR", [said({
+                    copy: copyOf({ sha256: "1".repeat(64) }) })])]).length,
+                LookStands.files([again, seat("AAAAAA", [said({
+                    copy: copyOf({ path: "a/night.md" }) })])]).length],
             [["presence:2AF2DH:5ae5c14b2d1778af"], ["presence:2AF2DH:5ae5c14b2d1778af"], 2, 2,
-                2, 2]);
+                2, 2, 2]);
         const busy = seat("2AF2DH", [said({})]);
         busy.presence.working = true;
         expect("they're said the same while its presence says them the same",

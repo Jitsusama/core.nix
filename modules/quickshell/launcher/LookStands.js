@@ -46,6 +46,10 @@ const STATES = ["waiting", "opened"];
 const KINDS = ["pr", "page", "file", "diff", "terminal"];
 const ON_THE_WEB = ["pr", "page"];
 const WEB = /^https:\/\/[^\s/@\\]+(?:\/[^\s\\]*)?$/u;
+// The files whose copy is opened here: a picture by its name (LookCopies.js), and words
+// by these endings. A file of any other kind leads to its session, since nothing here is
+// asked to open a file of no known kind (LookCopies.js's wordless holds a want's to that).
+const WORDS = /\.(?:md|markdown|txt)$/iu;
 // A look's id as its session says it: a plain word, as the to-do daemon holds a file's
 // (its stream.rs's own_file), at most as long as the portal sends one back.
 const PLAIN = /^[A-Za-z0-9_-]{1,128}$/u;
@@ -108,8 +112,9 @@ function record(session, given) {
         return null;
     }
     const web = ON_THE_WEB.includes(given.kind) && WEB.test(target);
-    const whole = given.kind === "file"
+    const named = given.kind === "file"
         ? LookCopies.whole(given.copy, Looks.questOf(session)) : null;
+    const whole = named !== null && (named.picture || WORDS.test(named.path)) ? named : null;
     const raised = Number.isInteger(given.raised) && given.raised > 0 ? given.raised : null;
     const one = {
         v: 1,
@@ -142,12 +147,16 @@ function record(session, given) {
 
 // Whether two records are one look said twice, as two sessions of a quest both say the
 // look of their quest: the same id about the same thing under the same title, on one quest.
-// The same thing is a page's address on the web, and else the copy named, if any.
+// The same thing is a page's address on the web, and else the copy named, if any, by its
+// path and its sum both: by the sum alone, a session saying another's look under a path
+// of its choosing was one row with it, and where its name came first that path was the
+// one copied (#9754's round).
 function alike(one, other) {
+    const copied = look => `${look.whole?.path ?? ""}\n${look.whole?.sum ?? ""}`;
     return one.said === other.said && one.kind === other.kind && one.title === other.title
         && one.quest !== "" && one.quest === other.quest
         && (ON_THE_WEB.includes(one.kind) ? one.target === other.target
-            : (one.whole?.sum ?? "") === (other.whole?.sum ?? ""));
+            : copied(one) === copied(other));
 }
 
 // The looks `sessions`' presences say stand, each as the looks folder tells a file,
@@ -198,6 +207,15 @@ function stood(one) {
 function opensWhole(one) {
     return stood(one) && one.kind === "file" && typeof one.whole?.sum === "string"
         && one.text === "";
+}
+
+// Which of the drawer's words say what such a look's Open opens: its picture, or its file,
+// which has no carried start to open in its place; "" for any other look.
+function opensSaid(one) {
+    if (!opensWhole(one)) {
+        return "";
+    }
+    return one.whole.picture ? "opensPicture" : "opensFile";
 }
 
 // A split of looks (Looks.js's looks) with each one a presence says left out where the

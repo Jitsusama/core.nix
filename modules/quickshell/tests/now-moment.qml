@@ -3836,25 +3836,31 @@ ShellRoot {
             wAsks.slice(asked).forEach(ask => ask.then(code));
             return [began, wAsks.length - asked, early, wSent().length];
         };
+        // In turn: a walk's Open; a walk's whose copy isn't here yet, which holds
+        // nothing against his own Open after it; his own, opened; his own whose copy
+        // isn't here; and his next, which asks no copy and leads to its session.
         const wWalked = wOpened(0, true);
-        const wFailed = wOpened(1, false);
-        const wShort = now.wholeShort[wOne?.id ?? ""];
-        now.wholeShort = {};
+        const wWalkedAway = wOpened(66, true);
         const wHis = wOpened(0, false);
+        const wFailed = wOpened(66, false);
+        const wLed = wOpened(0, false);
         const wAt = `${Quickshell.env("XDG_RUNTIME_DIR")}/quickshell-look-stood-STOODW-stood-w`;
         // Its drawer says the whole file opens, where it pointed at its session.
         const wSaid = wOne !== null && now.lookDrawer(wOne).facts.map(each => each.value)
-            .includes(now.waitingSaid("opensWhole", {}));
+            .includes(now.waitingSaid("opensFile", {}));
         root.same("a file a presence says, naming its whole copy here, has that copied out "
             + "of its quest's folder and opened: a walk's Open tells its session nothing, "
-            + "a copy that fails opens nothing and is tried no more, and his own Open "
-            + "tells its session he saw it once it has opened",
-            [wOne?.kind, wAsks[0]?.command.slice(4), wWalked, wFailed, wShort, wHis,
-                Niri.spawned.slice(wFrom[1]), wSent(), wSaid],
+            + "nor does its failed copy hold his own Open back, which tells its session he "
+            + "saw it once it has opened; his own that finds no file opens nothing, and "
+            + "his next asks no copy and leads to its session",
+            [wOne?.kind, wAsks[0]?.command.slice(4), wWalked, wWalkedAway, wHis, wFailed,
+                wLed, Niri.spawned.slice(wFrom[1]).filter(one => one[0] === "xdg-open"),
+                wSent(), wSaid],
             ["file", [wQuest, "attachments/looks/w.md", "cd".repeat(32), `${wAt}-whole.txt`],
-                [true, 1, 0, 0], [true, 1, 0, 0], "cd".repeat(32), [true, 1, 0, 1],
+                [true, 1, 0, 0], [true, 1, 0, 0], [true, 1, 0, 1], [true, 1, 1, 1],
+                [true, 0, 2, 2],
                 [["xdg-open", `${wAt}-whole.txt`], ["xdg-open", `${wAt}-whole.txt`]],
-                [["STOODW", "stood-w", "seen"]], true]);
+                [["STOODW", "stood-w", "seen"], ["STOODW", "stood-w", "seen"]], true]);
         now.copiesWhole = wStood[0];
         theLauncher.toldShut = wStood[1];
         theLauncher.hereTold = wStood[2];
