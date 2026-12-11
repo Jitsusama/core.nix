@@ -26,6 +26,12 @@
 //! his to be asked: a zone before the words, `++in=`, or `:Sprout!`,
 //! which asks before the node is (modes/placing.rs).
 //!
+//! A zone he named that names none, where one zone alone ends as it
+//! does, is no refusal either: the work is asked in that zone
+//! (places/alike.rs), and the line says first which he named and
+//! which it was asked in, whether it started or not, since work
+//! that begins where he didn't type is his to know of.
+//!
 //! Work asked that the node has yet to answer for stays said. The
 //! note that it was asked went at his next key, as any note does,
 //! and a start that took minutes then said nothing until it ended
@@ -52,6 +58,13 @@ use crate::window::{By, Window};
 /// that begins in no repository is.
 const ASKED: [&str; 2] = ["sprouting", "its cell opens once it's here"];
 const UNHOUSED: [&str; 2] = ["sprouting with no repository", ASKED[1]];
+
+/// What the line says first of work asked in another zone than the
+/// one he named, which names none: nothing where none was taken.
+fn misnamed(asked: &Sprout, took: Option<&str>) -> Option<String> {
+    let named = asked.place.as_deref()?.trim();
+    Some(format!("no zone is named {named}: asked in {}", took?))
+}
 
 /// The most squares of the work's words the row under the line
 /// says while it is on its way.
@@ -184,14 +197,19 @@ impl<Out: Write> Window<Out> {
     /// Takes what became of work he said to start: why it didn't,
     /// said on the line as the node said it, or that it did, whose
     /// cell is awaited from here on. Work with nowhere to begin that
-    /// named no place is asked again with no repository.
+    /// named no place is asked again with no repository, and work
+    /// asked in the zone `took`, for one he named that names none,
+    /// has that said first.
     pub(super) fn sprouted(
         &mut self,
         from: &Cell,
         asked: &Sprout,
+        took: Option<&str>,
         started: Result<Started, Vec<String>>,
     ) {
         self.awaited.answered(&asked.words, Instant::now());
+        let misnamed = misnamed(asked, took);
+        let first = misnamed.as_deref().into_iter();
         let started = match started {
             Ok(started) => started,
             Err(why) if asked.place.is_none() && sprout::unplaced(&why) => {
@@ -199,14 +217,15 @@ impl<Out: Write> Window<Out> {
                 return;
             }
             Err(why) => {
-                let parts: Vec<&str> = why.iter().map(String::as_str).collect();
+                let parts: Vec<&str> = first.chain(why.iter().map(String::as_str)).collect();
                 self.notes(&parts);
                 return;
             }
         };
         let on = format!("sprouted on {}", cut(&started.machine, NAMED));
         let unnamed = started.address.is_none();
-        self.notes(&[&on, "its cell opens once it's here"]);
+        let parts: Vec<&str> = first.chain([on.as_str(), ASKED[1]]).collect();
+        self.notes(&parts);
         self.awaited.cells.push(Awaited {
             started,
             from: from.address.clone(),

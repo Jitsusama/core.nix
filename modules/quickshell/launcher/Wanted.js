@@ -192,12 +192,82 @@ function findsLater(opening) {
 }
 
 // Whether a chord may draw home's kept card before it's filled in
-// (Launcher.qml's beginOpening), rather than open whole: only while
-// nothing may see the screen (`shared`, Shared.js's hidden), since the
-// card was kept before any share began and a shut launcher doesn't
-// refresh it, so it can name a waiting ask or a copy (5GLTPH, 2026-11-19).
-function opensKept(shared) {
-    return shared === false;
+// (Launcher.qml's beginOpening), rather than open whole: while nothing
+// may see the screen (`shared`, Shared.js's hidden), or with a card a
+// share may see (`card`, keptUnderShare). One kept before a share began
+// can name a waiting ask or a copy, since a shut launcher doesn't refresh
+// it (5GLTPH, 2026-11-19).
+function opensKept(shared, card) {
+    return shared === false || keptUnderShare(card);
+}
+
+// Whether a share may see a card as it was kept, `card` as { spell, now,
+// rows }: only one whose rows were made in the share's own spell, so each
+// source that hides made its own hidden and has hidden since, as an
+// opening made whole under the share would draw them. `spell` is the
+// count of the screen's turns between shared and not as the rows were
+// made (Launcher.qml's spellNow), -1 for rows made with nothing sharing,
+// and `now` that count as it's asked. Every chord under a share opened
+// whole, the first of them and each after: Joel's three in a call took 64
+// to 74 ms to their frames, where the seven before it drew in 3 to 17
+// (2026-12-11). And none of `rows` may be one made showing (its
+// `shownBy`, Shared.js's made) all the same, so a source whose hiding
+// turned a moment after the screen's did keeps nothing drawn. A card that
+// says no spell or no rows is taken as kept before the share.
+function keptUnderShare(card) {
+    return keptUnseen(card) === "";
+}
+
+// Why a share may not see a card as it was kept, for the journal, or ""
+// where it may (keptUnderShare). Each chord that opens whole under a
+// share says which: the first of a call's is kept with nothing sharing,
+// one after the screen turned says so, and a row made showing is the one
+// that should never be, a source's hiding having lagged the screen's.
+// Said alike they read alike, and a call's slow chords couldn't be told
+// from a guard tripping at each (a council, 2026-12-11). An entry that
+// is no row's object refuses the card too, since nothing says it was
+// made hidden.
+function keptUnseen(card) {
+    if (!Number.isInteger(card?.spell) || card.spell < 0) {
+        return "kept with nothing sharing, or while shut";
+    }
+    if (card.spell !== card.now) {
+        return "kept before the screen last turned";
+    }
+    if (!Array.isArray(card.rows)) {
+        return "saying no rows";
+    }
+    if (card.rows.some(row => row === null || typeof row !== "object")) {
+        return "holding what is no row";
+    }
+    if (card.rows.some(row => (row.shownBy ?? null) !== null)) {
+        return "holding a row made showing";
+    }
+    return "";
+}
+
+// The spell home's kept rows say once `rows` are kept: the one `kept`
+// says where they are its own list ({ rows, spell }, home as it was
+// kept), the one `found` says where they are the list a search last
+// made ({ rows, spell }, -1 where the card was shut), and none (-1) for
+// any other, which nothing stamped. Home's rows and their spell were
+// written apart, so rows found while shut, as the shell warms after an
+// early chord, were drawn under a share by the stamp of the rows they
+// replaced (the same council). The lists are told by which they are,
+// not by what they hold, since two alike may be made a share apart.
+function spellKept(rows, kept, found) {
+    if (rows === kept?.rows) {
+        return kept.spell;
+    }
+    return rows === found?.rows ? found.spell : -1;
+}
+
+// Every row a kept card draws, for keptUnderShare: those it lists
+// (`matches`), and of each step it holds (`held`) the step's own row,
+// whose name its crumb draws, and the rows held under it.
+function keptRows(held, matches) {
+    return (matches ?? []).concat(...(held ?? [])
+        .map(step => [step?.row].concat(step?.rows ?? [])));
 }
 
 // Why a chord into a place can't draw it as kept, and so opens it whole,
@@ -276,11 +346,11 @@ function oversAhead(windows, front, under, most) {
 // "led" as a source leads to it, for one asked for by name (`named`) or
 // led to (`led`, Super+N's). Each of those makes its rows now, each
 // source hiding its own under a share. Otherwise "kept", its rows as
-// they were kept, only while nothing may see the screen (`shared`,
-// Shared.js's hidden), since they were made before any share began and a
-// shut launcher never makes them again: Super+V's would show a copy,
-// Super+O's or For You's a waiting ask. Nothing marks which kept rows
-// are private, so every such place opens whole.
+// they were kept, while nothing may see the screen (`shared`,
+// Shared.js's hidden) or where they were kept in the share's own spell
+// (`card`, keptUnderShare). Kept before the share began they're never
+// drawn under it, since a shut launcher never makes them again: Super+V's
+// would show a copy, Super+O's or For You's a waiting ask.
 function keptPlaceListed(place) {
     if (place.listed === true) {
         return "source";
@@ -291,7 +361,7 @@ function keptPlaceListed(place) {
     if (place.named === true || place.led === true) {
         return "led";
     }
-    return opensKept(place.shared) ? "kept" : "";
+    return opensKept(place.shared, place.card) ? "kept" : "";
 }
 
 // Which of the places a source leads to have their rows laid in the shut

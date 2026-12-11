@@ -1426,16 +1426,88 @@ QtObject {
             Wanted.findsLater(Object.assign({}, home, { shared: true })), false);
         check(failures, "as does one that never said whether it's shared",
             Wanted.findsLater(Object.assign({}, home, { shared: undefined })), false);
-        // A chord draws home's kept card before it's filled in only while
-        // nothing may see the screen, as the kept card predates any share.
+        // A chord draws home's kept card before it's filled in while
+        // nothing may see the screen, or from a card found under the share
+        // that does; one kept before the share began opens whole.
         check(failures, "a chord with nothing sharing opens from the kept card",
             Wanted.opensKept(false), true);
         check(failures, "one under a share opens whole", Wanted.opensKept(true), false);
         check(failures, "as does one that never said", Wanted.opensKept(undefined), false);
-        // A chord into a kept place draws its kept rows only while nothing may
-        // see the screen, as they predate any share and a shut launcher never
-        // makes them again: Super+V's would show a copy, Super+O's a waiting
-        // ask. A place listed as it stands as it opens draws either way.
+        const hidden = { key: "copy", name: "a copy, hidden" };
+        const inSpell = change => Object.assign({ spell: 3, now: 3, rows: [hidden] }, change);
+        check(failures, "a chord under a share opens from a card found in that share's spell",
+            Wanted.opensKept(true, inSpell({})), true);
+        check(failures, "as does one that never said whether it's shared",
+            Wanted.opensKept(undefined, inSpell({})), true);
+        check(failures, "a card found with nothing sharing opens whole under a share",
+            Wanted.opensKept(true, inSpell({ spell: -1 })), false);
+        check(failures, "as does one that reads no spell now either",
+            Wanted.opensKept(true, inSpell({ spell: -1, now: -1 })), false);
+        check(failures, "a card found under the share before this one opens whole",
+            Wanted.opensKept(true, inSpell({ spell: 1 })), false);
+        check(failures, "a card holding a row made showing opens whole in its own spell",
+            Wanted.opensKept(true, inSpell({ rows: [hidden, { key: "ask", shownBy: {} }] })),
+            false);
+        check(failures, "a card that says no rows opens whole",
+            Wanted.opensKept(true, inSpell({ rows: undefined })), false);
+        check(failures, "as does one that says no spell",
+            Wanted.opensKept(true, { now: 3, rows: [hidden] }), false);
+        check(failures, "with nothing sharing the card's spell is never asked",
+            Wanted.opensKept(false, inSpell({ spell: -1 })), true);
+        check(failures, "a card holding what is no row opens whole",
+            [null, undefined, "copy", 7].map(entry =>
+                Wanted.opensKept(true, inSpell({ rows: [hidden, entry] }))).join(" "),
+            "false false false false");
+        // Each chord that opens whole under a share says which of these
+        // refused its card, so a guard tripping reads apart from a call's
+        // first chord; the spell is asked first, then the rows.
+        check(failures, "a card a share may see says no reason", Wanted.keptUnseen(inSpell({})),
+            "");
+        check(failures, "each card it may not see says why",
+            [inSpell({ spell: -1 }), { now: 3, rows: [hidden] }, undefined, inSpell({ spell: 1 }),
+                inSpell({ spell: 1, rows: [{ key: "ask", shownBy: {} }] }),
+                inSpell({ rows: undefined }), inSpell({ rows: [hidden, null] }),
+                inSpell({ rows: [null, { key: "ask", shownBy: {} }] }),
+                inSpell({ rows: [hidden, { key: "ask", shownBy: {} }] })]
+                .map(card => Wanted.keptUnseen(card)).join("; "),
+            ["kept with nothing sharing, or while shut",
+                "kept with nothing sharing, or while shut",
+                "kept with nothing sharing, or while shut",
+                "kept before the screen last turned", "kept before the screen last turned",
+                "saying no rows", "holding what is no row", "holding what is no row",
+                "holding a row made showing"].join("; "));
+        // Home's rows say the spell they were found in only while they
+        // are the rows an opening found, or the ones the card listed
+        // since with it up: any others kept in their place, as the shell
+        // warms after an early chord, say none.
+        const found = [hidden];
+        const listed = [hidden];
+        const was = { rows: found, spell: 3 };
+        check(failures, "home kept again from the rows an opening found keeps their spell",
+            Wanted.spellKept(found, was, { rows: listed, spell: 5 }), 3);
+        check(failures, "home kept from rows the card listed since says the spell of those",
+            [Wanted.spellKept(listed, was, { rows: listed, spell: 5 }),
+                Wanted.spellKept(listed, was, { rows: listed, spell: -1 })].join(" "), "5 -1");
+        check(failures, "home kept from any other rows says no spell, alike though they read",
+            [Wanted.spellKept([hidden], was, { rows: listed, spell: 5 }),
+                Wanted.spellKept([], was, { rows: null, spell: 5 }),
+                Wanted.spellKept(found, undefined, undefined),
+                Wanted.spellKept(found, { rows: found, spell: -1 }, { rows: found, spell: 5 })]
+                .join(" "), "-1 -1 -1 -1");
+        // Every row a kept place draws is read: its own, each step's, whose
+        // name the crumb draws, and those held under a step.
+        const stepped = [{ row: { key: "place" }, rows: [] },
+            { row: { key: "lead" }, rows: [{ key: "under" }] }, { key: "bare" }];
+        check(failures, "a kept place's rows are its own, each step's and those under it",
+            Wanted.keptRows(stepped, [{ key: "listed" }]).map(row => row?.key ?? "none")
+                .join(" "), "listed place lead under none");
+        check(failures, "one that holds nothing reads as no rows",
+            Wanted.keptRows(undefined, undefined).length, 0);
+        // A chord into a kept place draws its kept rows while nothing may see
+        // the screen, or where they were kept under the share that does:
+        // kept before it, a shut launcher never makes them again, so
+        // Super+V's would show a copy, Super+O's a waiting ask. A place
+        // listed as it stands as it opens draws either way.
         // A chord into a place that can't draw it as kept says why.
         const keepable = { kept: true, homeHeld: true, parting: "", under: "kitty",
             underNow: "kitty" };
@@ -1490,6 +1562,19 @@ QtObject {
             Wanted.keptPlaceListed(under(true)), "");
         check(failures, "as does a chord missing whether it's shared",
             Wanted.keptPlaceListed(Object.assign({}, chord)), "");
+        const keptIn = (steps, listed) => Object.assign(under(true), { card: { spell: 2, now: 2,
+            rows: Wanted.keptRows(steps, listed) } });
+        check(failures, "Super+V under a share draws the copies kept hidden in its spell",
+            Wanted.keptPlaceListed(keptIn([{ row: { key: "clipboard" }, rows: [] }],
+                [{ key: "copy" }])), "kept");
+        check(failures, "but opens whole where a step it holds was made showing",
+            Wanted.keptPlaceListed(keptIn([{ row: { key: "ask", shownBy: {} }, rows: [] }],
+                [{ key: "copy" }])), "");
+        check(failures, "or a row under a step was",
+            Wanted.keptPlaceListed(keptIn([{ row: { key: "now" },
+                rows: [{ key: "ask", shownBy: {} }] }], [])), "");
+        check(failures, "or one it lists was",
+            Wanted.keptPlaceListed(keptIn([], [{ key: "copy", shownBy: {} }])), "");
         check(failures, "Windows under a share lists its source as it stands",
             Wanted.keptPlaceListed(Object.assign(under(true), { listed: true })), "source");
         check(failures, "a mark into On under a share lists it as it stands",

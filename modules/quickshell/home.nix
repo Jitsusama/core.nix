@@ -1110,8 +1110,9 @@ in
       The bell the shell rings, at half volume, when a pi session
       first stands stopped on Joel's keys, a question or a yes, so he hears
       it from across the room, with a notice that takes him to it; never
-      for a blocked run or an item, while notices are held, nor for a want
-      he's already looking at; nor while he's away, by either of two
+      for a blocked run or an item, while notices are held or the screen
+      is locked, nor for a want he's already looking at; nor while he's
+      away, by either of two
       words: the machine's node marking him away from it
       (`jitsusama.mycelium.hereMark`), or the shell itself saying so,
       nothing typed or moved for ten minutes with nothing keeping the
