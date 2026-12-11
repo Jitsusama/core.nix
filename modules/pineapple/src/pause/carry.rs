@@ -348,7 +348,7 @@ impl Carrier {
         for (name, record) in &stops {
             // A stop on everything whose press or resume is under way
             // is left to it this look (`every.rs`).
-            if self.leaves(here, runs, (name, record), &machines) {
+            if self.leaves(here, runs, (name, record), &machines, listing.is_empty()) {
                 continue;
             }
             carried.extend(self.give_each(here, runs, name, record, &machines));

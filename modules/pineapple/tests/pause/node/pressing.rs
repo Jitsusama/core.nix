@@ -11,7 +11,7 @@
 use std::fs;
 use std::path::Path;
 
-use pineapple::pause::carry::{AGAIN_MS, Carrier, Gift, Looking, PassedOver};
+use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carrier, Gift, Looking, PassedOver};
 use pineapple::pause::{self, Plan, Runs};
 use serde_json::json;
 
@@ -433,39 +433,65 @@ fn a_look_that_finds_the_lock_free_begins_the_minute_of_a_stop_still_owed_again(
 }
 
 #[test]
-fn a_look_that_finds_no_machine_owed_begins_the_minute_of_a_stop_owed_after_it_again() {
-    let state = scratch("node-pressing-passed-owed-after");
+fn a_look_under_the_held_lock_that_couldnt_list_every_machine_neither_counts_nor_ends() {
+    let state = scratch("node-pressing-passed-unlisted");
     pressed_so_far(&state, 5_000);
-    let named = naming(&["room"]);
+    let unnamed = naming(&[]);
     let mut here = machine();
-    here.says.insert("sessions", vec![ONLY_HERE.to_owned()]);
     let mut carrier = Carrier::default();
     let _holder = held(&state);
-    look(&mut carrier, &named, &state, 1_000, &mut here);
-    look(&mut carrier, &named, &state, 31_000, &mut here);
-    let noted = json!({
-        "machines": [{"machine": "room", "realm": null, "asked": true}],
-        "sent": 5_000,
-        "held": ["room"],
-    });
-    fs::write(state.join(format!("paused/{ALL}.json")), noted.to_string())
-        .expect("the press notes the room as holding the stop");
-    look(&mut carrier, &named, &state, 45_000, &mut here);
-    here.says.remove("sessions");
     let mut told = Vec::new();
 
-    for at in [1_000 + AGAIN_MS, 31_000 + AGAIN_MS] {
-        look(&mut carrier, &named, &state, at, &mut here);
-        told.extend(carrier.take_passed_over());
+    let looks = [
+        (1_000, None),
+        (31_000, Some("sessions")),
+        (61_000, None),
+        (62_000, None),
+    ];
+    for (at, refusing) in looks {
+        here.refusing = refusing;
+        let _forks = FORKS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (_, listing) = carrier.carry(&unnamed, &state, "here", at, &mut here);
+        told.push((listing.is_empty(), carrier.take_passed_over().len()));
     }
 
     assert_eq!(
-        (told, keeps_at(&here, "room")),
-        (vec![], 0),
-        "a look under the held lock that finds the press has noted the one machine \
-         listed as holding the stop ends the looks on end that left it owed, so two \
-         more once another machine is listed tell nothing, though the first of \
-         them is a minute after the first of all"
+        told,
+        vec![(true, 0), (false, 0), (true, 0), (true, 1)],
+        "a look under the held lock that couldn't list the machines running sessions \
+         finds no machine owed and can't say none is, so it neither counts toward \
+         the three looks on end nor ends them: the Mac, owed the stop at the looks \
+         that list it, is told of at the third of those"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_left_out_over_an_hour_ago_is_owed_the_stop_again_under_the_held_lock() {
+    let state = scratch("node-pressing-passed-hour");
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
+    let named = naming(&["room"]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &named, &state, 1_000, &mut here);
+    let _holder = held(&state);
+    let mut told = Vec::new();
+
+    let hour = AGAIN_MOST_MS;
+    for at in [2_000, 1_000 + hour, 31_000 + hour, 61_000 + hour] {
+        look(&mut carrier, &named, &state, at, &mut here);
+        told.push(carrier.take_passed_over().len());
+    }
+
+    assert_eq!(
+        told,
+        vec![0, 0, 0, 1],
+        "a machine left out of the stop is asked it again an hour on, since its name \
+         may by then be a room's, so once the hour is out it is owed the stop as any \
+         listed machine not noted as holding it, and three looks a held lock keeps \
+         from it for a minute are told of"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -661,8 +687,9 @@ fn a_stop_kept_again_under_its_name_counts_its_minute_afresh() {
 }
 
 /// What a look of the daemon's from this machine at `at` journals,
-/// asking the pause folder's lock as it does.
-fn journalled(
+/// no case starting a program meanwhile, as a look asks the pause
+/// folder's lock.
+pub(super) fn journalled(
     looking: &mut Looking,
     named: &Plan,
     state: &Path,

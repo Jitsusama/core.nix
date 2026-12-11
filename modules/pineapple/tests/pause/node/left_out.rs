@@ -15,8 +15,9 @@ use serde_json::{Value, json};
 
 use super::super::carry::keep;
 use super::super::realms::NO_LINKS;
-use super::super::{Machine, machine, resumed, scratch};
+use super::super::{json as read, machine, resumed, scratch};
 use super::every::{ALL, keeps_at};
+use super::pressing::journalled;
 use super::{look, naming, runs_on};
 
 /// What the node of the machine that keeps no stops says of the act.
@@ -34,21 +35,6 @@ fn left_out(machine: &str, gift: Gift, said: Option<&str>, held: bool) -> LeftOu
         said: said.map(str::to_owned),
         held,
     }
-}
-
-/// What a look of the daemon's from this machine at `at` journals.
-fn told(
-    looking: &mut Looking,
-    named: &Plan,
-    state: &Path,
-    at: u64,
-    here: &mut Machine,
-) -> Vec<String> {
-    let mut lines = Vec::new();
-    looking.look(named, state, "here", at, here, &mut |line| {
-        lines.push(line);
-    });
-    lines
 }
 
 /// A note under `state` of a stop on everything that `machine` holds
@@ -394,6 +380,32 @@ fn what_a_machine_is_noted_as_holding_at_the_end_says_whether_its_copy_may_stand
 }
 
 #[test]
+fn an_end_that_may_have_landed_where_no_copy_was_noted_leaves_none_noted() {
+    let notes = [
+        ("node-left-out-end-failed", Value::Null),
+        ("node-left-out-end-asked", json!("asking")),
+    ];
+    for (name, holds) in notes {
+        let state = scratch(name);
+        let note = noted(&state, "slow", &holds);
+        let (mut here, unnamed) = (machine(), naming(&[]));
+        let mut carrier = Carrier::default();
+
+        let gives = look(&mut carrier, &unnamed, &state, 9_000, &mut here);
+
+        let failed: Vec<bool> = gives.iter().map(|gave| gave.failed.is_some()).collect();
+        assert_eq!(
+            (failed, read(&note)["machines"][0]["holds"].clone()),
+            (vec![true], Value::Null),
+            "an end that may have landed at a machine noted as holding {holds}, no \
+             copy, leaves it noted as holding none, so an answer after it that the \
+             act isn't for it warns of no copy that may stand"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+}
+
+#[test]
 fn a_stop_that_failed_where_a_copy_was_held_still_warns_once_the_machine_says_it_isnt_for_it() {
     let state = scratch("node-left-out-stop-copy");
     keep(&state, ALL, &pause::record(ALL, "mac", 1));
@@ -501,7 +513,7 @@ fn each_machine_left_out_is_journalled_in_one_line_when_it_is_left_out() {
     pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
     let named = naming(&["bare", "odd"]);
     let mut looking = Looking::default();
-    let lines = told(&mut looking, &named, &state, 1_000, &mut here);
+    let lines = journalled(&mut looking, &named, &state, 1_000, &mut here);
 
     let then = "so no copy is given it from here, and it is asked again in an hour while \
                 the stop stands";
@@ -519,7 +531,7 @@ fn each_machine_left_out_is_journalled_in_one_line_when_it_is_left_out() {
          no word of this machine's"
     );
 
-    let lines = told(&mut looking, &named, &state, 1_000 + AGAIN_MS, &mut here);
+    let lines = journalled(&mut looking, &named, &state, 1_000 + AGAIN_MS, &mut here);
 
     assert_eq!(
         lines,

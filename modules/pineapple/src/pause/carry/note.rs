@@ -48,11 +48,12 @@ use super::{CARRIED, Carried, Gift};
 #[derive(Clone, Debug, Default)]
 pub(super) struct Note {
     /// What each machine holds of it: the record as it was last given,
-    /// null for one that may hold it or not, its give having failed
-    /// or the machine waiting untried, [`some_copy`] for one known to
-    /// hold a copy whose resume failed, or whose end failed where it
-    /// may have landed or was refused, or [`asking`] for one whose
-    /// give, or whose end, hasn't answered.
+    /// null for one that may hold it or not, a give having failed
+    /// where no copy was noted or the machine waiting untried,
+    /// [`some_copy`] for one known to hold a copy whose stop or resume
+    /// failed, or whose end failed where it may have landed or was
+    /// refused, or [`asking`] for one whose give, or whose end, hasn't
+    /// answered.
     pub(super) machines: Vec<(Reached, Value)>,
     /// The stamp its next copy is sent after, in milliseconds: when
     /// the latest copy put to a node says it was sent, or later, a
@@ -149,9 +150,10 @@ pub(super) fn some_copy() -> Value {
 }
 
 /// What a machine is noted as holding once a give failed there,
-/// having been noted as holding `before`: a stop or a resume, where
-/// the machine answered it couldn't and may still have written it,
-/// and an end, only one that may have landed or that the machine's
+/// having been noted as holding `before`: a stop or a resume,
+/// whether it never left here or the machine answered it couldn't
+/// and may still have written it, and an end, only one that may have
+/// landed or that the machine's
 /// node refused (`take_away`). It is noted as holding something no
 /// record equals, given again and given whatever follows:
 /// [`some_copy`] where it was known to hold a copy, which it holds

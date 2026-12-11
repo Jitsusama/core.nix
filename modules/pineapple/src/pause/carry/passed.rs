@@ -78,7 +78,8 @@ impl PassedOver {
 /// half a minute, so looks come minutes apart where machines are out
 /// of reach; more than this between two is the machine asleep, the
 /// clock stepped forward or the daemon stalled, and is left out of
-/// the count.
+/// the count. A carrier whose every look came later than this after
+/// the last would so never tell.
 const GAP_MS: u64 = 5 * AGAIN_MS;
 
 /// How many looks on end must have met a holder before it is told:
@@ -184,13 +185,16 @@ impl Carrier {
     /// to leave alone this look (`every.rs`), counting each look the
     /// held lock keeps it from a machine of `machines`, or one noted,
     /// that is owed it. The count ends at the first look that finds
-    /// the lock free or no machine owed.
+    /// the lock free or no machine owed. A look that couldn't list
+    /// every machine, `whole` being false, can't say none is owed:
+    /// where it finds none it neither counts nor ends the count.
     pub(super) fn leaves(
         &mut self,
         here: Here<'_>,
         runs: &dyn Runs,
         (name, record): (&str, &Value),
         machines: &[Reached],
+        whole: bool,
     ) -> bool {
         match every::under_way(here.state, name, record) {
             None => {
@@ -206,7 +210,7 @@ impl Carrier {
                         Gift::Resume
                     };
                     self.passed.over(name, gift, answered_at(here, runs));
-                } else {
+                } else if whole {
                     self.passed.free(name);
                 }
                 true
