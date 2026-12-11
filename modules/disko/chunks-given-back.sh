@@ -38,7 +38,17 @@
 # time, until a quarter of what's in them, 4 GiB at least, is empty or
 # the chunks left are 70% full. Only with enough in no chunk, since the
 # packed chunks are written there first, and since metadata packed tight
-# grows into that room. A night short of it balances data alone.
+# grows into that room. A night short of it balances data alone. The
+# half and its 8 GiB, and the quarter and its 4, are what a unit that
+# says nothing packs by: CHUNKS_GIVEN_BACK_PACKED_OVER and
+# CHUNKS_GIVEN_BACK_PACKED_TO each name a percentage and GiB of their
+# own, as "50 8" and "25 4", for a machine whose drive would sooner be
+# written less, or hold less empty. A night that packs says what the
+# device it is mounted from was written during its steps, as the
+# kernel counts its sectors, beside what the chunks take less: packing
+# moves metadata, so what it hands back is paid for in writes, and what
+# systemd counts for the unit leaves out those the kernel makes for it.
+# A wait for someone between steps is none of that cost.
 #
 #   chunks-given-back MOUNT   MOUNT a Btrfs file system's mount point
 #
@@ -115,8 +125,10 @@
 # RUNTIME_DIRECTORY the folder a step's words are kept in, as its unit
 # sets it, /run by hand, and CHUNKS_GIVEN_BACK_STATE the folder the
 # word of a night that ended short is kept in, as its unit names it,
-# and none by hand. Its help and failures take the shape every command
-# of ours does (docs/commands.md), by hand.
+# and none by hand. CHUNKS_GIVEN_BACK_MOUNTS and CHUNKS_GIVEN_BACK_BLOCKS
+# name where the mount's device and its sectors written are read, the
+# kernel's own unless its check says others. Its help and failures
+# take the shape every command of ours does (docs/commands.md), by hand.
 #
 # Long because it is one script, which its unit runs whole, and a third
 # of its lines are the reasons for what it does, said beside the lines
@@ -133,7 +145,9 @@ chunks-given-back  give Btrfs room for its metadata
   chunks left are half full. With that much in no
   chunk, packs metadata chunks that hold empty more
   than half of what's in them, and more than 8 GiB,
-  until a quarter of it, 4 GiB at least, is empty or
+  until a quarter of it, 4 GiB at least, is empty
+  (CHUNKS_GIVEN_BACK_PACKED_OVER and _TO name another
+  percentage and GiB each, as "50 8" and "25 4") or
   the chunks left are 70% full. Only from 01:00 to
   06:00, and only while nobody is at the machine,
   but data chunks a chunk at a time once under a
@@ -167,6 +181,65 @@ fi
 mount=$1
 runtime=${CHUNKS_GIVEN_BACK_RUNTIME:-/run/user}
 
+# Over how much empty metadata chunks are packed, and down to how
+# much: each a percentage of the metadata in them, and GiB at the
+# least. Four digits of a percentage, so a product of it and the
+# bytes of metadata stays a number bash holds. Refused where packing
+# would stop at no less than it begins over, on a disk of any size:
+# such a night packs a step each time and hands back nothing for it.
+# One named as nothing is refused as any other that isn't two numbers,
+# and one with a line after its numbers, which a read takes none of.
+read -r over_percent over_gib over_more <<<"${CHUNKS_GIVEN_BACK_PACKED_OVER-50 8}" || true
+read -r to_percent to_gib to_more <<<"${CHUNKS_GIVEN_BACK_PACKED_TO-25 4}" || true
+# What a refusal says to try: both, as they are with neither named,
+# and the mount as it was given where that is plain. Any other is put
+# in single quotes, a quote or a backslash of its own escaped outside
+# them, so the line pasted into bash, zsh, dash or fish reads back
+# whole and runs nothing; and one a line can't hold as it was given,
+# with a byte past the letters and marks every terminal draws one cell
+# wide, a run of blanks or nothing at all, leaves no line to try. All
+# of it is read byte by byte, whatever the locale, where a range of
+# letters would take in another alphabet's. The line is left in try,
+# since a function's own answer asked in a condition would hide a
+# failure inside it.
+try=()
+tried() {
+  local LC_ALL=C at char word=""
+  if [[ -z $1 || $1 == *[![:print:]]* || $1 == *"  "* ]]; then
+    return
+  fi
+  if [[ $1 =~ ^[A-Za-z0-9_./-]+$ ]]; then
+    word=$1
+  else
+    for ((at = 0; at < ${#1}; at++)); do
+      char=${1:at:1}
+      case "$char" in
+      "'") word+="'\\''" ;;
+      "\\") word+="'\\\\'" ;;
+      *) word+=$char ;;
+      esac
+    done
+    word="'$word'"
+  fi
+  try=("  try  CHUNKS_GIVEN_BACK_PACKED_OVER=\"50 8\" CHUNKS_GIVEN_BACK_PACKED_TO=\"25 4\"")
+  try[0]+=" chunks-given-back $word"
+}
+tried "$mount"
+if ! [[ $over_percent =~ ^(0|[1-9][0-9]{0,3})$ && $to_percent =~ ^(0|[1-9][0-9]{0,3})$ &&
+  $over_gib =~ ^(0|[1-9][0-9]{0,5})$ && $to_gib =~ ^(0|[1-9][0-9]{0,5})$ ]] ||
+  [ -n "$over_more$to_more" ] ||
+  [[ ${CHUNKS_GIVEN_BACK_PACKED_OVER-}${CHUNKS_GIVEN_BACK_PACKED_TO-} == *$'\n'* ]]; then
+  printf '%s\n' "chunks-given-back packs by a percentage and GiB, two whole numbers each" \
+    "${try[@]}" >&2
+  exit 64
+fi
+if [ "$to_percent" -ge "$over_percent" ] || [ "$to_gib" -ge "$over_gib" ]; then
+  printf '%s\n' "chunks-given-back packs down to less than it packs over, in both numbers" \
+    "  it was named over $over_percent% and $over_gib GiB, down to $to_percent% and $to_gib GiB" \
+    "${try[@]}" >&2
+  exit 64
+fi
+
 # What a step's btrfs says, kept in a file since the step runs beside
 # the asking that may end it: in memory, under /run, since a disk this
 # is run to mend may take no new file, and made as the first step
@@ -194,6 +267,17 @@ free=""
 ended=0
 lost=""
 state=${CHUNKS_GIVEN_BACK_STATE:-}
+mounts=${CHUNKS_GIVEN_BACK_MOUNTS:-/proc/self/mountinfo}
+blocks=${CHUNKS_GIVEN_BACK_BLOCKS:-/sys/class/block}
+written=""
+packing=0
+stepping=0
+started=0
+unread=0
+wrote=0
+from=""
+took=""
+sectors=""
 priority=""
 stream=$(stat -Lc %d:%i "/proc/$$/fd/2" 2>/dev/null || true)
 if [ -n "$stream" ] && [ "$stream" = "${JOURNAL_STREAM:-}" ]; then
@@ -202,6 +286,7 @@ fi
 trap 'kill -TERM %% 2>/dev/null || true
   rm -f "$heard"
   say_under || true
+  say_written || true
   if [ -n "$floor" ] && [ -n "$free" ] && [ "$free" -lt "$floor" ]; then
     if [ -n "$state" ]; then
       ended=$(date +%s) || ended=0
@@ -246,6 +331,114 @@ say_under() {
   fi
 }
 
+# Reads into sectors how many sectors of 512 bytes the device the mount
+# is mounted from has been written since it appeared, as the kernel
+# counts them, and nothing where that can't be read. The device is
+# the one the kernel names last for the mount point, an opened
+# volume's own, which every write to the file system goes through:
+# the file system's own device number names no block device.
+read_written() {
+  local source
+  sectors=""
+  if [ -z "$written" ]; then
+    source=$(awk -v at="$mount" '
+      $5 == at { for (i = 7; i < NF; i++) if ($i == "-") found = $(i + 2) }
+      END { print found }
+    ' "$mounts" 2>/dev/null) || source=""
+    if [ -z "$source" ] || ! source=$(readlink -f "$source" 2>/dev/null); then
+      return
+    fi
+    written="$blocks/${source##*/}/stat"
+  fi
+  sectors=$(awk '{ print $7; exit }' "$written" 2>/dev/null) || sectors=""
+  if ! [[ $sectors =~ ^[0-9]+$ ]]; then
+    sectors=""
+  fi
+}
+
+# A metadata step begins: the device's count is read into from, to
+# be taken off the count as the step ends. So what packing is said to
+# have cost is what was written as its steps ran, and a wait for
+# someone between two of them, hours of their writes, is none of it.
+# It is a step of packing's once its btrfs is started, which
+# balance_step notes in started: one that ended for want of somewhere
+# to keep its words ran nothing, and cost nothing.
+step_begins() {
+  stepping=1
+  started=0
+  read_written
+  from=$sectors
+}
+
+# The step under way, where there is one, ends: what the device was
+# written since it began is added to wrote. A count that can't be
+# read at either end, or one under what the step began at, as a
+# device come again gives, leaves the night's figure unread.
+step_ends() {
+  if [ "$stepping" -eq 0 ]; then
+    return
+  fi
+  stepping=0
+  if [ "$started" -eq 0 ]; then
+    return
+  fi
+  packing=1
+  read_written
+  if [ -z "$from" ] || [ -z "$sectors" ] || [ "$sectors" -lt "$from" ]; then
+    unread=1
+  else
+    wrote=$((wrote + sectors - from))
+  fi
+}
+
+# Says, as the night ends however it does, what the device was
+# written during packing's steps and what the metadata chunks take
+# less, a copy, to a tenth of a GiB: what the packing cost beside
+# what it handed back, which the settings above are judged by. Data
+# steps run after packing gave way are none of it, being no step of
+# packing's. The writes are everything's, since
+# the kernel counts a device's and not a process's. Each reading is
+# said for itself: chunks that take more, as metadata written in a
+# wait leaves them, are said as more, and a reading that can't be had
+# is said so with no figure, so a night is never judged by one nobody
+# read: the chunks' where Btrfs gave none after the last step or the
+# night ended with a step under way. Packing that ran no step cost
+# nothing, and says nothing.
+say_written() {
+  local bytes less chunks
+  # A night ended with a step under way read nothing of the chunks
+  # after it, so what they take then goes unsaid; the step's writes
+  # up to here are counted.
+  if [ "$stepping" -eq 1 ]; then
+    held=""
+  fi
+  step_ends
+  if [ "$packing" -eq 0 ]; then
+    return
+  fi
+  if ! [[ $held =~ ^[0-9]+$ ]]; then
+    chunks="what packing left metadata chunks taking couldn't be read"
+  elif [ "$held" -gt "$took" ]; then
+    less=$((held - took))
+    chunks="packing left metadata chunks taking $((less / gib)).$((less * 10 / gib % 10)) GiB"
+    chunks+=" more a copy"
+  else
+    less=$((took - held))
+    chunks="packing left metadata chunks taking $((less / gib)).$((less * 10 / gib % 10)) GiB"
+    chunks+=" less a copy"
+  fi
+  if [ "$unread" -eq 1 ]; then
+    echo "$chunks, and what the device under $mount was written during its steps" \
+      "couldn't be read from ${written:-$mounts}, so the night says no cost for what" \
+      "it handed back"
+    return
+  fi
+  bytes=$((wrote * 512))
+  echo "$chunks, and the device under $mount was written" \
+    "$((bytes / gib)).$((bytes * 10 / gib % 10)) GiB during its steps, by the packing" \
+    "and by whatever else wrote"
+}
+
 # Reads into bytes what Btrfs says of the line named, from its usage in
 # bytes, and nothing where it says none. awk reads to the end, so btrfs
 # never writes into a closed pipe.
@@ -280,6 +473,10 @@ usage() {
 # says none.
 read_metadata() {
   local said
+  # Until Btrfs answers, nothing is read: a usage that fails ends the
+  # night here, and what it says of the chunks then is that they
+  # weren't read, never the reading before the last step.
+  held=""
   said=$(btrfs filesystem usage -b "$mount" | awk '
     { sub(/^[ \t]+/, "") }
     index($0, "Metadata,") == 1 || index($0, "System,") == 1 {
@@ -483,6 +680,7 @@ balance_step() {
   LC_ALL=C timeout --kill-after=60 "$left" btrfs balance start \
     "$filter=$full,limit=$most" "$mount" >"$heard" 2>&1 &
   step=$!
+  started=1
   # Someone who comes to the machine ends the step under way, by the
   # signal timeout itself sends at 06:00: timeout passes it on, and
   # kills a minute later a step that outlives it. Asked every two
@@ -567,7 +765,8 @@ balance_step() {
 
 # Packs the metadata chunks while they hold empty more than half of what's
 # in them, and more than 8 GiB, and ends the night: well once a quarter
-# of it, 4 GiB at least, is empty, the chunks left are 70% full or 06:00
+# of it, 4 GiB at least, is empty (or the percentages and GiB its unit
+# names in their place), the chunks left are 70% full or 06:00
 # came, and failed when no step finished or the last didn't. It comes
 # back only where a wait for someone left too little in no chunk: less
 # than is wanted once they have gone, or under the floor with them
@@ -576,19 +775,20 @@ pack_metadata() {
   local empty spare keep full onward again before reread ran=0 last=finished
   read_metadata
   empty=$((held - filled))
-  spare=$((filled / 2))
-  if [ "$spare" -lt $((8 * gib)) ]; then
-    spare=$((8 * gib))
+  spare=$((filled * over_percent / 100))
+  if [ "$spare" -lt $((over_gib * gib)) ]; then
+    spare=$((over_gib * gib))
   fi
   if [ "$empty" -le "$spare" ]; then
     exit 0
   fi
-  keep=$((filled / 4))
-  if [ "$keep" -lt $((4 * gib)) ]; then
-    keep=$((4 * gib))
+  keep=$((filled * to_percent / 100))
+  if [ "$keep" -lt $((to_gib * gib)) ]; then
+    keep=$((to_gib * gib))
   fi
   echo "metadata chunks hold $((empty / gib)) GiB empty beside $((filled / gib)) GiB" \
     "of metadata, so they are packed"
+  took=$held
   for full in 10 25 40 55 70; do
     onward=", so the next step is tried"
     if [ "$full" -eq 70 ]; then
@@ -620,7 +820,9 @@ pack_metadata() {
         fi
       fi
       before=$empty
+      step_begins
       balance_step metadata "$full" "$onward" 4 1
+      step_ends
       read_metadata
       empty=$((held - filled))
       if [ "$went" = finished ]; then
@@ -807,4 +1009,5 @@ fi
 # disk guard's work, which a failed unit here would only hide behind.
 echo "$((free / gib)) GiB is in no chunk after chunks up to half full," \
   "so what's left needs files gone"
-exit 0
+# The night ends here by these words' own answer: after an exit as the
+# last line, shellcheck takes what only the trap calls for never called.

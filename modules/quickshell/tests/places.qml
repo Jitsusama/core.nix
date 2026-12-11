@@ -1,8 +1,8 @@
 // Where Reopen Them All puts each session back, run in Qt's own JavaScript
 // engine, the one the shell runs it in, and how fast it may go. The
 // `reopening-finds-each-screen` check copies modules/quickshell/Places.js,
-// Reopening.js, GivingBack.js, Viewers.js, SessionLines.js and SessionStarts.js beside this
-// file and runs `qml -platform offscreen places.qml`. Each case is one a
+// Reopening.js, GivingBack.js, Viewers.js, SessionLines.js, SessionReturns.js and
+// SessionStarts.js beside this file and runs `qml -platform offscreen places.qml`. Each case is one a
 // boot or a dock can make: the same monitor on another connector, a screen gone, and
 // a place kept before screens were named by what they are. Long because
 // every case runs in the one engine the check starts, so splitting it
@@ -13,6 +13,7 @@ import "GivingBack.js" as GivingBack
 import "Places.js" as Places
 import "Reopening.js" as Reopening
 import "SessionLines.js" as SessionLines
+import "SessionReturns.js" as SessionReturns
 import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
 
@@ -2388,6 +2389,71 @@ QtObject {
         const unkept = { go: [], waits: "the boot before this one kept no places" };
         expect("where the boot before kept no places they wait for his press, which is said",
             [booted({ kept: {} }), booted({ kept: undefined })], [unkept, unkept]);
+
+        // Who brings each back, by what its node says of its return as the
+        // agents daemon lays it on its entry (SessionReturns.js): the shell
+        // by itself only one its node leaves to it that ran in no fence, his
+        // press also one that ran in a fence, and nothing here one whose
+        // node and record don't agree on a fence.
+        const returns = by => ({ id: `s-${by}`, way: "boot", returning: { state: "waits", by } });
+        const each = [returns("node"), returns("shell"), returns("press"), returns("none"),
+            returns("both"), { id: "s-unsaid", way: "boot" },
+            { id: "s-let-go", way: "boot", returning: { state: "let-go" } },
+            { id: "s-empty", way: "boot", returning: {} }];
+        expect("who brings each back is read as one of four, and as nobody's word where its "
+            + "record says none of them", each.map(one => SessionReturns.by(one)),
+            ["node", "shell", "press", "none", "", "", "", ""]);
+        expect("a boot's own walk brings none that ran in a fence and none nothing here may "
+            + "begin", each.map(one => SessionReturns.comes(one, false)),
+            [true, true, false, false, true, true, true, true]);
+        expect("his press brings one that ran in a fence too, and still none nothing here "
+            + "may begin", each.map(one => SessionReturns.comes(one, true)),
+            [true, true, true, false, true, true, true, true]);
+        expect("only one its node begins is asked no start",
+            each.map(one => SessionReturns.nodes(one)),
+            [true, false, false, false, false, false, false, false]);
+        expect("one left says why, by which of the two it is",
+            [SessionReturns.left(returns("press")), SessionReturns.left(returns("none"))],
+            ["it ran in a fence, which only his press begins it in again",
+                "nothing here may begin it, its node and its record not saying one fence it "
+                + "ran in, as its row says"]);
+        // Its node's first look of the boot: read off this machine's record
+        // alone, found as here or by its name, and waited on while its node
+        // hasn't said its machines, or says the look isn't over and one the
+        // boot ended here says no return yet.
+        const overSaid = (machines, machine) => {
+            const over = SessionReturns.lookOver(machines, machine);
+            return over === undefined ? "unsaid" : over === null ? "unheard" : over;
+        };
+        expect("the first look is this machine's node's word, or nobody's",
+            [overSaid([{ name: "reef", first_look_over: true },
+                { name: "dory", here: true, first_look_over: false }], ""),
+                overSaid([{ name: "dory", here: true, first_look_over: true }], ""),
+                overSaid([{ name: "dory", first_look_over: true }], "dory"),
+                overSaid([{ name: "dory", here: true }], "dory"),
+                overSaid([{ name: "dory", here: true, first_look_over: "no" }], ""),
+                overSaid([{ name: "reef", first_look_over: false }], "dory"),
+                overSaid([{ name: "", first_look_over: false }], ""),
+                overSaid([], "dory"), overSaid(null, "dory")],
+            [false, true, true, "unsaid", "unsaid", "unsaid", "unsaid", "unsaid", "unheard"]);
+        const unsaidHere = [returns("shell"), { id: "s-unsaid", way: "boot" }];
+        const unsaidFar = [returns("shell"),
+            { id: "s-far", way: "boot", machine: "lighthouse" }];
+        const unheld = [returns("shell"), returns("node")];
+        const heldNow = [{ id: "s-held", way: "boot",
+            returning: { state: "asked", by: "node", hold: "h-new" } }];
+        expect("a boot's walk waits on a look not over while one here says no return, or is "
+            + "its node's to begin and names no hold yet, and on nothing once it is over, "
+            + "where its node says neither, where only one held elsewhere says none, or "
+            + "where each its node begins names its hold; and on a node that hasn't said "
+            + "its machines, whatever the boot ended",
+            [SessionReturns.awaited(false, unsaidHere), SessionReturns.awaited(true, unsaidHere),
+                SessionReturns.awaited(undefined, unsaidHere),
+                SessionReturns.awaited(false, unsaidFar), SessionReturns.awaited(false, []),
+                SessionReturns.awaited(null, unsaidFar), SessionReturns.awaited(null, []),
+                SessionReturns.awaited(false, unheld), SessionReturns.awaited(true, unheld),
+                SessionReturns.awaited(false, heldNow)],
+            [true, false, false, false, false, true, true, true, false, false]);
 
         // What the node is asked where a session is begun again through
         // it, and how its answers and its holds are read (Sessions.qml's

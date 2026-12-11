@@ -203,9 +203,11 @@ of two answers, which takes the portal running the program that copies a
 look's whole file out of its quest's folder, here the one his launcher
 runs, and handing the opener the copy and never the path the look names;
 unless Return on that row lists the look's answers under a row that opens
-it, `-` puts the list of looks back with that look still in it, Return
-again has its side, which says more than its rows hold, count the lines
-under them and say nothing yet of what Return does, Shift+Down pages it
+it, its side saying every step of an address wider than the side is, on
+more rows than one, which takes the portal breaking a word too long for a
+row where it would have cut it, `-` puts the list of looks back with that
+look still in it, Return again has its side, which says more than its
+rows hold, count the lines under them and say nothing yet of what Return does, Shift+Down pages it
 on to where it says that with the lines above counted, Shift+Up pages it
 back to its top, `jj` and Shift+Down have it say Return picks the second
 answer, and Return has the row under the line say its session is told he
@@ -476,6 +478,13 @@ RETURN_PICKS = 'Return: pick "The second room"'
 # What the last row of that side says while it holds more lines than it has
 # rows for, after their count, and its first once it is paged on.
 MORE_LINES = "more lines"
+# The one word of that side wider than it is, an address forty steps deep
+# as the stand-in says it, and how many of its steps may be read on no one
+# row: a break falls in a step at most once a row, and the side is wider
+# than a fifth of the word.
+DEEP_STEPS = [f"step-{step:02}" for step in range(1, 41)]
+DEEP = "https://tern.example/keys/" + "/".join(DEEP_STEPS)
+BROKEN_IN = 4
 LINES_ABOVE = "lines above"
 PICKED_IT = 'Keys for Rooms, Cut by the Node is told you picked "The second room"'
 # The address of the cell the fourth window is asked for, whose session's
@@ -1169,8 +1178,20 @@ def an_answer_picked(desk: Desk, pictures: Path, handed: Callable[[], list[str]]
     """
     held, shows = desk.held, desk.shows
     before = handed()
+
+    def broken() -> bool:
+        # Cut at the side's edge or shortened in its middle, the word
+        # would be one row that says fewer than half of its steps.
+        drawn = screen(desk.listening)
+        whole = sum(step in drawn for step in DEEP_STEPS)
+        return DEEP not in drawn and whole >= len(DEEP_STEPS) - BROKEN_IN
+
     press("-k", "Return")
     held(lambda: shows(OPENS_IT), "Return on a look that offers answers hadn't listed them")
+    held(
+        broken,
+        "a word wider than a look's side wasn't broken across rows with every step of it said",
+    )
     shot(pictures, "28c5-a-look-s-answers")
     press(*MINUS)
     held(

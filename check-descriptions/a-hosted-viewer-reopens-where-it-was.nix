@@ -28,5 +28,11 @@
   with no kept place are walked as listed; and his press joins one the node holds here in no
   window and tells it to carry on through its inbox, in words that name no restart and no
   reopening, as the first prompt of one it begins names none, where one a boot's own walk
-  brings is joined in a window classed as spawned and told nothing
+  brings is joined in a window classed as spawned and told nothing; and one its node says it
+  begins is asked no start and begun by no holder, with a window or none, waiting at his
+  press to be told to carry on, its window joined once its entry says the hold its node began
+  it in or lists it by its hold alone, begun through the node where its node comes to leave
+  it to the shell, left where its node leaves it to his press and no press began the walk,
+  and let go once it is listed no more; and his press on the row of one nothing here may
+  begin says so and begins none
 ''

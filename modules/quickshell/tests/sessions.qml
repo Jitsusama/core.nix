@@ -313,7 +313,7 @@ ShellRoot {
             root.markWhen];
         expect("the want bell sounds but while his keys are an hour still or his mark says away",
             JSON.stringify(bellsHeard) === "[0,1,[true,1,true],[false,2,true],[true,2,true],"
-                + '[false,3,true],["here_mark"]]',
+                + '[false,3,true],["here_mark","first_look_over"]]',
             JSON.stringify(bellsHeard));
         // Marked here and his keys an hour still again, the shell's own ten minutes saying
         // him here: held as the mark holds it, and said apart in the journal, so each
