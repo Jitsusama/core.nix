@@ -267,6 +267,24 @@ fn what_is_written_of_an_ask_for_entries_bounds_is_what_the_node_holds() {
     }
 }
 
+// How many asks for entries made over links a node answers at once
+// is a number laid by hand in the document too, which the end of a
+// link that asks paces itself by, and the refusal past it says it.
+#[test]
+fn what_is_written_of_entries_asked_over_links_at_once_is_said_once() {
+    let protocol = protocol();
+    for written in [
+        "Of such asks made over links a node answers 4 at once",
+        "`4 asks for a session's entries made over links are being answered",
+    ] {
+        assert_eq!(
+            protocol.matches(written).count(),
+            1,
+            "PROTOCOL.md says once: {written}"
+        );
+    }
+}
+
 // The document said a room's node is started as one no person works
 // on, twice: of who asks, and of a lend kept through a start. No
 // room's is, and a node is one only where its start says so, so a
