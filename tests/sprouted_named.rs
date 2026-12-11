@@ -304,6 +304,10 @@ fn a_sprout_naming_no_place_from_no_repository_is_asked_as_the_word_for_none() {
         ran.status.success(),
         "naming no place, from a home that is no repository to work in, it started: {said}"
     );
+    assert!(
+        said.contains("it names no place and was asked from no repository, so it begins with none"),
+        "its asker is told it begins with none, and why: {said}"
+    );
     std::fs::create_dir(home.path().join("none")).expect("a folder of that name");
     let ran = sprout_said(home.path(), &socket, &rules, &["make", "tea"]);
     let said = String::from_utf8_lossy(&ran.stderr);
