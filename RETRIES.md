@@ -934,3 +934,50 @@ the look that finds its wait over; and one with no tree whose hold
 kept no end is left as begun for ten minutes and marked after. A
 pin there: one whose hold was ended as asked, and one whose
 presence was written since its begin, are not marked.
+
+## 15. A Session's Entries Asked of Another Machine
+
+The person's own login asks a node for a session's entries, and a
+session the record shows on another machine is asked of that machine
+over the link that reaches it, whichever of the two dialled it
+(`src/node/entries.rs`; `Asks::entries` in `src/link/starts.rs`;
+PROTOCOL.md, where a session's entries are said as data). Nothing
+here loops and nothing is asked again. This section is here for
+what one ask may hold, and for how long.
+
+1. ONE ASK, NEVER AGAIN. The node puts the ask to the link once. An
+   ask the link's end doesn't take within 30 s (`ANSWERED_WITHIN`),
+   one whose link dropped first, and one that an end or a link too
+   old for it can't be handed are each refused to the asker, saying
+   which. The node asks no machine again: the person's program asks
+   again by its own hand.
+2. ONE OF FOUR TURNS, 385 SECONDS AT THE MOST. The ask takes one
+   of the 4 turns the person's login has for sessions here
+   (`HERE_AT_ONCE`) before it is put, and keeps it until its answer
+   is let go: up to 25 s for a link let rest to be dialled again
+   first (`DIALLED_WITHIN`), up to 30 s to be taken, then 330 s
+   (`LONGEST` and `LAST_WITHIN`) until the node hangs up on an
+   answer that hasn't ended. An ask past the four, far or near, is
+   refused at once in the busy words and never waits. ITS COST:
+   four far asks that are taken and never answered refuse the
+   entries of a session HERE for that long. While the link is
+   awaited and the ask is being put, neither its asker's hang-up
+   nor that clock is watched.
+3. TWO OVER ONE LINK. The other machine's end answers 2 at once
+   over one link (`AT_ONCE` in `src/link/entries.rs`) and its node 4
+   made over links in all (`AFAR_AT_ONCE`); one past either is
+   refused there, which the asker hears as the answer's end, after
+   it was told which machine is asked.
+4. NO MORE THAN EIGHT AHEAD. The other end says no more than eight
+   pieces ahead of those this end handed its asker (`RUN_WINDOW`;
+   over a link that machine dialled, `RUN_AHEAD` between this node
+   and the link's process too), so a reader that writes faster than
+   the asker reads waits there. This machine's end of the link
+   counts none of them: an end over there that keeps to no window
+   is held by nothing here but the answer's clock. The node does
+   count what a link that machine dialled writes it, and lets go
+   the ask of one that writes more than eight ahead.
+5. THE FAR READER ENDS WITH ITS ASKER. An asker that hangs up, and
+   the node's own hang-up at its clock, let the ask go over the
+   link, which ends that machine's reader, as the link's own end
+   does; that machine's node ends it at bounds of its own besides.

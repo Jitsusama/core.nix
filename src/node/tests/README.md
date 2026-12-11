@@ -719,12 +719,13 @@ areas sharing one would hide one from a reader:
   and a fifth refused at once, saying the count; an ask is held to
   ids and to this machine's sessions, no machine asked on.
 - `entries_asked.rs`: a session's entries asked of the machine
-  that runs it, over two real nodes joined by a link the asking
-  one dialled. That machine's reader answers, named in the
+  that runs it. Three cases join two real nodes by a link the
+  asking one dialled: that machine's reader answers, named in the
   answer's first line; what its node refuses ends the answer
   naming it; an asker that hangs up ends that reader and all it
-  started; and a session reached only by a link its own machine
-  dialled is refused, saying so.
+  started. The fourth is one node and a link the session's own
+  machine dialled, its end played by the case: the node hands it
+  the ask and sends on what it says.
 - `recall_start.rs`: a recall on a connection whose asker's start
   the node read none of as it took it up. It is refused in words of
   its own, told to connect again, and a connection made again is
