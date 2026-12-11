@@ -32,8 +32,11 @@ use crate::daemon;
 
 mod done;
 
-/// How long a source whose folder can't be watched waits before trying
-/// again, as a folder its program hasn't made yet.
+/// How long a source whose folder is there and can't be watched waits
+/// before trying again, and one whose folder isn't there where no
+/// folder above it can be watched either; and how often one whose
+/// folder isn't there looks for it with nothing said by the watch it
+/// keeps above ([`made_or_after`]).
 const AGAIN_AFTER: Duration = Duration::from_secs(60);
 
 /// How long after a change the node waits for more before reading, so a
@@ -933,8 +936,8 @@ impl Drop for Served {
 /// Keeps `kind`'s records read from `source` in `held`, telling `tell`
 /// each time they change: read once its folder is watched, then again
 /// after each change there, and watched again once the folder is made
-/// anew, or once one not there is made, or after [`AGAIN_AFTER`] while it
-/// can't be.
+/// anew, or once one not there is made ([`made_or_after`]), or after
+/// [`AGAIN_AFTER`] while it can't be.
 async fn keep(
     kind: String,
     source: Source,
@@ -1020,34 +1023,116 @@ async fn changed_or_passed(
     }
 }
 
-/// Waits until `folder` may have been made, as something changing in the
-/// nearest folder above it that is there says, or until `after` passes:
-/// a folder made after the node started, as the steer inboxes are at
-/// pi's first steer, is watched as soon as it's there rather than up to
-/// `after` later. One that is there but can't be watched waits `after`.
-async fn made_or_after(folder: &Path, after: Duration) {
-    let above = folder.ancestors().skip(1).find(|one| one.is_dir());
-    let (tell, mut told) = mpsc::unbounded_channel();
-    let watcher = above.filter(|_| !folder.exists()).and_then(|above| {
+/// A watch of the nearest folder there above one that isn't, kept for
+/// as long as that one is awaited.
+struct Above {
+    /// The folder watched.
+    on: PathBuf,
+    /// Which folder it was as the watch was made ([`which`]): one taken
+    /// away and made again under the same name is another, which this
+    /// watch may hear nothing of.
+    was: Which,
+    /// Told at each change in it.
+    told: mpsc::UnboundedReceiver<()>,
+    /// The watch, which lasts as long as this is kept.
+    _watcher: notify::RecommendedWatcher,
+}
+
+impl Above {
+    /// A watch of `on`, or none where it can't be watched.
+    fn watching(on: &Path) -> Option<Self> {
+        let was = which(on)?;
+        let (tell, told) = mpsc::unbounded_channel();
         let mut watcher = crate::watching::watcher(move |_: notify::Result<notify::Event>| {
-            // Nothing hears this once the wait is over.
+            // Nothing hears this once the watch is let go.
             let _ = tell.send(());
         })
         .ok()?;
         watcher
-            .watch(above, notify::RecursiveMode::NonRecursive)
+            .watch(on, notify::RecursiveMode::NonRecursive)
             .ok()?;
-        Some(watcher)
-    });
-    let Some(watcher) = watcher else {
+        Some(Self {
+            on: on.to_owned(),
+            was,
+            told,
+            _watcher: watcher,
+        })
+    }
+
+    /// Whether this watches `nearest` as it is now.
+    fn watches(&self, nearest: Option<&Path>) -> bool {
+        nearest == Some(self.on.as_path()) && which(&self.on) == Some(self.was)
+    }
+}
+
+/// Which folder one is: its device and number, and when it was made
+/// where the system says, since a number freed by a folder taken away
+/// may be given to the next one made.
+type Which = (u64, u64, Option<std::time::SystemTime>);
+
+/// Which folder `folder` is, where it can be looked at.
+fn which(folder: &Path) -> Option<Which> {
+    use std::os::unix::fs::MetadataExt as _;
+    let about = fs::metadata(folder).ok()?;
+    Some((about.dev(), about.ino(), about.created().ok()))
+}
+
+/// Waits until `folder`, which couldn't be watched, may be. Where it
+/// isn't there it waits until it is, by ONE watch of the nearest folder
+/// above it that is there, kept through every change there that didn't
+/// make it, and made anew only where a nearer folder has been made or
+/// the one watched is no longer the nearest, or the same: a folder made
+/// after the node started, as the steer inboxes are at pi's first
+/// steer, is watched as soon as it's there, and one no program ever
+/// makes costs one watch for as long as its kind is served. Each
+/// `after` with nothing said it looks again, by that watch where it
+/// still watches: a folder mounted over the one watched, or one left
+/// behind as a folder above it was renamed, says nothing to its watch,
+/// and is found so within `after`. Until 11 December 2026 each wait
+/// made its watch anew, at each change above and each `after` with
+/// none, for as long as the node ran. Where it is there and can't be
+/// watched, or no folder above it can be, it waits `after`, as nothing
+/// says sooner that it may be.
+async fn made_or_after(folder: &Path, after: Duration) {
+    if folder.exists() {
         tokio::time::sleep(after).await;
         return;
-    };
-    // Made while the watch above was being set up, it's there to watch.
-    if !folder.exists() {
-        let _ = tokio::time::timeout(after, told.recv()).await;
     }
-    drop(watcher);
+    let mut above: Option<Above> = None;
+    loop {
+        let nearest = folder.ancestors().skip(1).find(|one| one.is_dir());
+        if !above.as_ref().is_some_and(|kept| kept.watches(nearest)) {
+            above = nearest.and_then(Above::watching);
+            if above.is_some() {
+                // Looked at again: a folder made while the watch was
+                // being set up said nothing to it.
+                continue;
+            }
+        }
+        let Some(kept) = above.as_mut() else {
+            tokio::time::sleep(after).await;
+            return;
+        };
+        if folder.exists() {
+            return;
+        }
+        match tokio::time::timeout(after, kept.told.recv()).await {
+            // Nothing said for `after`: looked at again all the same,
+            // by the watch kept where it still watches, since a
+            // folder mounted over or left behind says nothing to it.
+            Err(_) => continue,
+            Ok(None) => {
+                // The watch ended by itself, so nothing says what is
+                // made.
+                tokio::time::sleep(after).await;
+                return;
+            }
+            Ok(Some(())) => {}
+        }
+        // A burst of changes is looked at once.
+        tokio::time::sleep(SETTLED_AFTER).await;
+        while kept.told.try_recv().is_ok() {}
+    }
 }
 
 /// `read`, keeping each record `held` had that differs from its new read
