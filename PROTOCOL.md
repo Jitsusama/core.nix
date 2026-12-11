@@ -6547,9 +6547,16 @@ Three seams shape a link:
   now. Heard ahead of a `Machine` the worker said before it, the
   word is weighed by that one's `links` (`Machine`, above). The
   word may say the session's id, the
-  addresses it goes by, eight at most, no groups, `relayedFrom`, a
+  addresses it goes by, no groups, `relayedFrom`, a
   state and a title, an id or an address 128 bytes at most, and
-  nothing beside. One that says a fence, a lease, a holder, a
+  nothing beside. Eight addresses are kept: of more, the first, the
+  session's own and those said last, as a worker of this build
+  lists them, each judged as an address before any is let go; and
+  the log says once a link that the worker tells more than a row
+  keeps, with how many it said and how many are kept. One that
+  lists more than 64, as many as a presence is judged by, is
+  dropped whole, none of its names judged. One that says a fence,
+  a lease, a holder, a
   starter, a hold stood in before, a return or any field else is
   dropped whole, a list of no leases
   being none, as a hold before or a return said in a shape the node
@@ -6594,8 +6601,10 @@ Three seams shape a link:
   them, its session's own and those said last, so a session that
   has taken a ninth name is told still. Where another session goes
   by the address it signs with, the first is the next it lists. A
-  worker from before that lists all of them, and its maker drops the
-  word whole where they are more than eight. It ends one as any
+  worker from before that lists all of them. A maker from before
+  that drops such a word whole where they are more than eight, so a
+  worker cuts its list; a maker since keeps eight of it, so a
+  session shows there whichever end is the older. It ends one as any
   session it told, and tells them anew at once as the maker's
   `links` move.
   Where a
