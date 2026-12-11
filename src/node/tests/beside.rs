@@ -30,6 +30,15 @@ fn left_beside(link: &mut Shared<Memory>, dir: &Path, (session, cell): (&str, &s
     .expect("its cell left");
 }
 
+/// Judges `link`'s sessions again here, once no judgement a minute
+/// began apart still runs ([`judged_out`]): the cases here pass a
+/// minute by their own hand too, and one made beside it may land
+/// before it.
+fn judged_alone(link: &Shared<Memory>) {
+    judged_out(link);
+    link.read_sessions();
+}
+
 /// Has `session` run on skiff under `address`, as a carry's arrival
 /// starts it, or where `lives` says not, have ended there.
 fn runs(link: &Shared<Memory>, (session, address): (&str, &str), lives: bool) {
@@ -40,7 +49,7 @@ fn runs(link: &Shared<Memory>, (session, address): (&str, &str), lives: bool) {
                "at": jiff::Timestamp::now().to_string()}),
         lives,
     );
-    link.read_sessions();
+    judged_alone(link);
 }
 
 /// Has `session` stand on skiff under `address` in `state`, as its
@@ -54,7 +63,7 @@ fn stands_as(link: &Shared<Memory>, (session, address): (&str, &str), state: &st
                "at": jiff::Timestamp::now().to_string()}),
         state == "working",
     );
-    link.read_sessions();
+    judged_alone(link);
 }
 
 /// Has `session` stand yet on the room beside under `address`, as
@@ -68,7 +77,7 @@ fn lingers_beside(link: &Shared<Memory>, (session, address): (&str, &str)) {
                "busy": true, "state": "working", "quest": CARRIED,
                "at": jiff::Timestamp::now().to_string()}),
     );
-    link.read_sessions();
+    judged_alone(link);
 }
 
 /// What `s-harbour` stands as on `link` once the arrival just asked
@@ -286,7 +295,7 @@ async fn a_seat_carried_from_a_room_beside_brings_no_more_than_any_arrival() {
                "at": jiff::Timestamp::now().to_string()}),
         true,
     );
-    link.read_sessions();
+    judged_alone(&link);
     link.each_minute();
     assert!(
         link.cell_records().contains_key("cell:STAND1"),
@@ -455,7 +464,7 @@ async fn a_seat_carried_from_a_room_beside_renames_none_a_host_here_just_woke() 
                        "boot": store::folders::boot_id(),
                        "at": jiff::Timestamp::now().to_string()});
     link.store.start_here("s-native", woken, false);
-    link.read_sessions();
+    judged_alone(&link);
     let how = "woken by its host, its own pi yet to name itself";
     native_keeps_its_name(&link, dir.path(), how).await;
 }
@@ -480,7 +489,7 @@ async fn a_seat_carried_from_a_room_beside_renames_none_whose_wake_no_host_finis
                        "hosted": {"host": "work-background", "conversation": "c-native"},
                        "boot": boot, "at": long_ago.to_string()});
     link.store.start_here("s-native", woken, false);
-    link.read_sessions();
+    judged_alone(&link);
     let how = "woken by its host, its own pi yet to name itself";
     native_keeps_its_name(&link, dir.path(), how).await;
 }
@@ -498,7 +507,7 @@ async fn a_seat_carried_from_a_room_beside_renames_none_its_presence_alone_says_
                         "busy": false, "state": "parked", "quest": CARRIED,
                         "at": jiff::Timestamp::now().to_string()});
     link.store.start_here("s-native", parked, false);
-    link.read_sessions();
+    judged_alone(&link);
     let how = "running or parked as its presence here says now, which this node's record \
                doesn't hold";
     native_keeps_its_name(&link, dir.path(), how).await;
