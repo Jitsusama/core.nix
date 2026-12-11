@@ -109,9 +109,9 @@ impl LeftOut {
         }
         let within = match asked {
             None => String::new(),
-            Some(_) if told => format!(" with{realm} ahead of stops"),
+            Some(_) if told => format!(", with{realm} ahead of stops"),
             Some(asked) => format!(
-                " with --realm ahead of stops and the realm it was asked in, said here as {}",
+                ", with --realm ahead of stops and the realm it was asked in, said here as {}",
                 near(asked)
             ),
         };
@@ -137,9 +137,10 @@ const PERHAPS: &str = "(perhaps not to the letter)";
 /// Whether a line can tell `word` to the letter, as a word to type:
 /// it holds something, only the letters, digits and marks of ASCII
 /// that are drawn, but for a backslash, with single blanks between,
-/// and the line shows it [`unchanged`]. So one cut short, one holding a character no
-/// terminal draws, two blanks together or a blank at either end,
-/// which no eye counts in a journal, isn't whole; nor is one holding
+/// and the line shows it [`unchanged`]. So one cut short, one
+/// holding a character no terminal draws, two blanks together or a
+/// blank at either end, which no eye counts in a journal, isn't
+/// whole; nor is one holding
 /// a letter from outside ASCII, which may be drawn as another's is,
 /// or not at all, for all this can tell; nor one of nothing, which a
 /// person types only knowing it is so; nor one holding a backslash,
@@ -182,7 +183,9 @@ fn near(word: &str) -> String {
 /// outside the quotes, where all of them read `\'` as a quote and
 /// `\\` as one backslash. Inside them fish alone reads a backslash
 /// as an escape, so a name holding `\'` would end the quotes there
-/// and run what follows.
+/// and run what follows. An empty run of quotes stands where a
+/// backslash opens or ends it or two stand together, and reads as
+/// nothing.
 fn worded(shown: &str) -> String {
     let parts: Vec<String> = shown
         .split('\\')
@@ -193,12 +196,16 @@ fn worded(shown: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+    use std::process::Command;
+
     use super::*;
     use crate::pause::SAID_MOST;
 
     const ASKED_AGAIN: &str = "so no copy is given it from here, and it is asked again in an \
                                hour while the stop stands";
     const NO_FOLDER: &str = "its node, asked first, said mycelium: no-folder";
+
     fn left(machine: &str, gift: Gift, said: Option<&str>) -> LeftOut {
         LeftOut {
             name: "stop-all-1".to_owned(),
@@ -303,14 +310,22 @@ mod tests {
              stop-all-1, typed on the machine that made it, whose word alone its node takes",
             "a realm of one plain word, as a plan names one, is typed as it is"
         );
+        // The one shape past the most a line keeps that its cut gives
+        // back as it is: told to the letter, so whole.
+        let fits = format!("{} ... {}", "a".repeat(SAID_MOST - 100), "b".repeat(100));
         assert_eq!(
-            left("a room", Gift::Stop, None).line(),
-            format!(
-                "left 'a room' out of the stop stop-all-1: its node takes no word of this \
-                 machine's, {ASKED_AGAIN}"
+            (
+                opening_of(&fits, "stop-all-1"),
+                drop_of(&fits, "stop-all-1", None)
             ),
-            "a whole name a shell would split is said in quotes with no copy held too, \
-             and with no mark, being to the letter"
+            (
+                format!("<4>left '{fits}' out of the resume of stop-all-1"),
+                format!(
+                    "a person ends such a copy by mycelium stops drop -- '{fits}' stop-all-1, \
+                     typed on the machine that made it, whose word alone its node takes"
+                )
+            ),
+            "a long name the line shows whole is said with no mark and its drop spelled out"
         );
     }
 
@@ -384,9 +399,9 @@ mod tests {
                 not("stop-all-1 x"),
             ),
             // Blanks no eye counts: one that is no space, two
-            // together and one at an end. The last two and the long
-            // name alone are of ASCII, so they alone show that a name
-            // the line changes isn't whole.
+            // together and one at an end. The last two and the three
+            // long names above alone are of ASCII, so they alone show
+            // that a name the line changes isn't whole.
             ("a\u{a0}room", stop, not("a room"), stop.to_owned()),
             ("a  room", stop, not("a room"), stop.to_owned()),
             ("room ", stop, not("room"), stop.to_owned()),
@@ -412,6 +427,11 @@ mod tests {
                 "room".to_owned(),
                 perhaps(r"stop'\\'all"),
             ),
+            // A backslash at either end and two together: each
+            // stands outside quotes, with none dropped.
+            (r"room\", stop, perhaps(r"room'\\'"), stop.to_owned()),
+            (r"\room", stop, perhaps(r"'\\'room"), stop.to_owned()),
+            ("room", r"a\\b", "room".to_owned(), perhaps(r"a'\\''\\'b")),
             // Nothing drawn, and nothing at all.
             ("\u{200b}", "\u{ad}\u{fe0f}", not(""), not("")),
             ("", stop, perhaps(""), stop.to_owned()),
@@ -428,21 +448,18 @@ mod tests {
                 perhaps("room\u{2019} out of the resume of stop-all-1"),
                 stop.to_owned(),
             ),
-            // A notehead that is blank by design and one that is no
-            // character: neither is in a list of what isn't drawn,
-            // so each is shown as it is.
+            // A notehead that is blank by design is in no list of
+            // what isn't drawn, so it is shown as it is. What is no
+            // character would hide the line from who reads the
+            // journal, so it breaks the name as a control does.
             (
                 "room\u{1d159}",
                 stop,
                 perhaps("room\u{1d159}"),
                 stop.to_owned(),
             ),
-            (
-                "room\u{ffff}",
-                stop,
-                perhaps("room\u{ffff}"),
-                stop.to_owned(),
-            ),
+            ("room\u{ffff}", stop, not("room"), stop.to_owned()),
+            ("ro\u{fdd0}om", stop, not("ro om"), stop.to_owned()),
         ] {
             assert_eq!(
                 opening_of(machine, name),
@@ -458,6 +475,19 @@ mod tests {
                  it, for {machine:?} {name:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_whole_name_a_shell_would_split_is_quoted_unmarked_with_no_copy_held() {
+        assert_eq!(
+            left("a room", Gift::Stop, None).line(),
+            format!(
+                "left 'a room' out of the stop stop-all-1: its node takes no word of this \
+                 machine's, {ASKED_AGAIN}"
+            ),
+            "a whole name a shell would split is said in quotes with no copy held too, \
+             and with no mark, being to the letter"
+        );
     }
 
     #[test]
@@ -509,7 +539,7 @@ mod tests {
         const AFTER: &str = ", and after a -- with the machine's name and the stop's whole, \
                              neither taken from a name this line marks";
         let by = "a person ends such a copy by mycelium stops drop, typed on the machine \
-                  that made it with --realm";
+                  that made it, with --realm";
         let said = " ahead of stops and the realm it was asked in, said here as";
         for (machine, realm, within) in [
             (
@@ -567,6 +597,99 @@ mod tests {
                  where it doesn't says it in quotes that end it, marked as a name is, \
                  for {machine:?} {realm:?}"
             );
+        }
+    }
+
+    /// `quoted` as sh, bash, zsh, dash and fish each read it, where
+    /// it holds only what all of them read alike: what stands in
+    /// single quotes, as it is, and outside them a backslash ahead
+    /// of a quote or of a backslash, as that one character. Nothing
+    /// where it holds anything else: a backslash inside quotes,
+    /// which fish reads as an escape, quotes left open, or a bare
+    /// character, which a shell may read as more than itself.
+    fn read_alike(quoted: &str) -> Option<String> {
+        let mut word = String::new();
+        let mut rest = quoted.chars();
+        while let Some(one) = rest.next() {
+            match one {
+                '\'' => loop {
+                    match rest.next()? {
+                        '\'' => break,
+                        '\\' => return None,
+                        inside => word.push(inside),
+                    }
+                },
+                '\\' => match rest.next()? {
+                    escaped @ ('\'' | '\\') => word.push(escaped),
+                    _ => return None,
+                },
+                _ => return None,
+            }
+        }
+        Some(word)
+    }
+
+    /// The shells a name in quotes is read back by: the build's own
+    /// sh, and each other the package names for the script's cases
+    /// (`PINEAPPLE_SCRIPT_SHELLS`, dash and busybox's sh there).
+    fn shells() -> Vec<PathBuf> {
+        let named = std::env::var("PINEAPPLE_SCRIPT_SHELLS").unwrap_or_default();
+        let others = named.split(':').filter(|shell| !shell.is_empty());
+        std::iter::once("sh")
+            .chain(others)
+            .map(PathBuf::from)
+            .collect()
+    }
+
+    #[test]
+    fn a_name_in_quotes_is_read_back_as_itself_and_runs_nothing() {
+        for shown in [
+            "",
+            "room",
+            "a room",
+            "it's",
+            "''",
+            r"a\';id;\'",
+            r"room\",
+            r"\room",
+            r"a\\b",
+            r"\",
+            r"'\",
+            r"\'",
+            "x $(echo ran)",
+            "a' $(echo ran) '",
+            "`echo ran`",
+            "$HOME;echo ran",
+            "a\"b",
+            "-n",
+            "%s*?[a]~",
+            "b\u{fc}ro",
+        ] {
+            let quoted = worded(shown);
+            assert_eq!(
+                read_alike(&quoted).as_deref(),
+                Some(shown),
+                "a name in quotes holds only what sh, bash, zsh, dash and fish read alike, \
+                 no backslash inside its quotes and none outside them but ahead of a \
+                 quote or a backslash, and reads back as the name: {quoted}"
+            );
+            for shell in shells() {
+                let read = Command::new(&shell)
+                    .arg("-c")
+                    .arg(format!("printf %s {quoted}"))
+                    .output()
+                    .expect("the shell runs");
+                assert_eq!(
+                    (
+                        String::from_utf8_lossy(&read.stdout).as_ref(),
+                        read.status.code()
+                    ),
+                    (shown, Some(0)),
+                    "{} reads {quoted} back as the one word it was made from, and runs \
+                     nothing of it",
+                    shell.display()
+                );
+            }
         }
     }
 }
