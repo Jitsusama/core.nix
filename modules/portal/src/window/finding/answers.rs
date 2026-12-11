@@ -105,7 +105,7 @@ impl<Out: Write> Window<Out> {
         // A finder put away is forgotten, and so lists neither.
         if matches!(
             self.finding.lists,
-            Lists::Search | Lists::All | Lists::Quest | Lists::Looks
+            Lists::Search | Lists::All | Lists::Quest | Lists::Looks | Lists::Look
         ) {
             // A thread that has gone leaves the lines as last read.
             let _ = self.gathers.send(Asked::Lines);

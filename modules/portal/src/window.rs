@@ -2939,6 +2939,7 @@ mod tests {
             address: "MIRROR".to_owned(),
             names: answer::Names::Look("L30".to_owned()),
             raised: Some(3),
+            picked: None,
         };
         let by = "The Mirror Builds".to_owned();
         let told: Vec<Tell> = opened.lowered.try_iter().collect();
@@ -2992,6 +2993,7 @@ mod tests {
                 address: "MIRROR".to_owned(),
                 names: answer::Names::Look("L30".to_owned()),
                 raised: Some(3),
+                picked: None,
             },
             by: "The Mirror Builds".to_owned(),
         };
@@ -3001,7 +3003,7 @@ mod tests {
         // One that wants more than to be seen stays, and so does
         // one whose session the node holds no cell for.
         opened.type_in("jdd");
-        let wants = "it wants an answer of yours: nothing here gives one yet";
+        let wants = "it wants an answer of yours: Return lists them";
         assert_eq!(under(&opened), wants);
         opened.type_in("jdd");
         assert_eq!(under(&opened), "nothing here can tell s9 you saw it");
@@ -3026,6 +3028,99 @@ mod tests {
         opened.returns(Instant::now() + Duration::from_secs(2));
         let opens = opened.browsed.try_iter().count();
         assert_eq!(opens, 1, "Return answered an ask no look made");
+    }
+
+    #[test]
+    fn return_on_a_look_that_offers_choices_lists_them_and_a_pick_tells_its_session() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "Looks");
+        // One look a presence says, as it is raised the `raised`th
+        // time, and another under it that asks only to be seen.
+        let listing = |raised: u64, choices: Value| {
+            let look = |id: &str, minute: u8, asks: Value| {
+                json!({"id": id, "title": format!("The plan {id}"), "kind": "page",
+                "target": "https://tern.example/plan", "state": "waiting",
+                "asks": asks != json!([]), "choices": asks, "raised": raised,
+                "at": format!("2026-12-08T11:{minute:02}:00Z")})
+            };
+            let looks = [look("L30", 30, choices), look("L20", 20, json!([]))];
+            let session = json!({"key": "session:s2", "presence": {"looks": looks}});
+            Told::Reach(Answered::Lines(Some(vec![session])))
+        };
+        let picks = json!([{"label": "Keep It"}, {"label": "Roll It Back"}]);
+        let heard = listing(3, picks.clone());
+        opened.window.hear(heard).expect("it hears");
+        opened.window.opener = Some("opens-it");
+        let told = |opened: &Opened| opened.lowered.try_iter().collect::<Vec<Tell>>();
+        let pick = |raised: u64, label: &str| Tell {
+            answer: answer::Answer {
+                address: "MIRROR".to_owned(),
+                names: answer::Names::Look("L30".to_owned()),
+                raised: Some(raised),
+                picked: Some(Box::new(answer::Pick {
+                    value: label.to_owned(),
+                    label: label.to_owned(),
+                })),
+            },
+            by: "The Mirror Builds".to_owned(),
+        };
+        // Return goes a level in: the float is titled by the look,
+        // its first row opens it and its choices stand under that,
+        // so a Return pressed twice tells nobody a thing.
+        let went = Instant::now() + Duration::from_secs(2);
+        opened.returns(went);
+        let titled = opened.starting("The plan L30");
+        assert!(titled.ends_with("  3 of 3"), "titled by the look: {titled}");
+        assert_eq!(opened.rested_on(), "Open it");
+        opened.returns(went + Duration::from_secs(2));
+        assert_eq!(opened.browsed.try_iter().count(), 1, "it wasn't opened");
+        assert_eq!(told(&opened), [], "opening it answered it");
+        // A choice is told to its session by the look's id and the
+        // raising he read, and he is back in the list of looks, on
+        // its row.
+        opened.type_in("jj");
+        assert_eq!(opened.rested_on(), "Roll It Back");
+        opened.returns(went + Duration::from_secs(4));
+        assert_eq!(told(&opened), [pick(3, "Roll It Back")]);
+        let telling = "telling The Mirror Builds you picked \"Roll It Back\"";
+        assert_eq!(under(&opened), telling);
+        let rests = |opened: &Opened| opened.rested_on().contains("The plan L30");
+        assert!(rests(&opened), "left its row: {}", opened.rested_on());
+        let lowered = |went| {
+            let by = "The Mirror Builds".to_owned();
+            let picked = Some("Roll It Back".to_owned());
+            Told::Opened(Pointed::Seen(answer::Lowered { by, went, picked }))
+        };
+        opened.window.hear(lowered(Ok(()))).expect("it hears");
+        let is_told = "The Mirror Builds is told you picked \"Roll It Back\"";
+        notes(&opened, &[is_told]);
+        let refused = Err("MIRROR asks something else now".to_owned());
+        opened.window.hear(lowered(refused)).expect("it hears");
+        let unsaid = "couldn't tell The Mirror Builds you picked \"Roll It Back\": \
+                      MIRROR asks something else now";
+        notes(&opened, &[unsaid]);
+        // `-` goes out with nothing sent.
+        opened.returns(went + Duration::from_secs(6));
+        opened.type_in("j-");
+        assert!(rests(&opened), "left its row: {}", opened.rested_on());
+        assert_eq!(told(&opened), [], "going out answered it");
+        // A look raised again while he reads its answers, or one
+        // that has gone, is another: nothing is sent, and it says so.
+        opened.returns(went + Duration::from_secs(8));
+        opened.window.hear(listing(4, picks)).expect("it hears");
+        opened.type_in("j");
+        assert_eq!(opened.rested_on(), "Keep It");
+        opened.returns(went + Duration::from_secs(10));
+        let another = "The Mirror Builds asks something else now: nothing was sent";
+        assert_eq!(under(&opened), another);
+        opened.returns(went + Duration::from_secs(12));
+        opened.window.hear(listing(4, json!([]))).expect("it hears");
+        opened.type_in("j");
+        opened.returns(went + Duration::from_secs(14));
+        assert_eq!(under(&opened), another, "it offers no choice now");
+        assert_eq!(told(&opened), [], "a look he didn't read was answered");
     }
 
     #[test]
@@ -3140,6 +3235,7 @@ mod tests {
             address: "MIRROR".to_owned(),
             names: answer::Names::Want("look@2026-12-08T11:00:00.000Z".to_owned()),
             raised: Some(2),
+            picked: None,
         };
         let by = "The Mirror Builds".to_owned();
         assert_eq!(told(&opened), [Tell { answer, by }]);
@@ -3147,8 +3243,8 @@ mod tests {
         assert_eq!(told(&opened), [], "told twice of one opening");
         // How telling it went is said by the cell's name.
         let lowered = |went| {
-            let by = "The Mirror Builds".to_owned();
-            Told::Opened(Pointed::Seen(answer::Lowered { by, went }))
+            let (by, picked) = ("The Mirror Builds".to_owned(), None);
+            Told::Opened(Pointed::Seen(answer::Lowered { by, went, picked }))
         };
         // Told, the list is asked for again, so the row leaves once
         // the node no longer says it; refused, it stands as it was.
@@ -3165,9 +3261,12 @@ mod tests {
         );
         let unsaid = "couldn't tell The Mirror Builds you saw it: MIRROR asks something else now";
         notes(&opened, &[unsaid]);
-        // A look that offers him a choice waits for it, opened or not.
+        // A look that offers him a choice waits for it, opened or
+        // not: Return lists its answers, and on the first row of
+        // those opens it as it did.
         opened.type_in("j");
         opened.returns(went + Duration::from_secs(4));
+        opened.returns(went + Duration::from_secs(5));
         opened.window.hear(ended(pull, Ok(()))).expect("it hears");
         assert_eq!(
             opened.browsed.try_iter().count(),
@@ -3178,7 +3277,7 @@ mod tests {
         // Two presses of one row are two openings, each answered by
         // its own end: the first's failing tells nothing, though the
         // second's page has yet to open, and the second's is told.
-        opened.type_in("k");
+        opened.type_in("-k");
         opened.returns(went + Duration::from_secs(6));
         opened.returns(went + Duration::from_secs(8));
         let failed = Err("opens-it ended with 3".to_owned());

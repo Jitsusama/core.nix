@@ -21,11 +21,14 @@ use terminal_kit::layout::{ITEMS, MARK, one_line, width, wrapped};
 use super::{Inks, PREVIEW, mark};
 use crate::cells::Standing;
 use crate::frame::{Frame, Style};
-use crate::looks::{Kind, Look};
+use crate::looks::{Kind, Look, answer};
 use crate::theme::Theme;
 
 /// The squares what follows an answer is set in from its label.
 const UNDER: u16 = 2;
+
+/// What Return does on a look whose answers are picked from here.
+const LISTS: &str = "pick an answer";
 
 /// Where a look's side may be drawn.
 #[derive(Clone, Copy, Debug)]
@@ -101,10 +104,11 @@ fn broken(said: &str, room: usize) -> Vec<String> {
 }
 
 /// What a look is in a word or a few: that it asks him to pick or
-/// wants words of his, and where those are given, since nothing here
-/// gives them; and else its kind.
+/// wants words of his, and where those are given, here only a pick
+/// of a look its session can be told of; and else its kind.
 fn kind(look: &Look) -> &'static str {
     match (look.kind, look.cut) {
+        _ if answer::offered(look) => "asks you to pick",
         _ if !look.offers.choices.is_empty() => "asks you to pick, in its cell",
         _ if look.offers.words => "wants your words, answered in its cell",
         (Kind::File, true) => "file, its start",
@@ -131,7 +135,10 @@ fn said(look: &Look, room: usize) -> Vec<Row> {
         side.say(Tone::Text, 0, told);
     }
     side.part();
-    if let Some(act) = &look.offers.act {
+    // Return opens a look but one whose answers it lists, a level
+    // in, where the first row opens it.
+    let listed = answer::offered(look).then_some(LISTS);
+    if let Some(act) = listed.or(look.offers.act.as_deref()) {
         side.say(Tone::Text, 0, &format!("Return: {act}"));
     }
     for choice in &look.offers.choices {
@@ -266,8 +273,8 @@ mod tests {
         let side = read(&said(&look(&told), 30));
         let whole = [
             "The bar at narrow widths",
-            "W asks you to pick, in its",
-            "  cell \u{b7} 12 min ago",
+            "W asks you to pick",
+            "  12 min ago",
             "",
             "The status bar keeps the model",
             "and the branch at",
@@ -275,7 +282,7 @@ mod tests {
             "At 76 columns it showed the",
             "folder alone.",
             "",
-            "Return: Try the Bar",
+            "Return: pick an answer",
             "Keep It",
             "  It stays as it is from",
             "  now on.",
@@ -295,6 +302,13 @@ mod tests {
         assert_eq!(rows[11], Row::Said(Tone::Strong, 0, "Keep It".to_owned()));
         let follows = "It stays as it is from".to_owned();
         assert_eq!(rows[12], Row::Said(Tone::Muted, UNDER, follows));
+        // One whose session nothing here can tell says where its
+        // answer is given, and what Return does with it still.
+        let mut afar = look(&told);
+        afar.address = None;
+        let side = read(&said(&afar, 30));
+        assert_eq!(side[1], "W asks you to pick, in its");
+        assert_eq!(side[10], "Return: Try the Bar");
     }
 
     #[test]
