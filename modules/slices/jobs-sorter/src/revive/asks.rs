@@ -7,6 +7,7 @@
 
 use super::asked::joined;
 use super::each::{Each, Groups, Of, Through};
+use super::floors;
 use super::{AGAIN, ALONE, mib};
 use crate::leftovers;
 use std::fs;
@@ -184,7 +185,8 @@ pub(super) struct Slice {
     cgroup: PathBuf,
     /// The groups under the cgroup that holds it, the user's service,
     /// while they are asked for idle cache: none where the slice's
-    /// path names nothing over it, or once they can't be listed.
+    /// path names nothing over it, or once they can't be listed for
+    /// want of leave.
     groups: Option<Groups>,
     tell: Tell,
     /// Whether the kernel takes an ask for cache alone, as far as is
@@ -340,14 +342,21 @@ impl Slice {
                     }
                     self.groups = Some(groups);
                 }
-                // What can't be listed once can't be later: the
-                // kernel's leave doesn't change under a running
-                // sorter. So the groups are looked for no more, and
-                // that is said once.
-                Err(unlisted) => said.push(format!(
+                // What can't be listed for want of leave can't be
+                // later: the kernel's leave doesn't change under a
+                // running sorter. So the groups are looked for no
+                // more, and that is said once.
+                Err(unlisted) if floors::lasting(&unlisted) => said.push(format!(
                     "The groups under the user's service can't be listed ({unlisted}), so \
                      idle cache is asked of the jobs slice alone until the sorter starts again."
                 )),
+                // Any other failure may pass, a service not there yet
+                // among them: the groups are looked for again at the
+                // next ask.
+                Err(unlisted) => {
+                    groups.unlisted(&unlisted, said);
+                    self.groups = Some(groups);
+                }
             }
         }
         let mut first = self.own(bytes, now);

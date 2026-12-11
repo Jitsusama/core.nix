@@ -194,19 +194,31 @@
 //! each group's own, and the groups beside it are asked on. A
 //! count that can't be read after the write leaves the group alone
 //! as a rise does, the test not having passed, unless the group is
-//! gone by then, which keeps no floor. One
-//! that refuses the write is asked no more while the sorter runs,
-//! and one whose files can't be read, or that doesn't count its
-//! floors taken from, is asked for none while that is so; each is
-//! said once, in a line of its own. What is asked the plain way is
-//! asked of the jobs slice and of no other group, so no ask of this
-//! takes a page of a program outside the jobs slice.
+//! gone by then, which keeps no floor.
+//!
+//! Only a refusal that can't pass takes a group out for as long as
+//! the sorter runs: a write refused for want of leave, or of words
+//! the kernel takes, since neither changes under a running sorter.
+//! A group gone by its write, its file there no more or answering
+//! «no such device», is passed over at that ask without a word, as
+//! one that ends mid-read is, and a group of its name is looked at
+//! again at the next: a slice's cgroup is there only while something
+//! runs in it, as tests/vm/admin/slices/asked-cache-vm-test.py has
+//! it. A write that fails any other way is that ask's failure, and
+//! the group is asked again at the next. One whose
+//! files can't be read, or that doesn't count its floors taken from,
+//! is asked for none while that is so. Each of these but the group
+//! gone is said once, in a line of its own. What is asked the plain
+//! way is asked of the jobs slice and of no other group, so no ask
+//! of this takes a page of a program outside the jobs slice.
 //!
 //! The user's service is the jobs slice's parent, read off the
 //! slice's path ([`Reviver::wide`] says why). Where no group under it
 //! may be asked, or they can't be listed, the ask for cache falls
 //! back to the jobs slice's own, by its own count, as it was at
-//! first, and that is said once. It falls back the same way, at that
+//! first, and that is said once. Groups that can't be listed for
+//! want of leave are looked for no more while the sorter runs; for
+//! any other reason, they are looked for again at the next ask. It falls back the same way, at that
 //! ask, where the user's service or a group over it holds under a
 //! mebibyte above its own floors before any group is asked: what is
 //! asked the plain way is asked inside the service too, so an ask

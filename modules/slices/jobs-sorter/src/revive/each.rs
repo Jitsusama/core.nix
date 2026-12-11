@@ -170,8 +170,9 @@ pub(super) struct Groups {
     /// answer or a floor taken from, doubled by each in a row up to
     /// [`ALONE`], as the jobs slice's own cache is.
     rows: BTreeMap<String, Row>,
-    /// The groups that refused a write, asked no more while the
-    /// sorter runs: what refuses doesn't pass.
+    /// The groups that refused a write for want of leave or of
+    /// words the kernel takes, asked no more while the sorter runs:
+    /// such a refusal doesn't pass.
     refused: BTreeSet<String>,
     /// What has been said once already, each by what it is of.
     told: BTreeSet<String>,
@@ -206,6 +207,20 @@ impl Groups {
         if self.told.insert(format!("{kind} {name}")) {
             said.push(line);
         }
+    }
+
+    /// Says once that the groups can't be listed, and `why`, where
+    /// that may pass.
+    pub(super) fn unlisted(&mut self, why: &io::Error, said: &mut Vec<String>) {
+        self.once(
+            "unlisted",
+            "",
+            format!(
+                "The groups under the user's service can't be listed ({why}), so idle cache \
+                 is asked of the jobs slice alone while that is so, which is said once."
+            ),
+            said,
+        );
     }
 
     /// Says once that no group may be asked.
@@ -447,11 +462,16 @@ impl Groups {
                     }
                 ))
             }
+            // The group ended between being weighed and being asked,
+            // as work does all the time: no ask is counted and
+            // nothing said, and a group of its name is looked at
+            // again at the next ask.
+            (Err(error), _) if floors::gone(&error) => Took::None,
             // The kernel took no ask, so none is counted, and the
             // group is asked no more: a group's leave to be written
             // and the kernel's words don't change under a running
             // sorter.
-            (Err(error), _) => {
+            (Err(error), _) if floors::lasting(&error) => {
                 self.once(
                     "refused",
                     name,
@@ -463,6 +483,22 @@ impl Groups {
                     said,
                 );
                 self.refused.insert(name.to_owned());
+                Took::None
+            }
+            // Anything else may pass, files open at once or memory
+            // for the write among them, so it is this ask's failure
+            // alone.
+            (Err(error), _) => {
+                self.once(
+                    "failed",
+                    name,
+                    format!(
+                        "{name} took no ask for {} MiB of idle cache ({error}), which is said \
+                         once: it is asked again at the next ask.",
+                        mib(bytes)
+                    ),
+                    said,
+                );
                 Took::None
             }
         }
@@ -478,7 +514,9 @@ impl Groups {
     /// asked. A group whose answer is short, or across whose ask a
     /// floor in it is taken from, is left alone as the jobs slice's
     /// own cache is, and the next is asked; one that refuses the
-    /// write is asked no more. Where those floors leave under a
+    /// write for good is asked no more, and one whose write fails
+    /// any other way is asked again at the next ask. Where those
+    /// floors leave under a
     /// mebibyte before any group is asked, none is, and the answer
     /// says so alone. Adds each line said once to `said`. Or why the
     /// groups can't be listed.
@@ -488,7 +526,7 @@ impl Groups {
         now: Instant,
         mut through: Through,
         said: &mut Vec<String>,
-    ) -> Result<Each, String> {
+    ) -> io::Result<Each> {
         let under = floors::under(&self.service)?;
         // Read before the walk too: floors over the groups that leave
         // under a mebibyte hold every ask of a group to nothing, so

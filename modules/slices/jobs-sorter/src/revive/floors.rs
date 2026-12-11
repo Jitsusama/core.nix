@@ -17,6 +17,27 @@ use std::path::{Path, PathBuf};
 /// asked for.
 pub(super) const DEEPEST: usize = 8;
 
+/// Linux's «no such device»: what a file of a cgroup removed since
+/// the file was opened answers a read or a write with, as our
+/// council's finding reasons from kernfs; no kernel was asked here.
+const ENODEV: i32 = 19;
+
+/// Whether `error` says the group a file or a folder was asked of is
+/// there no more.
+pub(super) fn gone(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::NotFound || error.raw_os_error() == Some(ENODEV)
+}
+
+/// Whether `error` is a refusal that doesn't pass while the sorter
+/// runs: no leave, or words the kernel doesn't take. Any other
+/// failure, of files open at once or of memory, may.
+pub(super) fn lasting(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::PermissionDenied | io::ErrorKind::InvalidInput
+    )
+}
+
 /// Why a group's files gave no figure.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Unread {
@@ -42,17 +63,24 @@ pub(super) struct Weighed {
 
 /// The text of `file` in the group at `folder`.
 fn text(folder: &Path, file: &str) -> Result<String, Unread> {
-    fs::read_to_string(folder.join(file)).map_err(|error| {
-        // A group counts its own memory while it has a memory.current;
-        // with that gone the group is, whichever file was read last.
-        let gone = error.kind() == io::ErrorKind::NotFound
-            && (file == "memory.current" || !counts(folder));
-        if gone {
-            Unread::Gone
-        } else {
-            Unread::Why(format!("its {file} can't be read: {error}"))
-        }
-    })
+    fs::read_to_string(folder.join(file)).map_err(|error| failed(folder, file, &error))
+}
+
+/// What a read of `file` in the group at `folder` that failed with
+/// `error` says of the group.
+pub(super) fn failed(folder: &Path, file: &str, error: &io::Error) -> Unread {
+    // A group counts its own memory while it has a memory.current;
+    // with that gone the group is, whichever file was read last. A
+    // file opened before the group ended says so of itself.
+    let gone = match error.kind() {
+        io::ErrorKind::NotFound => file == "memory.current" || !counts(folder),
+        _ => error.raw_os_error() == Some(ENODEV),
+    };
+    if gone {
+        Unread::Gone
+    } else {
+        Unread::Why(format!("its {file} can't be read: {error}"))
+    }
 }
 
 /// Whether the group at `folder` counts its own memory: one with no
@@ -106,9 +134,12 @@ fn listed(folder: &Path) -> io::Result<Vec<PathBuf>> {
 
 /// The same, of a group being weighed.
 fn inside(folder: &Path) -> Result<Vec<PathBuf>, Unread> {
-    listed(folder).map_err(|error| match error.kind() {
-        io::ErrorKind::NotFound => Unread::Gone,
-        _ => Unread::Why(format!("the groups inside it can't be listed: {error}")),
+    listed(folder).map_err(|error| {
+        if gone(&error) {
+            Unread::Gone
+        } else {
+            Unread::Why(format!("the groups inside it can't be listed: {error}"))
+        }
     })
 }
 
@@ -174,8 +205,8 @@ pub(super) fn taken(folder: &Path) -> Result<u64, Unread> {
 /// The groups directly under the group at `service` that count their
 /// own memory, by name and path, in the order of their names; or why
 /// they can't be listed.
-pub(super) fn under(service: &Path) -> Result<Vec<(String, PathBuf)>, String> {
-    let under = listed(service).map_err(|error| error.to_string())?;
+pub(super) fn under(service: &Path) -> io::Result<Vec<(String, PathBuf)>> {
+    let under = listed(service)?;
     Ok(under
         .into_iter()
         .filter_map(|path| Some((path.file_name()?.to_str()?.to_owned(), path)))

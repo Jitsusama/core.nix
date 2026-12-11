@@ -5,7 +5,7 @@
 //! and files that can't be read, with each line the reviver says
 //! held word for word.
 
-use super::cache::{ASKED, MIB, REST, denied, short, unknown};
+use super::cache::{ASKED, MIB, REST, denied, short};
 use super::held::short_by;
 use super::wide::{Answer, asking, cache, events, floors, group, loose, meets, plain, service};
 use super::*;
@@ -66,15 +66,45 @@ fn asked_twice(name: &str, answer: Answer) -> (Vec<(String, String)>, Vec<String
 }
 
 /// What the kernel hears over those two asks where `agents.slice` is
-/// asked at the first alone, and `background.slice` at both.
-fn agents_once() -> [(String, String); 5] {
+/// asked at the first alone, which it gives so many mebibytes of
+/// idle cache at, and `background.slice` at both.
+fn agents_once(gave: u64) -> [(String, String); 5] {
     [
         cache("agents.slice", 300 * MIB),
         cache("background.slice", 200 * MIB),
-        plain(ASKED - 500 * MIB),
+        plain(ASKED - (200 + gave) * MIB),
         cache("background.slice", 200 * MIB),
         plain(REST - 200 * MIB),
     ]
+}
+
+/// What the kernel hears over them where `agents.slice` is asked at
+/// both and gives nothing, and `background.slice` gives at both.
+fn agents_twice() -> [(String, String); 6] {
+    [
+        cache("agents.slice", 300 * MIB),
+        cache("background.slice", 200 * MIB),
+        plain(ASKED - 200 * MIB),
+        cache("agents.slice", 300 * MIB),
+        cache("background.slice", 200 * MIB),
+        plain(REST - 200 * MIB),
+    ]
+}
+
+/// The lines of those two asks where `background.slice` alone gave.
+const BACKGROUND_ALONE: [&str; 2] = [
+    "kswapd gave up reclaiming, 285 MiB short of its high marks, so background.slice gave \
+     back 200 MiB of idle cache above its floors and the jobs slice 370 MiB more off cache \
+     and programs alike to bring it back.",
+    "kswapd gave up reclaiming and stayed so 1 s after background.slice was asked for \
+     200 MiB and the jobs slice for 370 MiB, so background.slice gave back 200 MiB of idle \
+     cache above its floors and the jobs slice 253 MiB more off cache and programs alike to \
+     bring it back.",
+];
+
+/// The kernel's answer to an ask that fails with its error `kernel`.
+fn failing(kernel: i32) -> io::Result<()> {
+    Err(io::Error::from_raw_os_error(kernel))
 }
 
 /// What the kernel is told and what the reviver says at a give-up
@@ -365,7 +395,7 @@ fn a_floor_taken_from_across_a_groups_ask_takes_that_group_alone_out_and_names_i
     let (heard, said) = asked_twice("floor", taken);
     assert_eq!(
         heard,
-        agents_once(),
+        agents_once(300),
         "the group whose count of floors taken from rose across its ask is asked no more, \
          and the group whose count stood is asked at that ask and the next"
     );
@@ -403,7 +433,7 @@ fn a_count_of_floors_taken_from_that_cannot_be_read_after_an_ask_counts_as_risen
     let (heard, said) = asked_twice("unread-after", unread);
     assert_eq!(
         heard,
-        agents_once(),
+        agents_once(300),
         "a group whose count of floors taken from can't be read after its ask is left \
          alone as one whose count rose: the one test of the floors inside it didn't pass"
     );
@@ -434,7 +464,7 @@ fn a_group_gone_as_the_kernel_answers_its_ask_kept_no_floor_and_is_left_no_row()
     let (heard, said) = asked_twice("gone-after", of_agents(|group| fs::remove_dir_all(group)));
     assert_eq!(
         heard,
-        agents_once(),
+        agents_once(300),
         "the group that ended across its ask is asked once, there being none at the next"
     );
     assert_eq!(
@@ -503,56 +533,77 @@ fn a_short_answer_from_one_group_takes_that_group_alone_out() {
 
 #[test]
 fn a_group_that_refuses_the_write_is_said_once_and_asked_no_more() {
-    // No leave to write, words the kernel doesn't know, and no
-    // memory.reclaim to write to.
-    for (name, kernel) in [("denied", 13), ("unknown", 22), ("gone", 2)] {
-        let own = service(name);
-        loose(&own.0.join("agents.slice"), 300 * MIB);
-        loose(&own.0.join("background.slice"), 200 * MIB);
-        let refuses = of_agents(move |_| match kernel {
-            13 => denied(),
-            22 => unknown(),
-            kernel => Err(io::Error::from_raw_os_error(kernel)),
-        });
-        let (mut reviver, heard) = asking(&own.0, &[], refuses);
-        let began = Instant::now();
-        assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
-        assert!(
-            reviver.step(&laptop(23_044, 1), began + Duration::from_secs(1)),
-            "still standing at the next look: asked for the rest"
-        );
+    // No leave to write, and words the kernel doesn't know.
+    for (name, kernel) in [("denied", 13), ("unknown", 22)] {
+        let (heard, said) = asked_twice(name, of_agents(move |_| failing(kernel)));
         assert_eq!(
-            *heard.lock().unwrap(),
-            [
-                cache("agents.slice", 300 * MIB),
-                cache("background.slice", 200 * MIB),
-                plain(ASKED - 200 * MIB),
-                cache("background.slice", 200 * MIB),
-                plain(REST - 200 * MIB),
-            ],
+            heard,
+            agents_once(0),
             "the group that refuses is asked once, and the group beside it at that ask and \
              after"
         );
         let error = io::Error::from_raw_os_error(kernel);
         assert_eq!(
-            reviver.said,
+            said,
             [
                 format!(
                     "agents.slice took no ask for 300 MiB of idle cache ({error}), so it is \
                      asked for none until the sorter starts again."
                 )
                 .as_str(),
-                "kswapd gave up reclaiming, 285 MiB short of its high marks, so \
-                 background.slice gave back 200 MiB of idle cache above its floors and the \
-                 jobs slice 370 MiB more off cache and programs alike to bring it back.",
-                "kswapd gave up reclaiming and stayed so 1 s after background.slice was asked \
-                 for 200 MiB and the jobs slice for 370 MiB, so background.slice gave back \
-                 200 MiB of idle cache above its floors and the jobs slice 253 MiB more off \
-                 cache and programs alike to bring it back.",
+                BACKGROUND_ALONE[0],
+                BACKGROUND_ALONE[1],
             ],
             "the kernel's own word is in the one line, said once across the two asks"
         );
     }
+}
+
+#[test]
+fn a_group_gone_at_its_write_is_passed_over_without_a_word_and_looked_at_again() {
+    // No memory.reclaim to write to, and the «no such device» of a
+    // file whose cgroup was removed since it was opened.
+    for (name, kernel) in [("gone", 2), ("removed", 19)] {
+        let (heard, said) = asked_twice(name, of_agents(move |_| failing(kernel)));
+        assert_eq!(
+            heard,
+            agents_twice(),
+            "a group that answers error {kernel} at its write ended since it was weighed, \
+             and one of its name may run again: it is asked at the next ask too, not put \
+             out for as long as the sorter runs"
+        );
+        assert_eq!(
+            said, BACKGROUND_ALONE,
+            "nothing is said of a group that ended between being weighed and being asked, \
+             as work does all the time"
+        );
+    }
+}
+
+#[test]
+fn a_write_that_fails_another_way_is_said_once_and_the_group_asked_again() {
+    // Too many files open, which may pass.
+    let (heard, said) = asked_twice("passing", of_agents(|_| failing(24)));
+    assert_eq!(
+        heard,
+        agents_twice(),
+        "a failure that may pass is that ask's alone: the group is asked at the next"
+    );
+    let error = io::Error::from_raw_os_error(24);
+    assert_eq!(
+        said,
+        [
+            format!(
+                "agents.slice took no ask for 300 MiB of idle cache ({error}), which is said \
+                 once: it is asked again at the next ask."
+            )
+            .as_str(),
+            BACKGROUND_ALONE[0],
+            BACKGROUND_ALONE[1],
+        ],
+        "the kernel's own word is in one line across the two asks, which says the group is \
+         asked on"
+    );
 }
 
 #[test]

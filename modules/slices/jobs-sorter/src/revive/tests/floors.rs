@@ -8,6 +8,7 @@ use super::cache::{ASKED, MIB};
 use super::held::short_by;
 use super::wide::{asking, cache, floors, group, loose, meets, plain, service};
 use super::*;
+use crate::revive::floors::{Unread, failed};
 
 /// How many groups deep under a group asked the walk goes, which the
 /// chains of the last case are built to.
@@ -324,5 +325,37 @@ fn groups_past_the_deepest_walked_count_as_kept_and_that_is_said_once() {
         3,
         "and once, not again at the second ask: {:?}",
         reviver.said
+    );
+}
+
+#[test]
+fn a_read_that_answers_no_such_device_is_of_a_group_gone() {
+    let own = service("removed");
+    let read =
+        |file: &str, kernel: i32| failed(&own.0, file, &io::Error::from_raw_os_error(kernel));
+    for file in ["memory.current", "memory.stat", "memory.events"] {
+        assert_eq!(
+            read(file, 19),
+            Unread::Gone,
+            "a {file} that answers a read with no such device was taken for a fault of a \
+             group still there, which costs the group over it an ask and its one line"
+        );
+    }
+    assert_eq!(
+        read("memory.current", 2),
+        Unread::Gone,
+        "a group with no memory.current is gone"
+    );
+    let missing = io::Error::from_raw_os_error(2);
+    assert_eq!(
+        read("memory.stat", 2),
+        Unread::Why(format!("its memory.stat can't be read: {missing}")),
+        "a group that still counts its memory and has no memory.stat is not gone"
+    );
+    let fault = io::Error::from_raw_os_error(5);
+    assert_eq!(
+        read("memory.stat", 5),
+        Unread::Why(format!("its memory.stat can't be read: {fault}")),
+        "a read that fails any other way is a fault to say, of a group still there"
     );
 }

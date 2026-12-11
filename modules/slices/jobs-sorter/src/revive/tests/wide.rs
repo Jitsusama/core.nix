@@ -615,24 +615,39 @@ fn the_reviver_the_sorter_runs_writes_each_groups_own_file() {
     );
 }
 
-#[test]
-fn groups_that_cannot_be_listed_are_said_once_and_the_jobs_slice_asked_as_before() {
+/// A reviver on a kernel of 4 KiB pages asking of the jobs slice at
+/// `jobs`, and of the groups beside it where there are any, with
+/// what the kernel is told, which is of that slice and no other.
+fn of_jobs_alone(jobs: &Path) -> (Reviver, Heard) {
     let heard = Heard::default();
     let told = Arc::clone(&heard);
-    let mut reviver = Reviver::telling(
-        Path::new("no-such-service/jobs.slice"),
-        Some(4096),
-        Box::new(move |file, words| {
-            assert_eq!(
-                file,
-                Path::new("no-such-service/jobs.slice/memory.reclaim"),
-                "the one group there is to ask is the jobs slice"
-            );
-            told.lock().unwrap().push(plain(words.parse().unwrap()));
-            Ok(())
-        }),
-    )
-    .wide();
+    let reclaim = jobs.join("memory.reclaim");
+    let tell: Tell = Box::new(move |file, words| {
+        assert_eq!(
+            file, reclaim,
+            "the one group there is to ask is the jobs slice"
+        );
+        let heard = ("jobs.slice".to_owned(), words.to_owned());
+        told.lock().unwrap().push(heard);
+        Ok(())
+    });
+    (Reviver::telling(jobs, Some(4096), tell).wide(), heard)
+}
+
+/// The lines of a give-up's first two asks, a second apart, where the
+/// jobs slice has no memory.stat and is asked the plain way alone.
+const PLAINLY: [&str; 2] = [
+    "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice gave back \
+     570 MiB to bring it back.",
+    "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for 570 MiB, \
+     so the jobs slice gave back 453 MiB to bring it back.",
+];
+
+#[test]
+fn groups_that_cannot_be_listed_are_said_once_and_the_jobs_slice_asked_as_before() {
+    // A path no folder can have: the kernel refuses its words, which
+    // doesn't pass.
+    let (mut reviver, heard) = of_jobs_alone(Path::new("no\0such-service/jobs.slice"));
     let began = Instant::now();
     assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
     assert!(
@@ -642,7 +657,54 @@ fn groups_that_cannot_be_listed_are_said_once_and_the_jobs_slice_asked_as_before
     assert_eq!(
         *heard.lock().unwrap(),
         [plain(ASKED), plain(REST)],
-        "each ask is of the jobs slice, the plain way, where it has no memory.stat"
+        "each ask is of the jobs slice, the plain way, where its memory.stat can't be read"
+    );
+    let refused = fs::read_dir("no\0such-service").map(drop).unwrap_err();
+    assert_eq!(
+        reviver.said[0],
+        format!(
+            "The groups under the user's service can't be listed ({refused}), so idle cache \
+             is asked of the jobs slice alone until the sorter starts again."
+        ),
+        "a refusal that doesn't pass ends the asking of the groups, and its line says so"
+    );
+    assert_eq!(
+        reviver.said.len(),
+        3,
+        "that is said once, not again at the second ask: {:?}",
+        reviver.said
+    );
+}
+
+#[test]
+fn groups_that_cannot_be_listed_for_a_reason_that_may_pass_are_looked_for_at_the_next_ask() {
+    let own = own_dir("revive-wide-later");
+    let service = own.0.join("user@7.service");
+    let (mut reviver, heard) = of_jobs_alone(&service.join("jobs.slice"));
+    let began = Instant::now();
+    let at = |seconds| began + Duration::from_secs(seconds);
+    assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
+    assert!(
+        reviver.step(&laptop(23_044, 1), at(1)),
+        "still standing at the next look: asked for the rest"
+    );
+    // The service is there by the third ask, with a group to ask:
+    // one that counts 8 GiB as idle and holds 300 MiB above its floor.
+    group(&service, 0, 1 << 40, 0);
+    let jobs = service.join("jobs.slice");
+    group(&jobs, 8 * WHOLE, 8 * WHOLE, 8 * WHOLE - 300 * MIB);
+    assert!(reviver.step(&laptop(23_044, 1), at(6)), "and SPACED after");
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            plain(ASKED),
+            plain(REST),
+            cache("jobs.slice", 300 * MIB),
+            plain(WHOLE - 300 * MIB)
+        ],
+        "a service with no folder is looked for again at each ask, and a group under it \
+         asked for the idle cache it holds above its floors once it is there, not for the \
+         gibibyte of what its own memory.stat counts"
     );
     let gone = io::Error::from_raw_os_error(2);
     assert_eq!(
@@ -650,36 +712,23 @@ fn groups_that_cannot_be_listed_are_said_once_and_the_jobs_slice_asked_as_before
         [
             format!(
                 "The groups under the user's service can't be listed ({gone}), so idle cache \
-                 is asked of the jobs slice alone until the sorter starts again."
+                 is asked of the jobs slice alone while that is so, which is said once."
             )
             .as_str(),
-            "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
-             gave back 570 MiB to bring it back.",
-            "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
-             570 MiB, so the jobs slice gave back 453 MiB to bring it back.",
+            PLAINLY[0],
+            PLAINLY[1],
+            "kswapd gave up reclaiming and stayed so 5 s after the jobs slice was asked for \
+             453 MiB, so jobs.slice gave back 300 MiB of idle cache above its floors and \
+             the jobs slice 724 MiB more off cache and programs alike to bring it back.",
         ],
-        "that the groups can't be listed is said once, not again at the second ask"
+        "that the groups can't be listed is said once across the two asks that found it \
+         so, in words that end it at no restart"
     );
 }
 
 #[test]
 fn a_jobs_slice_with_no_group_over_it_is_asked_as_before() {
-    let heard = Heard::default();
-    let told = Arc::clone(&heard);
-    let mut reviver = Reviver::telling(
-        Path::new("jobs.slice"),
-        Some(4096),
-        Box::new(move |file, words| {
-            assert_eq!(
-                file,
-                Path::new("jobs.slice/memory.reclaim"),
-                "the one group there is to ask is the jobs slice"
-            );
-            told.lock().unwrap().push(plain(words.parse().unwrap()));
-            Ok(())
-        }),
-    )
-    .wide();
+    let (mut reviver, heard) = of_jobs_alone(Path::new("jobs.slice"));
     assert!(
         reviver.step(&laptop(23_044, 1), Instant::now()),
         "asked at once"
@@ -691,10 +740,7 @@ fn a_jobs_slice_with_no_group_over_it_is_asked_as_before() {
     );
     assert_eq!(
         reviver.said,
-        [
-            "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
-             gave back 570 MiB to bring it back."
-        ],
+        PLAINLY[..1],
         "no line speaks of a user's service where the slice's path names nothing over it"
     );
 }
