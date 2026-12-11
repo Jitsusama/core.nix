@@ -369,7 +369,7 @@ pub fn opens(look: &Look) -> Option<&str> {
     let target = look.target.as_str();
     let opens = match look.kind {
         Kind::Pull | Kind::Page => plain(target),
-        Kind::Here => here::reads(target) && here::stands(target) && here::holds(target),
+        Kind::Here => here::holds(target),
         Kind::File | Kind::There => false,
     };
     let fits = target.chars().count() <= crate::opener::MOST;

@@ -454,11 +454,11 @@ impl Guard {
                 .filter(|offer| !self.taken(offer))
                 .cloned()
                 .collect();
-            let afresh = crate::pass::judged_all(&here, judged, |offer| &offer.candidate.path);
+            let afresh = crate::pass::judged_all(&here, judged, |offer| offer.candidate.key());
             // Every offer on the disk ripens, whether this pass skips what a
             // cut one judged or not.
             let ripening = here.clone();
-            let here = crate::pass::left_to_judge(&here, judged, |offer| &offer.candidate.path);
+            let here = crate::pass::left_to_judge(&here, judged, |offer| offer.candidate.key());
             if afresh {
                 self.reached_short.remove(&device);
             }
@@ -620,7 +620,7 @@ impl Guard {
             journal: &mut self.journal,
             roots: here
                 .iter()
-                .map(|offer| (offer.candidate.path.clone(), offer.action.root().to_owned()))
+                .map(|offer| (offer.candidate.key(), offer.action.root().to_owned()))
                 .collect(),
             at: tick.wall,
             since,
