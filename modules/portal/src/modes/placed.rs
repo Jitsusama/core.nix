@@ -176,8 +176,8 @@ mod tests {
 
     use crossterm::event::{Event, KeyCode};
 
-    use super::super::tests::{letter, normal, noted};
-    use super::super::{Does, Mode, Modes};
+    use super::super::tests::{letter, line, normal, noted};
+    use super::super::{Does, Modes};
     use crate::pressed::{CONTROL, NONE, key, pressed};
 
     fn typed(words: &str) -> Vec<Event> {
@@ -186,13 +186,6 @@ mod tests {
 
     fn found(places: &[&str]) -> Result<Vec<String>, String> {
         places.iter().map(|place| Ok((*place).to_owned())).collect()
-    }
-
-    fn line(modes: &Modes) -> &str {
-        match &modes.mode {
-            Mode::Command(typed) => typed,
-            other => panic!("the line is gone: {other:?}"),
-        }
     }
 
     /// The command line as `said` is typed on it, the caret `back`
