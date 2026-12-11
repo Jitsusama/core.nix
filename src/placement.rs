@@ -6643,6 +6643,96 @@ pub(crate) mod tests {
         );
     }
 
+    /// As [`room_carrying`], its kit saying it was made `made` seconds
+    /// into 1970's count, as a record heard from its node says it.
+    fn room_made(name: &str, free: u64, path: &str, made: i64) -> Machine {
+        let mut one = room_carrying(name, free, path);
+        let mut said = serde_json::to_value(one.kit.as_ref().expect("a kit")).expect("said");
+        said["made"] = serde_json::json!(made);
+        one.kit = Some(serde_json::from_value(said).expect("a kit is heard"));
+        one
+    }
+
+    /// A second two days before these tests' now, and the same second
+    /// of the day after it.
+    const EARLIER: i64 = 1_793_080_830;
+    const LATER: i64 = EARLIER + 86_400;
+
+    // A kit of older sources that this node first heard after a newer
+    // one was weighed as the newer (said beside `Kits` on 10 December
+    // 2026), and a session sent to its room. A kit that says when it
+    // was made is weighed by that, whenever each was heard.
+    #[test]
+    fn a_kit_made_later_is_the_newer_though_it_was_heard_first() {
+        let realm = [
+            room_made("osprey", 30, "/nix/store/aaaa-kit-1", LATER),
+            room_made("tern", 40, "/nix/store/bbbb-kit-2", EARLIER),
+        ];
+        let kits = heard_in_turn(&realm[..1], &realm);
+        for work in [needing(vec![Need::Cloud]), needing(Vec::new())] {
+            assert_eq!(
+                drawn(&work, &realm, &kits, &Weights::STARTING),
+                ["osprey"],
+                "the room whose kit was made later, though tern's was heard after it"
+            );
+        }
+        assert_eq!(
+            drawn(
+                &needing(vec![Need::Cloud]),
+                &realm,
+                &Kits::default(),
+                &Weights::STARTING
+            ),
+            ["osprey"],
+            "and where this node has heard neither, as past the most it keeps"
+        );
+    }
+
+    // Whoever builds a kit comes to say when it was made at some
+    // change of theirs, so a kit that says it was built after every
+    // one that doesn't, whenever this node heard either.
+    #[test]
+    fn a_kit_that_says_when_it_was_made_is_newer_than_one_that_says_nothing() {
+        let realm = [
+            room_made("osprey", 30, "/nix/store/aaaa-kit-1", EARLIER),
+            room_carrying("tern", 40, "/nix/store/bbbb-kit-2"),
+        ];
+        let kits = heard_in_turn(&realm[..1], &realm);
+        assert_eq!(
+            drawn(
+                &needing(vec![Need::Cloud]),
+                &realm,
+                &kits,
+                &Weights::STARTING
+            ),
+            ["osprey"],
+            "the room whose kit says it, though tern's was heard after it"
+        );
+    }
+
+    // Sources are made before their kit is heard, so a kit dated past
+    // the day after now says a clock was wrong where it was built, and
+    // one believed would be the newest for good.
+    #[test]
+    fn a_kit_dated_past_tomorrow_is_read_as_one_that_says_nothing() {
+        let today = now().as_second();
+        let realm = [
+            room_made("osprey", 30, "/nix/store/aaaa-kit-1", today - 3_600),
+            room_made("tern", 40, "/nix/store/bbbb-kit-2", today + 86_400 + 60),
+        ];
+        let kits = heard_in_turn(&realm[..1], &realm);
+        assert_eq!(
+            drawn(
+                &needing(vec![Need::Cloud]),
+                &realm,
+                &kits,
+                &Weights::STARTING
+            ),
+            ["osprey"],
+            "the room whose kit's date can be so, though tern's says a later one"
+        );
+    }
+
     // A lent build says its cores and no more, and the rooms kept for
     // builds are made on whichever image they were: a run goes where the
     // most room is, whatever kit is there.

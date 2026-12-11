@@ -3225,6 +3225,28 @@ mod tests {
         }
     }
 
+    // Placement took the kit a node first heard latest for the newest,
+    // and one of older sources heard later for newer than it was:
+    // nothing a machine said told the two apart. A kit says when it
+    // was made where whoever built it laid that at its root.
+    #[test]
+    fn a_kit_says_when_it_was_made_as_the_first_line_at_its_root_says() {
+        for laid in ["1796774400", "1796774400\n", "1796774400\nof its sources\n"] {
+            assert_eq!(
+                said_made(Some(laid)),
+                Some(serde_json::json!(1_796_774_400_i64)),
+                "the seconds the first line of {laid:?} counts"
+            );
+        }
+        let said = serde_json::json!({"path": "/nix/store/kit", "tools": [], "made": 7});
+        let heard: Kit = serde_json::from_value(said.clone()).expect("a kit is heard");
+        assert_eq!(
+            serde_json::to_value(heard).expect("said again"),
+            said,
+            "and it is heard as it was said"
+        );
+    }
+
     // A test's tern judged busy by its builder's load had no room on a
     // busy builder, so a look at easing chose nothing it was to choose.
     #[test]
