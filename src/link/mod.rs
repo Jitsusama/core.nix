@@ -14361,6 +14361,7 @@ impl<S: Store> End<S> {
         let mut lives = None;
         let mut linked = None;
         let mut answered = None;
+        let mut left = LeftToTheirs::default();
         // What is held moves the record as it moves, so a send that fails
         // after it still leaves it to be kept as the link ends.
         for id in self.lines_that_cross(ids) {
@@ -14395,9 +14396,17 @@ impl<S: Store> End<S> {
                 self.has.insert(id);
                 continue;
             }
-            match self.passing() {
+            // A line kept with no word of a link, said under a name
+            // only sessions of other machines answer to, is no line
+            // of this machine's own sessions: it is judged as one
+            // heard over a link is ([`Self::said_by_anothers`]).
+            let passing = self.passing();
+            let heard = heard_over_a_link(&body);
+            let theirs =
+                !heard && passing != Passing::EachOn && self.said_by_anothers(&body, &mut left);
+            match passing {
                 Passing::EachOn => {}
-                _ if !heard_over_a_link(&body) => {}
+                _ if !(heard || theirs) => {}
                 Passing::NoneOn => {
                     // Never this end's to send, so it is held back no
                     // more and judged no more. It is the far end's by
@@ -14420,6 +14429,9 @@ impl<S: Store> End<S> {
                     }
                     self.fared(&id, if stops { Fare::Held } else { Fare::There });
                     self.held_back.let_go(&id);
+                    if theirs {
+                        left.leave(&id, &body);
+                    }
                     self.has.insert(id);
                     continue;
                 }
@@ -14462,7 +14474,64 @@ impl<S: Store> End<S> {
             let path = self.path_of(own, &body, &mut linked);
             send(writing, &Frame::Message { id, body, path }).await?;
         }
+        self.says_left(&left);
         Ok(())
+    }
+
+    /// Whether `body`, kept here with no word of a link it was heard
+    /// over, was said under a name only sessions of other machines
+    /// answer to, as the presences held here say
+    /// ([`said_elsewhere_alone`]), read once for the lines sent
+    /// together and kept in `left`. On 11 December 2026 a room
+    /// refused about 110 lines in one burst that a room beside it
+    /// said as its own, each as one a session living elsewhere
+    /// answers to, and wrote nothing back; the one read on the
+    /// sayer was kept there with no word of a link, as rooms of an
+    /// older build kept such lines on 8 December, and each opening
+    /// of the two rooms' link said it again. Such a line
+    /// is its sender's machine's to say, as a day's reading leaves it
+    /// ([`Self::its_own_between`]), so an end that passes on no word
+    /// it heard is said none of them, and one yet to settle what it
+    /// passes on holds each back until it has. A line that names no
+    /// sender is this machine's own, and so is one whose sender a
+    /// session here answers to as well, or no presence held at all.
+    /// A reading that came up short tells no more of a sender than
+    /// one that failed, so it judges none and each goes as before.
+    fn said_by_anothers(&self, body: &Value, left: &mut LeftToTheirs) -> bool {
+        let Some(from) = body.get("from").and_then(Value::as_str) else {
+            return false;
+        };
+        let names = left.names.get_or_insert_with(|| {
+            let reading = self.store.reading();
+            if reading.whole && !reading.left_out {
+                said_elsewhere_alone(&reading, BTreeSet::new())
+            } else {
+                BTreeSet::new()
+            }
+        });
+        names.contains(&from.to_ascii_lowercase())
+    }
+
+    /// Says how many lines one sending left to the machines their
+    /// senders live on ([`Self::said_by_anothers`]), and the first of
+    /// them, where it left any. Each is left once a link, so a link
+    /// says of each once; a sending whose write fails says none, and
+    /// the link after it says of them.
+    fn says_left(&self, left: &LeftToTheirs) {
+        let Some((id, from)) = &left.first else {
+            return;
+        };
+        said!(
+            "{} said {} none of {} lines kept here with no word of a link they were heard \
+             over: only sessions of other machines answer to the names they were said under, \
+             as the presences held here say, so each is its sender's machine's to say; the \
+             first is {} as {}",
+            self.here,
+            self.other,
+            left.many,
+            id_said(id),
+            cut(from)
+        );
     }
 
     /// Remembers the line `id`, which says `body` and is this
@@ -17000,6 +17069,30 @@ fn linked_sessions(mut presences: Vec<store::Presence>, there: &str) -> Vec<stor
             && one.elsewhere.as_deref().is_some_and(|on| on != there)
     });
     presences
+}
+
+/// What one sending left to other machines of the lines kept here
+/// with no word of a link ([`End::said_by_anothers`]).
+#[derive(Debug, Default)]
+struct LeftToTheirs {
+    /// The names only sessions of other machines answer to, each in
+    /// lower case, once a line of the sending was judged by them:
+    /// none where the reading of presence came up short.
+    names: Option<BTreeSet<String>>,
+    /// How many lines were left.
+    many: usize,
+    /// The first left, by its id, and the name it was said under.
+    first: Option<(String, String)>,
+}
+
+impl LeftToTheirs {
+    /// Counts the line `id`, which says `body`, as one left.
+    fn leave(&mut self, id: &str, body: &Value) {
+        let from = body.get("from").and_then(Value::as_str);
+        self.many += 1;
+        self.first
+            .get_or_insert_with(|| (id.to_owned(), from.unwrap_or_default().to_owned()));
+    }
 }
 
 /// The names only sessions of other machines answer to, as `reading`
@@ -61614,6 +61707,173 @@ mod tests {
         assert!(
             held.overheard_went_unmarked(&heard) && held.own_went(&heard),
             "a lasting machine kept back a word it holds: {heard:?}"
+        );
+    }
+
+    /// A skiff among rooms that holds two sessions of heron's, one
+    /// answering to HER0N7 and one to QUEST1, which a session of its
+    /// own answers to too, and five lines said within the minute,
+    /// each kept as a session's own machine keeps one, with no word
+    /// of a link it was heard over: said as its own session, as
+    /// heron's, under the name shared, as heron's in lower case, and
+    /// under a name no presence answers to.
+    fn skiff_holding_anothers() -> (Memory, [String; 5]) {
+        let skiff = skiff_among_rooms();
+        let lane =
+            |session: &str, address: &str| json!({"session": session, "addresses": [address]});
+        skiff.start_here("tide02", lane("tide02", "QUEST1"), true);
+        for (session, address) in [("lane-7", "HER0N7"), ("lane-8", "QUEST1")] {
+            skiff
+                .put_presence(session, "heron", &lane(session, address))
+                .expect("a memory store puts");
+        }
+        let from = ["TIDE01", "HER0N7", "QUEST1", "her0n7", "G0NE01"];
+        let said = std::array::from_fn(|n| {
+            let (id, body) = SkiffsLines::line(n, from[n]);
+            skiff.send_here(&id, body);
+            id
+        });
+        (skiff, said)
+    }
+
+    /// Which of `said` skiff, kept in `kept`, says `far` through its
+    /// link's first two minutes, lowest first, each as often as it
+    /// went; with that skiff.
+    async fn caught_up(kept: &std::path::Path, far: Far) -> (Memory, [String; 5], Vec<usize>) {
+        let (skiff, said) = skiff_holding_anothers();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (kept, true), far).await;
+        let mut went = own_among(&through_keeps(&mut lines, 2).await, &said);
+        went.sort_unstable();
+        (skiff, said, went)
+    }
+
+    // What a catch-up says of the lines a room keeps as its own, by
+    // who answers to each one's sender, to the ends that take its
+    // words as a peer's: a machine it reached as a worker, which may
+    // link no other, and a lasting machine that didn't make it. Each
+    // is said every one, once, whoever answers to its sender.
+    #[tokio::test(start_paused = true)]
+    async fn a_catch_up_says_an_end_that_takes_a_rooms_words_as_a_peers_each_line_it_keeps() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let made = Far {
+            reached_as_a_worker: true,
+            ..SIBLING
+        };
+        let peer = Far {
+            machine: "osprey",
+            costs: Some(false),
+            ..SIBLING
+        };
+        for (kept, far) in [("made", made), ("peer", peer)] {
+            let (_, _, went) = caught_up(&dir.path().join(kept), far).await;
+            assert_eq!(
+                went,
+                [0, 1, 2, 3, 4],
+                "{kept}: each line kept as its own goes once, whoever answers to its sender"
+            );
+        }
+    }
+
+    // KP0L6A's order (c39a1b25), 11 December 2026: a room refused
+    // about 110 lines in one burst that a room beside it said as
+    // its own, and the one read on the sayer was kept there with
+    // no word of where it was heard. Each opening of their link
+    // said such a line again. The room beside refused each, as one a
+    // session living elsewhere answers to, and wrote nothing back:
+    // one line was refused nine times in ten minutes, while the
+    // two rooms took each other's link about once a minute. A
+    // day's reading leaves such a line to its sender's machine
+    // (22c6add3, below); so does a catch-up, to an end that takes
+    // this machine's words as a worker's: a room beside it, and the
+    // machine that made it. It is noted as that end's by another
+    // way, and the log says how many a catch-up left.
+    #[tokio::test(start_paused = true)]
+    async fn a_catch_up_leaves_what_a_session_of_another_machine_said_to_that_machine() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for far in [SIBLING, HOME] {
+            let before = crate::lines::said().len();
+            let (skiff, said, went) = caught_up(&dir.path().join(far.machine), far).await;
+            assert_eq!(
+                went,
+                [0, 2, 4],
+                "{}: its own, one of a name shared and one of a session gone go, once each, \
+                 and neither that heron's session said",
+                far.machine
+            );
+            for left in [&said[1], &said[3]] {
+                let noted = skiff.far_has(left).unwrap_or_default();
+                assert!(
+                    noted.contains(&(far.machine.to_owned(), false)),
+                    "{}: a line left to its sender's machine isn't noted as the far end's \
+                     another way: {noted:?}",
+                    far.machine
+                );
+            }
+            let told = format!(
+                "skiff said {} none of 2 lines kept here with no word of a link they were \
+                 heard over: only sessions of other machines answer to the names they were \
+                 said under, as the presences held here say, so each is its sender's \
+                 machine's to say; the first is {} as HER0N7",
+                far.machine, said[1]
+            );
+            assert_eq!(
+                said_past(
+                    before,
+                    "kept here with no word of a link they were heard over"
+                ),
+                [told],
+                "{}: the log says once how many a catch-up left, and the first",
+                far.machine
+            );
+        }
+    }
+
+    // The same, of an end that has yet to say what it declares, as
+    // every end is while its link opens: a line of this machine's
+    // own sessions goes to it at once, so a link's first catch-up
+    // would say such a line before either end could be judged. It
+    // waits as a word heard over a link does, and goes once the end
+    // says it is no worker, which takes each word as a peer's.
+    #[tokio::test(start_paused = true)]
+    async fn a_catch_up_holds_what_another_machines_session_said_until_an_end_declares() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, said) = skiff_holding_anothers();
+        let silent = Far {
+            machine: "osprey",
+            costs: None,
+            ..SIBLING
+        };
+        let (_end, mut lines, mut writing) =
+            skiff_linking(&skiff, (dir.path(), true), silent).await;
+        let mut went = own_among(&through_keeps(&mut lines, 2).await, &said);
+        went.sort_unstable();
+        assert_eq!(
+            went,
+            [0, 2, 4],
+            "neither that heron's session said goes to an end yet to say what it declares"
+        );
+        let waits = skiff.held_back("osprey", 0);
+        assert!(
+            waits.contains(&said[1]) && waits.contains(&said[3]),
+            "each waits as a held word does: {waits:?}"
+        );
+
+        let lasting = Far {
+            costs: Some(false),
+            ..silent
+        };
+        says(&mut writing, &[lasting.declaring()]).await;
+        until(&skiff, |store| {
+            let osprey = |one: &Machine| one.name == "osprey" && one.declared.is_some();
+            store.machines().iter().any(osprey)
+        })
+        .await;
+        let mut went = own_among(&through_keeps(&mut lines, 2).await, &said);
+        went.sort_unstable();
+        assert_eq!(
+            went,
+            [1, 3],
+            "each that waited goes, once, to an end that says it is no worker"
         );
     }
 

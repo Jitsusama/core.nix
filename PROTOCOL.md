@@ -1978,7 +1978,28 @@ The lines are:
    it declares. A Have gets every
    message
    within reach it didn't list that the other end can use, judged the
-   same way. What is held
+   same way. A line kept with no word of a link it was heard
+   over, said under a name that sessions held here as other
+   machines' answer to, living or ended while their presence is
+   held, and no session of this machine's, is judged as one heard
+   over a link is: it is its sender's machine's to say. An end
+   that takes this machine's words as a worker's, the machine
+   that made it or a room beside it, is sent none of them, and
+   each is noted as that end's by another way; one yet to say
+   what it declares has each held back until it has; an end
+   passed each word is sent it as before. The log says once a
+   sending `HERE said THERE none of N lines kept here with no
+   word of a link they were heard over: only sessions of other
+   machines answer to the names they were said under, as the
+   presences held here say, so each is its sender's machine's to
+   say; the first is ID as NAME`. A reading of presence that
+   came up short judges none, and each goes as its own; so does
+   one whose sender a session here answers to as well, and one no
+   presence held answers to. Until this rule a room said each
+   such line again at each opening of its link with a room beside
+   it, which refuses one a session living elsewhere answers to
+   and writes nothing back: about 110 in one burst on 11
+   December 2026, one of them nine times in ten minutes. What is held
    back is kept for the next link to that machine, written each minute
    and as the link ends, and judged again there, as its Have is
    answered and each minute after, though it was sent before that
