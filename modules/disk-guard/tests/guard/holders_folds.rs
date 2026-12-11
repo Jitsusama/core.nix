@@ -4,9 +4,15 @@
 
 use super::holders::home;
 use super::holders_rest::{COSTS, Disk, HOUR, THEN};
-use disk_guard::holders::{self, Clears, Folded, RESTS, Sized};
+use disk_guard::holders::{self, Clears, Folded, RESTS, Sized, Taken};
 use std::fs;
 use std::path::{Path, PathBuf};
+
+/// Notes in `clears` that a clear took the entry at `path` at `at`,
+/// and gives what a fold it brought said.
+pub(crate) fn took(clears: &mut Clears, path: &Path, at: f64) -> Option<Folded> {
+    holders::took(clears, &Taken::Entry(path.to_owned()), at)
+}
 
 /// Notes a clear at `at` from each of `count` paths, `name` giving the
 /// `index`th, and gives what each noting that said a fold said.
@@ -17,15 +23,19 @@ fn noted(
     name: &dyn Fn(usize) -> String,
 ) -> Vec<Folded> {
     (0..count)
-        .filter_map(|index| holders::took(clears, Path::new(&name(index)), at))
+        .filter_map(|index| took(clears, Path::new(&name(index)), at))
         .collect()
 }
 
-/// What a fold that left `kept` paths said, `stood` the folders that
-/// came to stand in it.
-fn folded(kept: usize, stood: &[&str]) -> Vec<Folded> {
+/// What a fold of `rounds` that left `kept` paths said, `stood` the
+/// folders that came to stand in it.
+fn folded(kept: usize, stood: &[&str], rounds: usize) -> Vec<Folded> {
     let stood = stood.iter().map(PathBuf::from).collect();
-    vec![Folded { kept, stood }]
+    vec![Folded {
+        kept,
+        stood,
+        rounds,
+    }]
 }
 
 /// Two to a folder beneath `/proc/nowhere/work`, so that folders hold
@@ -38,8 +48,8 @@ fn pairs(index: usize) -> String {
 fn clears_are_kept_a_day_by_their_newest_time_and_past_their_most_folders_stand_for_them() {
     let mut clears = Clears::new();
     let path = Path::new("/proc/nowhere/scratch/old");
-    holders::took(&mut clears, path, 200.0);
-    holders::took(&mut clears, path, 100.0);
+    took(&mut clears, path, 200.0);
+    took(&mut clears, path, 100.0);
     assert_eq!(
         clears,
         Clears::from([(path.to_owned(), 200.0)]),
@@ -52,24 +62,24 @@ fn clears_are_kept_a_day_by_their_newest_time_and_past_their_most_folders_stand_
     // More than are kept: the folder holding them stands for them, at
     // the newest of their times, and a clear elsewhere stays as it was.
     let elsewhere = Path::new("/proc/elsewhere/apart");
-    holders::took(&mut clears, elsewhere, 150.0);
+    took(&mut clears, elsewhere, 150.0);
     let most = u32::try_from(holders::CLEARS).unwrap();
     for index in 1..most {
         let path = format!("/proc/nowhere/work/{index}");
-        let said = holders::took(&mut clears, Path::new(&path), 300.0 + f64::from(index));
+        let said = took(&mut clears, Path::new(&path), 300.0 + f64::from(index));
         assert_eq!(said, None, "a fold is said of clears within the most");
     }
     assert_eq!(clears.len(), holders::CLEARS, "each within the most");
     // A path kept already is no more to keep.
-    let again = holders::took(&mut clears, Path::new("/proc/nowhere/work/7"), 200.0);
+    let again = took(&mut clears, Path::new("/proc/nowhere/work/7"), 200.0);
     assert!(
         again.is_none() && clears.len() == holders::CLEARS,
         "a path cleared again at the most kept had folders stand for the clears"
     );
-    let said = holders::took(&mut clears, Path::new("/proc/nowhere/one-more"), 250.0);
+    let said = took(&mut clears, Path::new("/proc/nowhere/one-more"), 250.0);
     assert_eq!(
         said.into_iter().collect::<Vec<_>>(),
-        folded(3, &["/proc/nowhere/work"]),
+        folded(3, &["/proc/nowhere/work"], 1),
         "what is kept once folders stand for the clears before, the clear that brought \
          the fold among it, and the folder standing aren't said"
     );
@@ -98,13 +108,13 @@ fn clears_no_folder_but_the_root_holds_are_stood_for_by_the_root() {
             0 => format!("/proc-nowhere-{index}"),
             _ => format!("/proc/nowhere-{index}"),
         };
-        holders::took(&mut clears, Path::new(&path), 300.0 + f64::from(index));
+        took(&mut clears, Path::new(&path), 300.0 + f64::from(index));
     }
     assert_eq!(clears.len(), holders::CLEARS, "each within the most");
-    let said = holders::took(&mut clears, Path::new("/proc/nowhere/one-more"), 250.0);
+    let said = took(&mut clears, Path::new("/proc/nowhere/one-more"), 250.0);
     assert_eq!(
         said.into_iter().collect::<Vec<_>>(),
-        folded(2, &["/"]),
+        folded(2, &["/"], 2),
         "the root alone stands for the clears before, and is said to, no folder it \
          came to stand for beside it"
     );
@@ -123,12 +133,12 @@ fn clears_no_folder_but_the_root_holds_are_stood_for_by_the_root() {
     let said: Vec<Folded> = (0..=most)
         .filter_map(|index| {
             let path = format!("relative-{index}");
-            holders::took(&mut clears, Path::new(&path), 9.0 + f64::from(index))
+            took(&mut clears, Path::new(&path), 9.0 + f64::from(index))
         })
         .collect();
     assert_eq!(
         said,
-        folded(2, &["/"]),
+        folded(2, &["/"], 1),
         "the root coming to stand for paths with no folder above them isn't said, once"
     );
     let last = PathBuf::from(format!("relative-{most}"));
@@ -150,16 +160,16 @@ fn clears_no_folder_but_the_root_holds_are_stood_for_by_the_root() {
 fn a_clear_alone_in_its_folder_stays_as_it_is_however_deep_as_crowded_folders_fold() {
     let mut clears = Clears::new();
     let alone = Path::new("/proc/elsewhere/trees/fix-1/target/debug/deps/gone");
-    holders::took(&mut clears, alone, 150.0);
+    took(&mut clears, alone, 150.0);
     // Two to a folder, so each pair's folder standing leaves more than
     // half the most and the folder of those folders stands for them all.
     let within = noted(&mut clears, holders::CLEARS - 1, 300.0, &pairs);
     assert_eq!(within, [], "a fold is said of clears within the most");
-    let said = holders::took(&mut clears, Path::new("/proc/nowhere/one-more"), 250.0);
+    let said = took(&mut clears, Path::new("/proc/nowhere/one-more"), 250.0);
     let work = PathBuf::from("/proc/nowhere/work");
     assert_eq!(
         said.into_iter().collect::<Vec<_>>(),
-        folded(3, &["/proc/nowhere/work"]),
+        folded(3, &["/proc/nowhere/work"], 2),
         "the folder standing isn't the one two levels up alone, the pairs' own \
          folders standing no longer"
     );
@@ -179,7 +189,7 @@ fn a_clear_alone_in_its_folder_stays_as_it_is_however_deep_as_crowded_folders_fo
     let again = noted(&mut clears, holders::CLEARS - 2, 400.0, &other);
     assert_eq!(
         again,
-        folded(5, &["/proc/nowhere/other"]),
+        folded(5, &["/proc/nowhere/other"], 1),
         "a second fold, at the last path noted, isn't said as the first was"
     );
     assert_eq!(
@@ -200,28 +210,27 @@ fn folding_ends_at_half_the_most_kept_and_goes_no_further_up() {
     noted(&mut clears, half - 1, 100.0, &solo);
     let within = noted(&mut clears, holders::CLEARS - (half - 1), 200.0, &busy);
     assert_eq!(within, [], "a fold is said of clears within the most");
-    let said = holders::took(&mut clears, Path::new("/proc/nowhere/busy/more"), 300.0);
+    let said = took(&mut clears, Path::new("/proc/nowhere/busy/more"), 300.0);
     assert_eq!(
         said.into_iter().collect::<Vec<_>>(),
-        folded(half + 1, &["/proc/nowhere/busy"]),
+        folded(half + 1, &["/proc/nowhere/busy"], 1),
         "at exactly half the most kept the fold went on up, to the root"
     );
 }
 
 // Clears that lie far apart give way only at the reach where two of
 // them first share a folder, and one a great many names deep, alone
-// in its folder, costs the fold no count of every path for each of
-// its levels: it stays as it is.
+// in its folder, stays as it is.
 #[test]
 fn clears_far_apart_give_way_where_two_first_share_a_folder_and_a_deep_one_stays() {
     let mut clears = Clears::new();
     let deep = format!("/proc/deep{}", "/down".repeat(600));
-    holders::took(&mut clears, Path::new(&deep), THEN);
+    took(&mut clears, Path::new(&deep), THEN);
     let apart = |index: usize| format!("/proc/far/{index}/a/b/gone");
     let said = noted(&mut clears, holders::CLEARS, THEN, &apart);
     assert_eq!(
         said,
-        folded(3, &["/proc/far"]),
+        folded(3, &["/proc/far"], 1),
         "the one folder holding two within four levels doesn't stand for them alone"
     );
     assert_eq!(
@@ -253,12 +262,12 @@ fn two_clears_beside_one_another_stay_apart_where_a_crowd_elsewhere_folds() {
         ],
     ] {
         let mut clears = Clears::new();
-        holders::took(&mut clears, Path::new(one), 150.0);
-        holders::took(&mut clears, Path::new(other), 160.0);
+        took(&mut clears, Path::new(one), 150.0);
+        took(&mut clears, Path::new(other), 160.0);
         let said = noted(&mut clears, holders::CLEARS - 1, 300.0, &crowd);
         assert_eq!(
             said,
-            folded(4, &["/proc/nowhere"]),
+            folded(4, &["/proc/nowhere"], 1),
             "the crowd's folder alone doesn't stand, beside {one} and {other}"
         );
         assert_eq!(
@@ -270,34 +279,128 @@ fn two_clears_beside_one_another_stay_apart_where_a_crowd_elsewhere_folds() {
     }
 }
 
-// A command's clear is kept under two names, its folder's and one
-// beside it. Counted as two, one such clear crowded the folder its
-// place lies in, which came to stand over every place beside it.
+// A command's clear was kept under two names, its folder's and its
+// candidate's beside it, since the mark in a name was all that told
+// it from an entry's: counted as two, one such clear crowded the
+// folder its place lies in. What made the clear says which it is,
+// and each is kept under the one name where what it took lay.
 #[test]
-fn a_commands_clear_is_one_clear_under_its_two_names_and_crowds_no_folder() {
+fn a_clear_is_kept_under_one_name_a_commands_folder_or_an_entrys_own() {
+    let named = PathBuf::from("/proc/elsewhere/trees/fix-1#cargo");
+    let folder = PathBuf::from("/proc/elsewhere/trees/fix-1");
     let mut clears = Clears::new();
-    let named = Path::new("/proc/elsewhere/trees/fix-1#cargo");
-    holders::took(&mut clears, named, 150.0);
+    holders::took(&mut clears, &Taken::Command(named.clone()), 150.0);
     assert_eq!(
-        clears.len(),
-        2,
-        "a command's clear isn't kept under two names"
+        clears,
+        Clears::from([(folder, 150.0)]),
+        "a command's clear isn't kept under the folder it ran in, alone"
     );
-    // Pairs, so that every folder holding two clears is needed before
-    // the folder over the pairs is weighed: the command's is no such.
-    let within = noted(&mut clears, holders::CLEARS - 2, 300.0, &pairs);
+    let mut clears = Clears::new();
+    took(&mut clears, &named, 150.0);
+    assert_eq!(
+        clears,
+        Clears::from([(named, 150.0)]),
+        "an entry whose name holds a command's mark isn't kept under that name, alone"
+    );
+    for kind in ["garbage", "generations", "producer", "podman"] {
+        let taken = Taken::of(kind, Path::new("/proc/store#name"));
+        assert!(
+            matches!(taken, Taken::Command(_)),
+            "a clear of the kind {kind} isn't a command's: {taken:?}"
+        );
+    }
+    for kind in ["temp", "scratch", "cache", "resumed", "dedupe", ""] {
+        let taken = Taken::of(kind, Path::new("/proc/tmp/a#b"));
+        assert!(
+            matches!(taken, Taken::Entry(_)),
+            "a clear of the kind {kind:?} isn't an entry's: {taken:?}"
+        );
+    }
+}
+
+// An entry's own name may hold a command's mark, as a temp file's
+// may. Read for a command's second name by that mark, a folder full
+// of such names held no clear that counted: nothing was crowded, and
+// the root came to stand for them all, every place walked again.
+#[test]
+fn entries_whose_names_hold_a_commands_mark_crowd_their_folder_as_any_do() {
+    let names: [fn(usize) -> String; 3] = [
+        |index| format!("/proc/t/b#{index}"),
+        |index| format!("/proc/t/#a{index}#"),
+        |index| format!("/proc/t/.#{index}"),
+    ];
+    for name in names {
+        let mut clears = Clears::new();
+        let said = noted(&mut clears, holders::CLEARS + 1, 300.0, &name);
+        assert_eq!(
+            said,
+            folded(2, &["/proc/t"], 1),
+            "the folder holding names such as {} doesn't stand for them, alone",
+            name(0)
+        );
+        assert!(
+            !clears.contains_key(Path::new("/")),
+            "the root stands for names such as {}",
+            name(0)
+        );
+    }
+}
+
+// A folder that stands does so for every path kept beneath it, and
+// the count kept falls by as many. Counted by those within the reach
+// alone, a folder with thousands kept deeper was taken to have let
+// go of two, and a folder elsewhere stood that nothing needed.
+#[test]
+fn a_folder_standing_for_clears_far_beneath_it_leaves_one_elsewhere_apart() {
+    let mut clears = Clears::new();
+    for name in ["p", "q", "r"] {
+        took(&mut clears, &Path::new("/proc/a").join(name), 100.0);
+    }
+    // Each alone in its folder, two levels beneath the one standing.
+    let deep = |index: usize| format!("/proc/a/deep/{index}/gone");
+    noted(&mut clears, 3000, 100.0, &deep);
+    let pair = [Path::new("/proc/b/0"), Path::new("/proc/b/1")];
+    for path in pair {
+        took(&mut clears, path, 100.0);
+    }
+    let alone = |index: usize| format!("/proc/far/{index}/a/gone");
+    let within = noted(&mut clears, holders::CLEARS - 3005, 100.0, &alone);
     assert_eq!(within, [], "a fold is said of clears within the most");
-    let said = holders::took(&mut clears, Path::new("/proc/nowhere/one-more"), 250.0);
+    let said = took(&mut clears, Path::new("/proc-one-more"), 200.0);
+    // The folder for its 3,003, each of the rest, and the clear that
+    // brought the fold.
     assert_eq!(
         said.into_iter().collect::<Vec<_>>(),
-        folded(4, &["/proc/nowhere/work"]),
-        "one command's clear had the folder its place lies in stand"
+        folded(holders::CLEARS - 3001, &["/proc/a"], 1),
+        "the one folder whose standing brings the count under half doesn't stand alone"
     );
-    let folder = Path::new("/proc/elsewhere/trees/fix-1");
     assert_eq!(
-        (clears.get(named), clears.get(folder)),
-        (Some(&150.0), Some(&150.0)),
-        "a command's clear alone in its folder was carried up"
+        pair.map(|path| clears.get(path)),
+        [Some(&100.0); 2],
+        "a pair elsewhere gave way though the count was at half without it"
+    );
+}
+
+// Crowded folders lying in one another give way a level a round, the
+// deepest first, none standing in another, and each round reads
+// every kept path's folders: how many a fold took is said, the one
+// sign of that cost.
+#[test]
+fn folders_crowded_in_one_another_give_way_a_level_a_round_and_the_rounds_are_said() {
+    let mut clears = Clears::new();
+    // Seven folders, each in the one before, 600 clears straight in
+    // each and what is left of the most in the last.
+    let chained = |index: usize| format!("/proc/chain{}/{index}", "/in".repeat(index / 600 + 1));
+    let within = noted(&mut clears, holders::CLEARS, 100.0, &chained);
+    assert_eq!(within, [], "a fold is said of clears within the most");
+    let said = took(&mut clears, Path::new("/proc-one-more"), 200.0);
+    // The sixth stands for its own and the seventh's, the fifth for
+    // its own and the sixth, and the fourth, bringing the count under
+    // half, for its own and the fifth: three levels of 600 are left.
+    assert_eq!(
+        said.into_iter().collect::<Vec<_>>(),
+        folded(1802, &["/proc/chain/in/in/in/in"], 3),
+        "three folders in one another didn't each stand in a round of its own"
     );
 }
 
@@ -309,12 +412,12 @@ fn a_commands_clear_is_one_clear_under_its_two_names_and_crowds_no_folder() {
 fn a_kept_folder_stands_for_what_is_kept_beneath_it_before_the_folder_above_does() {
     let mut clears = Clears::new();
     let tree = Path::new("/proc/elsewhere/trees/fix-1");
-    holders::took(&mut clears, tree, 100.0);
-    holders::took(&mut clears, &tree.join("target"), 150.0);
+    took(&mut clears, tree, 100.0);
+    took(&mut clears, &tree.join("target"), 150.0);
     // Pairs once more, so every folder holding two is needed.
     let within = noted(&mut clears, holders::CLEARS - 2, 300.0, &pairs);
     assert_eq!(within, [], "a fold is said of clears within the most");
-    let said = holders::took(&mut clears, Path::new("/proc/nowhere/one-more"), 250.0);
+    let said = took(&mut clears, Path::new("/proc/nowhere/one-more"), 250.0);
     let said = said.expect("a clear past the most brings a fold");
     assert_eq!(
         (
@@ -347,10 +450,10 @@ fn each_folder_that_came_to_stand_is_said_the_shallowest_first() {
     noted(&mut clears, half, 100.0, &deep);
     let within = noted(&mut clears, half, 200.0, &shallow);
     assert_eq!(within, [], "a fold is said of clears within the most");
-    let said = holders::took(&mut clears, Path::new("/proc-apart"), 300.0);
+    let said = took(&mut clears, Path::new("/proc-apart"), 300.0);
     assert_eq!(
         said.into_iter().collect::<Vec<_>>(),
-        folded(3, &["/proc/b", "/proc/a/deep"]),
+        folded(3, &["/proc/b", "/proc/a/deep"], 1),
         "two folders coming to stand in one fold aren't both said, the shallower first"
     );
 }
@@ -371,14 +474,15 @@ fn of_folders_as_full_the_deeper_stand_and_the_shallowest_keeps_its_clears_apart
     noted(&mut clears, each, 100.0, &deep);
     let within = noted(&mut clears, holders::CLEARS - 3 * each, 100.0, &alone);
     assert_eq!(within, [], "a fold is said of clears within the most");
-    let said = holders::took(&mut clears, Path::new("/proc-one-more"), 200.0);
+    let said = took(&mut clears, Path::new("/proc-one-more"), 200.0);
     // Two standing leave the third's clears, those alone, the two
     // folders and the clear that brought the fold.
     assert_eq!(
         said.into_iter().collect::<Vec<_>>(),
         folded(
             holders::CLEARS - 2 * each + 3,
-            &["/proc/b/x", "/proc/a/x/y"]
+            &["/proc/b/x", "/proc/a/x/y"],
+            1
         ),
         "of three folders as full the two deeper didn't stand, and they alone"
     );
@@ -388,53 +492,26 @@ fn of_folders_as_full_the_deeper_stand_and_the_shallowest_keeps_its_clears_apart
     );
 }
 
-// A command's clear is kept under two names that lie beside one
-// another. Taken for two clears sharing their folder, they set the
-// reach at which folders give way to one, where no folder holds two
-// clears: nothing stood, and the root came to stand for them all.
-#[test]
-fn a_commands_two_names_dont_set_how_near_clears_must_lie_to_give_way() {
-    let mut clears = Clears::new();
-    let named = Path::new("/proc/elsewhere/cache/go#gc");
-    holders::took(&mut clears, named, 150.0);
-    // Two under each folder, each in a folder of its own: no folder
-    // holds two within one level, and each holds its pair within two.
-    let apart = |index: usize| format!("/proc/far/{}/{}/gone", index / 2, index % 2);
-    let within = noted(&mut clears, holders::CLEARS - 2, 300.0, &apart);
-    assert_eq!(within, [], "a fold is said of clears within the most");
-    let said = holders::took(&mut clears, Path::new("/proc-one-more"), 250.0);
-    assert_eq!(
-        said.into_iter().collect::<Vec<_>>(),
-        folded(4, &["/proc/far"]),
-        "the pairs' folders, and then the folder over them, didn't come to stand"
-    );
-    assert_eq!(
-        (
-            clears.get(named),
-            clears.get(Path::new("/proc/elsewhere/cache/go"))
-        ),
-        (Some(&150.0), Some(&150.0)),
-        "a command's clear alone in its folder was carried up"
-    );
-}
-
 // A folder that stands does so for every path kept beneath it. One
 // beneath it that is as crowded doesn't stand as well: counted as a
 // second folder standing, it stayed kept under the first, and the
-// fold took it to have let go of more than it had.
+// fold took it to have let go of more than it had. And the one that
+// stands is taken to let go of all it does, the path two levels down
+// too, so one pair's folder fewer is needed to reach half.
 #[test]
 fn a_crowded_folder_beneath_one_that_stands_doesnt_stand_as_well() {
     let mut clears = Clears::new();
     let trees = Path::new("/proc/elsewhere/trees");
     for (path, at) in [("fix-1", 100.0), ("fix-1/target", 150.0), ("fix-2", 120.0)] {
-        holders::took(&mut clears, &trees.join(path), at);
+        took(&mut clears, &trees.join(path), at);
     }
-    holders::took(&mut clears, &trees.join("fix-3"), 130.0);
+    took(&mut clears, &trees.join("fix-3"), 130.0);
     let within = noted(&mut clears, holders::CLEARS - 4, 300.0, &pairs);
     assert_eq!(within, [], "a fold is said of clears within the most");
-    let said = holders::took(&mut clears, Path::new("/proc-one-more"), 250.0);
+    let said = took(&mut clears, Path::new("/proc-one-more"), 250.0);
     let said = said.expect("a clear past the most brings a fold");
-    // The trees' folder for its four, and each pair's for its two.
+    // The trees' folder for its four, and each pair's for its two
+    // but the last, which half is reached without.
     let half = holders::CLEARS / 2;
     assert_eq!(
         (
@@ -442,8 +519,9 @@ fn a_crowded_folder_beneath_one_that_stands_doesnt_stand_as_well() {
             said.stood.len(),
             said.stood.first().map(PathBuf::as_path)
         ),
-        (half, half - 1, Some(trees)),
-        "the fullest folder and each pair's didn't come to stand, and they alone"
+        (half + 1, half - 2, Some(trees)),
+        "the fullest folder and as many pairs' as bring the count to half didn't come \
+         to stand, and they alone"
     );
     assert_eq!(
         (clears.get(trees), clears.get(&trees.join("fix-1"))),
@@ -467,7 +545,7 @@ fn two_clears_in_a_folder_give_way_to_it_whichever_lies_deeper() {
     };
     let within = noted(&mut clears, holders::CLEARS, 300.0, &two);
     assert_eq!(within, [], "a fold is said of clears within the most");
-    let said = holders::took(&mut clears, Path::new("/proc-one-more"), 250.0);
+    let said = took(&mut clears, Path::new("/proc-one-more"), 250.0);
     let said = said.expect("a clear past the most brings a fold");
     let half = holders::CLEARS / 2;
     assert_eq!(
@@ -494,11 +572,8 @@ fn clears_past_their_most_under_one_folder_cost_a_place_elsewhere_no_rest() {
     disk.measure(&config, &mut kept, THEN);
     // A command's clear in the tree beside it, and a crowd in a folder
     // no deeper than the trees' own.
-    holders::took(
-        &mut disk.cleared,
-        &root.join("trees/fix-10#cargo"),
-        THEN + 30.0,
-    );
+    let command = Taken::Command(root.join("trees/fix-10#cargo"));
+    holders::took(&mut disk.cleared, &command, THEN + 30.0);
     let scratch = |index: usize| format!("{}/gone/{index}", root.display());
     let said = noted(&mut disk.cleared, holders::CLEARS, THEN + 60.0, &scratch);
     assert_eq!(
@@ -512,7 +587,7 @@ fn clears_past_their_most_under_one_folder_cost_a_place_elsewhere_no_rest() {
         "a place no clear took from lost its rest to clears past the most elsewhere"
     );
     // And one that took from the place itself still ends its rest.
-    holders::took(&mut disk.cleared, &tree.join("target"), THEN + 90.0);
+    took(&mut disk.cleared, &tree.join("target"), THEN + 90.0);
     let after = disk.measure(&config, &mut kept, THEN + HOUR);
     assert!(
         !after.rested.contains_key(&tree),

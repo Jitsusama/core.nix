@@ -4,8 +4,7 @@
 //! is tried again, and what hears and starts one.
 
 use super::says;
-use crate::holders::Clears;
-use std::path::{Path, PathBuf};
+use crate::holders::{Clears, Taken};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
@@ -68,18 +67,18 @@ impl Again {
         }
     }
 
-    /// Notes that a clear took from `path` at `at`, in wall seconds,
+    /// Notes that a clear took `taken` at `at`, in wall seconds,
     /// and says so in the guard's log once more are noted than are
     /// kept apart: folders then stand for them, and each place in or
     /// over one that was walked before the newest clear beneath it is
     /// walked again, which where the root is one reads gigabytes.
-    pub(in crate::daemon) fn took(&mut self, path: &Path, at: f64) {
-        self.took_to(&mut std::io::stderr(), path, at);
+    pub(in crate::daemon) fn took(&mut self, taken: &Taken, at: f64) {
+        self.took_to(&mut std::io::stderr(), taken, at);
     }
 
     /// As `took`, saying its line to `log`.
-    fn took_to(&mut self, log: &mut dyn std::io::Write, path: &Path, at: f64) {
-        if let Some(folded) = crate::holders::took(&mut self.cleared, path, at) {
+    fn took_to(&mut self, log: &mut dyn std::io::Write, taken: &Taken, at: f64) {
+        if let Some(folded) = crate::holders::took(&mut self.cleared, taken, at) {
             let (most, kept, count) = (crate::holders::CLEARS, folded.kept, folded.stood.len());
             // The shallowest stand over the most places, so they are
             // the ones named where there are too many to name.
@@ -98,8 +97,9 @@ impl Again {
                 format_args!(
                     "disk-guard: clears took from more than {most} paths within a day, so \
                      the fullest folders stand for the clears beneath them, {count} in this \
-                     fold: {}{more}; {kept} kept in all: no place in or over such a folder \
-                     rests on a walk older than the newest clear beneath it",
+                     fold (rounds: {}): {}{more}; {kept} kept in all: no place in or over \
+                     such a folder rests on a walk older than the newest clear beneath it",
+                    folded.rounds,
                     named.join(", ")
                 ),
             );
@@ -109,18 +109,18 @@ impl Again {
     /// Each clear within the day of `now`, for the measure beginning
     /// then: those an `earlier` run of the guard journalled among
     /// them, which a guard's first measure takes.
-    pub(super) fn clears(&mut self, now: f64, earlier: Vec<(PathBuf, f64)>) -> Clears {
+    pub(super) fn clears(&mut self, now: f64, earlier: Vec<(Taken, f64)>) -> Clears {
         // A clear a day old ends no rest, so it is never noted: a
         // journal's end holds thousands, 6,339 on 10 December, which
         // noted before they were let go reached the most kept, and the
         // root stood for them at each guard's first measure, every
         // place walked and 7 GB read.
         let within = |at: f64| now - at < crate::holders::RESTS;
-        for (path, at) in earlier.into_iter().filter(|(_, at)| within(*at)) {
+        for (taken, at) in earlier.into_iter().filter(|(_, at)| within(*at)) {
             // One journalled ahead of now, the clock set back since,
             // is noted as of now: it ends each rest there is, and is
             // let go a day on rather than once the clock passes it.
-            self.took(&path, at.min(now));
+            self.took(&taken, at.min(now));
         }
         crate::holders::forget(&mut self.cleared, now);
         self.cleared.clone()
@@ -167,7 +167,7 @@ impl Again {
 #[cfg(test)]
 mod tests {
     use super::Again;
-    use crate::holders::{Clears, RESTS};
+    use crate::holders::{Clears, RESTS, Taken};
     use std::path::{Path, PathBuf};
 
     // A guard's first measure is handed every clear its journal's end
@@ -179,7 +179,7 @@ mod tests {
         let now = 10.0 * RESTS;
         let mut again = Again::default();
         let recent = (PathBuf::from("/proc/scratch/recent"), now - 600.0);
-        again.took(&recent.0, recent.1);
+        again.took(&entry(&recent.0), recent.1);
         // As many as are kept and one, the oldest first as a journal
         // holds them: 6,339 on 10 December. The last is a second short
         // of a day old, and ends a rest still.
@@ -188,7 +188,8 @@ mod tests {
             (path, now - RESTS - f64::from(index))
         });
         let yesterday = (PathBuf::from("/proc/scratch/yesterday"), now - RESTS + 1.0);
-        let earlier = stale.chain([yesterday.clone()]).collect();
+        let noted = |(path, at): (PathBuf, f64)| (entry(&path), at);
+        let earlier = stale.chain([yesterday.clone()]).map(noted).collect();
         let handed = again.clears(now, earlier);
         assert_eq!(
             handed.into_iter().collect::<Vec<_>>(),
@@ -203,6 +204,11 @@ mod tests {
         u32::try_from(crate::holders::CLEARS).expect("the most kept is a small number")
     }
 
+    /// An entry's clear at `path`.
+    fn entry(path: &Path) -> Taken {
+        Taken::Entry(path.to_owned())
+    }
+
     /// The path the `index`th clear of a case took from.
     fn gone(index: u32) -> PathBuf {
         PathBuf::from(format!("/proc/trees/gone-{index}"))
@@ -213,23 +219,23 @@ mod tests {
         let mut again = Again::default();
         let mut log = Vec::new();
         for index in 0..most() {
-            again.took_to(&mut log, &gone(index), 100.0);
+            again.took_to(&mut log, &entry(&gone(index)), 100.0);
         }
         // A path kept already is no more to keep.
-        again.took_to(&mut log, &gone(0), 101.0);
+        again.took_to(&mut log, &entry(&gone(0)), 101.0);
         assert!(
             log.is_empty() && again.cleared.len() == crate::holders::CLEARS,
             "folders were said to stand for clears within the most kept: {}",
             String::from_utf8_lossy(&log)
         );
-        again.took_to(&mut log, &gone(most()), 102.0);
-        again.took_to(&mut log, &gone(most() + 1), 103.0);
+        again.took_to(&mut log, &entry(&gone(most())), 102.0);
+        again.took_to(&mut log, &entry(&gone(most() + 1)), 103.0);
         let said = String::from_utf8_lossy(&log);
         assert!(
             said.lines().count() == 1
                 && said.contains("more than 4096 paths within a day")
                 && said.contains("the fullest folders stand for the clears beneath them")
-                && said.contains("1 in this fold: \"/proc/trees\"; 2 kept in all")
+                && said.contains("1 in this fold (rounds: 1): \"/proc/trees\"; 2 kept in all")
                 && said.ends_with("older than the newest clear beneath it\n"),
             "the log doesn't say once that folders stand for the clears: {said}"
         );
@@ -255,11 +261,11 @@ mod tests {
         // the count under half.
         for index in 0..=most() {
             let path = format!("/proc/trees-{}/gone-{index}", index % 16);
-            again.took_to(&mut log, Path::new(&path), 100.0);
+            again.took_to(&mut log, &entry(Path::new(&path)), 100.0);
         }
         let said = String::from_utf8_lossy(&log);
-        let named = "9 in this fold: \"/proc/trees-0\", \"/proc/trees-1\", \"/proc/trees-10\" \
-                     and 6 more; 1802 kept in all";
+        let named = "9 in this fold (rounds: 1): \"/proc/trees-0\", \"/proc/trees-1\", \
+                     \"/proc/trees-10\" and 6 more; 1802 kept in all";
         assert!(
             said.lines().count() == 1 && said.contains(named),
             "the log doesn't count the folders standing and name three: {said}"
@@ -275,10 +281,10 @@ mod tests {
         let mut again = Again::default();
         let mut log = Vec::new();
         for index in 0..most() {
-            again.took_to(&mut log, &gone(index), 100.0);
+            again.took_to(&mut log, &entry(&gone(index)), 100.0);
         }
         let fresh = (PathBuf::from("/proc/scratch/fresh"), 100.0 + RESTS);
-        again.took_to(&mut log, &fresh.0, fresh.1);
+        again.took_to(&mut log, &entry(&fresh.0), fresh.1);
         assert!(
             log.is_empty(),
             "folders were said to stand for clears a day apart: {}",
@@ -300,7 +306,7 @@ mod tests {
         let now = 10.0 * RESTS;
         let mut again = Again::default();
         let ahead = PathBuf::from("/proc/scratch/ahead");
-        let handed = again.clears(now, vec![(ahead.clone(), now + 5.0 * RESTS)]);
+        let handed = again.clears(now, vec![(entry(&ahead), now + 5.0 * RESTS)]);
         assert_eq!(
             handed.into_iter().collect::<Vec<_>>(),
             [(ahead, now)],
@@ -316,11 +322,11 @@ mod tests {
     #[test]
     fn a_measure_is_handed_each_clear_within_the_day_however_the_one_before_ended() {
         let mut again = Again::default();
-        again.took(Path::new("/proc/scratch/old"), 100.0);
+        again.took(&entry(Path::new("/proc/scratch/old")), 100.0);
         let old = (PathBuf::from("/proc/scratch/old"), 100.0);
         let gone = (PathBuf::from("/proc/trees/gone"), 300.0);
         let journalled = (PathBuf::from("/proc/cache/emptied"), 50.0);
-        let handed = again.clears(200.0, vec![journalled.clone()]);
+        let handed = again.clears(200.0, vec![(entry(&journalled.0), journalled.1)]);
         let both = [journalled.clone(), old.clone()];
         assert_eq!(
             handed.into_iter().collect::<Vec<_>>(),
@@ -329,7 +335,7 @@ mod tests {
         );
         // Cut short, or its thread never run: the next is handed the
         // same, and what clears took from since.
-        again.took(&gone.0, gone.1);
+        again.took(&entry(&gone.0), gone.1);
         let next = again.clears(400.0, Vec::new());
         assert_eq!(
             next.into_iter().collect::<Vec<_>>(),

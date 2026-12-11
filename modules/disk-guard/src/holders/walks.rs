@@ -206,41 +206,84 @@ impl LastWalk {
 /// did, in wall seconds.
 pub type Clears = BTreeMap<PathBuf, f64>;
 
-/// Notes in `clears` that a clear took from `path` at `at`, by where
-/// the path lay with the links above it resolved, as a place's are,
-/// and its own name never followed (`lain`). A command's candidate
-/// is named for its folder and its source (`survey::named`), so the
-/// folder is noted beside the name as it stands. Where the most kept
-/// was reached, says what the fold left once this clear is noted too.
-pub fn took(clears: &mut Clears, path: &Path, at: f64) -> Option<Folded> {
-    let folder = unnamed(path);
-    let mut stood = Vec::new();
-    for lies in std::iter::once(lain(path)).chain(folder.as_deref().map(resolved)) {
-        // A path kept already is no more to keep, whatever is kept.
-        let full = |clears: &Clears| clears.len() >= CLEARS && !clears.contains_key(&lies);
-        if full(clears) {
-            // A clear a day older than this one ends no rest, no walk
-            // that old resting still, and between two measures nothing
-            // else lets go of it.
-            forget(clears, at);
+/// What a clear took: an entry, by the name it lay under, or what a
+/// command let go of in the folder it ran in, by its candidate's
+/// name, which is that folder's and its source's (`survey::named`).
+/// What made the clear says which, and never the name: an entry's own
+/// name may hold a command's mark. Told by the name, an entry so
+/// named was noted at its folder too, wherever a link beside it led,
+/// and a folder full of such names crowded nothing, so the root came
+/// to stand for them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Taken {
+    Entry(PathBuf),
+    Command(PathBuf),
+}
+
+impl Taken {
+    /// What a clear of `kind` took, `path` its candidate's: `kind` as
+    /// `Class::kind` names it and a journal's line keeps it.
+    #[must_use]
+    pub fn of(kind: &str, path: &Path) -> Taken {
+        if crate::plan::Class::runs(kind) {
+            Taken::Command(path.to_owned())
+        } else {
+            Taken::Entry(path.to_owned())
         }
-        if full(clears) {
-            stood = fold(clears);
-        }
-        let known = clears.entry(lies).or_insert(at);
-        *known = known.max(at);
     }
+
+    /// Where it lay with the links above it resolved, as a place's
+    /// are: an entry's own name never followed (`lain`), and a
+    /// command's folder through its own name too, since the command
+    /// ran where that leads (`survey::sources`).
+    fn lies(&self) -> PathBuf {
+        match self {
+            Taken::Entry(path) => lain(path),
+            // One named for no folder is noted as an entry is.
+            Taken::Command(named) => {
+                unnamed(named).map_or_else(|| lain(named), |folder| resolved(&folder))
+            }
+        }
+    }
+}
+
+/// Notes in `clears` that a clear took `taken` at `at`, by where it
+/// lay (`Taken::lies`). Where the most kept was reached, says what
+/// the fold left once this clear is noted too.
+pub fn took(clears: &mut Clears, taken: &Taken, at: f64) -> Option<Folded> {
+    let lies = taken.lies();
+    let mut folded = None;
+    // A path kept already is no more to keep, whatever is kept.
+    let full = |clears: &Clears| clears.len() >= CLEARS && !clears.contains_key(&lies);
+    if full(clears) {
+        // A clear a day older than this one ends no rest, no walk
+        // that old resting still, and between two measures nothing
+        // else lets go of it.
+        forget(clears, at);
+    }
+    if full(clears) {
+        folded = Some(fold(clears));
+    }
+    let known = clears.entry(lies).or_insert(at);
+    *known = known.max(at);
+    let (stood, rounds) = folded?;
     let kept = clears.len();
-    (!stood.is_empty()).then_some(Folded { kept, stood })
+    Some(Folded {
+        kept,
+        stood,
+        rounds,
+    })
 }
 
 /// What a fold left: how many paths are kept, the clear that brought
-/// it among them, and each folder that came to stand for the clears
-/// beneath it, the shallowest first and then by name.
+/// it among them, each folder that came to stand for the clears
+/// beneath it, the shallowest first and then by name, and how many
+/// rounds it took, each a reading of every kept path's folders.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Folded {
     pub kept: usize,
     pub stood: Vec<PathBuf>,
+    pub rounds: usize,
 }
 
 /// Has folders stand for the paths of `clears` crowded in them, each
@@ -256,15 +299,21 @@ pub struct Folded {
 /// depth alone carried each lone clear up beside the crowded ones,
 /// and one of every folder holding two carried each pair up, to a
 /// folder over places nothing took from. Gives the folders that came
-/// to stand and still do, the shallowest first.
-fn fold(clears: &mut Clears) -> Vec<PathBuf> {
+/// to stand and still do, the shallowest first, and the rounds it
+/// took. A round lets go of one path at the least, and of crowded
+/// folders lying in one another one level, none standing in another:
+/// so the rounds are no more than the deepest path has names, which
+/// no source offers past a few levels.
+fn fold(clears: &mut Clears) -> (Vec<PathBuf>, usize) {
     let mut stood = BTreeSet::new();
+    let mut rounds = 0;
     while clears.len() > CLEARS / 2 {
         let crowded = crowded(clears);
         if crowded.is_empty() {
             // No two of them lie under one name: see below.
             break;
         }
+        rounds += 1;
         let mut folded = Clears::new();
         for (path, at) in std::mem::take(clears) {
             // A folder that comes to stand does so for every path
@@ -284,12 +333,13 @@ fn fold(clears: &mut Clears) -> Vec<PathBuf> {
         let newest = clears.values().copied().fold(f64::MIN, f64::max);
         *clears = Clears::from([(PathBuf::from("/"), newest)]);
         stood.insert(PathBuf::from("/"));
+        rounds += 1;
     }
     // One that a shallower folder came to stand for stands no longer.
     stood.retain(|folder| clears.contains_key(folder));
     let mut stood: Vec<PathBuf> = stood.into_iter().collect();
     stood.sort_by_key(|folder| folder.components().count());
-    stood
+    (stood, rounds)
 }
 
 /// `path` and each folder above it, `reach` levels up at the most. A
@@ -301,12 +351,6 @@ fn within(path: &Path, reach: usize) -> impl Iterator<Item = &Path> {
     path.ancestors().take(reach.saturating_add(1)).filter(named)
 }
 
-/// Whether `path` is the second name a command's clear is kept under
-/// (`took`), its folder being kept too: the two are the one clear.
-fn second(clears: &Clears, path: &Path) -> bool {
-    unnamed(path).is_some_and(|folder| clears.contains_key(&folder))
-}
-
 /// The least reach at which some folder holds two clears, so the one
 /// at which the nearest of them give way: none where no two kept paths
 /// lie under one name. Found by reading each path's folders once: a
@@ -315,7 +359,7 @@ fn second(clears: &Clears, path: &Path) -> bool {
 fn nearest(clears: &Clears) -> Option<usize> {
     // Of each folder, how far beneath it its two nearest clears lie.
     let mut nearest: BTreeMap<&Path, [usize; 2]> = BTreeMap::new();
-    for path in clears.keys().filter(|path| !second(clears, path)) {
+    for path in clears.keys() {
         for (far, folder) in within(path, usize::MAX).enumerate() {
             let [first, next] = nearest.entry(folder).or_insert([usize::MAX; 2]);
             if far < *first {
@@ -333,35 +377,31 @@ fn nearest(clears: &Clears) -> Option<usize> {
 /// those holding more than one clear within it, the fullest first and
 /// of two as full the deeper, as many as bring the count kept to half
 /// the most, none of them in another; none where no folder holds two
-/// at any reach. A command's clear is kept under two names (`took`),
-/// its folder's and one beside it, which count as the one clear they
-/// are: counted twice, one such clear crowded the folder its place
-/// lies in, and every place beside it lost its rest.
+/// at any reach. A folder is weighed by what lies within the reach,
+/// and the count falls by every path kept beneath it, however far
+/// down, since it comes to stand for them all (`fold`): counted by
+/// those within the reach alone, a folder holding thousands deeper
+/// was taken to have let go of two, and folders stood on after half
+/// was reached.
 fn crowded(clears: &Clears) -> BTreeSet<PathBuf> {
     let Some(reach) = nearest(clears) else {
         return BTreeSet::new();
     };
-    let mut holds: BTreeMap<&Path, (usize, usize)> = BTreeMap::new();
+    let mut holds: BTreeMap<&Path, usize> = BTreeMap::new();
     for path in clears.keys() {
-        let second = second(clears, path);
         for folder in within(path, reach) {
-            let (cleared, kept) = holds.entry(folder).or_default();
-            *cleared += usize::from(!second);
-            *kept += 1;
+            *holds.entry(folder).or_default() += 1;
         }
     }
     let depth = |folder: &Path| folder.components().count();
-    let mut fullest: Vec<(&Path, usize)> = holds
-        .into_iter()
-        .filter(|(_, (cleared, _))| *cleared > 1)
-        .map(|(folder, (_, kept))| (folder, kept))
-        .collect();
+    let mut fullest: Vec<(&Path, usize)> =
+        holds.into_iter().filter(|(_, kept)| *kept > 1).collect();
     fullest.sort_by(|(one, few), (other, many)| {
         (many, depth(other), one).cmp(&(few, depth(one), other))
     });
     let mut left = clears.len();
     let mut stand: BTreeSet<PathBuf> = BTreeSet::new();
-    for (folder, held) in fullest {
+    for (folder, _) in fullest {
         if left <= CLEARS / 2 {
             break;
         }
@@ -372,7 +412,11 @@ fn crowded(clears: &Clears) -> BTreeSet<PathBuf> {
             .next()
             .is_some_and(|next| next.starts_with(folder));
         if !under && !over {
-            left -= held - 1;
+            // Itself and each path beneath it lie together in the
+            // map's order, a path's being by its names.
+            let beneath = clears.range::<Path, _>(from);
+            let stands_for = beneath.take_while(|(path, _)| path.starts_with(folder));
+            left -= stands_for.count().saturating_sub(1);
             stand.insert(folder.to_owned());
         }
     }
@@ -381,9 +425,9 @@ fn crowded(clears: &Clears) -> BTreeSet<PathBuf> {
 
 /// The folder a command's candidate runs in, where `path` is named as
 /// `survey::named` names one, its mark after the folder's own name:
-/// none for a path with no such mark. A folder whose own name holds
-/// the mark reads as one too, which is why `took` keeps the path
-/// beside it.
+/// none for a path with no such mark. An entry whose own name holds
+/// the mark reads as one too, so it is asked only of a command's
+/// candidate (`Taken`).
 fn unnamed(path: &Path) -> Option<PathBuf> {
     use std::os::unix::ffi::{OsStrExt, OsStringExt};
     let bytes = path.as_os_str().as_bytes();

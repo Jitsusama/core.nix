@@ -1885,24 +1885,34 @@ or launchd, and [`home.nix`][2] the account's.
   - A clear of the guard's own that may have taken from the place at
     or after its walk: a reclaim, one that failed part way, a folder
     kept for what was written as it was emptied, and a delete a guard
-    before left half done. Each is kept with its time for a day, by
-    where its path lies with links resolved and, for a command's
-    clear, the folder it ran in, or the store for a collect asked of
-    the system's guard; a guard starting reads them from its
+    before left half done. Each is kept with its time for a day,
+    under one name: an entry's by where its name lay with the links
+    above it resolved, and a command's by the folder it ran in, or
+    the store for a collect asked of the system's guard. What made
+    the clear says which it is (the offer's class, or the kind its
+    journal line keeps) and never the name, since an entry's own name
+    may hold the mark a command's candidate is named with: read by
+    the name, a folder full of such names crowded nothing and the
+    root came to stand for them. A writer frozen or let go on took
+    nothing, so its line notes none. A guard starting reads them from its
     journal's end, so one started between a clear and the next measure
     sizes the place all the same, taking none a day old or more. Past
     4,096 paths the folders holding the most of them stand for those,
     each at the newest of its clears' times, until half as many are
     kept and no further: the paths lying straight in a folder give
     way first, then those two levels beneath one, and so on, the
-    fullest folder first at each reach. No place in or over such a
+    fullest folder first at each reach, the count falling by every
+    path kept beneath a folder that stands, however far down. No
+    place in or over such a
     folder rests on a walk older than its time, a place elsewhere
     keeps its rest, and the guard's log says so, counting the folders
-    that came to stand and naming the first three. A path alone in
-    its folder stays as it is, two clears beside one another stay
-    where the fuller folders already brought the count to half, and a
-    command's clear, kept under its folder's name and one beside it,
-    counts as the one it is: carried up, any of them would stand over
+    that came to stand and the rounds the fold took, and naming the
+    first three: crowded folders lying in one another give way a
+    level a round, each round a reading of every kept path's
+    folders. A path alone in
+    its folder stays as it is, and two clears beside one another stay
+    where the fuller folders already brought the count to half:
+    carried up, either would stand over
     places nothing took from. The root stands only where nothing
     nearer holds what is left. A clear
     a day older than the one being noted is let go first, so only a

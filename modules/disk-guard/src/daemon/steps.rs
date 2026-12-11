@@ -13,7 +13,7 @@ use crate::config::Config;
 use crate::decide::{Decision, Situation, calm, decide, overloaded, powered, roomy, spare};
 use crate::finished::Answers;
 use crate::garbage::Listing;
-use crate::holders::LastMeasure;
+use crate::holders::{LastMeasure, Taken};
 use crate::journal::{Journal, Line};
 use crate::pass::Outcome;
 use crate::plan::Candidate;
@@ -447,7 +447,7 @@ impl Guard {
                 Ok(())
             })();
             // Emptied or not, it may have taken from the place it is in.
-            self.remeasure.took(&path, tick.wall);
+            self.remeasure.took(&Taken::Entry(path.clone()), tick.wall);
             self.journal.write(&Line::Action {
                 at: tick.wall,
                 band: Band::Healthy,
