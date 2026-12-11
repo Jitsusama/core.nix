@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Holds each kit to what its file `made` says, given as pairs KIT WANT:
+# WANT is a count of seconds, which the kit must say as its node reads
+# it, a plain file at its root whose first line is those digits alone,
+# or `none`, for a kit that must lay no such file.
+set -euo pipefail
+
+while [[ $# -ge 2 ]]; do
+  kit=$1
+  want=$2
+  shift 2
+  if [[ $want == none ]]; then
+    [[ ! -e "$kit/made" ]] || {
+      echo "the kit at $kit lays a file made, though none of its sources says a date"
+      exit 1
+    }
+    continue
+  fi
+  [[ -f "$kit/made" ]] || {
+    echo "the kit at $kit lays no plain file made, though its sources were made at $want"
+    exit 1
+  }
+  IFS= read -r said <"$kit/made" || {
+    echo "the kit at $kit lays a file made with no whole first line"
+    exit 1
+  }
+  [[ $said == "$want" ]] || {
+    echo "the kit at $kit says it was made at '$said', not at $want"
+    exit 1
+  }
+done
+[[ $# -eq 0 ]] || {
+  echo "a kit was given with nothing to hold it to: $1"
+  exit 2
+}

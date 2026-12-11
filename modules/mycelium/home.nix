@@ -145,8 +145,31 @@ let
         name = "mycelium-kit-${realm}";
         paths = tools;
         pathsToLink = [ "/bin" ];
+        postBuild = lib.optionalString (kitMade != null) ''
+          echo ${toString kitMade} > $out/made
+        '';
       }}"
     ];
+  # When the sources the kit's programs are built from were made, in
+  # seconds since 1970 began, which the node reads from the file `made`
+  # at the kit's root and says in its machine's record, so work that
+  # weighs kits is placed where the newest stands: the later of the
+  # mycelium the node is built from and what the machine says of its
+  # own (`kitSourcesMade`). Never a build's clock, and not core's own
+  # commit: that moves at every pin of core, whatever the commit
+  # touched, and written into the kit it would move the kit's path, a
+  # word of each node, so a Mac's node would start again at every switch
+  # that moved core. A count from before 2020 began is no date, as a
+  # tree with edits says 0 or 1, and is left out; where none counts no
+  # file is laid and the node says none.
+  kitMade =
+    let
+      dated = lib.filter (made: builtins.isInt made && made >= 1577836800) [
+        (mycelium.lastModified or null)
+        cfg.kitSourcesMade
+      ];
+    in
+    if dated == [ ] then null else lib.foldl' lib.max 0 dated;
   # What the home realm's node lends the worker machines it made, from the
   # store as the declaration is, so the lend is the one the machine's
   # configuration says, not a file in the account's config folder that a
@@ -697,6 +720,29 @@ in
     kit = lib.mkOption {
       type = lib.types.listOf lib.types.package;
       description = kitDescription;
+    };
+    kitSourcesMade = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.unsigned;
+      default = null;
+      example = 1796947200;
+      description = ''
+        When the sources this machine's own part of each kit is built
+        from were made, in seconds since 1970 began: the newest
+        `lastModified` its repository's lock says of the inputs its
+        nixpkgs and the tools it adds to a kit are built from. Not the
+        repository's own date, since a change of it that moves no
+        program of a kit should rank no kit over another, and never a
+        build's clock. Each kit says the later of this and the date of
+        the mycelium its node is built from, in the file `made` at its
+        root, which the node reads and says in its machine's record,
+        so work that weighs kits goes where the newest stands. Null,
+        the default, leaves the mycelium's date alone. A count from
+        before 2020 began is taken as no date, as an input with edits
+        says 0 or 1, and where neither counts the kit says none. A
+        later date moves each kit's path, one of its node's words: on
+        Linux it takes hold at the node's next start, and on a Mac the
+        switch starts the node again.
+      '';
     };
     takeKey = lib.mkOption {
       # A name and base64, as nix writes a key, so nothing in it is a

@@ -3767,6 +3767,52 @@ onLinux {
       touch "$out"
     '';
 
+  # A kit says when the sources its programs are built from were made,
+  # for work that weighs kits to be placed by: the later of the date of
+  # the mycelium its node is built from and the one its machine says of
+  # its own inputs, as the one line of a plain file `made` at its root,
+  # which is how mycelium's node reads it. A count from before 2020
+  # began is no date, as an input with edits says 0 or 1, and a kit
+  # with none that counts lays no file. Built for this system's
+  # machine, since a kit is read where it stands. It proves what the
+  # kit says, not that the node reads it: core's lock is from before
+  # the node did.
+  mycelium-kit-says-when-its-sources-were-made =
+    let
+      inherit (pkgs.stdenv.hostPlatform) isDarwin;
+      bare = if isDarwin then bareDarwin else bareNixos;
+      role = if isDarwin then self.darwinModules.workstation else self.nixosModules.workstation;
+      # The kit of the home realm's node where the mycelium it is built
+      # from was made at `dated`, null for one that says no date, and
+      # its machine says `said` of its own inputs.
+      kitOf =
+        dated: said:
+        let
+          input =
+            if dated == null then
+              removeAttrs self.inputs.mycelium [ "lastModified" ]
+            else
+              self.inputs.mycelium // { lastModified = dated; };
+          home = account (machineFrom bare role input (links // { kitSourcesMade = said; }));
+        in
+        lib.last (
+          if isDarwin then
+            home.launchd.agents.mycelium.config.ProgramArguments
+          else
+            lib.splitString " " (toString home.systemd.user.services.mycelium.Service.ExecStart)
+        );
+    in
+    pkgs.runCommandLocal "mycelium-kit-says-when-its-sources-were-made" { } ''
+      bash ${./tests/kit-says-when-made.sh} \
+        ${kitOf 1700000000 null} 1700000000 \
+        ${kitOf 1700000000 1800000000} 1800000000 \
+        ${kitOf 1800000000 1700000000} 1800000000 \
+        ${kitOf 1 null} none \
+        ${kitOf null 1577836799} none \
+        ${kitOf null 1577836800} 1577836800
+      touch "$out"
+    '';
+
   # A machine that declares what its node can't measure has it written where
   # mycelium reads it, in mycelium's words; Linux's held sessions outlive
   # their window, the node and a suspend, and a Mac claims none yet. A fenced
