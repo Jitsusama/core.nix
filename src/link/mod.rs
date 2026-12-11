@@ -460,8 +460,9 @@ pub enum Frame {
     },
     /// A living session of this end's machine, as what moved of its
     /// presence since this link last said it ([`patch`]), with its leases,
-    /// holder and starter as a presence says them. Sent only to an end
-    /// that said it takes `patches`, and only of a session it was said.
+    /// holder, starter, holds before and return as a presence says them.
+    /// Sent only to an end that said it takes `patches`, and only of a
+    /// session it was said.
     Patch {
         /// Its id.
         session: String,
@@ -17430,11 +17431,20 @@ fn unleased(leases: Option<&[Value]>) -> bool {
 /// Whether `frame`, a presence, says its body alone: no lease, no
 /// hold, no starter, no hold stood in before and no return beside
 /// it. A word that is no presence says none of them, and is none.
+/// Every word of a presence is named, so one added later is weighed
+/// here rather than read as said alone.
 fn says_its_body_alone(frame: &Frame) -> bool {
     matches!(
         frame,
-        Frame::Presence { leases, held: None, started_by: None, held_before, returning: None, .. }
-            if unleased(leases.as_deref()) && held_before.is_empty()
+        Frame::Presence {
+            session: _,
+            body: _,
+            leases,
+            held: None,
+            started_by: None,
+            held_before,
+            returning: None,
+        } if unleased(leases.as_deref()) && held_before.is_empty()
     )
 }
 

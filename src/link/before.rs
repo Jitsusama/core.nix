@@ -16,14 +16,15 @@
 //!
 //! What is heard is held to what a node says of its own machine.
 //! The holds before are kept only of a session the frame says is
-//! held, each an id a hold could have, the hold it is held by never
-//! among them, none twice, and at most [`BEFORE_MOST`], the first
-//! said being the newest. A return is kept without the sentence its
-//! node's log has, which stays on its machine, and only where the
-//! hold a boot ended it in is an id a hold could have; the hold
-//! that resumes it is left out where it is none, and its reason
-//! where it is no one line of [`WHY_MOST`] at most. Anything else
-//! is read as none said: it costs the word and never the presence.
+//! held by an id a hold could have, each such an id, the hold it
+//! is held by never among them, none twice, and at most
+//! [`BEFORE_MOST`], the first said being the newest. A return is
+//! kept without the sentence its node's log has, which stays on its
+//! machine, and only where the hold a boot ended it in is an id a
+//! hold could have; the hold that resumes it is left out where it
+//! is none, and its reason is kept as the one line a row reads
+//! ([`one_line`]). Anything else is read as none said: it costs the
+//! word and never the presence.
 //!
 //! What it grants: nothing. A machine names only holds of its own,
 //! and a join of the hold a row names meets that machine's judge as
@@ -34,6 +35,7 @@
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
+use crate::declared;
 use crate::hold;
 use crate::mesh;
 use crate::record::Returning;
@@ -44,8 +46,10 @@ use crate::record::Returning;
 pub(super) const BEFORE_MOST: usize = 8;
 
 /// The longest reason kept of a return, in bytes: a line a person
-/// reads cold.
-pub(super) const WHY_MOST: usize = 240;
+/// reads cold, which is the most a node says of its own
+/// (`returning::WHY_MOST` in [`crate::node`]) and the most a row
+/// reads of one kept ([`crate::mesh`]).
+pub(super) const WHY_MOST: usize = 160;
 
 /// What a frame says of a session's holds beside its presence.
 #[derive(Debug)]
@@ -64,6 +68,7 @@ impl Before {
     pub(super) fn laid(self, fields: &mut Map<String, Value>, held: Option<&str>) {
         fields.remove(mesh::HELD_BEFORE_AS);
         fields.remove(mesh::RETURNING_AS);
+        let held = held.filter(|held| hold::is_an_id(held));
         let mut before: Vec<String> = Vec::new();
         for id in self.held_before {
             let stands = held.is_some_and(|held| held != id);
@@ -105,18 +110,36 @@ impl Before {
 /// `returning` as it is kept: without its node's own sentence, and
 /// none where the hold a boot ended it in is no id a hold could
 /// have. The hold that resumes it is left out where it is no such
-/// id, and a reason that is no one line of [`WHY_MOST`] at most.
+/// id, and its reason is kept as one line ([`one_line`]).
 fn kept(returning: Returning) -> Option<Returning> {
     if !hold::is_an_id(&returning.was) {
         return None;
     }
-    let read = |why: &String| why.len() <= WHY_MOST && !why.chars().any(char::is_control);
     Some(Returning {
         hold: returning.hold.filter(|id| hold::is_an_id(id)),
-        why: returning.why.filter(read),
+        why: returning.why.as_deref().map(one_line),
         said: None,
         ..returning
     })
+}
+
+/// `why`, a far node's reason, as the one line a row reads of it:
+/// without its control and format letters, and cut where a letter
+/// ends to [`WHY_MOST`] bytes at the most.
+///
+/// What it gives: one rule at the link and at the row. A node says
+/// its own reason in one line of that length with each control
+/// escaped, so its word comes through whole, and what a far end
+/// says past that is kept as a row would show it and no longer.
+fn one_line(why: &str) -> String {
+    let mut line = String::new();
+    for letter in why.chars().filter(|letter| !declared::escaped(*letter)) {
+        if line.len() + letter.len_utf8() > WHY_MOST {
+            break;
+        }
+        line.push(letter);
+    }
+    line
 }
 
 /// The holds a frame says a session stood in before, read so that a
