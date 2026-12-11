@@ -421,7 +421,12 @@ function addressOf(mount: string): string {
  * One alone forgets it: an address that has come to hold no fragment while no told disk
  * has the name asked for. The page says such a name back as the disk its address names,
  * and it was a link's to choose, so it goes with the address that carried it, and the
- * page shows the first disk, as a load of that address would.
+ * page shows the first disk, as a load of that address would. The name is weighed so
+ * only as the address changes, and not when an account goes later: a told disk kept
+ * through an address with no fragment stays the one asked for once its account goes. The
+ * page then says no account of it, still as the disk its address names under an address
+ * that names none, and shows it again once it is told again, where a load of that
+ * address would show the first disk.
  */
 function wantedAt(hash: string, wanted: string | undefined, told: boolean): string | undefined {
   return hash === "" && !told ? undefined : (namedBy(hash) ?? wanted);

@@ -1338,6 +1338,11 @@ or launchd, and [`home.nix`][2] the account's.
   name no told disk has is forgotten and the first disk shown, as a
   load of that address shows it. `#main` and any other fragment that
   names no disk leave the name said, as they leave a told disk shown.
+  The name is weighed so only as the address changes, and not when an
+  account goes later: a told disk shown through Back to the plain
+  address and told no more after is still said, with no account, as
+  the disk this address names, and is shown again once told again. A
+  link followed asks for another, and a load shows the first disk.
   Where the daemon's record of the disk asked for came
   and read into no account, the page says it couldn't read that
   account, and never that the daemon tells nothing of the disk or that

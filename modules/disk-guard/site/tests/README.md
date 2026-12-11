@@ -245,7 +245,8 @@ Each of those needs no browser and no daemon.
   forgotten, with the first disk shown, once Back or an empty fragment
   leaves the address none, and kept through the skip link's, a second
   disk shown by its digit still the one shown and marked after Back to
-  the plain address, a disk
+  the plain address, and said by name with no account once it goes
+  under that address, a disk
   asked for whose record can't be read said as unread and never as
   untold, a disk asked for and no longer told, said as how it
   stood while the daemon and then the sites' server are away, its

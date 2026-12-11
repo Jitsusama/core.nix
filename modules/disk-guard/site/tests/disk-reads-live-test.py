@@ -43,7 +43,8 @@ the address that open on no slash as no disk, and a name holding a control or a 
 of format or longer than a path, say a name from the root that no disk has back, cut
 and isolated, with the account off the page until a link back is followed, forget
 such a name once its address holds no fragment and keep it through the skip link's,
-keep a told disk the one shown through Back to the plain address,
+keep a told disk the one shown through Back to the plain address and say it by name,
+with no account, once it goes under that address,
 say a disk asked for whose record it can't read as unread and never as untold,
 say a disk asked for and no longer told, keep to its budget, and pass
 the web-design skill's page checks at a phone's width and a desk's in both
@@ -1881,7 +1882,7 @@ def test_a_name_no_disk_has_goes_once_its_address_holds_no_fragment_and_stays_th
     assert page.evaluate("() => window.openedOnce"), "the page was loaded anew, which forgets all"
 
 
-def test_a_told_disk_stays_the_one_shown_through_back_to_the_plain_address(
+def test_a_told_disk_stays_through_back_to_the_plain_address_and_is_said_by_name_once_it_goes(
     disk_opened: Opened, disk_served: Served, accounting_daemon: StandIn, day: Record
 ) -> None:
     # A told disk is the reader's own choice and no link's words, so it outlives an address
@@ -1902,6 +1903,21 @@ def test_a_told_disk_stays_the_one_shown_through_back_to_the_plain_address(
     marked = page.locator("#disks [aria-current]")
     expect(marked, "the one place marked after Back wasn't the second disk's").to_have_text(
         ["2 /home 48.2%"]
+    )
+    # The name is weighed only as the address changes, so that disk gone after is still the
+    # one asked for: the page says no account of it, as the disk this address names, under
+    # an address that names none, and shows no other in its place. Held as the page says it.
+    accounting_daemon.tell("disk-account", gone=["disk-account:/home"])
+    expect(
+        page.locator("#lede"), "a told disk gone under the plain address wasn't said by name"
+    ).to_have_text(
+        "No account of /home. Its daemon tells nothing of the disk this address names, which "
+        "may be unmounted. It tells of /.",
+        timeout=PACE_MS,
+    )
+    expect(page.locator("#parts"), "another disk was drawn in its place").to_be_hidden()
+    assert page.evaluate("() => location.href") == f"{root}disk/", (
+        "the address came to name something as the disk went"
     )
     assert page.evaluate("() => window.openedOnce"), "the page was loaded anew, which forgets all"
 
