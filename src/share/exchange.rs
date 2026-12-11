@@ -4174,9 +4174,11 @@ pub struct Exchange {
     /// ([`Self::refuses_long`]). A quest stays named once any was, so
     /// its sessions are told once a link.
     long: BTreeMap<String, BTreeSet<String>>,
-    /// The quests among [`Self::full`] and [`Self::long`] whose worker
-    /// this link found able to write them, so waited on for what of
-    /// them is refused still: named as a file is refused, and kept
+    /// The quests whose worker this link found able to write them
+    /// and waits on for what of them is refused still, those among
+    /// [`Self::full`] and [`Self::long`] and those whose README
+    /// wasn't taken ([`Self::keeping_front`]): named as a file or
+    /// a README is refused, and kept
     /// ([`Self::keep_waited`]) at each look, as the wait is read and as
     /// this link stops the quest; left as it was where the ledger can't
     /// be told to be there or not. One named here and shared no longer
@@ -7957,8 +7959,9 @@ impl Exchange {
 
     /// Tells the log of each quest whose worker, the other end, is let
     /// go holding files refused of it ([`Self::waited_on`]: the one
-    /// refused as the quest filled, and those at paths too long to
-    /// write) because the quest is shared here no longer, as another
+    /// refused as the quest filled, those at paths too long to
+    /// write, and a README not taken) because the quest is shared
+    /// here no longer, as another
     /// link's look stops it, of which this link hears nothing: the
     /// worker may then leave holding files no other machine has. Said
     /// of a quest this link found its worker waited on for
@@ -13440,7 +13443,8 @@ impl Exchange {
     /// holding `body`, settles on this end's, `ours`, once both are
     /// read ([`Self::read_settled`]), a worker's README taking no mark
     /// off ([`Self::keeping_mark`]) and none being written whose
-    /// front matter would land open ([`Self::keeping_front`]).
+    /// front matter would land open or whose first line a look
+    /// would read no end of ([`Self::keeping_front`]).
     fn whole_of(
         &mut self,
         (id, key): (&str, &str),
@@ -13480,9 +13484,9 @@ impl Exchange {
     /// and the worker, which then holds the only copy, is waited on
     /// for it ([`Self::waited_on`]), named as waited on as it is
     /// refused, as a file at a path too long is. The log says a
-    /// refusal once a link a quest for each reason, and again
-    /// where it is not taken rather than put beside. A merge of
-    /// the two that would land so is a merge
+    /// refusal once a link a quest for each reason, and once more
+    /// for the other of put beside and not taken. A merge of the
+    /// two that would land so is a merge
     /// that can't be made ([`appended`]): the worker's own README
     /// is what the log and the telling speak of, never a merge.
     fn keeping_front(
