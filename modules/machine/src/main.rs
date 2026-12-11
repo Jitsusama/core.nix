@@ -1916,6 +1916,12 @@ fn fwupd(connection: &zbus::blocking::Connection) -> Vec<Value> {
         text("HostProduct").as_deref(),
         text("DaemonVersion").as_deref(),
     )];
+    // Said on each ask, since fwupd keeps it by the connection's name and
+    // forgets it when fwupd starts again. One that won't take it offers a
+    // device it holds back nothing, and the journal says so.
+    if let Err(why) = proxy.call::<_, _, ()>("SetFeatureFlags", &(firmware::SHOWS_PROBLEMS,)) {
+        eprintln!("<4>fwupd wasn't told a held update is shown, so it offers one none: {why}");
+    }
     let Ok(devices) = proxy.call::<_, _, Dicts>("GetDevices", &()) else {
         return records;
     };
@@ -1925,11 +1931,8 @@ fn fwupd(connection: &zbus::blocking::Connection) -> Vec<Value> {
         let Some(id) = device["DeviceId"].as_str() else {
             continue;
         };
-        // fwupd offers only an updatable device anything.
-        if device["Flags"]
-            .as_u64()
-            .is_none_or(|flags| flags & 0b10 == 0)
-        {
+        // fwupd offers only a device that takes updates anything.
+        if !firmware::takes_updates(device["Flags"].as_u64()) {
             continue;
         }
         let said: firmware::Offered = match proxy.call::<_, _, Dicts>("GetUpgrades", &(id,)) {
