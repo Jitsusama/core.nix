@@ -1389,16 +1389,88 @@ expect 0 main stood-loose \
 expect 0 main stood-loose "Tests that stood, changed: 1. On main's code 0 fail, 0 pass, 1 not run." \
   "and counted as not run"
 
-# Where nothing is built none is run, and each is said all the same:
-# a head that adds no test, one whose test's line changed and kept
-# its name among them, and a change of pins alone.
-expect 0 main words "stood, changed, not run here: still" \
-  "a test that stood is said where the head adds no test"
-expect 0 main words \
-  "so there's nothing to judge. Named by the plain reading alone: 0. Tests that stood, changed: 1." \
-  "and counted in the line that says nothing is judged"
-expect 0 main signed "stood, changed, not run here: calm" \
+# A head that adds no test and holds a commit of another kind is
+# built for the tests that stood and a `test` commit changed, and
+# for them alone: until the change after 11 December 2026's
+# seventeenth nothing was built for it, so such a head landed with
+# no run of its changed test on main's code, one whose test was
+# changed to pass whatever the fix does among them. Only the
+# target that holds one is built, and the run ends 0 however one
+# ends: one red there, and one the run names no result for, as a
+# test the build on this machine leaves out.
+rm -f "${work}/built-for"
+BUILT_FOR="${work}/built-for" CARGO_TARGET_DIR="${work}/shared" \
+  expect 0 main words "stood, changed, passes on main's code: still" \
+  "a test that stood is run where a head of more than tests adds no test"
+if [[ ! -e ${work}/built-for || $(< "${work}/built-for") != "--lib" ]]; then
+  echo "FAIL only the target holding a test that stood is built for it" >&2
+  failed=1
+fi
+stood_end="so there's nothing to judge. Named by the plain reading alone: 0."
+stood_end+=" Tests that stood, changed: 1. On main's code"
+expect 0 main words "${stood_end} 0 fail, 1 pass, 0 not run." \
+  "and counted in the line that says no test added is judged"
+expect 0 main signed "stood, changed, passes on main's code: calm" \
   "as is one whose line changed and kept its name"
+git checkout -q -b stood-lone-red main
+relaid src/tests.rs '    let _ = 1;' '    let _ = 2;'
+echo 'plain weak calm spare' > src/lib.rs
+commit 'test(src): ask more of one that stood'
+echo 'plain weak calm still spare' > src/lib.rs
+commit 'fix(src): give it what it asks'
+expect 0 main stood-lone-red "stood, changed, fails on main's code: still" \
+  "one red on main's code is said so, and the run ends 0"
+expect 0 main stood-lone-red "${stood_end} 1 fail, 0 pass, 0 not run." \
+  "and counted as one that fails"
+printf '#!%s\n' "${BASH}" > "${work}/mute"
+cat >> "${work}/mute" << 'EOF'
+echo "   Compiling stand-in v0.1.0 ($(pwd -P))"
+echo "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out"
+EOF
+chmod +x "${work}/mute"
+RED_FIRST_CARGO="${work}/mute" expect 0 main words \
+  "stood, changed, no one result on main's code: still" \
+  "one the run names no result for is said so, and the run ends 0"
+RED_FIRST_CARGO="${work}/mute" expect 0 main words "${stood_end} 0 fail, 0 pass, 1 not run." \
+  "and counted as not run"
+
+# Main's code that doesn't build with the test as changed ends the
+# run 2, as it does where a test is added: a test changed to name
+# what only the fix adds is owed a stand-in in its `test` commit.
+printf '#!%s\n' "${BASH}" > "${work}/unbuilt"
+echo 'echo "error: could not compile the stand-in (lib test)"' >> "${work}/unbuilt"
+chmod +x "${work}/unbuilt"
+RED_FIRST_CARGO="${work}/unbuilt" expect 2 main words \
+  "Can't judge: main's code with HEAD's tests doesn't compile" \
+  "a test that stood, changed so main's code doesn't build, ends the run 2"
+
+# Where nothing is built none is run, and each is said all the same:
+# a head of `test` commits alone that adds no test, whose tree the
+# suite at HEAD runs; one that holds a merge, which is judged by no
+# run; and a change of pins alone.
+git checkout -q -b stood-lone main
+relaid src/tests.rs '    let _ = 1;' '    let _ = 2;'
+commit 'test(src): ask more of one that stood'
+rm -f "${work}/built-for"
+BUILT_FOR="${work}/built-for" CARGO_TARGET_DIR="${work}/shared" \
+  expect 0 main stood-lone "stood, changed, not run here: still" \
+  "a test that stood is said where a head of test commits alone adds no test"
+if [[ -e ${work}/built-for ]]; then
+  echo "FAIL nothing is built for a head of test commits alone that adds no test" >&2
+  failed=1
+fi
+stood_end="so there's nothing to judge. Named by the plain reading alone: 0."
+expect 0 main stood-lone "${stood_end} Tests that stood, changed: 1." \
+  "and counted in the line that says nothing is judged"
+unsaid main stood-lone "On main's code" "with no word of main's code, where none was built"
+git checkout -q -b stood-aside main
+echo 'aside' > src/aside.txt
+commit 'docs(src): a word aside'
+git checkout -q -b stood-merged words
+git merge -q --no-ff -m 'Merge a word aside' stood-aside
+expect 0 main stood-merged "stood, changed, not run here: still" \
+  "a test that stood is said, and nothing built, where the head holds a merge"
+unsaid main stood-merged "Can't judge" "and the merge is refused by no run"
 git checkout -q -b stood-pinned main
 relaid src/tests.rs '    let _ = 1;' '    let _ = 2;'
 printf '%s\n' '#[test]' 'fn spare() {}' >> src/tests.rs

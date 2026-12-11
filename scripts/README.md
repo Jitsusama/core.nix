@@ -394,7 +394,11 @@ Programs run beside the repository rather than built into the command:
   of its own above: one a `test` commit changed as failing, passing
   or having no one result on main's code, asked of the run made for
   the tests added, or as not run where nothing is built; one only a
-  commit of another kind changed as not run in its new words. No
+  commit of another kind changed as not run in its new words. A
+  head that adds no test is built for those a `test` commit changed
+  and for them alone, where it holds a commit of another kind and
+  no merge: it ends 0 however each of them ends, and 2 wherever a
+  head that adds a test would for a tree that can't be built. No
   result of one changes how a run ends, but they ride the one run:
   one that kills its test program takes the results of the tests
   added in it with it, and the run then ends 2, and one that never
