@@ -570,6 +570,28 @@ class Desktop:  # The helpers every area shares, as one machine's desktop.
         yield
         self.reported(what, lambda rest: rest == "", since, timeout)
 
+    @contextlib.contextmanager
+    def saying(self, words: str, units: str) -> Iterator[None]:
+        """Print, where what's done inside it fails, what was said of it meanwhile.
+
+        A walk into Calendars ran out on 2026-12-11 with its place still waiting, and nothing
+        kept said whether the shell never asked or the reader never answered. So a failure
+        inside prints the shell's own lines matching `words` (a journalctl --grep) since it
+        began, then these user units as systemd has them with the last they logged, and is
+        raised as it was.
+        """
+        since = self.mark()
+        try:
+            yield
+        except AssertionError:
+            read = (
+                "journalctl --user --unit=quickshell --no-pager --output=short-precise"
+                f" --after-cursor={shlex.quote(since)} --grep={shlex.quote(words)};"
+                f" systemctl --user status --no-pager --lines=30 {units}"
+            )
+            print(textwrap.indent(self.diagnosis(read), "  "))
+            raise
+
     def unsettled(
         self,
         timeout: timedelta = timedelta(seconds=10),
