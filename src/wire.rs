@@ -1027,7 +1027,7 @@ pub struct Start {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<String>,
     /// The zone its work is in, within the checkout it was asked from,
-    /// as `home/someone/dotfiles`, where a rule moved it out of that
+    /// as `home/someone/harbour`, where a rule moved it out of that
     /// checkout ([`crate::sprout::Sprouted::cut`]): a machine declaring
     /// how to cut a tree ([`crate::declared::Trees`]) cuts one with that
     /// zone and begins it there. A node that knows no zone passes over

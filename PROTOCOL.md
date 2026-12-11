@@ -16798,7 +16798,7 @@ weighs neither: the two agreeing proves nothing more. A record's
 is, and a node older than it says none.
 
 A start may carry `zone`, where within the checkout it was asked in its
-work lies, as `home/someone/dotfiles`: a sprout a `prefers_in` rule
+work lies, as `home/someone/harbour`: a sprout a `prefers_in` rule
 moves out of a zone below its checkout's top carries it, beside the
 words telling its session that zone. A start relayed carries it whole.
 A machine declaring `trees` begins a start carrying one in a tree cut
