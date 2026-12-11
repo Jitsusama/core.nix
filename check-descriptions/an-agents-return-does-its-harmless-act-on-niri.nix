@@ -9,7 +9,8 @@
   names the repo
   its record says over the folder it works in, and leads its glance with the three lines its
   session pins, what it does, what it waits on and what it landed last, each in its own
-  words on its first screen; a paused one's glyph is never drawn in a
+  words on its first screen before when it said it, the landing it recorded folded;
+  a paused one's glyph is never drawn in a
   listening one's colour; and an orchestration's waiting sessions fold into one row after its
   own, which Return steps into and typing still finds each in; a look's choice in For You
   steers its answer to the session that left it and, once taken, moves to History saying it;
