@@ -128,6 +128,8 @@ mod tests {
     const LINES: &str = "typing in the finder, or on the command or search line";
     const TYPED: &str = "on the command or search line";
     const SELECTING: &str = "while selecting";
+    /// The acts of the key language that begin typing.
+    const TYPES: [&str; 4] = ["insert", "append", "insert-at-start", "append-at-end"];
     const ROWS: &str = "while selecting rows";
     const ASKING: &str = "while the line asks whether to close";
     const MENU: &str = "in the command line's menu";
@@ -483,9 +485,7 @@ mod tests {
             "screen-up" => Step::Pages(-2),
             "next" => Step::Round(1),
             "previous" => Step::Round(-1),
-            "insert" | "append" | "insert-at-start" | "append-at-end" => {
-                return Some((vec![], Mode::Find(typed.to_owned())));
-            }
+            _ if TYPES.contains(&act) => return Some((vec![], Mode::Find(typed.to_owned()))),
             "search-forward" | "search-backward" => {
                 return Some((vec![Does::Choose(Step::First)], Mode::Find(String::new())));
             }
@@ -561,7 +561,7 @@ mod tests {
             "menu-away" => (vec![], from.clone()),
             "next-file" => (vec![Does::Along { back: false }], Mode::Normal),
             "previous-file" => (vec![Does::Along { back: true }], Mode::Normal),
-            "insert" | "append" => (vec![Does::Scroll(Move::Bottom)], Mode::Cell),
+            _ if TYPES.contains(&act) => (vec![Does::Scroll(Move::Bottom)], Mode::Cell),
             "close" | "run" => (vec![Does::Leave], Mode::Normal),
             "leave" if matches!(from, Mode::Search { .. }) => {
                 (vec![Does::Seek(Seek::Drops)], Mode::Normal)
@@ -898,7 +898,8 @@ mod tests {
     fn selecting_takes_normal_s_keys_and_its_own_but_the_ones_that_give_the_cell_the_keys() {
         // `viw` is in his hand: there i and a begin an object and
         // type nothing, and Return, which would give the cell the
-        // keys as normal's, is refused.
+        // keys as normal's, is refused. I and A give them, as his
+        // editor's end a selection and type.
         let not = ["Return"].map(one);
         says_not_here_but_where_listed(selecting, &["", SELECTING], &not);
     }

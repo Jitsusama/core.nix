@@ -551,7 +551,7 @@ def test_a_quiet_node_is_said_in_a_line_with_no_empty_list_or_bare_sky(
             opened.first(heard_nothing)
             page = opened.page
             said_quiet(page, "the quiet day wasn't said")
-            opened.passes_the_skills_checks()
+            opened.passes_the_skills_checks(fed=False)
             # A murmur it can't read is still a murmur, so the day isn't called quiet.
             unreadable = "murmur:GULLSS:1"
             quiet_node.tell("murmur", changed=[{"key": unreadable, "writer": "GULLSS"}])

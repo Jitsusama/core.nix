@@ -235,7 +235,11 @@
 # Nix itself shows its dump and its roots read as it prints them, and a
 # system's roots found by the links a real machine gives them,
 # and duplicated lines lowered that day to the 10762 counted, below the
-# figure they were held at,
+# figure they were held at, then raised by 9 on 11 December to the 10771
+# counted, for the rest probe, whose forEarsOnly repeats first.js's as six
+# probes' does: each is run whole as one expression in a page, so a probe
+# can import nothing, and one that told ears-only text another way would
+# disagree with the rest over what a reader sees,
 # then raised by 41 on 11 December to the 47707 counted, for the copies
 # kept going with their session: only an account's own manager shows the
 # copies' directory gone once a session's target has stopped, and the
@@ -271,7 +275,13 @@
 # then raised by 5 that day to the 48202 counted, for ten given back
 # gone to the shell before Reopen Them All is pressed: the case pressed
 # once the node listed none, the shell still read all ten as running
-# here and began none, and only the shell's own word says it reads none.
+# here and began none, and only the shell's own word says it reads none,
+# then raised by 159 that day to the 48361 counted, for an account's own
+# asks of its slices for idle cache: only a real kernel, handed the
+# account's cgroups by its manager, shows what it answers such an ask,
+# what a floor keeps from one and when its count of a floor taken from
+# rises, which the call summarizer and jobs-sorter were proven against
+# only on stand-ins written from those answers.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -286,12 +296,12 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 10762;
+    duplicated-lines = 10771;
     suppressions = 564;
-    vm-test-lines = 48202;
+    vm-test-lines = 48361;
   };
   setOn = {
-    duplicated-lines = "2026-12-10";
+    duplicated-lines = "2026-12-11";
     suppressions = "2026-11-30";
     vm-test-lines = "2026-12-11";
   };

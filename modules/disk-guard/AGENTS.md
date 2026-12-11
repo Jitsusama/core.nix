@@ -805,16 +805,20 @@ or launchd, and [`home.nix`][2] the account's.
   hours, so a guard from before the lines were kept, which reads the
   whole alone, forgets at most six hours of opens. Opens are all it may
   forget: a change that stops a folder counting as watched, or moves
-  since when it was, is written whole at once, since a guard that read
-  the folder as still watched would take a build nothing heard as
-  unopened. A whole is numbered, and the lines name the whole they were
+  since when it was, is written whole by the save that finds it, the
+  next, five minutes on at most while saves land, since a guard that
+  read the folder as still watched would take a build nothing heard as
+  unopened. A line that says such a change, as a guard from before that
+  rule could leave, owes the whole as it is read. A whole is numbered,
+  and the lines name the whole they were
   made since: lines beside another whole are left unread, and a line
   torn as it was written, or a file that doesn't end with a line's end,
   is read as far as it's sound, with one line said in the log and the
   whole written at the next save, never a reason not to start. The
   lines' file is begun beside itself and moved into place, so none ever
   stands without its first line; where it can't be begun that is said
-  once, and each change is written whole until it can. It marks each
+  once, each change is written whole until it can, and that it could
+  again is said once. It marks each
   quest's `tmp/` and the
   folders right in it too, then each quest's own folder and the folders
   right in it, filing what opens there under the entry a survey offers, so
@@ -2463,6 +2467,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/uses_kept.rs`        | what uses each source, kept whole and by what changed since |
 | `src/uses_kept/tests.rs`  | that keeping's cases, which read its private parts       |
+| `src/uses_kept/tests/edges.rs` | its cases at the edges: what is said, and what no guard writes |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
 | `src/holders/walks.rs`    | what each place's last walk cost, and whether it rests   |

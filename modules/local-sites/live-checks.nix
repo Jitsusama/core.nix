@@ -80,6 +80,25 @@ onLinux {
           --import-mode=importlib --basetemp="$TMPDIR/pytest" ${./tests}/live-page-test.py
         touch $out
       '';
+  # How a live page is held to what it shows at rest
+  # (tests/live-page-rests-test.py), on what the skill's rest.js would
+  # answer and with no browser: a page not listed keeps every rule, a
+  # listed one shows exactly its entry at each width, so a new fault fails
+  # and a mended rule comes off, a rule broken only at times may show and
+  # isn't owed, and a page opened with nothing feeding it owes none.
+  live-page-holds-what-rests =
+    pkgs.runCommandLocal "live-page-holds-what-rests"
+      {
+        env = {
+          PYTHONPATH = "${./tests}";
+          PYTHONDONTWRITEBYTECODE = "1";
+        };
+      }
+      ''
+        HOME=$TMPDIR ${python}/bin/python -m pytest -p no:cacheprovider \
+          --import-mode=importlib --basetemp="$TMPDIR/pytest" ${./tests}/live-page-rests-test.py
+        touch $out
+      '';
   # The system page, built on the theme's own web kit as a machine builds
   # it, read in headless Chromium through the server beside a stand-in
   # system daemon (modules/system/site/tests/reads-live-test.py): live with

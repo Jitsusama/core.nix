@@ -13,8 +13,9 @@
 //! run from the shown cell's folder where that cell ran on this
 //! machine, until 11 December 2026: the same line then began in
 //! that cell's repository over one cell and was refused for want
-//! of one over the next. `++in=PLACE` before the words names a
-//! folder or a place, as the command's `--in` does.
+//! of one over the next. A zone or a folder of his home said before
+//! the words names where, and so does `++in=PLACE` before them for
+//! any other folder or place, as the command's `--in` does.
 //!
 //! The work is asked to need a cloud machine (`--need=cloud`), since
 //! the window has no word for a machine: the node weighs how new a
@@ -57,7 +58,7 @@ const NEEDS_FOLDER: &str = "needs_folder";
 /// though a place was named for it.
 const UNPLACED: [&str; 2] = [
     "not sprouted: it needs a repository to work in",
-    ":Sprout ++in=FOLDER WORDS names one",
+    "a //zone or ~/folder before the words names one",
 ];
 
 /// Whether `why` nothing started is that the work has no repository
@@ -387,7 +388,7 @@ mod tests {
             why,
             [
                 "not sprouted: it needs a repository to work in",
-                ":Sprout ++in=FOLDER WORDS names one"
+                "a //zone or ~/folder before the words names one"
             ]
         );
         // That one alone is mended by naming a place.
