@@ -1387,7 +1387,7 @@ def test_a_disk_asked_for_whose_record_cant_be_read_is_said_as_unread_and_never_
 
 
 def test_an_address_that_names_no_disk_leaves_the_disk_shown_and_one_no_longer_told_is_said(
-    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+    disk_opened: Opened, disk_served: Served, accounting_daemon: StandIn, day: Record
 ) -> None:
     page = disk_opened.page
     the_page_says(page, SAID, "the page missaid the day's disk")
@@ -1438,7 +1438,20 @@ def test_an_address_that_names_no_disk_leaves_the_disk_shown_and_one_no_longer_t
     accounting_daemon.start()
     the_page_stands(page, "live", BACK_MS)
     the_page_says(page, "No account of /home.", "the page back live forgot the disk asked for")
-    # The link in the sentence goes to the disk that is told.
+    # The sites' server goes with that disk still asked for: the same figure stays, so the
+    # line still says since when and that this is how it stood, in the kit's words.
+    _, server = disk_served
+    disk_opened.loses(server)
+    the_page_stands(page, "stale")
+    expect(
+        page.locator("#standing"), "a figure kept while the server is away wasn't said as kept"
+    ).to_have_text(
+        re.compile(
+            r"^Not live since \d\d:\d\d: the sites' server can't be reached\. "
+            r"This is how it stood then\. Trying again\.$"
+        )
+    )
+    # The link in the sentence goes to the disk that is told, which the page still holds.
     page.locator("#lede a").click()
     the_page_says(page, SAID, "the disk still told wasn't shown when asked for")
     expect(page.locator("#disks"), "one disk was shown as a place to go").to_be_hidden()

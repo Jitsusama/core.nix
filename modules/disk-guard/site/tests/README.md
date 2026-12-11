@@ -200,9 +200,10 @@ Each of those needs no browser and no daemon.
   kept through an address that names none, an address whose words open
   on no slash naming no disk and drawn nowhere, a long mount said back
   cut, a disk asked for whose record can't be read said as unread and
-  never as untold, a disk asked for and no longer told, its budget, and
-  the web-design skill's page checks (`disk-site-reads-live`). The
-  sites' server hands the page
+  never as untold, a disk asked for and no longer told, said as how it
+  stood while the daemon and then the sites' server are away, its
+  budget, and the web-design skill's page checks
+  (`disk-site-reads-live`). The sites' server hands the page
   no line it can't read, so for that one case the test stands between
   the two in the browser and sends the page a line of its own.
 

@@ -27,19 +27,20 @@
   holds back or leaves undeclared, a record's words drawn as words wherever the page writes
   them, j, k, a, g, G, Return and ? answering, G, End and k going to the last row and g and
   Home to the first where no row is stepped to, its head showing one "?" and no key or switch,
-  a tap on j, k, a, g or G in the list that "?" opens closing the list and doing what typing it
-  does, with no digit offered to a tap, a second disk a place to go, one told after the page is
-  drawn moving nothing, the head's parts and the hold where they stood with one disk and the
-  disks' row wholly under the head's standing line with its foot over the hold's first ink, at
-  a phone's width and a desk's in both looks, held there to the skill's probes and page checks
-  with a press on the eyebrow's link arriving, nine disks staying on that one line, which
-  scrolls within itself from its first place and brings the place of the disk shown into it, at
-  both widths under the same probes, a second disk kept through the skip link's address, words
-  in the address that open on no slash naming no disk and drawn nowhere with the account left
-  drawn, a mount of any length said back cut to 64 characters and three stops, a disk asked for
-  whose record came and couldn't be read said as unread, pointing at no other line, and never
-  as one the daemon tells nothing of, a disk asked for and no longer told said so with no other
-  in its place, the web-design skill's page
+  a tap on j, k, a, g or G in the list that "?" opens closing the list and doing what
+  typing it does, with no digit offered to a tap, a second disk a place to go, one told after
+  the page is drawn moving nothing, the head's parts and the hold where they stood with one
+  disk and the disks' row wholly under the head's standing line with its foot over the hold's
+  first ink, at a phone's width and a desk's in both looks, held there to the skill's probes
+  and page checks with a press on the eyebrow's link arriving, nine disks staying on that one
+  line, which scrolls within itself from its first place and brings the place of the disk
+  shown into it, at both widths under the same probes, a second disk kept through the skip
+  link's address, words in the address that open on no slash naming no disk and drawn
+  nowhere with the account left drawn, a mount of any length said back cut to 64 characters
+  and three stops, a disk asked for whose record came and couldn't be read said as unread,
+  pointing at no other line, and never as one the daemon tells nothing of, a disk
+  asked for and no longer told said so with no other in its place, and said as how it stood
+  while the daemon is away and while the sites' server is, the web-design skill's page
   checks passing at a phone's width and a desk's in both looks, a first visit within its
   budget of files, bytes and elements, both visits reaching only the sites' server and the
   second answered unchanged, and nothing logged
