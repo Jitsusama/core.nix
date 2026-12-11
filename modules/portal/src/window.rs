@@ -621,10 +621,16 @@ impl<Out: Write> Window<Out> {
         // The cell shown is said for as long as he looks at a window
         // still open on one, and whichever cell that has come to be.
         // A record over it is what he looks at, and its cell isn't.
-        if self.focus.has && matches!(ended, Ok(None)) && !self.reads_a_record() {
-            self.shows.keep(&self.cell.address);
+        let changed = if self.focus.has && matches!(ended, Ok(None)) && !self.reads_a_record() {
+            self.shows.keep(&self.cell.address)
         } else {
-            self.shows.gone();
+            self.shows.gone()
+        };
+        // And the journal says each change, so a bell rung for a cell
+        // can be judged by what the shell had been told by then.
+        if changed {
+            let (looks, keys) = (self.shows.looked(), self.focus.has);
+            self.journal.looked(&self.cell, looks, keys);
         }
         if matches!(ended, Ok(Some(Ended::Went { .. }))) {
             self.where_he_was.forget(&self.cell.address);
@@ -8618,6 +8624,41 @@ mod tests {
         opened.window.hear(gained).expect("it hears");
         assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("GATE01"));
         assert_eq!(shown_under(&state, "GATE01").as_deref(), Some("GATE01"));
+    }
+
+    #[test]
+    fn the_journal_says_each_time_what_the_shell_is_told_of_where_he_looks_changes() {
+        let (heard, journal, folder) = journal::tests::listening("looks");
+        let (opens, _state) = showing("shows-journalled", "echo ready; sleep 30", Came::Named);
+        let mut opened = window_on(opens, (60, 9));
+        opened.window.journal = journal;
+        opened.until("ready");
+        let next = || journal::tests::next(&heard);
+        // What the window hears with the keys its terminal's all
+        // along changes nothing told, and nothing is said.
+        let silent = Told::Node(Heard::Silent);
+        opened.window.hear(silent).expect("it hears");
+        assert_eq!(next(), None, "said with nothing changed");
+        let lost = Told::Terminal(Event::FocusLost, Instant::now());
+        opened.window.hear(lost).expect("it hears");
+        let left = next().expect("the keys leaving");
+        assert!(
+            left.starts_with("MESSAGE=says he looks at no cell, the keys gone: GATE01 (")
+                && left.ends_with("\nPORTAL_LOOKS=no\nPORTAL_KEYS=no\n"),
+            "the keys leaving was said as {left:?}"
+        );
+        let lost = Told::Terminal(Event::FocusLost, Instant::now());
+        opened.window.hear(lost).expect("it hears");
+        assert_eq!(next(), None, "the keys gone still was said again");
+        let gained = Told::Terminal(Event::FocusGained, Instant::now());
+        opened.window.hear(gained).expect("it hears");
+        let back = next().expect("the keys coming back");
+        assert!(
+            back.starts_with("MESSAGE=says he looks at GATE01 (")
+                && back.ends_with("\nPORTAL_LOOKS=yes\nPORTAL_KEYS=yes\n"),
+            "the keys coming back was said as {back:?}"
+        );
+        journal::tests::gone(&folder);
     }
 
     #[test]
