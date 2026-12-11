@@ -11919,6 +11919,16 @@ onLinux {
         # read whole: each lists a folder, `siblings` or a
         # worker's under it, the second only for a name
         # that may be a machine's, and writes nothing.
+        # At 11769b2e, the lock core took after 80696ff3,
+        # the callers above its tests and the lines more
+        # above its tests that say `"siblings"` count as
+        # they did, and no line the file gains or loses
+        # between the two names `carry_from` or
+        # `siblings`. The file gains 160 lines above its
+        # tests and loses none, 129 of them in one place,
+        # a run that weighs a file held here under another
+        # hash than the other end's; none of the 160 was
+        # read past that run's comment.
         # Read once in
         # `carry_back` of src/node/mod.rs and in
         # src/share/asked_back.rs above its tests, and held by
@@ -13418,6 +13428,42 @@ onLinux {
         # check builds for
         # Linux alone, and no Mac had built that lock
         # as it merged.
+        # At 11769b2e, the lock core took after
+        # 80696ff3, 48 mains on: `Frame` of
+        # src/link/mod.rs is the same line for line,
+        # though what its `Senses` carries gains a
+        # field, `fences`, said in the record over
+        # `frame Senses`. `Request` of src/wire.rs
+        # gains nine lines and loses none, all of
+        # them that field of `RoomSenses` and its
+        # comment, and this check passes with its
+        # list as it was, so it brings no frame, ask
+        # or share more. src/wire.rs gains 62 lines
+        # and loses none: that field, `address` of
+        # `Started`, which a start is answered, and
+        # tests. The secret's record was read again
+        # as it asks, and the line more of
+        # src/link/mod.rs that
+        # mycelium-lends-from-the-store holds, as its
+        # own record says. No other record of this
+        # list was read again at it but the three
+        # that say so, and 78 files of src change.
+        # Run whole at eba44033, the lock's head,
+        # ahead of its merge:
+        # mycelium-lends-from-the-store,
+        # mycelium-declares-what-work-needs,
+        # every-check-says-what-it-proves,
+        # no-change-raises-a-held-count and this
+        # check pass, with
+        # vm-a-fenced-run-stays-fenced,
+        # vm-a-switch-paces-a-running-node,
+        # vm-the-locked-node-recalls-by-pi-s-reader
+        # and vm-desktop-moves-keep-their-window
+        # whole, once each. None of these was read
+        # to ask anything the records of this lock
+        # say it brings. This check builds for Linux
+        # alone, and no Mac had built that lock as
+        # it merged.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -14061,6 +14107,20 @@ onLinux {
         # comment of `rooms_watched` that it asks each room as
         # it links; and what stays of the rooms it stopped
         # once the lock is taken back.
+        # At 11769b2e, the lock core took after 80696ff3:
+        # src/link/starts_of.rs, src/node/starts_of.rs,
+        # src/node/braked.rs and src/starts_of.rs are
+        # unchanged, `vouches_for_its_maker` of
+        # src/link/mod.rs and `starts_asked` of
+        # src/node/mod.rs are the same line for line, and
+        # src/link/starts.rs gains five lines, each
+        # `address: None,` in its tests. So what takes the
+        # frame is as it was. src/node/rooms_stopped.rs
+        # changes in 79 lines and src/node/rooms_made.rs
+        # in 157, neither read again, so who sends the
+        # frame, which machines a stop has to do with and
+        # what `starts_asked` calls were not read at this
+        # lock.
         "frame StartsOf"
         # A room beside this one asking whether the arrival of a
         # carried session would be let here, before its carry tells
@@ -14169,6 +14229,15 @@ onLinux {
         # outside tests still and the node's refusal of every
         # secret is as it was. So the command still runs
         # nowhere.
+        # At 11769b2e, the lock core took after 80696ff3:
+        # src/link/secret.rs, src/node/secret.rs and
+        # src/hidden.rs are unchanged, `Frame` of
+        # src/link/mod.rs is the same line for line, and
+        # of the lines of src the two differ in none says
+        # `secret` or `Secret`. So the frame is made
+        # nowhere outside tests still and the node's
+        # refusal of every secret is as it was, and the
+        # command still runs nowhere.
         "frame Secret"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
@@ -14516,6 +14585,19 @@ onLinux {
         # each unit that moved after the count asked from, and the units
         # it opens to no room. Read at mycelium 32cdd447, where it came
         # in, and again at 7bfa2c20, main's lock as it moved up.
+        # At 11769b2e, the lock core took after 80696ff3, what the
+        # frame carries may say `fences`: the fence the cell that
+        # senses each unit runs in on the room, by the unit. Read in
+        # src/link/mod.rs where a link is made: what a room says of
+        # them is handed on to the node only where the link's end
+        # releases and a make of this node booked its name
+        # (`releases && name_booked`), and is dropped at every other
+        # end; by the comment of the field in src/wire.rs a unit none
+        # is said of is judged at the strictest. That line is held by
+        # mycelium-lends-from-the-store, among those that tell of a
+        # booked name. What the node opens to a fence that is said,
+        # and whether a said fence is bounded by anything more, were
+        # not read.
         "frame Senses"
         "share Shares"
         "share Holds"
