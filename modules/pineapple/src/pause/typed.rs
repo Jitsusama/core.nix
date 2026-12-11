@@ -74,10 +74,13 @@ pub struct Beside {
     /// machine doesn't wait to be tried again, so until then its
     /// agents may stay stopped whatever was undone here.
     pub carried: Vec<String>,
-    /// Whether what is noted of such a stop went unread, so that a
-    /// machine holding it may be named by nothing here and given the
-    /// resume by no look until the note reads again.
-    pub carried_unread: bool,
+    /// What went unread of the stops given to other machines, by its
+    /// path, the first of them: a note, their folder, or the record
+    /// of a stop a note says a machine holds
+    /// ([`carry::resume_owed`]). A machine holding such a stop is
+    /// named by nothing here, and is given no resume, or no end,
+    /// while it reads so.
+    pub carried_unread: Option<String>,
 }
 
 /// What [`line()`] says of the machines still to be given a stop's
@@ -86,16 +89,21 @@ pub struct Beside {
 /// resumed before this; and of when only that the daemon tries, a
 /// machine out of reach waiting up to an hour between tries and one
 /// whose node refuses the resume being asked each minute. And where
-/// what is noted of such a stop went unread it says so, since a
-/// machine that note names is given no resume until it reads.
+/// a stop given to other machines, or what is noted of one, went
+/// unread it says so and names it by its path, so it can be found:
+/// a machine holding such a stop is given no resume while it reads
+/// so, and of a note torn under a stop resumed nothing here mends
+/// that.
 fn carried(beside: &Beside) -> String {
-    let unread = if beside.carried_unread {
-        "; what other machines were given of a stop resumed here couldn't be read, so \
-         agents on one may stay stopped until it reads again"
-    } else {
-        ""
+    let unread = |what: &str| {
+        format!(
+            "; a stop given to other machines, or what is noted of one, couldn't be \
+             read here ({}), so agents on one may stay stopped",
+            closed(what)
+        )
     };
-    format!("{}{unread}", owed(beside))
+    let unread = beside.carried_unread.as_deref().map(unread);
+    format!("{}{}", owed(beside), unread.unwrap_or_default())
 }
 
 /// What [`carried`] says of each machine named as still owed a

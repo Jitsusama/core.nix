@@ -64,7 +64,7 @@ use serde_json::{Value, json};
 
 use super::super::one_line;
 use super::super::reach::Reached;
-use super::kept::listed;
+use super::kept::{listed, unread_as};
 use super::{CARRIED, Carried, Carrier, Gift, every};
 
 /// What is noted of one stop.
@@ -175,6 +175,15 @@ impl Note {
             .find(|(reached, _)| reached.machine == machine)
             .map(|(_, holds)| holds)
     }
+}
+
+/// Whether a note of the stop kept under `name` is there under
+/// `state` and reads as none: not to be opened, no JSON, or naming
+/// no list of machines, which every note written here does. Such a
+/// note is read as naming no machine ([`Note::read`]).
+pub(super) fn unread(state: &Path, name: &str) -> bool {
+    let note = state.join(CARRIED).join(format!("{name}.json"));
+    unread_as(&note, |kept| kept["machines"].is_array())
 }
 
 /// What a machine is noted as holding from before a stop, or its end,

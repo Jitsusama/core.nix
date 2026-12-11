@@ -22,7 +22,7 @@ static ALONE: Beside = Beside {
     held: false,
     unpaused: None,
     carried: Vec::new(),
-    carried_unread: false,
+    carried_unread: None,
 };
 
 fn took(machine: &str, failed: &[&str]) -> Took {
@@ -211,7 +211,7 @@ fn a_resume_beside_a_stop_that_may_stand_unseen_says_agents_may_stay_stopped() {
         held: false,
         unpaused: None,
         carried: Vec::new(),
-        carried_unread: false,
+        carried_unread: None,
     };
     let may = "; a stop that couldn't be read here may stand still, so agents may stay \
                stopped\n";
@@ -359,7 +359,7 @@ fn beside(narrower: usize, unread: Option<&str>) -> Beside {
         held: false,
         unpaused: None,
         carried: Vec::new(),
-        carried_unread: false,
+        carried_unread: None,
     }
 }
 
@@ -513,7 +513,7 @@ fn what_cant_be_read_beside_a_resume_is_a_stop_that_may_stand_unseen() {
             "{}: Not a directory (os error 20)",
             unpaused.display()
         )),
-        carried_unread: true,
+        carried_unread: Some(stops.join("a.json/carried").display().to_string()),
         ..beside(0, Some(&unread))
     };
     assert_eq!(
@@ -521,8 +521,8 @@ fn what_cant_be_read_beside_a_resume_is_a_stop_that_may_stand_unseen() {
         (None, unlisted),
         "where the stops' folder can't be listed, and not for want of one, a stop \
          may stand unseen, and the folder is what is named; so is the folder of \
-         what stops paused, which lists no more than it, as the notes of what other \
-         machines were given don't"
+         what stops paused, which lists no more than it, and the folder of what \
+         other machines were given, which doesn't either"
     );
     let _ = fs::remove_dir_all(&state);
 }

@@ -37,51 +37,76 @@ pub(super) fn live(stops: &Path) -> Vec<(String, Value)> {
 /// by name: the daemon gives each the resume, at a look where the
 /// machine doesn't wait to be tried again, and nothing else
 /// does, so a resume Joel types names them as still to be given it
-/// (src/pause/typed.rs). None noted as lacking the stop, which is
-/// owed no resume where the daemon that noted it runs still, and
-/// none of a stop whose record here stands, is gone or can't be
-/// read. A daemon started since takes no note's word that a machine
-/// lacks a stop and gives it the resume, so until its first look
-/// has noted that, a resume typed names one machine too few. Beside
-/// them, whether what is noted of such a stop went unread: a note
-/// that is there and can't be read names no machine, though one may
-/// hold the stop, and the daemon finds none to give the resume until
-/// it reads again (`Note::read`); and notes that can't be listed
-/// whole say of no machine that it holds nothing.
+/// (src/pause/typed.rs). None noted as lacking the stop, and none of
+/// a stop whose record here stands or is gone. A daemon started
+/// since takes no note's word that a machine lacks a stop and gives
+/// it the resume, so until its first look has noted that, a resume
+/// typed names one machine too few. And a note the daemon holds in
+/// mind alone, where it took no write, is read by nothing here,
+/// whatever it names: the journal said so when the write failed.
+///
+/// Beside them, what went unread by its path, the first by name,
+/// where a machine may hold a stop that nothing here names it by.
+/// That is a note that is there and reads as none, whatever its
+/// stop's record, since the daemon finds in it no machine to give a
+/// resume or an end; the notes' folder where it can't be listed
+/// whole; and the record of a stop that is there and reads as none
+/// beside a note of a machine holding it, which is given neither
+/// while the record reads so (src/placed.rs).
 #[must_use]
-pub fn resume_owed(state: &Path) -> (Vec<String>, bool) {
+pub fn resume_owed(state: &Path) -> (Vec<String>, Option<String>) {
     let stops = state.join("stops");
-    let resumed = |name: &String| {
-        let kept = crate::record::in_place(&stops, name);
-        matches!(kept, Ok(Some(record)) if !stands(&record))
-    };
-    let lacks = note::lacking();
     let folder = state.join(CARRIED);
-    let listed = listed(&folder);
-    let noted: Vec<&String> = listed
-        .iter()
-        .flatten()
-        .filter(|name| resumed(name))
-        .collect();
-    let torn = |name: &&String| unread_there(&folder.join(format!("{name}.json")));
-    let unread = listed.is_none() || noted.iter().any(torn);
-    let mut machines: Vec<String> = noted
-        .iter()
-        .flat_map(|name| Note::read(state, name).machines)
-        .filter(|(_, holds)| *holds != lacks && stands(holds))
-        .map(|(reached, _)| reached.machine)
-        .collect();
+    let Some(mut noted) = listed(&folder) else {
+        return (Vec::new(), Some(folder.display().to_string()));
+    };
+    noted.sort();
+    let mut machines = Vec::new();
+    let mut unread = None;
+    for name in noted {
+        let file = format!("{name}.json");
+        let unsaid = match crate::record::in_place(&stops, &name) {
+            _ if note::unread(state, &name) => Some(folder.join(&file)),
+            Ok(Some(kept)) if stands(&kept) => None,
+            Ok(Some(_)) => {
+                machines.extend(holding(state, &name));
+                None
+            }
+            _ if kept_no_longer(&stops, &name) || holding(state, &name).is_empty() => None,
+            _ => Some(stops.join(&file)),
+        };
+        unread = unread.or(unsaid.map(|path| path.display().to_string()));
+    }
     machines.sort();
     machines.dedup();
     (machines, unread)
+}
+
+/// Each machine noted under `state` as holding, or as one that may
+/// hold, a copy that stands of the stop kept under `name`.
+fn holding(state: &Path, name: &str) -> Vec<String> {
+    let lacks = note::lacking();
+    Note::read(state, name)
+        .machines
+        .into_iter()
+        .filter(|(_, holds)| *holds != lacks && stands(holds))
+        .map(|(reached, _)| reached.machine)
+        .collect()
 }
 
 /// Whether something is kept at `path` that can't be read as a
 /// record: there and not to be opened, or no JSON. Nothing there
 /// isn't unread, the machine itself saying nothing is.
 pub(in crate::pause) fn unread_there(path: &Path) -> bool {
+    unread_as(path, |_| true)
+}
+
+/// Whether something is kept at `path` that can't be read as what
+/// `reads` takes: there and not to be opened, no JSON, or JSON it
+/// doesn't take.
+pub(super) fn unread_as(path: &Path, reads: impl Fn(&Value) -> bool) -> bool {
     match fs::read_to_string(path) {
-        Ok(kept) => serde_json::from_str::<Value>(&kept).is_err(),
+        Ok(kept) => !serde_json::from_str::<Value>(&kept).is_ok_and(|kept| reads(&kept)),
         Err(why) => why.kind() != io::ErrorKind::NotFound,
     }
 }

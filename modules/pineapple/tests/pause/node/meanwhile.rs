@@ -527,20 +527,32 @@ fn a_stop_whose_pause_is_undone_is_none_a_held_lock_keeps_its_road_from() {
 /// couldn't be noted.
 const UNNOTED: &str = "couldn't note how it took the stop, so it stays named as asked";
 
+/// What the road tells of a machine asked a stop whose record here
+/// can't be read once it answers.
+const UNREAD: &str = "couldn't note how it took the stop, whose record here can't be read now: \
+                      nothing more is noted of it, and nothing asks the machine again, until \
+                      that reads";
+
 /// One look at a stop on everything the press's road asks of `bare`,
 /// the pause folder's lock swapped while `bare` is asked for one that
 /// names itself, which nothing opens, after `first` is done then.
 /// Answers what the look gave.
 fn asked_under_a_lock_that_then_shuts(state: &Path, first: &dyn Fn()) -> Vec<Carried> {
+    asked_while(state, &|| {
+        first();
+        let lock = state.join("paused/.lock");
+        fs::remove_file(&lock).expect("the lock the press made");
+        symlink(".lock", &lock).expect("a lock that names itself, which nothing opens");
+    })
+}
+
+/// One look at a stop on everything the press's road asks of `bare`,
+/// `then` done while `bare` is asked. Answers what the look gave.
+fn asked_while(state: &Path, then: &dyn Fn()) -> Vec<Carried> {
     let (fake, mut carrier) = pressed_alone(state, 1);
     let mut here = Meanwhile {
         machine: fake,
-        then: Some(Box::new(|| {
-            first();
-            let lock = state.join("paused/.lock");
-            fs::remove_file(&lock).expect("the lock the press made");
-            symlink(".lock", &lock).expect("a lock that names itself, which nothing opens");
-        })),
+        then: Some(Box::new(then)),
         rested: None,
     };
     let gives = look_through(&mut carrier, &naming(&["bare"]), state, 1_000, &mut here);
@@ -584,17 +596,23 @@ fn a_lock_that_shuts_while_a_machine_is_asked_a_standing_stop_is_told_of() {
 }
 
 #[test]
-fn a_lock_that_shuts_over_a_record_that_cant_be_read_is_told_of_all_the_same() {
+fn a_record_that_cant_be_read_once_a_machine_answers_is_told_whatever_became_of_the_lock() {
     let rows = [
-        ("paused", "pause", true),
-        ("stops", "stop", true),
-        ("paused", "pause-unopened", false),
+        ("paused", "pause", true, true),
+        ("stops", "stop", true, true),
+        ("paused", "pause-unopened", false, true),
+        ("stops", "stop-lock-had", true, false),
     ];
-    for (folder, case, torn) in rows {
-        let state = scratch(&format!("node-meanwhile-shut-unread-{case}"));
+    for (folder, case, torn, shut) in rows {
+        let state = scratch(&format!("node-meanwhile-unread-{case}"));
         let record = state.join(format!("{folder}/{ALL}.json"));
+        let asked = if shut {
+            asked_under_a_lock_that_then_shuts
+        } else {
+            asked_while
+        };
 
-        let gives = asked_under_a_lock_that_then_shuts(&state, &|| {
+        let gives = asked(&state, &|| {
             if torn {
                 fs::write(&record, "{").expect("the record torn");
             } else {
@@ -607,11 +625,12 @@ fn a_lock_that_shuts_over_a_record_that_cant_be_read_is_told_of_all_the_same() {
 
         let told = gives.first().and_then(|one| one.failed.as_deref());
         assert_eq!(
-            (gives.len(), told.map(|why| why.starts_with(UNNOTED))),
-            (1, Some(true)),
+            (gives.len(), told),
+            (1, Some(UNREAD)),
             "{case}: a record that is torn, or there and not to be opened, says \
-             nothing of whether the stop was resumed, so a lock that can't be asked \
-             for once the machine answers is told as over a stop that stands: {gives:?}"
+             nothing of whether the stop was resumed, so it is told, with the lock \
+             had or not, and as it is: nothing asks the machine again while it \
+             reads so"
         );
         let _ = fs::remove_dir_all(&state);
     }

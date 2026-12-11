@@ -235,37 +235,90 @@ fn a_typed_resume_names_a_machine_whose_give_hasnt_answered_and_one_holding_some
 }
 
 #[test]
-fn a_typed_resume_says_whether_what_is_noted_of_a_stop_resumed_here_went_unread() {
+fn a_typed_resume_names_what_went_unread_of_a_stop_a_machine_may_hold() {
     let record = heard("slack:C1:1.000000");
+    let (stands, resumed) = (record.to_string(), resumed(&record).to_string());
+    let one = |holds: Value| json!({"machines": [{"machine": "room", "holds": holds}], "sent": 1});
+    let (holds, lacks) = (
+        one(Value::Null).to_string(),
+        one(json!("lacking")).to_string(),
+    );
+    let note = format!("carried/{NAME}.json");
+    let kept = format!("stops/{NAME}.json");
     let rows = [
-        ("torn-resumed", Some(resumed(&record)), Some("{"), true),
-        ("torn-standing", Some(record.clone()), Some("{"), false),
-        ("read-resumed", Some(resumed(&record)), Some("{}"), false),
-        ("unlisted", None, None, true),
+        (
+            "torn-resumed",
+            Some(resumed.as_str()),
+            Some("{"),
+            Some(&note),
+        ),
+        (
+            "torn-standing",
+            Some(stands.as_str()),
+            Some("{"),
+            Some(&note),
+        ),
+        ("torn-gone", None, Some("{"), Some(&note)),
+        ("no-note", Some(resumed.as_str()), Some("{}"), Some(&note)),
+        (
+            "read-resumed",
+            Some(resumed.as_str()),
+            Some(holds.as_str()),
+            None,
+        ),
+        ("read-gone", None, Some(holds.as_str()), None),
+        ("record-torn", Some("{"), Some(holds.as_str()), Some(&kept)),
+        ("record-torn-lacking", Some("{"), Some(lacks.as_str()), None),
+        (
+            "unlisted",
+            Some(resumed.as_str()),
+            None,
+            Some(&"carried".to_owned()),
+        ),
     ];
-    for (case, kept, note, unread) in rows {
+    for (case, record, noted, unread) in rows {
         let state = scratch(&format!("node-vouched-typed-{case}"));
-        if let Some(kept) = kept {
-            keep(&state, NAME, &kept);
+        let (stops, folder) = (state.join("stops"), state.join("carried"));
+        if let Some(record) = record {
+            fs::create_dir_all(&stops).expect("a folder for stops");
+            fs::write(stops.join(format!("{NAME}.json")), record).expect("a record");
         }
-        let notes = state.join("carried");
-        match note {
-            Some(note) => {
-                fs::create_dir_all(&notes).expect("a folder for notes");
-                fs::write(notes.join(format!("{NAME}.json")), note).expect("a note");
+        match noted {
+            Some(noted) => {
+                fs::create_dir_all(&folder).expect("a folder for notes");
+                fs::write(folder.join(format!("{NAME}.json")), noted).expect("a note");
             }
             // A file in the folder's place lists nothing.
-            None => fs::write(&notes, "").expect("a file in the notes' place"),
+            None => fs::write(&folder, "").expect("a file in the notes' place"),
         }
 
         assert_eq!(
             after(&state).1.carried_unread,
-            unread,
-            "{case}: a note of a stop resumed here that is torn names no machine \
-             though one may hold the stop, as notes that can't be listed name none, \
-             so a resume typed is told; not for a note that reads, nor one of a \
-             stop that stands, which the daemon gives again whole"
+            unread.map(|path| state.join(path).display().to_string()),
+            "{case}: a note that is torn, or is no note, names no machine though one \
+             may hold the stop, whatever its record, as notes that can't be listed \
+             name none, and a record that is torn leaves a machine noted as holding \
+             it neither resumed nor ended: a resume typed names each by its path; \
+             not a note that reads beside a record resumed or gone, nor a torn \
+             record no machine is noted as holding"
         );
         let _ = fs::remove_dir_all(&state);
     }
+}
+
+#[test]
+fn a_typed_resume_names_the_first_by_name_of_two_notes_that_went_unread() {
+    let state = scratch("node-vouched-typed-two-torn");
+    let folder = state.join("carried");
+    fs::create_dir_all(&folder).expect("a folder for notes");
+    for name in ["b-later", "a-sooner"] {
+        fs::write(folder.join(format!("{name}.json")), "{").expect("a torn note");
+    }
+
+    assert_eq!(
+        after(&state).1.carried_unread,
+        Some(folder.join("a-sooner.json").display().to_string()),
+        "one path is named, the first by name, whichever the folder lists first"
+    );
+    let _ = fs::remove_dir_all(&state);
 }

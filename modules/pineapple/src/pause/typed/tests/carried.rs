@@ -42,20 +42,20 @@ fn a_resume_names_each_machine_still_owed_a_resume_only_the_daemon_gives() {
 }
 
 #[test]
-fn a_resume_says_so_where_what_other_machines_were_given_couldnt_be_read() {
+fn a_resume_names_what_went_unread_of_the_stops_other_machines_were_given() {
     let ids = ["stop-all-1".to_owned()];
     let said = |machines: &[&str]| {
         line(&Typed {
             beside: &Beside {
-                carried_unread: true,
+                carried_unread: Some("/state/carried/a\nb.json".to_owned()),
                 ..holding(machines)
             },
             ..typed(&ids, &[], &[])
         })
     };
-    let unread = "what other machines were given of a stop resumed here couldn't be read, \
-                  so agents on one may stay stopped until it reads again; other agents \
-                  carry on within a minute\n";
+    let unread = "a stop given to other machines, or what is noted of one, couldn't be read \
+                  here (/state/carried/a b.json), so agents on one may stay stopped; other \
+                  agents carry on within a minute\n";
     assert_eq!(
         (said(&[]), said(&["room-1"])),
         (
@@ -65,9 +65,9 @@ fn a_resume_says_so_where_what_other_machines_were_given_couldnt_be_read() {
                  here, which the daemon gives, trying until it takes it; {unread}"
             ),
         ),
-        "a note that can't be read names no machine, and the daemon gives none it \
-         named the resume until it reads, so the line says agents on one may stay \
-         stopped, whether or not another note names a machine, and doesn't say all \
-         agents carry on"
+        "what went unread names no machine, and the daemon gives none the resume \
+         while it reads so, so the line names it by its path on one line, says \
+         agents on one may stay stopped, whether or not a note names a machine, \
+         and doesn't say all agents carry on"
     );
 }

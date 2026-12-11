@@ -125,10 +125,7 @@ pub(super) fn asked(
     match end(state, name, (machine, &one), &begun, runs) {
         Ok(true) => {}
         Ok(false) => return Err(Unasked::Nothing),
-        Err(why) => one.failed.push(format!(
-            "couldn't note how it took the stop, so it stays named as asked, which a \
-             resume undoes, and is asked again: {why}"
-        )),
+        Err(why) => one.failed.push(why),
     }
     Ok((one, fell))
 }
@@ -220,18 +217,33 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
     }
 }
 
+/// What a machine's line says where how it took the stop couldn't be
+/// noted, ahead of why.
+const UNNOTED: &str = "couldn't note how it took the stop, so it stays named as asked, which a \
+                       resume undoes, and is asked again";
+
+/// What a machine's line says where the stop's record, or what its
+/// press paused, is there and can't be read once the machine has
+/// answered: the road reads whom to ask from both, so it asks none
+/// while either reads so.
+const UNREAD_NOW: &str = "couldn't note how it took the stop, whose record here can't be read \
+                          now: nothing more is noted of it, and nothing asks the machine \
+                          again, until that reads";
+
 /// Notes under the lock, taken again, how `machine` took the stop it
 /// was `begun` to be asked and `one` says, in the record as it reads
 /// now. Answers whether it was noted: not where the stop stands no
 /// longer, which nothing more is noted of, whether or not the lock
 /// could be had, since a resume holds it through each machine it
-/// asks. A record that can't be read says nothing of that, so a
-/// lock that couldn't be had is told over one.
+/// asks. A record that can't be read says nothing of that, so it
+/// is told, whether or not the lock could be had.
 ///
 /// # Errors
 ///
-/// Why it couldn't be noted: the lock is still held by another, or
-/// couldn't be asked for, or the record couldn't be written.
+/// What the machine's line says of it: that the record can't be
+/// read ([`UNREAD_NOW`]), or why it couldn't be noted, the lock
+/// being still held by another or not to be asked for, or the
+/// record not to be written ([`UNNOTED`]).
 fn end(
     state: &Path,
     name: &str,
@@ -240,22 +252,21 @@ fn end(
     runs: &mut dyn Runs,
 ) -> Result<bool, String> {
     let retaken = retake(&mut || try_lock(state), &mut || runs.rest(RETAKE_EVERY));
+    // Read before the lock is told: a stop resumed meanwhile has
+    // nothing more noted of it, whatever became of the lock. One
+    // whose record can't be read isn't known to be, so that is told.
+    let Some((_, mut paused)) = standing(state, name) else {
+        return if unread(state, name) {
+            Err(UNREAD_NOW.to_owned())
+        } else {
+            Ok(false)
+        };
+    };
+    let unnoted = |why: String| format!("{UNNOTED}: {why}");
     let _held = match retaken {
         Ok(Some(held)) => held,
-        unheld => {
-            // Read before either is told: a stop resumed meanwhile has
-            // nothing more noted of it, whatever became of the lock.
-            // One whose record can't be read isn't known to be, so
-            // the lock is told over it.
-            if standing(state, name).is_none() && !unread(state, name) {
-                return Ok(false);
-            }
-            let held_still = || "the pause's folder is held by another".to_owned();
-            return Err(unheld.err().map_or_else(held_still, |why| why.to_string()));
-        }
-    };
-    let Some((_, mut paused)) = standing(state, name) else {
-        return Ok(false);
+        Ok(None) => return Err(unnoted("the pause's folder is held by another".to_owned())),
+        Err(why) => return Err(unnoted(why.to_string())),
     };
     // A machine the stop can't have landed on is kept as not asked, as
     // the press keeps it, but for one named as asked before this ask:
@@ -272,7 +283,7 @@ fn end(
     }
     write_paused(state, &begun.id, &paused)
         .map(|()| true)
-        .map_err(|why| why.to_string())
+        .map_err(|why| unnoted(why.to_string()))
 }
 
 /// What `take` gives of a lock held, asked for [`RETAKES`] times with
