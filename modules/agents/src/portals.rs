@@ -1,8 +1,9 @@
 //! The portals open on this desk and where each sits, kept beside the
-//! sessions' places so the walk after a boot opens each again where it
-//! was (Joel, 2026-12-10, after a restart: "I thought the reboot was
-//! supposed to auto-restart sessions? i had to do the reopen all
-//! shit."; his portal went with them and was his to open again).
+//! sessions' places so his first press on the Portal after a boot opens
+//! each again where it was. The shell opens none by its own hand: his
+//! words after a restart (2026-12-10, "i had to do the reopen all
+//! shit") were of sessions, and of windows the shell opened by itself he
+//! said on 2026-11-07 "no, i never wanted them automatic".
 //!
 //! A portal is no session: no presence says it, and its window is a
 //! terminal's like any other. So each portal says that it runs, in a
@@ -18,11 +19,16 @@
 //! that draws several windows says one pid for them all, so a portal
 //! typed in a tab or beside another window of his terminal has no
 //! window to keep a place of. A file is read only under a name that is
-//! figures alone and only while that process lives, since a portal
-//! killed outright leaves its file.
+//! figures alone and only while that process lives and the kernel names
+//! it a portal, since a portal killed outright leaves its file and
+//! another process may take its number. It is read only where a plain
+//! file lies there, through no link and with no wait (HBZALA,
+//! 2026-12-11: a pipe laid under such a name held the keeping of every
+//! window's place for as long as nobody wrote).
 
-use std::fs::{self, File};
+use std::fs::{self, OpenOptions};
 use std::io::Read;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
@@ -50,9 +56,33 @@ pub struct Open {
     pub cell: String,
 }
 
-/// The portals that run now, by the files in `folder`.
-pub fn open(folder: &Path) -> Vec<Open> {
-    said_in(folder, &|pid| Path::new("/proc").join(pid).exists())
+/// The portals that run now, by the files in `folder`, each believed
+/// only while the kernel names its process a portal under `procs`.
+pub fn open(folder: &Path, procs: &Path) -> Vec<Open> {
+    said_in(folder, &|pid| runs_a_portal(procs, pid))
+}
+
+/// Whether the process `pid` lives and is a portal, by the name the
+/// kernel gives it under `procs`.
+fn runs_a_portal(procs: &Path, pid: &str) -> bool {
+    line_at(&procs.join(pid).join("comm")).is_some_and(|name| name.contains("portal"))
+}
+
+/// The start of the plain file at `path`, `LINE_MOST` of it at most, or
+/// none where no plain file lies there: a link isn't followed and a
+/// pipe isn't waited on.
+fn line_at(path: &Path) -> Option<String> {
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .ok()?;
+    if !file.metadata().ok()?.is_file() {
+        return None;
+    }
+    let mut line = String::new();
+    file.take(LINE_MOST).read_to_string(&mut line).ok()?;
+    Some(line)
 }
 
 /// The portals `folder`'s files say run, in the files' order by name,
@@ -70,12 +100,7 @@ fn said_in(folder: &Path, lives: &dyn Fn(&str) -> bool) -> Vec<Open> {
     named.sort();
     named
         .iter()
-        .filter_map(|name| {
-            let mut line = String::new();
-            let file = File::open(folder.join(name)).ok()?;
-            file.take(LINE_MOST).read_to_string(&mut line).ok()?;
-            read(&line)
-        })
+        .filter_map(|name| read(&line_at(&folder.join(name))?))
         .collect()
 }
 
@@ -338,5 +363,40 @@ mod tests {
             "one whose process ended, and names that aren't figures alone, are unread"
         );
         assert_eq!(said_in(&folder, &lives), [], "no folder is no portal");
+    }
+
+    #[test]
+    fn a_file_is_read_only_as_a_plain_file_under_a_process_named_a_portal() {
+        let folder = std::env::temp_dir().join(format!("portals-plain-{}", std::process::id()));
+        let procs = folder.join("proc");
+        for (pid, name) in [
+            ("100", "portal\n"),
+            ("200", ".portal-wrapped\n"),
+            ("300", "zsh\n"),
+        ] {
+            fs::create_dir_all(procs.join(pid)).expect("a process's folder is made");
+            fs::write(procs.join(pid).join("comm"), name).expect("its name is written");
+        }
+        fs::write(folder.join("100"), "40 XY9H5C\n").expect("a portal's file is written");
+        std::os::unix::fs::symlink(folder.join("100"), folder.join("200"))
+            .expect("a link is laid under a portal's name");
+        fs::write(folder.join("300"), "60 LEAD01\n").expect("a file is left under a pid");
+        let made = std::process::Command::new("mkfifo")
+            .arg(folder.join("400"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(
+            made.success(),
+            "a pipe is laid under a name of figures: {made}"
+        );
+        let open = said_in(&folder, &|pid| pid == "400" || runs_a_portal(&procs, pid));
+        let none = runs_a_portal(&procs, "500");
+        fs::remove_dir_all(&folder).expect("the case's folder is removed");
+        assert_eq!(
+            (open, none),
+            (vec![says(40, "XY9H5C")], false),
+            "a link isn't followed, a pipe isn't waited on, a number another process took \
+             since reads as no portal, and a process that isn't there runs none"
+        );
     }
 }

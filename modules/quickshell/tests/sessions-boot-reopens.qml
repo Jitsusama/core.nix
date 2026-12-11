@@ -224,8 +224,8 @@ ShellRoot {
             [Sessions.puttingBack?.boot, Sessions.puttingBack?.quiet], [root.before, true]);
         Expect.same("once brought, the shell decides nothing more, so none comes twice",
             Sessions.bootsOwn, null);
-        Expect.same("the boot's portal waits for the walk to end, so it opens beside what "
-            + "the walk placed", Sessions.portalsDue.map(one => one.cell), ["OUTRCH", "no cell"]);
+        Expect.same("the boot's portals are kept for his press on the Portal, the walk "
+            + "opening none", Sessions.portalsDue.map(one => one.cell), ["OUTRCH", "no cell"]);
         root.hisEntry = Sessions.lastBoot.find(one => one.id === "s-held");
         root.begunEntry = Sessions.lastBoot.find(one => one.id === "s-sat");
         // None of the boot's is left, as the daemon says once each is back.
@@ -250,14 +250,24 @@ ShellRoot {
             return;
         Expect.same("with none of the boot's left to bring, the once is spent all the same",
             Sessions.bootOnce.brought, []);
-        // Where no walk begins, the portal the boot before ended is opened at once: on
-        // the cell it showed, under the class a press on that cell's Portal finds, in
-        // the sessions' kitty with no activation token, on its kept screen; one whose
-        // kept cell is no address is left.
-        const portals = Niri.spawns.filter(one => one.includes(" portal --hold --wait"));
+        // Walk or none, the shell's start opens no portal by its own hand: those the
+        // boot before ended are kept for his press on the Portal.
+        const opens = () => Niri.spawns.filter(one => one.includes(" portal --hold --wait"));
+        Expect.same("the shell opens no portal by itself", opens(), []);
+        Expect.same("both kept wait for his press",
+            Sessions.portalsDue.map(one => one.cell), ["OUTRCH", "no cell"]);
+        Expect.same("a press on another program's row is none of theirs",
+            `${Sessions.portalPressed("kitty")} ${Sessions.portalsDue.length}`, "false 2");
+        // His press opens the one kept in shape: on the cell it showed, under the class
+        // a press on that cell's Portal finds, in the sessions' kitty, on its kept
+        // screen, with the keys his press gives a window it opens; one whose kept cell
+        // is no address is left.
+        Expect.same("his press on the Portal is taken, so its row starts no bare one",
+            Sessions.portalPressed("portal"), true);
+        const portals = opens();
         Expect.expect("the portal the boot before ended is opened again on its cell, "
-            + "unfocused, and only the one kept in shape",
-            portals.length === 1 && portals[0].startsWith("env -u XDG_ACTIVATION_TOKEN ")
+            + "focused as his press opens one, and only the one kept in shape",
+            portals.length === 1 && portals[0].startsWith("sh ")
                 && portals[0].includes(` ${Sessions.portalNamed("OUTRCH")} `)
                 && portals[0].endsWith(" portal --hold --wait -- OUTRCH"),
             JSON.stringify(Niri.spawns));
@@ -267,6 +277,8 @@ ShellRoot {
             && Niri.workspace(placed[0].OpenNextWindowOn.reference?.Id)?.output === "Virtual-2",
             JSON.stringify(Niri.acts));
         Expect.same("and none waits to be opened a second time", Sessions.portalsDue, []);
+        Expect.same("so his next press starts a bare one, as ever",
+            `${Sessions.portalPressed("portal")} ${opens().length}`, "false 1");
         // One the daemon lists as the boot's afterwards, as one he stops
         // hours on is, its list short of its count.
         root.tells([root.offer("boot", "s-later", { untold: true }, {}, 1),

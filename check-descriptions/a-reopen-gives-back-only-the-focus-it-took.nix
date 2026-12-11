@@ -27,6 +27,6 @@
   there, through the shell's own putting back and focusing again, and the walk's own
   landings, till niri carries out its end's focus, where a walk begun meanwhile then takes the
   keys to be, unless Joel moved first, its focus carried out after both lists let it go being
-  his; and a portal the boot before kept open waits while a walk goes and is opened again
-  once as that walk ends
+  his; and a portal the boot before kept open is opened by no walk, as it goes or as it
+  ends, and once by his press on the Portal after
 ''

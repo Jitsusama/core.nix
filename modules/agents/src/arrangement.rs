@@ -342,7 +342,7 @@ pub fn others(desk: &Desk<'_>) -> Vec<Value> {
 /// The places kept, this boot's and the one before it, each boot's by
 /// pi's id for each session, and the other windows' beside them: each
 /// boot's `others`, which reopen themselves and are put back, and its
-/// `portals`, which the walk after a boot opens again (portals.rs).
+/// `portals`, which his press on the Portal after a boot opens again (portals.rs).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Arrangement {
     pub boots: Map<String, Value>,
