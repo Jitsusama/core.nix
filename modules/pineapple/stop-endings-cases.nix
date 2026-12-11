@@ -154,12 +154,13 @@ let
   unseen =
     line:
     "${reader} spells an `i32` declaration in a line no status is read from: " + builtins.toJSON line;
-  # What is said of a line that opens a declaration and ends before
-  # any `=`.
+  # What is said of a line where a keyword stands as a declaration's
+  # opening would and no `=` follows it.
   broken =
     line:
-    "${reader} spells a declaration's opening in a line that ends before any `=`, where a"
-    + " declaration is read from one line: "
+    "${reader} holds a `const` or `static` standing as a declaration's opening would with no"
+    + " `=` after it on its line, a line comment apart, where a declaration is read from one"
+    + " line: "
     + builtins.toJSON line;
   # What is `said` of a line, of one holding the marks `numbers` names.
   holding =
@@ -654,8 +655,48 @@ let
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG: i32 // = 65\n    = 66;";
       must = [ (unseen "const E2BIG: i32 // = 65") ];
     };
-    "a reader breaking off after its type a constant that holds no status" = {
+    "a reader breaking a constant that holds no status off after its type" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "const NOTE: &str\n    = \"x\";";
+      must = [ (broken "const NOTE: &str") ];
+    };
+    "a reader parting a status from its name by a line comment" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG // was 74\n    : i32 = 75;";
+      must = [ (broken "const E2BIG // was 74") ];
+    };
+    "a reader parting a status's type from its colon by a line comment" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG: // was 74\n    i32 = 75;";
+      must = [ (broken "const E2BIG: // was 74") ];
+    };
+    "a reader parting a status's value from its type by a line comment" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG: i32 // was 74\n    = 75;";
+      must = [ (broken "const E2BIG: i32 // was 74") ];
+    };
+    "a reader breaking a status off inside its type, before the i32" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: [ // was one\n    i32; 1] = [75];";
+      must = [ (broken "const E2BIG: [ // was one") ];
+    };
+    "a reader breaking a status off inside its type's path" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: core::primitive:: // was 74\n    i32 = 75;";
+      must = [ (broken "const E2BIG: core::primitive:: // was 74") ];
+    };
+    "a reader breaking a status off inside a module" = {
+      gave = gaining "reader" "const NO_FOLDER: i32 = 16;" "    const // was 74\n    E2BIG: i32 = 75;";
+      must = [ (broken "const // was 74") ];
+    };
+    "a reader whose trait names a constant with no value" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    const LIMIT: usize;";
+      must = [ (broken "const LIMIT: usize;") ];
+    };
+    "a reader ending a line's comment at a keyword flush with its slashes" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "mend(); //static";
+      must = [ (broken "mend(); //static") ];
+    };
+    "a reader ending a status's comment at a keyword" = {
+      gave = stood "reader" "// That record alone." "// no static";
       must = [ ];
     };
     "a reader ending a line's comment at a keyword" = {
@@ -664,6 +705,44 @@ let
     };
     "a reader ending a comment's own line at a keyword" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "// held in a const";
+      must = [ ];
+    };
+    "a reader ending an indented comment's own line at a keyword" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    // held in a const";
+      must = [ ];
+    };
+    "a reader ending a line at a longer name's letters" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    let reconst";
+      must = [ ];
+    };
+    "a reader ending a line after a generic's constant" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "fn pad<const N: usize>(row: [u8; 4]) -> usize {";
+      must = [ ];
+    };
+    "a reader opening a constant block at a line's end" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    let limit = const {";
+      must = [ ];
+    };
+    "a reader ending a line at a raw borrow" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    let length = &raw const made;";
+      must = [ ];
+    };
+    "a reader ending a line at a raw borrow in a list" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "        &raw const length,";
+      must = [ ];
+    };
+    "a reader ending a line at a string's last words, a keyword among them" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    why: \"no const here\"";
+      must = [ ];
+    };
+    "a reader ending a line's comment at a setting a keyword opens" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "mend(); // set const WIDTH=5";
+      must = [ ];
+    };
+    "a reader ending a line's comment two words after a keyword" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "mend(); // no static at all";
       must = [ ];
     };
     "a reader ending a line at a lifetime" = {

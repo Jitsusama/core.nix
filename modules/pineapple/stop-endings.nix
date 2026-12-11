@@ -290,9 +290,10 @@ let
   # line of the reader that spells a constant or a static of `i32`s
   # and is read neither as one status nor, under a name the file
   # declares as no number, as names alone that it declares as numbers
-  # (`unseen` tells each shape); each line of the reader that opens a
-  # declaration and ends before any `=` (`broken`); each line of the
-  # reader holding `/*`;
+  # (`unseen` tells each shape); each line of the reader where a
+  # `const` or a `static` stands as a declaration's opening would
+  # and no `=` follows it, a line comment apart (`broken`); each line
+  # of the reader holding `/*`;
   # a keep with no status or two, or that doesn't end 0; a keep with
   # no word or two, the reader's word for one having no value or two,
   # or the two words parting; another way that ends 0 in the word the
@@ -487,25 +488,36 @@ let
               && !alone line
             ) lines
           );
-      # Each line of the reader that opens a declaration and ends,
-      # but for blanks and a line comment, before any `=`: at its
-      # keyword, its name, its colon or a type that holds `i32`. A
-      # declaration is read from one line, so one broken there, as
-      # rustfmt leaves one where a line comment stands between its
-      # words, would be decided by and never weighed: no line of it
-      # is `typed`. One whose type holds no `i32` is no status. Said
-      # of the text, as every line is: a comment that ends its line
-      # at `static` is said too. A keyword behind a `'`, a `*` or a
-      # letter is none: a lifetime, a pointer or a longer name.
-      before = "[[:space:]]*((([^/[:space:]]|/[^/]).*)?[^'*/[:alnum:]_])?";
+      # Each line of the reader where a `const` or a `static` stands
+      # as a declaration's opening would and no `=` follows it, a
+      # line comment after it apart: the line ends at the keyword, a
+      # name or the colon, or in or after the type. A declaration is
+      # read from one line, so one broken there, as rustfmt leaves
+      # one where a line comment stands between its words or inside
+      # its type, would be decided by and never weighed: no line of
+      # it is `typed`. Whatever the type so far, since a line that
+      # ends inside one may not have come to its `i32`. Said of the
+      # text, as every line is: a comment or a string that ends at
+      # `static` a line that isn't `typed` is said too, as is a
+      # trait's constant or a generic's on a line of its own. A
+      # keyword behind a `'`, a `*`, a `<` or a letter is none: a
+      # lifetime, a pointer, a generic's or a longer name. Nor is
+      # one before a word holding what no name does, an equals
+      # sign, a brace, a semicolon, a comma or a quote, as a
+      # constant block opens and a raw borrow, a string's last words
+      # or a setting spelt in a comment end, or before more words
+      # than a name.
+      before = "[[:space:]]*((([^/[:space:]]|/[^/]).*)?[^'*<[:alnum:]_])?";
+      label = "[^:=[:space:]{;,\"]+";
       trail = "(${gap})?(//.*)?";
-      begun = "${before}${keyword}(${gap}${called}((${gap})?:([^=/]*i32[^=/]*)?)?)?${trail}";
+      begun = "${before}${keyword}(${gap}${label}((${gap})?:[^=]*)?)?${trail}";
       broken =
         map
           (
             line:
-            "${reader} spells a declaration's opening in a line that ends before any `=`,"
-            + " where a declaration is read from one line: ${shown line}"
+            "${reader} holds a `const` or `static` standing as a declaration's opening would"
+            + " with no `=` after it on its line, a line comment apart, where a declaration is"
+            + " read from one line: ${shown line}"
           )
           (
             lib.filter (

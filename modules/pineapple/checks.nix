@@ -192,8 +192,8 @@ onLinux {
           )
           (
             "Otherwise, and where node.rs is said to give a constant more than one value,"
-            + " or to spell an `i32` declaration in a line no status is read from, or a"
-            + " declaration's opening in a line that ends before any `=`, write"
+            + " or to spell an `i32` declaration in a line no status is read from, or to"
+            + " hold a `const` or `static` with no `=` after it on its line, write"
             + " each status"
             + " there once, on a line of its own, as `const NAME: i32 = N;`, N a plain"
             + " number, or as a constant,"
@@ -204,14 +204,16 @@ onLinux {
             + " letters, digits and hyphens after a letter. A line said to hold a mark a"
             + " screen may not show is typed again whole, since it may read as written"
             + " rightly already, as is `KEPT`'s line where it is said to have no value and"
-            + " reads rightly. A declaration of no status said to open in a line that ends"
-            + " before any `=` is written through its `=` on that line, no comment between;"
-            + " where the last words of a comment are all that is said, they are worded"
+            + " reads rightly. A declaration of no status said to have no `=` after its"
+            + " keyword on its line is written through its `=` on that line, no comment"
+            + " between; a comment or a string said so for its last words is worded"
             + " otherwise. Change what stop-endings.nix"
             + " reads, and add its case to stop-endings-cases.nix, only where rustfmt laid a"
             + " declaration out in a shape it doesn't read, as it folds a list that grew by a"
-            + " declared name, and the declaration holds nothing else the reading wouldn't"
-            + " take."
+            + " declared name or a long type over lines, and the declaration holds nothing"
+            + " else the reading wouldn't take, or where a line said to hold such a keyword"
+            + " declares no constant or static of the file's own, as a trait's constant or a"
+            + " generic's on a line of its own, and can be written no other way."
           )
           (
             "Where the node is said to open no one `impl Ended` block, to hold a line no"
