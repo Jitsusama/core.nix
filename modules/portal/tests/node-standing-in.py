@@ -29,7 +29,11 @@ nothing at its address. The cell that needs Joel points him at a page and
 asks only that he see it, as a session's want says a look, and the list of
 sessions with their lines says so until a steer answers that want, by the
 name the harness gives it and as Joel, that he saw it: any other answer is
-refused, and one taken closes no cell. Every session works in a worktree but the
+refused, and one taken closes no cell. A second session, which needs
+nothing of him, lists in its presence alone a file in his home that it
+points him at, as a session on his own machine does with no want raised,
+and lists it until a steer answers, by that look's own id and the raising
+its entry says, that he saw it. Every session works in a worktree but the
 steward's, which works in a folder, and every one ran under no fence but
 the launcher's, which ran strict. The stand-in for the desktop's shell
 (shell-standing-in.py) says here which sessions it brought back and the
@@ -198,6 +202,22 @@ LOOKED = dt.datetime.now(dt.UTC) - WAITED
 LOOK_SINCE = LOOKED.strftime("%Y-%m-%dT%H:%M:%SZ")
 LOOK_WANT = LOOKED.strftime("look@%Y-%m-%dT%H:%M:%S.000Z")
 LOOK_SEEN: set[str] = set()
+# The file another session points him at in its presence alone, raising no
+# want: the session, the look as its entry says it, older than the page so
+# it is listed under it, and the ids of such looks he has seen. The file is
+# in his home, whole by its path, as a look of a session on this machine is;
+# the check writes it, nothing here does.
+NOTES_BY = "ROOMS1"
+NOTES = {
+    "id": "notes-on-the-rooms",
+    "title": "Notes on linking the rooms",
+    "kind": "file",
+    "target": str(Path.home() / "notes-on-the-rooms.md"),
+    "state": "waiting",
+    "at": (LOOKED - dt.timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "raised": 2,
+}
+NOTES_SEEN: set[str] = set()
 # The three lines every session keeps above its prompt: what it does now is
 # the first of the two when a watch of it opens and the second MOVES seconds
 # on, no key pressed.
@@ -344,14 +364,17 @@ def events(address: str) -> dict[str, object]:
 def lines() -> list[dict[str, object]]:
     """Give each session with its three lines and what it did, as the node lists them cut so.
 
-    One that has ended keeps none, and is listed by its key alone.
+    One that has ended keeps none, and is listed by its key alone; every
+    other runs here, and one says the look its presence alone points him at.
     """
 
     def strip(address: str) -> dict[str, object]:
         if address == ENDED:
             return {}
         kept = presence(DOING.get(address, NOW[0]), address)
-        return {"presence": {"strip": kept["strip"]}}
+        points = address == NOTES_BY and NOTES["id"] not in NOTES_SEEN
+        looks = {"looks": [NOTES]} if points else {}
+        return {"here": True, "presence": {"strip": kept["strip"]} | looks}
 
     def wants(standing: str, address: str) -> dict[str, object]:
         if standing != NEEDS or address in LOOK_SEEN:
@@ -378,17 +401,27 @@ def saw(asked: dict[str, object]) -> dict[str, object]:
     """Take the answer that Joel saw the look a cell wants seen, or refuse any other.
 
     The harness takes one only for the want it raised, by the name it gives
-    that want and the raising it counts, and only as Joel's.
+    that want and the raising it counts, and only as Joel's; or, for a look
+    its presence alone says, by that look's id and the raising its entry
+    says, and never by both names at once.
     """
     steer = asked.get("steer")
     given = steer if isinstance(steer, dict) else {}
     address = str(asked.get("address"))
     needing = [of[0] for of in CELLS if of[2] == NEEDS and of[0] not in LOOK_SEEN]
-    said = {"want": LOOK_WANT, "from": "joel", "value": "seen", "raised": 1}
+    noted = [NOTES_BY] if NOTES["id"] not in NOTES_SEEN else []
+    if "look" in given:
+        asking, named = noted, {"look": NOTES["id"], "want": None, "raised": NOTES["raised"]}
+    else:
+        asking, named = needing, {"want": LOOK_WANT, "look": None, "raised": 1}
+    said = named | {"from": "joel", "value": "seen"}
     told = {name: given.get(name) for name in said}
-    if address not in needing or told != said or not isinstance(given.get("at"), str):
+    if address not in asking or told != said or not isinstance(given.get("at"), str):
         return {"error": {"code": "refused", "message": f"{address} asks something else now"}}
-    LOOK_SEEN.add(address)
+    if "look" in given:
+        NOTES_SEEN.add(str(NOTES["id"]))
+    else:
+        LOOK_SEEN.add(address)
     return {"steered": {"machine": MACHINE}}
 
 

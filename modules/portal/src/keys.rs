@@ -55,20 +55,25 @@ pub fn asked_of_terminal(mode: TermMode) -> KeyboardEnhancementFlags {
     flags
 }
 
-/// A key, a paste or a change of focus as the cell's terminal would send
-/// it in the cell's modes; nothing for what the cell didn't ask to hear,
-/// as a key's release, or what a terminal never sends, as a resize. What
-/// the mouse did is spelt by `mouse`, and is nothing here.
+/// A key or a paste as the cell's terminal would send it in the cell's
+/// modes; nothing for what the cell didn't ask to hear, as a key's
+/// release, or what a terminal never sends, as a resize. What the mouse
+/// did is spelt by `mouse` and where the focus is by `focus`, which
+/// the window says to a cell by what it has told it: both are nothing
+/// here.
 pub fn typed(event: &Event, mode: TermMode) -> Option<Vec<u8>> {
     match event {
         Event::Key(key) => key_typed(*key, mode),
         Event::Paste(text) => Some(pasted(text, mode)),
-        Event::FocusGained | Event::FocusLost => mode
-            .contains(TermMode::FOCUS_IN_OUT)
-            .then(|| encoded(event, Encoding::Xterm, 8))
-            .flatten(),
-        Event::Mouse(_) | Event::Resize(..) => None,
+        Event::FocusGained | Event::FocusLost | Event::Mouse(_) | Event::Resize(..) => None,
     }
+}
+
+/// That its terminal has the focus, or has lost it, as a terminal
+/// says either to a program that asked to hear.
+pub fn focus(has: bool) -> Vec<u8> {
+    let says = if has { b'I' } else { b'O' };
+    vec![ESCAPE, b'[', says]
 }
 
 fn encoded(event: &Event, encoding: Encoding, room: usize) -> Option<Vec<u8>> {
@@ -708,12 +713,13 @@ mod tests {
     }
 
     #[test]
-    fn focus_is_told_only_to_a_cell_that_asked() {
-        assert_eq!(typed(&Event::FocusGained, TermMode::empty()), None);
-        assert_eq!(
-            typed(&Event::FocusLost, TermMode::FOCUS_IN_OUT),
-            Some(sequence("O"))
-        );
+    fn the_focus_is_spelt_as_a_terminal_says_it_and_is_no_key() {
+        assert_eq!(focus(true), sequence("I"));
+        assert_eq!(focus(false), sequence("O"));
+        // What the terminal says of its own is the window's to tell.
+        for event in [Event::FocusGained, Event::FocusLost] {
+            assert_eq!(typed(&event, TermMode::FOCUS_IN_OUT), None, "{event:?}");
+        }
     }
 
     #[test]
