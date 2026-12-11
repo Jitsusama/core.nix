@@ -1707,6 +1707,29 @@ QtObject {
                 SessionLines.wantBell("", false, false),
                 SessionLines.wantBell("", false, true)],
             ["rung", "held", "", "", "", ""]);
+        // An answer he didn't wait for makes its own sound, only where the
+        // harness marks it exactly so, and the journal says it apart, so
+        // the two sounds can be counted.
+        const set = { wants: "bell.oga", answered: "answer.oga" };
+        const reply = { kind: "question", answer: true };
+        const sinceAway = ", since his desktop marks him away";
+        expect("an answer he didn't wait for makes its own sound, said apart",
+            [SessionLines.wantSound(reply, set),
+                SessionLines.wantSound({ kind: "question" }, set),
+                SessionLines.wantSound({ kind: "question", answer: "true" }, set),
+                SessionLines.wantSound(undefined, set),
+                SessionLines.wantSound(reply, { wants: "bell.oga" }),
+                SessionLines.wantSounded("rung", "a/b", reply, 80),
+                SessionLines.wantSounded("held", "a/b", reply, 80),
+                SessionLines.wantSounded("rung", "a/b", { kind: "ask" }, 80),
+                SessionLines.wantSounded("held", "a/b", undefined, 80),
+                SessionLines.wantSounded("", "a/b", reply, 80)],
+            ["answer.oga", "bell.oga", "bell.oga", "bell.oga", "",
+                "sessions: sounded an answer for \"a/b\", softer than the want bell",
+                `sessions: held the answer's sound for "a/b"${sinceAway}`,
+                "sessions: rang the want bell for \"a/b\" (ask)",
+                `sessions: held the want bell for "a/b" (a want)${sinceAway}`,
+                ""]);
         // Every address is said, twenty to a line, so none past the
         // twentieth is only a count; one line says no part.
         const offLine = "sessions: left off what waits on Joel, out of his reach: ";

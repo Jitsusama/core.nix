@@ -21,16 +21,23 @@
 # his dog. It is the same bell struck twice and damped sooner, so it reads
 # as a call rather than the done ding's ending, which means something
 # else: work he handed over is done.
+#
+# `answer` is what the shell plays for a reply to a line he wrote that
+# landed where no window showed it: the harness files it as a want, so
+# it rang as a call does, three times in six minutes on 11 December for
+# replies he had just left. He asked for a "softer sound" and "a slightly
+# different one": the want's bell struck once, ended sooner and quieter.
 { pkgs, lib }:
 let
   struck =
-    name: script:
+    name: script: how:
     pkgs.runCommand name { nativeBuildInputs = [ pkgs.sox ]; } ''
-      ${lib.getExe pkgs.bash} ${script} $out
+      ${lib.getExe pkgs.bash} ${script} $out ${how}
     '';
 in
 {
-  ding = "${struck "pi-ding.wav" ./ding.sh}";
-  want = "${struck "pi-want.wav" ./want.sh}";
+  ding = "${struck "pi-ding.wav" ./ding.sh ""}";
+  want = "${struck "pi-want.wav" ./want.sh ""}";
+  answer = "${struck "pi-answer.wav" ./want.sh "once"}";
   player = lib.getExe' pkgs.pipewire "pw-play";
 }

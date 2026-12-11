@@ -1165,7 +1165,7 @@ fn with_no_cell_named_it_opens_on_the_cell_that_has_waited_on_him_longest() {
     };
     // By name the gate would be first, and by the turn each took last
     // too; the mirror has waited on him the longer.
-    let cells = json!([
+    let mut cells = json!([
         turned(
             "GATE01",
             "π - Gate on a Room - core.nix",
@@ -1180,8 +1180,15 @@ fn with_no_cell_named_it_opens_on_the_cell_that_has_waited_on_him_longest() {
     let mut sessions = two_sessions_and_one_gone();
     sessions[0]["wants"] = json!({"kind": "question", "since": "2026-12-08T09:30:00Z"});
     sessions[1]["wants"] = json!({"kind": "question", "since": "2026-12-08T09:29:59.900Z"});
+    cells[1]["asks"] = json!("Hold the mirror up?");
     let running = asked(&[], cells, sessions, None);
-    running.until("the mirror", |rows| rows[0] == "the mirror");
+    // What it asks is on the line once it shows, the keys the
+    // window's, so he needn't look up its screen for it.
+    running.until("the mirror and what it asks", |rows| {
+        rows[0] == "the mirror"
+            && names_normal(&rows[23])
+            && rows[23].ends_with("  Hold the mirror up?")
+    });
     assert!(!running.read(), "the portal ended");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
     // The line counts the other and names the key that opens it.

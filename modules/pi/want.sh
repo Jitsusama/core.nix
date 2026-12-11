@@ -3,10 +3,14 @@
 # (chime.nix says why it sounds as it does): the same bell on G3 as the
 # done ding, struck twice in quick succession and damped sooner, so it
 # reads as a call rather than an ending, brought up to a peak just under
-# full scale.
-# usage: want <the WAV file to write>
+# full scale. Struck once, it is the sound of an answer he didn't wait
+# for: the one strike alone, ended sooner and brought up to well under
+# half of full scale, so it is heard as the bell's quieter kin and never
+# taken for a call.
+# usage: want <the WAV file to write> [once]
 set -euo pipefail
 out=$1
+once=${2:-}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -21,6 +25,10 @@ partial 392 1.2 1.19 0.5
 partial 541 0.9 0.89 0.35
 partial 1058 0.5 0.49 0.12
 sox -D -m "$work"/partial-*.wav "$work/strike.wav"
+if [[ ${once} == once ]]; then
+  sox -D "$work/strike.wav" -b 16 -t wav "$out" trim 0 1.2 fade t 0 1.2 0.3 norm -8
+  exit 0
+fi
 
 # The second strike lands a third of a second after the first, while the
 # first still rings, as a hand striking a bell twice does.
