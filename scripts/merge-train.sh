@@ -134,13 +134,15 @@
 # main that moved on refuses the push as it always did, and the
 # heads are laid again, but not where it no longer holds the main
 # the tip was made on, by that record: it was set back and has moved
-# on since, the heads hold what was taken out, and land says main
-# was set back and lays nothing. Until the change after 10 December
-# 2026's eighth it laid them, and they landed. A tip this checkout
-# has no record of making is held to main as the landing last read
-# it where the tip holds that, and to nothing where it doesn't; its
-# heads are laid again onto any main that moved, so a main set back
-# under such a tip is not seen.
+# on since, the heads to lay are every rider from the tip back to
+# main's line, those of each main taken out among them, and land
+# says main was set back and lays nothing. Until the change after
+# 10 December 2026's eighth it laid them, and they landed. A tip
+# this checkout has no record of making is held to main as the
+# landing last read it where the tip holds that, and to nothing
+# where it doesn't; its heads are laid again onto any main that
+# moved, so a main set back before such a landing read it is not
+# seen.
 #
 # Heads are laid again so for as long as a pass carries, thirty
 # minutes from the landing's start, which MERGE_TRAIN_LASTS, a number
@@ -529,13 +531,15 @@ made_on() {
 }
 
 # Main, as last read, doesn't hold the main this checkout made `tip`
-# on, by its record: it was set back, and the heads `tip` laid, cut
-# on what was taken out, hold it. None is laid onto main again and
-# the landing of `$2` ends here, saying so. A tip this checkout has
-# no record of making says nothing of the main it was made on, and
-# goes on as it always did.
+# on, by its record: it was set back. What `riders_of` would have
+# laid again is every rider from the tip back to main's line as it
+# is, so the rider of each main taken out with the tip's own, and a
+# head of the tip's cut on what was taken out holds it besides. None
+# is laid onto main and the landing ends here, saying so. A tip this
+# checkout has no record of making says nothing of the main it was
+# made on, and goes on as it always did.
 ends_set_back() {
-  local tip=$1 passed_at=$2 on now
+  local tip=$1 on now
   on=$(made_on "${tip}")
   [[ -n ${on} ]] || return 0
   if git merge-base --is-ancestor "${on}" "${main_ref}"; then
@@ -544,12 +548,13 @@ ends_set_back() {
   now=$(git rev-parse "${main_ref}")
   echo "merge-train: main was set back under ${tip:0:12} and has moved on" \
     "since: it reads ${now:0:12}, which doesn't hold ${on:0:12}, the" \
-    "main ${tip:0:12} was made on, so none of its heads is laid onto" \
-    "main again and nothing landed. Laid again, they would put back" \
-    "what was taken out of main. Where that stays out, a head that" \
-    "holds it can't ride: cut the head again on main as it is, then" \
-    "make its train. Where main is put forward again, land" \
-    "${passed_at} again." >&2
+    "main ${tip:0:12} was made on, so no head is laid onto main again" \
+    "and nothing landed. Laid again, the riders of each main taken" \
+    "out would ride with its own and put back what was taken out." \
+    "Where that stays out, make the train again on main as it is," \
+    "naming its own heads alone, each cut again first where it holds" \
+    "what was taken out. Where main is put forward again, land" \
+    "${tip} again." >&2
   exit 1
 }
 
@@ -1126,6 +1131,9 @@ land_train() {
   if ! git merge-base --is-ancestor "${main_ref}" "${tip}"; then
     heads=$(riders_of "${main_ref}" "${tip}")
     if [[ -z ${heads} ]]; then
+      # A main set back past a commit that isn't a train's merge reads
+      # so too, and is said as what it is.
+      ends_set_back "${tip}"
       echo "merge-train: main moved under ${tip:0:12}, which isn't a train made" \
         "on a main of main's own line, so it can't be made again from its" \
         "heads: make the train on main, naming each head." >&2
@@ -1145,12 +1153,8 @@ land_train() {
         "there's nothing to land."
       return
     fi
-    # Set back and then moved on, under the tip named or under the
-    # last made of it again here: nothing is laid onto such a main.
-    ends_set_back "${tip}" "${tip}"
-    if [[ -n ${last_train} ]]; then
-      ends_set_back "${last_train}" "${tip}"
-    fi
+    # Set back and then moved on: nothing is laid onto such a main.
+    ends_set_back "${tip}"
     echo "merge-train: main moved under ${tip:0:12}, so its heads are laid" \
       "again, in their order, onto main as it is now." >&2
     # Made in this shell, never one of its own, so whatever stops the
@@ -1314,9 +1318,10 @@ land_train() {
           "${now:0:12}, which no longer holds ${leased:0:12}, the main" \
           "${tip:0:12} was made on, so the push, held to that main, was" \
           "refused and nothing landed. Landed, ${tip:0:12} would put back" \
-          "what was taken out of main. Where that stays out, a head that" \
-          "holds it can't ride: cut the head again on main as it is, then" \
-          "make its train. Where main is put forward again, land" \
+          "what was taken out of main. Where that stays out, make the train" \
+          "again on main as it is, naming its own heads alone, each cut" \
+          "again first where it holds what was taken out. Where main is" \
+          "put forward again, land" \
           "${passed_at:-${tip}} again." >&2
         exit 1
       fi
