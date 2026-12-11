@@ -26,7 +26,9 @@ with neither of the two files:
 
 - `flagless/`: a `main.rs` that names `vias_taints` only in a comment and
   by a longer name, so `checks.nix` shows a node built from it isn't told
-  `--vias-taints` and the switch warns.
+  `--vias-taints` and the switch warns. It names `eases_onto_file` and
+  `eases_carries_a_day` the same two ways, for the two limits a node is
+  told all the same while the switch warns.
 
 And one that names a flag whatever core's lock does, so a check of a
 node told by it holds on either side of the lock taking the flag:
