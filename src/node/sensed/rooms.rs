@@ -297,10 +297,14 @@ impl Rooms {
             .retain(|_, asked| now.duration_since(asked.at) < KEPT_FOR);
     }
 
+    /// Each unit some room asks of, of every source, once a room.
+    fn units(&self) -> impl Iterator<Item = &Unit> + '_ {
+        self.asked.values().flat_map(|asked| &asked.units)
+    }
+
     /// Whether some room asks of `unit`, or of one above it.
     pub(super) fn sense(&self, unit: &Unit) -> bool {
-        let mut asked = self.asked.values().flat_map(|asked| &asked.units);
-        asked.any(|asked| asked.holds(unit))
+        self.units().any(|asked| asked.holds(unit))
     }
 
     /// What each room asks of over all its sources, the most first
@@ -569,6 +573,15 @@ impl Tray {
         Ok(answered(moved, shut, held.seq, ends))
     }
 
+    /// Each unit some room asks of, having let go of what lapsed:
+    /// what this node's receptors are to read for its rooms, beside
+    /// what its own cells sense, since a room reads no source itself.
+    pub(in crate::node) fn asked_by_rooms(&self) -> BTreeSet<Unit> {
+        let mut held = self.lock();
+        held.rooms.let_go();
+        held.rooms.units().cloned().collect()
+    }
+
     /// The line the log is to say of `room`'s ask `past` a bound on
     /// what rooms ask of, where it is to say one: of the rooms'
     /// bound, where an hour passed since it was last said or it
@@ -700,9 +713,15 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                     .to_owned(),
             );
         }
-        self.sensing
+        let told = self
+            .sensing
             .tray
-            .told_a_room((room, source), units, after, fences)
+            .told_a_room((room, source), units, after, fences);
+        if told.is_ok() {
+            let now = jiff::Timestamp::now().as_millisecond();
+            self.sensing.rooms_asked(now);
+        }
+        told
     }
 
     /// What `room` asking of `units` of `source` after the count
