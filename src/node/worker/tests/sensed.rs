@@ -293,6 +293,11 @@ async fn a_lane_reads_only_its_holds_cell_and_what_every_cell_may() {
     let mut away = sensing("01d4", "9AWAY1", &[TERN]);
     away["wake"] = wake("5e551011");
     store.start_elsewhere("01d4", "osprey", away);
+    // A cell of this hold that comes first, by the id it goes by for
+    // want of an address, which no call is said with.
+    let mut unshaped = sensing("01-b0", "two words", &[TERN]);
+    unshaped["wake"] = wake("5e551011");
+    store.start_here("01-b0", unshaped, true);
     let worker = dir.path().join("worker").join("socket");
     let given = room(dir.path(), Some(P4242), true);
     runs_pi(dir.path(), (P5151.cast_signed(), 700), "01c3");
@@ -321,6 +326,37 @@ async fn a_lane_reads_only_its_holds_cell_and_what_every_cell_may() {
             );
             assert!(!anothers.to_string().contains("jsama"), "{anothers}");
         }
+    })
+    .await
+    .expect("the worker's side ran");
+    drop(stop);
+    node.await.expect("the node ended").expect("it ended well");
+}
+
+// A hold whose only cell goes by its session's id, for want of an
+// address, is told no call: that id is the presence's own word, and
+// the letters it holds are no call's.
+#[tokio::test]
+async fn a_hold_whose_cells_go_by_no_address_is_told_no_call() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let mut unshaped = sensing("01-e5 `x`", "two words", &[TERN]);
+    unshaped["wake"] = json!(crate::hold::wake(&dir.path().join("held"), "5e551011"));
+    store.start_here("01-e5 `x`", unshaped, true);
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(P4242), true));
+    tokio::task::spawn_blocking(move || {
+        covered(&socket, 1);
+        let answer = Client::connect(&worker).ask(&json!({"Sensed": {"cell": "4UHC5Q"}}));
+        assert_eq!(
+            answer["Ok"]["Unheld"],
+            "the hold that asks runs no cell that senses by that address, and no cell it runs \
+             goes by an address a call can carry, so no call here names one, nor is it the \
+             person's to do by hand: tell your orchestrator, as a finding, that this hold's \
+             cells go by no address",
+            "{answer}"
+        );
     })
     .await
     .expect("the worker's side ran");
