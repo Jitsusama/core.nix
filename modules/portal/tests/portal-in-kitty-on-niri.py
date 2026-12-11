@@ -611,10 +611,12 @@ def placed(listening: str) -> list[str]:
     drops the newlines its answer ends in, so the blank rows a screen ends in aren't told,
     and the row under the line is blank but for a moment. So what it tells is counted from
     the top, and the rows it left out are blank ones, up to as many as kitty says the window
-    has. `counted` holds it to leaving out no others.
+    has. `counted` holds it to leaving out no others. Where kitty says no height no row has
+    a place, and the line and the row under it are given as blank ones, which read as no mode.
     """
     told = [row.strip() for row in screen(listening).splitlines()]
-    return told + [""] * (max(height(listening), 2) - len(told))
+    has = height(listening)
+    return told + [""] * (has - len(told)) if has else ["", ""]
 
 
 def under(listening: str) -> str:
