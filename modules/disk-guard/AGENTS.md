@@ -1238,7 +1238,9 @@ or launchd, and [`home.nix`][2] the account's.
   then holds that socket from login and starts the daemon at the first
   ask there. On a machine that runs none, as a Mac, whose guard counts
   no classes, the socket isn't there, and the page says no disk-account
-  daemon runs on this machine and draws no disk. Where one runs and
+  daemon runs on this machine and draws no disk; its standing line says
+  only that none is here to reach, since the server's reason, the
+  socket's whole path, takes lines the head keeps no room for. Where one runs and
   doesn't answer, the page says it isn't answering, or, where it has
   heard the account, keeps what it drew and says since when that isn't
   live.

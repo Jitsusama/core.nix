@@ -149,7 +149,8 @@ Each of those needs no browser and no daemon.
   the moments said again as the clock moves with nothing told and
   nothing shifting, a disk whose record goes, the daemon and the server
   going, a daemon never reached, said as none running on this machine
-  where its socket isn't there, a record it can't read with the disk
+  where its socket isn't there, at both widths with nothing shifting as
+  it arrives, a record it can't read with the disk
   shown named beside it, a disk named where it stands in place of the
   root's, a line of the feed the page couldn't take said until the
   records come whole again, a path or a folder's name an older daemon

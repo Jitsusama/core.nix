@@ -20,7 +20,7 @@ import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { caveatOf, linesOf, logOf, notesOf, rowOf, storesOf, sumOf } from "./draw.ts";
 import { escaped, holdOf } from "./hold.ts";
 import { type Account, accountsOf, type Cargo, overOf, pastALine } from "./model.ts";
-import { headline, lede, share, stamps, standingOf, unheardSaid } from "./words.ts";
+import { headline, lede, runsNone, share, stamps, standingOf, unheardSaid } from "./words.ts";
 
 /** The element `selector` finds, which the page's markup always holds. */
 function found<T extends Element>(selector: string, kind: new () => T): T {
@@ -51,6 +51,11 @@ const standingLine = found("#standing", HTMLSpanElement);
 const stampsLine = found("#stamps", HTMLSpanElement);
 const disks = found("#disks", HTMLElement);
 const waiting = found("#waiting", HTMLParagraphElement);
+/** What the page's middle says while no disk is drawn, as it opened: one will show here. */
+const WAITING = waiting.innerHTML;
+/** What it says there on a machine that runs no daemon, where none will. */
+const NONE_HERE =
+  "The disk's account shows on a machine that runs its daemon. On this one, <code>disk-guard account</code> says it in a terminal.";
 const parts = found("#parts", HTMLDivElement);
 const caveat = found("#caveat", HTMLParagraphElement);
 const manifest = found("#manifest", HTMLUListElement);
@@ -159,12 +164,19 @@ function settle(element: Element, markup: string): void {
 function sayWhen(): void {
   const problems = [...unread, ...(heard === undefined ? [] : [heard])];
   const trouble = problems.length > 0 ? ` Couldn't read: ${problems.join("; ")}.` : "";
+  const account = chosen();
+  // A machine that runs no daemon, which the lede says in the page's words: the server's
+  // reason, its socket's whole path, would only say it again, on lines the head has no
+  // room kept for.
+  const none = account === undefined && standing?.state === "broken" && runsNone(standing.reason);
   if (standing === undefined) {
     tell(standingLine, `Reaching its daemon.${trouble}`, "connecting");
+  } else if (none) {
+    tell(standingLine, `No daemon to reach here.${trouble}`, "broken");
   } else {
     show(standingLine, standing, trouble);
   }
-  const account = chosen();
+  settle(waiting, none ? NONE_HERE : WAITING);
   if (account !== undefined) {
     stamp(stamps(account, now()));
   } else if (standing?.state === "broken" && !missing()) {

@@ -465,14 +465,15 @@ def never_reached(page: Page) -> None:
     the_page_says(page, "Not hearing the disk's account.", "a daemon never reached wasn't said")
 
 
+@pytest.mark.parametrize("size", SIZES)
 def test_a_daemon_never_reached_is_said_unheard_and_nothing_is_drawn_as_its_disk(
-    browser: Browser, tmp_path: Path
+    browser: Browser, tmp_path: Path, size: tuple[int, int]
 ) -> None:
     absent = tmp_path / "absent.sock"
     feed = {"socket": str(absent), "kinds": json.loads(os.environ["DISK_KINDS"])}
     with serving(tmp_path, {"disk": os.environ["DISK_SITE"]}, {"disk": feed}) as served:
         root, _ = served
-        opened = Opened(browser, f"{root}disk/", SIZES[0], "light")
+        opened = Opened(browser, f"{root}disk/", size, "light")
         try:
             opened.first(never_reached)
             page = opened.page
@@ -483,13 +484,19 @@ def test_a_daemon_never_reached_is_said_unheard_and_nothing_is_drawn_as_its_disk
                 "so there is no account to draw."
             )
             expect(
-                page.locator("#standing"), "the standing line didn't say where the server asked"
-            ).to_contain_text(f"{absent} doesn't answer")
+                page.locator("#standing"), "the standing line said more than that none is here"
+            ).to_have_text("No daemon to reach here.")
             expect(
-                page.locator("#waiting"), "the page didn't say what will fill it"
-            ).to_be_visible()
+                page.locator("#waiting"), "the page promised an account no daemon here will tell"
+            ).to_have_text(
+                "The disk's account shows on a machine that runs its daemon. On this one, "
+                "disk-guard account says it in a terminal."
+            )
             expect(page.locator("#parts"), "a disk was drawn that no daemon told").to_be_hidden()
             expect(page.locator("#hull .crest"), "the crest didn't stand in").to_be_visible()
+            # Every machine with no daemon opens the page so, at any width, and the
+            # server's reason on the standing line is longer than the head's other lines.
+            opened.holds_every_pixel()
             opened.passes_the_skills_checks()
         finally:
             opened.close()

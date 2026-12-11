@@ -10,7 +10,8 @@
   shifting, no disk drawn once its record goes, broken while the daemon is away with the
   account kept and live once it's back, stale once the server goes with it kept through its
   next try, a daemon the server never reached said unheard with no disk drawn, as no
-  disk-account daemon running on this machine where its socket isn't there, a record it can't
+  disk-account daemon running on this machine where its socket isn't there, at a phone's
+  width and a desk's with nothing shifting as it arrives, a record it can't
   read said so while the rest stays drawn with the disk shown named beside it, a disk that
   stands where the root's would named, the root's alone and whole left unnamed, a line of the
   feed the page couldn't take said until the records come whole again, a path or a folder's

@@ -355,6 +355,11 @@ function sinceSaid(mark: Mark): string {
  */
 const NO_SOCKET = "(os error 2)";
 
+/** Whether the server's `reason` for a daemon never heard says no daemon runs here. */
+function runsNone(reason: string | undefined): boolean {
+  return reason?.includes(NO_SOCKET) ?? false;
+}
+
 /**
  * What the page says after "Not hearing the disk's account" of a daemon it never heard,
  * from the server's reason for it. Systemd holds the daemon's socket from login on every
@@ -364,7 +369,7 @@ const NO_SOCKET = "(os error 2)";
  * said it.
  */
 function unheardSaid(reason: string | undefined): string {
-  return reason?.includes(NO_SOCKET)
+  return runsNone(reason)
     ? "No disk-account daemon runs on this machine, so there is no account to draw."
     : "Its daemon isn't answering on this machine; the line below says why.";
 }
@@ -378,6 +383,7 @@ export {
   headline,
   inWords,
   lede,
+  runsNone,
   setPoint,
   share,
   sinceSaid,
