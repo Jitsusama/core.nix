@@ -90,6 +90,36 @@ fn saying_node(node: &Path, heard: mpsc::UnboundedSender<Vec<String>>, stood: Re
     });
 }
 
+/// A node on `node` that tells `heard` the sessions each ask of
+/// returns names and answers none until `open` says so: then it says
+/// nothing of any session.
+fn held_node(node: &Path, heard: mpsc::UnboundedSender<Vec<String>>, open: watch::Receiver<bool>) {
+    let listener = tokio::net::UnixListener::bind(node).expect("the node listens");
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            let heard = heard.clone();
+            let mut open = open.clone();
+            tokio::spawn(async move {
+                let (reading, mut writing) = stream.into_split();
+                let Ok(Some(line)) = BufReader::new(reading).lines().next_line().await else {
+                    return;
+                };
+                let reply: Reply = match serde_json::from_str::<crate::wire::Request>(&line) {
+                    Ok(crate::wire::Request::Returns(sessions)) => {
+                        let _ = heard.send(sessions);
+                        let _ = open.wait_for(|open| *open).await;
+                        Ok(Response::Returns(BTreeMap::new()))
+                    }
+                    _ => Err(format!("not a request this node answers: {line}")),
+                };
+                let mut said = serde_json::to_vec(&reply).expect("a reply");
+                said.push(b'\n');
+                let _ = writing.write_all(&said).await;
+            });
+        }
+    });
+}
+
 /// The one ask `end` makes of `held`, awaited and kept as answered
 /// `ago` before now: what the end would tell of it, and whether it
 /// moved a word. An ask must be due, or this is a red.
@@ -337,5 +367,110 @@ async fn a_session_its_node_names_with_neither_word_is_none_said_and_moves_nothi
     assert!(
         end.returns.of("lane01").is_none(),
         "and nothing is kept as said of its session"
+    );
+}
+
+// Our council 000160 (F1), 11 December 2026: past the most one ask
+// names, «then those asked about longest ago» was held by sessions
+// all asked about at one instant, so their names alone ordered them
+// and a keeper that named the same ones at every ask passed. Here
+// the second ask's are kept as asked about longer ago than the
+// first's, so the six the first ask alone named, asked about latest,
+// are the ones left out, whatever their names.
+#[tokio::test]
+async fn past_the_most_those_asked_about_longest_ago_go_before_those_asked_about_later() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (hearing, mut heard) = mpsc::unbounded_channel();
+    naming_node(&dir.path().join("node.sock"), hearing);
+    let mut end = asker(&dir.path().join("node.sock"));
+
+    let lanes: Vec<String> = (0..1030).map(|n| format!("lane{n:04}")).collect();
+    let held: BTreeMap<&str, &str> = (lanes.iter())
+        .map(|lane| (lane.as_str(), "hold01"))
+        .collect();
+    asks(&mut end, &held, LONG_AGO).await;
+    named(&mut heard);
+    asks(&mut end, &held, 3 * LONG_AGO).await;
+    named(&mut heard);
+
+    asks(&mut end, &held, LONG_AGO).await;
+    let third = named(&mut heard);
+    assert_eq!(third.len(), 1024, "all are due, and one ask names 1024");
+    assert_eq!(
+        (&third[..1018], &third[1018..]),
+        (&lanes[..1018], &lanes[1024..]),
+        "those the second ask named were asked about longest ago and go first"
+    );
+    assert!(
+        lanes[1018..1024].iter().all(|late| !third.contains(late)),
+        "and the six asked about latest wait their turn"
+    );
+}
+
+// The same council (F7): nothing held that an ask its node didn't
+// answer still paces the next, so an end that asked a node that is
+// away at every pass went through. A session asked about lately of a
+// node that gave no answer is not due.
+#[tokio::test]
+async fn an_ask_a_node_didnt_answer_paces_the_next_as_an_answered_one_does() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut end = asker(&dir.path().join("node.sock"));
+
+    let first = asks(&mut end, &BTreeMap::from([("lane01", "hold01")]), LATELY).await;
+    assert_eq!(
+        first,
+        (Some(Told::Unasked(Unasked::NoNode)), false),
+        "the ask finds no node"
+    );
+
+    let (hearing, mut heard) = mpsc::unbounded_channel();
+    naming_node(&end.node, hearing);
+    let held = BTreeMap::from([("lane01", "hold01"), ("lane02", "hold02")]);
+    asks(&mut end, &held, LATELY).await;
+    assert_eq!(
+        named(&mut heard),
+        ["lane02"],
+        "the one asked about lately, of a node that gave no answer, is not asked about again yet"
+    );
+}
+
+// The same council (F8): nothing held that no second ask goes while
+// one is out. A node slow to answer hears one ask, however many
+// passes come while it is silent, and a session that came to be held
+// meanwhile is asked about once that answer is kept.
+#[tokio::test]
+async fn no_second_ask_goes_while_one_is_out() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (hearing, mut heard) = mpsc::unbounded_channel();
+    let (opening, open) = watch::channel(false);
+    held_node(&dir.path().join("node.sock"), hearing, open);
+    let mut end = asker(&dir.path().join("node.sock"));
+
+    end.returns
+        .ask(&end.node, &BTreeMap::from([("lane01", "hold01")]));
+    let first = tokio::time::timeout(PATIENCE, heard.recv()).await;
+    assert_eq!(
+        first.expect("the node hears the ask"),
+        Some(vec!["lane01".to_owned()]),
+        "the first ask is out, and unanswered"
+    );
+
+    let held = BTreeMap::from([("lane01", "hold01"), ("lane02", "hold02")]);
+    end.returns.ask(&end.node, &held);
+    end.returns.ask(&end.node, &held);
+    opening.send(true).expect("the node answers from here on");
+    let learned = tokio::time::timeout(PATIENCE, end.learning.recv())
+        .await
+        .expect("the one ask is answered")
+        .expect("and its answer comes");
+    let at = (Instant::now().checked_sub(LATELY)).expect("the clock reaches that far back");
+    end.returns.learned(learned, at);
+
+    asks(&mut end, &held, LATELY).await;
+    assert_eq!(
+        named(&mut heard),
+        ["lane02"],
+        "the passes that came while the ask was out sent none: the node hears the session \
+         that came meanwhile once, after"
     );
 }
