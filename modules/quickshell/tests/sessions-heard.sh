@@ -96,6 +96,15 @@ heard "a sound held by an hour of still keys, the four above and no other" 4 \
   ", since his desktop's keys have been still"
 heard "the want bell rung for a want that is marked no answer, its kind said" 3 \
   "sessions: rang the want bell for LIVE01 (question)"
+# A want the daemon says rings that rang for nothing here says why, so a
+# bell that failed can be told from one kept quiet: twice where the window
+# with his keys showed it, its own and a portal on its cell, and once for
+# an ask he put off, however often its session raised it anew after that.
+heard "no bell rung as the window with his keys shows the want, said each time" 2 \
+  "sessions: rang no want bell for LIVE01 (question), since the window with his keys shows it"
+heard "no bell rung for an ask he put off, said once" 1 \
+  "sessions: rang no want bell for OUTRCH (approval), since he put its ask off"
+heard "a bell not rung, the three above and no other" 3 "sessions: rang no want bell for "
 unbelieved="sessions: the portal's file FARAWY isn't believed, "
 heard "a portal's line that is no line, once, though another reason came between" 1 \
   "${unbelieved}its line being no cell, a space, a pid and its end, so its window shows no cell"
