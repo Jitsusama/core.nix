@@ -135,8 +135,9 @@ impl<S: Store> Shared<S> {
     ///
     /// Only where a wait is refused for the asks of its session that
     /// wait already. Why is the node's own words and holds nothing of
-    /// the ask, since the worker socket says it on the node's log as
-    /// it stands: an error added here keeps to that.
+    /// the ask but the address the lane proved its session goes by,
+    /// since the worker socket says it on the node's log as it stands:
+    /// an error added here keeps to that.
     pub(in crate::node) async fn lane_sensed(
         &self,
         wake: &str,

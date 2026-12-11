@@ -10,8 +10,14 @@ const ROOM: &str = "threads/harbour/rooms/C0123ABCD";
 const THREAD: &str = "threads/harbour/rooms/C0123ABCD/1796497200.000200";
 
 /// What a node built before a table said sources answers a saying of
-/// any source but `changes` with, word for word.
+/// any source but `changes` with, word for word, and what a node now
+/// says first.
 const BEFORE: &str = "this node keeps what a receptor finds of changes alone";
+
+/// Who a refusal of a source the table doesn't say ends by naming.
+const SAID_BY: &str = "no ask of a cell says one; a source is said in this node's table of \
+                       senses, a file it is started with, and that isn't the person's to do \
+                       by hand: tell your orchestrator, as a finding, naming the source asked";
 
 /// The fields the source `threads` has, as a table says them.
 fn threads() -> Value {
@@ -246,10 +252,17 @@ fn a_unit_of_a_said_source_never_ends_whatever_its_file_says() {
 fn a_node_whose_table_says_no_source_keeps_changes_alone_as_one_built_before_did() {
     let unread = tray();
     let unsaid = tray_of(&table(None));
-    let yet = format!("this node has yet to read its table of senses, and until then {BEFORE}");
+    let yet = format!(
+        "this node has yet to read its table of senses, and until then {BEFORE}: say it \
+         again once the table is read, and if the table doesn't say its source, {SAID_BY}"
+    );
     for (tray, what, why) in [
         (&unread, "no table read", yet),
-        (&unsaid, "a table saying none", BEFORE.to_owned()),
+        (
+            &unsaid,
+            "a table saying none",
+            format!("{BEFORE}: {SAID_BY}"),
+        ),
     ] {
         tray.stand(&one(&[ROOM, TERN]), 1_000);
         let reply = said(THREAD, json!({"replies": 2}));
@@ -270,11 +283,10 @@ fn a_node_whose_table_says_no_source_keeps_changes_alone_as_one_built_before_did
     let said_one = tray_of(&table(Some(threads())));
     assert_eq!(
         said_one.found("vault", &[], 1_000),
-        Err(
+        Err(format!(
             "this node keeps what a receptor finds of changes and of each source its table \
-             of senses says"
-                .to_owned()
-        ),
+             of senses says: {SAID_BY}"
+        )),
         "a node whose table says a source refuses any it doesn't say"
     );
 }

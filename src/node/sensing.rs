@@ -270,6 +270,17 @@ const UNSHOWN: &str = "the look at this machine's processes didn't tell it";
 /// Why a fence is untold where the record of fences seen can't be read.
 const UNSEEN: &str = "what was kept of the fences seen here can't be read";
 
+/// What who isn't let sense `unit` is told to do of it: a unit is
+/// opened by the file this node is started with alone, never by an ask
+/// nor by the person's hand, so its cell says so to its orchestrator.
+fn opened_by(unit: &Unit) -> String {
+    format!(
+        "no ask of a cell opens it; a unit is opened in this node's table of senses, a file it \
+         is started with, and that isn't the person's to do by hand: tell your orchestrator, \
+         as a finding, naming {unit}"
+    )
+}
+
 impl Fence {
     /// The fence its cell is held to.
     fn kind(self) -> Kind {
@@ -486,7 +497,12 @@ fn shut_to(unit: &Unit, open: &Open, fence: Fence) -> (String, Option<String>) {
     if open.names(unit) {
         let why = match fence.told() {
             Ok(kind) => {
-                format!("{unit} isn't open on this machine to a cell that runs {kind}")
+                format!(
+                    "{unit} isn't open on this machine to a cell that runs {kind}: the fence is \
+                     why, and no ask of a cell under it lifts that, nor is it the person's to do \
+                     by hand: tell your orchestrator, as a finding, that a cell that runs {kind} \
+                     wants {unit}"
+                )
             }
             Err(untold) => format!(
                 "{unit} isn't open on this machine to a cell whose fence can't be told: {untold}"
@@ -501,8 +517,9 @@ fn shut_to(unit: &Unit, open: &Open, fence: Fence) -> (String, Option<String>) {
         ),
         None => format!(
             "{unit} isn't open on this machine to any cell, and no unit of {} like it is open \
-             to {judged}",
-            unit.source()
+             to {judged}: {}",
+            unit.source(),
+            opened_by(unit)
         ),
     };
     let judged = match fence.told() {
@@ -563,7 +580,10 @@ pub(super) fn shut(sessions: &[Session], here: &str) -> BTreeMap<String, Cell> {
         };
         for wanted in asked.taken {
             let unit = wanted.sense.unit();
-            let why = format!("{unit} isn't open on this machine, where no unit is open");
+            let why = format!(
+                "{unit} isn't open on this machine, where no unit is open: {}",
+                opened_by(unit)
+            );
             cell.refused.push(Refused {
                 id: wanted.id,
                 why,
@@ -2101,7 +2121,10 @@ mod tests {
                 [Refused {
                     id: "sense@1".to_owned(),
                     why: format!(
-                        "{SKIFF}/3 isn't open on this machine to a cell that runs {fence}"
+                        "{SKIFF}/3 isn't open on this machine to a cell that runs {fence}: the \
+                         fence is why, and no ask of a cell under it lifts that, nor is it the \
+                         person's to do by hand: tell your orchestrator, as a finding, that a cell \
+                         that runs {fence} wants {SKIFF}/3"
                     ),
                     named: None,
                 }],
@@ -2153,13 +2176,18 @@ mod tests {
             (
                 "changes/depot/jsama/skiff/7",
                 Fence::Told(Kind::Fence),
-                "to a cell that runs fenced",
+                "to a cell that runs fenced: the fence is why, and no ask of a cell under it lifts \
+                 that, nor is it the person's to do by hand: tell your orchestrator, as a finding, \
+                 that a cell that runs fenced wants changes/depot/jsama/skiff/7",
                 "a unit a row opens to a looser cell is shut by the fence, which is named",
             ),
             (
                 "refs/git.example/jsama/tern/main",
                 Fence::Told(Kind::Strict),
-                "to a cell that runs strictly fenced",
+                "to a cell that runs strictly fenced: the fence is why, and no ask of a cell under \
+                 it lifts that, nor is it the person's to do by hand: tell your orchestrator, as a \
+                 finding, that a cell that runs strictly fenced wants \
+                 refs/git.example/jsama/tern/main",
                 "as it is to a strictly fenced cell",
             ),
             (
@@ -2253,18 +2281,27 @@ mod tests {
         );
         assert_eq!(
             nearest("changes/harbour/crew/dinghy/1", Kind::None),
-            ", and no unit of changes like it is open to a cell that runs unfenced",
+            ", and no unit of changes like it is open to a cell that runs unfenced: no ask of a \
+             cell opens it; a unit is opened in this node's table of senses, a file it is started \
+             with, and that isn't the person's to do by hand: tell your orchestrator, as a \
+             finding, naming changes/harbour/crew/dinghy/1",
             "a row that agrees with it in no place and opens unlike it is no mend, and none \
              is offered as one"
         );
         assert_eq!(
             nearest("refs/git.example/jsama/skiff/main", Kind::Strict),
-            ", and no unit of refs like it is open to a cell that runs strictly fenced",
+            ", and no unit of refs like it is open to a cell that runs strictly fenced: no ask of \
+             a cell opens it; a unit is opened in this node's table of senses, a file it is \
+             started with, and that isn't the person's to do by hand: tell your orchestrator, as a \
+             finding, naming refs/git.example/jsama/skiff/main",
             "where no row of its source is open to its cell, that is said, of that cell alone"
         );
         assert_eq!(
             nearest("tides/harbour/3", Kind::None),
-            ", and no unit of tides like it is open to a cell that runs unfenced",
+            ", and no unit of tides like it is open to a cell that runs unfenced: no ask of a cell \
+             opens it; a unit is opened in this node's table of senses, a file it is started with, \
+             and that isn't the person's to do by hand: tell your orchestrator, as a finding, \
+             naming tides/harbour/3",
             "as it is of a source the table names nowhere"
         );
     }
@@ -2375,8 +2412,11 @@ mod tests {
             [
                 format!("mycelium: AAAAAA senses {TERN}/12 (sense@0)"),
                 format!(
-                    "mycelium: a sense of AAAAAA (sense@1) isn't taken: {SKIFF}/3 isn't open \
-                     on this machine to a cell that runs strictly fenced"
+                    "mycelium: a sense of AAAAAA (sense@1) isn't taken: {SKIFF}/3 isn't open on \
+                     this machine to a cell that runs strictly fenced: the fence is why, and no \
+                     ask of a cell under it lifts that, nor is it the person's to do by hand: tell \
+                     your orchestrator, as a finding, that a cell that runs strictly fenced wants \
+                     {SKIFF}/3"
                 ),
             ],
             "each sense is said with who asked it"
@@ -5092,7 +5132,9 @@ mod tests {
         );
         let refused = format!(
             "mycelium: a sense of BBBBBB (sense@1) isn't taken: {SKIFF}/3 isn't open on this \
-             machine to a cell that runs fenced"
+             machine to a cell that runs fenced: the fence is why, and no ask of a cell under it \
+             lifts that, nor is it the person's to do by hand: tell your orchestrator, as a \
+             finding, that a cell that runs fenced wants {SKIFF}/3"
         );
         assert!(
             crate::lines::said().contains(&refused),
@@ -5109,7 +5151,9 @@ mod tests {
         );
         let below = format!(
             "mycelium: a sense of CCCCCC (sense@1) isn't taken: {SKIFF}/3 isn't open on this \
-             machine to a cell that runs fenced"
+             machine to a cell that runs fenced: the fence is why, and no ask of a cell under it \
+             lifts that, nor is it the person's to do by hand: tell your orchestrator, as a \
+             finding, that a cell that runs fenced wants {SKIFF}/3"
         );
         assert!(
             crate::lines::said().contains(&below),
@@ -5557,8 +5601,10 @@ mod tests {
             "it senses only what is open to every cell"
         );
         let refused = format!(
-            "mycelium: a sense of {address} (sense@1) isn't taken: {SKIFF}/3 isn't open on \
-             this machine to a cell that runs strictly fenced"
+            "mycelium: a sense of {address} (sense@1) isn't taken: {SKIFF}/3 isn't open on this \
+             machine to a cell that runs strictly fenced: the fence is why, and no ask of a cell \
+             under it lifts that, nor is it the person's to do by hand: tell your orchestrator, as \
+             a finding, that a cell that runs strictly fenced wants {SKIFF}/3"
         );
         assert!(
             crate::lines::said().contains(&refused),
@@ -5628,7 +5674,9 @@ mod tests {
             crate::lines::said(),
             [format!(
                 "mycelium: a sense of AAAAAA (sense@0) isn't taken: {TERN} isn't open on this \
-                 machine, where no unit is open"
+                 machine, where no unit is open: no ask of a cell opens it; a unit is opened in \
+                 this node's table of senses, a file it is started with, and that isn't the \
+                 person's to do by hand: tell your orchestrator, as a finding, naming {TERN}"
             )],
             "each sense is refused, saying no unit is open"
         );
@@ -5666,7 +5714,9 @@ mod tests {
             crate::lines::said(),
             [format!(
                 "mycelium: a sense of AAAAAA (sense@0) isn't taken: {room} isn't open on this \
-                 machine, where no unit is open"
+                 machine, where no unit is open: no ask of a cell opens it; a unit is opened in \
+                 this node's table of senses, a file it is started with, and that isn't the \
+                 person's to do by hand: tell your orchestrator, as a finding, naming {room}"
             )],
             "each sense is refused as under a table that says nothing"
         );
