@@ -243,9 +243,12 @@ fn shows(context: &Context) -> Result<(), Failure> {
     let mut source = Source::of(&folder, session, socket.as_deref())?;
     // A terminal that changes its width is written the page again,
     // its lines broken for the width it has now and each row's
-    // ground as wide. With nothing to hear that by, the page stays
-    // as it was first written. Into a pipe nothing says a width,
-    // and a line stays whole.
+    // ground as wide. One that changes its height alone is left
+    // as it stands: nothing written was broken or painted for a
+    // height, and a page written again takes whoever was reading
+    // it from his lines until it is whole. With nothing to hear
+    // that by, the page stays as it was first written. Into a
+    // pipe nothing says a width, and a line stays whole.
     let resized = Arc::new(AtomicBool::new(false));
     let _ = signal_hook::flag::register(SIGWINCH, Arc::clone(&resized));
     let mut out = io::stdout().lock();
@@ -257,7 +260,6 @@ fn shows(context: &Context) -> Result<(), Failure> {
     loop {
         if resized.swap(false, Ordering::Relaxed) {
             shown.to(wide());
-            shown.anew();
             gained = true;
         }
         if gained && shown.write(source.page(), &inks, &mut out).is_err() {

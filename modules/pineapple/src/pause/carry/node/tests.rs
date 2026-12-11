@@ -3,6 +3,8 @@
 
 use serde_json::json;
 
+mod copies;
+
 use super::{
     ACT_SAID, Act, Answer, CUT, HERE_SAID, NODE_SAID, Reached, WORDS_MOST, asked, copy, read,
     run_failed,
