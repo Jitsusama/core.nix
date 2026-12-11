@@ -530,6 +530,46 @@ mod tests {
         );
     }
 
+    /// A read bounded each alone gives up once its own wait is over,
+    /// however often it was interrupted: made again for its wait
+    /// anew, as the standard library makes again a read under a
+    /// timeout the socket was set once, the bound was none against
+    /// an end that never answers while signals keep coming (the
+    /// owner's order of 10 December 2026 on our read of the three
+    /// timed asks).
+    #[test]
+    fn a_read_bounded_each_alone_gives_up_though_interrupted_past_its_wait() {
+        let (near, _far) = UnixStream::pair().expect("a pair of sockets");
+        let mut reading = interrupted_past_the_bound();
+
+        let read = line_bounded(&near, &mut reading, u64::MAX, WITHIN, Bounds::Each);
+
+        let kind = read.expect_err("no read ended inside its wait").kind();
+        assert_eq!(kind, io::ErrorKind::TimedOut, "its wait is over");
+        assert!(
+            reading.times > 0,
+            "and it read no longer: {}",
+            reading.times
+        );
+    }
+
+    /// A write bounded each alone gives up the same way.
+    #[test]
+    fn a_write_bounded_each_alone_gives_up_though_interrupted_past_its_wait() {
+        let mut writing = interrupted_past_the_bound();
+        let waits = |_: Duration| Ok(());
+
+        let written = written_through(&mut writing, waits, b"asked\n", WITHIN, Bounds::Each);
+
+        let kind = written.expect_err("no write ended inside its wait").kind();
+        assert_eq!(kind, io::ErrorKind::TimedOut, "its wait is over");
+        assert!(
+            writing.times > 0,
+            "and it wrote no longer: {}",
+            writing.times
+        );
+    }
+
     /// What says a line a byte at a time, each after `each`.
     struct Drips {
         each: Duration,
@@ -648,6 +688,22 @@ mod tests {
         assert_eq!(answered, Ok(Response::Sessions(Vec::new())), "whole");
         let said = saying.join().expect("the far end's run");
         assert_eq!(said, ANSWER.len(), "every byte of it, a bound and more on");
+    }
+
+    // An answer that is no UTF-8 is told as data that is none, as
+    // it was read by the standard library's line reader before one
+    // reader kept every bound (#2543), which told it as an error
+    // of no kind (our council 000160).
+    #[test]
+    fn an_answer_that_is_no_utf8_is_told_as_data_that_is_none() {
+        let (_dir, socket, saying) = dripping(b"\xff\n", Duration::ZERO);
+        let mut asker = Client::connect_within(&socket, PATIENCE).expect("it connects");
+
+        let answered = asker.ask(&Request::Sessions);
+
+        let kind = answered.err().map(|error| error.kind());
+        assert_eq!(kind, Some(io::ErrorKind::InvalidData), "no line of words");
+        assert_eq!(saying.join().expect("the far end's run"), 2);
     }
 
     // The swarm's asks keep each read's bound the same way: an
