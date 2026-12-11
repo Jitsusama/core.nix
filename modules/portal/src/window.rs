@@ -2781,7 +2781,7 @@ mod tests {
         let saying = |id: &str, here: bool, minute: u8| {
             let look = json!({"id": format!("L{minute}"), "title": "The plan",
                 "kind": "file", "target": plan, "state": "waiting", "asks": true,
-                "at": format!("2026-12-08T11:{minute:02}:00Z")});
+                "raised": 3, "at": format!("2026-12-08T11:{minute:02}:00Z")});
             json!({"key": format!("session:{id}"), "here": here,
                 "presence": {"looks": [look]}})
         };
@@ -2800,7 +2800,9 @@ mod tests {
         let whole = said.trim().starts_with('/') && said.trim().ends_with("/plan.md");
         assert!(whole, "the line doesn't say its path: {said}");
         // On a desk it is handed to the opener by its path, once,
-        // and nothing is asked of the node or told its session.
+        // and nothing is asked of the node. Once it has opened, its
+        // session is told he saw it, by the look's id and raising:
+        // no want stands behind a look only a presence says.
         opened.window.opener = Some("opens-it");
         opened.returns(went + Duration::from_secs(2));
         let sent: Vec<Open> = opened.browsed.try_iter().collect();
@@ -2813,8 +2815,20 @@ mod tests {
             target,
             went: Ok(()),
         });
+        assert_eq!(
+            opened.lowered.try_iter().count(),
+            0,
+            "told before it opened"
+        );
         opened.window.hear(Told::Opened(ended)).expect("it hears");
-        assert_eq!(opened.lowered.try_iter().count(), 0, "its session was told");
+        let answer = answer::Answer {
+            address: "MIRROR".to_owned(),
+            names: answer::Names::Look("L30".to_owned()),
+            raised: Some(3),
+        };
+        let by = "The Mirror Builds".to_owned();
+        let told: Vec<Tell> = opened.lowered.try_iter().collect();
+        assert_eq!(told, [Tell { answer, by }], "its session wasn't told");
         assert_eq!(opened.asked(), [""; 0], "opening a file asked the node");
         // The same file of a session on another machine is none of
         // this machine's: nothing is handed over.
@@ -2879,7 +2893,7 @@ mod tests {
         opened.window.hear(ended(page, Ok(()))).expect("it hears");
         let answer = answer::Answer {
             address: "MIRROR".to_owned(),
-            want: "look@2026-12-08T11:00:00.000Z".to_owned(),
+            names: answer::Names::Want("look@2026-12-08T11:00:00.000Z".to_owned()),
             raised: Some(2),
         };
         let by = "The Mirror Builds".to_owned();
