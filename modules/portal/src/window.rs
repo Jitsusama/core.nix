@@ -12735,7 +12735,10 @@ mod tests {
             opened.window.draw().expect("it draws");
         }
         runs(&mut opened, "messages");
-        let (rows, ended) = opened.until("--notes of 9");
+        opened.until("--notes of 9");
+        // The page is whole once its last note is on it: the script
+        // says how many it was given before it says the first.
+        let (rows, ended) = opened.until("Gate on a Room: invalid argument");
         assert_eq!(ended, None, "the page ended the window");
         for said in ["no command nonsense", "no ! allowed", "invalid argument"] {
             let told = format!("Gate on a Room: {said}");
@@ -12760,9 +12763,8 @@ mod tests {
         // one more, and what the row said of the page itself was
         // never one.
         runs(&mut opened, "mes");
-        let (rows, _) = opened.until("--notes of 12");
-        let cancelled = "Gate on a Room: nothing cancelled";
-        assert!(rows.iter().any(|row| row.contains(cancelled)), "{rows:?}");
+        opened.until("--notes of 12");
+        opened.until("Gate on a Room: nothing cancelled");
         // What closes the window closes the page, and the cell is
         // there unnamed: the line named it all the while.
         opened.window.named = None;
