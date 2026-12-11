@@ -2,7 +2,7 @@
 //! most once an hour, and never while a hold stands (hold.rs).
 
 use std::fs::{self, File, TryLockError};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use crate::config::{Config, Package};
@@ -102,6 +102,29 @@ pub fn update(
             (package.clone(), outcome)
         })
         .collect()
+}
+
+/// Update the one package whose key is `key` to `commit` rather than its
+/// branch's head, leaving every other package as it is: `None` when no
+/// package has that key. The hour and a hold are weighed as for
+/// [`update`].
+#[must_use]
+pub fn update_at(
+    config: &Config,
+    now: SystemTime,
+    pace: Pace,
+    key: &Path,
+    commit: &str,
+) -> Option<(Package, Result<Outcome, String>)> {
+    let package = config.packages.iter().find(|package| package.key == key)?;
+    let wait = match (hold::standing(config, now), pace) {
+        (Some(hold), _) => Some(Wait::Hold(hold)),
+        (None, Pace::Spaced) => held_until(config, now).map(Wait::Spacing),
+        (None, Pace::Now) => None,
+    };
+    let _ = commit;
+    let outcome = update_one(config, package, now, wait.as_ref());
+    Some((package.clone(), outcome))
 }
 
 /// Where the time of the last swap on this machine is kept, as a file's

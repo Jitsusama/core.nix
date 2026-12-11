@@ -95,7 +95,7 @@ fn body(context: &Context) -> Result<(), Failure> {
     match asked(&words)? {
         Asked::Help if context.format().is_json() => said(context.answer(&help().json())),
         Asked::Help => said(context.say(&help().text(&context.out, context.room))),
-        Asked::Update { file, pace } => update(context, &read(file)?, pace),
+        Asked::Update { file, pace, .. } => update(context, &read(file)?, pace),
         Asked::Sweep(file) => sweep(context, &read(file)?),
         Asked::Status(file) => status(context, &read(file)?),
         Asked::Hold { file, why, length } => put_hold(context, &read(file)?, why, length),
