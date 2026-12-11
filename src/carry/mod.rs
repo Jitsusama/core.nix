@@ -108,8 +108,9 @@ pub enum Stood {
 }
 
 /// Where a carry's failure arose, as the program that failed it
-/// says beside its step: on the machine the carry was made from, or
-/// on the machine it went to. It is said in a word of its own
+/// says beside its step: on the machine the carry was made from, on
+/// the machine it went to, or in that the first placed its start on
+/// no machine. It is said in a word of its own
 /// ([`WHERE`]), written where the failure is raised and never read
 /// back out of what the step said, so whatever acts on it acts on
 /// no prose.
@@ -120,6 +121,10 @@ pub enum Arose {
     Here,
     /// On the machine it went to.
     There,
+    /// On no machine: the node the carry was made from placed its
+    /// start nowhere, which it answers for the one machine the
+    /// carry named and nothing else of its own.
+    Unplaced,
 }
 
 /// The field that says where a carry's failure arose ([`Arose`]): on
@@ -134,14 +139,15 @@ impl Arose {
         match self {
             Self::Here => "here",
             Self::There => "there",
+            Self::Unplaced => "unplaced",
         }
     }
 
     /// What `line` says of where its failure arose: none where it
-    /// says nothing of it, or says a word that is neither.
+    /// says nothing of it, or says a word that is none of them.
     #[must_use]
     pub fn said(line: &Value) -> Option<Self> {
-        [Self::Here, Self::There]
+        [Self::Here, Self::There, Self::Unplaced]
             .into_iter()
             .find(|one| line.get(WHERE).and_then(Value::as_str) == Some(one.name()))
     }

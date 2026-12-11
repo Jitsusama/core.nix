@@ -9818,10 +9818,18 @@ the node carried on, never one of the same session ordered since.
 Where the node can tell where the failure arose, the line says so
 in a word of its own, `"where"`, written as the failure is raised
 and never read out of what the step said: `"here"` for a start
-this node refused or placed nowhere before it said it to any
-machine, and `"there"` for a start refused where it went or on the
-way there, for an arrival that machine's node answered began no
-session, and for a share that machine never came to hold. A share
+this node refused before it said it to any machine, by the
+person's stop of agents' starts or the limits pacing them;
+`"unplaced"` for a start this node's placement answered nowhere,
+which it answers for the one machine the carry named; and
+`"there"` for a start refused where it went or on the way there,
+for an arrival that machine's node answered began no session, and
+for a share that machine never came to hold. A carry asks its
+starts one after another, and where none began anywhere its line
+says `"there"` once any was refused there, else `"here"` once this
+node refused any, else `"unplaced"`; its quest's own trees, asked
+of no machine once each start before them began nowhere, count as
+those starts did. A share
 is that machine's only where its word alone is lacking: this
 machine read each done file still owed and its own ledger holds
 each as read. Where it read nothing of one, or its ledger last
@@ -9836,7 +9844,10 @@ to a cell does, and no carry the node shows a client. The carry's
 own failed share line does go further: it is printed, its word
 with it, to whoever ran `mycelium carry`, and the node's log holds
 it of a carry the node carried on. A build before the word passes
-it over, and a line with none reads as it did.
+it over, and a line with none reads as it did. A build that knows
+`"here"` and `"there"` alone reads `"unplaced"` as a line with no
+word, whose start holds the machine its carry named, which is what
+the word means.
 It keeps `asked` too: who asked the carry as the node judged them
 while it ran, `{"by", "charged", "unfenced"}`, the person or an
 agent and its fence, the session its starts count toward and the
@@ -11409,15 +11420,22 @@ the room refused in so many words, or answered began no session,
 holds as any failed start does, though its session runs here
 again. The node keeps a start that began nowhere by one step,
 `start-unsent`, whoever refused it, so the line's `"where"` tells
-the two apart: one that arose `"here"`, which this node refused
+them apart: one that arose `"here"`, which this node refused
 before it asked any machine (the person's stop of agents' starts,
-the limits pacing them, placement here answering nowhere, as of a
-room it reads as gone), holds no machine and blames none. It holds
+the limits pacing them), holds no machine and blames none. It holds
 every carry of the look instead, wherever the next would go, for a
-half hour of its own from when the node kept it: what refused that
-start is this machine's, so it would refuse the next, and each try
-closes a session here only to begin it here again. The look says so
-of this machine, and of no other. A `share` holds that machine only
+half hour of its own from when the node kept it: the stop or the
+limit refuses the next as it refused this one while it stands, and
+each try closes a session here only to begin it here again. The
+look says so of this machine, and of no other. One `"unplaced"`,
+which this node's placement answered nowhere (a room it reads as
+gone, as stale, or as full by its own count), holds the machine
+its carry named and no other, as a start refused there does:
+placement answered for that one machine, so the look carries to
+another that takes one. A carry a room's maker asks of that room
+is kept by the node's own name: it asks nothing of these holds,
+and its failure begins or lengthens one as a carry the look chose
+does. A `share` holds that machine only
 where its line says the failure arose `"there"`: the machine never
 came to hold the handover, so the next would wait as long and
 start here again; the look says the carry failed at its share. A

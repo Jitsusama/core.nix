@@ -6246,9 +6246,10 @@ struct StartsCame {
     /// of no machine ([`TREES_ALONE`]).
     nowhere: u32,
     /// Whether the start being asked now began nowhere by what is
-    /// known of it so far, and where that arose: here, where
-    /// placement here answered nowhere for it or this node refused
-    /// it before it said it to any machine; there, where the link
+    /// known of it so far, and where that arose: unplaced, where
+    /// placement here answered nowhere for it; here, where this
+    /// node refused it before it said it to any machine; there,
+    /// where the link
     /// it went to answered that nothing began where it goes, or no
     /// link took it ([`Shared::start_went`]). None while nothing
     /// says it began nowhere. It speaks of one start, the one asked
@@ -6273,6 +6274,10 @@ struct StartsCame {
     /// ([`Shared::start_went`]). One refused or placed nowhere by
     /// this node alone says nothing of that machine.
     there: u32,
+    /// Those that began nowhere because placement here answered
+    /// nowhere for them, and nothing else refused them: placement
+    /// answers for the one machine a carry's start names.
+    unplaced: u32,
     /// Where the carry's own failed line said its failure arose
     /// ([`crate::carry::Arose::said`]), as a share the other
     /// machine never came to hold says; none where it said none.
@@ -6302,6 +6307,7 @@ impl StartsCame {
             started: false,
             unkept: None,
             there: 0,
+            unplaced: 0,
             line_arose: None,
         }
     }
@@ -6351,19 +6357,40 @@ impl CarryStarts {
     }
 
     /// Placement here answered nowhere for the start being asked:
-    /// it arose here, unless a link it went to before said it
-    /// began nothing there.
+    /// it was placed on no machine, unless a link it went to before
+    /// said it began nothing there. Placement answers for the one
+    /// machine a carry's start names, so this says nothing of what
+    /// this node would do with a start for another.
     fn placed_nowhere(&self) {
-        (self.came().nowhere_yet).get_or_insert(crate::carry::Arose::Here);
+        (self.came().nowhere_yet).get_or_insert(crate::carry::Arose::Unplaced);
     }
 
     /// This node refused the start being asked before it said it
-    /// to any machine, so it began nowhere: as it admitted it
-    /// ([`refused_as_admitted`]), or as the quest's own trees'
-    /// asked of no machine ([`TREES_ALONE`]). It arose here, unless
-    /// a link it went to before said it began nothing there.
+    /// to any machine, so it began nowhere, as it admitted it
+    /// ([`refused_as_admitted`]). It arose here, unless a link it
+    /// went to before said it began nothing there.
     fn refused_unbegun(&self) {
         (self.came().nowhere_yet).get_or_insert(crate::carry::Arose::Here);
+    }
+
+    /// The start being asked is the quest's own trees', asked of
+    /// no machine because no start the carry asked before it began
+    /// anywhere ([`TREES_ALONE`]): it began nowhere for what
+    /// refused those and says nothing of its own, so it is counted
+    /// as they were, unplaced where placement here answered nowhere
+    /// for each of them and else as arisen here. Counted as arisen
+    /// here whatever came before, as it was, the trees of a carry
+    /// whose session placement had no machine for made the carry
+    /// one this node refused, which holds every carry
+    /// ([`crate::carry::ease`]).
+    fn left_alone(&self) {
+        let mut came = self.came();
+        let as_before = if came.unplaced > 0 && came.unplaced == came.nowhere {
+            crate::carry::Arose::Unplaced
+        } else {
+            crate::carry::Arose::Here
+        };
+        came.nowhere_yet.get_or_insert(as_before);
     }
 
     /// The start being asked went to a link, or would have, and
@@ -6383,10 +6410,14 @@ impl CarryStarts {
     /// of it ([`kept::arisen`]). One `unsent`, each start it asked
     /// begun nowhere ([`Self::none_left`]), arose where it went
     /// once any one of those starts was refused there or on the way
-    /// there, and else here: one answer from that machine is its
-    /// own word that it takes none, whatever this node refused
-    /// besides. Any other failure arose where the carry's own
-    /// failed line said, which most say nothing of.
+    /// there: one answer from that machine is its own word that it
+    /// takes none, whatever this node refused besides. Else it is
+    /// unplaced where placement here answered nowhere for each of
+    /// them, and else it arose here: one start this node refused
+    /// otherwise, by the person's stop or the limits pacing
+    /// agents, says it would refuse the next wherever that went,
+    /// which is the wider word. Any other failure arose where the
+    /// carry's own failed line said, which most say nothing of.
     fn arose(&self, unsent: bool) -> Option<crate::carry::Arose> {
         let came = self.came();
         if !unsent {
@@ -6394,6 +6425,8 @@ impl CarryStarts {
         }
         Some(if came.there > 0 {
             crate::carry::Arose::There
+        } else if came.unplaced > 0 && came.unplaced == came.nowhere {
+            crate::carry::Arose::Unplaced
         } else {
             crate::carry::Arose::Here
         })
@@ -6413,6 +6446,7 @@ impl CarryStarts {
         if let (false, Some(arose)) = (started, came.nowhere_yet) {
             came.nowhere += 1;
             came.there += u32::from(arose == crate::carry::Arose::There);
+            came.unplaced += u32::from(arose == crate::carry::Arose::Unplaced);
         }
         came.nowhere_yet = None;
     }
@@ -28537,7 +28571,7 @@ impl<S: Store> Shared<S> {
         if let Some(starts) = (self.carry_starts.as_ref()).filter(|starts| starts.none_left())
             && crate::carry::lays(&asked.command).is_some()
         {
-            starts.refused_unbegun();
+            starts.left_alone();
             return Err(TREES_ALONE.to_owned());
         }
         let (there, folder) = (asked.once.clone(), asked.folder.clone());

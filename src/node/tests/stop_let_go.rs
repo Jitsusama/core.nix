@@ -123,6 +123,40 @@ async fn a_start_the_persons_stop_refused_is_kept_as_a_failure_arisen_here() {
     );
 }
 
+// A carry asks its starts one after another, and one this node's
+// placement answered nowhere says nothing for the next: where the
+// person's stop refused a later one, the carry arose here, as the
+// stop alone would have it, and every carry is held, the room the
+// first was placed nowhere for among them.
+#[tokio::test]
+async fn a_carry_with_a_start_placed_nowhere_and_one_the_stop_refused_is_kept_as_arisen_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "node@skiff");
+    runs_commands(&mut skiff, dir.path());
+    declares_agent_fence(&skiff.declared, |_| {});
+    skiff.vouched = Some(Arc::new(Vouched {
+        by: By::Agent(crate::declared::Kind::Fence),
+        charged: Some("s-harbour".to_owned()),
+        unfenced: None,
+        sprouted_from: None,
+    }));
+    harness_knows_unsent(&skiff);
+    let nowhere = arrival_answered(&skiff)
+        .await
+        .expect_err("skiff knows no tern to start it on");
+    assert!(
+        nowhere.starts_with("nowhere: "),
+        "the first by its own placement: {nowhere}"
+    );
+    tern_stands_ready(&skiff);
+    fails_at_a_start_the_stop_refused(&skiff, (&session, began)).await;
+    assert_eq!(
+        arose_kept(&skiff),
+        json!("here"),
+        "the stop refused one of its starts, whatever placement said of another"
+    );
+}
+
 // Our council on that mend (000264, 10 December 2026): the refusal
 // was counted as begun nowhere for every start, but one asked again
 // under a name whose first ask a machine answered nothing to may

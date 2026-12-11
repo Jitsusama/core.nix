@@ -5,8 +5,8 @@
 //! its session runs again where it was.
 
 use super::carry_failed::{
-    QUEST, arrival_answered, carried_on, carry_fails, given_and_held, harness_knows_unsent,
-    stands_as, tern_stands_ready,
+    QUEST, arose_kept, arrival_answered, carried_on, carry_fails, given_and_held,
+    harness_knows_unsent, stands_as, tern_stands_ready,
 };
 use super::*;
 
@@ -125,6 +125,46 @@ async fn a_carry_whose_session_began_nowhere_sends_no_trees_on_alone() {
         stands_as(&skiff),
         (json!("failed"), json!("start-unsent")),
         "its carry stands failed by the step of a start that began nothing"
+    );
+}
+
+// The trees' start so left alone says nothing of its own of where
+// the carry failed: it began nowhere for what refused the starts
+// before it. It was counted as a start this node refused, so the
+// carry of a session placement here had no machine for, its trees
+// placed since and left alone, was kept as arisen here, and a look
+// to ease this machine held every carry for it (our council,
+// 000297, 11 December 2026). It is counted as the starts before it
+// were: the carry is kept as placed on no machine.
+#[tokio::test]
+async fn trees_left_alone_after_a_start_placed_nowhere_leave_the_carry_unplaced() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "JETTY1");
+    harness_knows_unsent(&skiff);
+    let nowhere = arrival_answered(&skiff)
+        .await
+        .expect_err("skiff knows no tern to start it on");
+    assert!(
+        nowhere.starts_with("nowhere: "),
+        "the session's start by skiff's own placement: {nowhere}"
+    );
+    tern_stands_ready(&skiff);
+    let trees = tokio::time::timeout(PATIENCE, trees_answered(&skiff))
+        .await
+        .expect("the trees' start is answered with no link to wait on")
+        .expect_err("the trees aren't started");
+    assert!(
+        trees.contains("began nowhere"),
+        "placed on tern since, the trees' start is refused as one sent on alone: {trees}"
+    );
+    let why =
+        format!("HARBOR didn't start on tern: {nowhere}; {QUEST} didn't start on tern: {trees}");
+    let failing = carry_fails(&skiff, (&session, began), "JETTY1", ("start", &why));
+    let (_given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
+    assert_eq!(
+        arose_kept(&skiff),
+        json!("unplaced"),
+        "placement had no tern for its session, and its trees said nothing more"
     );
 }
 

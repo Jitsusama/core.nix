@@ -4020,22 +4020,39 @@ async fn a_start_declined_where_it_went_or_that_no_link_took_is_kept_as_arisen_t
     assert_eq!(arose_kept(&skiff), json!("there"), "no link reached tern");
 }
 
-// And a start this node's own placement answered nowhere was said
-// to no machine: it arose here. Where a later ask of the same carry
-// came back refused by the room, the carry says there: one such
-// answer is the room's own word that it takes none.
-#[tokio::test]
-async fn a_start_placed_nowhere_here_is_kept_as_arisen_here_unless_the_room_refused_one_too() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let alone = dir.path().join("alone");
-    let (skiff, session, began) = carried_on(&alone, "WCJQSG");
+/// The word skiff's record keeps of where its carry failed, the
+/// carry's one start answered nowhere by skiff's own placement,
+/// which knows no tern, and its session brought back in `dir`.
+pub(super) async fn kept_of_a_start_placed_nowhere(dir: &Path) -> Value {
+    let (skiff, session, began) = carried_on(dir, "WCJQSG");
     harness_knows_unsent(&skiff);
     let why = arrival_answered(&skiff)
         .await
         .expect_err("skiff knows no tern to start it on");
     assert!(why.starts_with(NOWHERE), "by its own placement: {why}");
-    comes_back(&skiff, &alone, (&session, began), &why).await;
-    assert_eq!(arose_kept(&skiff), json!("here"), "tern was asked nothing");
+    comes_back(&skiff, dir, (&session, began), &why).await;
+    arose_kept(&skiff)
+}
+
+// And a start this node's own placement answered nowhere was said
+// to no machine, and was kept as arisen here, as a start the
+// person's stop or the limits pacing agents refused is. But
+// placement answers for the one machine the carry named, so a look
+// to ease this machine then held every carry half an hour for one
+// room that filled or went stale while a session left, and nothing
+// went to a room beside it with room (our council, 000297, 11
+// December 2026, and a term of the mover's turn-on). It is kept by
+// a word of its own, as placed on no machine. Where a later ask of
+// the same carry came back refused by the room, the carry says
+// there: one such answer is the room's own word that it takes none.
+#[tokio::test]
+async fn a_start_placed_nowhere_here_is_kept_as_unplaced_unless_the_room_refused_one_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    assert_eq!(
+        kept_of_a_start_placed_nowhere(&dir.path().join("alone")).await,
+        json!("unplaced"),
+        "tern was asked nothing, and it was skiff's placement that had no tern"
+    );
     let both = dir.path().join("both");
     let (skiff, session, began) = carried_on(&both, "WCJQSG");
     harness_knows_unsent(&skiff);

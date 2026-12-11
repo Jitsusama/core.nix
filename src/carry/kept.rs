@@ -260,8 +260,9 @@ fn last_failed(lines: &[Value]) -> BTreeMap<String, FailedSaid> {
 
 /// The line `failure`, as [`failure`] makes it, saying besides where
 /// the failure `arose`, where the node that keeps it can tell: the
-/// field [`WHERE`], `here` or `there`. It is left as it was where
-/// the node can't tell. Only the node's look to ease its machine
+/// field [`WHERE`], `here`, `there` or `unplaced`. It is left as it
+/// was where the node can't tell. Only the node's look to ease its
+/// machine
 /// reads the word ([`read_failed`]); no carry as read holds it, so
 /// nothing shown or told of a carry does.
 #[must_use]
