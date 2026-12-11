@@ -1,6 +1,7 @@
 //! Joel's own stop on everything on a machine its press didn't reach:
 //! given by the carrier, by an act of the machine's own node alone, as
-//! a heard stop is, and run nowhere.
+//! a heard stop is, and run nowhere by the carrier (`later.rs` holds
+//! the press's road, which runs it).
 
 use std::cell::Cell;
 use std::fs;
@@ -11,11 +12,11 @@ use pineapple::pause::{self, AT_ONCE};
 use serde_json::json;
 
 use super::super::ahead::Peeking;
-use super::super::carry::{gave, heard, keep};
+use super::super::carry::{gave, keep};
 use super::super::realms::{ANSWER_LOST, LINK_DOWN};
 use super::super::{Machine, asked_with, json, machine, resumed, scratch};
 use super::sent::{Ticking, noted_at_first_put};
-use super::{NAME, OLDER_HERE, look, naming, runs_on, sent_to};
+use super::{OLDER_HERE, look, naming, runs_on, sent_to};
 
 /// The id Joel's stop on everything goes by in these cases.
 pub(super) const ALL: &str = "stop-all-1";
@@ -245,32 +246,6 @@ fn a_room_no_link_reached_at_the_press_is_given_the_stop_once_one_does() {
             vec![]
         ),
         "a minute on, with a link, the room's node keeps the stop and it lacks none"
-    );
-    let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
-fn a_machine_known_to_take_a_run_is_asked_nothing_of_a_stop_on_everything() {
-    let state = scratch("node-every-taker");
-    keep(&state, NAME, &heard("slack:C1:1.000000"));
-    let named = naming(&["bare"]);
-    let mut here = machine();
-    let mut carrier = Carrier::default();
-    look(&mut carrier, &named, &state, 1_000, &mut here);
-    assert_eq!(
-        runs_on(&here, "bare"),
-        1,
-        "a heard stop is run on the machine whose node keeps no stops, which is \
-         then known to take a run"
-    );
-    pause::stop(&naming(&[]), &state, ALL, "here", 2_000, &mut here).expect("stops");
-
-    let gives = look(&mut carrier, &named, &state, 3_000, &mut here);
-
-    assert_eq!(
-        (gives, keeps_at(&here, "bare"), runs_on(&here, "bare")),
-        (vec![], 0, 1),
-        "its node isn't asked for the stop on everything, and nothing more is run"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -584,17 +559,20 @@ fn a_stop_on_everything_pressed_elsewhere_is_carried_to_each_machine_listed_here
             keeps_at(&here, "odd"),
             keeps_at(&here, "mac"),
             runs_on(&here, "odd"),
+            state.join("paused").exists(),
         ),
         (
             vec![gave(ALL, "room", Gift::Stop)],
             Some((true, 1_000)),
             1,
             1,
-            0
+            0,
+            false
         ),
         "a room that takes this machine's word is given the stop, sent as the clock \
          reads with no press here to follow, and each other machine is asked once \
-         and run nothing"
+         and run nothing, the press's road finding no press here to ask by and \
+         making no lock to look"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -635,11 +613,33 @@ fn a_room_is_given_a_stop_on_everything_whose_press_couldnt_write_what_it_pauses
             &mut here.machine,
         );
 
+        let unsent = "couldn't note that it is asked, so it wasn't asked to stop: ";
+        let told: Vec<(&str, Option<bool>)> = gives
+            .iter()
+            .map(|one| {
+                let why = one.failed.as_deref();
+                (one.machine.as_str(), why.map(|why| why.starts_with(unsent)))
+            })
+            .collect();
+        // Where the press kept a record of what it pauses, its road
+        // has the Mac to ask and can't note it; where it kept none,
+        // nothing here is the press's to ask by.
+        let wanted = if noted {
+            vec![("room", None), ("mac", Some(true))]
+        } else {
+            vec![("room", None)]
+        };
         assert_eq!(
-            (gives, at_room(&here.machine).map(|(stands, _)| stands)),
-            (vec![gave(ALL, "room", Gift::Stop)], Some(true)),
+            (
+                told,
+                runs_on(&here.machine, "mac"),
+                at_room(&here.machine).map(|(stands, _)| stands)
+            ),
+            (wanted, 0, Some(true)),
             "the stop stands all the same, so the carrier gives it to the room, as \
-             the failure said one whose own node keeps its stops is, noted once: {noted}"
+             the failure said one whose own node keeps its stops is, and the Mac, \
+             which takes the stop by a run, is asked none until the press's record \
+             can be written, as the failure said too, noted once: {noted}"
         );
         let _ = fs::remove_dir_all(&state);
     }

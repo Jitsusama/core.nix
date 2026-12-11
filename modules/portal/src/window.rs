@@ -2917,6 +2917,77 @@ mod tests {
     }
 
     #[test]
+    fn dd_on_a_look_tells_its_session_he_saw_it_with_nothing_opened_and_nothing_asked() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        runs(&mut opened, "Looks");
+        // Three looks said in presences alone, newest first: one
+        // that asks only to be seen, one that offers him a choice,
+        // and one of a session the node holds no cell for.
+        let saying = |id: &str, minute: u8, choices: Value| {
+            let asks = choices != json!([]);
+            let look = json!({"id": format!("L{minute}"), "title": "The plan",
+                "kind": "page", "target": "https://git.example/plan", "state": "waiting",
+                "asks": asks, "choices": choices, "raised": 3,
+                "at": format!("2026-12-08T11:{minute:02}:00Z")});
+            json!({"key": format!("session:{id}"), "presence": {"looks": [look]}})
+        };
+        let picks = json!([{"value": "keep"}, {"value": "drop"}]);
+        let sessions = vec![
+            saying("s2", 30, json!([])),
+            saying("s1", 20, picks),
+            saying("s9", 10, json!([])),
+        ];
+        let heard = Told::Reach(Answered::Lines(Some(sessions)));
+        opened.window.hear(heard).expect("it hears");
+        opened.asked();
+        opened.window.opener = Some("opens-it");
+        // His launcher's Clear: the session is told by the look's id
+        // and raising at once, and the line says so.
+        opened.type_in("dd");
+        let mirror = || Tell {
+            answer: answer::Answer {
+                address: "MIRROR".to_owned(),
+                names: answer::Names::Look("L30".to_owned()),
+                raised: Some(3),
+            },
+            by: "The Mirror Builds".to_owned(),
+        };
+        let told: Vec<Tell> = opened.lowered.try_iter().collect();
+        assert_eq!(told, [mirror()], "its session wasn't told");
+        assert_eq!(under(&opened), "telling The Mirror Builds you saw it");
+        // One that wants more than to be seen stays, and so does
+        // one whose session the node holds no cell for.
+        opened.type_in("jdd");
+        let wants = "it wants an answer of yours: nothing here gives one yet";
+        assert_eq!(under(&opened), wants);
+        opened.type_in("jdd");
+        assert_eq!(under(&opened), "nothing here can tell s9 you saw it");
+        let told = opened.lowered.try_iter().count();
+        assert_eq!(told, 0, "a look that stays was answered");
+        // A count takes that many rows: those that ask only to be
+        // seen are told, and how many stay is said.
+        opened.type_in("gg3dd");
+        let told: Vec<Tell> = opened.lowered.try_iter().collect();
+        assert_eq!(told, [mirror()], "one of three asks only to be seen");
+        let several = "telling 1 of 3 looks' sessions you saw them \u{b7} 2 left listed";
+        assert_eq!(under(&opened), several);
+        opened.type_in("j2dd");
+        let none = "no look among these rows asks only to be seen";
+        assert_eq!(under(&opened), none);
+        // Nothing was opened, the node was asked nothing, and the
+        // line asked nothing: Return still opens the chosen look.
+        let opens = opened.browsed.try_iter().count();
+        assert_eq!(opens, 0, "a cleared look was opened");
+        assert_eq!(opened.asked(), [""; 0], "clearing a look asked the node");
+        opened.type_in("gg");
+        opened.returns(Instant::now() + Duration::from_secs(2));
+        let opens = opened.browsed.try_iter().count();
+        assert_eq!(opens, 1, "Return answered an ask no look made");
+    }
+
+    #[test]
     fn a_file_on_another_machine_is_copied_here_where_its_look_names_a_copy() {
         let mut opened = opened_in("echo ready; sleep 30", (80, 31));
         opened.until("ready");
@@ -5929,7 +6000,7 @@ mod tests {
         assert_eq!(opened.window.modes.mode, Mode::Command(String::new()));
         assert!(!in_normal(&opened), "a place being typed reads as Normal");
         let asks = [
-            "it needs a repository: a folder, a place or none",
+            "it needs a place: a zone as //PATH, or none",
             "for: mend the gate's hinge",
             "Esc leaves it",
         ];
