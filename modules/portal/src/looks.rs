@@ -234,7 +234,8 @@ mod tests {
 
     use super::*;
 
-    /// Noon on the eighth of December 2026, in seconds since 1970.
+    /// The instant the looks are read at: noon on the eighth of
+    /// December 2026, in seconds since 1970.
     const NOON: i64 = 1_796_731_200;
 
     /// The looks among some sessions, with the one cell this node
@@ -305,6 +306,58 @@ mod tests {
         assert_eq!(lines, ["# Plan", "", "first[31m step"]);
         assert!(all[2].cut, "a file cut at its end wasn't said to be");
         assert_eq!(all[0].lines().count(), 0, "a page carried words");
+    }
+
+    /// A session's record cut to some fields as the node cuts one:
+    /// its key and its kind, and what stands at each path of
+    /// dotted steps, whole.
+    fn cut_to(record: &Value, fields: &[&str]) -> Value {
+        let mut kept = json!({"key": record["key"], "kind": record["kind"]});
+        for field in fields {
+            let held = field.split('.').fold(record, |held, step| &held[step]);
+            if held.is_null() {
+                continue;
+            }
+            let mut into = &mut kept;
+            for step in field.split('.') {
+                into = &mut into[step];
+            }
+            *into = held.clone();
+        }
+        kept
+    }
+
+    #[test]
+    fn a_look_is_read_whole_from_the_fields_the_node_is_asked_for() {
+        let file = json!({"title": "The plan", "kind": "file", "target": "/work/plan.md",
+            "text": "# Plan\n", "cut": true});
+        let mut carried = wanting("s1", "2026-12-08T11:00:00Z", &file);
+        carried["wants"]["ask"]["choices"] = json!([{"value": "keep"}, {"value": "drop"}]);
+        let worded = json!({"key": "session:s2", "kind": "session", "wants": {
+            "since": "2026-12-08T11:30:00Z", "said": "Look: The tracker",
+            "asked": "Open: https://tern.example/plan"}});
+        let whole = json!([carried, worded]);
+        let asked: Vec<Value> = [&whole[0], &whole[1]]
+            .into_iter()
+            .map(|record| cut_to(record, &crate::node::LINES))
+            .collect();
+        let read = pointed_at(&Value::Array(asked));
+        assert_eq!(
+            read,
+            pointed_at(&whole),
+            "the ask left out what a look holds"
+        );
+        let said: Vec<_> = read
+            .iter()
+            .map(|one| (&*one.title, one.kind, &*one.ago, one.asks, one.cut))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("The tracker", Kind::Page, "30 min", false, false),
+                ("The plan", Kind::File, "1 h", true, true),
+            ]
+        );
     }
 
     #[test]
