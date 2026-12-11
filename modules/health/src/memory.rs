@@ -215,6 +215,12 @@ pub struct Memory {
     pub most_kib: u64,
     /// When they held it.
     pub most_at: i64,
+    /// The most one copy held in the day, in memory and swap: what a
+    /// program run as one, like the shell, held, where the sum above
+    /// counts two for the looks its old and new copy both lived at.
+    pub most_one_kib: u64,
+    /// When it held it.
+    pub most_one_at: i64,
     /// The copies by age, as `AGES` groups them, youngest first.
     pub by_age: Vec<Aged>,
     /// What the middle copy held, in memory and swap, in KiB, by nearest
@@ -274,6 +280,10 @@ impl Memory {
         if together > self.most_kib {
             self.most_kib = together;
             self.most_at = at;
+        }
+        if self.largest_kib > self.most_one_kib {
+            self.most_one_kib = self.largest_kib;
+            self.most_one_at = at;
         }
         let mut each: Vec<u64> = copies.iter().map(Held::total).collect();
         each.sort_unstable();

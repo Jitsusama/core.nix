@@ -302,6 +302,31 @@ fn copies_are_kept_by_age_and_the_days_most() {
 }
 
 #[test]
+fn the_most_one_copy_held_is_kept_apart_from_the_sum() {
+    let copy = |kib| Held {
+        kib,
+        swap_kib: 1,
+        age: 60,
+        by_rss: false,
+    };
+    let mut memory = Memory::default();
+    memory.saw(1, &[copy(40)]);
+    // A hand-over: the old copy and the new one both live at one look.
+    memory.saw(2, &[copy(40), copy(30)]);
+    memory.saw(3, &[copy(35)]);
+    assert_eq!(
+        (memory.most_kib, memory.most_at),
+        (72, 2),
+        "the sum counts both copies of the hand-over"
+    );
+    assert_eq!(
+        (memory.most_one_kib, memory.most_one_at),
+        (41, 1),
+        "one copy's most is its own, kept as first where a later one held as much"
+    );
+}
+
+#[test]
 fn a_typical_copy_and_a_heavy_one_are_kept_each_look_and_over_the_day() {
     let copy = |kib| Held {
         kib,
