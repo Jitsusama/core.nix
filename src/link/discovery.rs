@@ -1224,9 +1224,9 @@ mod tests {
     #[tokio::test]
     async fn a_line_taken_out_of_the_file_ends_its_link_and_is_dialled_afresh_put_back() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        written(dir.path(), "aquifer-link:tern\naquifer-link:skiff\n");
+        written(dir.path(), "moorage-link:tern\nmoorage-link:skiff\n");
         let listed = vec![Way::Program(
-            Program::parse("aquifer-link:kestrel").expect("a via"),
+            Program::parse("moorage-link:kestrel").expect("a via"),
         )];
         let mut found = Filed {
             listed,
@@ -1245,14 +1245,14 @@ mod tests {
 
         // Kestrel, named up front, is in the file too until it isn't; skiff
         // is still being written back as a last line with no newline.
-        written(dir.path(), "aquifer-link:kestrel\naquifer-link:skiff");
+        written(dir.path(), "moorage-link:kestrel\nmoorage-link:skiff");
         tokio::time::timeout(PATIENCE, tern.unnamed())
             .await
             .expect("a line taken out of the file ends its link");
-        written(dir.path(), "aquifer-link:skiff\naquifer-link:tern\n");
+        written(dir.path(), "moorage-link:skiff\nmoorage-link:tern\n");
         assert_eq!(
             described(&mut found, 1).await,
-            ["aquifer-link tern"],
+            ["moorage-link tern"],
             "a line put back is dialled afresh"
         );
         let unnamed_too = async {
@@ -1272,7 +1272,7 @@ mod tests {
     #[tokio::test]
     async fn a_file_written_afresh_names_its_lines_afresh() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        written(dir.path(), "aquifer-link:tern\n");
+        written(dir.path(), "moorage-link:tern\n");
         let mut found = Filed {
             listed: Vec::new(),
             file: Some(dir.path().join("vias")),
@@ -1284,7 +1284,7 @@ mod tests {
         let (_, tern) = &first[0];
         let write = tern.write();
 
-        written(dir.path(), "# tern is running again\naquifer-link:tern\n");
+        written(dir.path(), "# tern is running again\nmoorage-link:tern\n");
         tokio::time::timeout(PATIENCE, tern.afresh(write))
             .await
             .expect("a file changed names its lines afresh");
@@ -1301,13 +1301,13 @@ mod tests {
     fn a_last_line_with_no_newline_is_taken_once_it_reads_the_same_twice() {
         let mut lines = Lines::default();
 
-        let first = lines.read("# links\naquifer-link:tern\n\naquifer-link:sk");
-        let grown = lines.read("aquifer-link:tern\naquifer-link:skiff");
-        let settled = lines.read("aquifer-link:tern\naquifer-link:skiff");
+        let first = lines.read("# links\nmoorage-link:tern\n\nmoorage-link:sk");
+        let grown = lines.read("moorage-link:tern\nmoorage-link:skiff");
+        let settled = lines.read("moorage-link:tern\nmoorage-link:skiff");
 
-        assert_eq!(first, ["aquifer-link:tern"]);
-        assert_eq!(grown, ["aquifer-link:tern"], "a line still growing waits");
-        assert_eq!(settled, ["aquifer-link:tern", "aquifer-link:skiff"]);
+        assert_eq!(first, ["moorage-link:tern"]);
+        assert_eq!(grown, ["moorage-link:tern"], "a line still growing waits");
+        assert_eq!(settled, ["moorage-link:tern", "moorage-link:skiff"]);
     }
 
     // Our council on #973 (F30): the rule was tested as it is given a
@@ -1378,23 +1378,23 @@ mod tests {
         use std::os::unix::fs::PermissionsExt as _;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let file = dir.path().join("vias");
-        std::fs::write(&file, "aquifer-link:tern\n").expect("written");
+        std::fs::write(&file, "moorage-link:tern\n").expect("written");
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o664)).expect("set");
 
         let refused = read(&file);
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).expect("set");
 
         assert_eq!(refused, Err("its group or anyone may write it".to_owned()));
-        assert_eq!(read(&file), Ok("aquifer-link:tern\n".to_owned()));
+        assert_eq!(read(&file), Ok("moorage-link:tern\n".to_owned()));
     }
 
     #[tokio::test]
     async fn a_machine_added_to_the_file_is_dialled_once_without_a_restart() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let file = dir.path().join("vias");
-        std::fs::write(&file, "# links\naquifer-link:tern\n\n").expect("written");
+        std::fs::write(&file, "# links\nmoorage-link:tern\n\n").expect("written");
         let listed = vec![Way::Program(
-            Program::parse("aquifer-link:kestrel").expect("a via"),
+            Program::parse("moorage-link:kestrel").expect("a via"),
         )];
         let mut found = Filed {
             listed,
@@ -1407,27 +1407,27 @@ mod tests {
         let first = described(&mut found, 2).await;
         written(
             dir.path(),
-            "aquifer-link:tern\naquifer-link:kestrel\nnot a via\naquifer-link:osprey\n",
+            "moorage-link:tern\nmoorage-link:kestrel\nnot a via\nmoorage-link:osprey\n",
         );
         let then = described(&mut found, 1).await;
 
         assert_eq!(
             first,
-            ["aquifer-link kestrel", "aquifer-link tern"],
+            ["moorage-link kestrel", "moorage-link tern"],
             "up front first, then the file's"
         );
         assert_eq!(
             then,
-            ["aquifer-link osprey"],
+            ["moorage-link osprey"],
             "only the new line, the rest dialled already"
         );
         written(
             dir.path(),
-            "aquifer-link:tern\naquifer-link:osprey\naquifer-link:skiff",
+            "moorage-link:tern\nmoorage-link:osprey\nmoorage-link:skiff",
         );
         assert_eq!(
             described(&mut found, 1).await,
-            ["aquifer-link skiff"],
+            ["moorage-link skiff"],
             "a last line with no newline, once it reads the same twice"
         );
     }
@@ -1520,7 +1520,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt as _;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let file = dir.path().join("vias");
-        written(dir.path(), "aquifer-link:tern\n");
+        written(dir.path(), "moorage-link:tern\n");
         let mut found = Filed {
             listed: Vec::new(),
             file: Some(file.clone()),
@@ -1549,7 +1549,7 @@ mod tests {
     #[tokio::test]
     async fn with_no_file_only_the_listed_are_found() {
         let listed = vec![Way::Program(
-            Program::parse("aquifer-link:kestrel").expect("a via"),
+            Program::parse("moorage-link:kestrel").expect("a via"),
         )];
         let mut found = Filed {
             listed,
@@ -1559,7 +1559,7 @@ mod tests {
         }
         .found();
 
-        assert_eq!(described(&mut found, 1).await, ["aquifer-link kestrel"]);
+        assert_eq!(described(&mut found, 1).await, ["moorage-link kestrel"]);
         assert!(found.recv().await.is_none(), "and nothing after");
     }
 

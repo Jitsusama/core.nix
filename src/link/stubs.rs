@@ -1429,7 +1429,7 @@ mod tests {
                 "state": "idle",
                 "at": 1,
                 "prompt": "what it was asked",
-                "cwd": "/world/trees/q1",
+                "cwd": "/basin/trees/q1",
                 "env": {"TOKEN": "x"},
             }),
         )
