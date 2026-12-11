@@ -39,7 +39,7 @@ use crate::wrote::{Logs, Written};
 
 mod asking;
 
-use asking::{asked_in, taken};
+use asking::asked_in;
 
 /// How long what's typed stands before the node is asked what cells
 /// with no log here wrote that holds it: a word typed a letter at a
@@ -277,8 +277,7 @@ pub fn sprouting(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Se
         move |asked| match asked {
             Sprouting::Start(new, from) => {
                 let read = || Places::here(reach.asks());
-                let within = asked_in(&kept, read, &new);
-                let took = taken(&kept, read, &new);
+                let (within, took) = asked_in(&kept, read, &new);
                 let started = sprout::start(reach.asks(), &within);
                 Answered::Sprouted(Box::new(from), new, took, started)
             }
