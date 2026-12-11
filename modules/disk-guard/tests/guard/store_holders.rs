@@ -388,7 +388,8 @@ fn a_link_that_isnt_text_is_one_root_like_any_and_a_listing_cut_short_is_refused
 fn the_sums_end_where_they_are_stood_down_and_roots_of_one_path_cost_one_walk() {
     let store = machine();
     // With no kind declared the sums ask before running programs,
-    // before the roots no kind names, and before each path those name.
+    // before the roots no kind names, before each path those name,
+    // and before each owner of theirs.
     let asks = |roots: &[Root], most: usize| {
         let asked = Cell::new(0);
         let stop = || {
@@ -403,9 +404,17 @@ fn the_sums_end_where_they_are_stood_down_and_roots_of_one_path_cost_one_walk() 
     let stood = |most: usize| (stood_down.clone(), most + 1);
     assert_eq!(asks(&two, 0), stood(0), "stood down before any sum");
     assert_eq!(asks(&two, 3), stood(3), "and between two roots' walks");
-    assert_eq!(asks(&two, 4), (None, 4), "and not once the last is walked");
+    assert_eq!(asks(&two, 4), stood(4), "and before their owners' walks");
+    assert_eq!(asks(&two, 5), stood(5), "and between two owners' walks");
+    assert_eq!(asks(&two, 6), (None, 6), "and not once the last is walked");
     let same = [root("/a/result", "shell"), root("/b/result", "shell")];
-    assert_eq!(asks(&same, 3), (None, 3), "two roots of one path, one walk");
+    assert_eq!(asks(&same, 5), (None, 5), "two roots of one path, one walk");
+    let owned = [root("/a/one", "shell"), root("/a/two", "system")];
+    assert_eq!(
+        asks(&owned, 5),
+        (None, 5),
+        "two roots of one owner, one walk"
+    );
     assert_eq!(
         said(&held(&store, &same, &[]).others),
         [("/a/result", 1, 0, 42), ("/b/result", 1, 0, 42)],
