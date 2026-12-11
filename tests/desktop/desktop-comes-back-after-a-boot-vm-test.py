@@ -357,10 +357,10 @@ def begun_once(desktop: Desktop, sessions: tuple[str, ...], pressed: tuple[str, 
 def his_press_brings(desktop: Desktop, every: tuple[str, ...], sat: dict[str, Sits]) -> None:
     """Press Reopen Them All and hold what it brings: the fenced one, once, under its fence.
 
-    It comes back in its window where it sat, so each window sits as before the boot, and
-    is told to carry on, as his press tells each it reaches. The one whose list and node
-    name two fences is begun by his press no more than by the boot, which the shell says
-    again. Both are read only once that walk has settled, so one begun late is counted.
+    It comes back in a window, wherever a walk opens one that comes alone, the rest sitting
+    as they did, and is told to carry on. The one whose list and node name two fences is
+    begun by his press no more than by the boot, said again. Both are read only once that
+    walk has settled, so one begun late is counted.
     """
     settled = journalled(desktop).count(SETTLED)
     answered = reopened_all(desktop)
@@ -369,15 +369,17 @@ def his_press_brings(desktop: Desktop, every: tuple[str, ...], sat: dict[str, Si
     def whole(last: bool) -> bool:
         says_its_record(desktop, every, said)
         now = sitting(desktop, every[0][:5])
+        rest = {one: where for one, where in now.items() if one != FENCED}
         back = (
             bool(begun(desktop, FENCED))
-            and packed(now) == packed(sat)
+            and FENCED in now
+            and as_it_sat(rest, sat, (FENCED,))
             and journalled(desktop).count(SETTLED) > settled
         )
         assert back or not last, (
-            f"his Reopen Them All, answered {answered}, didn't bring {FENCED} back where it"
-            f" sat: begun {begun(desktop, FENCED)}, sitting {now}, wanted {sat}; the shell"
-            f" said:\n{journalled(desktop)}"
+            f"his Reopen Them All, answered {answered}, didn't bring {FENCED} back in a window"
+            f" beside the rest as they sat: begun {begun(desktop, FENCED)}, sitting {now},"
+            f" wanted {sat}; the shell said:\n{journalled(desktop)}"
         )
         return back
 
@@ -418,12 +420,13 @@ def test_a_boot_brings_each_session_back_once_as_it_was_and_tells_none(desktop: 
     Four sat in windows, one of them begun under the fence and one on a workspace of its own,
     and two were held with no window, one of them under the fence where the harness's list
     says the strict one. With the node told to begin none, as a machine of Joel's is, the
-    shell's first start in the boot begins through the node each that ran in no fence, and
-    leaves the two that ran in one, saying why: his Reopen Them All then brings the fenced
-    one back where it sat, once, under its fence, told to carry on, and still not the one
-    whose list and node name two fences, which nothing here may begin. With that word off,
-    the node's first look begins every one under the fence its own line keeps, and the
-    shell's walk asks no start of any and joins each hold. Either way one pi a session.
+    shell's first start in the boot begins through the node each that ran in no fence. With
+    that word off, the node's first look begins each of those, and the shell's walk asks no
+    start of any and joins each hold. Either way the two that ran in a fence are begun by
+    neither, the node leaving each to a hand and the shell saying why: his Reopen Them All
+    then brings the fenced one back in a window, once, under its fence, told to carry on,
+    and still not the one whose list and node name two fences, which nothing here may
+    begin. Either way one pi a session.
 
     Each is counted only once the node's first look after the boot has come, a minute or so
     into it, so a look that came after the shell's walk began none a second time. One more was
@@ -437,7 +440,7 @@ def test_a_boot_brings_each_session_back_once_as_it_was_and_tells_none(desktop: 
     sat = laid_down(desktop, windowed, quiet)
     booted_again(desktop)
     word = begins_none(desktop)
-    left = (FENCED, DIFFERS) if word else ()
+    left = (FENCED, DIFFERS)
     unasked = tuple(one for one in every if one not in left)
     read = came_back(desktop, windowed, quiet, Back(sat, left))
 
@@ -480,9 +483,8 @@ def test_a_boot_brings_each_session_back_once_as_it_was_and_tells_none(desktop: 
         line for line in read.splitlines() if "told to carry on" in line and BRINGS not in line
     ]
     assert not carried, f"a boot nobody pressed told a session to carry on: {carried}"
-    if word:
-        left_for_him(desktop, (FENCED,), (DIFFERS,))
-        his_press_brings(desktop, windowed + quiet, sat)
+    left_for_him(desktop, (FENCED,), (DIFFERS,))
+    his_press_brings(desktop, windowed + quiet, sat)
 
 
 def test_a_boot_that_kept_no_places_begins_none_unasked_and_his_press_brings_each_once(
@@ -585,9 +587,9 @@ def test_a_node_silent_through_one_start_leaves_that_session_one_pi(desktop: Des
     the ask the node never read lies before it as it wakes. That session has one pi all the
     same, counted after the node's next look, and the one before it came back as any does.
 
-    A node left to begin each may begin that session at its own look before the shell asks
-    for it: the shell then joins its hold and asks no start, so the node is never stopped,
-    and what is held there is that it has one pi, said in what the case prints.
+    A node left to begin each begins that session itself: the shell asks no start of it and
+    begins no holder, saying so, so the node is never stopped, and what is held there is
+    that it has one pi, said in what the case prints.
     """
     cleared(desktop)
     windowed = ("0b03-prompt", "0b03-slow")
@@ -604,12 +606,8 @@ def test_a_node_silent_through_one_start_leaves_that_session_one_pi(desktop: Des
     )
 
     def ahead(read: str) -> bool:
-        """Say whether the shell found the node's own begin of it before asking any start."""
-        return not word and any(
-            f"sessions: {windowed[1]} not begun, since" in line
-            and "here resumes it already" in line
-            for line in read.splitlines()
-        )
+        """Say whether the shell left it to its node, which begins it, and asked no start."""
+        return not word and f"sessions: {windowed[1]} not begun and no start asked of" in read
 
     def begun_alone(last: bool) -> bool:
         read = journalled(desktop)
@@ -637,7 +635,7 @@ def test_a_node_silent_through_one_start_leaves_that_session_one_pi(desktop: Des
     print(
         f"the node, {'told to begin none' if word else 'left to begin each'}, "
         + (
-            f"began {windowed[1]} before the shell asked for it, so it was never stopped"
+            f"began {windowed[1]} itself, the shell asking no start, so it was never stopped"
             if ahead(journalled(desktop))
             else f"was stopped as {windowed[1]}'s start was asked"
         )
@@ -664,11 +662,12 @@ def test_a_second_boot_before_any_session_says_itself_loses_none(desktop: Deskto
     seconds leave it, however long that boot ran: no time is judged.
 
     Where the node begins each, it says before that second power-off that it keeps a line
-    of every one that a boot would bring back, the one only it knows of among them, and after
-    it the node begins each it can. Where it is told to begin none, as a machine of Joel's
-    is, it still keeps each to be told, and the first boot's shell begins each but the fenced
-    one, which waits for his press. Each the first boot began has one pi as it is powered
-    off. Either way what is not back once the node has looked
+    that a boot would bring back of every one but the fenced one, the one only it knows of
+    among them, and after it the node begins each it can. Where it is told to begin none, as
+    a machine of Joel's is, it still keeps each to be told, and the first boot's shell
+    begins each it may. Either way the fenced one waits for his press. Each the first boot
+    began has one pi as it is powered off. Either way what is not back once the node has
+    looked
     comes back at his Reopen Them All, the fenced one under its fence, each begun through
     its node and none by a holder of the shell's own, and each has one pi: the shell's own
     once waits for
@@ -694,12 +693,13 @@ def test_a_second_boot_before_any_session_says_itself_loses_none(desktop: Deskto
             for one in every
             if any(row.get("session") == one and row.get("state") in BROUGHT_BACK for row in lines)
         ]
-        # With its node told to begin none the shell begins by itself only what ran in no
-        # fence, so the fenced one is begun by neither until his press.
+        # The shell begins by itself only what ran in no fence and the node leaves such a
+        # line to a hand, so the fenced one is begun by neither until his press.
+        unfenced = [one for one in every if one != FENCED]
         whole = (
             started == [one for one in listed if one != FENCED] and BEGINS_NONE in node
             if word
-            else started == list(every) and keeps == list(every)
+            else started == unfenced and keeps == unfenced
         )
         assert whole or not last, (
             f"a boot in whose first seconds no session said itself began {started} of {every},"
