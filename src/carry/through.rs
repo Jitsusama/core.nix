@@ -8471,6 +8471,42 @@ mod tests {
         (unheld.arose, unheld.why)
     }
 
+    // Our council on the word of where a carry's failure arose
+    // (000296, 11 December 2026): the share step said its wait ran
+    // out «there» whenever a done file was still owed, and one is
+    // owed too where this machine read nothing of it, or its own
+    // ledger last looked at it before it was written again, whatever
+    // the other machine holds. A node easing its machine then rested
+    // a healthy room half an hour for a fault of its own. Each is
+    // laid here over a real share, tern holding all this machine's
+    // ledger ever saw: the wait must say it arose here.
+    #[test]
+    fn a_wait_run_out_on_this_machines_own_read_or_look_is_not_laid_to_the_other() {
+        let quest = "QEST-20261211-LOOK01";
+        let (_dir, places, at, host, mut hands) = shared_with_one_done(quest, "s-first");
+        let seen = ledger_looks(&places, quest, &host);
+        tern_says_it_holds(&places, quest, seen);
+        fs::write(at.join("s-first.done.json"), "{\"session\": \"s-first\"}")
+            .expect("written again");
+        let (arose, why) = waited_out(&mut hands, quest, "s-first");
+        assert_eq!(
+            arose,
+            Some(crate::carry::Arose::Here),
+            "written again since this machine's ledger looked, which tern can't hold: {why}"
+        );
+        let made = std::process::Command::new("mkfifo")
+            .arg(at.join("s-pipe.done.json"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "a pipe");
+        let (arose, why) = waited_out(&mut hands, quest, "s-pipe");
+        assert_eq!(
+            arose,
+            Some(crate::carry::Arose::Here),
+            "a done file this machine can't read, which tern was never sent: {why}"
+        );
+    }
+
     // What that must leave be: where this machine read the done file
     // and its ledger holds it as read, only the other machine's word
     // is lacking, whether it has said nothing of the quest at all or
