@@ -78,6 +78,17 @@ them between machines:
 Every file is written whole, through a dot-file renamed into place, as the
 mesh writes its own.
 
+A presence file that says a machine carries a session stands for
+that session only under the session's own name: that name letter
+for letter, or a name under which the folder gives the very file
+it gives for the session's, as a volume that folds letters' case
+does. Under any other name, or saying a session of no name the
+mesh gives, it stands for no session and holds no place, since
+no end of a link writes one so: a presence put for the session
+its name is of is written over it, and each store that reads the
+folder says so once in its log, of the first such file it meets.
+A file that says no machine is not asked this.
+
 A presence names its session in its own words, so two files may claim
 one id, as where one is laid under another session's name. The node
 holds one session of each id, by rule and never by the order the files
