@@ -473,8 +473,8 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         .expect("the stand-in hears");
     // All of the line's right side, after the squares that part its
     // two: nothing of the cell shown is said beside it.
-    running.until("a cell elsewhere needing him, and the key to it", |rows| {
-        rows[23].ends_with("  \u{25cf} 1 needs you \u{b7} Alt+n next")
+    running.until("a cell elsewhere needing him", |rows| {
+        rows[23].ends_with("  \u{25cf} 1 needs you")
     });
 
     // Shift+Escape is the cell's Escape, which says it back as a
@@ -528,8 +528,8 @@ fn alt_n_as_a_terminal_sends_it_opens_the_next_cell_that_needs_him_and_types_int
     let running = asked(&["gate", "room"], cells, sessions, None);
     running.until("the gate", |rows| rows[0] == "the gate");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
-    running.until("the gate at rest, and the key to the mirror", |rows| {
-        rows[0] == "the gate" && rows[23].ends_with("  \u{25cf} 1 needs you \u{b7} Alt+n next")
+    running.until("the gate at rest, and the mirror counted", |rows| {
+        rows[0] == "the gate" && rows[23].ends_with("  \u{25cf} 1 needs you")
     });
     // The chord as the terminal sends it in the modes the portal
     // asked for, read back by the portal's own reader of its keys.
@@ -1191,10 +1191,9 @@ fn with_no_cell_named_it_opens_on_the_cell_that_has_waited_on_him_longest() {
     });
     assert!(!running.read(), "the portal ended");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
-    // The line counts the other and names the key that opens it.
+    // The line counts the other.
     running.until("the cell that has waited longest", |rows| {
-        rows[0] == "the mirror"
-            && rows[23].ends_with("  \u{25cf} 1 more needs you \u{b7} Alt+n next")
+        rows[0] == "the mirror" && rows[23].ends_with("  \u{25cf} 1 more needs you")
     });
 }
 

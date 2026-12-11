@@ -20,6 +20,15 @@
 //! in the next, as with his editor. A window with no realm or state
 //! folder keeps them while it lives, as every one did.
 //!
+//! A line he leaves with Escape or Ctrl+C is kept as one he ran is,
+//! as his editor keeps it: what he typed and thought better of is
+//! the line he comes back for.
+//!
+//! A line he begins with a space is kept out of the file, as his
+//! shell keeps one out of its own: it's his to go back to while the
+//! window lives, and no window after has it. So is the line a
+//! sprout so typed goes on to, which says its place too.
+//!
 //! What he sought on the search line is kept the same way, in a file
 //! of its own beside that one, and gone back through by the same
 //! keys on `/` and `?`, which seek what they write as typing does.
@@ -31,6 +40,9 @@
 //! hides to where it reads; a pipe laid there is neither waited on
 //! nor read, and a line that holds what steers a terminal is no
 //! line he ran.
+//!
+//! Long because what a file keeps of his lines is tested here
+//! beside it, a file written and read back for each test.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -72,6 +84,13 @@ pub(super) struct History {
     /// The line they were typed on, as a failure of the file names
     /// it.
     line: &'static str,
+    /// Whether the line last run began with a space: it, and what
+    /// is kept on from it, goes to no file.
+    aside: bool,
+    /// The lines held that go to no file, however they're kept
+    /// again: one he went back to and left, or ran, is the same
+    /// line he kept out.
+    out: Vec<String>,
 }
 
 /// What's known of the file failing. The first failure is told once
@@ -132,13 +151,32 @@ impl History {
         history
     }
 
-    /// Keeps a line Return was pressed on as the newest, where it
-    /// says anything, and writes it to the realm's file.
+    /// Keeps the line Return was pressed on, or that he left, as he
+    /// typed it less the blanks at its ends. One begun with a space
+    /// is held while the window lives and written to no file, and
+    /// nor is what's kept on from it, until the next line is run.
+    pub(super) fn ran(&mut self, line: &str) {
+        self.aside = line.starts_with(' ');
+        self.keep(line.trim());
+    }
+
+    /// Keeps a line as the newest, where it says anything, and
+    /// writes it to the realm's file where that makes it the newest
+    /// there.
     pub(super) fn keep(&mut self, line: &str) {
         self.recalling = None;
+        // The newest kept again changes nothing a file could say.
+        let newest = self.ran.last().is_some_and(|ran| ran == line);
+        if !self.take(line) || newest {
+            return;
+        }
+        if self.aside && !self.out.iter().any(|out| out == line) {
+            self.out.push(line.to_owned());
+        }
+        self.out.retain(|out| self.ran.contains(out));
         // A line that held an end of line would be read back as two,
         // neither of them one he ran.
-        if !self.take(line) || line.contains(char::is_control) {
+        if self.out.iter().any(|out| out == line) || line.contains(char::is_control) {
             return;
         }
         let wrote = self.file.as_deref().map(|file| append(file, line));
@@ -268,7 +306,8 @@ impl Modes {
     /// one after, Ctrl+P and Ctrl+N the same through every one, as
     /// on his editor's search line, and what's written is sought as
     /// what's typed is. Return keeps the pattern as the newest and
-    /// is the line's still.
+    /// is the line's still, and so do Escape and Ctrl+C, which give
+    /// the search up: his editor keeps a pattern he left too.
     pub(super) fn sought_before(&mut self, key: &KeyEvent) -> Option<Vec<Does>> {
         let Mode::Search { typed, back } = &mut self.mode else {
             return None;
@@ -279,7 +318,9 @@ impl Modes {
             KeyCode::Down => (false, false),
             KeyCode::Char('p') if control => (true, true),
             KeyCode::Char('n') if control => (false, true),
-            KeyCode::Enter => {
+            code if matches!(code, KeyCode::Enter | KeyCode::Esc)
+                || (control && code == KeyCode::Char('c')) =>
+            {
                 self.sought.keep(typed);
                 return None;
             }
@@ -703,27 +744,119 @@ mod tests {
             .concat(),
             "sought again, a pattern is the newest, once"
         );
-        // Up and Down keep to those that begin as what he typed.
+        // The pattern on a line he leaves is kept as the newest, as
+        // his editor keeps it, and Up and Down keep to those that
+        // begin as what he typed.
         pressed(&mut modes, &[key(KeyCode::Esc, NONE), letter('/')]);
         pressed(&mut modes, &[letter('g')]);
         assert_eq!(
             tried(&mut modes, &[UP, UP, UP, DOWN, DOWN]),
-            [lines(&["gate", "gone"]), vec![None], lines(&["gate", "g"])].concat()
+            [lines(&["gone", "gate"]), vec![None], lines(&["gone", "g"])].concat()
         );
         // Ctrl+P and Ctrl+N go through every one.
         assert_eq!(
             tried(&mut modes, &[BEFORE, BEFORE, BEFORE, AFTER]),
-            lines(&["gate", "gone", "mend", "gone"])
+            lines(&["gone", "gate", "mend", "gate"])
         );
         // A key typed takes the line as it reads: the next goes
         // from there, and Return keeps what it reads.
         pressed(&mut modes, &[letter('s')]);
         assert_eq!(tried(&mut modes, &[UP]), [None], "none begins so");
         let kept = pressed(&mut modes, &[key(KeyCode::Enter, NONE)]);
-        let (said, back) = ("gones".to_owned(), false);
+        let (said, back) = ("gates".to_owned(), false);
         assert_eq!(kept, [Does::Seek(Seek::Keeps { said, back })]);
         pressed(&mut modes, &[letter('/')]);
-        assert_eq!(tried(&mut modes, &[UP]), lines(&["gones"]));
+        assert_eq!(tried(&mut modes, &[UP]), lines(&["gates"]));
+        // Ctrl+C leaves the line as Escape does, its pattern kept.
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE), letter('/')]);
+        pressed(&mut modes, &[letter('x'), key(KeyCode::Char('c'), CONTROL)]);
+        assert_eq!(modes.mode, Mode::Normal);
+        pressed(&mut modes, &[letter('/')]);
+        assert_eq!(tried(&mut modes, &[UP, UP]), lines(&["x", "gates"]));
+    }
+
+    /// Runs `line` on the command line, typed after its colon as
+    /// given.
+    fn runs(modes: &mut Modes, line: &str) {
+        let typed: Vec<_> = format!(":{line}").chars().map(letter).collect();
+        pressed(modes, &typed);
+        pressed(modes, &[key(KeyCode::Enter, NONE)]);
+    }
+
+    /// The lines Up writes on the command line, the newest first,
+    /// until there's none before.
+    fn back_through(modes: &mut Modes) -> Vec<String> {
+        pressed(modes, &[letter(':')]);
+        let mut lines: Vec<String> = Vec::new();
+        loop {
+            pressed(modes, &[key(KeyCode::Up, NONE)]);
+            match &modes.mode {
+                Mode::Command(typed) if lines.last() != Some(typed) && !typed.is_empty() => {
+                    lines.push(typed.clone());
+                }
+                _ => break,
+            }
+        }
+        // An empty line left is no line kept.
+        let leaves = [key(KeyCode::Char('u'), CONTROL), key(KeyCode::Esc, NONE)];
+        pressed(modes, &leaves);
+        lines
+    }
+
+    #[test]
+    fn a_line_begun_with_a_space_is_his_while_the_window_lives_and_written_to_no_file() {
+        let state = State::of("history-aside");
+        let files = || (home(&state), state.last("home").beside("searches"));
+        let mut modes = normal();
+        let (ran, sought) = files();
+        modes.takes_up_lines(ran, sought);
+        runs(&mut modes, "b 9");
+        runs(&mut modes, " nonesuch token");
+        assert_eq!(written(&state), "b 9\n", "a line kept out was written");
+        // A sprout so typed goes on to a line that names its place,
+        // which is kept out as the one typed was.
+        runs(&mut modes, " Sprout mend the gate");
+        assert!(modes.asks_where("mend the gate"), "Normal at rest is asked");
+        let place: Vec<_> = "~/src/reef".chars().map(letter).collect();
+        pressed(&mut modes, &place);
+        pressed(&mut modes, &[key(KeyCode::Enter, NONE)]);
+        assert_eq!(written(&state), "b 9\n", "what it went on to was written");
+        assert_eq!(
+            back_through(&mut modes),
+            [
+                "Sprout ++in=~/src/reef mend the gate",
+                "Sprout mend the gate",
+                "nonesuch token",
+                "b 9"
+            ],
+            "they are his to go back to in the window he typed them in"
+        );
+        // One of them gone back to and run with no space, or left,
+        // is the line he kept out still.
+        let up = key(KeyCode::Up, NONE);
+        pressed(
+            &mut modes,
+            &[letter(':'), up.clone(), up.clone(), up.clone()],
+        );
+        assert_eq!(modes.mode, Mode::Command("nonesuch token".to_owned()));
+        pressed(&mut modes, &[key(KeyCode::Enter, NONE)]);
+        pressed(&mut modes, &[letter(':'), up.clone(), up.clone()]);
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
+        assert_eq!(written(&state), "b 9\n", "a line kept out was written");
+        // A line typed and left is kept as one run is, by Escape
+        // and by Ctrl+C, and the newest run again is written once.
+        pressed(&mut modes, &[letter(':'), letter('b'), letter('4')]);
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
+        pressed(&mut modes, &[letter(':'), letter('b'), letter('5')]);
+        pressed(&mut modes, &[key(KeyCode::Char('c'), CONTROL)]);
+        assert_eq!(modes.mode, Mode::Normal);
+        runs(&mut modes, "b 2 ");
+        pressed(&mut modes, &[letter(':'), up, key(KeyCode::Enter, NONE)]);
+        assert_eq!(written(&state), "b 9\nb4\nb5\nb 2\n");
+        let mut next = normal();
+        let (ran, sought) = files();
+        next.takes_up_lines(ran, sought);
+        assert_eq!(back_through(&mut next), ["b 2", "b5", "b4", "b 9"]);
     }
 
     #[test]

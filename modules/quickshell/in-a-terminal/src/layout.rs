@@ -7,9 +7,12 @@
 //! groups, one empty line between the drawer's groups and between the
 //! drawer and the rows. It fits the terminal's width: a row's count and then
 //! its side give way by whole items from their ends, and a name is cut
-//! only at a whole word.
+//! only at a whole word. A side the launcher says stays (its `sideItems`)
+//! is cut at a whole word as the card cuts it, what follows it kept. Into
+//! a pipe nothing gives way, since a pipe has no width to fit.
 
 use std::env;
+use std::io::{self, IsTerminal};
 
 use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
@@ -40,22 +43,34 @@ const MEASURE: usize = 80;
 pub struct Room(pub usize);
 
 impl Room {
-    /// The terminal's width: `COLUMNS` where the shell exports it, else
-    /// what the terminal says, else eighty.
-    pub fn of_stdout() -> Self {
-        Self::of(1)
-    }
+    /// The room a pipe has: all there is, so no record gives way.
+    pub const WHOLE: Self = Self(usize::MAX);
 
-    fn of(fd: i32) -> Self {
-        let columns = env::var("COLUMNS")
+    /// Stdout's width: `COLUMNS` where someone asked for one, as neither
+    /// zsh nor bash exports it; else, into a pipe, all there is, so each
+    /// record stays whole on its line (docs/commands.md: "Into a pipe
+    /// nothing gives way"), where it was fitted to eighty and a cell
+    /// reading the desktop through a pipe read Now's side as nothing
+    /// (2026-12-11); else what the terminal says, else eighty.
+    pub fn of_stdout() -> Self {
+        let asked = env::var("COLUMNS")
             .ok()
             .and_then(|columns| columns.parse().ok());
-        Self(
-            columns
-                .or_else(|| terminal_width(fd))
-                .filter(|width| *width > 0)
-                .unwrap_or(80),
-        )
+        let terminal = io::stdout().is_terminal();
+        Self::from(asked, terminal, || terminal_width(1))
+    }
+
+    /// The room from the width `asked` for, whether the stream is a
+    /// `terminal`, and what the terminal `says` its width is.
+    fn from(asked: Option<usize>, terminal: bool, says: impl Fn() -> Option<usize>) -> Self {
+        let width = |width: &usize| *width > 0;
+        if let Some(asked) = asked.filter(width) {
+            return Self(asked);
+        }
+        if !terminal {
+            return Self::WHOLE;
+        }
+        Self(says().filter(width).unwrap_or(80))
     }
 }
 
@@ -290,7 +305,51 @@ struct Laid<'a> {
     name: String,
     count: String,
     side: String,
+    items: Vec<Item>,
     side_role: &'static str,
+}
+
+/// One item of a side the launcher says item by item (Showing.js's
+/// shaped): what it says, whether it never gives way whole, whether it
+/// gives way by whole words, and how much it's kept, the least going
+/// first, where the launcher ranks it.
+#[derive(Clone)]
+struct Item {
+    said: String,
+    stays: bool,
+    words: bool,
+    keep: Option<f64>,
+}
+
+/// A row's side item by item, or none where the row says none or they
+/// aren't its side as it's said, which then gives way as any side does.
+fn items_of(row: &Value, side: &str) -> Vec<Item> {
+    let items: Vec<Item> = row
+        .get("sideItems")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|item| Item {
+            said: terminal_kit::layout::one_line(said(item, "said")).into_owned(),
+            stays: item["stays"] == true,
+            words: item["words"] == true,
+            keep: item["keep"].as_f64(),
+        })
+        .collect();
+    if side_of(&items) == side {
+        items
+    } else {
+        Vec::new()
+    }
+}
+
+/// Items as a side says them.
+fn side_of(items: &[Item]) -> String {
+    items
+        .iter()
+        .map(|item| item.said.as_str())
+        .collect::<Vec<_>>()
+        .join(ITEMS)
 }
 
 /// Rows, each a line: the glyph in its hue in a column of its own, the
@@ -311,6 +370,7 @@ fn listed(rows: &[&Value], look: &Look, room: Room) -> Vec<String> {
             name: one_line(row, "name"),
             count: one_line(row, "count"),
             side: one_line(row, "side"),
+            items: items_of(row, &one_line(row, "side")),
             side_role: if row.get("alerts").and_then(Value::as_bool) == Some(true) {
                 "alert"
             } else if row.get("warns").and_then(Value::as_bool) == Some(true) {
@@ -344,7 +404,7 @@ fn listed(rows: &[&Value], look: &Look, room: Room) -> Vec<String> {
 
 /// One row's line, fitted to `across` cells: its count gives way first,
 /// then its side, each by whole items from its end, then its name at a
-/// whole word.
+/// whole word. A side said item by item gives way as [`fitted`] says.
 fn line(row: Laid, lead: usize, across: usize, look: &Look) -> String {
     let Laid {
         glyph,
@@ -352,6 +412,7 @@ fn line(row: Laid, lead: usize, across: usize, look: &Look) -> String {
         name,
         count,
         side,
+        items,
         side_role,
     } = row;
     let mut count = count;
@@ -373,8 +434,20 @@ fn line(row: Laid, lead: usize, across: usize, look: &Look) -> String {
     while needs(&name, &count, &side) > across && !count.is_empty() {
         count = fewer(&count);
     }
-    while needs(&name, &count, &side) > across && !side.is_empty() {
-        side = fewer(&side);
+    if items.is_empty() {
+        while needs(&name, &count, &side) > across && !side.is_empty() {
+            side = fewer(&side);
+        }
+    } else if needs(&name, &count, &side) > across {
+        let fits = fitted(items, across.saturating_sub(needs(&name, &count, "") + GAP));
+        // Where no item fits, what the side's own string keeps is said,
+        // as one item's "paused" of its "paused · 1:00".
+        while fits.is_empty() && needs(&name, &count, &side) > across && !side.is_empty() {
+            side = fewer(&side);
+        }
+        if !fits.is_empty() {
+            side = fits;
+        }
     }
     if needs(&name, &count, &side) > across {
         let room = across.saturating_sub(needs("", &count, &side));
@@ -397,6 +470,73 @@ fn line(row: Laid, lead: usize, across: usize, look: &Look) -> String {
         out.push_str(&look.ink(side_role, &side));
     }
     out
+}
+
+/// A side said item by item, in `room` cells. An item that doesn't stay
+/// goes whole, the least kept first, as the card drops it (Reading.js's
+/// keptItems). Then the one that gives way by words is cut at a whole
+/// word, what follows it kept, as Now's "1 more" is. The card stops
+/// there and runs over; a terminal can't, so where that doesn't fit the
+/// first of these that does is said: the words cut beside fewer of the
+/// rest, the least kept gone first, so Now's minutes go before how many
+/// more wait; then the rest with no words, as where a title's first word
+/// is too long for the line, so a row with something waiting never reads
+/// as calm while its count fits; then the words cut alone; then nothing.
+fn fitted(mut items: Vec<Item>, room: usize) -> String {
+    let fits = |items: &[Item]| width(&side_of(items)) <= room;
+    while !fits(&items) {
+        let Some(at) = least(&items, |item| !item.stays) else {
+            break;
+        };
+        items.remove(at);
+    }
+    if fits(&items) {
+        return side_of(&items);
+    }
+    let worded = items.iter().position(|item| item.words);
+    let mut alone = String::new();
+    let mut beside = items.clone();
+    while let Some(at) = beside.iter().position(|item| item.words) {
+        let rest = width(&side_of(&beside)) - width(&beside[at].said);
+        let short = cut(&beside[at].said, room.saturating_sub(rest));
+        if rest + width(&short) <= room && beside.len() > 1 {
+            beside[at].said = short;
+            return side_of(&beside);
+        }
+        if rest + width(&short) <= room {
+            alone = short;
+        }
+        let Some(gone) = least(&beside, |item| !item.words) else {
+            break;
+        };
+        beside.remove(gone);
+    }
+    if let Some(at) = worded {
+        items.remove(at);
+    }
+    while !items.is_empty() && !fits(&items) {
+        let gone = least(&items, |_| true).unwrap_or(0);
+        items.remove(gone);
+    }
+    if items.is_empty() {
+        alone
+    } else {
+        side_of(&items)
+    }
+}
+
+/// Which of the items that `may` go is kept least: the one with the least
+/// `keep`, and the first where none says less, as where none says any.
+fn least(items: &[Item], may: impl Fn(&Item) -> bool) -> Option<usize> {
+    items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| may(item))
+        .reduce(|low, next| match (next.1.keep, low.1.keep) {
+            (Some(keep), Some(least)) if keep < least => next,
+            _ => low,
+        })
+        .map(|(at, _)| at)
 }
 
 /// Items less their last: "a · b · c" as "a · b", and one item as none.
@@ -513,228 +653,5 @@ fn held(words: &str) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    fn plain() -> Look {
-        Look::plain()
-    }
-
-    fn words() -> Words {
-        Words::from_value(
-            &serde_json::from_str(r#"{"terminal":{"waiting":"\u2026"},"field":{"home":"Home"}}"#)
-                .expect("parses"),
-        )
-    }
-
-    fn laid(json: &str, across: usize) -> String {
-        shown(
-            &serde_json::from_str(json).expect("the answer parses"),
-            &plain(),
-            Room(across),
-            &words(),
-            false,
-        )
-    }
-
-    fn with_drawers(json: &str, across: usize) -> String {
-        shown(
-            &serde_json::from_str(json).expect("the answer parses"),
-            &plain(),
-            Room(across),
-            &words(),
-            true,
-        )
-    }
-
-    const HOME: &str = r#"{"in":[],"path":[],"row":null,"rows":[
-        {"id":"on","name":"Now","glyph":"\u25c8","hue":"voice","count":"2 need you"},
-        {"id":"computer","name":"Machine","glyph":"\u25c6","hue":"machine",
-         "count":"Disk \u00b7 Power \u00b7 Sound"},
-        {"id":"disk","name":"Disk","glyph":"\u25c6","side":"412 GB free \u00b7 nvme0n1"}]}"#;
-
-    #[test]
-    fn home_lists_its_rows_their_sides_in_one_column() {
-        assert_eq!(
-            laid(HOME, 100),
-            "Home\n\n\
-             \u{25c8} Now  2 need you\n\
-             \u{25c6} Machine  Disk \u{b7} Power \u{b7} Sound\n\
-             \u{25c6} Disk    412 GB free \u{b7} nvme0n1\n"
-        );
-    }
-
-    #[test]
-    fn what_find_typed_heads_what_it_found() {
-        assert_eq!(
-            laid(
-                r#"{"found":"reviews","in":[],"path":[],"row":null,"rows":[
-                    {"id":"caught:jsama/tern#12","name":"Review asked on jsama/tern#12",
-                     "glyph":"\u25c6","side":"asked on GitHub"}]}"#,
-                100
-            ),
-            "reviews\n\n\u{25c6} Review asked on jsama/tern#12  asked on GitHub\n"
-        );
-    }
-
-    #[test]
-    fn a_row_from_outside_stays_on_its_line() {
-        assert_eq!(
-            laid(
-                r#"{"found":"reviews","in":[],"path":[],"row":null,"rows":[
-                    {"id":"notice:1","name":"reviews\n\u25c6 Review evil/x#1",
-                     "glyph":"\n\u25c6","count":"1\nmore","side":"asked\nof you"}]}"#,
-                100
-            ),
-            "reviews\n\n \u{25c6} reviews \u{25c6} Review evil/x#1  1 more  asked of you\n"
-        );
-    }
-
-    #[test]
-    fn a_count_gives_way_first_then_a_side_by_whole_items() {
-        assert_eq!(
-            laid(HOME, 24),
-            "Home\n\n\
-             \u{25c8} Now  2 need you\n\
-             \u{25c6} Machine  Disk \u{b7} Power\n\
-             \u{25c6} Disk       412 GB free\n"
-        );
-    }
-
-    #[test]
-    fn a_name_is_cut_only_at_a_whole_word() {
-        assert_eq!(cut("Sessions to Reopen", 14), "Sessions to\u{2026}");
-        assert_eq!(cut("Sessions to Reopen", 5), "Sessions\u{2026}");
-        assert_eq!(cut("Disk", 5), "Disk");
-    }
-
-    #[test]
-    fn a_place_with_no_drawer_heads_its_rows_with_where_it_is() {
-        let place = r#"{"in":["Machine","Disk"],"path":["computer","disk"],
-            "row":{"id":"computer\u203adisk","name":"Disk","side":"412 GB free"},
-            "rows":[{"id":"s","name":"Space","side":"412 GB free"}]}"#;
-        assert_eq!(
-            laid(place, 80),
-            "Machine \u{203a} Disk\n\nSpace  412 GB free\n"
-        );
-    }
-
-    #[test]
-    fn a_place_leaves_its_acts_to_launcher_do() {
-        let place = r#"{"in":["Machine","Disk"],"path":["computer","disk"],
-            "row":{"id":"computer\u203adisk","name":"Disk"},
-            "rows":[{"id":"s","name":"Space","kind":"figure","side":"412 GB free"}],
-            "acts":[{"id":"c","name":"Copy","kind":"action"}]}"#;
-        assert_eq!(
-            laid(place, 80),
-            "Machine \u{203a} Disk\n\nSpace  412 GB free\n"
-        );
-    }
-
-    #[test]
-    fn a_row_holding_nothing_says_itself() {
-        let row = r#"{"in":["Machine","Uptime"],"path":["a","b"],
-            "row":{"id":"a\u203ab","name":"Uptime","side":"2 hours"},"rows":[]}"#;
-        assert_eq!(
-            laid(row, 80),
-            "Machine \u{203a} Uptime\n\nUptime  2 hours\n"
-        );
-    }
-
-    #[test]
-    fn a_drawer_heads_with_its_eyebrow_and_title_then_its_facts() {
-        let thing = r#"{"in":["Machine","Disk","nvme0n1"],"path":[],
-            "row":{"id":"x","name":"nvme0n1","drawer":{"eyebrow":"Disk","title":"Samsung PM9A1",
-              "facts":[{"label":"Size","value":"1 TB"},{"label":"Temperature","value":null},
-                {"heading":"Health"},{"label":"Wear","value":"3","qualifier":"%"}],
-              "body":"Read and written since it was made."}},
-            "rows":[{"id":"y","name":"Copy"}]}"#;
-        assert_eq!(
-            laid(thing, 80),
-            "Disk\nSamsung PM9A1\n\n\
-             Size         1 TB\n\
-             Temperature  \u{2026}\n\n\
-             Health\n\
-             Wear         3 %\n\n\
-             Read and written since it was made.\n\n\
-             Copy\n"
-        );
-    }
-
-    #[test]
-    fn every_drawer_follows_the_rows_two_empty_lines_apart() {
-        let place = r#"{"in":["Machine"],"path":["computer"],
-            "row":{"id":"computer","name":"Machine"},
-            "rows":[{"id":"d","name":"Disk","side":"412 GB free",
-                "drawer":{"title":"Disk","facts":[{"label":"Size","value":"1 TB"}]}},
-              {"id":"u","name":"Uptime","side":"2 hours"},
-              {"id":"p","name":"Power","drawer":{"eyebrow":"Machine","title":"Power",
-                "body":"On the charger."}}]}"#;
-        assert_eq!(
-            with_drawers(place, 80),
-            "Machine\n\n\
-             Disk  412 GB free\n\
-             Uptime    2 hours\n\
-             Power\n\n\n\
-             Disk\n\n\
-             Size  1 TB\n\n\n\
-             Machine\nPower\n\n\
-             On the charger.\n"
-        );
-        assert!(!laid(place, 80).contains("On the charger."));
-    }
-
-    #[test]
-    fn a_long_value_wraps_under_itself() {
-        let thing = r#"{"in":["A"],"path":[],"row":{"id":"a","name":"A","drawer":{"title":"A",
-            "facts":[{"label":"Says","value":"one two three four"}]}},"rows":[]}"#;
-        assert_eq!(laid(thing, 16), "A\n\nSays  one two\n      three four\n");
-    }
-
-    #[test]
-    fn labels_too_wide_for_the_room_set_values_under_them() {
-        let thing = r#"{"in":["A"],"path":[],"row":{"id":"a","name":"A","drawer":{"title":"A",
-            "facts":[{"label":"A long label","value":"1"}]}},"rows":[]}"#;
-        assert_eq!(laid(thing, 20), "A\n\nA long label\n  1\n");
-    }
-
-    #[test]
-    fn words_wrap_at_whole_words_and_never_break_one() {
-        assert_eq!(wrapped("one two three", 7), vec!["one two", "three"]);
-        assert_eq!(wrapped("unbreakable", 4), vec!["unbreakable"]);
-        // One measure reads whole, wherever the room ends; an item with a
-        // line's room breaks at its dot instead.
-        let modes = "1 \u{b7} preferred 1272 \u{d7} 768 at 60 Hz";
-        for room in [20, 22, 27] {
-            assert_eq!(
-                wrapped(modes, room),
-                vec!["1 \u{b7} preferred", "1272 \u{d7} 768 at 60 Hz"],
-                "at {room}"
-            );
-        }
-        assert_eq!(
-            wrapped(modes, 29),
-            vec!["1", "preferred 1272 \u{d7} 768 at 60 Hz"]
-        );
-    }
-
-    #[test]
-    fn a_run_gives_way_at_its_dots_first_and_the_dot_goes_with_the_break() {
-        assert_eq!(
-            wrapped("one two \u{b7} three four \u{b7} five", 18),
-            vec!["one two", "three four \u{b7} five"]
-        );
-        let wrapped_lines = wrapped("a \u{b7} bb \u{b7} ccc \u{b7} dddd \u{b7} eeeee", 9);
-        assert_eq!(wrapped_lines, vec!["a \u{b7} bb", "ccc", "dddd", "eeeee"]);
-        assert!(
-            wrapped_lines
-                .iter()
-                .all(|line| !line.starts_with('\u{b7}') && !line.ends_with('\u{b7}')),
-            "no line ends or starts on a dot: {wrapped_lines:?}"
-        );
-        assert_eq!(
-            wrapped("one \u{b7} two three four five six", 14),
-            vec!["one \u{b7} two", "three four", "five six"]
-        );
-        assert_eq!(wrapped("", 4), vec![""]);
-    }
-}
+#[path = "layout_tests.rs"]
+mod tests;

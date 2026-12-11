@@ -183,7 +183,13 @@ function isAct(one, verbs, id) {
 // Return does (verb), what it is (kind), whether a step into it holds
 // more, whether its side says something needs Joel now (alerts) or soon
 // (warns), as its side is inked, and its drawer where it has one. A word
-// it doesn't say is left out rather than given empty.
+// it doesn't say is left out rather than given empty. A side with an item
+// that never gives way whole, as Now's first thing waiting and how many
+// more wait, is said item by item too (sideItems), so a terminal too
+// narrow for it cuts it as the card does, rather than print nothing
+// while what stays fits: on 2026-12-11 `launcher` printed Now's row
+// with no side six times while three sessions needed Joel, its 113
+// letters given way whole.
 function shaped(one, at) {
     const out = { id: at.id, name: words(one.name), kind: kindOf(one, at.kind),
         holds: at.holds === true };
@@ -201,11 +207,32 @@ function shaped(one, at) {
             out[key] = true;
         }
     }
+    const items = staying(one.sideItems, out.side ?? "");
+    if (items.length > 0) {
+        out.sideItems = items;
+    }
     const plate = at.drawer ? drawer(at.drawer) : null;
     if (plate !== null) {
         out.drawer = plate;
     }
     return out;
+}
+
+// A side's items as plain JSON where any of them stays, each what it says,
+// whether it `stays`, whether it gives way by whole `words` and how much
+// it's kept (`keep`, the least going first) where it says; none where
+// every item may go whole, since the side's own string says those, and
+// none where they aren't the `side` as it's said, joined as the launcher
+// joins them, which is the one shape the terminal fits by its items.
+function staying(items, side) {
+    const said = (Array.isArray(items) ? items : []).filter(item => words(item?.said) !== "");
+    const joined = said.map(item => words(item.said)).join(" \u00b7 ");
+    if (!said.some(item => item.stays === true) || joined !== side) {
+        return [];
+    }
+    return said.map(item => Object.assign({ said: words(item.said) },
+        item.stays === true ? { stays: true } : {}, item.words === true ? { words: true } : {},
+        typeof item.keep === "number" ? { keep: item.keep } : {}));
 }
 
 // A drawer as plain JSON (Drawer.qml's shape): its eyebrow, title and

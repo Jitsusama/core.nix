@@ -5,11 +5,6 @@
 use disk_guard::counting::{KEPT_FOR, due, fingerprint, let_go, let_go_where, may_go};
 use disk_guard::hours::Hours;
 use std::fs;
-use std::time::Duration;
-
-/// How long a case asks again for what another case's process may
-/// hold for an instant: far longer than any holds it.
-const PATIENCE: Duration = Duration::from_secs(10);
 
 #[test]
 fn the_runs_of_a_disk_not_counted_for_thirty_days_are_let_go_unless_one_counts_it() {
@@ -99,11 +94,10 @@ fn what_wont_go_of_a_disk_let_go_keeps_its_note_and_is_tried_again() {
     // Asked until it goes: a lock let go is still held for a moment by
     // any process another case began in that instant, until it runs
     // its command, and a look that finds it held leaves the folder.
-    let began = test_pace::Timed::start();
-    while left() != ["lock"] {
-        assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
+    crate::waiting::until("a lock no other case's process holds", || {
         let_go(dir.path(), &dir.path().join("ours"), now);
-    }
+        left() == ["lock"]
+    });
 }
 
 #[test]
@@ -128,11 +122,10 @@ fn a_disk_counted_between_the_look_and_the_lock_is_no_longer_one_to_let_go() {
     assert!(gone.join("read.json").exists(), "and its fresh note");
     // Asked until it goes, as the case before this one is and for its
     // reason: a lock just let go may be held for a moment yet.
-    let began = test_pace::Timed::start();
-    while gone.join("5.0.runs").exists() {
-        assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
+    crate::waiting::until("a lock no other case's process holds", || {
         let_go_where(dir.path(), &dir.path().join("ours"), &|_| true);
-    }
+        !gone.join("5.0.runs").exists()
+    });
 }
 
 #[test]

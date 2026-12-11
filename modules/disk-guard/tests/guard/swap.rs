@@ -213,14 +213,13 @@ fn a_keeper_writes_a_days_most_and_the_next_guard_goes_on_from_it() {
     assert_eq!(kept["2026-12-10"].used, 16 * GIB, "{kept:?}");
 }
 
-/// Waits for `path` to be there, a few seconds at most.
+/// Waits for `path` to be there, which the guard's own thread makes it
+/// when it gets a turn.
 #[cfg(target_os = "linux")]
-fn there(path: &std::path::Path) -> bool {
-    let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while !path.exists() && std::time::Instant::now() < until {
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    path.exists()
+fn there(path: &std::path::Path) {
+    crate::waiting::until("the guard's own thread to keep swap's most", || {
+        path.exists()
+    });
 }
 
 #[cfg(target_os = "linux")]
@@ -231,7 +230,8 @@ fn the_accounts_guard_keeps_swaps_most_at_its_heartbeat_and_the_machines_keeps_n
     let guard = home.guard(home.config("0%", "0%"));
     guard.beat_always().unwrap();
     let state = home.root.join("state");
-    assert!(there(&state.join(FILE)), "kept at the guard's first beat");
+    // Kept at the guard's first beat.
+    there(&state.join(FILE));
     let kept = load(&state);
     let today = kept.values().next().copied();
     assert_eq!(

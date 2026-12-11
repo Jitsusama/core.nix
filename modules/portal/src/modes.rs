@@ -467,6 +467,13 @@ pub enum Does {
         back: bool,
         every: bool,
     },
+    /// What could finish the name being typed after a command is
+    /// listed over the command line, none of it written: every
+    /// cell, or the buffers alone.
+    Lists {
+        said: String,
+        every: bool,
+    },
     /// What could finish the place being typed for new work is
     /// offered to the line that asks for it, which writes the first
     /// of them, or the last: what's typed so far, and whether he
@@ -591,6 +598,9 @@ pub struct Modes {
     /// Whether rows of the finder's list are being selected, from
     /// the one `V` was pressed on to the chosen one.
     rows: bool,
+    /// What the window last listed as able to finish the name typed
+    /// after a command (modes/suggests.rs).
+    listed: Option<suggests::Listed>,
     /// Until when what was last copied stays lit, where it still is.
     flash: Option<Instant>,
     /// What a `y` that waits for what to copy was pressed with,
@@ -632,6 +642,7 @@ impl Default for Modes {
             placing: None,
             selects: None,
             rows: false,
+            listed: None,
             flash: None,
             yank: (None, None),
             register: None,
@@ -2454,9 +2465,9 @@ mod tests {
         assert_eq!(modes.note, None, "the note outlived the count it said");
         // A key's own note takes its place and says nothing of them.
         modes.stand_on_the_counts(&counts);
-        modes.take(&letter(':'), pi(), Instant::now());
+        modes.take(&letter('x'), pi(), Instant::now());
         modes.counted();
-        assert_eq!(noted(&modes)[..2], ["q closes", "noh unlights"]);
+        assert_eq!(noted(&modes)[..2], ["x not here", "i types"]);
         // Nor does a note the window stands on the cell after it.
         let mut modes = normal();
         modes.stand_on_the_counts(&counts);
@@ -2810,13 +2821,16 @@ mod tests {
         assert_eq!(pressed(&mut modes, &[letter('Z')]), []);
         assert_eq!(modes.mode, Mode::Normal, "Z Z left the finder up");
         // So does :q, where the same line in normal closes the window,
-        // and the line says which of the two it closes here.
+        // and the menu over the line says which of the two it closes
+        // here.
         let mut modes = list();
         assert_eq!(pressed(&mut modes, &[letter(':')]), []);
         assert_eq!(modes.under(), Some("ga"), "the list left with the line");
-        assert_eq!(noted(&modes)[..2], ["q closes the finder", "noh unlights"]);
+        assert_eq!(modes.note, None, "the line named the commands");
         pressed(&mut modes, &[letter('q'), letter('u')]);
-        assert_eq!(noted(&modes), ["quit closes the finder"]);
+        let menu = modes.suggested().expect("a menu over the line");
+        let quit = (menu.rows[0].word.as_str(), menu.rows[0].about.as_str());
+        assert_eq!(quit, ("quit", "closes the finder"));
         pressed(&mut modes, &[key(KeyCode::Backspace, NONE)]);
         pressed(&mut modes, &[key(KeyCode::Backspace, NONE)]);
         let quit = [letter('q'), key(KeyCode::Enter, NONE)];
@@ -2903,7 +2917,10 @@ mod tests {
         modes.stand(&["no room to find"]);
         let quit = [letter(':'), letter('q'), key(KeyCode::Enter, NONE)];
         assert_eq!(pressed(&mut modes, &quit[..1]), [], "the line didn't open");
-        assert_eq!(noted(&modes)[..2], ["q closes", "noh unlights"]);
+        assert_eq!(
+            modes.note, None,
+            "what was said outlived the line's opening"
+        );
         assert_eq!(
             pressed(&mut modes, &quit[1..]),
             [Does::Leave],

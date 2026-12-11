@@ -119,20 +119,44 @@ import ./host-checks.nix args
 
   # A session wanting Joel rings pi's low bell, struck twice, in the shell
   # of a machine with pi, rather than the theme's high message, and an
-  # answer he didn't wait for that bell struck once. pi comes
+  # answer he didn't wait for that bell struck once, each by the key the
+  # shell reads it under, in the options it is handed. A machine that
+  # silences the bell hears nothing for an answer either, having asked
+  # for no sound from a session. pi comes
   # with a workstation and the shell with a screen, so the machine is both.
   a-want-rings-low =
     let
-      home = account (bareNixos [
+      machine = [
         self.nixosModules.workstation
         self.nixosModules.graphical
-      ]);
+      ];
+      home = account (bareNixos machine);
+      silent = account (
+        bareNixos (
+          machine
+          ++ [
+            { home-manager.sharedModules = [ { jitsusama.quickshell.sounds.wants = null; } ]; }
+          ]
+        )
+      );
+      # Whether the shell is handed `sound` under `key`, both read as
+      # plain words: a match is refused a string that names a store path.
+      plain = builtins.unsafeDiscardStringContext;
+      handed =
+        home: key: sound:
+        lib.hasInfix ''"${key}":"${plain sound}"'' (
+          plain home.xdg.configFile."quickshell/Options.qml".text
+        );
     in
     holds "a-want-rings-low"
-      "The shell of a machine with pi plays something other than pi's want sound when a session wants Joel, or than pi's answer sound for an answer he didn't wait for."
+      "The shell of a machine with pi plays something other than pi's want sound when a session wants Joel, or than pi's answer sound for an answer he didn't wait for, or is handed either under another key; or a machine that silences the bell still hears an answer."
       (
         toString home.jitsusama.quickshell.sounds.wants == home.jitsusama.pi.chime.want
         && toString home.jitsusama.quickshell.sounds.answered == home.jitsusama.pi.chime.answer
+        && handed home "wants" home.jitsusama.pi.chime.want
+        && handed home "answered" home.jitsusama.pi.chime.answer
+        && silent.jitsusama.quickshell.sounds.answered == null
+        && handed silent "answered" ""
       );
 
   # pi's settings file gets the settings declared for it at every switch,

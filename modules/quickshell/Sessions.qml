@@ -6180,8 +6180,9 @@ Singleton {
             rung = known;
             // Never while notices are held, and Arrivals holds its card; nor while his
             // desktop marks him away, when the row stands as ever and only the sound is held.
-            // An answer he didn't wait for makes its own softer sound, held the same way.
-            const wants = session.presence?.wants;
+            // An answer he didn't wait for makes its own softer sound, held the same way,
+            // where the presence speaks of the want that rang (SessionLines' wantRung).
+            const wants = SessionLines.wantRung(session.presence?.wants, rang(session).since);
             const sound = SessionLines.wantSound(wants, Options.sounds);
             const bell = SessionLines.wantBell(sound, Quiet.on, markedAway);
             if (bell === "rung")
