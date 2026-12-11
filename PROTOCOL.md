@@ -24882,15 +24882,19 @@ another.
 
 `mycelium entries SESSION --follow` asks to follow, and where the
 node cut its answer it asks again itself, on a connection of its
-own, following still, by what the node said and by no clock of its
-own: after the entry the `Cut` names, where that isn't the one it
+own, following still, by what the node said: after the entry the
+`Cut` names, where that isn't the one it
 asked after and that answer held a whole line, which it printed;
-and the same again where the node said `"Quiet"` in that answer
-and no line was cut short. A `Cut` that is neither
+and the same again where the node said `"Quiet"` in that answer,
+no line was cut short, and the answer ended no sooner than 15
+seconds after its ask, the time a node sends a follow nothing
+before it says so. A `Cut` that is neither
 ends it 75, saying on its error stream the entry named, or that
 none was, and why. It ends 0 where the node says the answer
 ended, saying there that the entries were not followed, and 0,
-saying nothing, once what it prints to has closed; where the node
+saying nothing, once what it prints to has closed, which it
+learns as it prints and, by a look, as the node says `"Quiet"`;
+where the node
 refuses, says the answer failed or hangs up it ends 1, as without
 the word. It asks again nowhere else (RETRIES.md §15).
 

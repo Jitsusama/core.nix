@@ -93,7 +93,8 @@ mod enters;
 mod entries;
 /// The bounds of an ask for a session's entries, as PROTOCOL.md says
 /// them in numbers laid by hand, for a test outside the crate to
-/// hold the document to.
+/// hold the document to, and for the command that follows to hold
+/// an answer said quiet to a node's own quiet time.
 pub mod entries_bounds {
     pub use super::entries::{
         AFAR_AT_ONCE, FOLLOWS_AFAR_AT_ONCE, FOLLOWS_HERE_AT_ONCE, HERE_AT_ONCE, LAST_WITHIN,
