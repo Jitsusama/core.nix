@@ -488,5 +488,6 @@ mod counted;
 mod ended;
 mod kept;
 pub(in crate::node::worker) mod named;
+mod no_repository;
 mod shown;
 mod words;

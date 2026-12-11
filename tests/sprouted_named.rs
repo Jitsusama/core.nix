@@ -98,3 +98,44 @@ fn a_sprout_below_says_what_it_names_besides_to_the_worker_socket() {
         "one naming none of them says none, so a node from before them takes it"
     );
 }
+
+// A seat's session asked for a lane with no repository, 11 December
+// 2026: its `--in none` went to the worker socket as a folder made
+// whole from where it stood, which no node could tell from a folder
+// its tree lacked. The word goes as said, where nothing there is so
+// named; a folder so named where it stands goes whole, as any does.
+#[test]
+fn a_sprout_below_asked_for_no_repository_says_the_word_to_the_worker_socket() {
+    let (home, rows) = checkout_on_tern();
+    let worker = home.path().join("worker.sock");
+    let refused = || always(serde_json::json!({"Err": "asked of the worker socket"}));
+    let asked = node_answering(&worker, vec![refused(), refused(), refused()]);
+    let worker = Some(worker.as_path());
+    let folder_asked = |nth: usize| -> serde_json::Value {
+        let asks = asked.lock().expect("the asks kept");
+        let ask: serde_json::Value = serde_json::from_str(&asks[nth]).expect("an ask is JSON");
+        ask["Sprout"]["folder"].clone()
+    };
+    for (nth, word) in ["none", "None"].into_iter().enumerate() {
+        let (ran, said) = worker_sprouts(home.path(), &rows, worker, &["--in", word]);
+        assert!(
+            !ran && said.contains("asked of the worker socket"),
+            "{word}: the worker socket is asked, and judges it: {said}"
+        );
+        assert_eq!(
+            folder_asked(nth),
+            serde_json::json!(word),
+            "the word as said, and no folder made of it"
+        );
+    }
+    std::fs::create_dir(rows.join("none")).expect("a folder of that name");
+    let (_, said) = worker_sprouts(home.path(), &rows, worker, &["--in", "none"]);
+    // By its end alone: a temporary folder may lie behind a link.
+    let whole = folder_asked(2);
+    assert!(
+        whole
+            .as_str()
+            .is_some_and(|folder| folder.starts_with('/') && folder.ends_with("src/rows/none")),
+        "a folder so named where it stands goes whole, as any: {whole}, {said}"
+    );
+}
