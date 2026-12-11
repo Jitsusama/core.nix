@@ -222,6 +222,15 @@ mean, and a page is written for every reader it has.
 
 Each rule says why, in his words where he said it.
 
+Of interfaces he has asked for more than is here: "I reeally want all
+interfaces to follow certain invariants. I don't know what they are yet
+totally, but I have aesthetics that are close to universal." And of what
+they would guard: "I really don't like a lot of chrome, wasted space, busy
+space. i care about effective communication, joy, whimsy, but also
+utility." (2026-12-11) He hasn't named them. What has been read from his
+earlier words so far, and what still waits on his, is in `interface.md`,
+What Every Interface Holds.
+
 ### Type
 
 - **Fraunces for every word to read and every heading; the theme's Monaspace

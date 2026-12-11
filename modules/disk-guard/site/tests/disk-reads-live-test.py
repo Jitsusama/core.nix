@@ -746,7 +746,7 @@ def test_a_daemon_never_reached_is_said_unheard_and_nothing_is_drawn_as_its_disk
         # A machine with no daemon opens the page so, at any width, where the server's
         # reason on the standing line would be longer than the head's other lines.
         opened.holds_every_pixel()
-        opened.passes_the_skills_checks()
+        opened.passes_the_skills_checks(fed=False)
         heard_once_told(page, absent, day)
 
 
@@ -771,7 +771,7 @@ def test_a_page_that_never_heard_keeps_what_it_said_while_the_sites_server_is_aw
             the_page_stands(page, "broken", BACK_MS)
             none_here(page, "No daemon to reach here.")
             opened.holds_every_pixel()
-            opened.passes_the_skills_checks()
+            opened.passes_the_skills_checks(fed=False)
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -803,7 +803,7 @@ def test_a_daemon_whose_socket_refuses_is_said_as_not_answering_and_why_without_
             page.locator("#waiting"), "the page stopped promising the account a daemon here tells"
         ).to_have_text(ONE_WILL)
         opened.holds_every_pixel()
-        opened.passes_the_skills_checks()
+        opened.passes_the_skills_checks(fed=False)
         # The sites' server goes: the standing line now says that and no longer why the
         # daemon isn't answering, so the words under the title point at no line.
         root, server = served
