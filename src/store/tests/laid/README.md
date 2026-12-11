@@ -1,7 +1,7 @@
 # The Laid Messages' Tests, Past the First
 
 The tests of `../laid.rs` that its file has no room for, each a module
-of it that shares its helpers:
+of it; all but `looks.rs` share its helpers:
 
 - `bounds.rs`: what bounds a file another account laid, past whom it
   speaks as. Its stamp is one a tidy reads, within the week; it is no
@@ -66,9 +66,8 @@ of it that shares its helpers:
   did, which cases a folding volume changes or ends early, and
   what no case there runs.
 - `looks.rs`: the rule that reads three looks at a folder, asked
-  by itself with stamps of files its cases lay. It opens no
-  store and shares none of those helpers; its opening note says
-  what it does not run.
+  by itself with looks its cases make up. It opens no store; its
+  opening note says what it does not run.
 - `symlinked.rs`: a symbolic link under a session's own name that
   leads to a misnamed presence file in its folder, met by a
   store's reading of every presence and by a put for the file's
