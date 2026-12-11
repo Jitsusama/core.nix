@@ -385,15 +385,27 @@ Programs run beside the repository rather than built into the command:
   The last line of a run that ends 0 says how many were red first and
   how many pins passed before, and then how many names the plain
   reading alone had, 0 on almost every head; a head that only takes
-  main back reads no names and says no count. It ends on how many
-  tests that stood the head changed, a test both BASE and HEAD hold
-  under one name in one file whose lines differ, each said on a line
-  of its own above: one a `test` commit changed with how it ended on
-  main's code, asked of the run made for the tests added, or as not
-  run where nothing is built; one only a commit of another kind
-  changed as not run in its new words. No result of one changes how
-  a run ends. A test changed only through a helper it calls is not
-  said, nor one cut whole. A change of tests
+  main back reads no names and says no count. That line, and the
+  one a run that builds nothing ends on, then says how many tests
+  that stood the head changed, a test both BASE and HEAD hold under
+  one name in one file whose lines differ. A run that ends 1 or 2
+  says no count of them in its last line, nor does a head that only
+  takes main back or an ask of what is read. Each is said on a line
+  of its own above: one a `test` commit changed as failing, passing
+  or having no one result on main's code, asked of the run made for
+  the tests added, or as not run where nothing is built; one only a
+  commit of another kind changed as not run in its new words. No
+  result of one changes how a run ends, but they ride the one run:
+  one that kills its test program takes the results of the tests
+  added in it with it, and the run then ends 2, and one that never
+  ends holds the run. Not said: a test changed only through a
+  helper it calls; one cut whole; one an attribute laid above its
+  test attribute switches off; one whose closing line is not a bare
+  `}`, and each under it in its file; one whose name a test the
+  head adds has; and one a `test` commit changed that a later
+  commit laid back as BASE held it. One a `test` commit changed and
+  a later commit of another kind changed again is said as the
+  `test` commit left it. A change of tests
   alone is built no second time: where no commit of the range is
   other than a `test` commit, every test added is a pin, and the
   range touches no file of any kind other than as a test's alone,
