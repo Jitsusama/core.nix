@@ -16316,7 +16316,9 @@ fn kept_standing(presence: &store::Presence) -> bool {
 /// the word itself: a session that says it ended is said to no end as
 /// living, has no stub told of it and holds no address, whatever the
 /// store makes of its writer. Its id alone it holds for as long as
-/// the store keeps its word ([`kept_standing`]).
+/// the store keeps it standing ([`kept_standing`]), which for a
+/// word of this machine's is no longer than its writer runs, however
+/// long the word's file is kept after.
 fn says_ended(body: &Value) -> bool {
     body.get("ended").is_some_and(|ended| !ended.is_null())
 }
@@ -16355,9 +16357,9 @@ fn long_gone(presence: &store::Presence, now: i64) -> bool {
 /// worker's word at `now`: `name` is its own id and the store keeps
 /// it standing ([`kept_standing`]), or it stands ([`stands`]) and
 /// its machine isn't long gone ([`long_gone`]). Its id it holds for
-/// as long as the store keeps a session's presence for the machine
-/// that has it, whatever a worker says and though its own word says
-/// it ended: let go sooner, the worker's word would reach a store
+/// as long as the store keeps it standing for the machine that has
+/// it, whatever a worker says and though its own word says it
+/// ended: let go sooner, the worker's word would reach a store
 /// that refuses it, wait unkept and be said to the node as a
 /// session held twice.
 /// Should its machine link again it holds each name again where its
