@@ -187,6 +187,10 @@ struct Stood {
     /// When the cell was first seen to have cleared what scrolled
     /// off, while it hasn't drawn as many lines again.
     cleared: Option<Instant>,
+    /// Whether the cursor has been put on his line among those such
+    /// a cell has drawn so far, which is done the once: a key of his
+    /// goes from there, and no later look takes it back.
+    found: bool,
 }
 
 impl Stood {
@@ -208,6 +212,7 @@ impl Stood {
             last: (line.clamp(top, bottom).0..bottom.0).all(wraps),
             other: screen.mode().contains(TermMode::ALT_SCREEN),
             cleared: None,
+            found: false,
         }
     }
 
@@ -953,8 +958,21 @@ impl Joined {
             *stood = Some(Stood::on(screen, &self.bare));
             return false;
         }
+        // His own line may be on the screen before as many lines are
+        // above what was shown, and is all there'll be of it where
+        // the talk is drawn again shorter than it was under a view
+        // of its newest. The screen's clearing left the cursor on its
+        // first row: it's put on his line, as far down the talk as it
+        // was, and the view left on the newest until the rest is
+        // there or the wait has run out.
+        let under = i32::try_from(was.off - seen.off).unwrap_or(i32::MAX);
+        let there = was.line.saturating_add(under) <= screen.bottommost_line().0;
+        if there && !was.found {
+            was.put(screen, seen.off);
+        }
         *stood = Some(Stood {
             cleared: Some(cleared),
+            found: was.found || there,
             ..was
         });
         true
@@ -3687,6 +3705,52 @@ mod tests {
     }
 
     #[test]
+    fn a_talk_drawn_again_a_line_shorter_leaves_the_cursor_on_its_line() {
+        // Under a view of the cell's newest, which no talk a line
+        // shorter has as many lines above again: his line is there
+        // all the same, a row further down.
+        let (joined, _, _) = shown(&format!("{REDRAWS} 29"), "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 3), "line 29".into()), 0)
+        );
+        told_until(&joined, "again");
+        // At the window's first look, and once the wait for more of
+        // the talk has run out.
+        let cleared = Instant::now();
+        for after in [Duration::ZERO, REDRAWN] {
+            joined.keep(cleared + after);
+            assert_eq!(
+                (stood(&joined), joined.back()),
+                (((3, 4), "line 29".into()), 0),
+                "{after:?} after the cell drew again"
+            );
+        }
+    }
+
+    #[test]
+    fn a_key_pressed_on_a_talk_drawn_again_a_line_shorter_isn_t_taken_back() {
+        let (joined, _, _) = shown(&format!("{REDRAWS} 29"), "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        told_until(&joined, "again");
+        // It goes from his line, and the window's later looks leave
+        // him where it took him.
+        joined.go(Motion::Up, 1);
+        let cleared = Instant::now();
+        for after in [REDRAWN / 2, REDRAWN] {
+            joined.keep(cleared + after);
+            assert_eq!(
+                (stood(&joined), joined.back()),
+                (((3, 3), "line 28".into()), 0),
+                "{after:?} after the cell drew again"
+            );
+        }
+    }
+
+    #[test]
     fn a_key_long_after_a_cell_cleared_its_lines_goes_from_its_newest() {
         let (joined, _, _) = shown(&format!("{REDRAWS} 2"), "end");
         joined.stand(true);
@@ -3771,7 +3835,12 @@ mod tests {
         told_until(&joined, "again");
         let cleared = Instant::now();
         joined.keep(cleared);
-        assert_eq!(joined.back(), 0, "lines that aren't drawn yet were shown");
+        // His own line is drawn, and has the cursor meanwhile.
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 3), "line 23".into()), 0),
+            "lines that aren't drawn yet were shown"
+        );
         told_until(&joined, "grown");
         joined.keep(cleared + REDRAWN / 2);
         assert_eq!(
