@@ -10,7 +10,7 @@
 //! own row, from its first judgement, and to each change of it
 //! reaching one that watches.
 
-use super::begins_again::{asked, begun, booted, left_by_a_boot};
+use super::begins_again::{asked, begun, booted, judged, left_by_a_boot};
 use super::*;
 use crate::carry::ordered;
 
@@ -181,7 +181,7 @@ async fn a_session_begun_again_says_it_was_asked_then_its_hold_then_nothing() {
     fs::write(&file, record.to_string()).expect("its record");
     let says = tokio::time::timeout(PATIENCE, async {
         loop {
-            skiff.read_sessions();
+            judged(&skiff).await;
             let says = returning(&skiff, "s-back", "asked").await;
             if says["hold"] == json!(new) {
                 break says;
@@ -198,11 +198,11 @@ async fn a_session_begun_again_says_it_was_asked_then_its_hold_then_nothing() {
                       "busy": false, "state": "listening", "owner": {"pid": record["pid"]},
                       "at": jiff::Timestamp::now().to_string(), "wake": wake});
     skiff.store.start_here("s-back", here, true);
-    skiff.read_sessions();
+    judged(&skiff).await;
     skiff.tell_idle();
     tokio::time::timeout(PATIENCE, async {
         while !row(&skiff, "s-back")["returning"].is_null() {
-            skiff.read_sessions();
+            judged(&skiff).await;
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     })

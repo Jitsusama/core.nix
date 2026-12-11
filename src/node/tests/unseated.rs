@@ -12,7 +12,7 @@
 //! presence once the session is back, and to its going with its
 //! line.
 
-use super::begins_again::{begun, booted, left_by_a_boot};
+use super::begins_again::{begun, booted, judged, left_by_a_boot};
 use super::carried::carried;
 use super::lost_asked::{gone_from_tern, handed_nothing, terns_end};
 use super::told_lost::{booked, looks_in, runs_here, told_lost};
@@ -113,7 +113,8 @@ async fn a_session_a_boot_ended_with_no_presence_here_has_a_row_that_says_it_wai
 // The node begins the session and its row, still made of the line,
 // says it was asked. Once its pi has read its log and its presence
 // stands in the new hold, the row is the presence's: one row, held,
-// with a presence behind it.
+// with a presence behind it. The judgement that reads that presence
+// is the node's own, waited for, since the look's may still run.
 #[tokio::test]
 async fn a_row_made_of_a_line_gives_way_to_its_sessions_presence() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -142,7 +143,7 @@ async fn a_row_made_of_a_line_gives_way_to_its_sessions_presence() {
                       "busy": false, "state": "listening", "owner": {"pid": record["pid"]},
                       "at": jiff::Timestamp::now().to_string(), "wake": wake});
     skiff.store.start_here("s-back", here, true);
-    skiff.read_sessions();
+    judged(&skiff).await;
     let its = rows(&skiff, "s-back");
     assert_eq!(its.len(), 1, "one row of it: {its:?}");
     assert!(

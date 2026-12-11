@@ -84,6 +84,19 @@ pub(super) async fn begun(dir: &Path, starts: usize) -> (Vec<Vec<String>>, LetGo
     (all, let_go)
 }
 
+/// Has skiff's node judge its sessions as the node asks it, one
+/// judgement at a time, and waits for one begun after this ask to
+/// end. A look asks judgements of its own, and one that read the
+/// holds before a stand-in's was whole, and set what it made after
+/// a judgement a case made beside it, left a row with its presence
+/// and no hold (11 December 2026, in a gate under load).
+pub(super) async fn judged(skiff: &Shared<Memory>) {
+    assert!(
+        skiff.judged_anew(PATIENCE).await,
+        "a judgement begun after the ask has ended"
+    );
+}
+
 /// Waits until the line of the hold `id` in `dir` says its session
 /// was asked to begin again, and answers what it says of that.
 pub(super) async fn asked(dir: &Path, id: &str) -> Value {
@@ -734,7 +747,7 @@ async fn a_session_begun_again_comes_back_with_the_starter_its_line_keeps() {
 
     let none = json!({});
     comes_back::stands_in(&skiff.store, dir.path(), ("s-one", "LANE01"), held, &none);
-    skiff.read_sessions();
+    judged(&skiff).await;
     skiff.tell_idle();
     let kept = line(dir.path(), held).expect("the hold it runs in again has a line");
     assert_eq!(
