@@ -41,8 +41,8 @@ nothing and clears nothing.
   item's `name` (its sizes stay, largest first), a swap file's `path`,
   the store's `store`, the `name` of each of its `other_roots` and of
   each of its `owners`, and the `item` of a budget. `count_notes` is
-  how many notes the count left and `budgets_unread` is true or false,
-  where the command says sentences.
+  how many notes the count left, and `budgets_unread` and the store's
+  `quests_unread` are true or false, where the command says sentences.
   Class names, `made_by`, `for`, the store's kinds and the drives' names
   stay: they're the machine's declared words and the kernel's. A word
   that holds a `/` is told as nothing, as is text under a size's name.
@@ -83,6 +83,10 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
 - A look reads no Btrfs chunk, so a record's chunk lines are as fresh as
   the last whole read, which health's `read_at` dates: chunks cut or
   given back while under a tenth of a GiB moved show at the next one.
+- A look reads no quest's README, a file a quest, so whether an owner
+  of the store's roots has `ended` is as old as the last whole read,
+  both ways: a quest opened again, or a going quest that came to list
+  a tree, goes on reading `yes` in a watcher's record until then.
 - With nobody watching it sleeps and reads nothing.
 
 So what a guard keeps is seen within a minute while watched, not as it's

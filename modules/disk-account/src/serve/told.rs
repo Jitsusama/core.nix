@@ -82,7 +82,9 @@ const DAY: Told = Fields(&[
 /// What keeps the store: a kind by its declared name, a root no kind
 /// names, which is a link's path, by what it keeps alone, and an owner
 /// of such roots, which is a quest's id or a folder's path, by its
-/// shape and whether it has ended. Where the store is goes untold.
+/// shape and whether it has ended. Where the store is goes untold,
+/// and what of the quests went unread, sentences that name a config
+/// or a folder, is told as whether any did.
 const STORE: Told = Fields(&[
     ("at", Figure),
     ("paths", Figure),
@@ -118,6 +120,7 @@ const STORE: Told = Fields(&[
             ("ended", Word),
         ])),
     ),
+    ("quests_unread", Whether),
     ("unrooted_paths", Figure),
     ("unrooted_bytes", Figure),
     ("shared_bytes", Figure),

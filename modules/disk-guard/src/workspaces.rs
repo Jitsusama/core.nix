@@ -645,23 +645,28 @@ pub type Standing = (bool, Vec<PathBuf>);
 /// Each quest, by its id, with whether it's over and the trees its
 /// README lists, or neither where its README won't read as one: what
 /// says whether the owner of a store's roots has ended
-/// (`crate::cli::store`). They come in the order of their ids, so what
-/// they say together never turns on how their folder lists them.
-pub fn standing(quests: &Path) -> Vec<(String, Option<Standing>)> {
+/// (`crate::cli::store`). A folder of quests that isn't there holds
+/// none.
+///
+/// # Errors
+///
+/// Why the folder couldn't be listed, where it is there and couldn't:
+/// the quests in it may be going and may list any tree.
+pub fn standing(quests: &Path) -> std::io::Result<Vec<(String, Option<Standing>)>> {
     let said = |frontmatter: String| (ended(&frontmatter), listed(&frontmatter));
-    let mut standing: Vec<_> = quest_readmes(quests)
-        .into_iter()
+    let quests = quest_readmes(quests)?.into_iter();
+    Ok(quests
         .map(|(id, frontmatter)| (id, frontmatter.map(said)))
-        .collect();
-    standing.sort_by(|one, other| one.0.cmp(&other.0));
-    standing
+        .collect())
 }
 
 /// Each quest, by its id, with its README's frontmatter and whether it's
 /// over: concluded or retired. One whose README won't read as one is
-/// left out, so nothing of it is taken and no tree waits on it.
+/// left out, as each is where their folder won't list, so nothing of
+/// it is taken and no tree waits on it.
 fn quest_frontmatters(quests: &Path) -> Vec<(String, String, bool)> {
     quest_readmes(quests)
+        .unwrap_or_default()
         .into_iter()
         .filter_map(|(id, frontmatter)| {
             let frontmatter = frontmatter?;
@@ -680,17 +685,27 @@ fn ended(frontmatter: &str) -> bool {
 }
 
 /// Each quest, by its id, with its README's frontmatter, or none where
-/// the README can't be read or opens with none.
-fn quest_readmes(quests: &Path) -> Vec<(String, Option<String>)> {
-    let Ok(entries) = fs::read_dir(quests) else {
-        return Vec::new();
+/// the README can't be read or holds none whole, between its two
+/// fences: one cut short as it was written says nothing yet. Only a
+/// folder is a quest, and a folder of quests that isn't there holds
+/// none; one that is there and won't list, or an entry of it that
+/// won't say what it is, is why none is given.
+fn quest_readmes(quests: &Path) -> std::io::Result<Vec<(String, Option<String>)>> {
+    let entries = match fs::read_dir(quests) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
     };
     let mut found = Vec::new();
-    for entry in entries.filter_map(Result::ok) {
+    for entry in entries {
+        let entry = entry?;
         let name = entry.file_name();
         let Some(id) = name.to_str().filter(|name| QUEST_ID.is_match(name)) else {
             continue;
         };
+        if !entry.file_type()?.is_dir() {
+            continue;
+        }
         // A README that can't be read says nothing of its quest, which
         // is kept by its id with no frontmatter: whoever asks decides
         // what a quest that said nothing means.
@@ -698,10 +713,11 @@ fn quest_readmes(quests: &Path) -> Vec<(String, Option<String>)> {
         let frontmatter = text
             .as_deref()
             .and_then(|text| text.strip_prefix("---\n"))
-            .and_then(|rest| rest.split("\n---").next());
+            .and_then(|rest| rest.split_once("\n---"))
+            .map(|(frontmatter, _)| frontmatter);
         found.push((id.to_owned(), frontmatter.map(str::to_owned)));
     }
-    found
+    Ok(found)
 }
 
 /// Whether the workspace's quest is over, which a workspace has to be for
