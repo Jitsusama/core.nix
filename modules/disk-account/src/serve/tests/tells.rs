@@ -225,6 +225,71 @@ fn the_record_the_pages_tests_draw_is_the_one_served_here() {
     );
 }
 
+/// Each field `said` holds, beneath `at`, as the guard's list spells
+/// one: a member of a list as `[]`, a field of an object after a dot.
+/// A field that says nothing is one all the same.
+fn fields_of(said: &Value, at: &str, into: &mut BTreeSet<String>) {
+    match said {
+        Value::Object(fields) => {
+            let dot = if at.is_empty() { "" } else { "." };
+            for (name, said) in fields {
+                fields_of(said, &format!("{at}{dot}{name}"), into);
+            }
+        }
+        Value::Array(members) => {
+            for member in members {
+                fields_of(member, &format!("{at}[]"), into);
+            }
+        }
+        _ => {
+            into.insert(at.to_owned());
+        }
+    }
+}
+
+// The file is of an account that says every field, at every depth:
+// the page's tests draw no field the file lacks. `account()` is made
+// by hand and a field it leaves out is told of no record, so the
+// table's own case can pass while the file falls behind the guard's
+// list. Here each line of that list that stands unmarked is a field
+// of the file, and the file has no other but those the daemon adds as
+// it serves, which are whatever its record has that the account told
+// doesn't.
+#[test]
+fn the_record_the_pages_tests_draw_says_each_field_the_guards_list_names_as_told() {
+    let paths = |said: &Value| {
+        let mut found = BTreeSet::new();
+        fields_of(said, "", &mut found);
+        found
+    };
+    let told = paths(&told::told(&account(), &told::ACCOUNT));
+    let added: BTreeSet<String> = paths(&served_of_the_root())
+        .difference(&told)
+        .cloned()
+        .collect();
+    let listed: BTreeSet<String> = ANSWERED
+        .lines()
+        .filter(|line| !line.starts_with('#') && !line.is_empty() && !line.contains(' '))
+        .map(str::to_owned)
+        .collect();
+    let kept = paths(&drawn());
+    let missing: Vec<&String> = listed.difference(&kept).collect();
+    assert!(
+        missing.is_empty(),
+        "the guard's list names {missing:?} as told, which the record the page's tests draw \
+         doesn't say: say each in `account()` and in the file"
+    );
+    let unlisted: Vec<&String> = kept
+        .iter()
+        .filter(|field| !listed.contains(*field) && !added.contains(*field))
+        .collect();
+    assert!(
+        unlisted.is_empty(),
+        "the record the page's tests draw says {unlisted:?}, which the guard's list doesn't \
+         name as told and the daemon doesn't add as it serves"
+    );
+}
+
 // Asked over the socket, as a page asks: the record of a disk whose
 // account says every field holds each size, day and declared word, and
 // neither a path, a folder's name nor a field nothing here names.
