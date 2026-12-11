@@ -220,8 +220,9 @@ class Shell:
     def unshared(self) -> None:
         """Wait until the shell knows nothing sees the screen, which it can't till niri says.
 
-        Until then a chord opens home, and a kept place it doesn't list afresh, whole (Wanted.js's
-        opensKept and keptPlaceListed), so a case timing a kept chord waits for this first, after
+        Until then the first chord opens home, and a kept place it doesn't list afresh, whole, and
+        each after it draws what that one kept (Wanted.js's opensKept and keptPlaceListed), so a
+        case timing a kept chord waits for this first, after
         each start; a restart doesn't, since some cases act before the shell has made its spots.
         The log's tail says why copies hide, a cast seen or niri yet to say.
         """

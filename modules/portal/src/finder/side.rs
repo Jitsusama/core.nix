@@ -15,7 +15,10 @@
 //! as well as its own six, growing up from the float's foot so it
 //! stands where a preview does while six rows hold it. Where its
 //! words still outrun its rows the last row says how many more
-//! lines there are, and none is cut to fit.
+//! lines there are, and none is cut to fit: a word longer than a
+//! row, a path or an address among what its session says, is broken
+//! across rows and not shortened in its middle as wrapped words
+//! are elsewhere, since no other row says the letters left out.
 //!
 //! Those lines are reached by the keys that page the preview of his
 //! editor's finder, Shift+Down and Shift+Up (fzf-lua's own, which
@@ -96,7 +99,7 @@ impl Laying {
     /// squares in.
     fn say(&mut self, tone: Tone, inset: u16, words: &str) {
         let within = self.room.saturating_sub(usize::from(inset)).max(1);
-        let lines = wrapped(words, within).into_iter();
+        let lines = wrapped(&fitted(words, within), within).into_iter();
         self.rows
             .extend(lines.map(|line| Row::Said(tone, inset, line)));
     }
@@ -110,8 +113,8 @@ impl Laying {
 }
 
 /// An address or a path whole, on as many rows as it takes. It has
-/// no words to break between, and shortening its middle, as a long
-/// word among others is, would leave him nothing to open it by.
+/// no words to break between, and shortening its middle would
+/// leave him nothing to open it by.
 fn broken(said: &str, room: usize) -> Vec<String> {
     let mut lines = vec![String::new()];
     for letter in one_line(said).chars() {
@@ -125,14 +128,34 @@ fn broken(said: &str, room: usize) -> Vec<String> {
     lines
 }
 
+/// Words with each one wider than `room` broken into pieces a row
+/// holds, so wrapping them shortens none: the letters a word loses
+/// from its middle to fit are said nowhere else, and the side is
+/// where he reads what a look says whole.
+fn fitted(words: &str, room: usize) -> String {
+    let flat = one_line(words);
+    let pieces = flat.split(' ').flat_map(|word| {
+        if width(word) > room {
+            broken(word, room)
+        } else {
+            vec![word.to_owned()]
+        }
+    });
+    pieces.collect::<Vec<String>>().join(" ")
+}
+
 /// What a look is in a word or a few: that it asks him to pick or
-/// wants words of his, and where those are given, here only a pick
-/// of a look its session can be told of; and else its kind.
+/// wants words of his, both where it takes either, and where those
+/// are given, here only a pick of a look its session can be told
+/// of; and else its kind.
 fn kind(look: &Look) -> &'static str {
+    let (picks, words) = (!look.offers.choices.is_empty(), look.offers.words);
     match (look.kind, look.cut) {
+        _ if answer::offered(look) && words => "asks you to pick, or wants your words in its cell",
         _ if answer::offered(look) => "asks you to pick",
-        _ if !look.offers.choices.is_empty() => "asks you to pick, in its cell",
-        _ if look.offers.words => "wants your words, answered in its cell",
+        _ if picks && words => "asks you to pick or wants your words, in its cell",
+        _ if picks => "asks you to pick, in its cell",
+        _ if words => "wants your words, answered in its cell",
         (Kind::File, true) => "file, its start",
         (kind, _) => kind.word(),
     }
@@ -358,7 +381,8 @@ mod tests {
         let side = read(&said(&look(&told), On::Listed, 30));
         let whole = [
             "The bar at narrow widths",
-            "W asks you to pick",
+            "W asks you to pick, or wants",
+            "  your words in its cell",
             "  12 min ago",
             "",
             "The status bar keeps the model",
@@ -385,16 +409,58 @@ mod tests {
         );
         // An answer is said strongly and what follows it quietly.
         let rows = said(&look(&told), On::Listed, 30);
-        assert_eq!(rows[12], Row::Said(Tone::Strong, 0, "Keep It".to_owned()));
+        assert_eq!(rows[13], Row::Said(Tone::Strong, 0, "Keep It".to_owned()));
         let follows = "It stays as it is from".to_owned();
-        assert_eq!(rows[13], Row::Said(Tone::Muted, UNDER, follows));
+        assert_eq!(rows[14], Row::Said(Tone::Muted, UNDER, follows));
         // One whose session nothing here can tell says where its
         // answer is given, and what Return does with it still.
         let mut afar = look(&told);
         afar.address = None;
         let side = read(&said(&afar, On::Listed, 30));
-        assert_eq!(side[1], "W asks you to pick, in its");
-        assert_eq!(side[10], "Return: Try the Bar");
+        assert_eq!(side[1], "W asks you to pick or wants");
+        assert_eq!(side[2], "  your words, in its cell");
+        assert_eq!(side[11], "Return: Try the Bar");
+        // One that takes no words of his says a pick alone.
+        let mut picks = told.clone();
+        picks["words"] = json!(false);
+        let side = read(&said(&look(&picks), On::Listed, 30));
+        assert_eq!(side[1..3], ["W asks you to pick", "  12 min ago"]);
+    }
+
+    #[test]
+    fn a_word_longer_than_a_row_is_broken_across_rows_and_loses_no_letter() {
+        // A path among what its session says happened, wider than
+        // the side: wrapped words shorten such a word in its middle
+        // everywhere else, and here no other row would say it.
+        let path = "/work/quests/BAR001/attachments/the-bar-at-narrow-widths.md";
+        let happened = format!("Its plan is at {path} now.");
+        let told = json!({"happened": happened, "asks": true,
+            "choices": [{"label": "Keep It", "description": path}]});
+        let side = read(&said(&look(&told), On::Listed, 24));
+        let broken = [
+            "Its plan is at",
+            "/work/quests/BAR001/atta",
+            "chments/the-bar-at-narro",
+            "w-widths.md now.",
+        ];
+        let at = side.iter().position(|row| row == broken[0]);
+        let at = at.expect("what happened is said");
+        assert_eq!(side[at..at + 4], broken);
+        // What follows an answer is broken to the room it has, set
+        // in under its label.
+        let follows = [
+            "Keep It",
+            "  /work/quests/BAR001/at",
+            "  tachments/the-bar-at-n",
+            "  arrow-widths.md",
+        ];
+        let at = side.iter().position(|row| row == "Keep It");
+        let at = at.expect("its answer is said");
+        assert_eq!(side[at..at + 4], follows);
+        assert!(
+            side.iter().all(|row| width(row) <= 24),
+            "a row passed the side"
+        );
     }
 
     #[test]

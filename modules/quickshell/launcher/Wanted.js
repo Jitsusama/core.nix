@@ -215,11 +215,51 @@ function opensKept(shared, card) {
 // turned a moment after the screen's did keeps nothing drawn. A card that
 // says no spell or no rows is taken as kept before the share.
 function keptUnderShare(card) {
-    if (!Number.isInteger(card?.spell) || card.spell < 0 || card.spell !== card.now) {
-        return false;
+    return keptUnseen(card) === "";
+}
+
+// Why a share may not see a card as it was kept, for the journal, or ""
+// where it may (keptUnderShare). Each chord that opens whole under a
+// share says which: the first of a call's is kept with nothing sharing,
+// one after the screen turned says so, and a row made showing is the one
+// that should never be, a source's hiding having lagged the screen's.
+// Said alike they read alike, and a call's slow chords couldn't be told
+// from a guard tripping at each (a council, 2026-12-11). An entry that
+// is no row's object refuses the card too, since nothing says it was
+// made hidden.
+function keptUnseen(card) {
+    if (!Number.isInteger(card?.spell) || card.spell < 0) {
+        return "kept with nothing sharing, or while shut";
     }
-    return Array.isArray(card.rows)
-        && !card.rows.some(row => (row?.shownBy ?? null) !== null);
+    if (card.spell !== card.now) {
+        return "kept before the screen last turned";
+    }
+    if (!Array.isArray(card.rows)) {
+        return "saying no rows";
+    }
+    if (card.rows.some(row => row === null || typeof row !== "object")) {
+        return "holding what is no row";
+    }
+    if (card.rows.some(row => (row.shownBy ?? null) !== null)) {
+        return "holding a row made showing";
+    }
+    return "";
+}
+
+// The spell home's kept rows say once `rows` are kept: the one `kept`
+// says where they are its own list ({ rows, spell }, home as it was
+// kept), the one `found` says where they are the list a search last
+// made ({ rows, spell }, -1 where the card was shut), and none (-1) for
+// any other, which nothing stamped. Home's rows and their spell were
+// written apart, so rows found while shut, as the shell warms after an
+// early chord, were drawn under a share by the stamp of the rows they
+// replaced (the same council). The lists are told by which they are,
+// not by what they hold, since two alike may be made a share apart.
+function spellKept(rows, kept, found) {
+    if (rows === kept?.rows) {
+        return kept.spell;
+    }
+    return rows === found?.rows ? found.spell : -1;
 }
 
 // Every row a kept card draws, for keptUnderShare: those it lists

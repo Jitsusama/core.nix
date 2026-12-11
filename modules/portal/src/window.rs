@@ -6273,7 +6273,7 @@ mod tests {
     /// place was named for it.
     const UNPLACED: [&str; 2] = [
         "not sprouted: it needs a repository to work in",
-        ":Sprout ++in=FOLDER WORDS names one",
+        "a //zone or ~/folder before the words names one",
     ];
 
     #[test]
