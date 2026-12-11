@@ -255,6 +255,22 @@ mod tests {
     }
 
     #[test]
+    fn places_asked_for_twice_leave_the_one_written_as_it_stands() {
+        // Tab and then Shift+Tab before any places come ask twice.
+        // The first answer writes one, here the word as he typed
+        // it; the second finds it written and moves nothing.
+        let mut modes = typing("Sprout //system/reef", 0);
+        tab(&mut modes);
+        pressed(&mut modes, &[key(KeyCode::BackTab, NONE)]);
+        let places = ["//system/reef", "//system/reef-build"];
+        modes.places_found("//system/reef", false, found(&places));
+        assert_eq!(noted(&modes), ["1 of 2"]);
+        modes.places_found("//system/reef", true, found(&places));
+        assert_eq!(line(&modes), "Sprout //system/reef");
+        assert_eq!(noted(&modes), ["1 of 2"]);
+    }
+
+    #[test]
     fn places_that_come_late_or_not_at_all_write_nothing_and_say_why() {
         let mut modes = typing("Sprout //re", 0);
         tab(&mut modes);
