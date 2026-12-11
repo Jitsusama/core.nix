@@ -79,6 +79,7 @@ mod named;
 mod recording;
 mod seeking;
 mod selecting;
+mod typing;
 mod waiting;
 
 use finding::{Awaiting, Finding};
@@ -621,7 +622,9 @@ impl<Out: Write> Window<Out> {
             Told::Terminal(Event::FocusGained, _) => self.focus.has = true,
             _ => {}
         }
+        let (typed, by) = (self.types_to_the_cell(), typing::by(&told));
         let ended = self.heard(told);
+        self.says_who_he_types_to(typed, by);
         self.says_the_focus();
         self.reads_newer();
         // A join that ended with its session ends the window after
@@ -8981,6 +8984,41 @@ mod tests {
                 && back.ends_with("\nPORTAL_LOOKS=yes\nPORTAL_KEYS=yes\n"),
             "the keys coming back was said as {back:?}"
         );
+        journal::tests::gone(&folder);
+    }
+
+    #[test]
+    fn the_journal_says_each_time_the_keys_change_hands_and_by_what() {
+        let (heard, journal, folder) = journal::tests::listening("handed");
+        let mut opened = opened("seq 40; echo ready; sleep 30");
+        opened.window.journal = journal;
+        opened.until("ready");
+        let next = || journal::tests::next(&heard);
+        let hands = |entry: Option<String>| {
+            let entry = entry.expect("an entry");
+            let fields = entry
+                .split_once("PORTAL_TYPES_TO=")
+                .expect("whose they are");
+            fields.1.to_owned()
+        };
+        // A window opens with the keys its own, and a key that
+        // leaves them so says nothing.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert_eq!(next(), None, "said with the keys whose they were");
+        opened.gives();
+        assert_eq!(hands(next()), "the cell\nPORTAL_BY=a key\n");
+        // What the window hears that he didn't press changes
+        // nothing, and the wheel turned back takes the keys to read
+        // by, which is said to be the pointer's doing.
+        opened
+            .window
+            .hear(Told::Node(Heard::Silent))
+            .expect("it hears");
+        assert_eq!(next(), None, "said with nothing changed");
+        opened.points(MouseEventKind::ScrollUp, 2);
+        assert_eq!(hands(next()), "the window\nPORTAL_BY=the pointer\n");
+        opened.points(MouseEventKind::ScrollDown, 2);
+        assert_eq!(next(), None, "the wheel turned on said the keys moved");
         journal::tests::gone(&folder);
     }
 
