@@ -32,6 +32,12 @@
 //! A row is the runs of its line between the row's two ends, each
 //! in its own face over the row's own ink and ground.
 //!
+//! A terminal keeps only so many rows once they've scrolled off it.
+//! Told how many (`keeping`), a page longer than that is written
+//! as its newest rows under a first row that says how many came
+//! before, so the top of what's kept is never read as the talk's
+//! first word.
+//!
 //! A line's words are the log's, which another may have written:
 //! each is held to what prints, so nothing in it is acted on by the
 //! screen it's written to.
@@ -151,6 +157,12 @@ pub struct Shown {
     /// entry's end, so one left open never swallows the next turn.
     within: String,
     fenced: bool,
+    /// How many rows the terminal keeps of what scrolled off it:
+    /// none where nothing says, and every row is written.
+    keeps: Option<usize>,
+    /// How many rows the terminal has been written since it was
+    /// last cleared.
+    rows: usize,
 }
 
 /// The squares a row is set in by at each of its ends.
@@ -165,6 +177,14 @@ impl Shown {
         self.wide = wide;
     }
 
+    /// Has a page longer than the `rows` its terminal keeps written
+    /// as its newest rows, under a first row that says how many came
+    /// before them. None, or no rows at all, and the page is written
+    /// whole whatever its length.
+    pub fn keeping(&mut self, rows: Option<usize>) {
+        self.keeps = rows.filter(|rows| *rows > 0);
+    }
+
     /// Has the next writing clear the terminal and write the whole
     /// page, as after the terminal changed its width: a row's ground
     /// was painted as wide as the terminal was then.
@@ -176,19 +196,76 @@ impl Shown {
     /// the lines written are no longer how the page begins, as when
     /// he went back in the talk and carried on from there, the
     /// terminal is cleared with all that scrolled off it and the
-    /// page written whole.
+    /// page written whole. So it is where the rows it gained would
+    /// take the terminal past what it keeps: the first row's count
+    /// would scroll off with the oldest, so the page is cut again
+    /// to its newest under a new count.
     ///
     /// # Errors
     ///
     /// The terminal couldn't be written to.
     pub fn write(&mut self, page: &Page, inks: &Inks, out: &mut impl Write) -> io::Result<()> {
         let lines = page.lines();
-        if std::mem::take(&mut self.anew) || !lines.starts_with(&self.lines) {
+        let mut clears = std::mem::take(&mut self.anew) || !lines.starts_with(&self.lines);
+        if clears {
+            self.forget();
+        }
+        let whole = self.lines.is_empty();
+        let keeps = self.keeps;
+        let over = move |rows: usize| keeps.is_some_and(|keeps| rows > keeps);
+        let mut drawn = Vec::new();
+        self.draw(lines, inks, &mut drawn)?;
+        if !whole && over(self.rows + rows(&drawn)) {
+            clears = true;
+            self.forget();
+            drawn.clear();
+            self.draw(lines, inks, &mut drawn)?;
+        }
+        if over(rows(&drawn)) {
+            drawn = self.newest(&drawn, inks)?;
+        }
+        if clears {
             let (all, scrolled) = (Clear(ClearType::All), Clear(ClearType::Purge));
             queue!(out, MoveTo(0, 0), all, scrolled)?;
-            self.lines.clear();
-            self.fenced = false;
         }
+        self.rows += rows(&drawn);
+        out.write_all(&drawn)?;
+        out.flush()
+    }
+
+    /// Forgets what the terminal was written, which is cleared.
+    fn forget(&mut self) {
+        self.lines.clear();
+        self.fenced = false;
+        self.rows = 0;
+    }
+
+    /// The newest rows of a page `drawn` from its top, as many as
+    /// its terminal keeps less a tenth, under a first row that says
+    /// how many came before. The tenth is room for what the page
+    /// gains, so it isn't cut again at every row it's written.
+    fn newest(&self, drawn: &[u8], inks: &Inks) -> io::Result<Vec<u8>> {
+        let keeps = self.keeps.unwrap_or(usize::MAX);
+        let held = (keeps - keeps / 10).saturating_sub(1).max(1);
+        let before = rows(drawn).saturating_sub(held);
+        let from = ends(drawn).nth(before.saturating_sub(1)).unwrap_or(0);
+        let said = format!(
+            "{} rows came before these, and aren't kept here",
+            grouped(before)
+        );
+        let room = self.wide.map(|wide| wide.saturating_sub(2 * EDGE).max(1));
+        let said = Marked::plain(&room.map_or(said.clone(), |room| cut(&said, room)));
+        let mut newest = Vec::with_capacity(drawn.len() - from);
+        for piece in broken(&said.text, room.unwrap_or(0)) {
+            row(Kind::Missing, &said, piece, inks, &mut newest)?;
+        }
+        newest.extend_from_slice(&drawn[from..]);
+        Ok(newest)
+    }
+
+    /// Draws the lines of the page that weren't drawn yet, each row
+    /// ended as `row` ends one, and takes them as written.
+    fn draw(&mut self, lines: &[Line], inks: &Inks, out: &mut Vec<u8>) -> io::Result<()> {
         let room = self.wide.map(|wide| wide.saturating_sub(2 * EDGE).max(1));
         let mut above = self.lines.last();
         let gained = &lines[self.lines.len()..];
@@ -239,8 +316,33 @@ impl Shown {
             above = Some(line);
         }
         self.lines.extend_from_slice(&lines[self.lines.len()..]);
-        out.flush()
+        Ok(())
     }
+}
+
+/// Where each row of what was `drawn` ends: the place after it.
+fn ends(drawn: &[u8]) -> impl Iterator<Item = usize> + '_ {
+    let ended = |at: &usize| drawn[*at..].starts_with(b"\r\n");
+    (0..drawn.len()).filter(ended).map(|at| at + 2)
+}
+
+/// How many rows were `drawn`: every row is ended, one that holds
+/// nothing too.
+fn rows(drawn: &[u8]) -> usize {
+    ends(drawn).count()
+}
+
+/// A count as it's read, its thousands apart.
+fn grouped(count: usize) -> String {
+    let digits = count.to_string();
+    let mut grouped = String::with_capacity(digits.len() + digits.len() / 3);
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at).is_multiple_of(3) {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    grouped
 }
 
 /// Writes one row of a line of `kind`, the `piece` of it the row
@@ -579,6 +681,42 @@ mod tests {
         assert_eq!(written(&mut shown, &talk, &INKS), "", "nothing new again");
         shown.anew();
         assert_eq!(written(&mut shown, &talk, &INKS), whole, "asked for anew");
+    }
+
+    #[test]
+    fn a_page_longer_than_its_terminal_keeps_is_its_newest_rows_under_how_many_came_before() {
+        let said = |nth: usize| replied(&format!("e{nth}"), &format!("reply {nth}"));
+        let rows = |from: usize, to: usize| -> String {
+            let rows = (from..=to).map(|nth| format!(" reply {nth}{END}"));
+            rows.collect::<Vec<_>>().concat()
+        };
+        let before = |count: &str| {
+            let ink = "\u{1b}[38;5;7m";
+            format!("{ink} {count} rows came before these, and aren't kept here{END}")
+        };
+        let mut talk = page(&(1..=12).map(said).collect::<Vec<_>>());
+        // A terminal that keeps ten rows is written eight under the
+        // count: a tenth of what it keeps is left for what's gained.
+        let mut shown = Shown::default();
+        shown.keeping(Some(10));
+        let newest = format!("{}{}", before("4"), rows(5, 12));
+        assert_eq!(written(&mut shown, &talk, &INKS), newest, "its newest");
+        // A row gained that the terminal keeps is written on.
+        talk.take(&said(13).to_string());
+        assert_eq!(
+            written(&mut shown, &talk, &INKS),
+            rows(13, 13),
+            "a row gained"
+        );
+        // One more would scroll the count off: the page is cut again.
+        talk.take(&said(14).to_string());
+        let again = format!("{CLEARED}{}{}", before("6"), rows(7, 14));
+        assert_eq!(written(&mut shown, &talk, &INKS), again, "cut again");
+        // Told nothing of what's kept, every row is written.
+        let whole = written(&mut Shown::default(), &talk, &INKS);
+        assert_eq!(whole, rows(1, 14), "a page written whole");
+        assert_eq!(grouped(1_234_567), "1,234,567");
+        assert_eq!(grouped(999), "999");
     }
 
     #[test]

@@ -172,6 +172,32 @@ fn a_session_with_no_log_on_this_machine_ends_it_as_not_found() {
     let unasked = asked(&folder, "s1").arg("--node").output();
     let unasked = unasked.expect("it runs");
     assert_eq!(unasked.status.code(), Some(64), "an option it doesn't take");
+    let unasked = asked(&folder, "s1").args(["--keeps", "many"]).output();
+    let unasked = unasked.expect("it runs");
+    assert_eq!(unasked.status.code(), Some(64), "rows that are no count");
+}
+
+#[test]
+fn a_record_longer_than_its_terminal_keeps_says_how_many_rows_came_before() {
+    let folder = Folder::of("long");
+    let log = folder.0.join("--src--/2026-12-10T21-36-00-000Z_s1.jsonl");
+    fs::create_dir_all(log.parent().expect("a log is in a folder")).expect("its folder");
+    let said = |nth: usize| {
+        let text = format!("reply {nth}");
+        json!({"type": "message", "id": format!("e{nth}"), "message":
+            {"role": "assistant", "content": [{"type": "text", "text": text}]}})
+    };
+    let lines: Vec<String> = (1..=12).map(|nth| format!("{}\n", said(nth))).collect();
+    fs::write(&log, lines.concat()).expect("a log is written");
+    let mut asked = asked(&folder, "s1");
+    asked.args(["--keeps", "10"]);
+    let mut running = Running::start(asked);
+    running.until("reply 12");
+    let first = running.written.first().expect("a first row");
+    let before = "4 rows came before these, and aren't kept here";
+    assert!(first.contains(before), "its first row: {first:?}");
+    let oldest = running.written.iter().any(|row| row.contains("reply 4"));
+    assert!(!oldest, "a row not kept was written: {:?}", running.written);
 }
 
 #[test]
