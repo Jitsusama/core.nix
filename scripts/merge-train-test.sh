@@ -1907,7 +1907,7 @@ PATH="${work}/odd-train:${PATH}" rode goes "riding ${odd_swept:0:12}" \
 played odd-train "a train is made though one a shell would run can't be deleted"
 for each in \
   "merge-train: what git said of that branch holds its name, so it isn't said here." \
-  "merge-train: couldn't delete that spent train." \
+  "merge-train: couldn't delete that spent train, which origin listed at ${unread_after:0:12}." \
   "merge-train: whether that branch still stands isn't known: origin couldn't be read after."; do
   if [[ ${said} != *"${each}"* ]]; then
     echo "FAIL a spent train whose name a shell would run is swept unnamed" \
@@ -1941,7 +1941,7 @@ PATH="${work}/odd-stands:${PATH}" rode goes "riding ${odd_stood:0:12}" \
 played odd-stands "a train is made though one a shell would run stands undeleted"
 for each in \
   "merge-train: what git said of that branch holds its name, so it isn't said here." \
-  "merge-train: couldn't delete that spent train."; do
+  "merge-train: couldn't delete that spent train, which origin listed at ${unread_after:0:12}."; do
   if [[ ${said} != *"${each}"* ]]; then
     echo "FAIL a spent train whose name a shell would run is unnamed" \
       "where it stands after a refused delete (${each}): ${said}" >&2
@@ -1989,7 +1989,8 @@ for read_as in C C.UTF-8; do
     "a train is made though trains of every letter stand (${read_as})" \
     make "${letters_head}"
   played letters "a train is made though trains of every letter stand"
-  unnamed=$(grep -c "couldn't delete that spent train" <<< "${said}")
+  listed="that spent train, which origin listed at ${unread_after:0:12}."
+  unnamed=$(grep -c "couldn't delete ${listed}" <<< "${said}" || true)
   if [[ ${said} != *"couldn't delete the spent ${every}."* ]] ||
     ((unnamed != ${#others[@]})) || [[ ${said} == *"train/letters-0"* ]]; then
     echo "FAIL a spent train of every plain letter is said by name, and" \
