@@ -136,7 +136,7 @@ function storeOf(record: Fields): Store | null {
     alone: count(kind, "alone_bytes") ?? 0,
     shared: count(kind, "shared_bytes") ?? 0,
     madeBy: text(kind, "made_by") ?? "",
-    whatFor: text(kind, "for") ?? text(kind, "what_for") ?? "",
+    whatFor: text(kind, "for") ?? "",
   }));
   keepers.sort((one, other) => other.alone - one.alone);
   return {

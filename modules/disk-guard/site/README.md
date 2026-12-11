@@ -14,7 +14,7 @@ sites' kit by [`site.nix`][site], which leaves this note behind.
 | `model.ts`   | the daemon's records read as each disk's account           |
 | `kept.ts`    | what the guard keeps beside its count: the days, the store |
 | `read.ts`    | the guards a record's sizes and lists are read through     |
-| `words.ts`   | sizes, moments and the sentence the page opens on          |
+| `words.ts`   | sizes, moments, its opening sentence, its address's disk   |
 | `hold.ts`    | the hold in section: the crates stowed, and the drawing    |
 | `draw.ts`    | the manifest's rows, the log and the stores, as markup     |
 | `index.html` | the page; `site.css`, `hold.css`, `manifest.css`, `log.css` and `keys.css` its styles |

@@ -223,7 +223,12 @@ as the one he was in last though he never gave it the keys; and unless `:b`
 with the number of the buffer whose session the node brings back, typed
 before the buffers are listed, says it isn't up yet and why, which takes the
 portal asking the node what became of the buffers it kept as it opens, and
-not only once he lists them; and unless `:q` and Return close the window.
+not only once he lists them; unless `:restart` and Return leave the same
+kitty showing the same cell in Normal, the journal told that he started the
+portal again and then of an opening on the cell the window before it opened
+on, which takes the program his login finds taking the place of the one
+running, in its terminal, as that command starts his editor again; and
+unless `:q` and Return close the window that program holds.
 
 Then a fourth is run in a kitty of its own with the address of a cell, the
 one whose session's log is written here as pi writes its own, and the walk
@@ -408,6 +413,12 @@ WAITS = "waits to start"
 ASKS_FOR_THAT = ":b 3"
 NOT_UP = "isn't up yet"
 WHY = "short of memory"
+# The command that starts the portal again in its own window, what the
+# journal is told of the window that command ended, and how an entry that
+# says a window opened begins.
+RESTARTS = ":restart"
+STARTED_AGAIN = "\nPORTAL_ENDED=he started it again\n"
+OPENED_ON = "MESSAGE=opened on "
 # A row of the list over the command line once `:bu` is typed, which is a
 # command that name could be and what it does, and a row of it once `:b `
 # is, which is the second buffer by its address and its name.
@@ -481,7 +492,7 @@ NO_LOOK = "no look has come from the node"
 CELL = "insert"
 FINDER = "Cells"
 # The other keys his editor begins typing with on a line, each as it is typed.
-TYPES = ("I", "A", "gi")
+TYPES = ("I", "A", "gi", "gI")
 # Every mode the portal's line names, and what the row under it opens with
 # while something is typed there: a command, a search either way, or a place
 # asked for.
@@ -2208,7 +2219,44 @@ def to_a_look_s_cell(desk: Desk, pictures: Path, before: str, led_to: str) -> No
     held(lambda: not shows(ITS_SCREEN) and opens(NORMAL), ":q and Return hadn't put the looks away")
 
 
-def asked_for_at_once(desk: Desk, pictures: Path, left: str) -> None:
+def started_again(desk: Desk, pictures: Path, said: list[str], title: str) -> None:
+    """Type `:restart` and Return, and hold the same kitty to the same cell under a new portal.
+
+    The portal installed takes the place of the one running, in the terminal that one
+    gave back. Kitty's screen can't tell one program from the next where both draw the
+    same cell, so the journal tells them apart: the window he ended says it was started
+    again, and an opening is said after it, on the cell the one before it opened on.
+    """
+    held = desk.held
+
+    def opened() -> list[str]:
+        return [entry.splitlines()[0] for entry in said if entry.startswith(OPENED_ON)]
+
+    def again() -> bool:
+        ends = [nth for nth, entry in enumerate(said) if STARTED_AGAIN in entry]
+        return bool(ends) and any(entry.startswith(OPENED_ON) for entry in said[ends[-1] + 1 :])
+
+    before = opened()
+    press(RESTARTS)
+    held(lambda: under(desk.listening) == RESTARTS, "the line didn't hold :restart as typed")
+    press("-k", "Return")
+    held(
+        again,
+        ":restart and Return hadn't told the journal he started the portal again, then of a "
+        f"window opened after it: {said!r}",
+    )
+    held(
+        lambda: opened()[-1] == before[-1] and len(opened()) == len(before) + 1,
+        f"the portal started again hadn't opened once, on the cell the one before it did: {said!r}",
+    )
+    held(lambda: titles() == [title], f"the window started again wasn't titled {title!r}")
+    held(lambda: desk.opens(NORMAL), "the portal started again hadn't opened in Normal")
+    if desk.shows(FINDER):
+        sys.exit(f"a finder floated over the cell started again on:\n{screen(desk.listening)}")
+    shot(pictures, "31a-started-again")
+
+
+def asked_for_at_once(desk: Desk, pictures: Path, said: list[str], left: str) -> None:
     """Hold a portal just opened to saying a kept buffer of no cell isn't up yet, asked first.
 
     The cell he was in last is the one `:Sprout` opened in the window before,
@@ -2229,6 +2277,7 @@ def asked_for_at_once(desk: Desk, pictures: Path, left: str) -> None:
         "a window just opened hadn't said, at his first key, that a buffer it kept isn't up yet",
     )
     shot(pictures, "31-not-up-yet-at-his-first-key")
+    started_again(desk, pictures, said, left)
     desk.closed()
 
 
@@ -2437,7 +2486,7 @@ def main() -> None:
         # The third opens on the work the second started, with the buffers
         # that one kept: two of them have no cell, and one of those returns.
         sprouted = f"{mark} {SPROUTED}"
-        windowed(serving, socket, lambda desk: asked_for_at_once(desk, pictures, sprouted))
+        windowed(serving, socket, lambda desk: asked_for_at_once(desk, pictures, said, sprouted))
         # The fourth is asked for a cell by its address, the one whose
         # session's log is written here, and reads that session's record.
         own = f"{mark} {ITS_OWN}"

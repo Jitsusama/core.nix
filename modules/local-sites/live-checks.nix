@@ -246,21 +246,42 @@ onLinux {
   # while the reader's row keeps its place, its fold and the keys, through
   # a reading that draws it afresh too, what has gone since the count said
   # with the cargo kept under the water, its moments said again as the
-  # clock moves with nothing told, no disk drawn once its record goes,
+  # clock moves with nothing told, the hold drawn again for the room a
+  # narrowed window leaves, no disk drawn once its record goes,
   # broken while the daemon is away with the account kept and live once
   # it's back, stale once the server goes, a daemon never reached said
   # unheard with no disk drawn, as none running on this machine where its
   # socket isn't there and as not answering, with why and no path, where
-  # its socket refuses, and live once a daemon answers there, what it said
+  # its socket refuses, live and as it opens once a daemon answers there
+  # with no disk yet, and drawn once it tells one, what it said
   # of a machine that runs none kept while the server is away, the server
   # back while the daemon is gone said over the account with why and no
   # path, a record it can't read said so, the disk
   # shown named wherever it might be taken for another, a line of the feed
   # the page couldn't take said until the records come whole again, a path
   # or a folder's name an older daemon tells drawn nowhere, a record's
-  # words drawn as words, its keys, from either end, and a tap on those the
-  # list its head's "?" opens names, a second disk as a place to go and one no longer told said
-  # so, within its budget, and the web-design skill's page checks passing
+  # words drawn as words, a record whose mount opens on no slash said
+  # unread and offered as no place,
+  # its keys, from either end, and a tap on j, k, a,
+  # g or G in the list its head's "?" opens, a second disk as a place to go,
+  # one told later moving nothing with the disks' row under the head and
+  # over the hold's first ink, nine on that one line, which scrolls within
+  # itself and brings in the place of the disk shown and no other, one
+  # wider than the row to its start, as where Shift+Tab reaches one from
+  # the place after it, with no scrollbar asked for and a
+  # place the row cuts brought wholly in once Tab reaches it, its ring
+  # inside its box, and nothing brought in under a press on such a place,
+  # the row clear of the drawing's words however full the disk
+  # shown, as where they stand highest, an address naming no disk by
+  # words on no slash, by a name holding a control or a mark of format
+  # or by one too long, a name from the root that no disk has said
+  # back cut with the account off the page, which bounds what a link can
+  # do and refuses it nothing, and forgotten once its address holds no
+  # fragment, a told disk kept through Back to that address and
+  # said by name once it goes under it,
+  # a disk asked for and unread said as that,
+  # one no longer told
+  # said so, within its budget, and the web-design skill's page checks passing
   # at two widths in both looks with nothing logged. The feed is the one
   # disk.nix declares,
   # so the server under test passes the page what a machine's does: each

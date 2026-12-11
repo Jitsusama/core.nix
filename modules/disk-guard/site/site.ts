@@ -1,14 +1,15 @@
-// The disk's page: every gigabyte on a disk, drawn first as a ship's hold
-// in section, each class a crate stowed to scale under Joel's load line,
-// then listed as a manifest, the class holding most first, each against
-// what it may hold; then what the drives were written and how worn they
-// are, and what keeps the Nix store. It watches the disk-account daemon's
-// records over the sites' server, so the disk's own figures move as the
-// daemon reads them, and its standing line says whether what it shows is
-// live, when the disk was read and when its classes were counted. Those
-// moments are said against the clock, so they are said again each minute,
-// whether or not the feed speaks. Nothing on it changes anything: nothing
-// is cleared for being over a line.
+// The disk's page: every gigabyte on a disk, said in one sentence under the
+// title, drawn under the head as a ship's hold in section, each class a
+// crate stowed to scale under Joel's load line, then listed as a manifest,
+// the class holding most first, each against what it may hold; then what
+// the drives were written and how worn they are, and what keeps the Nix
+// store. It watches the disk-account daemon's records over the sites'
+// server, so the disk's own figures move as the daemon reads them, and its
+// standing line says whether what it shows is live, when the disk was read
+// and when its classes were counted. Those moments are said against the
+// clock, so they are said again each minute, whether or not the feed
+// speaks. Nothing on it changes anything: nothing is cleared for being over
+// a line.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { keyed } from "../../local-sites/kit/keyed.ts";
@@ -19,17 +20,24 @@ import { closing, pressable, stepped } from "../../local-sites/kit/steps.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { caveatOf, linesOf, logOf, notesOf, rowOf, storesOf, sumOf } from "./draw.ts";
 import { escaped, holdOf } from "./hold.ts";
-import { type Account, accountsOf, type Cargo, overOf, pastALine } from "./model.ts";
+import { type Account, accountsOf, type Cargo, overOf, pastALine, wentUnread } from "./model.ts";
 import {
+  addressOf,
   headline,
   lede,
+  listed,
+  mountSaid,
+  NONE_HERE,
+  namedBy,
   runsNone,
+  SERVER_AWAY,
   share,
   stamps,
   standingOf,
   unheardSaid,
   unheardStands,
   unreached,
+  wantedAt,
 } from "./words.ts";
 
 /** The element `selector` finds, which the page's markup always holds. */
@@ -48,8 +56,6 @@ function found<T extends Element>(selector: string, kind: new () => T): T {
 function unheard(reason: string): string {
   return `<span id="said">Not hearing the disk's account.</span> ${escaped(unheardSaid(reason))}`;
 }
-/** The part of the page's address that names a disk, before its mount. */
-const DISK = "#disk=";
 /** Where the disk the page is of by default is mounted: the one it needn't name. */
 const ROOT = "/";
 /** A minute, in milliseconds: how often what's said against the clock is said again. */
@@ -63,13 +69,6 @@ const disks = found("#disks", HTMLElement);
 const waiting = found("#waiting", HTMLParagraphElement);
 /** What the page's middle says while no disk is drawn, as it opened: one will show here. */
 const WAITING = waiting.innerHTML;
-/**
- * What it says there on a machine that runs no daemon, where none will. It names no command:
- * a machine without the daemon needn't have the guard's either.
- */
-const NONE_HERE = "The disk's account shows on a machine that runs its daemon.";
-/** What the standing line says with no disk drawn while the sites' server itself is away. */
-const SERVER_AWAY = "Not reaching the sites' server. Trying again.";
 const parts = found("#parts", HTMLDivElement);
 const caveat = found("#caveat", HTMLParagraphElement);
 const manifest = found("#manifest", HTMLUListElement);
@@ -97,6 +96,8 @@ let heard: string | undefined;
 let heardNow = false;
 // The row the keys are on, by its key, once the reader has stepped to one.
 let cursor: string | null = null;
+// The disk whose place the disks' row last brought into its view, by its mount.
+let placedAt: string | undefined;
 // What each row was last drawn from, so a reading redraws only the rows it moved.
 const drawn = new Map<string, string>();
 // What each other part was last drawn from, so a reading that moved none of it writes nothing.
@@ -105,18 +106,6 @@ const written = new WeakMap<Element, string>();
 /** Now, in seconds since 1970, as the records count time. */
 function now(): number {
   return Math.floor(Date.now() / 1000);
-}
-
-/** The mount `hash` names, or nothing where it names no disk or one that can't be read. */
-function namedBy(hash: string): string | undefined {
-  if (!hash.startsWith(DISK)) {
-    return undefined;
-  }
-  try {
-    return decodeURIComponent(hash.slice(DISK.length));
-  } catch {
-    return undefined;
-  }
 }
 
 // The disk the reader last asked for by the page's address. It is kept apart from the
@@ -132,7 +121,7 @@ function chosen(): Account | undefined {
   return wanted === undefined ? accounts[0] : accounts.find((account) => account.mount === wanted);
 }
 
-/** Whether the reader asked for a disk the daemon tells nothing of, while it tells others. */
+/** Whether the reader asked for a disk the page holds no account of, while it holds others. */
 function missing(): boolean {
   return wanted !== undefined && accounts.length > 0 && chosen() === undefined;
 }
@@ -149,26 +138,26 @@ function placed(): boolean {
   return accounts.length > 0 && (accounts.length > 1 || other || unread.length > 0 || missing());
 }
 
-/** `names` as a sentence lists them: "a", "a and b", "a, b and c". */
-function listed(names: readonly string[]): string {
-  const last = names.at(-1) ?? "";
-  return names.length < 2 ? last : `${names.slice(0, -1).join(", ")} and ${last}`;
-}
-
-/** The page's address for the disk at `mount`. */
-function addressOf(mount: string): string {
-  return `${DISK}${encodeURIComponent(mount)}`;
-}
-
 /**
- * What the page says of a disk asked for that the daemon tells nothing of: that it
- * doesn't, in the sentence's place, and the disks it does tell, each a place to go.
+ * What the page says of a disk asked for that it holds no account of, in the sentence's
+ * place, then the disks it does hold, each a place to go. Where the daemon tells nothing
+ * of the disk, it says so. Where the daemon's record of it came and read into no account,
+ * it says the page couldn't read it, and points at no other line: the standing line says
+ * what couldn't be read on its own. The mount is the address's words, a link's to choose
+ * within what `namedBy` bounds, so it is said back cut and isolated, as the sibling pages
+ * isolate words from outside: whatever direction its letters set ends where the name
+ * ends, short of the sentence's own full stop.
  */
 function unheardOf(mount: string): string {
-  const told = accounts.map(
-    (each) => `<a href="${addressOf(each.mount)}"><code>${escaped(each.mount)}</code></a>`,
+  const told = listed(
+    accounts.map(
+      (each) => `<a href="${addressOf(each.mount)}"><code>${escaped(each.mount)}</code></a>`,
+    ),
   );
-  return `<span id="said">No account of <code>${escaped(mount)}</code>.</span> Its daemon tells nothing of the disk this address names, which may be unmounted. It tells of ${listed(told)}.`;
+  const asked = `<bdi><code>${escaped(mountSaid(mount))}</code></bdi>`;
+  return wentUnread(unread, mount)
+    ? `<span id="said">Couldn't read the account of ${asked}.</span> Its daemon tells of the disk this address names, in a record this page couldn't read. It tells of ${told} too.`
+    : `<span id="said">No account of ${asked}.</span> Its daemon tells nothing of the disk this address names, which may be unmounted. It tells of ${told}.`;
 }
 
 /** Writes `markup` into `element` only when it differs from what was last written there. */
@@ -217,7 +206,7 @@ function sayWhen(): void {
 
 /**
  * The words under the title and the stamps of a page with no disk drawn: of a disk asked
- * for that the daemon doesn't tell, of a daemon the watch broke on, or as the page opened.
+ * for that it holds no account of, of a daemon the watch broke on, or as the page opened.
  * Both the watch's states and each drawing come here, so neither says another thing.
  */
 function sayNone(): void {
@@ -285,6 +274,21 @@ function drawDisks(account: Account | undefined): void {
     return `<a href="${addressOf(each.mount)}"${here}><kbd>${at + 1}</kbd> <code>${escaped(each.mount)}</code> <span class="figure">${full}</span></a>`;
   });
   settle(disks, places.join(""));
+  // The row is one line that scrolls within itself where its places outrun it, so the
+  // place of a disk newly shown is brought to its middle, the places each side of it in
+  // view, or to the row's start where the place is wider than the row, so its digit and
+  // its mount's opening show and never its middle with both ends cut. Only then: a
+  // reading that shows the same disk leaves the row where the reader left it. While no
+  // place is the disk shown's none is remembered, so a disk that went and is told again
+  // is brought in again. A window narrowed and a disk told later bring nothing in.
+  const place = disks.querySelector<HTMLElement>("[aria-current]");
+  if (place === null) {
+    placedAt = undefined;
+  } else if (account?.mount !== placedAt) {
+    placedAt = account?.mount;
+    const centred = place.offsetLeft - (disks.clientWidth - place.offsetWidth) / 2;
+    disks.scrollLeft = Math.min(place.offsetLeft, centred);
+  }
 }
 
 /**
@@ -465,11 +469,25 @@ ledeLine.addEventListener("click", (event) => {
   }
 });
 
+// A place the keyboard's focus reaches is brought wholly into the row. A browser brings in
+// one that stood wholly out of it, and leaves one that stood partly in it cut, its ring
+// with it. One wider than the row is brought to its start, as `drawDisks` brings it: by
+// the nearer edge, a place reached backwards would show its end and no digit. A press
+// brings nothing in: the row would move under the pointer before its click.
+disks.addEventListener("focusin", (event) => {
+  const place = event.target instanceof Element ? event.target.closest("a:focus-visible") : null;
+  place?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (place instanceof HTMLElement && place.offsetWidth > disks.clientWidth) {
+    disks.scrollLeft = place.offsetLeft;
+  }
+});
+
 // Only an address that names a disk changes the disk shown. Any other, as the skip
-// link's #main, leaves it, so following one never swaps the disk under the reader.
+// link's #main, leaves it, so following one never swaps the disk under the reader, and
+// one with no fragment forgets a name that no told disk has (`wantedAt`, words.ts).
 addEventListener("hashchange", () => {
-  const mount = namedBy(location.hash);
-  if (mount === undefined || mount === wanted) {
+  const mount = wantedAt(location.hash, wanted, chosen() !== undefined);
+  if (mount === wanted) {
     return;
   }
   wanted = mount;
@@ -499,7 +517,18 @@ new ResizeObserver(() => {
 
 themeSwitch();
 
-// A tap on a key the list of keys names does what typing it does, for a reader with no
-// keyboard: that list closes first, and the row stepped to holds the keys after, as after
-// a key typed.
-pressable("#keys dt kbd", closing(keys, { j: () => move(1), k: () => move(-1), a: toOver }));
+// A tap on j, k, a, g or G in the list of keys does what typing it does, for a reader with
+// no keyboard: that list closes first, and the row stepped to holds the keys after, as
+// after a key typed. The digits take no tap: a digit answers only where the disks are
+// places to go, and a key that may do nothing is no target to offer a finger (steps.ts).
+// Return and the keys that open the list only name a key.
+pressable(
+  "#keys dt kbd",
+  closing(keys, {
+    j: () => move(1),
+    k: () => move(-1),
+    a: toOver,
+    g: () => move(Number.NEGATIVE_INFINITY),
+    G: () => move(Number.POSITIVE_INFINITY),
+  }),
+);
