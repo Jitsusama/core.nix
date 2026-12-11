@@ -17081,7 +17081,10 @@ struct LeftToTheirs {
     names: Option<BTreeSet<String>>,
     /// How many lines were left.
     many: usize,
-    /// The first left, by its id, and the name it was said under.
+    /// The first left, by its id, and the name it was said under:
+    /// the least id among them, the oldest by its stamp, whatever
+    /// order they were left in, since lines held back until an end
+    /// says what it declares are sent in no order a link keeps.
     first: Option<(String, String)>,
 }
 
@@ -17090,8 +17093,9 @@ impl LeftToTheirs {
     fn leave(&mut self, id: &str, body: &Value) {
         let from = body.get("from").and_then(Value::as_str);
         self.many += 1;
-        self.first
-            .get_or_insert_with(|| (id.to_owned(), from.unwrap_or_default().to_owned()));
+        if (self.first.as_ref()).is_none_or(|(first, _)| id < first.as_str()) {
+            self.first = Some((id.to_owned(), from.unwrap_or_default().to_owned()));
+        }
     }
 }
 
