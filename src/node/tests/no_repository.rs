@@ -33,8 +33,10 @@ fn this_account() -> u32 {
     rustix::process::geteuid().as_raw()
 }
 
-/// An account that is neither this process's nor one the machine's
-/// records hold, so nothing is known of what it may enter.
+/// An account that is not this process's: a number picked by
+/// arithmetic from the top of the range, where machines keep none.
+/// Nothing here reads the machine's records to prove it unheld, and no
+/// case needs it to be: the node only compares it with its own.
 fn another_account() -> u32 {
     u32::MAX - 2 - this_account() % 2
 }
@@ -219,5 +221,161 @@ async fn a_start_naming_any_other_folder_it_hasnt_has_nothing_made() {
         fs::symlink_metadata(theirs.join(".local")).is_err()
             && fs::symlink_metadata(dir.path().join("whole")).is_err(),
         "and nothing was made for any of them"
+    );
+}
+
+// The link case above lays its link at `.local/state` alone. A link
+// is refused wherever it stands on the way: at the first part below
+// home, at the root the folders are made under, and as the sprout's
+// own folder, each naming the link with nothing made where it leads.
+#[tokio::test]
+async fn a_link_at_any_part_of_the_way_refuses_the_start_naming_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let named = own("0badcafe");
+    for (case, at) in [
+        ("first", PathBuf::from(".local")),
+        ("root", PathBuf::from(".local/state/mycelium-sprouts")),
+        ("own", named.clone()),
+    ] {
+        let apart = dir.path().join(case);
+        fs::create_dir_all(&apart).expect("made");
+        let (link, theirs) = skiff_launching_as(&apart, this_account());
+        let elsewhere = apart.join("elsewhere");
+        fs::create_dir_all(&elsewhere).expect("where the link leads");
+        let linked = theirs.join(&at);
+        fs::create_dir_all(linked.parent().expect("above it")).expect("made");
+        std::os::unix::fs::symlink(&elsewhere, &linked).expect("a link on the way");
+        match link.relayed("tern", sprouts_in(&named)).await {
+            Err(why) => assert!(
+                why.ends_with(&format!(
+                    "{} is a link, and nothing is made through one",
+                    linked.display()
+                )) && began_nothing_here(&why, "skiff", Some(&named)),
+                "a link at {at:?} is named: {why}"
+            ),
+            other => panic!("a link at {at:?} refuses it: {other:?}"),
+        }
+        assert_eq!(
+            fs::read_dir(&elsewhere).expect("read").count(),
+            0,
+            "and nothing is made where the link at {at:?} leads"
+        );
+    }
+}
+
+// «Each part it made» is all the first case shows: every part there
+// is the node's own making. A part that stood before the sprout is
+// entered as it stands, its bits left as they were, and only what the
+// node makes below it is closed to other accounts.
+#[tokio::test]
+async fn a_part_that_stood_before_is_entered_with_its_bits_left_as_they_were() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, theirs) = skiff_launching_as(dir.path(), this_account());
+    let named = own("0badcafe");
+    let stood = theirs.join(".local");
+    fs::create_dir_all(&stood).expect("made");
+    fs::set_permissions(&stood, fs::Permissions::from_mode(0o755)).expect("opened wider");
+    match link.relayed("tern", sprouts_in(&named)).await {
+        Ok(Response::Started(started)) => assert_eq!(started.folder, theirs.join(&named)),
+        other => panic!("it starts below a part that stood: {other:?}"),
+    }
+    assert_eq!(
+        open_to(&stood),
+        0o755,
+        "the part that stood keeps its bits: the node closes what it makes alone"
+    );
+    for made in [
+        ".local/state",
+        ".local/state/mycelium-sprouts",
+        ".local/state/mycelium-sprouts/sprout-1796972400000-0badcafe",
+    ] {
+        assert_eq!(
+            open_to(&theirs.join(made)),
+            0o700,
+            "what it made below is closed to every other account: {made}"
+        );
+    }
+}
+
+// A part the node may not make in refuses the start, naming the part
+// and why, with nothing begun. An account that may write anywhere, as
+// root, is stopped by no bits, so this case shows nothing there.
+#[tokio::test]
+async fn a_part_that_cant_be_made_refuses_the_start_naming_it() {
+    if this_account() == 0 {
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, theirs) = skiff_launching_as(dir.path(), this_account());
+    let named = own("0badcafe");
+    let shut = theirs.join(".local");
+    fs::create_dir_all(&shut).expect("made");
+    fs::set_permissions(&shut, fs::Permissions::from_mode(0o500)).expect("shut to writes");
+    let answered = link.relayed("tern", sprouts_in(&named)).await;
+    fs::set_permissions(&shut, fs::Permissions::from_mode(0o700)).expect("opened again");
+    match answered {
+        Err(why) => assert!(
+            why.contains(&format!(
+                "{}, which it makes for work with no repository: {} can't be made: ",
+                theirs.join(&named).display(),
+                shut.join("state").display()
+            )) && began_nothing_here(&why, "skiff", Some(&named)),
+            "it names the part it couldn't make: {why}"
+        ),
+        other => panic!("a part that can't be made refuses it: {other:?}"),
+    }
+    assert_eq!(
+        fs::read_dir(&shut).expect("read").count(),
+        0,
+        "and nothing was made"
+    );
+}
+
+// Where the launcher runs the start as another account, the node
+// makes nothing, and names the folder only where it stands already,
+// as one that account's own session made: the start then names it to
+// the launcher as asked, rather than naming none.
+#[tokio::test]
+async fn a_folder_that_stands_is_named_where_its_launcher_runs_it_as_another_account() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, theirs) = skiff_launching_as(dir.path(), another_account());
+    let named = own("0badcafe");
+    fs::create_dir_all(theirs.join(&named)).expect("it stands");
+    let wider = open_to(&theirs.join(".local"));
+    match link.relayed("tern", sprouts_in(&named)).await {
+        Ok(Response::Started(started)) => assert_eq!(
+            started.folder,
+            theirs.join(&named),
+            "in the folder that stands, named as asked"
+        ),
+        other => panic!("a sprout whose folder stands starts on a room: {other:?}"),
+    }
+    assert_eq!(
+        open_to(&theirs.join(".local")),
+        wider,
+        "and the node changes nothing on the way there"
+    );
+}
+
+// Sprouts' folders were once to be made within the node's own
+// records, at `.local/state/mycelium/sprouts`. No build makes that
+// root: a start naming it is refused as a folder the machine hasn't,
+// and the records' folder is left unmade. Should this red, a build
+// makes folders within what the node trusts.
+#[tokio::test]
+async fn no_folder_is_made_within_the_nodes_own_records() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, theirs) = skiff_launching_as(dir.path(), this_account());
+    let within = PathBuf::from(".local/state/mycelium/sprouts/sprout-1796972400000-0badcafe");
+    match link.relayed("tern", sprouts_in(&within)).await {
+        Err(why) => assert!(
+            start::lacks_folder(&why, "skiff", &within),
+            "the root within the node's records is refused as a folder it hasn't: {why}"
+        ),
+        started => panic!("the root within the node's records is refused: {started:?}"),
+    }
+    assert!(
+        fs::symlink_metadata(theirs.join(".local")).is_err(),
+        "and nothing is made on the way to it"
     );
 }

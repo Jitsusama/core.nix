@@ -1029,8 +1029,14 @@ areas sharing one would hide one from a reader:
   each part it makes closed to other accounts, begins the start
   there, and finds it again where the same sprout is begun again. A
   link on the way, or a file, refuses the start, naming the part,
-  with nothing made where the link leads. Where the launcher runs
+  with nothing made where the link leads, wherever on the way the
+  link stands: the first part below home, the root the folders are
+  made under, or the sprout's own folder. A part that stood before
+  is entered with its bits left as they were, and one the node may
+  not make in refuses the start, naming it. Where the launcher runs
   the start as another account than the node's, as a room's does,
-  nothing is made and it begins in that account's home. Any other
-  folder the machine hasn't is refused as ever, and a start that
-  isn't strict begins at home, each with nothing made.
+  nothing is made and it begins in that account's home, or in the
+  folder asked for where that stands already. Any other folder the
+  machine hasn't is refused as ever, one within the node's own
+  records among them, and a start that isn't strict begins at
+  home, each with nothing made.
