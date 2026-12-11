@@ -1103,6 +1103,75 @@ mod tests {
         );
     }
 
+    // 11 December 2026: `by` was refused in every steer but an ordered
+    // carry, so a steer from the machine could not carry the `by` the
+    // harness keeps of one, and a program of the machine's could not
+    // name itself in what it said.
+    #[test]
+    fn a_steer_from_the_machine_may_name_the_program_that_wrote_it() {
+        for said in [
+            json!({"text": "carry on", "from": "machine", "by": "launcher"}),
+            json!({"act": "pause", "from": "machine", "by": "nix-offload-2"}),
+            json!({"text": "carry on", "from": "machine", "by": "a".repeat(40)}),
+            // A carry that claims no person, so no line is kept of it.
+            json!({"act": "carry", "to": "tern", "from": "machine", "by": "launcher"}),
+            // A wake is taken with it and writes nothing, as any wake.
+            json!({"act": "wake", "from": "machine", "by": "launcher"}),
+        ] {
+            let steer = Steer::new("AB12", &said).expect("a machine's steer names its program");
+            assert_eq!(
+                Value::Object(steer.body.clone()),
+                said,
+                "the program it names is held with the rest"
+            );
+            assert!(!claims_the_person(&said), "{said} claims no person");
+        }
+        let refused = |said: Value| Steer::new("AB12", &said).err();
+        // As before this word: a `by` beside any other `from`, and a
+        // `why`, whatever the `by` beside it.
+        let before = "only an ordered carry says who ordered it and why";
+        for said in [
+            json!({"text": "carry on", "by": "launcher"}),
+            json!({"text": "carry on", "from": "joel", "by": "launcher"}),
+            json!({"text": "carry on", "from": "person", "by": "launcher"}),
+            json!({"text": "carry on", "from": "QUAY", "by": "launcher"}),
+            json!({"text": "carry on", "from": "Machine", "by": "launcher"}),
+            json!({"text": "carry on", "from": "machine", "by": "launcher", "why": "a reopen"}),
+            json!({"text": "carry on", "from": "machine", "by": 7, "why": "a reopen"}),
+        ] {
+            assert_eq!(refused(said.clone()).as_deref(), Some(before), "{said}");
+        }
+        // A `by` beside `machine` that can be no program's name.
+        let shape = "a steer from the machine names the program that wrote it, as `by`: a \
+                     lower-case letter, then at most 39 lower-case letters, digits or dashes";
+        for said in [
+            json!({"text": "carry on", "from": "machine", "by": "Launcher"}),
+            json!({"text": "carry on", "from": "machine", "by": "launchEr"}),
+            json!({"text": "carry on", "from": "machine", "by": "the launcher"}),
+            json!({"text": "carry on", "from": "machine", "by": "launch_er"}),
+            json!({"text": "carry on", "from": "machine", "by": "launch.er"}),
+            json!({"text": "carry on", "from": "machine", "by": "7up"}),
+            json!({"text": "carry on", "from": "machine", "by": "-up"}),
+            json!({"text": "carry on", "from": "machine", "by": ""}),
+            json!({"text": "carry on", "from": "machine", "by": 7}),
+            json!({"text": "carry on", "from": "machine", "by": "a".repeat(41)}),
+        ] {
+            assert_eq!(refused(said.clone()).as_deref(), Some(shape), "{said}");
+        }
+        // A park is refused whole, in its own words, as before.
+        let parking = json!({"act": "park", "at": "2026-12-11T06:00:00Z", "from": "machine",
+                             "by": "launcher"});
+        assert_eq!(
+            refused(parking).as_deref(),
+            Some("a park carries only act, at and from, not by")
+        );
+        // An ordered carry's `by` is who ordered it, of any shape, as
+        // before: the node lays it and `from` itself as it judges.
+        let ordered = json!({"act": "ordered-carry", "to": "tern", "why": "its camera",
+                             "from": "machine", "by": "Not A Program"});
+        assert_eq!(refused(ordered), None);
+    }
+
     #[test]
     fn only_an_ordered_carry_says_what_its_machine_takes_and_as_one_line() {
         let line = r#"{"takes":1,"roomTrees":true}"#;
