@@ -8397,6 +8397,106 @@ mod tests {
         );
     }
 
+    /// A quest shared from places of its own, one done file written in
+    /// its handover here for `session`: the places, the handover, this
+    /// machine's name there, and the hands of a carry of it.
+    fn shared_with_one_done(
+        quest: &str,
+        session: &str,
+    ) -> (
+        tempfile::TempDir,
+        super::Places,
+        std::path::PathBuf,
+        String,
+        super::Through,
+    ) {
+        let (dir, at, hands) = hands_at(quest);
+        let host = at.file_name().and_then(|name| name.to_str());
+        let host = host.expect("the handover's folder").to_owned();
+        let places = super::Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        fs::write(places.record(quest).join("README.md"), "# Held\n").expect("a README");
+        write_done(&at, session);
+        places.offer(quest, &[]).expect("shared");
+        (dir, places, at, host, hands)
+    }
+
+    /// Has this machine's ledger of `quest` look at what it shares,
+    /// as `host`, and gives what it holds of each file then.
+    fn ledger_looks(
+        places: &super::Places,
+        quest: &str,
+        host: &str,
+    ) -> std::collections::BTreeMap<String, crate::share::settle::State> {
+        let mut held = places.ledgers().hold(quest).expect("held");
+        let shared = places.quest(quest, &held.ledger);
+        held.ledger.scan(&shared, host).expect("scanned");
+        held.keep().expect("kept");
+        held.ledger.states()
+    }
+
+    /// Has this machine's ledger of `quest` hold that tern said it
+    /// holds `files`.
+    fn tern_says_it_holds(
+        places: &super::Places,
+        quest: &str,
+        files: std::collections::BTreeMap<String, crate::share::settle::State>,
+    ) {
+        let mut held = places.ledgers().hold(quest).expect("held");
+        held.ledger.theirs.insert("tern".to_owned(), files);
+        held.keep().expect("kept");
+    }
+
+    /// Where the share step's wait for tern to hold the done file of
+    /// `session` says its failure arose, as `hands` find it once the
+    /// wait has no time left, with why it says it failed.
+    fn waited_out(
+        hands: &mut super::Through,
+        quest: &str,
+        session: &str,
+    ) -> (Option<crate::carry::Arose>, String) {
+        let now = std::time::Instant::now();
+        held_set(hands, now, now);
+        let done = [super::Done {
+            session: session.to_owned(),
+            started_before: None,
+        }];
+        let unheld = crate::carry::held_there(hands, (quest, "tern"), (&done, &[]), &mut |_| {})
+            .expect_err("tern hasn't said it holds it");
+        (unheld.arose, unheld.why)
+    }
+
+    // What that must leave be: where this machine read the done file
+    // and its ledger holds it as read, only the other machine's word
+    // is lacking, whether it has said nothing of the quest at all or
+    // holds other files of it and not this one, and the wait says it
+    // arose there.
+    #[test]
+    fn a_wait_run_out_on_the_other_machines_word_alone_is_laid_to_it() {
+        let quest = "QEST-20261211-LOOK02";
+        let (_dir, places, _at, host, mut hands) = shared_with_one_done(quest, "s-first");
+        let mut seen = ledger_looks(&places, quest, &host);
+        let (arose, why) = waited_out(&mut hands, quest, "s-first");
+        assert_eq!(
+            arose,
+            Some(crate::carry::Arose::There),
+            "tern has said nothing of the quest: {why}"
+        );
+        seen.retain(|key, _| !key.ends_with("s-first.done.json"));
+        tern_says_it_holds(&places, quest, seen);
+        let (arose, why) = waited_out(&mut hands, quest, "s-first");
+        assert_eq!(
+            arose,
+            Some(crate::carry::Arose::There),
+            "tern holds the rest of the quest and not the done file: {why}"
+        );
+    }
+
     /// How long the share step's own wait lasts before it begins
     /// afresh, and at most.
     fn held_spans() -> (Duration, Duration) {
