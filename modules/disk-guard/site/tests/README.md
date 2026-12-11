@@ -186,9 +186,16 @@ Each of those needs no browser and no daemon.
   it holds back or leaves undeclared, a record's words kept as words
   wherever the page writes them, the keys, from
   either end where no row is stepped to, and a tap on those the list of
-  keys names, a second disk kept through an address that names none, a disk
-  asked for and no longer told, its budget, and the web-design skill's
-  page checks (`disk-site-reads-live`). The sites' server hands the page
+  keys names, a second disk told after the page is drawn moving nothing,
+  its row lying wholly under the head's standing line and over the
+  hold's first ink at both widths in both looks, held there to the
+  skill's probes and page checks with a press on the eyebrow's link
+  arriving, nine disks staying on that one line, which scrolls within
+  itself and brings the place of the disk shown into it, at both widths
+  under the same probes, a second disk kept through an address that
+  names none, a disk asked for and no longer told, its budget, and the
+  web-design skill's page checks (`disk-site-reads-live`). The sites'
+  server hands the page
   no line it can't read, so for that one case the test stands between
   the two in the browser and sends the page a line of its own.
 

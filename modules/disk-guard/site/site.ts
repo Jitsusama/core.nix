@@ -1,14 +1,15 @@
-// The disk's page: every gigabyte on a disk, drawn first as a ship's hold
-// in section, each class a crate stowed to scale under Joel's load line,
-// then listed as a manifest, the class holding most first, each against
-// what it may hold; then what the drives were written and how worn they
-// are, and what keeps the Nix store. It watches the disk-account daemon's
-// records over the sites' server, so the disk's own figures move as the
-// daemon reads them, and its standing line says whether what it shows is
-// live, when the disk was read and when its classes were counted. Those
-// moments are said against the clock, so they are said again each minute,
-// whether or not the feed speaks. Nothing on it changes anything: nothing
-// is cleared for being over a line.
+// The disk's page: every gigabyte on a disk, said in one sentence under the
+// title, drawn under the head as a ship's hold in section, each class a
+// crate stowed to scale under Joel's load line, then listed as a manifest,
+// the class holding most first, each against what it may hold; then what
+// the drives were written and how worn they are, and what keeps the Nix
+// store. It watches the disk-account daemon's records over the sites'
+// server, so the disk's own figures move as the daemon reads them, and its
+// standing line says whether what it shows is live, when the disk was read
+// and when its classes were counted. Those moments are said against the
+// clock, so they are said again each minute, whether or not the feed
+// speaks. Nothing on it changes anything: nothing is cleared for being over
+// a line.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { keyed } from "../../local-sites/kit/keyed.ts";
@@ -97,6 +98,8 @@ let heard: string | undefined;
 let heardNow = false;
 // The row the keys are on, by its key, once the reader has stepped to one.
 let cursor: string | null = null;
+// The disk whose place the disks' row last brought into its view, by its mount.
+let placedAt: string | undefined;
 // What each row was last drawn from, so a reading redraws only the rows it moved.
 const drawn = new Map<string, string>();
 // What each other part was last drawn from, so a reading that moved none of it writes nothing.
@@ -285,6 +288,15 @@ function drawDisks(account: Account | undefined): void {
     return `<a href="${addressOf(each.mount)}"${here}><kbd>${at + 1}</kbd> <code>${escaped(each.mount)}</code> <span class="figure">${full}</span></a>`;
   });
   settle(disks, places.join(""));
+  // The row is one line that scrolls within itself where its places outrun it, so the
+  // place of a disk newly shown is brought to its middle, the places each side of it in
+  // view. Only then: a reading that shows the same disk leaves the row where the reader
+  // left it.
+  const place = disks.querySelector<HTMLElement>("[aria-current]");
+  if (place !== null && account?.mount !== placedAt) {
+    placedAt = account?.mount;
+    disks.scrollLeft = place.offsetLeft - (disks.clientWidth - place.offsetWidth) / 2;
+  }
 }
 
 /**

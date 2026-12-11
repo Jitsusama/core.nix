@@ -1,4 +1,4 @@
-// The hold, in section: the one drawing at the top of the disk's page. The
+// The hold, in section: the one drawing of the disk's page, under its head. The
 // machines page stands each machine as a pier filled as far as its disk is;
 // this goes below deck. The hull's inside is the disk, to scale by area:
 // each class a crate stowed from the keel up, the largest lowest, over the

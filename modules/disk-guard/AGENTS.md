@@ -1234,8 +1234,9 @@ or launchd, and [`home.nix`][2] the account's.
   `tests/guard/account_fields.txt`, which a case holds the answer to:
   add a field there too, or no record tells it.
 - **The page.** The same account is one page Joel opens, at
-  `http://sites.localhost:8484/disk/` (`site/`): the disk drawn as a ship's
-  hold in section, each class a crate to scale under his load line, then
+  `http://sites.localhost:8484/disk/` (`site/`): one sentence under its
+  title, then under the head the disk drawn as a ship's hold in section,
+  each class a crate to scale under his load line, then
   every class as a row against what it may hold, what the drives were
   written and how worn they are, and what keeps the store. It is a live
   site on the local sites' kit (modules/local-sites/AGENTS.md), fed by the
@@ -1304,7 +1305,14 @@ or launchd, and [`home.nix`][2] the account's.
   the rest in a terminal. A record's key is `disk-account:` then its
   disk's mount, which the feed always passes and the page draws wherever
   it must say which disk it shows: where more than one is told, where the
-  one shown isn't `/`, and where any record went unread. A word holding a
+  one shown isn't `/`, where any record went unread, and where the one
+  asked for has no account. The disks are then a row of places under
+  the head, laid out of the flow over room the page already keeps,
+  between the standing line and the hold's first ink, so a disk told
+  later moves nothing: the row and the hold share one positioned box
+  after the head, and the head and the hero stay unpositioned for the
+  head's "?". The row is one line, which scrolls sideways within itself
+  where the mounts outrun it and never wraps onto the drawing. A word holding a
   slash the daemon tells as nothing, so a class a machine names with one
   comes with its sizes and no name: the page draws it as a class not
   named, its bytes in the sums, judges it against no line, since the

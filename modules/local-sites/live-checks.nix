@@ -240,8 +240,11 @@ onLinux {
   # the page couldn't take said until the records come whole again, a path
   # or a folder's name an older daemon tells drawn nowhere, a record's
   # words drawn as words, its keys, from either end, and a tap on those the
-  # list its head's "?" opens names, a second disk as a place to go and one no longer told said
-  # so, within its budget, and the web-design skill's page checks passing
+  # list its head's "?" opens names, a second disk as a place to go, one
+  # told later moving nothing with the disks' row under the head and over
+  # the hold's first ink, nine on that one line, which scrolls within
+  # itself, one no longer told said so, within its budget, and the
+  # web-design skill's page checks passing
   # at two widths in both looks with nothing logged. The feed is the one
   # disk.nix declares,
   # so the server under test passes the page what a machine's does: each

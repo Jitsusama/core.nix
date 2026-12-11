@@ -22,10 +22,13 @@ read and name the disk it shows beside one, name a disk that stands where the
 root's would, say a line of the feed it couldn't take until the records come
 whole again, draw a record's words as words and never as markup, draw no path
 and no folder's name an older daemon tells, step its rows by the keys, from
-either end with no row stepped to, and by a tap on those the list its head's
-"?" opens names, with no key and no switch in that head, show a second disk
-as a place to go and keep it through an address that names
-no disk, say a disk asked for and no longer told, keep to its budget, and pass
+either end with no row stepped to, and by a tap on those the list its head's "?"
+opens names, with no key and no switch in that head, show a second disk as a
+place to go, move nothing when one is told later and lay the disks' row wholly
+under the head and over the hold's first ink, where a press on the head's link
+still arrives, keep nine disks on that one line, which scrolls within itself,
+keep a disk through an address that names none, say a disk asked for and no
+longer told, keep to its budget, and pass
 the web-design skill's page checks at a phone's width and a desk's in both
 looks. Anything the page logs fails it. The server, the browser and the tab
 are modules/local-sites/tests/live_page.py's.
@@ -34,6 +37,7 @@ the day it holds, which a split would copy into each half.
 """
 
 import copy
+import itertools
 import json
 import os
 import re
@@ -42,7 +46,7 @@ import time
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
 
 import pytest
 from live_page import LOOKS, SIZES, Budget, Opened, Served, serving, serving_again
@@ -53,6 +57,18 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 type Record = dict[str, object]
+# A box on the page: its left, top, right and foot, in pixels from the page's own top.
+type Box = list[float]
+
+
+class Stands(TypedDict):
+    """Where the first screen's parts stand, as STANDS answers."""
+
+    head: list[Box]
+    hold: Box
+    row: Box
+    ink: float
+
 
 # The disk's figures show the moment the feed hands them on, so a change must show inside this.
 PACE_MS = 6000
@@ -116,6 +132,29 @@ WATER_AND_CRATES = """() => {
     Number(box.getAttribute("y")),
   );
   return [level, Math.min(...tops), tops.length];
+}"""
+# Where the head, each of its parts, the hold's figure and the disks' row stand, each as
+# its box, and where the hold's first ink is: the top of the highest shape it draws, which
+# is its box's less half the stroke it is drawn in, since a shape's box leaves its stroke out.
+STANDS = """() => {
+  const box = (part) => {
+    const { left, top, right, bottom } = document.querySelector(part).getBoundingClientRect();
+    return [left, top + scrollY, right, bottom + scrollY].map((edge) => Math.round(edge * 10) / 10);
+  };
+  const inks = [...document.querySelectorAll("#hull svg :is(path, rect, circle, text)")].map(
+    (shape) => {
+      const style = getComputedStyle(shape);
+      const stroke = style.stroke === "none" ? 0 : Number.parseFloat(style.strokeWidth) / 2;
+      return shape.getBoundingClientRect().top + scrollY - stroke;
+    },
+  );
+  const parts = [".help", ".eyebrow", "h1", ".lede", ".standing"];
+  return {
+    head: [box(".page-head"), ...parts.map((part) => box(`.page-head > ${part}`))],
+    hold: box("figure.hold"),
+    row: box("#disks"),
+    ink: Math.min(...inks),
+  };
 }"""
 # What a first visit to the page may cost, drawn from the day's account: the
 # hold's crates and the twenty-two rows with their gauges and folds are most of
@@ -1104,6 +1143,146 @@ def test_a_second_disk_is_a_place_to_go(
     )
     page.keyboard.press("1")
     the_page_says(page, SAID, "1 didn't show the first disk again")
+
+
+def mounted(day: Record, mount: str) -> Record:
+    """Give the day's disk as another, mounted at `mount` and 200 GiB emptier."""
+    other = copy.deepcopy(day)
+    other["key"] = f"disk-account:{mount}"
+    other["used_bytes"] = bytes_of(day, "used_bytes") - 200 * GIB
+    other["free_bytes"] = bytes_of(day, "free_bytes") + 200 * GIB
+    return other
+
+
+def the_row_lies_over_the_holds_room(stands: Stands, where: str) -> None:
+    """Hold the disks' row to the room between the head's standing line and the hold's ink.
+
+    `stands` is what STANDS answers once the row is shown. The row is laid out of the flow,
+    so nothing but this keeps it off the head's words over it and the drawing under it.
+    """
+    _, top, _, foot = stands["row"]
+    head, line = stands["head"][0], stands["head"][-1]
+    assert top >= line[3], (
+        f"the disks' row lies from {top} to {foot} px down the page {where}, and the head "
+        f"from {head[1]} to {head[3]}, its standing line ending at {line[3]}: the row is over "
+        f"{min(foot, line[3]) - max(top, head[1]):.1f} px of the head"
+    )
+    ink = stands["ink"]
+    assert foot <= ink, (
+        f"the disks' row ends {foot} px down the page {where}, {foot - ink:.1f} px over the "
+        f"hold's first ink at {ink:.1f}"
+    )
+
+
+@pytest.mark.parametrize("window", list(itertools.product(SIZES, LOOKS)))
+def test_a_second_disk_told_later_moves_nothing_and_its_row_lies_under_the_head_over_the_hold(
+    browser: Browser,
+    disk_served: Served,
+    accounting_daemon: StandIn,
+    day: Record,
+    window: tuple[tuple[int, int], str],
+) -> None:
+    root, _ = disk_served
+    size, look = window
+    where = f"at {size} in the {look} look"
+    opened = Opened(browser, f"{root}disk/", size, look)
+    try:
+        opened.first(drawn)
+        page = opened.page
+        alone: Stands = page.evaluate(STANDS)
+        # The second disk is told once the page is drawn, as a disk mounted later is.
+        page.evaluate(SHIFT_WATCHED)
+        accounting_daemon.tell("disk-account", changed=[mounted(day, "/home")])
+        expect(page.locator("#disks a"), "the second disk wasn't shown as a place").to_have_text(
+            ["1 / 69.2%", "2 /home 48.2%"], timeout=PACE_MS
+        )
+        shifted = page.evaluate(SHIFTED)
+        assert shifted == [], f"a second disk told later shifted the page {where}: {shifted}"
+        both: Stands = page.evaluate(STANDS)
+        assert (both["head"], both["hold"]) == (alone["head"], alone["hold"]), (
+            f"the head and the hold stood at {alone['head']} and {alone['hold']} with one disk "
+            f"and at {both['head']} and {both['hold']} with two {where}"
+        )
+        the_row_lies_over_the_holds_room(both, where)
+        opened.holds_every_pixel()
+        opened.passes_the_skills_checks()
+        # A press on the head's link goes where it says: the row takes none meant for the
+        # head. The sites' server under test mounts no machines' page, and says so.
+        opened.expecting("the server responded with a status of 404")
+        page.locator(".page-head .eyebrow a").click(timeout=PACE_MS)
+        expect(page, "a press on the eyebrow's link went nowhere").to_have_url(
+            re.compile(r"/system/$")
+        )
+    finally:
+        opened.close()
+
+
+# Eight more mounts, enough that the nine places outrun one line at a desk's width too.
+MORE_MOUNTS = [
+    "/home",
+    "/mnt/music",
+    "/mnt/photos",
+    "/mnt/scratch",
+    "/nix",
+    "/run/media/someone/backups",
+    "/srv/archive",
+    "/var/lib/machines",
+]
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_disks_past_what_their_row_holds_stay_on_its_one_line_which_scrolls_within_itself(
+    browser: Browser,
+    disk_served: Served,
+    accounting_daemon: StandIn,
+    day: Record,
+    size: tuple[int, int],
+) -> None:
+    root, _ = disk_served
+    where = f"at {size} with nine disks"
+    opened = Opened(browser, f"{root}disk/", size, "dark")
+    try:
+        opened.first(drawn)
+        page = opened.page
+        alone: Stands = page.evaluate(STANDS)
+        accounting_daemon.tell(
+            "disk-account", changed=[mounted(day, mount) for mount in MORE_MOUNTS]
+        )
+        places = page.locator("#disks a")
+        expect(places, "the nine disks weren't each a place").to_have_count(9, timeout=PACE_MS)
+        nine: Stands = page.evaluate(STANDS)
+        assert (nine["head"], nine["hold"]) == (alone["head"], alone["hold"]), (
+            f"the head and the hold stood at {alone['head']} and {alone['hold']} with one disk "
+            f"and at {nine['head']} and {nine['hold']} {where}"
+        )
+        the_row_lies_over_the_holds_room(nine, where)
+        tops, across, room = page.evaluate(
+            """() => {
+              const row = document.querySelector("#disks");
+              const tops = [...row.querySelectorAll("a")].map((place) =>
+                Math.round(place.getBoundingClientRect().top),
+              );
+              return [[...new Set(tops)], row.scrollWidth, row.clientWidth];
+            }"""
+        )
+        assert len(tops) == 1, f"the places stand on {len(tops)} lines {where}, at {tops}"
+        # Else the places fit, and the case holds nothing of a row they outrun.
+        assert across > room, f"the places are {across} px across in a row of {room} {where}"
+        expect(places.first, "the row didn't start from its first place").to_be_in_viewport(ratio=1)
+        expect(places.last, "the last place stood in a row it outruns").not_to_be_in_viewport()
+        opened.holds_every_pixel()
+        opened.passes_the_skills_checks()
+        # The last disk's key shows it, and its place is brought into the row.
+        page.keyboard.press("9")
+        expect(places.last, "9 didn't show the ninth disk").to_have_attribute(
+            "aria-current", "page", timeout=PACE_MS
+        )
+        # All of it but the part of a pixel the row's far end rounds away.
+        expect(places.last, "the place of the disk shown stayed out of the row").to_be_in_viewport(
+            ratio=0.99
+        )
+    finally:
+        opened.close()
 
 
 def test_an_address_that_names_no_disk_leaves_the_disk_shown_and_one_no_longer_told_is_said(

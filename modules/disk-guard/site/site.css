@@ -6,9 +6,9 @@
    kit's accent, only where the keys are.
 
    Every gigabyte on a disk: said first in one sentence under the title,
-   drawn over it as the hold, each class a crate stowed to scale with the
-   water standing where the disk's use is, then listed as the manifest, the
-   class holding most first against what it may hold. The log of what the
+   drawn under the head as the hold, each class a crate stowed to scale with
+   the water standing where the disk's use is, then listed as the manifest,
+   the class holding most first against what it may hold. The log of what the
    drive wrote and the stores Nix keeps follow. An interface to keep open:
    the hold and the sentence are the overview, the rows the detail, and
    nothing moves under the reader but the cursor. The serif names and is
@@ -61,22 +61,48 @@ html:not([data-theme="light"]) body {
 
 /* ---- The disks, as places: shown only where the page must say which disk
    it is of, where the guard accounts for more than one, where the one shown
-   isn't the root's, or where a record went unread; a quiet row of mounts laid
-   over the room the hold keeps above its deck, so a second disk told later
-   moves nothing. It is written just before the hero and laid out of the
-   flow from where it stands there, across the page, so it starts at the
-   hero's top edge. The hero once held it and was positioned for it, but the
-   head's "?" stands in the page's corner only while nothing between it and
-   the page is positioned (head.css). ---- */
+   isn't the root's, where a record went unread or where the one asked for
+   isn't told; a quiet row of mounts under the head, laid out of the flow so
+   a second disk told later moves nothing. It lies over room already kept:
+   the gap the hero keeps between the head and the hold, and the 16 px the
+   hold's drawing leaves clear over its hull's rail (hold.ts: the rail is 13
+   over the deck, the deck HOLD.over under the drawing's top, and its line
+   1.5 wide), so its foot stands on that rail and its top short of the
+   standing line. The hatch is the box that places it: the row and the hold
+   in one positioned box after the head. The hero and the head stay
+   unpositioned, since the head's "?" stands in the page's corner only while
+   nothing between it and the page is positioned (head.css).
+
+   The row is one line at any width, as the kit's thread of pages is
+   (parts.css): where the mounts outrun it, it scrolls sideways within
+   itself from its first, and never wraps onto the drawing. It shows no
+   scrollbar where the browser lets a sheet say so, since one that takes
+   room of its own takes more than is kept here: a finger pans it,
+   Tab and each disk's digit bring a place into it, and site.ts brings the
+   place of the disk shown. A box that scrolls cuts what passes its edge, so
+   a place's ring is drawn inside its own box, as a row's is in the
+   manifest, with a tie of room each side taken from the gap between
+   places. ---- */
+
+.hatch {
+  position: relative;
+  inline-size: 100%;
+}
 
 .disks {
   position: absolute;
+  inset-block-end: calc(100% - 16px);
   inset-inline: 0;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 var(--groups);
-  padding-inline: var(--inset);
+  justify-content: safe center;
+  gap: 0 var(--apart);
+  overflow-x: auto;
+}
+
+@supports (scrollbar-width: none) {
+  .disks {
+    scrollbar-width: none;
+  }
 }
 
 .disks[hidden] {
@@ -85,12 +111,18 @@ html:not([data-theme="light"]) body {
 
 .disks a {
   display: inline-flex;
+  flex: none;
   align-items: baseline;
   gap: var(--mark);
   min-block-size: var(--target);
-  padding-block: var(--apart);
+  padding: var(--apart) var(--tie);
   color: var(--muted);
   text-decoration: none;
+  white-space: nowrap;
+}
+
+.disks a:focus-visible {
+  outline-offset: calc(-1 * var(--ring));
 }
 
 .disks a[aria-current="page"] {
@@ -108,8 +140,9 @@ html:not([data-theme="light"]) body {
   border-radius: var(--radius);
 }
 
-/* ---- The first screen: the kit's head (head.css), then the hold, in a
-   column that narrows with the window whatever width the hold has. ---- */
+/* ---- The first screen: the kit's head (head.css), then the hatch with the
+   hold in it, in a column that narrows with the window whatever width the
+   hold has. ---- */
 
 .hero {
   display: grid;
