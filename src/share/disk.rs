@@ -459,8 +459,9 @@ pub(super) fn is_name_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-')
 }
 
-/// Writes `bytes` to `path` by a hidden file renamed over it, so nobody
-/// reads half of it.
+/// Writes `bytes` to `path` by a hidden file, flushed to its disk and
+/// then renamed over it, so nobody reads half of it and a machine
+/// reset just after holds no file of that name with nothing in it.
 ///
 /// Answers what the file holds as the ledger sees it, taken from the staged
 /// file, whose size and time its rename keeps: seen after the rename, a
@@ -501,6 +502,8 @@ fn staged_write(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<Opti
         file.set_permissions(fs::Permissions::from_mode(mode))?;
     }
     file.write_all(bytes)?;
+    // A name can outlast a reset that its bytes, never flushed, do not.
+    file.sync_all()?;
     drop(file);
     let written = seen(&staged);
     fs::rename(&staged, path).inspect_err(|_| {
