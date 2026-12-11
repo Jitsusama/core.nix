@@ -72,6 +72,7 @@ pub use asker::Processes;
 mod begins_again;
 mod begun_died;
 mod begun_memory;
+mod begun_paced;
 mod cell;
 mod comes_back;
 mod held_before;
