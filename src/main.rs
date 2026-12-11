@@ -18577,6 +18577,47 @@ mod tests {
             );
         }
 
+        // The node is asked its machine only where a row names the
+        // hold typed: a join of a hold no row names asks its
+        // sessions and no more.
+        #[test]
+        fn a_join_of_a_hold_no_row_names_asks_its_node_its_sessions_alone() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let sessions = json!([stood("5E55AB", NOW, &["c0ffee00"])]);
+            let (socket, asked) = node_as(dir.path(), Its::Machine("skiff"), &sessions);
+            assert_eq!(
+                refused_at(dir.path(), &socket, this()),
+                UNHELD,
+                "no row names the hold typed"
+            );
+            assert_eq!(
+                asked.try_iter().collect::<Vec<_>>(),
+                [r#""Sessions""#],
+                "its sessions once, and nothing of its machine"
+            );
+        }
+
+        // A node that doesn't say its machine leads nowhere, and two
+        // rows of its that name the hold typed are said as they
+        // were, both.
+        #[test]
+        fn a_join_of_a_hold_two_rows_name_says_both_where_its_node_doesnt_say_its_machine() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let sessions = json!([
+                stood("5E55AB", NOW, &[WAS]),
+                stood("A11EAB", "c0ffee00", &[WAS]),
+            ]);
+            let (socket, _asked) = node_as(dir.path(), Its::Silence, &sessions);
+            assert_eq!(
+                refused_at(dir.path(), &socket, this()),
+                format!(
+                    "{UNHELD}; 2 sessions' rows here name it (5E55AB held as 7bf12940, A11EAB \
+                     held as c0ffee00), so none is joined in its place"
+                ),
+                "both rows, of whichever machine, and no hold in its place"
+            );
+        }
+
         // Two rows that only return from the hold typed: neither
         // leads, and the first's return is said, as it was.
         #[test]
