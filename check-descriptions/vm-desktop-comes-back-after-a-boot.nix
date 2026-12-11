@@ -8,6 +8,9 @@
   held on no list of the harness's among them; after a boot whose agents daemon kept no places
   none is begun until Reopen Them All, which begins each once in a window; and where the node
   is stopped as one session's start is asked and goes on only once the shell has begun that
-  one by a holder of its own, that session has one pi; pi, its presence and the harness's
-  restore.json are stood in for, and pi's host isn't there
+  one by a holder of its own, that session has one pi; and after a second boot that came
+  before any session of the first had said itself, none is lost: what isn't back once the
+  node has looked comes back at Reopen Them All, each begun once, the fenced one under the
+  fence; pi, its presence and the harness's restore.json are stood in for, and pi's host
+  isn't there
 ''
