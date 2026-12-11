@@ -11632,6 +11632,36 @@ mod tests {
     }
 
     #[test]
+    fn what_a_record_let_go_held_is_handed_back_once_it_has_had_time_to_end() {
+        let record = "echo all said in $1; sleep 30";
+        let mut opened = recorded_by("echo the gate; sleep 30", record);
+        let hears = |opened: &mut Opened| {
+            let silent = Told::Node(Heard::Silent);
+            opened.window.hear(silent).expect("it hears");
+        };
+        let owes = |opened: &Opened| opened.window.recorded.owed.is_some();
+        hears(&mut opened);
+        assert!(!owes(&opened), "owed with no record shown");
+        records(&mut opened);
+        assert!(!owes(&opened), "owed while one is shown");
+        // Let go, its program is hung up on and its screen freed as
+        // that ends: what's heard before then hands nothing back.
+        runs(&mut opened, "q");
+        back_at_the_gate(&mut opened, ":q");
+        hears(&mut opened);
+        assert!(owes(&opened), "handed back before it ended");
+        opened.window.recorded.ends = Duration::ZERO;
+        hears(&mut opened);
+        assert!(!owes(&opened), "never handed back");
+        // A record another cell took the place of is let go too.
+        opened.window.recorded.ends = Duration::from_secs(60);
+        records(&mut opened);
+        runs(&mut opened, "e MIRROR");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        assert!(owes(&opened), "one left under another cell");
+    }
+
+    #[test]
     fn a_record_read_leaves_its_cell_unsaid_as_looked_at_and_what_is_sent_the_cell_s() {
         let cell = "echo the gate; read -r go; echo gate heard $go; sleep 30";
         let (opens, state) = showing("shows-record", cell, Came::Named);

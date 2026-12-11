@@ -191,7 +191,7 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | Pause All Agents | Joel's own stop on every agent, from the launcher, here and on each machine that stops with this one, until he resumes them from its row in For You | | `agents:pause-all`, `pineapple serve`'s `pause` |
 | park | a session ending itself while idle to give back its memory, until a message or a key wakes it in its window | | presence `parked`, park-workflow |
 | reopen | opening a closed session again where it left off, in its own window and folder | restore | `restore.json` |
-| Sessions to Reopen | the sessions the last boot's end took away or had parked, those another machine carried here or pi's host gave back, and those another machine still runs whose window here shut under them, each reopened only when Joel asks | Reopen Last Boot's Sessions | `toReopen` |
+| Sessions to Reopen | the sessions the last boot's end took away or had parked, those the node began again after it that run here held in no window where the last boot kept one, those another machine carried here or pi's host gave back, and those another machine still runs whose window here shut under them, each reopened only when Joel asks | Reopen Last Boot's Sessions | `toReopen` |
 | carried | a session another machine handed this one as it went away, to reopen here | | `carried` in `restore.json` |
 | given back | a session pi's host on this machine ended and handed back to plain pi, to reopen here; the host's own name is only an identifier | released | `released` in `restore.json` |
 | window closed | a session another machine still runs whose window here shut by no key of Joel's, as when the way to its machine dropped, to join again here | | `shut` in the agents daemon's `reopen.json` |
