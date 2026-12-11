@@ -37,13 +37,23 @@ pub const NAME_MOST: usize = 64;
 /// The most names a refusal says of the acts a machine declares.
 const SAID_MOST: usize = 16;
 
-/// What refuses a name that is none an act goes by ([`named`]).
-pub const UNNAMED: &str = "an act's name is one to 64 small letters, digits and dashes";
+/// What a refusal no ask mends ends with. What is wrong there is the
+/// machine's configuration or its node's age, which is no asker's to
+/// mend and nothing the person is asked for by default: a session
+/// says it where its work is ordered.
+pub const TELLS: &str = "a session that meets this tells its orchestrator, as a finding";
+
+/// What refuses a name that is none an act goes by ([`named`]),
+/// ending with the ask that works.
+pub const UNNAMED: &str = "an act's name is one to 64 small letters, digits and dashes: ask \
+                           one its machine declares, as `mycelium act NAME --on MACHINE`";
 
 /// What refuses a run that says it is an act and names a command too:
 /// neither is run, since which was meant is not the node's to choose.
+/// It ends with the ask that works.
 pub const NAMES_A_COMMAND: &str = "an act runs the words its machine declares and no others: \
-                                   this ask names a command too, so nothing is run";
+                                   this ask names a command too, so nothing is run; ask the \
+                                   act by its name alone, as `mycelium act NAME --on MACHINE`";
 
 /// Whether `name` is one an act goes by: one to [`NAME_MOST`] small
 /// letters, digits and dashes. It is said in refusals and kept in
@@ -94,9 +104,16 @@ struct Said {
 ///
 /// # Errors
 ///
-/// When the file isn't sealed so, or can't be read.
+/// When the file isn't sealed so, or can't be read, which only the
+/// machine's configuration mends, so it says who is told ([`TELLS`]).
 pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>, String> {
-    let unfit = |why: String| format!("what {} declares can't name an act: {why}", file.display());
+    let unfit = |why: String| {
+        format!(
+            "what {} declares can't name an act: {why}. The machine's own configuration \
+             mends that: {TELLS}",
+            file.display()
+        )
+    };
     crate::declared::sealed(file, declarers).map_err(unfit)?;
     let text = fs::read(file).map_err(|error| unfit(format!("it can't be read: {error}")))?;
     let said =
@@ -118,7 +135,8 @@ pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>,
 /// When the name is none an act goes by, the file isn't sealed, it
 /// declares no act of that name, saying those it does, or the act's
 /// first word is no whole path, which would be found by where the
-/// node happens to stand.
+/// node happens to stand. Each that no ask mends says who is told
+/// ([`TELLS`]).
 pub fn words(
     file: &Path,
     name: &str,
@@ -135,7 +153,8 @@ pub fn words(
     let program = act.runs.first().map_or("", String::as_str);
     if !Path::new(program).is_absolute() {
         return Err(format!(
-            "{machine}'s act {name} runs {program}, which is no whole path, so it isn't run"
+            "{machine}'s act {name} runs {program}, which is no whole path, so it isn't \
+             run. Its declaration is at fault: {TELLS}"
         ));
     }
     Ok(act.runs.clone())
@@ -143,10 +162,15 @@ pub fn words(
 
 /// What refuses the act `name` on `machine`, which declares `all` and
 /// none of that name: the names it does declare, the first
-/// [`SAID_MOST`] as they sort, so whoever asked reads what to ask.
+/// [`SAID_MOST`] as they sort, so whoever asked reads what to ask;
+/// where it declares none no ask works, so it says who is told
+/// ([`TELLS`]).
 fn undeclared(machine: &str, name: &str, all: &BTreeMap<String, Act>) -> String {
     if all.is_empty() {
-        return format!("{machine} declares no act named {name}; it declares none");
+        return format!(
+            "{machine} declares no act named {name}; it declares none, and declaring one \
+             is its configuration's: {TELLS}"
+        );
     }
     let names: Vec<&str> = all.keys().take(SAID_MOST).map(String::as_str).collect();
     let more = match all.len() - names.len() {
@@ -172,11 +196,15 @@ impl Going {
     /// # Errors
     ///
     /// When an act of that name runs here now, saying who asked that
-    /// one: it is never queued and never begun twice.
+    /// one and the ask that works: it is never queued and never begun
+    /// twice.
     pub fn begin(self: &Arc<Self>, name: &str, asker: &str, machine: &str) -> Result<Held, String> {
         let mut going = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(first) = going.get(name) {
-            return Err(format!("{machine} runs {name} now, asked by {first}"));
+            return Err(format!(
+                "{machine} runs {name} now, asked by {first}: nothing is queued, so ask it \
+                 again once that one ends"
+            ));
         }
         going.insert(name.to_owned(), asker.to_owned());
         Ok(Held {

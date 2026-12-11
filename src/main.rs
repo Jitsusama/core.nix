@@ -9984,10 +9984,13 @@ fn asked_once(socket: &Path, asked: &Request) -> io::Result<Went> {
 
 /// What this machine's node answers an ask for an act where it is
 /// from before named acts, as `mycelium act` says it: the node read
-/// no request in the line, so no machine was asked anything.
+/// no request in the line, so no machine was asked anything. No ask
+/// mends that, so it ends as a refusal no asker can mend does
+/// ([`mycelium::acts::TELLS`]).
 const ACTS_UNKNOWN_HERE: &str = "this machine's node is from before named acts, so nothing \
-                                 ran: it takes them once it is started on a build that has \
-                                 them";
+                                 ran, and nothing asked from here runs one until it is \
+                                 started on a build that has them: a session that meets \
+                                 this tells its orchestrator, as a finding";
 
 /// Why the node sent an act nowhere, as `mycelium act` says it:
 /// `why`, its own words, but where they are a node's that reads no
