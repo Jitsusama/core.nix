@@ -46,7 +46,9 @@ Piece {
     glance: needing !== "" ? needing : working
     title: "pi"
     hint: !first ? value : `${first.title} ${Sessions.wanted(first.presence.wants.kind)}`
-    context: !first ? "" : wanting.length === 1 ? (first.presence.wants.said ?? "")
+    // What the one asks is said as the agents daemon serves its line (Sessions.wantLine),
+    // never as its presence writes it: a line the daemon holds back is said by no reader.
+    context: !first ? "" : wanting.length === 1 ? Sessions.wantLine(first.address)
         : `and ${wanting.length - 1} more`
     // Each one's window, the oldest want first, in What's On.
     function going(session) {

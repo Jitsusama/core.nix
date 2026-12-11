@@ -1,0 +1,338 @@
+//! The side of a look: all its session says of it, wrapped to the
+//! side's width and cut nowhere, so he can act from the list without
+//! opening each (Joel, 2026-12-11, of `:Looks`, as his steward
+//! passed it on: "most of the text is cut off and it doesn't give me
+//! good deetail"). It says what the look is, how it stands and for
+//! how long, what happened and why that matters to him, what
+//! opening it is called, each answer it offers on a row of its own
+//! with what follows that answer under it, the cell that points him
+//! at it by its whole name, and then what it points at, whole.
+//!
+//! Every other row of the finder has six rows of preview. A look's
+//! side takes as many as it has words for: beside the list all the
+//! float's rows, and under the list the rows the list leaves empty
+//! as well as its own six, growing up from the float's foot so it
+//! stands where a preview does while six rows hold it. Where its
+//! words still outrun its rows the last row says how many more
+//! lines there are, and none is cut to fit.
+
+use terminal_kit::layout::{ITEMS, MARK, one_line, width, wrapped};
+
+use super::{Inks, PREVIEW, mark};
+use crate::cells::Standing;
+use crate::frame::{Frame, Style};
+use crate::looks::{Kind, Look, answer};
+use crate::theme::Theme;
+
+/// The squares what follows an answer is set in from its label.
+const UNDER: u16 = 2;
+
+/// What Return does on a look whose answers are picked from here.
+const LISTS: &str = "pick an answer";
+
+/// Where a look's side may be drawn.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Room {
+    /// Its first square, and how many it has across.
+    pub first: u16,
+    pub across: u16,
+    /// The row a preview starts on, the first row the side may start
+    /// on where a preview's rows don't hold it, and the row after
+    /// its last.
+    pub top: u16,
+    pub free: u16,
+    pub end: u16,
+}
+
+/// How a row of the side is said.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tone {
+    Strong,
+    Text,
+    Muted,
+}
+
+/// One row of a look's side.
+#[derive(Debug, PartialEq, Eq)]
+enum Row {
+    /// A row of shade between two parts.
+    Gap,
+    /// Words, so many squares in.
+    Said(Tone, u16, String),
+    /// How the look stands, after the mark of what waits on him.
+    Stood(String),
+}
+
+/// The rows of a side being laid, each no wider than `room`.
+struct Laying {
+    rows: Vec<Row>,
+    room: usize,
+}
+
+impl Laying {
+    /// Says words whole, on as many rows as they take, `inset`
+    /// squares in.
+    fn say(&mut self, tone: Tone, inset: u16, words: &str) {
+        let within = self.room.saturating_sub(usize::from(inset)).max(1);
+        let lines = wrapped(words, within).into_iter();
+        self.rows
+            .extend(lines.map(|line| Row::Said(tone, inset, line)));
+    }
+
+    /// Leaves a row of shade, where words stand over it.
+    fn part(&mut self) {
+        if !matches!(self.rows.last(), None | Some(Row::Gap)) {
+            self.rows.push(Row::Gap);
+        }
+    }
+}
+
+/// An address or a path whole, on as many rows as it takes. It has
+/// no words to break between, and shortening its middle, as a long
+/// word among others is, would leave him nothing to open it by.
+fn broken(said: &str, room: usize) -> Vec<String> {
+    let mut lines = vec![String::new()];
+    for letter in one_line(said).chars() {
+        let line = lines.last_mut().expect("it holds a line");
+        let wide = width(line) + width(letter.encode_utf8(&mut [0; 4]));
+        if wide > room && !line.is_empty() {
+            lines.push(String::new());
+        }
+        lines.last_mut().expect("it holds a line").push(letter);
+    }
+    lines
+}
+
+/// What a look is in a word or a few: that it asks him to pick or
+/// wants words of his, and where those are given, here only a pick
+/// of a look its session can be told of; and else its kind.
+fn kind(look: &Look) -> &'static str {
+    match (look.kind, look.cut) {
+        _ if answer::offered(look) => "asks you to pick",
+        _ if !look.offers.choices.is_empty() => "asks you to pick, in its cell",
+        _ if look.offers.words => "wants your words, answered in its cell",
+        (Kind::File, true) => "file, its start",
+        (kind, _) => kind.word(),
+    }
+}
+
+/// Every row a look's side has to say, `room` squares across.
+fn said(look: &Look, room: usize) -> Vec<Row> {
+    let rows = Vec::new();
+    let mut side = Laying { rows, room };
+    side.say(Tone::Strong, 0, &look.title);
+    let stood = match look.ago.as_str() {
+        "" => kind(look).to_owned(),
+        ago => format!("{}{ITEMS}{ago} ago", kind(look)),
+    };
+    let mut stood = wrapped(&stood, room.saturating_sub(MARK).max(1)).into_iter();
+    side.rows.extend(stood.next().map(Row::Stood));
+    let inset = u16::try_from(MARK).unwrap_or(0);
+    let rest = stood.map(|line| Row::Said(Tone::Text, inset, line));
+    side.rows.extend(rest);
+    side.part();
+    for told in &look.offers.told {
+        side.say(Tone::Text, 0, told);
+    }
+    side.part();
+    // Return opens a look but one whose answers it lists, a level
+    // in, where the first row opens it.
+    let listed = answer::offered(look).then_some(LISTS);
+    if let Some(act) = listed.or(look.offers.act.as_deref()) {
+        side.say(Tone::Text, 0, &format!("Return: {act}"));
+    }
+    for choice in &look.offers.choices {
+        side.say(Tone::Strong, 0, &choice.label);
+        if let Some(follows) = &choice.follows {
+            side.say(Tone::Muted, UNDER, follows);
+        }
+    }
+    side.part();
+    side.say(Tone::Muted, 0, &look.by);
+    let whole = broken(&look.target, room.max(1)).into_iter();
+    side.rows
+        .extend(whole.map(|line| Row::Said(Tone::Text, 0, line)));
+    if look.kind == Kind::File {
+        // The first of a file's lines that say something: all of
+        // the file a look carries.
+        side.part();
+        for line in look.lines().filter(|line| !line.trim().is_empty()) {
+            side.say(Tone::Text, 0, &line);
+        }
+    }
+    side.rows
+}
+
+/// The rows of a side that `have` rows hold: all of them, or one
+/// fewer and how many more lines there are, which is never one,
+/// since the row that says so would have held it.
+fn held(mut rows: Vec<Row>, have: usize) -> Vec<Row> {
+    if rows.len() <= have {
+        return rows;
+    }
+    let kept = have.saturating_sub(1);
+    let more = format!("{} more lines", rows.len() - kept);
+    rows.truncate(kept);
+    rows.push(Row::Said(Tone::Muted, 0, more));
+    rows.truncate(have);
+    rows
+}
+
+/// Draws the side of a look in `at`.
+pub(super) fn pointed(frame: &mut Frame, at: Room, look: &Look, theme: &Theme, inks: &Inks) {
+    let Room { first, across, .. } = at;
+    let rows = said(look, usize::from(across));
+    // It stands where a preview does while a preview's rows hold
+    // it, and grows up from the foot into the rows left empty.
+    let needs = u16::try_from(rows.len()).unwrap_or(u16::MAX).max(PREVIEW);
+    let top = at
+        .end
+        .saturating_sub(needs)
+        .clamp(at.free.min(at.top), at.top);
+    let rows = held(rows, usize::from(at.end.saturating_sub(top)));
+    let style = |tone: Tone| -> Style {
+        match tone {
+            Tone::Strong => inks.strong,
+            Tone::Text => inks.text,
+            Tone::Muted => inks.muted,
+        }
+    };
+    for (row, said) in (top..at.end).zip(&rows) {
+        match said {
+            Row::Gap => {}
+            Row::Said(tone, inset, words) => {
+                let room = across.saturating_sub(*inset);
+                frame.write(first + inset, row, words, style(*tone), room);
+            }
+            Row::Stood(words) => {
+                let marked = mark(frame, (first, row), across, Standing::NeedsYou, theme, inks);
+                let room = across.saturating_sub(marked);
+                frame.write(first + marked, row, words, inks.text, room);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    const PAGE: &str = "https://tern.example/plans/the-bar-at-narrow-widths";
+
+    /// The one look a session's presence says, with `more` said of
+    /// it, read at noon on the eighth of December 2026.
+    fn look(more: &Value) -> Look {
+        let mut look = json!({"id": "L7", "title": "The bar at narrow widths", "kind": "page",
+            "target": PAGE, "state": "waiting", "at": "2026-12-08T11:48:00Z"});
+        for (field, said) in more.as_object().expect("fields") {
+            look[field] = said.clone();
+        }
+        let session = json!({"key": "session:s1", "presence": {"looks": [look]}});
+        let named = |_: &str| Some(("BAR001".to_owned(), "Mend the Status Bar".to_owned()));
+        let mut looks = crate::looks::among(&[session], 1_796_731_200, named);
+        looks.pop().expect("the look is read")
+    }
+
+    /// A side's rows as they read, the mark as `W` and a gap as
+    /// nothing.
+    fn read(rows: &[Row]) -> Vec<String> {
+        let read = |row: &Row| match row {
+            Row::Gap => String::new(),
+            Row::Said(_, inset, words) => format!("{}{words}", " ".repeat(usize::from(*inset))),
+            Row::Stood(words) => format!("W {words}"),
+        };
+        rows.iter().map(read).collect()
+    }
+
+    #[test]
+    fn a_look_that_says_no_more_is_what_it_is_its_age_its_cell_and_what_it_points_at() {
+        let side = read(&said(&look(&json!({})), 60));
+        let stood = "W page \u{b7} 12 min ago";
+        let plain = [
+            "The bar at narrow widths",
+            stood,
+            "",
+            "Mend the Status Bar",
+            PAGE,
+        ];
+        assert_eq!(side, plain);
+        // One whose instant can't be read says no age.
+        let undated = read(&said(&look(&json!({"at": "then"})), 60));
+        assert_eq!(undated[1], "W page");
+    }
+
+    #[test]
+    fn all_a_look_says_is_wrapped_at_its_words_and_its_address_broken_whole() {
+        let told = json!({"asks": true, "act": "Try the Bar", "words": true,
+            "happened": "The status bar keeps the model and the branch at narrow widths.",
+            "matters": "At 76 columns it showed the folder alone.",
+            "choices": [{"label": "Keep It", "description": "It stays as it is from now on."},
+                {"label": "Roll It Back"}]});
+        let side = read(&said(&look(&told), 30));
+        let whole = [
+            "The bar at narrow widths",
+            "W asks you to pick",
+            "  12 min ago",
+            "",
+            "The status bar keeps the model",
+            "and the branch at",
+            "narrow widths.",
+            "At 76 columns it showed the",
+            "folder alone.",
+            "",
+            "Return: pick an answer",
+            "Keep It",
+            "  It stays as it is from",
+            "  now on.",
+            "Roll It Back",
+            "",
+            "Mend the Status Bar",
+            "https://tern.example/plans/the",
+            "-bar-at-narrow-widths",
+        ];
+        assert_eq!(side, whole);
+        assert!(
+            side.iter().all(|row| width(row) <= 30),
+            "a row passed the side"
+        );
+        // An answer is said strongly and what follows it quietly.
+        let rows = said(&look(&told), 30);
+        assert_eq!(rows[11], Row::Said(Tone::Strong, 0, "Keep It".to_owned()));
+        let follows = "It stays as it is from".to_owned();
+        assert_eq!(rows[12], Row::Said(Tone::Muted, UNDER, follows));
+        // One whose session nothing here can tell says where its
+        // answer is given, and what Return does with it still.
+        let mut afar = look(&told);
+        afar.address = None;
+        let side = read(&said(&afar, 30));
+        assert_eq!(side[1], "W asks you to pick, in its");
+        assert_eq!(side[10], "Return: Try the Bar");
+    }
+
+    #[test]
+    fn a_look_that_wants_words_alone_says_where_they_re_given() {
+        let side = read(&said(&look(&json!({"asks": true, "words": true})), 60));
+        let stood = "W wants your words, answered in its cell \u{b7} 12 min ago";
+        assert_eq!(side[1], stood);
+        // One that asks no more than to be opened is what it is.
+        let opened = read(&said(&look(&json!({"asks": true})), 60));
+        assert_eq!(opened[1], "W page \u{b7} 12 min ago");
+    }
+
+    #[test]
+    fn rows_past_those_it_has_are_counted_on_its_last_and_none_is_cut() {
+        let rows = |count: usize| {
+            let row = |nth: usize| Row::Said(Tone::Text, 0, format!("line {nth}"));
+            (1..=count).map(row).collect::<Vec<Row>>()
+        };
+        assert_eq!(read(&held(rows(6), 6)).len(), 6);
+        assert_eq!(read(&held(rows(6), 6))[5], "line 6");
+        let more = read(&held(rows(9), 6));
+        assert_eq!(more[4..], ["line 5", "4 more lines"]);
+        assert_eq!(read(&held(rows(7), 6))[5], "2 more lines");
+        assert_eq!(read(&held(rows(2), 1)), ["2 more lines"]);
+        assert_eq!(read(&held(rows(2), 0)), [""; 0]);
+    }
+}

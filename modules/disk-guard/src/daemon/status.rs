@@ -426,7 +426,7 @@ impl Guard {
         let kept = if fresh {
             None
         } else {
-            crate::surveyed::load(self.state())
+            crate::surveyed::load(self.boot.as_deref(), self.state())
         };
         let (surveyed, offers): (_, Vec<(u64, Candidate)>) = match kept {
             Some(kept) => (
@@ -693,7 +693,11 @@ impl Guard {
                         .map(|filesystem| filesystem.told(now))
                         .collect();
                     status.says = crate::words::machine(&rooms, home.as_deref());
-                    let made = stayed.lock().unwrap_or_else(PoisonError::into_inner);
+                    // A copy, so no step waits on this beat's write.
+                    let made = stayed
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .clone();
                     mark(status, &state, &made, home.as_deref());
                     state::share(&path, status)
                 }

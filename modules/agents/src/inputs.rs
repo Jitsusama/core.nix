@@ -1648,6 +1648,79 @@ mod tests {
         );
     }
 
+    /// No record the daemon serves holds a letter of a secret's item
+    /// or its command where a session's want says a payload as its
+    /// line, a line past the most, or a payload as the whole ask
+    /// beside a line of words. Each reader that served one unweighed
+    /// was found alone, a file at a time (the drawer's whole ask, then
+    /// the row's note; councils, 2026-12-11), each with a case of its
+    /// own, so this one holds at once every record made of three
+    /// sessions, two here and running and one parked, with the words,
+    /// a spend and one orchestrator given. It reaches no talk, no
+    /// session elsewhere, no network and none at the top, so a reader
+    /// that draws a want only under one of those wants a case of its
+    /// own (a later council). The row and the want records say what
+    /// was held, so the case can't pass on sessions that were never
+    /// read.
+    ///
+    /// The line past the most is prose ahead of the payload, which
+    /// only the most holds: led by the payload's own brace it was held
+    /// as a payload too, and the case stood green with the most taken
+    /// away (the same council).
+    #[test]
+    fn a_held_line_is_in_no_record_served() {
+        let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
+        let long = format!("Secret for gh: {payload}{}", "x".repeat(4000));
+        let mut inputs = inputs();
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:o", "standing": "running", "here": true,
+             "presence": {"addresses": ["O"], "session": "s-o", "worksOn": "mends the reef",
+                "wants": {"kind": "approval", "said": payload,
+                    "since": "2026-11-13T05:00:00Z"}}},
+            {"key": "session:p", "standing": "parked",
+             "presence": {"addresses": ["P"], "session": "s-p",
+                "wants": {"kind": "question", "said": long, "asked": long}}},
+            {"key": "session:q", "standing": "running", "here": true,
+             "presence": {"addresses": ["Q"], "session": "s-q", "worksOn": "mends the reef",
+                "wants": {"kind": "approval", "said": "a secret for gh", "asked": payload,
+                    "since": "2026-11-13T06:00:00Z"}}}
+        ]}));
+        let served = served(&inputs);
+        let serving: Vec<&str> = served
+            .all()
+            .filter(|record| {
+                let said = record.to_string();
+                said.contains("op://") || said.contains("argv")
+            })
+            .map(|record| record["key"].as_str().unwrap_or("a record with no key"))
+            .collect();
+        assert_eq!(
+            serving,
+            Vec::<&str>::new(),
+            "the records that serve a letter of a held line"
+        );
+        let said = |key: &str, at: &str| served.get(key)?.pointer(at).cloned();
+        assert_eq!(
+            [
+                said("row:agents:O", "/row/held/note"),
+                said("want:agents:O", "/withheld"),
+                said("want:agents:P", "/withheld"),
+                said("row:agents:Q", "/row/held/note"),
+                said("want:agents:Q", "/whole"),
+                said("want:agents:Q", "/withheld"),
+            ],
+            [
+                Some(json!("what it asks can't be shown here")),
+                Some(json!(true)),
+                Some(json!(true)),
+                Some(json!("a secret for gh")),
+                Some(json!("")),
+                Some(json!(true)),
+            ],
+            "what the rows and the want records of the three sessions say and say was held"
+        );
+    }
+
     /// Every record served of what the inputs say now.
     fn served(inputs: &Inputs) -> served::Served {
         let mut served = served::Served::default();

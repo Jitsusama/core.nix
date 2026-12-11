@@ -23,6 +23,7 @@ use std::time::Duration;
 
 use portal::cells;
 use portal::lines;
+use portal::looks::answer::{Answer, Names, Pick};
 use portal::node::{self, Heard, Named, Node};
 use portal::reach::{self, Reach, Sprouting};
 use portal::sprout::Started;
@@ -736,6 +737,31 @@ fn the_sessions_that_ended_for_good_are_watched_and_a_node_without_the_kind_hold
     assert!(
         node::ends(&node, |_| {}).is_none(),
         "a node that refused the kind was taken to hold no ends"
+    );
+}
+
+#[test]
+fn a_choice_he_picked_is_his_answer_s_steer_with_the_choice_s_value_whole() {
+    let (_folder, node, told) =
+        answering(|asked| json!({"id": asked["id"], "steered": {"machine": "skiff"}}));
+    let picked = Pick {
+        value: " keep\tit".to_owned(),
+        label: "Keep It".to_owned(),
+    };
+    let answer = Answer {
+        address: "gate01".to_owned(),
+        names: Names::Look("L7".to_owned()),
+        raised: Some(4),
+        picked: Some(Box::new(picked)),
+    };
+    node::saw(&node, &answer, 1_796_731_200).expect("the node hands it on");
+    // The steer that says he saw a look, with the choice's value in
+    // that word's place letter for letter, and never its label.
+    let steer = json!({"act": "answer", "look": "L7", "from": "joel",
+        "at": "2026-12-08T12:00:00.000Z", "value": " keep\tit", "raised": 4});
+    assert_eq!(
+        heard(&told, "the steer"),
+        json!({"id": 2, "ask": "steer", "address": "GATE01", "steer": steer})
     );
 }
 

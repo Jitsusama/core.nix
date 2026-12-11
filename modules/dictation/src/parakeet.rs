@@ -24,7 +24,7 @@
 //! so it's held to English: no token with a letter outside ASCII, and no
 //! special token, is ever chosen.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 mod vocab;
@@ -141,7 +141,7 @@ impl Parakeet {
         cache: Option<&Path>,
         priority: Priority,
     ) -> Result<Self> {
-        let kept = cache.map(|cache| cache::kept(cache, &Self::parts(dir, device)));
+        let kept = cache.map(|cache| Self::kept(dir, device, cache));
         let parakeet = Self::load_in(dir, device, kept.as_deref(), priority)?;
         if let (Some(cache), Some(kept)) = (cache, &kept) {
             cache::forget_others(cache, kept);
@@ -149,15 +149,25 @@ impl Parakeet {
         Ok(parakeet)
     }
 
+    /// The folder of `cache` that `load` keeps the models compiled for
+    /// `dir` on `device` by this build in, and leaves when it removes
+    /// the rest (`cache::forget_others`). What else a program compiles
+    /// for the same build it keeps in a folder of its own inside this
+    /// one, to stay through a load and go when this folder does.
+    pub fn kept(dir: &Path, device: &str, cache: &Path) -> PathBuf {
+        cache::kept(cache, &Self::parts(dir, device))
+    }
+
     /// Whether the models for `dir` on `device` are compiled in `cache`
     /// for this build, so a load needn't compile them: the folder `load`
-    /// keeps them in holds something. OpenVINO writes each model there once
+    /// keeps them in holds a file. OpenVINO writes each model there once
     /// it's compiled, so a compile cut short still counts, and the next
-    /// load compiles only what's missing.
+    /// load compiles only what's missing. A folder there holds another
+    /// model's, and says nothing of these.
     pub fn compiled(dir: &Path, device: &str, cache: Option<&Path>) -> bool {
         cache.is_some_and(|cache| {
-            let kept = cache::kept(cache, &Self::parts(dir, device));
-            std::fs::read_dir(kept).is_ok_and(|mut held| held.next().is_some())
+            std::fs::read_dir(Self::kept(dir, device, cache))
+                .is_ok_and(|held| held.flatten().any(|entry| entry.path().is_file()))
         })
     }
 
@@ -493,8 +503,13 @@ mod tests {
             !Parakeet::compiled(dir, "NPU", Some(&cache)),
             "models compiled for another device were taken for this one's"
         );
-        let kept = cache::kept(&cache, &[dir.as_os_str().as_encoded_bytes(), b"NPU"]);
-        std::fs::create_dir_all(&kept).unwrap();
+        let kept = Parakeet::kept(dir, "NPU", &cache);
+        std::fs::create_dir_all(kept.join("speakers")).unwrap();
+        std::fs::write(kept.join("speakers").join("titanet.blob"), b"compiled").unwrap();
+        assert!(
+            !Parakeet::compiled(dir, "NPU", Some(&cache)),
+            "another model's, kept in a folder inside its own, were taken for Parakeet's"
+        );
         std::fs::write(kept.join("encoder.blob"), b"compiled").unwrap();
         assert!(
             Parakeet::compiled(dir, "NPU", Some(&cache)),

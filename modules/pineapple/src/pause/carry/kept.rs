@@ -85,6 +85,6 @@ fn plain(name: &str) -> bool {
 }
 
 /// Whether a stop's record stands: not resumed.
-pub(super) fn stands(record: &Value) -> bool {
+pub(in crate::pause) fn stands(record: &Value) -> bool {
     record.get("resumed").is_none_or(Value::is_null)
 }

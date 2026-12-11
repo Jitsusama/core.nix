@@ -29,10 +29,12 @@ use crate::cells;
 
 pub mod answer;
 mod here;
+pub mod offers;
 mod web;
 pub mod whole;
 
 pub use answer::Answer;
+pub use offers::Offers;
 use web::{on_the_web, plain};
 pub use whole::Whole;
 
@@ -109,6 +111,9 @@ pub struct Look {
     /// Whether it asks him to pick something: it offers more than
     /// having been seen, which a look that asks nothing offers alone.
     pub asks: bool,
+    /// What it offers him and says of itself, kept apart so a look
+    /// stays near the size of the finder's other rows.
+    pub offers: Box<Offers>,
     /// What tells its session he saw it, where seeing it is all it
     /// asks and the node holds its cell: its want named, or the
     /// look itself where only a presence says it.
@@ -150,6 +155,7 @@ struct Stood {
     /// Its whole file, where it names a copy of one (whole.rs).
     whole: Option<Whole>,
     asks: bool,
+    offers: Offers,
     at: Option<String>,
     /// What tells its session he saw it, less the session's cell.
     seen: Option<Answer>,
@@ -181,6 +187,7 @@ fn standing(session: &Value) -> Vec<Stood> {
             target,
             whole: whole::named(&given["copy"]),
             asks: given["asks"] == Value::Bool(true),
+            offers: offers::stood(given),
             at: cells::instant(given["at"].as_str().unwrap_or("")),
             seen: answer::stood(given),
         })
@@ -293,6 +300,7 @@ pub fn among(
             text,
             cut,
             asks: asking(wants),
+            offers: Box::new(offers::wanted(wants)),
             ago: ago(&at),
             at,
         })
@@ -318,6 +326,7 @@ pub fn among(
                 text: None,
                 cut: false,
                 asks: stood.asks,
+                offers: Box::new(stood.offers),
                 answer: (address.clone().zip(stood.seen))
                     .map(|(address, seen)| Answer { address, ..seen }),
                 ago: ago(&stood.at),

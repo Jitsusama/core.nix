@@ -2213,10 +2213,20 @@ Provider {
     // asks nothing, To Read's, blocks none, wherever it was read from, a
     // file of the looks folder or a session's presence: its session waits
     // on something else, and a look only to be read said "blocks 1
-    // session" at its side (K205V7's read at home, 2026-12-11). One that
-    // asks is weighed as it was, so what lifts it and lights the tray is.
+    // session" at its side (K205V7's read at home, 2026-12-11). Nor does
+    // one that takes nothing of his, no choice and no words, whatever its
+    // act is called: three such, hours old, each said "blocks 1 session"
+    // under their seat's row the minute that seat asked him something
+    // else, and left To Look At for it (the same day, 15:03Z). What it
+    // takes is what he can give it now, the choices its row offers
+    // (lookOffers), so it blocks where its row says it asks and nowhere
+    // else; one in its first form that words an ask and offers no choice
+    // takes nothing either. One that takes a choice or his words is
+    // weighed as it was, so what lifts it and lights the tray is.
     function lookThing(one) {
-        return ForYou.lookThing(one, Looks.asksNothing(one) ? [] : wantingHeard);
+        const waitsOnNone = Looks.asksNothing(one)
+            || LookStands.takesNothing(one, lookOffers(one));
+        return ForYou.lookThing(one, waitsOnNone ? [] : wantingHeard);
     }
 
     // A look's drawer: its quest, by its title in the index, and that it's
@@ -3147,8 +3157,12 @@ Provider {
     // the kind deciding Talk (talkTo), as Agents keeps its own row while
     // its window and how it stands are (wantsKept).
     function wantRow(made, session) {
-        // What it asked, in its own words, or the session by its name.
-        const asked = String(session.presence?.wants?.said || session.title);
+        // What it asked, as the agents daemon weighed it for its row (Agents.qml's
+        // askedOf), or the session by its name where the daemon serves no ask of it,
+        // a line it holds back among them. Read here from its presence as written,
+        // a line the daemon holds back on every row of its own, a secret's payload or
+        // one past what it reads, was drawn on this one (Y2YBTS, 2026-12-11).
+        const asked = String(source("agents")?.askedOf?.(session.address) || session.title);
         const resting = Sessions.parkedAs(session.address);
         // Its answers as the agents daemon serves them (wants.rs), the one
         // it recommends first, or none; with them what the want says as the row is made

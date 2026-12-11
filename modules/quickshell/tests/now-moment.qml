@@ -186,6 +186,15 @@ ShellRoot {
             return wants[address] ?? null;
         }
 
+        // What it serves a session asks, as Agents' askedOf has it: what a case set
+        // (`asked`), and "" for every other, as the daemon serves a line it holds back
+        // or a session that asks nothing. Never the presence's own line, which a
+        // daemon may hold back: a case that reads the ask's words sets them here.
+        property var asked: ({})
+        function askedOf(address) {
+            return String(asked[address] ?? "");
+        }
+
         // What it serves of a session's ask, as words, as Agents' servedSaid has it: its
         // row all but its order, and its want.
         function servedSaid(address) {
@@ -2947,6 +2956,8 @@ ShellRoot {
         const standsFor = row => String(row.key).startsWith("on:waitingOnYou:kind:")
             ? Array.from(row.targets()).filter(one => one.heading !== true).map(one => one.key)
             : [row.key];
+        const standsForRows = row => String(row.key).startsWith("on:waitingOnYou:kind:")
+            ? Array.from(row.targets()).filter(one => one.heading !== true) : [row];
         const askingOf = (address, said) => ({ address, title: `Session ${address}`, presence: {
             session: `s-${address}`, addresses: [], wants: { kind: "question", said } } });
         const signHeld = { title: "Sign in to the bank", minutes: 2 };
@@ -2994,6 +3005,31 @@ ShellRoot {
             askFirst[0] === "desktop" && homeAsked.startsWith("Battery at 5%")
                 && homeAsked.includes("1 more"),
             JSON.stringify([askFirst, homeAsked]));
+        // What a session asks is said on its row as the agents daemon serves it, never as
+        // its presence writes it: Deal With It names the ask by the line the daemon
+        // serves, and one it serves no line of, a secret's payload it holds back under
+        // another kind here, by its session's name.
+        const heldLine = "{\"kind\":\"secret-ask\",\"item\":\"op://v/i/f\"}";
+        const dealtAs = served => {
+            agents.asked = served;
+            Sessions.wanting = [{ address: "WANTH", title: "Session H", presence: {
+                session: "s-h", addresses: [], wants: { kind: "approval", said: heldLine } } }];
+            const row = now.waitingRows().reduce((all, one) => all.concat(
+                standsForRows(one)), []).find(one => one.key === "on:waiting:want:WANTH");
+            const before = Sessions.steered;
+            row?.verbs()[0].run();
+            const filled = Sessions.steered.slice(before.length)
+                .map(one => String(one.fields.text));
+            Sessions.steered = before;
+            Sessions.wanting = [];
+            agents.asked = {};
+            return filled.map(text => ["May I push main?", "Session H", "op://"]
+                .map(part => text.includes(part)));
+        };
+        root.same("a session's ask is named by the line the daemon serves, or by its session "
+            + "where it serves none, and not by its presence's own line",
+            [dealtAs({ WANTH: "May I push main?" }), dealtAs({})],
+            [[[true, false, false]], [[false, true, false]]]);
         // Home's row names For You's first, so it names the notice before a
         // thing to do too, its minutes not said beside the notice's name.
         const toSign = { title: "Sign in to the bank", minutes: 2 };
@@ -3257,11 +3293,13 @@ ShellRoot {
         // anything in Now changes while it's held, and each look it lists is
         // kept while its file reads the same: made anew each time, 105 of
         // them made 2,535 rows in one opening on Joel's shell (2026-11-09).
-        const lookAt = (id, title, session) => JSON.stringify({ v: 1, id: id, kind: "page",
-            at: root.lookedAt, target: "https://example.com", title: title,
-            why: "Because.", state: "waiting", session: session ?? "" });
-        now.lookTexts = { "a.json": lookAt("a", "Read A", "s-a"), "b.json": lookAt("b", "Read B"),
-            "c.json": lookAt("c", "Read C") };
+        // The first takes a choice of his, so it's one its session can wait on (Now.qml's
+        // lookThing): one taking nothing blocks none, whoever of its session wants him.
+        const lookAt = (id, title, session, choices) => JSON.stringify({ v: 1, id: id,
+            kind: "page", at: root.lookedAt, target: "https://example.com", title: title,
+            why: "Because.", state: "waiting", session: session ?? "", choices: choices ?? [] });
+        now.lookTexts = { "a.json": lookAt("a", "Read A", "s-a", [{ value: "Keep" }]),
+            "b.json": lookAt("b", "Read B"), "c.json": lookAt("c", "Read C") };
         const looked = () => now.waiting.verbs().find(row => row.key
             === "on:waitingOnYou:kind:look")?.verbs() ?? [];
         const first = looked();
@@ -3765,10 +3803,13 @@ ShellRoot {
         Sessions.running = heldBefore[0].concat([lister, ownOne, { address: "STOOD1",
             title: "Session S", reachable: true, presence: { session: "s-2", wants: null,
                 quest: "QEST-1-ABCDEF", looks: [stoodSaid({}), stoodSaid({ id: "stood-2",
-                    title: "Stood T", choices: [], asks: false })] } }]);
+                    title: "Stood T", choices: [], asks: false }), stoodSaid({ id: "stood-3",
+                    title: "Stood U", choices: [] })] } }]);
         const stoodIs = said => one => one.id === `stood:STOOD1:${said}`;
         const stoodOne = now.looks.waiting.find(stoodIs("stood-1")) ?? null;
         const stoodTwo = now.looks.reading.find(stoodIs("stood-2")) ?? null;
+        // One to look at that takes nothing of his, as a seat's file left for him to read.
+        const stoodThree = now.looks.waiting.find(stoodIs("stood-3")) ?? null;
         // Its session wanting Joel by something else: the one only to read blocks none
         // and its row's side says none, as one of the looks folder's that asks nothing;
         // the one that asks blocks its session still, and its side says so, as before.
@@ -3777,12 +3818,25 @@ ShellRoot {
             presence: { session: "s-2", addresses: [] } }];
         const blocksSaid = one => one === null ? null : [now.lookThing(one).blocks,
             now.lookSide(one, Date.now(), now.forYouSaid(Date.now())).includes("blocks 1")];
-        const blocksOf = asks => now.lookThing({ session: "s-2", address: "STOOD1", asks,
-            since: 1 }).blocks;
-        root.same("a look that asks nothing blocks no session and its side says none, read "
-            + "from a presence or the looks folder, where one that asks blocks its session",
-            [blocksSaid(stoodTwo), blocksSaid(stoodOne), blocksOf(false), blocksOf(true)],
-            [[0, false], [1, true], 0, 1]);
+        // Nor does one that takes nothing of his, no choice and no words, though it's
+        // one to look at: only one he can give a choice or his words can be what its
+        // session waits on.
+        const blocksOf = (asks, more) => now.lookThing(Object.assign({ session: "s-2",
+            address: "STOOD1", asks, since: 1, state: "waiting", offers: [] }, more)).blocks;
+        const aChoice = { offers: [{ value: "Keep", label: "Keep" }] };
+        // What it takes is what he can give it now, as its row says it asks: one whose
+        // every choice is named as an act of the launcher's own offers him none, so it
+        // blocks none, and one that wants a choice it offers none for blocks still.
+        const heldBack = { offers: [{ value: "x", label: now.lookActNames[0] }] };
+        const unoffered = { wants: { choices: ["Keep"] } };
+        root.same("a look that asks nothing, or takes no choice he can press and no words "
+            + "of his, blocks no session and its side says none, read from a presence or "
+            + "the looks folder, where one that takes a choice or his words blocks its session",
+            [blocksSaid(stoodTwo), blocksSaid(stoodOne), blocksSaid(stoodThree),
+                blocksOf(false, aChoice), blocksOf(true, aChoice), blocksOf(true, {}),
+                blocksOf(true, { wants: { words: true } }), blocksOf(true, heldBack),
+                blocksOf(true, unoffered)],
+            [[0, false], [1, true], [0, false], 0, 1, 0, 1, 0, 1]);
         Sessions.wanting = stoodWanting;
         const stoodFrom = Sessions.steered.length;
         const stoodSent = () => Sessions.steered.slice(stoodFrom).map(one => [one.address,
@@ -5045,7 +5099,7 @@ ShellRoot {
         now.lookTexts = { "e.json": JSON.stringify({ v: 1, id: "e", kind: "page",
             at: new Date(Date.now() - 7 * 3600000).toISOString(),
             target: "https://example.com", title: "Read E", why: "Because.",
-            state: "waiting", session: "s-e" }) };
+            state: "waiting", session: "s-e", choices: [{ value: "Keep" }] }) };
         const shown = () => forYou().map(row => [row.key, row.heading === true ? row.name : ""]);
         const read = shown();
         expect("a session's own to-do it asks leads its cell, under its heading",
@@ -5503,7 +5557,8 @@ ShellRoot {
         agents.rows.LEFTC = { key: "agent:LEFTC", name: "Session C", side: "",
             doing: "needs you" };
         WaitingOnYou.now = [toDo("Sign In")];
-        now.lookTexts = { "c.json": lookAt("c", "Read C", "s-c") };
+        // The look takes a choice of his, so its session can wait on it (Now.qml's lookThing).
+        now.lookTexts = { "c.json": lookAt("c", "Read C", "s-c", [{ value: "Keep" }]) };
         const shown = () => forYou().map(row => [row.key, row.heading === true ? row.name : ""]);
         // What stands at For You's own top, read apart from what Agents
         // holds, since forYou() lays both out as one list.
@@ -5521,6 +5576,16 @@ ShellRoot {
                 ["on:waiting:want:LEFTC", ""], ["on:look:c", ""],
                 ["on:waiting:item:Sign In", ""]]),
             JSON.stringify(read));
+        // One that takes nothing of his stays with the looks while its session asks him
+        // something else, as three left To Look At for their seat's row (2026-12-11).
+        now.lookTexts = { "c.json": lookAt("c", "Read C", "s-c") };
+        const unlifted = [shown().map(row => row[0]), top()];
+        expect("a look that takes nothing of his stands with the looks, under no cell's "
+            + "heading, though its session asks him",
+            !unlifted[0].includes("on:look:c")
+                && unlifted[1].includes("on:waitingOnYou:kind:look"),
+            JSON.stringify(unlifted));
+        now.lookTexts = { "c.json": lookAt("c", "Read C", "s-c", [{ value: "Keep" }]) };
         // Two asking stand in Agents, each under its own heading over
         // what it asks and left, and no ask stands loose.
         const asking = { address: "WANTD", title: "Session D", presence: { session: "s-d",
@@ -5869,6 +5934,8 @@ ShellRoot {
                 description: "Its checks passed at its head.", recommended: true },
             { value: "wait", label: "Not yet", description: "", recommended: false }] } } };
         Sessions.knowns = { WANTE: "WANTE question@1" };
+        // Its line as the daemon's row serves it, which its drawer says he was asked.
+        agents.asked = { WANTE: "Push the branch?" };
         const row = forYou().find(one => one.key === "on:waiting:want:WANTE");
         expect("a want with answers says how many",
             row?.side === "needs your answer \u00b7 2 choices", JSON.stringify(row?.side));
@@ -6038,6 +6105,7 @@ ShellRoot {
             JSON.stringify(agents.answered[4]));
         agents.answered = [];
         agents.wants = {};
+        agents.asked = {};
         theLauncher.said = [];
         Sessions.wanting = [];
     }
@@ -7475,8 +7543,11 @@ ShellRoot {
         Sessions.wanting = [session(true, "Which?")];
         expect("and without a digest, by what For You reads of it",
             now.forYouBands === undigested, "its bands were made again");
+        // With it the daemon's row serves the new ask, which the row is kept by.
         Sessions.wanting = [session(false, "Which one?", "d2")];
+        agents.asked = { WANTD: "Which one?" };
         const asked = byKey(forYou())["on:waiting:want:WANTD"];
+        agents.asked = {};
         expect("its want changed, its row says so",
             now.forYouBands !== undigested && asked?.name === "Session D"
                 && asked !== first["on:waiting:want:WANTD"], JSON.stringify(asked?.name));

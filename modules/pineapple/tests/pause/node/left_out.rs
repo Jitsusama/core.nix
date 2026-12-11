@@ -1,8 +1,10 @@
 //! A machine left out of Joel's stop on everything, its node having
-//! answered that the act isn't for it: asked nothing more of the stop
-//! for an hour, noted as holding nothing, run nowhere, and kept for
-//! the journal to tell, with whether it was noted as holding a copy
-//! it took from here, which nothing here then resumes or ends.
+//! answered that the act isn't for it: its node asked nothing more of
+//! the stop for an hour, noted as holding nothing, run nowhere by the
+//! carrier, and kept for the journal to tell, with whether it was
+//! noted as holding a copy it took from here, which nothing here then
+//! resumes or ends. A stop pressed here is asked of such a machine by
+//! the press's own road (tests/pause/node/later.rs).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -13,12 +15,12 @@ use pineapple::pause::carry::{
 use pineapple::pause::{self, Plan};
 use serde_json::{Value, json};
 
-use super::super::carry::keep;
+use super::super::carry::{gave, heard, keep};
 use super::super::realms::NO_LINKS;
 use super::super::{json as read, machine, resumed, scratch};
 use super::every::{ALL, keeps_at};
-use super::pressing::journalled;
-use super::{look, naming, runs_on};
+use super::pressing::{ONLY_HERE, journalled};
+use super::{NAME, look, naming, runs_on};
 
 /// What the node of the machine that keeps no stops says of the act.
 const NO_FOLDER: &str = "its node, asked first, said mycelium: no-folder: bare's node keeps \
@@ -34,6 +36,7 @@ fn left_out(machine: &str, gift: Gift, said: Option<&str>, held: bool) -> LeftOu
         gift,
         said: said.map(str::to_owned),
         held,
+        road: false,
     }
 }
 
@@ -59,7 +62,11 @@ fn noted(state: &Path, machine: &str, holds: &Value) -> PathBuf {
 fn a_machine_a_stop_on_everythings_act_isnt_for_is_asked_once_and_never_run() {
     let state = scratch("node-every-unkept");
     let mut here = machine();
-    pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
+    here.says.insert("sessions", vec![ONLY_HERE.to_owned()]);
+    // Pressed on another machine, whose press's road is what runs the
+    // stop where a node takes none: a stop pressed here is asked of
+    // such a machine by this press's road (tests/pause/node/later.rs).
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
     let named = naming(&["bare", "odd"]);
     let mut carrier = Carrier::default();
 
@@ -77,9 +84,9 @@ fn a_machine_a_stop_on_everythings_act_isnt_for_is_asked_once_and_never_run() {
         ),
         (vec![], 1, 1, 0, 0, false, Vec::<String>::new()),
         "a machine whose node keeps no stops, and one that takes no word of this \
-         machine's, are each asked once and run nothing: the press's run is the \
-         press's own, so neither is noted, told of as given or named as lacking \
-         the stop"
+         machine's, are each asked once and run nothing: the run is the press's \
+         own, on the machine it was pressed on, so neither is noted, told of as \
+         given or named as lacking the stop"
     );
     assert_eq!(
         carrier.take_left_out(),
@@ -180,16 +187,19 @@ fn a_machine_out_of_reach_that_then_says_the_act_isnt_for_it_waits_on_nothing() 
             state.join(format!("carried/{ALL}.json")).exists(),
             waits().contains("\"odd\""),
         ),
-        (vec![], vec![], false, false),
-        "once it answers that the act isn't for it, it is left out and, having \
-         answered, waits on nothing; it is named no longer, which says that no copy \
-         is given it from here and not that anything stopped it: {}",
+        (vec![gave(ALL, "odd", Gift::Stop)], vec![], false, false),
+        "once it answers that the act isn't for it, it is left out of the carrier's \
+         copies and, having answered, waits on nothing; the press's own road asks \
+         it at that look, so it is named as lacking the stop no longer: {}",
         waits()
     );
     assert_eq!(
         carrier.take_left_out(),
-        vec![left_out("odd", Gift::Stop, None, false)],
-        "which the journal is told in its place"
+        vec![LeftOut {
+            road: true,
+            ..left_out("odd", Gift::Stop, None, false)
+        }],
+        "which the journal is told in its place, with that the press's road asks it"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -444,7 +454,8 @@ fn a_stop_that_failed_where_a_copy_was_held_still_warns_once_the_machine_says_it
 fn a_machine_left_out_while_the_clock_ran_ahead_is_asked_again_an_hour_from_the_step() {
     let state = scratch("node-left-out-ahead");
     let mut here = machine();
-    pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
+    here.says.insert("sessions", vec![ONLY_HERE.to_owned()]);
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
     let named = naming(&["odd"]);
     let mut carrier = Carrier::default();
     let ahead = 10 * AGAIN_MOST_MS;
@@ -515,8 +526,8 @@ fn each_machine_left_out_is_journalled_in_one_line_when_it_is_left_out() {
     let mut looking = Looking::default();
     let lines = journalled(&mut looking, &named, &state, 1_000, &mut here);
 
-    let then = "so no copy is given it from here, and it is asked again in an hour while \
-                the stop stands";
+    let then = "so no copy is given it from here: it is the press's own road that asks it \
+                the stop, while it is listed and until it holds it";
     assert_eq!(
         lines,
         vec![
@@ -525,10 +536,13 @@ fn each_machine_left_out_is_journalled_in_one_line_when_it_is_left_out() {
                 "left odd out of the stop {ALL}: its node takes no word of this \
                  machine's, {then}"
             ),
+            format!("gave bare the stop {ALL}"),
+            format!("gave odd the stop {ALL}"),
         ],
         "a look journals each machine it left out: as a warning the one that \
          takes this machine's word and keeps no stop, plainly the one that takes \
-         no word of this machine's"
+         no word of this machine's, and after them what the press's road, which \
+         asked each at that look, gave"
     );
 
     let lines = journalled(&mut looking, &named, &state, 1_000 + AGAIN_MS, &mut here);
@@ -539,4 +553,83 @@ fn each_machine_left_out_is_journalled_in_one_line_when_it_is_left_out() {
         "and says nothing more of either while it is asked nothing"
     );
     let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_left_out_of_a_stop_whose_press_kept_no_record_here_is_told_nothing_asks_it() {
+    let state = scratch("node-left-out-no-road");
+    keep(&state, ALL, &pause::record(ALL, "here", 1));
+    let mut here = machine();
+    let named = naming(&["odd"]);
+    let mut looking = Looking::default();
+
+    let lines = journalled(&mut looking, &named, &state, 1_000, &mut here);
+
+    let left = |machine: &str| {
+        format!(
+            "left {machine} out of the stop {ALL}: its node takes no word of this \
+             machine's, so no copy is given it from here, and nothing here asks it \
+             the stop, no press's record that stands being kept here to ask it by: \
+             its node is asked again in an hour while the stop stands"
+        )
+    };
+    assert_eq!(
+        (lines, (runs_on(&here, "odd"), runs_on(&here, "mac"))),
+        (vec![left("odd"), left("mac")], (0, 0)),
+        "a stop whose press kept no record of what it paused here, as one pressed \
+         elsewhere or one whose press couldn't write it, is asked of no machine by \
+         the press's road, and the line of a machine left out says so"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_known_to_take_a_run_is_told_as_left_out_of_a_stop_no_road_asks_it() {
+    a_taker_no_road_asks(&scratch("node-left-out-taker"), None);
+}
+
+#[test]
+fn a_machine_known_to_take_a_run_is_told_as_left_out_of_a_stop_whose_pause_is_undone() {
+    let undone = json!({"id": ALL, "undone": 5});
+    a_taker_no_road_asks(&scratch("node-left-out-taker-undone"), Some(&undone));
+}
+
+/// Looks under `state` at a stop on everything whose press's record
+/// is `paused`, none where it kept none, with the Mac known to take a
+/// run by a heard stop that ran there: the road asks nothing of such
+/// a stop, so the Mac's node is asked and the Mac told as left out.
+fn a_taker_no_road_asks(state: &Path, paused: Option<&Value>) {
+    keep(state, NAME, &heard("slack:C1:1.000000"));
+    let mut here = machine();
+    let named = naming(&[]);
+    let mut looking = Looking::default();
+    journalled(&mut looking, &named, state, 1_000, &mut here);
+    let before = runs_on(&here, "mac");
+    keep(state, ALL, &pause::record(ALL, "here", 1));
+    if let Some(paused) = paused {
+        fs::create_dir_all(state.join("paused")).expect("the pause's folder");
+        fs::write(state.join(format!("paused/{ALL}.json")), paused.to_string())
+            .expect("a pause kept as undone");
+    }
+
+    let lines = journalled(&mut looking, &named, state, 2_000, &mut here);
+
+    assert_eq!(
+        (before, lines, runs_on(&here, "mac") - before),
+        (
+            1,
+            vec![format!(
+                "left mac out of the stop {ALL}: its node takes no word of this \
+                 machine's, so no copy is given it from here, and nothing here asks it \
+                 the stop, no press's record that stands being kept here to ask it by: \
+                 its node is asked again in an hour while the stop stands"
+            )],
+            0
+        ),
+        "a machine known to take a run, by a heard stop's run there, is the press's \
+         road's to ask a stop on everything; where no press's record stands here \
+         that road asks nothing, so its node is asked as any other's and it is told \
+         as left out, not passed over in silence: {paused:?}"
+    );
+    let _ = fs::remove_dir_all(state);
 }
