@@ -154,12 +154,14 @@
 # a commit this checkout lacks, or one the tip doesn't hold, is no
 # record. Any other word, a tag's id or a name or the id of what is
 # no commit, ends the landing before anything is laid or pushed:
-# make the train again, which records its main. Until the change
-# after 11 December 2026's fourth a tag's id was read as the commit
-# it names and any other such word as no record, so this is tighter
-# than the copy before in one way: a landing whose record read such
-# a word went on, one reading a tag's id that names the very main
-# the tip was made on among them, and is now refused once.
+# make the train again, which records its main. On a main that has
+# not moved that is the same tip, and it lands on its pass; on one
+# that has, it is another tip, and its checks are built there. Until
+# the change after 11 December 2026's fourth a tag's id was read as
+# the commit it names and any other such word as no record, so this
+# is tighter than the copy before in one way: a landing whose record
+# read such a word went on, one reading a tag's id that names the
+# very main the tip was made on among them, and is now refused.
 #
 # Heads are laid again so for as long as a pass carries, thirty
 # minutes from the landing's start, which MERGE_TRAIN_LASTS, a number
@@ -560,7 +562,10 @@ recorded() {
 # or a name or the id of what is no commit, says nothing a push can
 # be held to: read as the commit it names, it is leased as one; read
 # as no record, the push is held to whatever main the landing read,
-# a main set back among them. The train made again records its main.
+# a main set back among them. The train made again records its main:
+# on a main that hasn't moved it is the same tip, which then lands on
+# its pass; on one that has, it is another, and nothing writes a
+# sound word for the passed one, so its checks are built anew.
 ends_odd_record() {
   local tip=$1 word seen shown
   word=$(recorded "${tip}")
@@ -577,7 +582,9 @@ ends_odd_record() {
   fi
   echo "merge-train: this checkout's record of the main ${tip:0:12} was" \
     "made on reads ${shown}, which isn't a commit's own id, so" \
-    "nothing landed: make the train again, which records it." >&2
+    "nothing landed: make the train again, which records the main it" \
+    "is made on. Where main has moved since, that is another tip, and" \
+    "its checks are built there." >&2
   exit 1
 }
 
@@ -608,15 +615,21 @@ made_on() {
 # of making says nothing of the main it was made on, and goes on as
 # it always did.
 ends_set_back() {
-  local tip=$1 now=$2 would=$3 on
+  local tip=$1 now=$2 would=$3 on moved=" and has moved on since"
   on=$(made_on "${tip}")
   [[ -n ${on} ]] || return 0
   if git merge-base --is-ancestor "${on}" "${now}"; then
     return 0
   fi
+  # At the landing's read main holds something the tip lacks, so it
+  # has moved on. At the making's it may only have been set back, to
+  # a commit the tip holds, and isn't said to have moved.
+  if git merge-base --is-ancestor "${now}" "${tip}"; then
+    moved=""
+  fi
   now=$(git rev-parse "${now}")
-  echo "merge-train: main was set back under ${tip:0:12} and has moved on" \
-    "since: it reads ${now:0:12}, which doesn't hold ${on:0:12}, the" \
+  echo "merge-train: main was set back under ${tip:0:12}${moved}:" \
+    "it reads ${now:0:12}, which doesn't hold ${on:0:12}, the" \
     "main ${tip:0:12} was made on, so no head is laid onto main again" \
     "and nothing landed.${would:+ ${would}}" \
     "Where that stays out, make the train again on main as it is," \
@@ -1186,9 +1199,6 @@ land_train() {
       "to land."
     return
   fi
-  # Asked before anything is laid or pushed, and after the look above,
-  # so a tip main holds is said as landed whatever its record reads.
-  ends_odd_record "${tip}"
   # Main moved under the tip while its checks ran: until 7 December 2026
   # it was sent back to be made and built again, about three minutes a
   # time, and one writer's tip went back three times running. Its heads
@@ -1204,6 +1214,7 @@ land_train() {
     if [[ -z ${heads} ]]; then
       # A main set back past a commit that isn't a train's merge reads
       # so too, and is said as what it is; nothing could be laid.
+      ends_odd_record "${tip}"
       ends_set_back "${tip}" "${main_ref}" ""
       echo "merge-train: main moved under ${tip:0:12}, which isn't a train made" \
         "on a main of main's own line, so it can't be made again from its" \
@@ -1224,6 +1235,11 @@ land_train() {
         "there's nothing to land."
       return
     fi
+    # The record is read from here on, so its word is judged here,
+    # after both looks for a tip already landed, which are said as
+    # landed whatever the record reads, and before anything is laid
+    # or pushed.
+    ends_odd_record "${tip}"
     # Set back and then moved on: nothing is laid onto such a main.
     ends_set_back "${tip}" "${main_ref}" \
       "Laid again, the riders of each main taken out would ride with its own and put back what was taken out."
@@ -1247,6 +1263,10 @@ land_train() {
         "train/${tip:0:12}, then land that." >&2
       exit 1
     fi
+  else
+    # Main is the tip's own or behind it: the push is held by the
+    # record, so its word is judged before that.
+    ends_odd_record "${tip}"
   fi
   local among signed_as
   among=$(signed_among "${main_ref}" "${tip}")

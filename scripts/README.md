@@ -223,9 +223,12 @@ Programs run beside the repository rather than built into the command:
   A tip the checkout has no record of making is held to main as the
   landing last read it where the tip holds that, and to nothing where
   it doesn't, and a main set back before that read is not seen. A
-  record whose word for the tip is not a commit's own id, a tag's id
-  or a name, ends the landing before anything is laid or pushed:
-  make the train again, which records its main. Run
+  record whose word for the tip is a tag's id, a name, or anything
+  else that is not a commit's own id ends the landing before
+  anything is laid or pushed: make the train again, which records
+  its main. On a main that has not moved that is the same tip, and
+  it lands on its pass; on one that has, it is another tip, and its
+  checks are built there. Run
   main's copy, as the gate is run. No train waits to fill and nobody's
   go is asked; heads ready in the same minute may be named together
   and ride one tip, on one run of the checks.
