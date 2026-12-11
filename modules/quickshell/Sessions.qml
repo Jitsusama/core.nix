@@ -713,6 +713,7 @@ Singleton {
     function begunSaid(one, opens, said) {
         const how = one.fresh === true ? "started unsaved" : "resumed";
         if (said.began !== undefined) {
+            opens.racing = false;
             Report.say(`${how} session ${one.id}${opens.window ? "" : " without a window"}`);
             if (said.began === "")
                 root.listedAgain(one, opens, relistTries);
@@ -721,12 +722,29 @@ Singleton {
             return;
         }
         if (said.stands !== undefined) {
+            // One asked again while its node was still beginning it (listedAgain) was
+            // said what it is told at its first answer, so it isn't said twice.
+            const told = opens.racing === true ? "" : root.untold(one, opens);
             console.info(`sessions: ${one.id} not begun, as its node says: `
-                + `${Viewers.wordsSaid(said.stands, folderShown)}${root.untold(one, opens)}`);
+                + `${Viewers.wordsSaid(said.stands, folderShown)}${told}`);
             opens.stood = !said.racing;
+            opens.racing = said.racing === true;
             root.listedAgain(one, opens, said.racing ? relistTries : 0);
             return;
         }
+        // One asked again while its node was still beginning it (listedAgain), whose
+        // second ask had no answer, none the shell could read or a refusal in other
+        // words, keeps to that road: its node said a begin of it is under way, so a
+        // holder of the shell's own would be a second pi on its log once that begin
+        // lands. Its holds are looked at again and its node asked after them.
+        if (opens.racing === true) {
+            console.info(`sessions: ${one.id} isn't begun by a holder of its own, though its `
+                + `node, asked again, began none (${Viewers.wordsSaid(said.failed, folderShown)})`
+                + ", since its node said it is being begun: its holds are looked at again");
+            root.listedAgain(one, opens, relistTries);
+            return;
+        }
+        opens.racing = false;
         if (said.late === true)
             root.lateBegins(one, opens);
         root.ownedUnless(one, opens, said);
@@ -818,13 +836,35 @@ Singleton {
     // said an ask before this one is beginning it, whose hold needn't be
     // listed yet, up to `again` times more at the walk's pace, so a Reopen
     // pressed while the node begins what it kept still brings its window.
+    // A begin that outlasts those looks, as one whose tree the node cuts
+    // again first may, isn't given up on by their count: the node says a
+    // session is being begun for as long as it is, so it is asked again,
+    // and the looks go on until it says otherwise or its hold is listed
+    // (KP0L6A, 2026-12-11 [a8d41ce7]: a clock is the wrong cure). A walk
+    // waiting on its window goes on meanwhile (noWindowComes), and the
+    // window opens at its place whenever its hold is listed. What it was
+    // told went with its first answer, so it is asked with none. Each ask
+    // says which it is, and from `relistLong` on as a warning: a begin
+    // said under way that long may be stuck, which only its node can say.
     readonly property int relistTries: 5
+    readonly property int relistLong: 20
     property var relisting: []
     function listedAgain(one, opens, again) {
         root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
             const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
             if (!root.holdResumes(holding) && again > 0 && opens.window) {
                 root.listsAgain(one, () => root.listedAgain(one, opens, again - 1));
+                return;
+            }
+            if (!root.holdResumes(holding) && opens.racing === true && opens.window) {
+                opens.asked = (opens.asked ?? 1) + 1;
+                const say = opens.asked >= relistLong ? console.warn : console.info;
+                say(`sessions: ${one.id} has no hold listed after ${relistTries} looks more, `
+                    + "its node having said it is being begun, so its node is asked again, "
+                    + `ask ${opens.asked} of it, a walk waiting on its window going on meanwhile`);
+                opens.told = "";
+                root.noWindowComes(one.id);
+                root.listsAgain(one, () => root.begunAgain(one, opens));
                 return;
             }
             root.joinsHeld(one.id, holding, opens);

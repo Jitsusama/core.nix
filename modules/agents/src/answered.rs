@@ -16,8 +16,10 @@
 //! the drawer keeps it, so it stays as he reads it there, until the talk
 //! is over (`over`) or its session is gone. The shell says he read it
 //! by one ask, whether its drawer stayed on its row or its Talk showed
-//! it, so a stay on a drawer that folds it reads it too, undrawn; the
-//! stay is to say what its drawer drew. The harness keeps each
+//! it; a drawer that folds it names no answer to read
+//! (`drawer::talked`), so a stay there says nothing, and its sign and
+//! count stay until he reads it in Talk or its drawer comes to lead
+//! with it. The harness keeps each
 //! talk's lines (lib/mesh/talk.ts): a reader tags on the stage, passes
 //! over stages and fields it doesn't know, and finds a field absent
 //! rather than null; `read` is the daemon's alone to write.

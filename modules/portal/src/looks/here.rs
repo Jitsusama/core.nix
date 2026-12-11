@@ -65,7 +65,7 @@ pub(super) fn lies(session: &Value, said: &str, target: &str) -> bool {
 
 /// What a file named so opens with, where its name ends as words
 /// or a picture does: no mark at all for words.
-fn marks(target: &str) -> Option<Marks> {
+pub(super) fn marks(target: &str) -> Option<Marks> {
     let ends = Path::new(target).extension()?.to_str()?;
     let read = READ
         .iter()
@@ -186,7 +186,7 @@ mod tests {
         assert_eq!((here.kind, &here.answer), (Kind::Here, &None));
         assert_eq!(opens(&here), Some(plan.as_str()));
         assert_eq!(here.kind.word(), "file on this machine");
-        assert_eq!(called(&here), "plan.md");
+        assert_eq!(called(&here, None), "plan.md");
         // One that runs elsewhere, or that the node says nothing
         // of, names a file of another machine: nothing opens.
         for elsewhere in [json!(false), Value::Null] {

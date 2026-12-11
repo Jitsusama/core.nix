@@ -176,13 +176,13 @@ session here, and answering by the look's own id;
 and unless Escape, `:q` and Return close that window as well.
 
 Then a third portal is run in a kitty of its own, with no name, and the walk
-fails unless it floats the finder over the cell of the work the second
-started, the cell he was in last having closed, and unless Escape and `:b`
+fails unless it opens in Normal, no finder over it, on the cell of the work
+the second started, which takes the portal keeping a cell `:Sprout` opened
+as the one he was in last though he never gave it the keys; and unless `:b`
 with the number of the buffer whose session the node brings back, typed
-before the buffers are listed, say it isn't up yet and why, which takes the
+before the buffers are listed, says it isn't up yet and why, which takes the
 portal asking the node what became of the buffers it kept as it opens, and
-not only once he lists them; and unless `:q` and Return put the finder away,
-and again close the window.
+not only once he lists them; and unless `:q` and Return close the window.
 
 Then a fourth is run in a kitty of its own with the address of a cell, the
 one whose session's log is written here as pi writes its own, and the walk
@@ -196,8 +196,9 @@ place and that program reading the log; unless g twice, j, V and y put what
 he typed on the clipboard, and a search for a word of the model's last line,
 V and y put that line there, which takes Normal's keys going about the
 record as they go about a cell; unless `:q` and Return show the cell again
-in the window still open, its prompt as it was, no key pressed over the
-record having reached it; and unless Escape, `:q` and Return close that
+in the window still open, its name not said over it, since he went to no
+other cell, its prompt as it was, no key pressed over the record having
+reached it; and unless Escape, `:q` and Return close that
 window too.
 
 What is on the screen is read as kitty tells it over its own socket, which
@@ -1903,15 +1904,17 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
 def asked_for_at_once(desk: Desk, pictures: Path, left: str) -> None:
     """Hold a portal just opened to saying a kept buffer of no cell isn't up yet, asked first.
 
-    The cell he was in last is the one the window before closed, so this one
-    floats the finder over the newest cell, the work that window started. The
+    The cell he was in last is the one `:Sprout` opened in the window before,
+    the work that window started: he asked for it by starting it, so this one
+    opens on it with no finder to choose by, the keys the window's. The
     buffers aren't listed before one is asked for, so what the line says of
     it is what the window asked the node as it opened and not what `:ls` asks.
     """
     held, shows = desk.held, desk.shows
-    held(lambda: titles() == [left], f"no window was titled by the newest cell, {left!r}")
-    held(lambda: shows(FINDER), "no finder floated, though the cell he was in last has none now")
-    press("-k", "Escape")
+    held(lambda: titles() == [left], f"no window was titled by the cell he sprouted, {left!r}")
+    held(lambda: desk.opens(NORMAL), "the window hadn't opened in Normal on the cell he sprouted")
+    if shows(FINDER):
+        sys.exit(f"a finder floated over the cell he sprouted:\n{screen(desk.listening)}")
     press(ASKS_FOR_THAT)
     press("-k", "Return")
     held(
@@ -1919,9 +1922,6 @@ def asked_for_at_once(desk: Desk, pictures: Path, left: str) -> None:
         "a window just opened hadn't said, at his first key, that a buffer it kept isn't up yet",
     )
     shot(pictures, "31-not-up-yet-at-his-first-key")
-    press(":q")
-    press("-k", "Return")
-    held(lambda: not shows(FINDER), ":q and Return hadn't put the finder away")
     desk.closed()
 
 
@@ -1977,6 +1977,10 @@ def through_a_record(desk: Desk, pictures: Path, title: str) -> None:
         lambda: shows(SOUGHT) and not shows(ASKED_IT) and titles() == [title],
         ":q and Return over a record hadn't shown its cell again in the window still open",
     )
+    # Its name would stand a second and a half, so it is looked for once, as the cell shows.
+    if shows(ASKED_FOR):
+        read = screen(desk.listening)
+        sys.exit(f"the cell's name was said over it as its own record was left:\n{read}")
     held(
         lambda: UNTYPED in placed(desk.listening),
         "a key pressed over the record had reached the cell under it",
@@ -2123,8 +2127,8 @@ def main() -> None:
         # so the next portal has no cell to open but the one he was in.
         socket.with_suffix(".answered").touch()
         windowed(serving, socket, lambda desk: back_in(desk, pictures, left, named))
-        # The third floats the finder over the work the second started, with
-        # the buffers that one kept: two have no cell, and one of those returns.
+        # The third opens on the work the second started, with the buffers
+        # that one kept: two of them have no cell, and one of those returns.
         sprouted = f"{mark} {SPROUTED}"
         windowed(serving, socket, lambda desk: asked_for_at_once(desk, pictures, sprouted))
         # The fourth is asked for a cell by its address, the one whose

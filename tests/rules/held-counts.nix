@@ -244,7 +244,15 @@
 # first it isn't asked, a session's end stopping its target between
 # them,
 # then lowered that day to the 47676 counted, the ending of a session
-# and its coming back kept once for the two tests that end one.
+# and its coming back kept once for the two tests that end one,
+# then raised by 384 that day to the 48060 counted, for a desktop booted twice:
+# only a machine powered off and started again shows the kernel's id for
+# the boot moving, the node's kept holds, the agents daemon's kept places
+# and the shell's note of the boot it last started in meeting after one,
+# each session begun once, through the node, as it was, 18 of them for
+# the reopen under orchestrators saying what the shell and its node said
+# where ten given back began none, which only that machine's journal
+# holds, and waiting for its node to list them no more before the press.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -261,7 +269,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47676;
+    vm-test-lines = 48060;
   };
   setOn = {
     duplicated-lines = "2026-12-10";
