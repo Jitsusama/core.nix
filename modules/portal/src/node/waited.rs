@@ -77,7 +77,7 @@ fn waits_on(kind: io::ErrorKind) -> bool {
 mod tests {
     use std::io::Write;
     use std::os::unix::net::UnixListener;
-    use std::thread;
+    use std::thread::{self, JoinHandle};
 
     use serde_json::json;
 
@@ -90,6 +90,20 @@ mod tests {
     fn heard() -> (BufReader<UnixStream>, UnixStream) {
         let (ours, node) = UnixStream::pair().expect("a pair of sockets");
         (BufReader::new(ours), node)
+    }
+
+    /// Says `drip` on `node` every 20 ms, on a thread of its own,
+    /// until nobody hears or twenty seconds are up: far past any
+    /// wait a case gives, and no longer, so a wait that never ends
+    /// fails its case and doesn't hang it.
+    fn dripping(mut node: UnixStream, drip: &'static str) -> JoinHandle<()> {
+        thread::spawn(move || {
+            let heard = |_: &u16| {
+                thread::sleep(Duration::from_millis(20));
+                node.write_all(drip.as_bytes()).is_ok()
+            };
+            let _ = (0..1000).take_while(heard).count();
+        })
     }
 
     #[test]
@@ -107,14 +121,9 @@ mod tests {
 
     #[test]
     fn bytes_that_end_no_line_buy_no_more_of_the_wait() {
-        let (mut ours, mut node) = heard();
-        // A byte every 20 ms for as long as anyone hears, far past
-        // the wait: each would begin a socket's own bound anew.
-        let dripping = thread::spawn(move || {
-            while node.write_all(b" ").is_ok() {
-                thread::sleep(Duration::from_millis(20));
-            }
-        });
+        let (mut ours, node) = heard();
+        // Each byte would begin a socket's own bound anew.
+        let dripping = dripping(node, " ");
         let waited = Duration::from_millis(300);
         let began = Instant::now();
         let read = line(&mut ours, waited, 1024 * 1024);
@@ -122,24 +131,22 @@ mod tests {
         let why = read.expect_err("no line came").kind();
         assert_eq!(why, io::ErrorKind::TimedOut, "how the wait ended");
         assert!(took >= waited, "it gave up early, after {took:?}");
-        let most = Duration::from_secs(20);
+        let most = Duration::from_secs(10);
         assert!(took < most, "the drip was waited on for {took:?}");
         drop(ours);
         dripping.join().expect("the drip ends once nobody hears");
     }
 
     /// What an ask of the node comes to within `waited` where the
-    /// node takes it and then says `drip` every 20 ms for as long
-    /// as anyone hears, and how long that took.
+    /// node takes it and then says `drip` over and over, and how
+    /// long that took.
     fn asked_of_a_drip(test: &str, drip: &'static str, waited: Duration) -> (String, Duration) {
         let folder = Folder::of(test);
         let socket = folder.0.join("node");
         let listener = UnixListener::bind(&socket).expect("a socket is bound");
-        let dripping = thread::spawn(move || {
-            let (mut asker, _) = listener.accept().expect("it is asked");
-            while asker.write_all(drip.as_bytes()).is_ok() {
-                thread::sleep(Duration::from_millis(20));
-            }
+        let asked = thread::spawn(move || {
+            let (asker, _) = listener.accept().expect("it is asked");
+            dripping(asker, drip).join().expect("the drip ends");
         });
         let node = Node {
             socket,
@@ -149,14 +156,14 @@ mod tests {
         let answer = asked_within(&node, &json!({"id": 2, "ask": "list"}), waited);
         let took = began.elapsed();
         let why = answer.expect_err("no answer came").to_string();
-        dripping.join().expect("the drip ends once nobody hears");
+        asked.join().expect("the drip ends once nobody hears");
         (why, took)
     }
 
     #[test]
     fn an_ask_is_given_up_on_by_the_clock_whatever_the_node_says_but_its_answer() {
         let waited = Duration::from_millis(300);
-        let most = Duration::from_secs(20);
+        let most = Duration::from_secs(10);
         let silent = "it took the ask and gave no answer in 0 seconds";
         // Bytes that end no line, and lines that answer another ask:
         // either began the whole wait anew each time it came.
