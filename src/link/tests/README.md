@@ -49,6 +49,12 @@ grow no further:
   name, as how a carry it took on ended. It is kept as it comes where
   something held the worker to its name before it said one, and
   under no other node's name.
+- `returns_asked.rs`: when an end asks its node of its held
+  sessions' returns, and of which: again half a minute on and no
+  sooner, at once where another hold comes to keep one, never asked
+  about first past the 1024 one ask names, and a node it can't ask
+  told of once. It holds the keeper of what a node said by itself,
+  with no link run.
 - `returns_said.rs`: what a machine's node says of a held session's
   return after a boot, and of the holds it stood in before, said by
   its end of a link. The end asks its node by the session's id, apart
