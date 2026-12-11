@@ -495,11 +495,16 @@ gate_flag=--after expect merges "${inner}" "${inner:0:12} is on main's line" \
 # the pass kept at the tip it was, where that is no older than thirty
 # minutes. On 7 December 2026 a main every three minutes sent one
 # writer's passed tip back three times running.
-# The merge of head `$2` onto `$1` as git makes it, said as its commit.
+# The merge of head `$2` onto `$1` as git makes it and as the making
+# of a train words and dates it, authored and committed at one time,
+# now or as GIT_COMMITTER_DATE says, said as its commit.
 laid() {
-  local tree
+  local tree stamp
+  stamp=${GIT_COMMITTER_DATE:-$(date +%s) +0000}
   tree=$(git merge-tree --write-tree --no-messages "$1" "$2")
-  git commit-tree "${tree%%$'\n'*}" -p "$1" -p "$2" -m "merge ${2:0:12}"
+  GIT_AUTHOR_DATE="${stamp}" GIT_COMMITTER_DATE="${stamp}" \
+    git commit-tree "${tree%%$'\n'*}" -p "$1" -p "$2" \
+    -m "Merge ${2:0:12} on the merge train"
 }
 # A head off `$1` adding a file named `$2`, said as its commit.
 adds() {
@@ -695,6 +700,32 @@ rides=(0123456789012345678901234567890123456789)
 remade refuses "${old}" "${longer}" "is no commit this checkout has or origin gives" \
   "a tip named as riding that nobody has is refused, and no end of git's"
 ended 3 "and the tip is left to be laid again without it"
+# A tip that rides is held to the main it was made on: one made on a
+# main that main's line no longer holds, main having been set back
+# since, reads as laying that main's head and then its own, and
+# until the change after 11 December 2026's seventh a tip made
+# again that laid both had the gate's yes, so what was taken out of
+# main was put back by a landing that named none of it.
+taken=$(adds "${was}" taken-out)
+taken_main=$(GIT_COMMITTER_DATE="$((rode_at - 120)) +0000" laid "${was}" "${taken}")
+rode_back=$(laid "${taken_main}" "${stray}")
+git push -q origin "${rode_back}:refs/heads/landing/${rode_back}"
+puts_back=$(laid "${new}" "${taken}")
+puts_back=$(laid "${puts_back}" "${stray}")
+rides=("${rode_back}")
+remade refuses "${old}" "${puts_back}" \
+  "${rode_back:0:12}, named as riding, meets main's line at ${was:0:12} through a merge that isn't of its own making" \
+  "a tip that rides made on a main since taken out puts nothing back"
+ended 3 "and the tip is left to be laid again without it"
+git push -q origin --delete "refs/heads/landing/${rode_back}"
+# Nor is one whose merge isn't worded as a making words it.
+rode_odd=$(git commit-tree "${rode}^{tree}" -p "${was}" -p "${stray}" -m odd)
+git push -q origin "${rode_odd}:refs/heads/landing/${rode_odd}"
+rides=("${rode_odd}")
+remade refuses "${old}" "${longer}" \
+  "${rode_odd:0:12}, named as riding, meets main's line" \
+  "nor does a tip ride whose merge no making worded"
+git push -q origin --delete "refs/heads/landing/${rode_odd}"
 # Two that ride, each whole and in the order named.
 second_stray=$(adds "${was}" second-stray)
 rode_two=$(laid "${was}" "${second_stray}")
