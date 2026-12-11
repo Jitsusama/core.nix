@@ -216,7 +216,9 @@ Each of those needs no browser and no daemon.
   panned it, the row asking for no scrollbar and none taking room in
   it, Tab from the eighth place bringing the ninth, panned half into
   the row and held to be so, wholly into it
-  with its ring inside its box, at both widths under the same probes, a
+  with its ring inside its box, a press at a point in the part that
+  shows of a place the row cuts showing its disk with the row unmoved
+  as the click lands, at both widths under the same probes, a
   place wider than a
   phone's row brought to its start with its digit in view, the row's
   foot

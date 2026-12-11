@@ -42,7 +42,9 @@
   the row where the reader panned it, the row asking for no scrollbar in the standard's
   word and in an engine's own with none taking room in it, Tab from the eighth place
   bringing the ninth, panned half into the row and held to be so before the key, wholly
-  into it with its ring drawn inside its box, at both widths
+  into it with its ring drawn inside its box, a press by coordinate on the part that shows
+  of a place the row cuts showing that place's disk with the row where it was as the click
+  lands, at both widths
   under the same probes, a place wider than a phone's row brought to its start with its
   digit in view,
   the row's foot still over the hold's

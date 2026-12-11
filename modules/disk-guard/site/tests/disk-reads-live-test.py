@@ -33,7 +33,8 @@ head's link still arrives, keep nine disks on that one line, which scrolls
 within itself, bring the place of a disk newly shown into the row, to its middle
 or to the start of one wider than the row, and leave the row where the reader
 panned it at a reading, ask for no scrollbar on that row and bring a place the row
-cuts wholly into it once Tab reaches it, with its ring inside its box,
+cuts wholly into it once Tab reaches it, with its ring inside its box, and bring
+nothing in under a press on the part of such a place that shows, whose disk it shows,
 keep the row's foot over the hold's first ink once the disk shown
 is nearly full, keep a disk through an address that names none, take words in
 the address that open on no slash as no disk, and a name holding what no reader
@@ -200,6 +201,17 @@ HALF_IN = """(nth) => {
   const row = document.querySelector("#disks");
   const place = row.querySelectorAll("a")[nth];
   row.scrollLeft = place.offsetLeft + place.offsetWidth / 2 - row.clientWidth;
+}"""
+# How far along the disks' row is panned, and a point in the middle of the part the row
+# shows of the place at `nth`, which its far edge cuts. How far along it is as a click
+# next lands, before the page answers it, is kept for the test to read after.
+PRESSED_AT = """(nth) => {
+  const row = document.querySelector("#disks");
+  const shown = row.getBoundingClientRect();
+  const place = row.querySelectorAll("a")[nth].getBoundingClientRect();
+  const kept = { capture: true, once: true };
+  addEventListener("click", () => { window.rowAtThePress = row.scrollLeft; }, kept);
+  return [row.scrollLeft, (place.left + shown.right) / 2, (place.top + place.bottom) / 2];
 }"""
 # What a first visit to the page may cost, drawn from the day's account: the
 # hold's crates and the twenty-two rows with their gauges and folds are most of
@@ -1394,6 +1406,28 @@ def tab_brings_the_last_place_wholly_in(page: Page, where: str) -> None:
     )
 
 
+def a_press_on_a_place_the_row_cuts_shows_its_disk_and_brings_nothing_in(
+    page: Page, where: str
+) -> None:
+    """Press the eighth of nine places, cut by the row, at a point in the part of it that shows.
+
+    The press is by coordinate, since a locator's click brings its target wholly into view
+    before it presses. A press focuses the place as the button goes down, and a row that
+    brought it in then would move it under the pointer before the click, so the row is
+    read as the click lands. Only after it is the disk newly shown brought to the middle.
+    """
+    place = cut_by_the_rows_far_edge(page, 7, where)
+    before, x, y = page.evaluate(PRESSED_AT, 7)
+    page.mouse.click(x, y)
+    expect(
+        place, f"a press on a place the row cuts didn't show its disk {where}"
+    ).to_have_attribute("aria-current", "page", timeout=PACE_MS)
+    at = page.evaluate("() => window.rowAtThePress")
+    assert at == before, (
+        f"the disks' row moved from {before} to {at} px under a press on a place it cuts {where}"
+    )
+
+
 def the_last_disk_gone_and_told_again_is_brought_in(
     page: Page, daemon: StandIn, day: Record
 ) -> None:
@@ -1460,6 +1494,7 @@ def test_disks_past_what_their_row_holds_stay_on_its_one_line_which_scrolls_with
         opened.holds_every_pixel()
         opened.passes_the_skills_checks()
         tab_brings_the_last_place_wholly_in(page, where)
+        a_press_on_a_place_the_row_cuts_shows_its_disk_and_brings_nothing_in(page, where)
         # A middle disk's key shows it, and its place is brought to the row's middle, the
         # places each side of it in view: only there does the sum that centres it show,
         # since at either end the row stops where it must whatever was asked of it.

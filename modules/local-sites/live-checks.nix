@@ -250,7 +250,7 @@ onLinux {
   # itself and brings in the place of the disk shown and no other, one
   # wider than the row to its start, with no scrollbar asked for and a
   # place the row cuts brought wholly in once Tab reaches it, its ring
-  # inside its box,
+  # inside its box, and nothing brought in under a press on such a place,
   # the row clear of the drawing's words however full the disk
   # shown, an address naming no disk by words from no root or by a name
   # no reader could see whole, a name from the root that no disk has said
