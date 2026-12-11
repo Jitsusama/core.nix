@@ -442,7 +442,8 @@ def states() -> list[dict[str, object]]:
 # answered as no lines at all and the walk says so, rather than passing on a
 # list nobody asked for.
 WANTS = ["kind", "since", "said", "asked", "ask.look", "ask.choices", "ask.raised"]
-LINES = ["presence.strip", "presence.looks", "events", *(f"wants.{field}" for field in WANTS)]
+FIELDS = ["here", "presence.strip", "presence.looks", "events"]
+LINES = [*FIELDS, *(f"wants.{field}" for field in WANTS)]
 
 
 def listed(fields: object, *, needing: bool) -> list[dict[str, object]]:
