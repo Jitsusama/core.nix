@@ -1137,10 +1137,9 @@ def calendars_from_now(desktop: Desktop) -> None:
         desktop.launcher_until(lambda shown: "Calendars" in shown["rows"])
         desktop.down_to("Calendars")
         desktop.step_in()
-        calendars = ["Chinese", "Japanese", "Hebrew", "Islamic"]
         # The wait covers the reader's whole start, given the 60 s a restart gives it.
         desktop.launcher_until(
-            lambda shown: shown["rows"][: len(calendars)] == calendars,
+            lambda shown: shown["rows"][:4] == ["Chinese", "Japanese", "Hebrew", "Islamic"],
             timeout=dt.timedelta(seconds=60),
         )
     desktop.close_launcher()
