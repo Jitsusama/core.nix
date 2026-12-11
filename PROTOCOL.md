@@ -13920,7 +13920,8 @@ emptying a machine leaves no work worse placed by any of it: a
 cordoned machine heard with room still takes work before one kept
 lively, over a limit, saturated or unheard does, takes a run whose
 cores are free only there, takes work preferring what only it has,
-and takes cloud work where its kit is the newest. It yields to
+and takes work that weighs kits where its kit is the newest. It
+yields to
 nothing else: a machine heard with room that would rather not by
 another key, as one on its battery, goes before it. It refuses no
 work, so work only it fits goes to it, placed and not past room, and
@@ -13932,15 +13933,27 @@ from it for a machine that isn't cordoned as neither a herd nor a
 regret. A node older than the key only weighs it, so it orders only
 work placed by a node that reads it. Within a
 tier, the most
-preferences met goes first; then, for work needing `"cloud"`, the
+preferences met goes first; then, for work that weighs kits, the
 machine whose kit path this node first heard latest, as the newest,
 one naming no kit after every one that does and a refused kit last;
-then one not `cordoned`; then the most headroom, then by name. So
-cloud work goes to the
-newest kit's machines alone, spreading only among them. The node keeps
-when it first heard each kit in `kits.tsv` beside `runs.jsonl`, a line
-of a time and a path each, up to 1024 kits, so a restart ties none it
-had heard; removing the file hears each afresh. A replay weighs only
+then one not `cordoned`; then the most headroom, then by name. Work
+needing `"cloud"` weighs every machine's kit, so it goes to the
+newest kit's machines alone, spreading only among them. A start that
+needs none weighs a kit among the rooms this node holds for agents
+that declare `costs_money`, whose kit says which image each was made
+from, so it lands on no image left behind while a newer has room. A
+machine that is no such room is weighed as the newest of those rooms
+that qualify, are ranked alike with it and meet the same preferences,
+so it stands among them as it stood among all. A run that needs no
+`"cloud"` weighs no kit and goes where the most room is. The node
+keeps when it first heard each kit in `kits.tsv` beside `runs.jsonl`,
+a line of a time and a path each, up to 1024 kits, so a restart ties
+none it had heard; removing the file hears each afresh. First heard
+is the node's word and not the kit's: a room made again on an older
+image carries a kit heard before the newer one and stays as old as it
+was, but a kit of an older image first heard after a newer one, as
+once the file is removed, is weighed as the newer, and nothing a
+machine says tells the two apart. A replay weighs only
 whether a kit is refused. Of
 the first and each as good but
 for headroom within 0.05 of it (`NEAR_BEST`), one is chosen at random,

@@ -533,13 +533,14 @@ pub const KEPT_LIVELY: &str = "kept-lively";
 /// The key of the taint a machine being emptied carries, as `prefer_not`.
 /// Besides weighing as any such taint, it orders machines ahead of
 /// headroom: of machines ranked alike, meeting the same preferences and
-/// with kits as new, one cordoned goes after every one that isn't,
+/// with kits weighed as new, one cordoned goes after every one that isn't,
 /// however idle it is and however loaded they are within their room.
 /// It yields to all that is ordered before headroom, so emptying a
 /// machine leaves no work worse placed by any of it: a cordoned machine
 /// heard with room still goes before one kept lively, over, saturated
 /// or unheard, takes a run whose cores are free only there, work that
-/// prefers what only it has, and cloud work where its kit is newest.
+/// prefers what only it has, and work that weighs kits where its kit is
+/// newest.
 /// It refuses nothing placement places, so no machine is made for it;
 /// only a look easing a machine carries no session to one cordoned
 /// (`carry::ease`). Said as `never`, the key refuses as any taint does.
@@ -1200,8 +1201,17 @@ pub fn decide(work: &Work, machines: &[Machine], loads: &Loads) -> Decision {
 
 /// When this node first heard each machine's kit, by the kit's path,
 /// which names its version: a kit first heard later is newer, so work
-/// needing a cloud machine goes first to one carrying it. Kept in a file,
-/// where it has one, so a restart ties none of the kits it had heard.
+/// that weighs kits ([`kits_weighed`]) goes first to one carrying it.
+/// Kept in a file, where it has one, so a restart ties none of the kits
+/// it had heard.
+///
+/// First heard is this node's word and never the kit's. A machine made
+/// again from older sources carries their kit, heard before the newer
+/// one, and stays as old as it was. A kit of older sources that this
+/// node first hears after a newer one, as where its file was taken away
+/// or those sources were never run here before, is weighed as the
+/// newer, wrongly, and nothing a machine says of itself tells the two
+/// apart: only a kit that said when it was made would.
 #[derive(Debug, Default)]
 pub struct Kits {
     file: Option<std::path::PathBuf>,
@@ -1296,11 +1306,9 @@ impl Kits {
         heard.filter(|_| kit.refused.is_none())
     }
 
-    /// How new the kit `machine` carries is, as `work` weighs it.
-    fn newness(&self, work: &Work, machine: &Machine) -> Newness {
-        if !work.needs.contains(&Need::Cloud) {
-            return Newness::Unheard;
-        }
+    /// How new the kit `machine` carries is, before any work weighs it
+    /// ([`kits_weighed`]).
+    fn newness(&self, machine: &Machine) -> Newness {
         match &machine.kit {
             Some(kit) if kit.refused.is_some() => Newness::Refused,
             Some(kit) => self
@@ -1340,8 +1348,7 @@ impl Unkept {
 }
 
 /// How new a machine's kit is, least first: refused, never heard, then
-/// heard, first heard latest last. Work needing no cloud machine weighs
-/// no kit, so each machine is alike to it.
+/// heard, first heard latest last.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Newness {
     Refused,
@@ -1363,8 +1370,9 @@ pub fn decide_refusing(
     decide_newest(work, machines, loads, refused, &Kits::default())
 }
 
-/// As [`decide_refusing`], work needing a cloud machine going first to
-/// one whose kit `kits` heard latest, as the newest.
+/// As [`decide_refusing`], work that weighs kits ([`kits_weighed`])
+/// going first to a machine whose kit `kits` heard latest, as the
+/// newest.
 #[must_use]
 pub fn decide_newest(
     work: &Work,
@@ -1521,9 +1529,10 @@ pub fn decide_as(
 }
 
 /// Decides where `work` goes among `machines` as of `now`, weighed by
-/// `weights`, each named in `refused` refused besides and work needing a
-/// cloud machine weighing the `kits` heard, with `pick` choosing which of
-/// the machines near the best, given how many, takes it.
+/// `weights`, each named in `refused` refused besides and the `kits`
+/// heard weighed as the work weighs them ([`kits_weighed`]), with `pick`
+/// choosing which of the machines near the best, given how many, takes
+/// it.
 fn decide_at(
     work: &Work,
     machines: &[Machine],
@@ -1557,11 +1566,11 @@ fn decide_at(
             judged
         })
         .collect();
-    let newness: Vec<Newness> = machines.iter().map(|one| kits.newness(work, one)).collect();
+    let newness = kits_weighed(work, machines, &judged, kits, weights.keeps.is_some());
     // Machines that qualify, by their tier first, then by how many
-    // preferences each meets, earliest most, then, for work needing a
-    // cloud machine, by how new its kit is, then those not cordoned, then
-    // by the headroom it has, then by name. Of the best and those as good
+    // preferences each meets, earliest most, then by how new its kit is
+    // as the work weighs it, then those not cordoned, then by the
+    // headroom it has, then by name. Of the best and those as good
     // but for headroom within the band, one at random, so asks alike
     // spread rather than herd.
     let mut ranked: Vec<usize> = (0..judged.len())
@@ -1639,6 +1648,54 @@ fn decide_at(
         judged: judgements,
         weights: *weights,
     }
+}
+
+/// How new the kit of each of `machines` is as `work` weighs it, in
+/// their order. Work needing a cloud machine weighs every machine's
+/// own. Other work weighs a kit only where its placing fills rooms
+/// (`filling`, as a start's does and a run's never, which goes where
+/// the most room is whatever kit is there), and only among the rooms to
+/// fill ([`fills`]): a room's kit says which image it was made from, so
+/// a start that says nothing goes to the newest kit's rooms before an
+/// older one's, as cloud work does, and lands on no image left behind
+/// while a newer has room. A machine that is no room to fill was made
+/// from no such image. It is weighed as the newest of the rooms to
+/// fill that qualify and are ranked alike with it, meeting the same
+/// preferences, so it stands among those rooms as it stood among all,
+/// and each machine keeps one place in the order.
+fn kits_weighed(
+    work: &Work,
+    machines: &[Machine],
+    judged: &[Judged],
+    kits: &Kits,
+    filling: bool,
+) -> Vec<Newness> {
+    let own: Vec<Newness> = machines.iter().map(|one| kits.newness(one)).collect();
+    if work.needs.contains(&Need::Cloud) {
+        return own;
+    }
+    if !filling {
+        return vec![Newness::Unheard; machines.len()];
+    }
+    let alike =
+        |one: &Judged, other: &Judged| rank(one) == rank(other) && one.preferred == other.preferred;
+    let newest_beside = |at: usize| {
+        (0..machines.len())
+            .filter(|&room| fills(&machines[room]) && judged[room].hard.is_empty())
+            .filter(|&room| alike(&judged[room], &judged[at]))
+            .map(|room| own[room])
+            .max()
+            .unwrap_or(Newness::Unheard)
+    };
+    (0..machines.len())
+        .map(|at| {
+            if fills(&machines[at]) {
+                own[at]
+            } else {
+                newest_beside(at)
+            }
+        })
+        .collect()
 }
 
 /// Whether `machine` is a room to fill: one held for agents to share
