@@ -66,8 +66,9 @@ impl Kind {
 /// One thing a session points him at, as the node says it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Look {
-    /// What tells it from every other: the look's own id where its
-    /// session's presence says one, and else the node's key for the
+    /// What tells it from every other: the look's own id and what
+    /// it points at where its session's presence says them
+    /// (`named`), and else the node's key for the
     /// session that wants it, which wants one thing at a time.
     pub key: String,
     /// The address of that session's cell, or nothing where the node
@@ -186,9 +187,13 @@ fn standing(session: &Value) -> Vec<Stood> {
     listed.filter_map(stood).collect()
 }
 
-/// The key of a look its session's presence gives an id.
-fn named(id: &str) -> String {
-    format!("look:{id}")
+/// The key of a look its session's presence gives an id: the id
+/// with what it points at, both the saying session's own words. One
+/// look a quest's sessions all say has one of each, so it is one
+/// row; a session that says another's id over something else is a
+/// row of its own and hides nothing.
+fn named(id: &str, target: &str) -> String {
+    format!("look:{id} {target}")
 }
 
 /// What a want's look says: its title, its kind, its target and its
@@ -268,7 +273,7 @@ pub fn among(
         let mut stood = standing(session).into_iter();
         let said = stood.find(|stood| stood.target == target);
         Some(Look {
-            key: said.map_or(key, |stood| named(&stood.id)),
+            key: said.map_or(key, |stood| named(&stood.id, &stood.target)),
             address,
             by,
             title,
@@ -287,7 +292,7 @@ pub fn among(
             continue;
         };
         for stood in standing(session) {
-            let key = named(&stood.id);
+            let key = named(&stood.id, &stood.target);
             if all.iter().any(|look| look.key == key) {
                 continue;
             }
@@ -481,7 +486,12 @@ mod tests {
             "text": "# Plan\n"});
         let mut wants = wanting("s1", "2026-12-08T11:00:00Z", &file);
         wants["presence"] = json!({"looks": [plan, rebuilt]});
+        // One more says the pull request's id over a page of its
+        // own, and before the others: it is a row of its own.
+        let other = json!({"id": "L2", "title": "Not the mirror", "kind": "page",
+            "target": "https://tern.example/other", "at": "2026-12-08T10:00:00Z"});
         let all = pointed_at(&json!([
+            saying("s5", &json!([other])),
             saying("s2", &json!([rebuilt, tracker])),
             wants,
             // What says no id, no title or nothing read is none,
@@ -514,9 +524,16 @@ mod tests {
         assert_eq!(
             read,
             [
-                ("look:L3", "The tracker", Kind::Page, "2 min", "s2", false),
                 (
-                    "look:L2",
+                    "look:L3 https://tern.example/plan",
+                    "The tracker",
+                    Kind::Page,
+                    "2 min",
+                    "s2",
+                    false
+                ),
+                (
+                    "look:L2 https://git.example/tern/nest/pull/12",
                     "Mirror rebuilt",
                     Kind::Pull,
                     "30 min",
@@ -524,11 +541,19 @@ mod tests {
                     true
                 ),
                 (
-                    "look:L1",
+                    "look:L1 /work/plan.md",
                     "The plan",
                     Kind::File,
                     "1 h",
                     "The Mirror Builds",
+                    false
+                ),
+                (
+                    "look:L2 https://tern.example/other",
+                    "Not the mirror",
+                    Kind::Page,
+                    "2 h",
+                    "s5",
                     false
                 ),
             ],
@@ -551,7 +576,7 @@ mod tests {
         assert_eq!(most.len(), STANDING_MOST);
         assert!(
             most.iter()
-                .all(|one| one.key != named(&format!("M{STANDING_MOST}"))),
+                .all(|one| one.key != named(&format!("M{STANDING_MOST}"), "")),
             "the one past the most was read"
         );
     }
