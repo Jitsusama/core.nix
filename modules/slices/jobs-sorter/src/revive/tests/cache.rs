@@ -376,7 +376,8 @@ fn a_slice_short_both_ways_is_asked_for_no_rest_and_waits_as_one_that_fell_short
              slice was asked 2 times, 1 of them falling short, for 128 MiB in all, besides \
              64 MiB asked of idle cache that gave less, last 1 s before."
                 .to_owned(),
-        ]
+        ],
+        "the second ask says what held it, and the ending sums what was asked: 64 MiB twice"
     );
 }
 

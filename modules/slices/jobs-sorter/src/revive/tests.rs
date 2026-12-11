@@ -499,7 +499,8 @@ fn a_sized_ask_that_fell_short_is_followed_by_no_rest_and_is_not_counted_as_enou
     assert_eq!(
         ended,
         "kswapd came back 7 s after giving up, 285 MiB short of its high marks: the jobs \
-         slice was asked 2 times, 2 of them falling short, for 1140 MiB in all, last 2 s before."
+         slice was asked 2 times, 2 of them falling short, for 1140 MiB in all, last 2 s before.",
+        "the ending sums what was asked, 570 MiB twice, not the gibibyte the second was sized to"
     );
 
     let once = self::folder("fell-short-once");
