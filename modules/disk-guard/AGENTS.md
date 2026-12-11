@@ -1946,11 +1946,13 @@ or launchd, and [`home.nix`][2] the account's.
   as that begins, so the measure ends its mark. An ask whose file
   can't be let go, as in a state folder gone read-only, is a clear
   made and asks for its measure as any does: the step goes on to its
-  passes, its save and its status, the guard says the once which
-  file to remove, makes the clear no second time, marks its folder
-  as clearing no longer, and tries the file again at each step. The
-  file is the ask by itself, so each guard started while it stands
-  makes the clear once more. A guard's
+  passes, its save and its status, the guard says the once, as a
+  warning, which file to remove, makes the clear no second time,
+  marks its folder as clearing no longer, and tries the file again
+  at each step, read or not, saying once that it is gone. The file
+  is the ask by itself, so each guard started while it stands makes
+  the clear once more, and on a disk that owes a measure begins one
+  at whatever hour it starts. A guard's
   first step lets go of a measure owed since before the last whole
   one began, which a guard from before this was kept carries through
   its own nights untouched; a clear's ask as old stands. It is the

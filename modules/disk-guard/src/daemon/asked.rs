@@ -139,22 +139,23 @@ impl Guard {
     /// step ended there, before its passes, its save and its status,
     /// and took no ask after it: a guard with one such file cleared
     /// nothing from a filling disk, surveyed for the clear every few
-    /// seconds, and said one error a step that named neither.
+    /// seconds, and said one error a step that named neither. It is
+    /// tried listed or not: kept only while listed, one that stood
+    /// and didn't read at a step was forgotten, and its clear made
+    /// again by the step that read it next.
     fn asks_unmade(&mut self) -> io::Result<Vec<(PathBuf, crate::clears::Ask)>> {
-        let asks = crate::clears::asked(self.state())?;
+        let mut asks = crate::clears::asked(self.state())?;
         let made = self.remeasure.stayed().clone();
-        let (stayed, asks): (Vec<_>, Vec<_>) =
-            asks.into_iter().partition(|(file, _)| made.contains(file));
-        // One gone by another hand is in neither: an ask no more.
-        let mut stays = std::collections::BTreeSet::new();
-        for (file, ask) in stayed {
+        asks.retain(|(file, _)| !made.contains(file));
+        // One gone by another hand is let go of as one here is.
+        let mut stays = BTreeSet::new();
+        for file in made {
             if self.remeasure.let_go(&file).is_err() {
                 stays.insert(file);
             } else {
-                say!(
-                    "disk-guard: the ask to clear {}, whose file stayed, is let go",
-                    ask.path.display()
-                );
+                let gone = crate::quoted(&file);
+                let line = format!("the file {gone} of a clear's ask, which stayed, is gone");
+                self.remeasure.says("", &line);
             }
         }
         // Set whole, so no beat between reads a file as an ask unmade.
@@ -183,14 +184,18 @@ impl Guard {
         // hand can end it. The file is the ask by itself, so a guard
         // started while it stands makes the clear once more.
         if let Err(error) = self.remeasure.let_go(file) {
-            say!(
-                "disk-guard: the clear asked of {} is made, and its ask's file {} can't be \
-                 removed ({error}): this guard clears it no more and tries the file at each \
-                 step, the status says the folder clears no longer, and a guard started \
-                 while the file stands makes the clear again, so remove it to end the ask",
-                folder.display(),
-                file.display()
+            // Quoted, since any process of the account may name
+            // either, and a warning: only a person ends it.
+            let line = format!(
+                "the clear asked of {} is made, and its ask's file {} can't be removed \
+                 ({error}): this guard clears it no more and tries the file at each step, \
+                 the status says the folder clears no longer, and a guard started while \
+                 the file stands makes the clear again, and asks for its measure again, \
+                 so remove it to end the ask",
+                crate::quoted(folder),
+                crate::quoted(file)
             );
+            self.remeasure.says(crate::WARNING_LEVEL, &line);
             self.remeasure.stayed().insert(file.to_owned());
         }
     }
