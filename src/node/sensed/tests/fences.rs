@@ -78,6 +78,9 @@ async fn a_unit_home_reads_is_told_to_a_rooms_cell_whatever_fence_it_runs_in() {
     );
 }
 
+// A cell that runs strictly fenced reads strangers' text, so home
+// tells it no more on a room than it would here: only what its table
+// opens to every cell, as before a room said any fence.
 #[tokio::test]
 async fn a_unit_asked_for_a_rooms_strict_cell_is_told_only_where_open_to_every_cell() {
     let dir = tempfile::tempdir().expect("a folder");
@@ -103,4 +106,52 @@ async fn a_unit_asked_for_a_rooms_strict_cell_is_told_only_where_open_to_every_c
         "a cell that reads strangers' text is told no more on a room than here, so \
          what the table opens to looser cells alone is shut to it"
     );
+}
+
+/// A unit home's table names in no list, in these tests.
+const KAYAK: &str = "changes/git.example/jsama/kayak";
+
+// A room's word of a loose fence reaches only what home's table names:
+// a unit it names nowhere is shut however loosely its cell runs.
+#[tokio::test]
+async fn a_unit_home_names_nowhere_is_shut_to_a_rooms_cell_however_loose() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    for fence in ["fence", "none"] {
+        let answer = asks_fenced(&shared, &[KAYAK], &json!({KAYAK: fence}));
+
+        let Ok(Response::RoomSensed { lines, shut, .. }) = answer else {
+            panic!("a room's ask is answered what it senses: {answer:?}");
+        };
+        assert_eq!(
+            (lines, shut),
+            (Vec::<Value>::new(), vec![KAYAK.to_owned()]),
+            "kayak, in no list of the table, is shut to a cell said to run {fence}"
+        );
+    }
+}
+
+// A unit home's table opens to an agent's fence is told to a room's
+// cell said to run in one, or in none.
+#[tokio::test]
+async fn a_unit_open_to_a_fence_is_told_to_a_rooms_fenced_or_unfenced_cell() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let tray = &shared.sensing.tray;
+    tray.stand(&one(&[OSPREY]), 1_000);
+    let ospreys = json!({"unit": format!("{OSPREY}/4"), "fields": {"draft": "no"}});
+    assert_eq!(found(tray, &[ospreys], 1).moved, 1, "osprey's is held");
+    for fence in ["fence", "none"] {
+        let answer = asks_fenced(&shared, &[OSPREY], &json!({OSPREY: fence}));
+
+        let Ok(Response::RoomSensed { lines, shut, .. }) = answer else {
+            panic!("a room's ask is answered what it senses: {answer:?}");
+        };
+        let told = json!({"unit": format!("{OSPREY}/4"), "fields": {"draft": "no"}, "ends": false});
+        assert_eq!(
+            (lines, shut),
+            (vec![told], Vec::<String>::new()),
+            "osprey, open to an agent's fence, is told for a cell said to run {fence}"
+        );
+    }
 }
