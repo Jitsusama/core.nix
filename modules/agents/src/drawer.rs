@@ -511,7 +511,8 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
 /// A line that draws nothing, braille's blank or a filler alone on it
 /// or among its spaces, is a blank line as one of spaces is, or five
 /// of them stood for its five lines at rest. So is one of soft
-/// hyphens, which draw only where a line breaks at one.
+/// hyphens, which draw only where a line breaks at one: the kit's
+/// `spaced` keeps no word that takes no cell.
 fn asked(presence: Option<&Value>) -> String {
     let Some(wants) = presence
         .and_then(|presence| presence.get("wants"))
@@ -524,7 +525,7 @@ fn asked(presence: Option<&Value>) -> String {
     let mut lines: Vec<&str> = drawn
         .lines()
         .map(|line| {
-            if terminal_kit::layout::spaced(&line.replace('\u{ad}', "")).is_empty() {
+            if terminal_kit::layout::spaced(line).is_empty() {
                 ""
             } else {
                 line.trim_end()
