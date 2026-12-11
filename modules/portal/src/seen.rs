@@ -114,6 +114,29 @@ impl Seen {
             return;
         }
         self.read();
+        self.write();
+    }
+
+    /// Notes what was seen of the cell at `from` as seen of it at
+    /// `to`, the address the node holds its session under now: a cell
+    /// named anew is the one he was in, and a turn it takes since is
+    /// still news of it. Where `to` has a turn seen already the later
+    /// of the two stands. `from` names no cell any more, so it's
+    /// dropped rather than left to fill the file; another window of
+    /// the realm's that has it in hand and follows nothing writes it
+    /// back, where it's let go with the oldest once the file is full.
+    pub fn follows(&mut self, from: &str, to: &str) {
+        self.read();
+        let Some(turn) = self.turns.remove(from) else {
+            return;
+        };
+        self.take(to, turn);
+        self.write();
+    }
+
+    /// Writes what's held over the realm's file, the cells whose
+    /// last turns are latest first and no more of them than it keeps.
+    fn write(&self) {
         let Some(file) = &self.file else { return };
         let mut cells: Vec<(&String, &String)> = self.turns.iter().collect();
         cells.sort_by(|one, other| other.1.cmp(one.1).then(one.0.cmp(other.0)));
@@ -210,6 +233,47 @@ mod tests {
         }
         assert!(next.changed("MIRROR", Some(TEN)), "the mirror was dropped");
         assert!(next.changed("ROOMS1", Some(TEN)), "the rooms were dropped");
+    }
+
+    #[test]
+    fn what_he_saw_of_a_cell_is_seen_of_it_at_the_address_it_takes() {
+        let state = State::of("seen-follows");
+        let mut seen = home(&state);
+        seen.saw("GATE01", Some(NINE));
+        seen.saw("MIRROR", Some(TEN));
+        seen.saw("ROOMS1", Some(NINE));
+        seen.follows("GATE01", "GATE02");
+        assert!(
+            seen.changed("GATE02", Some(TEN)),
+            "what he saw stayed behind"
+        );
+        assert!(!seen.changed("GATE02", Some(NINE)), "the turn he saw");
+        assert!(
+            !seen.changed("GATE01", Some(TEN)),
+            "the old address is kept"
+        );
+        // Shown under its new address already, at a later turn: the
+        // later of the two stands, whichever way they meet.
+        seen.follows("ROOMS1", "MIRROR");
+        assert!(!seen.changed("MIRROR", Some(TEN)), "the earlier turn won");
+        seen.follows("MIRROR", "ROOMS2");
+        seen.saw("ROOMS3", Some(NINE));
+        seen.follows("ROOMS2", "ROOMS3");
+        assert!(!seen.changed("ROOMS3", Some(TEN)), "the later turn lost");
+        // A cell no window has shown has nothing to follow it.
+        seen.follows("NEARBY", "LANES2");
+        assert!(!seen.changed("LANES2", Some(TEN)), "seen of no cell");
+        // The realm's next window reads the same, and the file holds
+        // no address that names no cell.
+        let next = home(&state);
+        assert!(next.changed("GATE02", Some(TEN)), "it wasn't written");
+        let file = state.0.join("portal/seen/home");
+        let kept = fs::read_to_string(file).expect("the file kept");
+        let cells: Vec<_> = kept
+            .lines()
+            .filter_map(|line| line.split(' ').next())
+            .collect();
+        assert_eq!(cells, ["ROOMS3", "GATE02"], "{kept:?}");
     }
 
     #[test]

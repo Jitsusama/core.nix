@@ -3,7 +3,8 @@
 # theme's screen asks for it, shows a dot for each key, says try again after
 # a wrong one in the alert frame, then lets the boot through. The splash
 # the initrd started says what the boot waits on once the disk is open, in
-# words rather than empty boxes. A slow job is named while the splash is up, a security key waiting for a touch is asked
+# words rather than empty boxes. A slow job is named while the splash is
+# up, a security key waiting for a touch is asked
 # for in the theme's words until it's touched, a shutdown's last stage is said in the
 # theme's words, and a restart's screen lasts to its end. The test reads
 # the screen with OCR, so each step waits on what's drawn rather than on a
@@ -63,7 +64,8 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
             # A job that holds the boot between the disk's opening and the
             # greeter until the test stops it, as a slow one holds a real
             # boot there: the splash the initrd started is still up, and
-            # says what the boot waits on.
+            # says what the boot waits on. The stop ends it by a signal,
+            # which is its end as meant and no failure for a log to show.
             systemd.services.held = {
               description = "Holds the boot until the test lets it go";
               wantedBy = [ "multi-user.target" ];
@@ -71,6 +73,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
               serviceConfig = {
                 Type = "oneshot";
                 ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
+                SuccessExitStatus = "TERM";
               };
             };
           }

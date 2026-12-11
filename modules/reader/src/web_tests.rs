@@ -227,9 +227,23 @@ fn a_page_is_judged_by_where_its_file_leads_and_asked_of_by_either_name() {
     std::os::unix::fs::symlink(&page, own.join("link.md")).expect("a link to the page");
     std::os::unix::fs::symlink(&*theirs, own.join("alias")).expect("a link to its folder");
     std::fs::write(own.join("notes.md"), "# His\n").expect("a page of his own");
+    // A name led through their folder and out again: where it goes on
+    // from there is theirs to choose, though it lies and ends in his.
+    for (link, to) in [
+        (theirs.join("out.md"), own.join("notes.md")),
+        (own.join("through.md"), theirs.join("out.md")),
+        (theirs.join("back"), own.to_path_buf()),
+        (own.join("by-theirs"), theirs.join("back")),
+        (own.join("his-link.md"), own.join("notes.md")),
+    ] {
+        std::os::unix::fs::symlink(to, link).expect("a link of the walk");
+    }
     for (file, waits) in [
         ("link.md", true),
         ("alias/README.md", true),
+        ("through.md", true),
+        ("by-theirs/notes.md", true),
+        ("his-link.md", false),
         ("notes.md", false),
     ] {
         assert_eq!(

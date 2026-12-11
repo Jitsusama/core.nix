@@ -43,8 +43,10 @@ use terminal_kit::layout::{cut, one_line};
 use crate::wrote;
 
 mod log;
+mod shown;
 
 pub use log::Log;
+pub use shown::{Inks, Shown};
 
 /// The squares a call's line is kept to, cut at a word: a command
 /// may be a script of a thousand lines, and its start says which.

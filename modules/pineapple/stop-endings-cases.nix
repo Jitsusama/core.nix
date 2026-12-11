@@ -154,6 +154,22 @@ let
   unseen =
     line:
     "${reader} spells an `i32` declaration in a line no status is read from: " + builtins.toJSON line;
+  # What is said of a line where a keyword stands as a declaration's
+  # opening would and no `=` stands between it and the next `//` or
+  # its line's end.
+  broken =
+    line:
+    "${reader} holds a `const` or `static`, in code, a comment or a string, standing as a"
+    + " declaration's opening would with no `=` between it and the next `//` or its line's"
+    + " end, where a declaration is read from one line: "
+    + builtins.toJSON line;
+  # What is `said` of a line, of one holding the marks `numbers` names.
+  holding =
+    numbers: said:
+    said
+    + ", which holds ${numbers}, that a screen may not show and Rust reads as a blank outside"
+    + " a comment or a string";
+  marked = numbers: line: holding numbers (unseen line);
   spans =
     line:
     "${reader} holds `/*`, where it is read a line at a time with no block comment known to it: "
@@ -162,6 +178,9 @@ let
   capital = builtins.fromJSON "\"\\u00c9\"";
   # A blank no keyboard shows, which Rust parts words at.
   blank = builtins.fromJSON "\"\\u00a0\"";
+  # A mark outside ASCII that Rust's lexer takes as a blank, by its
+  # number.
+  mark = number: builtins.fromJSON "\"\\u${number}\"";
   # Why a function of the node's block is not read.
   none = name: "${node} holds no `fn ${name}` in `impl Ended`";
   twice = name: "${node} names `fn ${name}` on 2 lines of `impl Ended`, where one function is read";
@@ -504,6 +523,295 @@ let
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "const\tE2BIG :i32=66;";
       must = [ (unseen "const\tE2BIG :i32=66;") ];
     };
+    "a reader declaring a second status after a first one's semicolon" = {
+      gave =
+        stood "reader" "const UNREACHED: i32 = 11;"
+          "const UNREACHED: i32 = 11; const E2BIG: i32 = 66;";
+      must = [
+        "${reader} gives no value for UNREACHED"
+        (unseen "const UNREACHED: i32 = 11; const E2BIG: i32 = 66;")
+      ];
+    };
+    "a reader declaring a status after its list's semicolon" = {
+      gave =
+        stood "reader" "UNREAD_HERE, NOT_ITS_MAKER];"
+          "UNREAD_HERE, NOT_ITS_MAKER]; const E2BIG: i32 = 66;";
+      must = [
+        (unseen (
+          "const UNKEPT: [i32; 4] = [NO_FOLDER, TOO_OLD, UNREAD_HERE, NOT_ITS_MAKER];"
+          + " const E2BIG: i32 = 66;"
+        ))
+      ];
+    };
+    "a reader declaring a status in a static ahead of names alone on its line" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "static mut E2BIG: i32 = 19; const AWAY: i32 = UNREACHED;";
+      must = [ (unseen "static mut E2BIG: i32 = 19; const AWAY: i32 = UNREACHED;") ];
+    };
+    "a reader whose list is followed by a line comment" = {
+      gave =
+        stood "reader" "UNREAD_HERE, NOT_ITS_MAKER];"
+          "UNREAD_HERE, NOT_ITS_MAKER]; // Each says nothing was kept.";
+      must = [ ];
+    };
+    "a reader declaring a status parted from its keyword by a next-line mark" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const${mark "0085"}E2BIG: i32 = 66;";
+      must = [ (marked "U+0085" "const${mark "0085"}E2BIG: i32 = 66;") ];
+    };
+    "a reader declaring a status parted from its keyword by a left-to-right mark" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const${mark "200e"}E2BIG: i32 = 66;";
+      must = [ (marked "U+200E" "const${mark "200e"}E2BIG: i32 = 66;") ];
+    };
+    "a reader declaring a status parted from its keyword by a right-to-left mark" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const${mark "200f"}E2BIG: i32 = 66;";
+      must = [ (marked "U+200F" "const${mark "200f"}E2BIG: i32 = 66;") ];
+    };
+    "a reader declaring a status parted from its keyword by a line separator" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const${mark "2028"}E2BIG: i32 = 66;";
+      must = [ (marked "U+2028" "const${mark "2028"}E2BIG: i32 = 66;") ];
+    };
+    "a reader declaring a status parted from its keyword by a paragraph separator" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const${mark "2029"}E2BIG: i32 = 66;";
+      must = [ (marked "U+2029" "const${mark "2029"}E2BIG: i32 = 66;") ];
+    };
+    "a reader declaring a status two blanks after its keyword" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const  E2BIG: i32 = 66;";
+      must = [ (unseen "const  E2BIG: i32 = 66;") ];
+    };
+    "a reader declaring a status a blank and a left-to-right mark part from its colon" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG ${mark "200e"}: i32 = 66;";
+      must = [ (marked "U+200E" "const E2BIG ${mark "200e"}: i32 = 66;") ];
+    };
+    "a reader declaring a status with two marks outside ASCII on its line" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG${mark "2028"}: i32 =${mark "200e"}66;";
+      must = [ (marked "U+200E, U+2028" "const E2BIG${mark "2028"}: i32 =${mark "200e"}66;") ];
+    };
+    "a reader whose list stands indented behind a visibility" = {
+      gave = stood "reader" "const UNKEPT:" "    pub(super) const UNKEPT:";
+      must = [ ];
+    };
+    "a reader declaring its word and another on one line" = {
+      gave =
+        stood "reader" "const KEPT: &str = \"held\";"
+          "const KEPT: &str = \"held\"; const ENDED: &str = \"over\";";
+      must = [ "${reader} gives no value for KEPT" ];
+    };
+    "a reader whose list stands behind a visibility not known" = {
+      gave = stood "reader" "const UNKEPT:" "pub(in crate::pause_2) const UNKEPT:";
+      must = [
+        (unseen (
+          "pub(in crate::pause_2) const UNKEPT: [i32; 4] ="
+          + " [NO_FOLDER, TOO_OLD, UNREAD_HERE, NOT_ITS_MAKER];"
+        ))
+      ];
+    };
+    "a reader breaking a status off after its keyword" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const\nE2BIG: i32 = 66;";
+      must = [ (broken "const") ];
+    };
+    "a reader breaking a status off after its name" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG\n    : i32 = 66;";
+      must = [ (broken "const E2BIG") ];
+    };
+    "a reader breaking a status off after its colon" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG:\n    i32 = 66;";
+      must = [ (broken "const E2BIG:") ];
+    };
+    "a reader breaking a status off after its type" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG: i32\n    = 66;";
+      must = [ (broken "const E2BIG: i32") ];
+    };
+    "a reader breaking a status off two blanks after its keyword" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const  E2BIG\n    : i32 = 66;";
+      must = [ (broken "const  E2BIG") ];
+    };
+    "a reader breaking a status off after a colon a blank and a mark part it from" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG ${mark "200e"}:\n    i32 = 66;";
+      must = [ (holding "U+200E" (broken "const E2BIG ${mark "200e"}:")) ];
+    };
+    "a reader breaking a status off behind a visibility" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "pub const\nE2BIG: i32 = 66;";
+      must = [ (broken "pub const") ];
+    };
+    "a reader breaking a static off after its keyword" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "static\nmut E2BIG: i32 = 19;";
+      must = [ (broken "static") ];
+    };
+    "a reader breaking a static off after its mut" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "static mut\nE2BIG: i32 = 19;";
+      must = [ (broken "static mut") ];
+    };
+    "a reader parting a status from its keyword by a line comment" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const // was 74\nE2BIG: i32 = 75;";
+      must = [ (broken "const // was 74") ];
+    };
+    "a reader breaking a status off at a line separator after its keyword" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const${mark "2028"}\nE2BIG: i32 = 66;";
+      must = [ (holding "U+2028" (broken "const${mark "2028"}")) ];
+    };
+    "a reader breaking a status off before an equals sign its comment holds" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG: i32 // = 65\n    = 66;";
+      must = [ (broken "const E2BIG: i32 // = 65") ];
+    };
+    "a reader breaking a status off before a declared name its comment sets it to" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG: i32 // = UNREACHED;\n    = 66;";
+      must = [ (broken "const E2BIG: i32 // = UNREACHED;") ];
+    };
+    "a reader breaking a status off before a type and a declared name its comment holds" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: // i32 = UNREACHED;\n    i32 = 66;";
+      must = [ (broken "const E2BIG: // i32 = UNREACHED;") ];
+    };
+    "a reader breaking a status off before a comment that declares it by a declared name" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: i32 // const OLD: i32 = UNREACHED;\n    = 66;";
+      must = [ (unseen "const E2BIG: i32 // const OLD: i32 = UNREACHED;") ];
+    };
+    "a reader breaking a status off inside its type, after the i32" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: [i32; // was one\n    1] = [75];";
+      must = [ (broken "const E2BIG: [i32; // was one") ];
+    };
+    "a reader breaking a constant that holds no status off after its type" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const NOTE: &str\n    = \"x\";";
+      must = [ (broken "const NOTE: &str") ];
+    };
+    "a reader parting a status from its name by a line comment" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG // was 74\n    : i32 = 75;";
+      must = [ (broken "const E2BIG // was 74") ];
+    };
+    "a reader parting a status's type from its colon by a line comment" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG: // was 74\n    i32 = 75;";
+      must = [ (broken "const E2BIG: // was 74") ];
+    };
+    "a reader parting a status's value from its type by a line comment" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG: i32 // was 74\n    = 75;";
+      must = [ (broken "const E2BIG: i32 // was 74") ];
+    };
+    "a reader breaking a status off inside its type, before the i32" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: [ // was one\n    i32; 1] = [75];";
+      must = [ (broken "const E2BIG: [ // was one") ];
+    };
+    "a reader breaking a status off inside its type's path" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: core::primitive:: // was 74\n    i32 = 75;";
+      must = [ (broken "const E2BIG: core::primitive:: // was 74") ];
+    };
+    "a reader breaking a status off inside a module" = {
+      gave = gaining "reader" "const NO_FOLDER: i32 = 16;" "    const // was 74\n    E2BIG: i32 = 75;";
+      must = [ (broken "const // was 74") ];
+    };
+    "a reader whose trait names a constant with no value" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    const LIMIT: usize;";
+      must = [ (broken "const LIMIT: usize;") ];
+    };
+    "a reader ending a line's comment at a keyword flush with its slashes" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "mend(); //static";
+      must = [ (broken "mend(); //static") ];
+    };
+    "a reader ending a status's comment at a keyword" = {
+      gave = stood "reader" "// That record alone." "// no static";
+      must = [ ];
+    };
+    "a reader ending a line's comment at a keyword" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const NOTE: &str = \"x\"; // no static";
+      must = [ (broken "const NOTE: &str = \"x\"; // no static") ];
+    };
+    "a reader ending a comment's own line at a keyword" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "// held in a const";
+      must = [ ];
+    };
+    "a reader ending an indented comment's own line at a keyword" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    // held in a const";
+      must = [ ];
+    };
+    "a reader ending a line at a longer name's letters" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    let reconst";
+      must = [ ];
+    };
+    "a reader ending a line after a generic's constant" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "fn pad<const N: usize>(row: [u8; 4]) -> usize {";
+      must = [ ];
+    };
+    "a reader ending a line after a generic's constant behind another parameter" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "fn pad<T, const N: usize>(row: [T; N]) -> usize {";
+      must = [ (broken "fn pad<T, const N: usize>(row: [T; N]) -> usize {") ];
+    };
+    "a reader ending a line at a raw borrow of a path" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    let at = &raw const super::MADE;";
+      must = [ (broken "let at = &raw const super::MADE;") ];
+    };
+    "a reader ending a line's comment after a keyword, a word and a colon" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "mend(); // no const here: see above";
+      must = [ (broken "mend(); // no const here: see above") ];
+    };
+    "a reader opening a constant block at a line's end" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    let limit = const {";
+      must = [ ];
+    };
+    "a reader ending a line at a raw borrow a semicolon closes" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    let length = &raw const made;";
+      must = [ ];
+    };
+    "a reader ending a line at a raw borrow in a list" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "        &raw const length,";
+      must = [ ];
+    };
+    "a reader ending a line at a raw borrow's name" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "        &raw const made";
+      must = [ (broken "&raw const made") ];
+    };
+    "a reader ending a line at a raw borrow a call closes on" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "        ptr::read(&raw const made)";
+      must = [ ];
+    };
+    "a reader ending a line at a raw borrow a list closes on" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "        [&raw const made, &raw const kept]";
+      must = [ ];
+    };
+    "a reader ending a line at a string whose address holds a keyword's setting" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const HELP: &str = \"see static files: https://host/?page=1\";";
+      must = [ (broken "const HELP: &str = \"see static files: https://host/?page=1\";") ];
+    };
+    "a reader ending a line at a string's last words, a keyword among them" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    why: \"no const here\"";
+      must = [ ];
+    };
+    "a reader ending a line's comment at a setting a keyword opens" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "mend(); // set const WIDTH=5";
+      must = [ ];
+    };
+    "a reader ending a line's comment two words after a keyword" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "mend(); // no static at all";
+      must = [ ];
+    };
+    "a reader ending a line at a lifetime" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    T: 'static";
+      must = [ ];
+    };
+    "a reader ending a line at a pointer's type" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    raw: *const u8";
+      must = [ ];
+    };
+    "a reader ending a line at a name that ends as a keyword does" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "    let made_static";
+      must = [ ];
+    };
     "a reader declaring a status under a name with a letter outside ASCII" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "const ${capital}TAT: i32 = 66;";
       must = [ (unseen "const ${capital}TAT: i32 = 66;") ];
@@ -837,6 +1145,38 @@ let
         (unseen "const UNKEPT: [i32; 4] = [NO_FOLDER, TOO_OLD, UNREAD_HERE, NOT_ITS_MAKER, 12];")
       ];
     };
+    "a reader holding a status in a list whose length is a division" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG: [i32; 4 / 2] = [66, 67];";
+      must = [ (unseen "const E2BIG: [i32; 4 / 2] = [66, 67];") ];
+    };
+    "a reader holding a status in a type that divides before its i32" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: Table<{ 4 / 2 }, i32> = Table([66, 67]);";
+      must = [ (unseen "const E2BIG: Table<{ 4 / 2 }, i32> = Table([66, 67]);") ];
+    };
+    "a reader holding a status in a type that compares after its i32" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: Pair<i32, { 4 == 4 }> = Pair(66);";
+      must = [ (unseen "const E2BIG: Pair<i32, { 4 == 4 }> = Pair(66);") ];
+    };
+    "a reader holding a status in a type that compares before its i32, which nothing says" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: Pair<{ 4 == 4 }, i32> = Pair(66);";
+      must = [ ];
+    };
+    "a reader holding a status in a type that names a status after its i32, which nothing says" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG: [i32; { let n = UNREACHED;";
+      must = [ ];
+    };
+    "a reader holding a status in a type that divides in place after its i32, which nothing says" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: Pair<i32, { 4 /= 2 }> = Pair(66);";
+      must = [ ];
+    };
     "a reader holding a status by a name it doesn't declare" = {
       gave = stood "reader" "NOT_ITS_MAKER];" "NOT_ITS_MAKER, ELSEWHERE];";
       must = [
@@ -878,6 +1218,14 @@ let
     "a reader holding a status in a static that can be written to" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "static mut E2BIG: i32 = 19;";
       must = [ (unseen "static mut E2BIG: i32 = 19;") ];
+    };
+    "a reader holding a status in a static parted from its `mut` by a tab" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "static\tmut E2BIG: i32 = 19;";
+      must = [ (unseen "static\tmut E2BIG: i32 = 19;") ];
+    };
+    "a reader holding a status in a static parted from its `mut` by a left-to-right mark" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "static${mark "200e"}mut E2BIG: i32 = 19;";
+      must = [ (marked "U+200E" "static${mark "200e"}mut E2BIG: i32 = 19;") ];
     };
     "a reader that takes a keep by another word" = {
       gave = stood "reader" "const KEPT: &str = \"held\";" "const KEPT: &'static str = \"had\";";

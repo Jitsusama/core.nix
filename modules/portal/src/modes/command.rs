@@ -55,6 +55,10 @@ enum Runs {
     /// own is there, by a capital, and by its whole word in small
     /// letters, which names nothing in his editor.
     Sprouts,
+    /// Shows the record of the session shown in its cell's place,
+    /// from the talk's first word: no command of Vim's, so it's
+    /// named by a capital as a command of his own is there.
+    Records,
 }
 
 /// A command the line knows.
@@ -100,7 +104,7 @@ const fn known(whole: &'static str, short: &'static str, says: &'static str, run
 /// The commands the command line knows, in the order its menu lists
 /// them. Two that do one thing are Vim's two names for it, and the
 /// menu lists the first alone.
-const COMMANDS: [Known; 18] = [
+const COMMANDS: [Known; 19] = [
     known("quit", "q", "closes", Runs::Closes),
     known("nohlsearch", "noh", "unlights", Runs::Unlights),
     known("ls", "ls", "lists", Runs::Lists),
@@ -119,6 +123,7 @@ const COMMANDS: [Known; 18] = [
     known("help", "h", "lists keys", Runs::Helps),
     known("Sprout", "Sp", "sprouts", Runs::Sprouts),
     known("sprout", "sprout", "sprouts", Runs::Sprouts),
+    known("Record", "Rec", "shows history", Runs::Records),
 ];
 
 /// What names the folder or place new work begins in, before its
@@ -477,6 +482,12 @@ impl Modes {
                 self.mode = Mode::Normal;
                 if over { vec![] } else { vec![Does::Leave] }
             }
+            // Over a list it takes the finder away, since the record
+            // is of the cell shown under it and takes that one's place.
+            Some(Runs::Records) => {
+                self.mode = Mode::Normal;
+                vec![Does::Record]
+            }
             Some(Runs::Unlights) => vec![Does::Seek(Seek::Unlights)],
             // Over a list too, which the one named takes the place
             // of, as the keys' own does.
@@ -690,6 +701,32 @@ mod tests {
     }
 
     #[test]
+    fn record_asks_for_the_record_of_the_session_shown_and_takes_nothing_after_it() {
+        for line in ["Rec", "Reco", "Record", "Record!"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [Does::Record], ":{line}");
+            assert_eq!(modes.mode, Mode::Normal, ":{line}");
+            assert_eq!(modes.note, None, "what :{line} says");
+        }
+        // Over the finder's list it takes the finder away: the
+        // record is of the cell shown under it.
+        let mut modes = listing();
+        assert_eq!(ran(&mut modes, "Rec"), [Does::Record]);
+        assert_eq!(modes.mode, Mode::Normal);
+        // It's of the cell shown and no other, so it names none.
+        let mut modes = normal();
+        assert_eq!(ran(&mut modes, "Record GATE01"), []);
+        assert_eq!(noted(&modes), ["trailing characters: GATE01"]);
+        // Short of its short form, or in small letters, it's none.
+        for line in ["R", "Re", "rec", "record", "Records"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
+            let unknown = format!("no command {line}");
+            assert_eq!(noted(&modes), [unknown.as_str(), ":q closes"]);
+        }
+    }
+
+    #[test]
     fn ls_gives_the_keys_to_the_list_of_buffers_and_explore_to_the_list_of_every_cell() {
         for (line, floats) in [
             ("ls", Does::Buffers),
@@ -822,7 +859,8 @@ mod tests {
                 "e opens any",
                 "Ex browses",
                 "h lists keys",
-                "Sp sprouts"
+                "Sp sprouts",
+                "Rec shows history"
             ]
         );
         pressed(&mut modes, &[letter('q'), letter('u')]);
@@ -878,11 +916,11 @@ mod tests {
             let mut modes = typed_on("");
             // Back from the line as typed is the menu's last.
             pressed(&mut modes, from_ref(&before));
-            assert_eq!(line(&modes), "Sprout", "{before:?} from nothing");
+            assert_eq!(line(&modes), "Record", "{before:?} from nothing");
             pressed(&mut modes, from_ref(&before));
-            assert_eq!(line(&modes), "help", "{before:?} again");
+            assert_eq!(line(&modes), "Sprout", "{before:?} again");
             pressed(&mut modes, from_ref(&next));
-            assert_eq!(line(&modes), "Sprout", "Tab after");
+            assert_eq!(line(&modes), "Record", "Tab after");
             pressed(&mut modes, from_ref(&next));
             assert_eq!(line(&modes), "quit", "Tab past the last");
         }
