@@ -7847,6 +7847,38 @@ mod tests {
         );
     }
 
+    // What that word must leave be: a share that failed otherwise
+    // says nothing of where, so nothing reads it as the other
+    // machine's doing. This machine's node stopping as the done
+    // files were waited for is this machine's; what the other holds
+    // that can't be told, and a gift that can't be said to stand,
+    // prove nothing of it.
+    #[test]
+    fn a_share_that_failed_on_this_machine_says_nothing_of_where() {
+        let stops: fn(&mut Realm) = |realm| realm.node = Node::StopsHolding;
+        let untold: fn(&mut Realm) =
+            |realm| realm.done_untold = Some("its ledger can't be read: denied".to_owned());
+        let unsaid: fn(&mut Realm) = |realm| {
+            realm.done_owed = Vec::new();
+            realm.lent = [("tern".to_owned(), Lent::TakesCarries)].into();
+            realm.unsaid = Some("tern is no longer given it to write".to_owned());
+        };
+        for (case, lay) in [
+            ("its node stopped", stops),
+            ("its ledger can't be read", untold),
+            ("its gift can't be said to stand", unsaid),
+        ] {
+            let mut realm = realm_owing_one();
+            lay(&mut realm);
+            let (done, lines) = carried(&mut realm, "tern");
+            assert_eq!(done, Err(Failed { step: Step::Share }), "{case}: {lines:?}");
+            assert!(
+                lines.iter().all(|line| line.get("where").is_none()),
+                "{case}: no line says where: {lines:?}"
+            );
+        }
+    }
+
     // The same round: what a machine asked each start first is said
     // to lack named no done file of the quest's own work, whose start
     // is never seen to run; and nothing ran its words where what the
