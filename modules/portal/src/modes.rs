@@ -467,6 +467,13 @@ pub enum Does {
         back: bool,
         every: bool,
     },
+    /// What could finish the name being typed after a command is
+    /// listed over the command line, none of it written: every
+    /// cell, or the buffers alone.
+    Lists {
+        said: String,
+        every: bool,
+    },
     /// What could finish the place being typed for new work is
     /// offered to the line that asks for it, which writes the first
     /// of them, or the last: what's typed so far, and whether he
@@ -591,6 +598,9 @@ pub struct Modes {
     /// Whether rows of the finder's list are being selected, from
     /// the one `V` was pressed on to the chosen one.
     rows: bool,
+    /// What the window last listed as able to finish the name typed
+    /// after a command (modes/suggests.rs).
+    listed: Option<suggests::Listed>,
     /// Until when what was last copied stays lit, where it still is.
     flash: Option<Instant>,
     /// What a `y` that waits for what to copy was pressed with,
@@ -632,6 +642,7 @@ impl Default for Modes {
             placing: None,
             selects: None,
             rows: false,
+            listed: None,
             flash: None,
             yank: (None, None),
             register: None,

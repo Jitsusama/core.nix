@@ -11,13 +11,15 @@ use std::io::Write;
 use serde_json::Value;
 use terminal_kit::layout::cut;
 
-use super::{NAMED, OFFERED};
+use super::NAMED;
 use crate::buffers::{self, Became, Buffers, Was};
 use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Found, Lists};
 use crate::modes::{Does, Mode, Step};
 use crate::reach::Asked;
 use crate::window::{By, Window};
+
+mod fits;
 
 /// What a cell's place among those that fit what was said goes by:
 /// its address, the address its session began as, its whole name,
@@ -106,6 +108,7 @@ impl<Out: Write> Window<Out> {
             Does::Buffers => self.lists_buffers(),
             Does::Browse => self.browses(),
             Does::Complete { said, back, every } => self.completes(&said, back, every),
+            Does::Lists { said, every } => self.lists(&said, every),
             Does::Sprout { words, place } => self.sprouts(words, place),
             Does::Places { typed, back } => self.places(typed, back),
             // Every other is done where the keys are heard, and
@@ -737,61 +740,5 @@ impl<Out: Write> Window<Out> {
             }
         }
         None
-    }
-
-    /// Offers the command line what could finish the name after its
-    /// command: the buffers for `:b` and `:bd`, by number, as Tab
-    /// after `:b` goes through his buffers, and for `:e` every cell
-    /// as the list of them has it (`finder::place`). Those whose
-    /// address starts with what was said come first, then those whose
-    /// name starts with it, then those whose name holds it, as his
-    /// editor's Tab takes a name's start before its inside, each lot
-    /// in its list's order as it stands when Tab is first pressed:
-    /// the line holds them from then, so going through them moves
-    /// none. So Tab's first is the cell Return alone would open
-    /// wherever that's one cell, and no name that holds an address
-    /// comes before the cell at it.
-    fn completes(&mut self, said: &str, back: bool, every: bool) {
-        let among = if every {
-            finder::matching(&cells::sessions(&self.held), "", &self.order)
-        } else {
-            self.nameable()
-        };
-        let sought = said.to_lowercase();
-        let rank = |cell: &Cell| {
-            let name = cell.name.to_lowercase();
-            if cell.address.to_lowercase().starts_with(&sought) {
-                Some(0)
-            } else if name.starts_with(&sought) {
-                Some(1)
-            } else if name.contains(&sought) {
-                Some(2)
-            } else {
-                None
-            }
-        };
-        let mut fitting: Vec<(u8, &Cell)> = among
-            .iter()
-            .filter_map(|cell| Some((rank(cell)?, cell)))
-            .collect();
-        // Each lot keeps the list's order: this sort moves no two of
-        // one rank past each other.
-        fitting.sort_by_key(|(rank, _)| *rank);
-        if fitting.is_empty() {
-            let what = if every { "cell" } else { "buffer" };
-            // What a silent node last said is no word on what cells
-            // there are now.
-            self.modes.note = Some(if self.answering {
-                vec![format!("no {what} matches {}", cut(said, NAMED))]
-            } else {
-                let silent = ["no word of the cells", "the node isn't answering"];
-                silent.map(str::to_owned).to_vec()
-            });
-        }
-        let offered = fitting
-            .iter()
-            .map(|(_, cell)| (cell.address.clone(), cut(&cell.name, OFFERED)))
-            .collect();
-        self.modes.offered(offered, back);
     }
 }
