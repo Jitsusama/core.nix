@@ -2,3 +2,4 @@
 //! of its own, as the folder's note lists them.
 
 pub(super) mod handover;
+pub(super) mod share;

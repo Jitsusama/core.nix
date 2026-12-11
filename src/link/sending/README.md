@@ -7,6 +7,9 @@ all it holds.
 - `handover.rs`: where a machine's handover stands at one end of a
   link, the end's word that it has handed over, and what it does with
   the other's word of the same.
+- `share.rs`: the exchange an end is given, the act of the share an
+  end waits on and says each minute of, and the quests the other
+  end's machine holds a living session of.
 
-The outbox, the pace of a share and the share's own acts move in by
-the map in the folder above.
+The outbox and the pace of a share move in by the map in the folder
+above.
