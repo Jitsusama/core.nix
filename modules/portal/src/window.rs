@@ -12773,7 +12773,10 @@ mod tests {
             opened.window.draw().expect("it draws");
         }
         runs(&mut opened, "messages");
-        let (rows, ended) = opened.until("--notes of 9");
+        opened.until("--notes of 9");
+        // The page is whole once its last note is on it: the script
+        // says how many it was given before it says the first.
+        let (rows, ended) = opened.until("Gate on a Room: invalid argument");
         assert_eq!(ended, None, "the page ended the window");
         for said in ["no command nonsense", "no ! allowed", "invalid argument"] {
             let told = format!("Gate on a Room: {said}");
@@ -12798,9 +12801,8 @@ mod tests {
         // one more, and what the row said of the page itself was
         // never one.
         runs(&mut opened, "mes");
-        let (rows, _) = opened.until("--notes of 12");
-        let cancelled = "Gate on a Room: nothing cancelled";
-        assert!(rows.iter().any(|row| row.contains(cancelled)), "{rows:?}");
+        opened.until("--notes of 12");
+        opened.until("Gate on a Room: nothing cancelled");
         // What closes the window closes the page, and the cell is
         // there unnamed: the line named it all the while.
         opened.window.named = None;
@@ -12835,6 +12837,29 @@ mod tests {
             Some("couldn't show the messages")
         );
         assert_eq!(opened.window.record_says(), None, "a page of nothing");
+    }
+
+    #[test]
+    fn a_note_he_types_past_in_a_cell_leaves_the_line_and_is_kept_to_read_back() {
+        let mut opened = recorded_by("echo the gate; sleep 30", "true");
+        // The keys are the cell's as the line says something that
+        // takes none of them, as work that came back late does.
+        opened.type_in("i");
+        let late = "The Mirror Builds ended";
+        opened.window.modes.note = Some(vec![late.to_owned()]);
+        opened.window.draw().expect("it draws");
+        // A letter typed at once leaves it, unread as it must be,
+        // and one typed three seconds on takes it.
+        opened.type_in("x");
+        let stands = opened.window.modes.note.as_deref();
+        assert_eq!(stands, Some(&[late.to_owned()][..]), "gone unread");
+        opened.window.draw().expect("it draws");
+        let read = Instant::now() + Duration::from_secs(3);
+        opened.pressed_at(KeyCode::Char('y'), read);
+        assert_eq!(opened.window.modes.note, None, "it stood past his key");
+        assert_eq!(opened.window.modes.mode, Mode::Cell, "the key was taken");
+        let kept: Vec<String> = opened.window.recorded.told.words().collect();
+        assert!(kept.iter().any(|said| said == late), "lost: {kept:?}");
     }
 
     #[test]
