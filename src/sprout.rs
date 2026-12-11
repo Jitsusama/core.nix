@@ -246,7 +246,9 @@ pub(crate) fn lexical(path: &Path) -> PathBuf {
 /// is named by an id the sprout has only once it starts
 /// ([`starting`]); and so it is where nothing is named and neither a
 /// link nor the folder it was asked from gives one, since work that
-/// says no place has none to be asked for.
+/// says no place has none to be asked for. A sprout that so begins
+/// with none, its link on a repository no checkout here is of, tells
+/// its session which, to clone where the work needs it ([`unhoused`]).
 ///
 /// # Errors
 ///
@@ -287,11 +289,17 @@ impl Begins {
         }
     }
 
-    /// Where one asked for no repository begins, under `home`.
-    fn of_its_own(home: &Path) -> Self {
+    /// Where one asked for no repository begins, under `home`, its
+    /// session told what its link leads to that no checkout here is
+    /// of (`unhoused`, [`Linked::Unhoused`]), where it leads to such.
+    fn of_its_own(home: &Path, unhoused: Option<&str>) -> Self {
+        let note = match unhoused {
+            Some(said) => format!("{NO_REPOSITORY} {}", to_clone(said)),
+            None => NO_REPOSITORY.to_owned(),
+        };
         Self {
             folder: home.join(OWN_ROOT),
-            note: Some(NO_REPOSITORY.to_owned()),
+            note: Some(note),
             own: true,
             out: None,
             took: None,
@@ -332,6 +340,25 @@ pub(crate) const NO_REPOSITORY: &str = "This work was asked for with no reposito
      a checkout. Keep what it makes in its quest's own folders, and tell the person in your \
      first line that you work in no repository.";
 
+/// What the session of a sprout that begins with no repository is told
+/// after [`NO_REPOSITORY`], where its link leads to `said`, which no
+/// checkout on the machine it was asked on is of
+/// ([`Linked::Unhoused`]). Said as a condition: a link's first three
+/// parts name a repository on a forge and something else anywhere
+/// else, as a thread's link does, and no forge is guessed here. The
+/// node clones nothing: that takes the session's own credentials and
+/// minutes no start waits.
+///
+/// The person, 11 December 2026, of where his sprouts begin: "and for
+/// any repos that are not world that I might want to work on."
+fn to_clone(said: &str) -> String {
+    format!(
+        "Its link leads to {said}, and no checkout of that is on the machine it was asked \
+         on: where that is a repository the work needs, clone it into its quest's own \
+         folders too."
+    )
+}
+
 /// The folder, within its session account's home, that the sprout `id`
 /// asked for no repository begins in.
 #[must_use]
@@ -365,7 +392,8 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
                 Err(refused)
                     if refused.code == Code::NoSuchPlace && name.eq_ignore_ascii_case(NONE) =>
                 {
-                    Ok(Begins::of_its_own(asked.home))
+                    let led_to = unhoused(seed, asked.home, disk);
+                    Ok(Begins::of_its_own(asked.home, led_to.as_deref()))
                 }
                 found => found,
             };
@@ -387,10 +415,13 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
         }
         return Ok(Begins::at(named));
     }
-    if let Seed::Link(link) = seed
-        && let Some(begins) = linked(link, asked.home, disk)?
-    {
-        return Ok(begins);
+    let mut led_to = None;
+    if let Seed::Link(link) = seed {
+        match linked(link, asked.home, disk)? {
+            Linked::In(begins) => return Ok(begins),
+            Linked::Unhoused(said) => led_to = Some(said),
+            Linked::Nowhere => {}
+        }
     }
     let cwd = disk.resolved(asked.cwd);
     let in_repository = cwd
@@ -400,16 +431,37 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
     if cwd != home && in_repository {
         return Ok(Begins::at(asked.cwd.to_owned()));
     }
-    if let Some(link) = seed.link_in_words()
-        && let Some(begins) = linked(link, asked.home, disk)?
-    {
-        return Ok(begins);
+    if let Some(link) = seed.link_in_words() {
+        match linked(link, asked.home, disk)? {
+            Linked::In(begins) => return Ok(begins),
+            Linked::Unhoused(said) => led_to = Some(said),
+            Linked::Nowhere => {}
+        }
     }
     // The person's sprouts of 11 December 2026 named no place and
     // were asked from his home folder: each was refused for want of
     // a folder, and his launcher asked a second time with the word
     // for none. Nothing said where it begins, so it begins with none.
-    Ok(Begins::of_its_own(asked.home))
+    Ok(Begins::of_its_own(asked.home, led_to.as_deref()))
+}
+
+/// What the link of `seed`, alone or the one among its words, leads to
+/// that no checkout on `disk` is of, as a place says what its checkout
+/// fetches from, `<host>/<owner>/<repo>` in small letters: what a sprout that begins with
+/// no repository tells its session to clone where the work needs it,
+/// and what `mycelium sprout` tells its asker the link led to. None
+/// where it holds no one link, or its link leads to a checkout here,
+/// to several, or to nothing named as a repository is.
+#[must_use]
+pub fn unhoused(seed: &Seed, home: &Path, disk: &impl Disk) -> Option<String> {
+    let link = match seed {
+        Seed::Link(link) => link,
+        Seed::Words(_) => seed.link_in_words()?,
+    };
+    match linked(link, home, disk) {
+        Ok(Linked::Unhoused(said)) => Some(said),
+        _ => None,
+    }
 }
 
 /// The place `named` names, where it names one rather than a folder: a
@@ -520,28 +572,42 @@ fn begun_in(place: &Place, all: &[Place]) -> Begins {
     }
 }
 
-/// Where a sprout from `link` begins: in its repository's checkout here
-/// ([`checkout`]), else in the one place's checkout fetching from it
-/// ([`fetched`]), in the deepest zone checked out there that the link's
-/// path lies in; none where no checkout is its.
+/// What a sprout's link leads to on the machine it is judged on.
+enum Linked {
+    /// A checkout of the repository it is on, where the sprout begins.
+    In(Begins),
+    /// What its first three parts name, as a repository's are named,
+    /// that no checkout here is of: as a place says what its checkout
+    /// fetches from ([`Repository::said`]), never the link's own words.
+    Unhoused(String),
+    /// Nothing named as a repository is.
+    Nowhere,
+}
+
+/// What a sprout from `link` leads to: its repository's checkout here
+/// ([`checkout`]), else the one place's checkout fetching from it
+/// ([`fetched`]), the sprout beginning in the deepest zone checked out
+/// there that the link's path lies in; else what it names that no
+/// checkout is of.
 ///
 /// # Errors
 ///
 /// When several places' checkouts fetch from it.
-fn linked(link: &str, home: &Path, disk: &impl Disk) -> Result<Option<Begins>, Refusal> {
+fn linked(link: &str, home: &Path, disk: &impl Disk) -> Result<Linked, Refusal> {
     let Some(repository) = repository(link) else {
-        return Ok(None);
+        return Ok(Linked::Nowhere);
     };
     let all = places::on(home, disk);
     let found = match checkout(&repository, home, disk) {
         Some(found) => found,
         None => match fetched(&repository, &all)? {
             Some(found) => found,
-            None => return Ok(None),
+            None => return Ok(Linked::Unhoused(repository.said())),
         },
     };
     let path = after_repository(link);
-    Ok(Some(Begins::at(places::zone_of_link(&all, &found, &path))))
+    let zone = places::zone_of_link(&all, &found, &path);
+    Ok(Linked::In(Begins::at(zone)))
 }
 
 /// The one place's checkout in `all` that fetches from `repository`, by
