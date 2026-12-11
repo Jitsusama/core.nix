@@ -17,8 +17,9 @@
 //! has opened, as his launcher answers one it opens
 //! (looks/answer.rs): its session stops needing him and the look
 //! leaves the list, whether a want stands behind it or only its
-//! session's presence says it. One nothing here opened is
-//! answered nothing.
+//! session's presence says it. One that led to its session's cell
+//! is answered so as Return shows that cell, where it is read. One
+//! nothing here opened or showed is answered nothing.
 //!
 //! Return on a look that offers choices goes a level in instead
 //! (levels.rs): its first row opens it as above and each row under
@@ -51,13 +52,27 @@ impl<Out: Write> Window<Out> {
     /// The cell of the session that points at a look on its own
     /// machine, where nothing of the look is handed to an opener
     /// here and the node holds that cell: the one Return on such a
-    /// look shows. Its session is told nothing by that, so the look
-    /// stays listed until its session lowers it.
+    /// look shows.
     pub(super) fn led_by(&self, look: &Look) -> Option<Cell> {
         let copied = self.opener.is_some() && look.whole.is_some();
         let leads = look.kind == Kind::There && !copied;
         let address = look.address.as_deref().filter(|_| leads)?;
         cells::at(&self.held, address)
+    }
+
+    /// Tells the session of a look Return led to its cell for that
+    /// he saw it, where being seen is all it asks, as his launcher's
+    /// Return on such a row does: what it points at is read in that
+    /// cell, which the window shows now. Told nothing, it stayed
+    /// listed and wanting him however often he went to it (Joel, 11
+    /// December 2026: "i visit this, 20 times, and it doesn't go
+    /// away"). How telling it went is said as for one opened.
+    pub(super) fn seen_there(&mut self, look: &Look) {
+        let by = look.by.clone();
+        if let Some(answer) = look.answer.clone() {
+            // A thread that has gone tells nobody: the look stays.
+            let _ = self.lowers.send(Tell { answer, by });
+        }
     }
 
     /// Tells the session of each look on rows of the finder's list,

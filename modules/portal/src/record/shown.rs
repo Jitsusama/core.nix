@@ -320,8 +320,14 @@ impl Shown {
 
     /// Writes `out` what stands in the page's place while none of
     /// it is written: each of `said` whole, broken at its words,
-    /// over what stood there before. Into a pipe, where nothing
-    /// says a width, it writes nothing.
+    /// over what stood there before. Under a page partly written,
+    /// as where its read failed, what the page said under itself
+    /// is taken off first and the rows kept from under it written:
+    /// all that was read stands, and nothing over the failure says
+    /// it is still being read. A row of nothing parts what is said
+    /// from the page's rows, of which it would otherwise read as
+    /// one more. Into a pipe, where nothing says a width, it writes
+    /// nothing.
     ///
     /// # Errors
     ///
@@ -334,6 +340,11 @@ impl Shown {
         if std::mem::replace(&mut self.anew, true) {
             let (all, scrolled) = (Clear(ClearType::All), Clear(ClearType::Purge));
             queue!(drawn, MoveTo(0, 0), all, scrolled)?;
+        } else {
+            drawn = self.footed(None, drawn, inks)?;
+            if self.rows > 0 {
+                queue!(drawn, Print("\r\n"))?;
+            }
         }
         for said in said {
             let said = Marked::plain(said);
@@ -595,6 +606,14 @@ mod tests {
             .write(page, inks, &mut out)
             .expect("a page is written");
         String::from_utf8(out).expect("a page is text")
+    }
+
+    /// What a terminal is written of `said` in a page's place.
+    fn waited(shown: &mut Shown, said: &[&str]) -> String {
+        let mut out = Vec::new();
+        let written = shown.waits(said, &INKS, &mut out);
+        written.expect("the rows are written");
+        String::from_utf8(out).expect("a row is text")
     }
 
     fn page(entries: &[Value]) -> Page {
@@ -885,14 +904,29 @@ mod tests {
     }
 
     #[test]
+    fn what_is_said_under_a_page_takes_off_first_what_the_page_said_under_itself() {
+        let said = |nth: usize| replied(&format!("e{nth}"), &format!("reply {nth}"));
+        let mut talk = page(&[said(1), said(2), said(3)]);
+        talk.comes_whole(true);
+        let mut shown = Shown::default();
+        shown.to(Some(139));
+        let first = written(&mut shown, &talk, &INKS);
+        let kept = first.starts_with(" reply 1") && !first.contains(" reply 2");
+        assert!(kept, "its newest two kept under what it says: {first:?}");
+        // The read failed partway: all that was read is written,
+        // and nothing over the failure says it is still being read.
+        // A row of nothing parts the failure from the talk, which
+        // it would otherwise read as one more line of.
+        let failed = waited(&mut shown, &["the node stopped"]);
+        let rows = format!(
+            "\u{1b}[2F\u{1b}[J reply 2{END} reply 3{END}\r\n\u{1b}[38;5;7m the node stopped{END}"
+        );
+        assert_eq!(failed, rows, "the kept rows in its place, then why");
+    }
+
+    #[test]
     fn what_a_page_waits_on_is_a_row_its_first_lines_take_the_place_of() {
         let talk = page(&[replied("e1", "reply 1")]);
-        let waited = |shown: &mut Shown, said: &[&str]| {
-            let mut out = Vec::new();
-            let written = shown.waits(said, &INKS, &mut out);
-            written.expect("the rows are written");
-            String::from_utf8(out).expect("a row is text")
-        };
         let mut shown = Shown::default();
         let asking = ["asking the node"];
         assert_eq!(waited(&mut shown, &asking), "", "into a pipe, nothing");
