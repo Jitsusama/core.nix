@@ -100,9 +100,12 @@ pub(super) fn closed(said: &str) -> String {
 /// being shown: a control character, which can end a journal line or
 /// move a terminal's cursor, or one that is never drawn but changes how
 /// the rest reads, a direction mark, override or isolate, a zero-width
-/// one, a line or paragraph separator, or a tag.
+/// one, a line or paragraph separator, or a tag; or one that is a
+/// [`noncharacter`], which hides the whole line from who reads the
+/// journal.
 fn breaks(character: char) -> bool {
     character.is_control()
+        || noncharacter(character)
         || matches!(
             character,
             '\u{061C}'
@@ -114,6 +117,17 @@ fn breaks(character: char) -> bool {
                 | '\u{FFF9}'..='\u{FFFB}'
                 | '\u{E0000}'..='\u{E007F}'
         )
+}
+
+/// Whether Unicode sets `character` aside as never a character: the
+/// last two of each plane and the thirty-two from U+FDD0. journald
+/// keeps a line holding one, and journalctl shows the line as
+/// `[NNB blob data]` in place of its words unless asked for all of
+/// it, as it does one holding a control character other than a tab,
+/// so a name holding one would hide the only line that tells of it.
+fn noncharacter(character: char) -> bool {
+    let code = u32::from(character);
+    (0xFDD0..=0xFDEF).contains(&code) || code & 0xFFFE == 0xFFFE
 }
 
 /// What stands where [`cut`] took the middle of a part out.
@@ -603,6 +617,48 @@ mod tests {
                 couldnt("stop", &told),
                 format!("couldn't stop: {told}"),
                 "so nothing more is cut of it: {first}, {second}"
+            );
+        }
+    }
+
+    /// Whether journalctl shows a line holding the character of this
+    /// code as `[NNB blob data]` in place of its words: systemd's own
+    /// rule for a message it prints (`utf8_is_printable_newline` in
+    /// its src/basic/utf8.c), which a probe of each arm and of what
+    /// stands beside it agreed with on systemd 262.
+    fn hides_its_line(code: u32) -> bool {
+        let control =
+            (code < 0x20 && code != 0x09 && code != 0x0A) || (0x7F..=0x9F).contains(&code);
+        control || (0xFDD0..0xFDF0).contains(&code) || code % 0x1_0000 >= 0xFFFE
+    }
+
+    #[test]
+    fn no_character_that_hides_a_line_from_who_reads_the_journal_is_kept_in_one() {
+        let kept: Vec<char> = (0..=0x0010_FFFF)
+            .filter(|code| hides_its_line(*code))
+            .filter_map(char::from_u32)
+            .filter(|one| one_line(&format!("a{one}b"), " ") != "a b")
+            .collect();
+        assert!(
+            kept.is_empty(),
+            "journalctl shows a line holding a control character but a tab, or one \
+             Unicode sets aside as no character, as blob data, so each breaks what \
+             another machine says as a line's end does; these were kept: {kept:?}"
+        );
+        for beside in [
+            '\u{fdcf}',
+            '\u{fdf0}',
+            '\u{fffc}',
+            '\u{fffd}',
+            '\u{1fffd}',
+            '\u{20000}',
+            '\u{10fffd}',
+        ] {
+            let said = format!("a{beside}b");
+            assert_eq!(
+                one_line(&said, " "),
+                said,
+                "what stands beside one set aside is a character, and is told as it comes"
             );
         }
     }

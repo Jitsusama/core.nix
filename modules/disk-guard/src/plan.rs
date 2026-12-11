@@ -91,13 +91,15 @@ pub enum Class {
 impl Class {
     /// Whether it's a command, whose yield is known only by measuring.
     pub fn command(self) -> bool {
-        matches!(
-            self,
-            Class::Producer { .. }
-                | Class::Podman { .. }
-                | Class::Garbage { .. }
-                | Class::Generations { .. }
-        )
+        Class::runs(self.kind())
+    }
+
+    /// Whether `kind`, as `kind` names a class and a journal's line
+    /// keeps it, is a command's: what such a clear took lies in the
+    /// folder its candidate is named for, and is no entry of that name.
+    #[must_use]
+    pub fn runs(kind: &str) -> bool {
+        matches!(kind, "producer" | "podman" | "garbage" | "generations")
     }
 
     /// The kind's name, which what it frees is learned under.

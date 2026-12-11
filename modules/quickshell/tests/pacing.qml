@@ -1707,6 +1707,84 @@ QtObject {
         check(failures, "one thrown with no prototype is said by its type, the rest run still",
             [unsaid.join(), ran[ran.length - 1]].join(" / "),
             "Error: object thrown / after");
+        // What waited on a frame runs only while its turn has room: the
+        // first always, each after it while those before took under the
+        // budget, and those not run are given back in order for a later
+        // turn, one that throws said and holding none back. The clock is
+        // this case's own, moved by what each is said to take, so no time
+        // is judged. Everything due at one swap ran in the turn that heard
+        // it, and on 2026-12-10 one such turn of 22 ms held Joel's opening
+        // from his keys.
+        const within = (took, budget) => {
+            const order = [];
+            let now = 0;
+            const left = Thrown.runWithin(took.map((ms, nth) => () => {
+                order.push(nth);
+                now += ms;
+            }), budget, () => now, line => unsaid.push(line));
+            return `${order.join("")} ${left.length}`;
+        };
+        check(failures, "what waited on a frame runs while its turn has room, the first "
+            + "always, and those left are given back",
+            [within([3, 3, 3, 3], 8), within([9, 1], 8), within([1, 7, 1], 8),
+                within([1, 1], 0), within([], 8), within([4, 4, 4], 8)].join(),
+            "012 1,0 1,01 1,0 1, 0,01 1");
+        const later = [];
+        const carriedSaid = [];
+        let left = [() => later.push("a"), () => later.push("b"), () => {
+            throw new Error("c");
+        }, () => later.push("d")];
+        let turns = 0;
+        while (left.length > 0 && turns < 9) {
+            left = Thrown.runWithin(left, 0, () => 0, line => carriedSaid.push(line));
+            turns += 1;
+        }
+        check(failures, "those given back run a turn each in the order they waited, one that "
+            + "throws said once and holding none back",
+            [later.join(" "), turns, carriedSaid.length].join(), "a b d,4,1");
+        // A turn at what waits on a frame, as the launcher takes each
+        // (carriedWithin), with no room past the first: what an earlier
+        // turn left runs ahead of what a swap brings while it waits, each
+        // told it was carried (the "!"), and the turn says whether any is
+        // left. Each is named as it runs, so the order is read and no time.
+        const frameKept = { carried: [] };
+        const frameTrail = [];
+        let frameShut = false;
+        const frameRoom = { budget: 0, clock: () => 0, shut: () => frameShut };
+        const frameSaid = line => carriedSaid.push(line);
+        const frameNamed = name => told => frameTrail.push(told === true ? `${name}!` : name);
+        const frameTurn = due => Thrown.carriedWithin(frameKept, due, frameRoom, frameSaid);
+        const frameMore = [frameTurn([frameNamed("a"), frameNamed("b"), frameNamed("c")]),
+            frameTurn([frameNamed("d")]), frameTurn([]), frameTurn([]), frameTurn([])];
+        check(failures, "what a turn left runs a turn each ahead of what a swap brings, told it"
+            + " was carried, and the turn says whether more wait",
+            [frameTrail.join(" "), frameMore.join(" "), frameKept.carried.length].join(),
+            "a b! c! d!,true true true false false,0");
+        // The launcher shut from outside runs what was carried at once and
+        // keeps none, so no later turn runs it again.
+        frameTrail.length = 0;
+        const shutMore = [frameTurn([frameNamed("e"), frameNamed("f"), frameNamed("g")])];
+        Thrown.runEach(Thrown.carriedLeft(frameKept), frameSaid);
+        shutMore.push(frameTurn([]));
+        check(failures, "a shut runs what was carried once, and no turn after it runs any again",
+            [frameTrail.join(" "), shutMore.join(" "), frameKept.carried.length].join(),
+            "e f! g!,true false,0");
+        // One that shuts the launcher as it runs, which runs all that wait,
+        // finds none kept, so it isn't run again; and those its turn had no
+        // room for run at once after it, as no frame is coming.
+        frameTrail.length = 0;
+        const shuts = told => {
+            frameNamed("i")(told);
+            frameShut = true;
+            Thrown.runEach(Thrown.carriedLeft(frameKept), frameSaid);
+        };
+        const midMore = [frameTurn([frameNamed("h"), shuts, frameNamed("j")]),
+            frameTurn([frameNamed("k")])];
+        frameShut = false;
+        check(failures, "one that shuts the launcher as it runs is run once, and those its turn"
+            + " left run at once after it",
+            [frameTrail.join(" "), midMore.join(" "), frameKept.carried.length].join(),
+            "h i! j! k,true false,0");
         // It gives how many threw, which Return over a selection keeps the
         // launcher by and counts its opened rows without: counted as
         // opened, a row that threw shut the launcher as the rows beside
@@ -1732,6 +1810,29 @@ QtObject {
             + " Words.field.visual ?? {})); Report.say(`${threw} of them threw`); }"];
         check(failures, "the launcher keeps itself by that rule and says its count where a row"
             + " of a selection threw", wired.filter(line => !view.includes(line)).join(" | "), "");
+        // The launcher's own wiring of that rule: the swap hands what it
+        // heard to it, the turn's room is the waking's budget, what's left
+        // is asked a turn on the loop's own clock (a WallTimer of no
+        // interval, never QML's Timer, which ends only at a frame), a shut
+        // takes what was carried and stops that ask, and a drawer that was
+        // carried ends its clock where its swap was heard.
+        const carried = ["root.afterFramesWithin(due.map(then => carried => then(heard,"
+            + " carried === true)));",
+            "const more = Thrown.carriedWithin(afterFramesKept, due, {"
+            + " budget: afterFramesAlone ? 0 : wakeBudget, clock: () => KeyTimes.now(),"
+            + " shut: () => !open && !opening }, said =>",
+            "if (more) carriedSoon.restart(); else carriedSoon.stop(); }",
+            "const due = Thrown.carriedLeft(afterFramesKept).concat(afterFramesDrawing,"
+            + " afterFrames); afterFramesDrawing = []; afterFrames = []; carriedSoon.stop();"
+            + " afterFramesRun(due);",
+            "WallTimer { id: carriedSoon interval: 0"
+            + " onTriggered: root.afterFramesWithin([]) }",
+            ".concat(root.afterFrames.map(then => (heard, carried) => then(begun, frame,"
+            + " heard, carried)));",
+            "const now = carried && heard !== undefined ? heard : KeyTimes.now();"];
+        check(failures, "the launcher hands what a swap brings to that rule, asks a turn of the"
+            + " loop for what's left, and takes it all as it shuts",
+            carried.filter(line => !view.includes(line)).join(" | "), "");
     }
 
     // Every row waiting for the launcher to be gone runs together, so a row
@@ -2048,8 +2149,8 @@ QtObject {
         // on a fresh frame where none listened, and ended at its frame or the shut;
         // the rest is worked out for a slow one alone, its thread's clocks first.
         const source = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
-        const wired = ["const framing = drawerFraming(); afterFrame((begun, frame, heard) => {"
-                + " const ran = root.drawerFramed(framing);",
+        const wired = ["const framing = drawerFraming(); afterFrame((begun, frame, heard,"
+                + " carried) => { const ran = root.drawerFramed(framing);",
             "const took = Math.round(now - began); const slow = DrawerSaid.past(took, () =>"
                 + " root.drawerSlow( { frame, begun, heard, made, now }, ran, framing.clocks));"
                 + " const waiting = Math.round(begun - made);",
