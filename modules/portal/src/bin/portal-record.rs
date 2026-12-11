@@ -44,7 +44,7 @@
 //! account on the machine could read. Into a pipe it writes them
 //! and ends.
 
-use std::io;
+use std::io::{self, IsTerminal};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -179,21 +179,31 @@ impl Screen<'_> {
 
     /// Says in the page's place that there is no record and `why`,
     /// whole, and again at each width its terminal comes to have,
-    /// until the terminal goes. The width is asked for rather than
-    /// a signal waited on: a terminal that is gone reads as eighty
-    /// wide and takes no write, which ends this for a program that
-    /// was started deaf to its holder's hang-up.
+    /// until the terminal goes.
     fn unread(&mut self, why: &str) {
         let said = [UNREAD, "", why];
         while let Some(wide) = self.wide() {
             self.shown.to(Some(wide));
-            if self.shown.waits(&said, &self.inks, &mut self.out).is_err() {
+            let written = self.shown.waits(&said, &self.inks, &mut self.out);
+            if written.is_err() || !self.stands(Some(wide)) {
                 return;
             }
-            while self.wide() == Some(wide) {
-                thread::sleep(EVERY);
-            }
         }
+    }
+
+    /// Waits while the terminal is `wide` across, and says whether
+    /// it is one still. Both are asked for rather than a signal
+    /// waited on: a program may be started deaf to its holder's
+    /// hang-up, and a terminal that is gone is read as eighty wide,
+    /// or as wide as `COLUMNS` says, which its page may have been.
+    fn stands(&self, wide: Option<usize>) -> bool {
+        while self.out.is_terminal() {
+            if self.wide() != wide {
+                return true;
+            }
+            thread::sleep(EVERY);
+        }
+        false
     }
 }
 
@@ -375,11 +385,8 @@ fn tells(told: &Notes, screen: &mut Screen) {
     loop {
         let wide = screen.wide();
         let written = told.write(wide, anew, &local::at, &screen.inks, &mut screen.out);
-        if written.is_err() || wide.is_none() {
+        if written.is_err() || wide.is_none() || !screen.stands(wide) {
             return;
-        }
-        while !(screen.turned() && screen.wide() != wide) {
-            thread::sleep(EVERY);
         }
         anew = true;
     }
