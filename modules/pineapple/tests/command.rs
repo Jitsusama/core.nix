@@ -637,7 +637,8 @@ fn a_stop_that_fails_says_first_whether_its_own_record_stands() {
     assert!(
         said.status.code() == Some(1)
             && told.contains("the stop stands, but not all of it was written")
-            && told.contains("one said before that is told only that this one stands")
+            && told.contains("a later look asks each, one that takes the stop by a run only once")
+            && told.contains("a stop said again before then is told only that this one stands")
             && !told.contains(FROZEN)
             && said.stdout.is_empty()
             && everything_stops(&unkept).len() == 1

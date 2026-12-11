@@ -471,11 +471,13 @@ fn a_machine_named_twice_is_asked_once_and_owed_one_stops_record() {
     };
     pause::stop(&twice, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
     let kept = state.join("paused/stop-all-1.json");
-    let once = serde_json::json!([{"machine": "mac", "realm": null, "asked": true}]);
+    let once = serde_json::json!([
+        {"machine": "mac", "realm": null, "asked": true, "holds": true}
+    ]);
     assert!(
         asked_with(&here, "machine=mac").len() == 1 && json(&kept)["machines"] == once,
         "a plan that names the Mac twice has its stop ask the Mac once, and keep it \
-         once: {:?} {}",
+         once, as holding the stop where it was asked: {:?} {}",
         here.asked,
         json(&kept)
     );

@@ -98,9 +98,10 @@ impl Again {
 const NAMED: usize = 3;
 
 impl Again {
-    /// Says `line` of a measure in the guard's log, at `level`, and
-    /// hands it to what a case has listen.
-    pub(super) fn says(&self, level: &str, line: &str) {
+    /// Says `line` of a measure, or of a clear's ask whose file
+    /// stayed, in the guard's log, at `level`, and hands it to what
+    /// a case has listen.
+    pub(in crate::daemon) fn says(&self, level: &str, line: &str) {
         say!("{level}disk-guard: {line}");
         if let Some(hears) = &self.hears {
             hears(line);

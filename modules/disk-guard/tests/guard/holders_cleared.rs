@@ -72,6 +72,8 @@ fn a_clear_on_disks_that_owe_no_measure_owes_its_hours_one_and_reads_none_by_day
     );
     // The account's glance, of the memory the guard itself saved.
     let env = Env {
+        boot: None,
+        system_boot: None,
         state: home.root.join("state"),
         ..Machine::new().env
     };
@@ -187,6 +189,19 @@ fn a_holder_cleared_by_day_says_its_size_is_from_before_until_a_measure_reads_it
     );
 }
 
+/// The lines among `heard` that hold `words`.
+fn saying(heard: &std::sync::Mutex<Vec<String>>, words: &str) -> Vec<String> {
+    let heard = heard.lock().unwrap();
+    let holds = heard.iter().filter(|line| line.contains(words));
+    holds.cloned().collect()
+}
+
+/// What the guard says of a clear made whose ask's file stays.
+const STAYS: &str = "can't be removed";
+
+/// What it says of such a file once it is gone.
+const GONE: &str = "which stayed, is gone";
+
 // An ask whose file can't be let go was taken again at each step: the
 // clear was made again every few seconds, and the step ended there,
 // before its passes, its save and its status, with no ask after it
@@ -198,18 +213,19 @@ fn a_clears_ask_whose_file_stays_is_made_once_by_each_guard_and_asks_as_any_does
     let home = Home::new();
     let [_, day] = halves();
     let mut guard = keeping(&home, day);
+    let heard = hearing(&mut guard);
     // A step that clears journals one walk, however many its asks.
     let cleared = || walks(&home, "clear").len();
     clear_asked(&home, NIGHT);
-    let status = home.root.join("status.json");
-    assert!(
-        !status.exists(),
-        "a guard that never stepped wrote a status"
-    );
+    let state = home.root.join("state");
+    let (file, ask) = disk_guard::clears::asked(&state).unwrap().remove(0);
+    // What the pressed disk's pass takes, in the step the file stays.
+    let cold = home.root.join("scratch/build");
+    assert!(cold.exists(), "nothing for a pass to take");
     staying_at(&home, &mut guard, NIGHT);
     assert!(
-        status.exists(),
-        "a step with an ask whose file stays wrote no status"
+        !cold.exists(),
+        "a step with an ask whose file stays ended before its passes"
     );
     staying_at(&home, &mut guard, NIGHT + 5.0);
     assert_eq!(
@@ -229,10 +245,27 @@ fn a_clears_ask_whose_file_stays_is_made_once_by_each_guard_and_asks_as_any_does
         2,
         "an ask made after one whose file stays was never taken, or one of them twice"
     );
+    // Said as each clear is made, so a clear made twice is said twice.
+    let stood = saying(&heard, STAYS);
+    assert_eq!(
+        stood.len(),
+        2,
+        "a file that stays wasn't said the once for each of two clears: {stood:?}"
+    );
+    let named = [&file, &ask.path].map(|path| disk_guard::quoted(path));
+    assert!(
+        named.iter().all(|name| stood[0].contains(name)),
+        "the line names other than the file to remove and its folder, {named:?}: {stood:?}"
+    );
     drop(guard);
     let mut guard = keeping(&home, day);
+    let heard = hearing(&mut guard);
     staying_at(&home, &mut guard, NIGHT + 20.0);
     staying_at(&home, &mut guard, NIGHT + 25.0);
+    assert!(
+        began(&home).is_some_and(|at| at >= NIGHT + 20.0),
+        "a guard started while asks' files stood began no measure for the clears it made"
+    );
     let dated: Vec<_> = home.memory()["holders_owed"]["cleared"]
         .as_array()
         .map(|cleared| {
@@ -259,6 +292,98 @@ fn a_clears_ask_whose_file_stays_is_made_once_by_each_guard_and_asks_as_any_does
         "asks whose files stayed weren't let go once they could be, or were cleared \
          again as they went"
     );
+    let (stood, gone) = (saying(&heard, STAYS), saying(&heard, GONE));
+    assert_eq!(
+        (stood.len(), gone.len()),
+        (2, 2),
+        "the guard started next didn't say each file once as it stayed and once as it \
+         went: {stood:?}, {gone:?}"
+    );
+}
+
+// A file that stands and doesn't read at a step is listed with no
+// ask. Kept as made only while listed, it was forgotten there, and
+// its clear made again by the step that read it next.
+#[test]
+fn a_clears_ask_whose_file_stays_and_reads_at_no_step_between_is_made_once() {
+    let home = Home::new();
+    let [_, day] = halves();
+    let mut guard = keeping(&home, day);
+    let heard = hearing(&mut guard);
+    clear_asked(&home, NIGHT);
+    let state = home.root.join("state");
+    let (file, _) = disk_guard::clears::asked(&state).unwrap().remove(0);
+    staying_at(&home, &mut guard, NIGHT);
+    let ask = std::fs::read(&file).unwrap();
+    std::fs::write(&file, "{").unwrap();
+    staying_at(&home, &mut guard, NIGHT + 5.0);
+    std::fs::write(&file, ask).unwrap();
+    staying_at(&home, &mut guard, NIGHT + 10.0);
+    assert_eq!(
+        (walks(&home, "clear").len(), saying(&heard, STAYS).len()),
+        (1, 1),
+        "a clear whose ask's file stayed, and read at no step between, was made again"
+    );
+    // Let go once it can be, though it reads at none.
+    std::fs::write(&file, "{").unwrap();
+    step_at(&mut guard, NIGHT + 15.0).unwrap();
+    let gone = saying(&heard, GONE);
+    assert!(
+        !file.exists() && gone.len() == 1 && gone[0].contains(&disk_guard::quoted(&file)),
+        "a made ask's file that reads no longer wasn't let go, or not said gone by its \
+         name the once: {gone:?}"
+    );
+}
+
+// Of two asks made in a step, one's file may go as the other's stays.
+#[test]
+fn of_two_clears_made_the_one_whose_asks_file_stays_is_tried_alone_until_it_goes() {
+    let home = Home::new();
+    let [_, day] = halves();
+    let mut guard = keeping(&home, day);
+    let heard = hearing(&mut guard);
+    clear_asked(&home, NIGHT);
+    let state = home.root.join("state");
+    let (stays, _) = disk_guard::clears::asked(&state).unwrap().remove(0);
+    let other = home.root.join("scratch/nor-here");
+    std::fs::create_dir_all(&other).unwrap();
+    disk_guard::clears::ask(&state, &other, NIGHT + 1.0).unwrap();
+    let held = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let (holds, refused) = (std::sync::Arc::clone(&held), stays.clone());
+    guard.clear_let_go_by(std::sync::Arc::new(move |file| {
+        if file == refused && holds.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(std::io::Error::other("held by the case"));
+        }
+        disk_guard::clears::done(file)
+    }));
+    let asked = || -> Vec<_> {
+        let asks = disk_guard::clears::asked(&state).unwrap();
+        asks.into_iter().map(|(file, _)| file).collect()
+    };
+    step_at(&mut guard, NIGHT + 5.0).unwrap();
+    step_at(&mut guard, NIGHT + 10.0).unwrap();
+    assert_eq!(
+        (
+            asked(),
+            walks(&home, "clear").len(),
+            saying(&heard, STAYS).len()
+        ),
+        (vec![stays.clone()], 1, 1),
+        "of two clears made, the ask whose file went stands, or the one whose file \
+         stays was made or said again"
+    );
+    held.store(false, std::sync::atomic::Ordering::SeqCst);
+    step_at(&mut guard, NIGHT + 15.0).unwrap();
+    assert_eq!(
+        (
+            asked(),
+            walks(&home, "clear").len(),
+            saying(&heard, GONE).len()
+        ),
+        (Vec::new(), 1, 1),
+        "a file that stayed wasn't let go at the first step it could be, said gone the \
+         once, with no clear made for it"
+    );
 }
 
 // A folder is marked as clearing while its ask's file stands, by each
@@ -282,6 +407,8 @@ fn a_clear_made_whose_asks_file_stays_marks_its_holder_clearing_no_longer() {
             .find(|told| told.path == *holder)
             .map(|told| told.clearing)
     };
+    // Made as the guard's own is, at its start: before any ask stays.
+    let mut beat = guard.beating();
     disk_guard::clears::ask(&home.root.join("state"), holder, day).unwrap();
     assert_eq!(
         clearing(&guard, day),
@@ -296,7 +423,7 @@ fn a_clear_made_whose_asks_file_stays_marks_its_holder_clearing_no_longer() {
     );
     // The heartbeat marks what the last status said with the asks as
     // they are now.
-    (guard.beating())();
+    beat();
     let beaten = home.status()["holders"]
         .as_array()
         .and_then(|holders| {

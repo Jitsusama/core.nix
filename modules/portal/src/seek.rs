@@ -4,12 +4,15 @@
 //!
 //! The pattern is a regular expression in the dialect the screen's own
 //! search speaks, Rust's, not Vim's: a word, a path or a figure reads
-//! the same in both, and `\v`, `\<` and Vim's other escapes don't. It
-//! is matched without regard to case until it holds a capital, as his
-//! editor's `ignorecase` and `smartcase` have it, and a search that
-//! passes an end of what the screen holds goes round to the other, as
-//! `wrapscan` does. `*` and `#` seek the word under the cursor, which
-//! `word` holds.
+//! the same in both, and `\v` and Vim's other escapes don't, but for
+//! a pattern between `\<` and `\>`, sought whole as `*` writes a word,
+//! and one after `\V`, sought letter for letter as it writes what was
+//! selected.
+//! It is matched without regard to case until it holds a capital, as
+//! his editor's `ignorecase` and `smartcase` have it, and a search
+//! that passes an end of what the screen holds goes round to the
+//! other, as `wrapscan` does. `*` and `#` seek the word under the
+//! cursor, which `word` holds.
 
 use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::{Dimensions, Scroll};
@@ -45,12 +48,18 @@ impl Sought {
     /// The pattern `said`, sought backwards or forwards; none where
     /// it's no pattern the search can read.
     pub fn new(said: &str, back: bool) -> Option<Self> {
-        let finds = RegexSearch::new(said).ok()?;
+        // The screen's search reads no mark for a word's end itself.
+        let word = word::between(said);
+        let finds = match said.strip_prefix(word::VERBATIM) {
+            Some(text) => RegexSearch::new(&word::verbatim(text)?),
+            None => RegexSearch::new(word.unwrap_or(said)),
+        };
+        let finds = finds.ok()?;
         Some(Self {
             said: said.to_owned(),
             back,
             finds,
-            whole: false,
+            whole: word.is_some(),
             word: None,
             picked: None,
         })

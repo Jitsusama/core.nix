@@ -328,18 +328,17 @@ pub fn close(node: &Node, address: &str) -> Result<(), Failure> {
         })
 }
 
-/// The node's ask that tells a session Joel saw the look it wants
-/// seen, at `now` in seconds since 1970: the steer his launcher's
-/// answer to a want is (modules/agents/src/wants.rs, `answer_of`),
-/// with the one value a look that asks nothing offers. A look no
-/// want stands behind is named in the want's place, by its id.
+/// The node's ask that gives a session Joel's answer to its look,
+/// at `now` in seconds since 1970: the steer his launcher's answer
+/// to a want is (modules/agents/src/wants.rs, `answer_of`). A look
+/// no want stands behind is named in the want's place, by its id.
 fn seeing(answer: &Answer, now: i64) -> Value {
     let (field, called) = match &answer.names {
         Names::Want(want) => ("want", want),
         Names::Look(look) => ("look", look),
     };
     let mut steer = json!({"act": "answer", "from": "joel",
-        "at": cells::stamp(now), "value": "seen"});
+        "at": cells::stamp(now), "value": answer.value()});
     steer[field] = json!(called);
     if let Some(raised) = answer.raised {
         steer["raised"] = json!(raised);
@@ -697,6 +696,7 @@ mod tests {
             address: "mirror".to_owned(),
             names: Names::Want("look@2026-12-08T11:00:00.000Z".to_owned()),
             raised: Some(3),
+            picked: None,
         };
         let asked = seeing(&answer, 1_796_731_200);
         let steer = json!({"act": "answer", "want": "look@2026-12-08T11:00:00.000Z",

@@ -259,6 +259,12 @@ ShellRoot {
             Sessions.wantKnown("nowin6") === "NOWIN6 question@now"
                 && Sessions.wantKnown("NOBODY") === "",
             Sessions.wantKnown("nowin6"));
+        // The margin's pi says what the one needing him asks by this, never by its
+        // presence's own line, which the daemon may hold back.
+        expect("a want's line is said as the daemon serves it, none where it serves none",
+            Sessions.wantLine("live01") === "Which tide?" && Sessions.wantLine("OTHER2") === ""
+                && Sessions.wantLine("NOBODY") === "",
+            JSON.stringify([Sessions.wantLine("live01"), Sessions.wantLine("OTHER2")]));
         expect("known as the daemon knows it, and rung for, being new",
             Sessions.key(live) === "LIVE01 question-1" && Sessions.ringing === live,
             `${Sessions.key(live)} ${Sessions.ringing?.address}`);
@@ -969,6 +975,34 @@ ShellRoot {
             JSON.stringify(many.says) === JSON.stringify(["", "", "", "", "", "", "",
                 "; no more is said of this file until the shell starts again", null, null]),
             JSON.stringify(many.says));
+        // What a bell that rang says of the keys (keysSaid), for the shapes
+        // no bell above rang under: a window no file is read for, by each
+        // reason none is, one named a portal's apart from any other of a
+        // session's; and one niri names that the shell holds no record of,
+        // apart from no window at all.
+        const unreadFor = (portals, classed, pid) => ({ focused: "91", window: 91, name: "",
+            unread: SessionWindows.unread(portals, classed, pid, "700") });
+        const keys = [unreadFor(true, true, "800"), unreadFor(false, true, "700"),
+            unreadFor(false, false, ""), unreadFor(false, false, "700"),
+            { focused: "91", window: 91, name: "",
+                unread: SessionWindows.unread(true, true, "800", "") },
+            { focused: "92", window: null }, { focused: "", window: null },
+            { focused: "90", window: 90, name: "kitty-900", said: true, cell: "", doubt: "gone" },
+            { focused: "90", window: 90, name: "kitty-900", said: true, cell: "OUTRCH" }]
+            .map(SessionWindows.keysSaid);
+        const rang = "sessions: as it rang window 91 had the keys, no portal's file read for it, ";
+        expect("a bell that rang says which window had the keys and what its file gave",
+            JSON.stringify(keys) === JSON.stringify([
+                `${rang}named a portal's but drawn by another than the sessions' terminal`,
+                `${rang}opened under a session's class`, `${rang}of no pid niri says`,
+                `${rang}drawn by the sessions' terminal`,
+                `${rang}named a portal's while the sessions' terminal's pid is unread`,
+                "sessions: as it rang window 92 had the keys, one the shell holds no record of",
+                "sessions: as it rang no window had the keys",
+                "sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
+                    + "not believed, its pid running nothing",
+                "sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
+                    + "showing OUTRCH"]), JSON.stringify(keys));
     }
 
     // A node out of reach refuses a wake at once, inside wake(), so that
@@ -4488,7 +4522,7 @@ ShellRoot {
             // run is stuck, which For You lists but never rings for.
             { key: "want:agents:LIVE01", kind: "want", address: "LIVE01",
                 since: new Date().toISOString(), rings: true, known: "LIVE01 question-1",
-                wants: "question" },
+                wants: "question", said: "Which tide?" },
             { key: "want:agents:OTHER2", kind: "want", address: "OTHER2",
                 since: new Date().toISOString(), rings: false, known: "OTHER2 blocked",
                 answers: { offers: [{ label: "Try Again" }] } },

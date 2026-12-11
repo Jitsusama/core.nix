@@ -166,7 +166,7 @@ pub struct Shown {
 }
 
 /// The squares a row is set in by at each of its ends.
-const EDGE: usize = 1;
+pub(super) const EDGE: usize = 1;
 
 impl Shown {
     /// Has the page's lines broken at their words for a terminal
@@ -373,7 +373,7 @@ fn grouped(count: usize) -> String {
 /// Writes one row of a line of `kind`, the `piece` of it the row
 /// holds, ended as a terminal that changes nothing written to it
 /// needs a row ended.
-fn row(
+pub(super) fn row(
     kind: Kind,
     line: &Marked,
     piece: Piece,

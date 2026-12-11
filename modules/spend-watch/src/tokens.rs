@@ -150,6 +150,24 @@ pub struct Inputs {
     pub stands: f64,
 }
 
+impl Inputs {
+    /// Holds the count no lower than the cap's own row under Budgets
+    /// draws it. The count takes the whole of the feed's bill, where the
+    /// row scales the bill to the cap's share of it and falls back on
+    /// the logs, so the row can say more: a cap the row puts near isn't
+    /// then taken as far. A replay has no rows, and judges by the count.
+    pub fn at_least(&mut self, rows: &[crate::picture::CapView]) {
+        let own = rows.iter().find(|row| {
+            row.cap.feed == self.cap.feed
+                && row.cap.budget == self.cap.budget
+                && row.cap.name == self.cap.name
+        });
+        if let Some(row) = own {
+            self.stands = self.stands.max(row.spent);
+        }
+    }
+}
+
 /// What a cap is read against: the budget it limits, and every budget's
 /// word on which that is.
 struct Capped<'a> {
@@ -1000,6 +1018,65 @@ mod tests {
             Some(Level::Unread),
             "a count at three quarters of its cap wasn't said as not read"
         );
+    }
+
+    /// The cap's row under Budgets, or another cap's, standing at `spent`.
+    fn row(name: &str, spent: f64) -> crate::picture::CapView {
+        crate::picture::CapView {
+            cap: Cap {
+                name: name.into(),
+                ..cap(0.0, AT, "ok")
+            },
+            budget: String::new(),
+            owner: String::new(),
+            spent,
+            used: None,
+            clock: None,
+            ends_at: None,
+            resets: None,
+        }
+    }
+
+    // The count takes the feed's whole bill, so where the cap counts less
+    // than its budget is billed and a week rolls out, it falls further
+    // than the cap's row under Budgets: 65% beside a row at 77.5%.
+    #[test]
+    fn a_stale_count_stands_no_lower_than_its_row_under_budgets() {
+        let days = AT + 5.0 * 24.0 * HOUR;
+        let stood = |rows: &[crate::picture::CapView]| {
+            let mut given = Inputs {
+                stands: 9_750.0,
+                ..inputs(13_500.0, 30.0, 0.0)
+            };
+            given.at_least(rows);
+            let level = outlook(&given, None, &toronto(), days).map(|tokens| tokens.level);
+            (given.stands, level)
+        };
+        let (stands, level) = stood(&[row("premium", 14_000.0), row("weekly", 11_625.0)]);
+        assert!(
+            (stands - 11_625.0).abs() < 1e-9,
+            "beside its row at 11625, the count stands at {stands}"
+        );
+        assert_eq!(
+            level,
+            Some(Level::Unread),
+            "a cap its own row puts at 77.5% wasn't said as not read"
+        );
+        for (what, rows) in [
+            ("a row under it", vec![row("weekly", 2_000.0)]),
+            ("another cap's row over it", vec![row("premium", 14_000.0)]),
+            ("no row", Vec::new()),
+        ] {
+            let (stands, level) = stood(&rows);
+            assert!(
+                (stands - 9_750.0).abs() < 1e-9,
+                "beside {what}, the count stands at {stands}, not 9750"
+            );
+            assert_eq!(
+                level, None,
+                "beside {what}, a count at 65% was said as not read"
+            );
+        }
     }
 
     /// The columns a cap's reading had before budgets.

@@ -773,8 +773,10 @@ def test_the_launchers_picker_fetches_a_file_from_google_drive_for_the_portal(
             "systemd-run --user --collect --unit=choose-from-drive"
             f" {desktop.values['choose_a_file']} open {notes}"
         )
+        # The keys too: niri hands the picker the keys a frame after it asks, and the
+        # first letter of the word typed next went to the window underneath once.
         desktop.launcher_until(
-            lambda shown: shown["path"] == ["Open the Notes", "~/drive-notes"],
+            lambda shown: shown["keys"] and shown["path"] == ["Open the Notes", "~/drive-notes"],
             timeout=timedelta(seconds=60),
         )
         # Typed in any folder, Google Drive is found, and steps in to its three.
@@ -850,8 +852,10 @@ def test_the_launchers_picker_saves_into_google_drive_for_the_portal(
             "systemd-run --user --collect --unit=save-into-drive"
             f" {desktop.values['choose_a_file']} save {notes} draft.md"
         )
+        # The keys too, as where it is asked to open one: the Escape after is a key. The
+        # ask's name is held by the wait after it, which this line has no room for.
         desktop.launcher_until(
-            lambda shown: shown["path"] == ["Save the Notes", "~/drive-saves-notes"],
+            lambda shown: shown["keys"] and shown["path"][-1:] == ["~/drive-saves-notes"],
             timeout=timedelta(seconds=60),
         )
         # The line holds the name, so - steps out to home with it, where

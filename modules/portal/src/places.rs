@@ -18,14 +18,14 @@
 //!
 //! Only what the node lists completes. A zone of a checkout that
 //! isn't under `~/src` is no place of its list, so `//areas/…` of
-//! such a one finds nothing here, and neither does a folder outside
-//! every place: each goes to the node as he typed it.
+//! such a one finds nothing here but the zones the node does list
+//! that end as it ends (alike.rs), and a folder outside every place
+//! finds nothing: each goes to the node as he typed it.
 //!
 //! No command is run here but through what the caller hands in, so
 //! the list is read on a thread of the caller's and a case runs
 //! neither `mycelium` nor `git`.
 
-use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -35,6 +35,11 @@ use terminal_kit::layout::one_line;
 
 use crate::cells::Asks;
 use crate::shell::{self, Unanswered};
+
+mod alike;
+mod kept;
+
+pub use kept::Kept;
 
 /// The node's own command, as Joel's machines have it on their path.
 const MYCELIUM: &str = "mycelium";
@@ -76,7 +81,7 @@ const FOLDERS: Duration = Duration::from_millis(300);
 
 /// The refs a repository's trunk is looked for among, as git matches
 /// them: a main or a master, a remote's or its own. The remote is
-/// whichever it has, World's being `delta` and not `origin`.
+/// whichever it has, since not every one is named `origin`.
 const TRUNKS: [&str; 4] = [
     "refs/remotes/*/main",
     "refs/heads/main",
@@ -158,12 +163,15 @@ impl Places {
     }
 
     /// The candidates for what he has typed of a place so far, each
-    /// a whole answer, the best first: one that begins with what he
-    /// typed before one that only holds it. Where what he typed is
-    /// a place's name and a `/`, they are the folders of its trunk
-    /// one level down from the last `/`, read from git; else they
-    /// are the places, matched by their name or its last step, and
-    /// after them `NOWHERE` where it begins with what he typed.
+    /// a whole answer, the best first: one that is what he typed,
+    /// then one that begins with it, then one that only holds it.
+    /// Where what he typed is a place's name and a `/`, they are the
+    /// folders of its trunk one level down from the last `/`, read
+    /// from git; else they are the places, matched by their name or
+    /// its last step, and `NOWHERE` where it begins with what he
+    /// typed: before them all, since it is what he is typing, and
+    /// after them where he typed nothing, so that Tab on an empty
+    /// line never writes it.
     ///
     /// # Errors
     ///
@@ -176,7 +184,8 @@ impl Places {
         }
         let mut named = self.named(typed);
         if NOWHERE.starts_with(&typed.to_ascii_lowercase()) {
-            named.push(NOWHERE.to_owned());
+            let before = if typed.is_empty() { named.len() } else { 0 };
+            named.insert(before, NOWHERE.to_owned());
         }
         Ok(named)
     }
@@ -227,7 +236,8 @@ impl Places {
     }
 
     /// The places `typed` matches, in the node's order within each
-    /// rank.
+    /// rank, and where it's a zone that matches none, the zones that
+    /// end as it ends (alike.rs).
     fn named(&self, typed: &str) -> Vec<String> {
         let mut found: Vec<(u8, &str)> = Vec::new();
         for place in &self.known {
@@ -238,7 +248,13 @@ impl Places {
             }
         }
         found.sort_by_key(|(rank, _)| *rank);
-        found.into_iter().map(|(_, name)| name.to_owned()).collect()
+        let mut found: Vec<&str> = found.into_iter().map(|(_, name)| name).collect();
+        if found.is_empty() {
+            // A zone that names none is most likely one misnamed.
+            let names = self.known.iter().map(|place| place.name.as_str());
+            found = alike::alike(names, typed);
+        }
+        found.into_iter().map(str::to_owned).collect()
     }
 
     /// The folders of `place` on its trunk one level down from the
@@ -334,38 +350,15 @@ fn trunk(refs: &str) -> Option<&str> {
 }
 
 /// How well `name` matches what he `typed`, whatever its case: 0
-/// where it begins with it, 1 where it holds it, none where it
-/// doesn't.
+/// where it is it, 1 where it begins with it, 2 where it holds it,
+/// none where it doesn't. A zone named whole is among thousands
+/// that begin as it does (2026-12-11: "i was flying blinkd").
 fn rank(name: &str, typed: &str) -> Option<u8> {
     let (name, typed) = (name.to_ascii_lowercase(), typed.to_ascii_lowercase());
-    name.find(&typed).map(|at| u8::from(at > 0))
-}
-
-/// The node's places, read the first time they are wanted and kept
-/// from then on: he asks for them at a key, and the node reads each
-/// checkout's manifest to list them. A list that couldn't be read
-/// is none kept, so the next asking reads for it again.
-#[derive(Default)]
-pub struct Kept(RefCell<Option<Places>>);
-
-impl Kept {
-    /// Does `does` with the places, which `read` reads where none
-    /// are kept yet.
-    ///
-    /// # Errors
-    ///
-    /// Why no places were read, in words for the line.
-    pub fn with<Did>(
-        &self,
-        read: impl FnOnce() -> Result<Places, String>,
-        does: impl FnOnce(&Places) -> Did,
-    ) -> Result<Did, String> {
-        let mut kept = self.0.borrow_mut();
-        let places = match kept.take() {
-            Some(places) => places,
-            None => read()?,
-        };
-        Ok(does(kept.insert(places)))
+    match name.find(&typed)? {
+        0 if name.len() == typed.len() => Some(0),
+        0 => Some(1),
+        _ => Some(2),
     }
 }
 
@@ -472,11 +465,11 @@ mod tests {
 
     /// Every command the places asked for, as its name, the folder
     /// it was run from and its words.
-    type Asked = Arc<Mutex<Vec<String>>>;
+    pub(super) type Asked = Arc<Mutex<Vec<String>>>;
 
     /// The places of `node`, with git answering as `git` does for
     /// the words it is run with, and what was asked of either.
-    fn places(git: fn(&[&str]) -> Result<String, String>) -> (Places, Asked) {
+    pub(super) fn places(git: fn(&[&str]) -> Result<String, String>) -> (Places, Asked) {
         let asked = Asked::default();
         let heard = Arc::clone(&asked);
         let runs = move |ask: &Ask<'_>| {
@@ -495,25 +488,8 @@ mod tests {
         (places, asked)
     }
 
-    #[test]
-    fn places_are_read_once_and_kept_and_read_for_again_where_they_couldn_t_be() {
-        let kept = Kept::default();
-        let named = |places: &Places| places.said("~/src/core");
-        // A node that didn't answer leaves none kept.
-        let unread = kept.with(|| Err("the node didn't answer".to_owned()), named);
-        assert_eq!(unread, Err("the node didn't answer".to_owned()));
-        let (places, asked) = places(unasked);
-        let read = kept.with(|| Ok(places), named);
-        assert_eq!(read.as_deref(), Ok("/home/joel/src/core"));
-        // Once read they are kept, and nothing reads them again.
-        let again = kept.with(|| panic!("the places were read twice"), named);
-        assert_eq!(again.as_deref(), Ok("/home/joel/src/core"));
-        let asked = asked.lock().expect("what was asked");
-        assert_eq!(asked.len(), 1, "the node was asked {asked:?}");
-    }
-
     /// A git that is never to be asked.
-    fn unasked(words: &[&str]) -> Result<String, String> {
+    pub(super) fn unasked(words: &[&str]) -> Result<String, String> {
         Err(format!("git was asked to {}", words[0]))
     }
 
@@ -547,7 +523,10 @@ mod tests {
             found("co"),
             ["~/src/core", "~/src/core.nix", "//areas/core/kelp"]
         );
-        assert_eq!(found("  REEF"), ["~/src/reef-build", "//system/reef"]);
+        // One whose last step, or whose name, is what he typed comes
+        // before those that only begin with it.
+        assert_eq!(found("  REEF"), ["//system/reef", "~/src/reef-build"]);
+        assert_eq!(found("//system"), ["//system", "//system/reef"]);
         let held = [
             "~/src/reef-build",
             "//system/reef",
@@ -565,12 +544,17 @@ mod tests {
         assert_eq!(found("~/src/core"), ["~/src/core", "~/src/core.nix"]);
         // A zone of a checkout the node doesn't list, and a folder
         // outside every place, find nothing.
-        assert_eq!(found("//areas/scm/delta"), [""; 0]);
+        assert_eq!(found("//areas/tide/pool"), [""; 0]);
+        // A zone misnamed finds the zone that ends as it ends, and
+        // one named right finds no other for it.
+        assert_eq!(found("//areas/reef"), ["//system/reef"]);
+        assert_eq!(found("//tide/core/ke"), ["//areas/core/kelp"]);
+        assert_eq!(found("//system/reef"), ["//system/reef"]);
         assert_eq!(found("/home/joel/Documents"), [""; 0]);
-        // No repository is an answer too, after every place and only
+        // No repository is an answer too, before every place and only
         // where it begins with what he typed, whatever its case; it
         // names the folder such work begins in, and no other does.
-        assert_eq!(found("n"), ["~/src/core.nix", "none"]);
+        assert_eq!(found("n"), ["none", "~/src/core.nix"]);
         assert_eq!(found("NO"), ["none"]);
         assert_eq!(found("one"), [""; 0]);
         assert_eq!(found("none/"), [""; 0]);
@@ -643,8 +627,8 @@ mod tests {
     fn a_repository_s_folders_are_read_from_the_trunk_it_has_or_say_why_not() {
         fn git(words: &[&str]) -> Result<String, String> {
             match words.join(" ") {
-                words if words == REFS => Ok("refs/remotes/delta/main\n".to_owned()),
-                words if words == format!("{TREE} refs/remotes/delta/main") => {
+                words if words == REFS => Ok("refs/remotes/kestrel/main\n".to_owned()),
+                words if words == format!("{TREE} refs/remotes/kestrel/main") => {
                     Ok("docs\0".to_owned())
                 }
                 words => Err(format!("fatal: git was asked {words}")),
@@ -655,7 +639,7 @@ mod tests {
                 "refs/heads/main\nrefs/remotes/origin/main\n",
                 "refs/remotes/origin/main",
             ),
-            ("refs/remotes/delta/main\n", "refs/remotes/delta/main"),
+            ("refs/remotes/kestrel/main\n", "refs/remotes/kestrel/main"),
             (
                 "refs/remotes/fork/main\nrefs/remotes/origin/main",
                 "refs/remotes/origin/main",
@@ -673,10 +657,10 @@ mod tests {
         for (refs, read) in trunks {
             assert_eq!(trunk(refs), Some(read), "the trunk among {refs:?}");
         }
-        let (delta, asked) = places(git);
+        let (hosted, asked) = places(git);
         // A zone's folders are read from its own folder, where git
         // lists what is below it.
-        let found = delta.complete("//system/reef/");
+        let found = hosted.complete("//system/reef/");
         assert_eq!(found.as_deref(), Ok(&["//system/reef/docs".to_owned()][..]));
         let asked: Vec<String> = asked.lock().expect("what was asked").clone();
         let from = "git Some(\"/home/joel/src/reef-build/system/reef\") ";
@@ -719,7 +703,7 @@ mod tests {
             ("~/Documents/notes", "/home/joel/Documents/notes"),
             ("~", "/home/joel"),
             ("~kelp/src", "~kelp/src"),
-            ("//areas/scm/delta", "//areas/scm/delta"),
+            ("//areas/tide/pool", "//areas/tide/pool"),
             ("reef", "reef"),
             ("/srv/work", "/srv/work"),
         ];
