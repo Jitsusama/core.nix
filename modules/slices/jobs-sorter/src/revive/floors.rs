@@ -215,14 +215,15 @@ pub(super) fn under(service: &Path) -> io::Result<Vec<(String, PathBuf)>> {
 
 /// The least any of the group at `service` and the groups over it
 /// holds above its own floors, in bytes, with the name of the group
-/// that holds the least, none for the service itself; and each group
-/// among them whose floors can't be read, by name, with why. None of
-/// them sees its own floors in an ask made inside it, so no ask of a
-/// group under the service may be for more. The climb ends at the
-/// first group that counts no memory of its own, which is the root of
-/// the kernel's tree: a group counts its memory only where each group
-/// over it does.
-pub(super) fn headroom(service: &Path) -> (Option<Least>, Vec<(Option<String>, String)>) {
+/// that holds the least, none for the service itself; or, where the
+/// floors of any of them can't be read, each such group by name,
+/// the service first, with why. None of them sees its own floors in
+/// an ask made inside it, so no ask of a group under the service
+/// may be for more, and with one unread the least isn't known. The
+/// climb ends at the first group that counts no memory of its own,
+/// which is the root of the kernel's tree: a group counts its
+/// memory only where each group over it does.
+pub(super) fn headroom(service: &Path) -> Result<Least, Vec<(Option<String>, String)>> {
     let mut least: Option<Least> = None;
     let mut unread = Vec::new();
     for (height, group) in service.ancestors().enumerate() {
@@ -247,7 +248,10 @@ pub(super) fn headroom(service: &Path) -> (Option<Least>, Vec<(Option<String>, S
             Err(Unread::Why(why)) => unread.push((name, why)),
         }
     }
-    (least, unread)
+    match least {
+        Some(least) if unread.is_empty() => Ok(least),
+        _ => Err(unread),
+    }
 }
 
 /// The least a chain of groups holds above its floors.

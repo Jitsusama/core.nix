@@ -177,7 +177,11 @@
 //! holds above its own, all read just before that write: a figure
 //! is as old as the walk and the writes since, and the asks between
 //! them are to take nothing those floors keep, with a group out of
-//! the asking taking none of that from the next. The groups the
+//! the asking taking none of that from the next. Where the floors
+//! of the service or of a group over it can't be read, what the
+//! asks may take without reaching under them isn't known, so the
+//! asks are held to nothing while that is so, as a group's are
+//! whose own floors can't be read. The groups the
 //! unit names as never asked, the apps' and the session's, which
 //! hold what the person touches, are asked for
 //! none: above a floor is what reclaim may take, not what it would,

@@ -7,9 +7,11 @@
 
 use super::cache::{ASKED, MIB, REST, denied, short};
 use super::held::short_by;
-use super::wide::{Answer, asking, cache, events, floors, group, loose, meets, plain, service};
+use super::wide::{
+    Answer, Heard, asking, cache, events, floors, group, loose, meets, plain, service,
+};
 use super::*;
-use crate::tests::own_dir;
+use crate::tests::{OwnDir, own_dir};
 
 /// What the group at `folder` says it holds, in bytes.
 fn held(folder: &Path) -> u64 {
@@ -135,13 +137,34 @@ fn with_300_above(
 /// the jobs slice counts 100 MiB as idle, all of it under its own
 /// floor, so no ask by what it holds above its floors is of it.
 fn with_nothing_above(service: &Path, idle: u64) -> (Vec<(String, String)>, Vec<String>) {
+    let (reviver, heard, _) = nothing_above(service, idle);
+    let heard = heard.lock().unwrap().clone();
+    (heard, reviver.said)
+}
+
+/// The reviver of that give-up after its first ask, with what the
+/// kernel is told and when the give-up began.
+fn nothing_above(service: &Path, idle: u64) -> (Reviver, Heard, Instant) {
     loose(&service.join("agents.slice"), idle);
     let jobs = service.join("jobs.slice");
     group(&jobs, 100 * MIB, 100 * MIB, 100 * MIB);
     let (mut reviver, heard) = asking(service, &[], meets());
-    assert!(reviver.step(&short_by(90), Instant::now()), "asked at once");
-    let heard = heard.lock().unwrap().clone();
-    (heard, reviver.said)
+    let began = Instant::now();
+    assert!(reviver.step(&short_by(90), began), "asked at once");
+    (reviver, heard, began)
+}
+
+/// A folder of the test's own with a group in it, `user-7.slice`,
+/// that holds a tebibyte above no floor, and the user's service in
+/// that, which holds as much above none: the folder, the group and
+/// the service.
+fn under_a_slice(name: &str) -> (OwnDir, PathBuf, PathBuf) {
+    let own = own_dir(&format!("revive-stops-{name}"));
+    let over = own.0.join("user-7.slice");
+    let service = over.join("user@7.service");
+    group(&service, 0, 1 << 40, 0);
+    group(&over, 0, 1 << 40, 0);
+    (own, over, service)
 }
 
 #[test]
@@ -209,12 +232,9 @@ fn a_users_service_that_holds_nothing_above_its_own_floors_has_no_group_asked() 
 
 #[test]
 fn a_group_over_the_users_service_that_holds_nothing_above_its_floors_has_no_group_asked() {
-    let own = own_dir("revive-stops-over-nothing");
     // The user's service holds a tebibyte above no floor, and the
     // group over it a gibibyte under a hard floor of two.
-    let over = own.0.join("user-7.slice");
-    let service = over.join("user@7.service");
-    group(&service, 0, 1 << 40, 0);
+    let (_own, over, service) = under_a_slice("over-nothing");
     floors(&over, WHOLE, &(2 * WHOLE).to_string(), "0");
     let (heard, said) = with_nothing_above(&service, 8 * WHOLE);
     assert_eq!(
@@ -262,12 +282,9 @@ fn floors_over_groups_with_under_a_mebibyte_each_held_no_asking_and_say_nothing(
 
 #[test]
 fn a_group_over_the_users_service_that_holds_less_above_its_floors_holds_the_asks_to_that() {
-    let own = own_dir("revive-stops-over");
     // The user's service holds a tebibyte above no floor, and the
     // group over it 100 MiB above a hard one.
-    let over = own.0.join("user-7.slice");
-    let service = over.join("user@7.service");
-    group(&service, 0, 1 << 40, 0);
+    let (_own, over, service) = under_a_slice("over");
     floors(&over, WHOLE, &(WHOLE - 100 * MIB).to_string(), "0");
     loose(&service.join("jobs.slice"), 0);
     loose(&service.join("agents.slice"), 200 * MIB);
@@ -656,32 +673,74 @@ fn a_group_whose_files_cannot_be_read_is_said_once_and_asked_for_none() {
 }
 
 #[test]
-fn floors_over_the_groups_that_cannot_be_read_hold_no_ask_and_are_said_once() {
-    let own = service("no-cap");
-    fs::write(own.0.join("memory.low"), "soft\n").unwrap();
-    loose(&own.0.join("agents.slice"), 200 * MIB);
-    let (mut reviver, heard) = asking(&own.0, &[], meets());
-    let began = Instant::now();
-    assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
-    assert!(
-        reviver.step(&laptop(23_044, 1), began + Duration::from_secs(1)),
-        "still standing at the next look: asked for the rest"
-    );
-    assert_eq!(
-        heard.lock().unwrap()[..2],
-        [cache("agents.slice", 200 * MIB), plain(ASKED - 200 * MIB)],
-        "the group is asked for all it has above its floors"
-    );
-    assert_eq!(
-        reviver.said[0],
-        "What the user's service holds above its own floors can't be read (its memory.low \
-         says \"soft\", no count of bytes), so it holds no ask of the groups under it while \
-         that is so.",
-    );
-    assert_eq!(
-        reviver.said.len(),
-        3,
-        "that is said once, not again at the second ask: {:?}",
-        reviver.said
-    );
+fn floors_over_the_groups_that_cannot_be_read_hold_the_group_asks_to_nothing_said_once() {
+    // A file under the group over the user's service, and what it
+    // says in place of a count of bytes, or none where it is gone;
+    // then whose floors can't be read for that, and why.
+    for (name, file, says, whose, why) in [
+        (
+            "unread-service",
+            "user@7.service/memory.low",
+            Some("soft"),
+            "the user's service",
+            "its memory.low says \"soft\", no count of bytes",
+        ),
+        (
+            "unread-over",
+            "memory.min",
+            Some("hard"),
+            "user-7.slice, over the user's service,",
+            "its memory.min says \"hard\", no count of bytes",
+        ),
+        (
+            "uncounted-service",
+            "user@7.service/memory.current",
+            None,
+            "the user's service",
+            "it counts no memory of its own",
+        ),
+    ] {
+        let (_own, over, service) = under_a_slice(name);
+        match says {
+            Some(says) => fs::write(over.join(file), format!("{says}\n")).unwrap(),
+            None => fs::remove_file(over.join(file)).unwrap(),
+        }
+        let (mut reviver, heard, began) = nothing_above(&service, 8 * WHOLE);
+        assert!(
+            reviver.step(&short_by(90), began + Duration::from_secs(1)),
+            "still standing at the next look: asked for the rest"
+        );
+        let own = [cache("jobs.slice", 100 * MIB), plain(80 * MIB)];
+        assert_eq!(
+            *heard.lock().unwrap(),
+            [own.clone(), own].concat(),
+            "a group was asked for idle cache under floors over it that can't be read \
+             ({file}): what the asks may take without reaching under those floors isn't \
+             known, so no group is asked, as none is whose own floors can't be read, and \
+             the jobs slice is asked for its own idle cache first"
+        );
+        assert_eq!(
+            reviver.said[..2],
+            [
+                format!(
+                    "What {whose} holds above its own floors can't be read ({why}), so no \
+                     group under it is asked for idle cache while that is so."
+                ),
+                format!(
+                    "kswapd gave up reclaiming, 90 MiB short of its high marks, and what \
+                     {whose} holds above its own floors can't be read, which leaves idle \
+                     cache to be asked of the jobs slice by its own count, so the jobs slice \
+                     gave back 100 MiB of idle cache and 80 MiB more off cache and programs \
+                     alike to bring it back."
+                ),
+            ],
+            "whose floors can't be read is said in a line of its own, and in the ask's"
+        );
+        assert_eq!(
+            reviver.said.len(),
+            3,
+            "that is said once, not again at the second ask: {:?}",
+            reviver.said
+        );
+    }
 }

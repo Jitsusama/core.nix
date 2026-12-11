@@ -253,33 +253,50 @@ impl Groups {
 
     /// The least the user's service and the groups over it hold above
     /// their own floors, as they read now, with the words for an ask
-    /// it held; none where none can be read, which is said once.
-    fn headroom(&mut self, said: &mut Vec<String>) -> Option<Over> {
+    /// it held: nothing where any of them can't be read, which is
+    /// said once of each. What the asks may take without reaching
+    /// under a floor that can't be read isn't known, so it holds them
+    /// to nothing, as a group's own unread floors do.
+    fn headroom(&mut self, said: &mut Vec<String>) -> Over {
         let whose = |name: Option<String>| match name {
             None => "the user's service".to_owned(),
             Some(name) => format!("{name}, over the user's service,"),
         };
-        let (least, unread) = floors::headroom(&self.service);
+        let unread = match floors::headroom(&self.service) {
+            Ok(least) => {
+                return Over {
+                    bytes: least.bytes,
+                    held: format!(
+                        "and the asking was held to what {} holds above its own floors",
+                        whose(least.name)
+                    ),
+                };
+            }
+            Err(unread) => unread,
+        };
+        // The line of an ask names the first of them, the nearest
+        // the groups.
+        let first = unread.first().and_then(|(name, _)| name.clone());
         for (name, why) in unread {
             let key = name.clone().unwrap_or_default();
             self.once(
                 "headroom",
                 &key,
                 format!(
-                    "What {} holds above its own floors can't be read ({why}), so it holds \
-                     no ask of the groups under it while that is so.",
+                    "What {} holds above its own floors can't be read ({why}), so no group \
+                     under it is asked for idle cache while that is so.",
                     whose(name)
                 ),
                 said,
             );
         }
-        least.map(|least| Over {
-            bytes: least.bytes,
+        Over {
+            bytes: 0,
             held: format!(
-                "and the asking was held to what {} holds above its own floors",
-                whose(least.name)
+                "and what {} holds above its own floors can't be read",
+                whose(first)
             ),
-        })
+        }
     }
 
     /// Weighs the groups `under` the user's service at `now`: which
@@ -533,8 +550,7 @@ impl Groups {
         // under a mebibyte hold every ask of a group to nothing, so
         // the walk need find only whether any group had one to ask
         // for, and what is asked is as it would be after a whole walk.
-        let nothing = self
-            .headroom(said)
+        let nothing = Some(self.headroom(said))
             .filter(|over| mib(over.bytes) == 0)
             .map(|over| over.held);
         let Weighed { groups, alone } = self.weighed(under, now, nothing.is_some(), said);
@@ -587,15 +603,16 @@ impl Groups {
             // Read anew before each write, so what a group out of the
             // asking would have given is no part of what the next may.
             let over = match &nothing {
-                Some(held) => Some(Over {
+                Some(held) => Over {
                     bytes: 0,
                     held: held.clone(),
-                }),
+                },
                 None => self.headroom(said),
             };
-            let (ask, held) = match over {
-                Some(over) if over.bytes < most => (over.bytes, Some(over.held)),
-                _ => (most, None),
+            let (ask, held) = if over.bytes < most {
+                (over.bytes, Some(over.held))
+            } else {
+                (most, None)
             };
             if mib(ask) == 0 {
                 stopped = held;
