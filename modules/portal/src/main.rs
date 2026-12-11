@@ -19,7 +19,9 @@
 //! stopped the typing into the cell (the cell's own Escape is then
 //! Shift+Escape), or when the join ends by itself, as
 //! it does when the cell's session ends. Closing it leaves the cell
-//! running: its holder keeps it.
+//! running: its holder keeps it. `:restart` closes it the same and
+//! starts the portal installed now in its place, on the cell it
+//! showed (`again`).
 //!
 //! Run by the launcher's row it is the only thing in its terminal's
 //! window, which goes when it does, so there it's asked to `--hold`: an
@@ -45,6 +47,7 @@ use std::time::{Duration, Instant};
 
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crossterm::terminal;
+use portal::again;
 use portal::cells::{self, Order, Standing};
 use portal::coming;
 use portal::finder;
@@ -289,6 +292,7 @@ fn open(
             .because("its window is the terminal it's typed in, and this isn't one")
             .try_this("mycelium cells"));
     }
+    let options = again::options(&context.shared, &asked.named, asked.holds, asked.waits);
     let socket = asked.named.socket.clone();
     let state = asked.named.state.clone();
     let node = asked.named.node()?;
@@ -365,6 +369,11 @@ fn open(
         )
         .because(why.to_string())
     })?;
+    if ended == Ended::Again {
+        // The window and all it held have gone: the portal comes
+        // back from this only where the next couldn't be run.
+        return Err(again::here(options, &address));
+    }
     if let Some(note) = ended_as(ended, &address)? {
         // Said the kit's way, which lets no control in a cell's name
         // reach the terminal; a note that can't be written is left
@@ -466,7 +475,7 @@ fn held_until_return((tell, told): Heard) {
 fn ended_as(ended: Ended, address: &str) -> Result<Option<String>, Failure> {
     let cell = shell_word(address);
     match ended {
-        Ended::Left => Ok(None),
+        Ended::Left | Ended::Again => Ok(None),
         Ended::Went { code: Some(0), .. } => Ok(Some(format!(
             "{address}'s join ended, as a session that ended ends one"
         ))),
