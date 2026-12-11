@@ -256,7 +256,11 @@
 # then raised by 10 that day to the 48070 counted, for the removal
 # stopped by itself: only an account's own manager shows the
 # clipboard's unit having it started again, and what is copied after
-# that stop gone with the session.
+# that stop gone with the session,
+# then raised by 121 that day to the 48191 counted, for a second boot
+# inside the first's minute: only a machine powered off again before any
+# session of the boot before said itself shows the node's kept lines
+# standing through it, and each session back once after it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -273,7 +277,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 48070;
+    vm-test-lines = 48191;
   };
   setOn = {
     duplicated-lines = "2026-12-10";
