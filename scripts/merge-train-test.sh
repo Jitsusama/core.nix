@@ -1953,6 +1953,45 @@ if [[ ${said} == *'gone;touch'* || ${said} == *"isn't known"* ]]; then
     "known: ${said}" >&2
   failed=1
 fi
+# The twelve letters are said only where each is a hex digit. Git
+# takes a name where it takes an id, so a listing that gives such
+# a train a name for its commit is swept as that name reads in
+# this checkout, and the train is said as that spent train and no
+# more. Until the change after 11 December 2026's thirteenth the
+# name's first twelve letters were said. Here origin's listing
+# gives a branch of this checkout as the train's commit, and git
+# refuses the delete.
+git branch -q listed-by-name "${unread_after}"
+mkdir "${work}/odd-listed"
+printf '#!%s\n' "${BASH}" > "${work}/odd-listed/git"
+cat >> "${work}/odd-listed/git" << ODDLISTED
+if [[ \$1 == push && " \$* " == *" --delete "*"train/gone"* ]]; then
+  : > "${work}/odd-listed/played"
+  echo "error: failed to push \${!#}" >&2
+  exit 1
+fi
+if [[ \$1 == ls-remote && \${!#} == 'refs/heads/train/*' ]]; then
+  "${real_git}" "\$@" > "${work}/odd-listed/trains"
+  sed 's|^[0-9a-f]*\(.refs/heads/train/gone\)|listed-by-name\1|' \\
+    "${work}/odd-listed/trains"
+  exit 0
+fi
+exec "${real_git}" "\$@"
+ODDLISTED
+chmod +x "${work}/odd-listed/git"
+odd_listed=$(adds "${swept_at}" odd-listed)
+PATH="${work}/odd-listed:${PATH}" rode goes "riding ${odd_listed:0:12}" \
+  "a train is made though one a shell would run is listed by a name" \
+  make "${odd_listed}"
+played odd-listed "a train is made though one a shell would run is listed by a name"
+if [[ ${said} != *"merge-train: couldn't delete that spent train."* ||
+  ${said} == *"origin listed at"* || ${said} == *"listed-by-na"* ||
+  ${said} == *'gone;touch'* ]]; then
+  echo "FAIL a spent train a shell would run, listed at what isn't twelve" \
+    "hex digits, is said with none of it: ${said}" >&2
+  failed=1
+fi
+git branch -q -D listed-by-name
 whole "refs/heads/${odd_train}" "${unread_after}" "and that branch stands"
 git push -q origin --delete "refs/heads/${odd_train}"
 # Each letter `plain_name` lists is read: a spent train named with
