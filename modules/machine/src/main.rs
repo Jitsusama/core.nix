@@ -84,7 +84,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
@@ -1891,16 +1891,65 @@ fn changes(connection: &zbus::blocking::Connection, shared: &Arc<Shared>) {
     }
 }
 
+/// One of fwupd's answers on the bus, a dictionary.
+type Dict = HashMap<String, zbus::zvariant::OwnedValue>;
+
+/// One of fwupd's answers as plain JSON.
+fn as_json(dict: &Dict) -> Value {
+    Value::Object(dict.iter().map(|(k, v)| (k.clone(), plain(v))).collect())
+}
+
+/// The problem bits fwupd has named that the daemon's table doesn't
+/// know, kept so the journal says each once and not at every ask.
+static UNKNOWN_SAID: AtomicU64 = AtomicU64::new(0);
+
+/// What fwupd offers each device that takes updates, by its id, asked
+/// one by one; `told` is whether fwupd took that its asker shows a
+/// held device, without which what it answers of a hidden one is no
+/// answer (`firmware::declined`). A problem the daemon's table doesn't
+/// know is said in the journal on the way, once.
+fn offered_by(
+    proxy: &zbus::blocking::Proxy<'_>,
+    devices: &[Value],
+    told: bool,
+) -> BTreeMap<String, firmware::Offered> {
+    let mut offered = BTreeMap::new();
+    for device in devices {
+        let Some(id) = device["DeviceId"].as_str() else {
+            continue;
+        };
+        for bit in firmware::unknown_first(device["Problems"].as_u64(), &UNKNOWN_SAID) {
+            eprintln!(
+                "<4>fwupd names a problem this daemon's table doesn't know, bit {bit}, of \
+                 device {id}: its rows say it as problem-{bit}"
+            );
+        }
+        let flags = device["Flags"].as_u64();
+        // fwupd offers only a device that takes updates anything.
+        if !firmware::takes_updates(flags) {
+            continue;
+        }
+        let shown = told || !firmware::is_hidden(flags);
+        let said = match proxy.call::<_, _, Vec<Dict>>("GetUpgrades", &(id,)) {
+            Ok(releases) => Ok(releases.first().map(as_json)),
+            Err(zbus::Error::MethodError(name, why, _)) => {
+                let why = why.unwrap_or_else(|| name.to_string());
+                Err(firmware::declined(Some(name.as_str()), why, shown))
+            }
+            Err(why) => Err(firmware::declined(None, why.to_string(), shown)),
+        };
+        offered.insert(id.to_owned(), said);
+    }
+    offered
+}
+
 /// Every record fwupd's answers make, the host's first.
 fn fwupd(connection: &zbus::blocking::Connection) -> Vec<Value> {
-    type Dicts = Vec<HashMap<String, zbus::zvariant::OwnedValue>>;
+    type Dicts = Vec<Dict>;
     let Ok(proxy) = fwupd_proxy(connection) else {
         return vec![];
     };
     let text = |property: &str| proxy.get_property::<String>(property).ok();
-    let as_json = |dict: &HashMap<String, zbus::zvariant::OwnedValue>| {
-        Value::Object(dict.iter().map(|(k, v)| (k.clone(), plain(v))).collect())
-    };
     // What the level is made of; an fwupd that can't say has none, and
     // the journal says why.
     let attributes: Vec<Value> = match proxy.call::<_, _, Dicts>("GetHostSecurityAttrs", &()) {
@@ -1917,31 +1966,18 @@ fn fwupd(connection: &zbus::blocking::Connection) -> Vec<Value> {
         text("DaemonVersion").as_deref(),
     )];
     // Said on each ask, since fwupd keeps it by the connection's name and
-    // forgets it when fwupd starts again. One that won't take it offers a
-    // device it holds back nothing, and the journal says so.
-    if let Err(why) = proxy.call::<_, _, ()>("SetFeatureFlags", &(firmware::SHOWS_PROBLEMS,)) {
-        eprintln!("<4>fwupd wasn't told a held update is shown, so it offers one none: {why}");
+    // forgets it when fwupd starts again. One that won't take it answers
+    // that a device it holds back has nothing, which is then no answer,
+    // and the journal says so.
+    let told = proxy.call::<_, _, ()>("SetFeatureFlags", &(firmware::SHOWS_PROBLEMS,));
+    if let Err(why) = &told {
+        eprintln!("<4>fwupd wasn't told a held update is shown, so none is known of one: {why}");
     }
     let Ok(devices) = proxy.call::<_, _, Dicts>("GetDevices", &()) else {
         return records;
     };
     let devices: Vec<Value> = devices.iter().map(as_json).collect();
-    let mut offered = BTreeMap::new();
-    for device in &devices {
-        let Some(id) = device["DeviceId"].as_str() else {
-            continue;
-        };
-        // fwupd offers only a device that takes updates anything.
-        if !firmware::takes_updates(device["Flags"].as_u64()) {
-            continue;
-        }
-        let said: firmware::Offered = match proxy.call::<_, _, Dicts>("GetUpgrades", &(id,)) {
-            Ok(releases) => Ok(releases.first().map(as_json)),
-            Err(zbus::Error::MethodError(_, Some(why), _)) => Err(why),
-            Err(why) => Err(why.to_string()),
-        };
-        offered.insert(id.to_owned(), said);
-    }
+    let offered = offered_by(&proxy, &devices, told.is_ok());
     // fwupd answers an empty history with an error of its own, which is
     // no history. Any other is a history unread: read as none in silence,
     // an update waiting for the restart went from the list with no word

@@ -34,22 +34,45 @@ pub const PLACE: &str = "firmware";
 /// It hides one for as long as anything holds its update back too, the
 /// charger unplugged or the lid shut, and one whose update is in and
 /// waits for the restart, until the restart flashes it: one hidden is
-/// listed wherever something says why (`shown_though_hidden`).
+/// listed where something says why, unless what says it is a problem
+/// that keeps it from people for good (`shown_though_hidden`).
 const HIDDEN: &str = "updatable-hidden";
 /// The problems fwupd names of a device for its own update: one staged,
 /// and one going in.
 const OWN: [&str; 2] = ["update-pending", "update-in-progress"];
+/// The problem fwupd names of the lesser of two devices it takes for
+/// one, as a device two of its plugins both find is
+/// (`fu_engine_ensure_device_problem_priority_full`): the other is the
+/// row, so with nothing offered this one is none.
+const TWIN: &str = "lower-priority";
 /// The problems fwupd names that stand for as long as the device is as
 /// it is, where the rest come and go with the charger, the lid or an
-/// update: a device hidden for one of these with nothing offered is one
-/// fwupd keeps from people, as a flash region locked against writing is.
-const STANDING: [&str; 5] = [
+/// update. Its plugins give them to a device nobody updates, as a flash
+/// region locked against writing, and to an ordinary one alike, as a
+/// dock's hub that is locked or a Secure Boot list under an insecure
+/// platform key (the callers of `fu_device_add_problem` in fwupd's
+/// source, read 2026-12-11), so the name tells the two apart by
+/// nothing: a device hidden for one with nothing offered is left out
+/// only where fwupd knows no firmware for it either (`KNOWN`).
+const STANDING: [&str; 4] = [
     "is-emulated",
     "missing-license",
-    "lower-priority",
     "insecure-platform",
     "firmware-locked",
 ];
+/// How the daemon names a problem its table doesn't know, ahead of its
+/// bit (`firmware.rs`). With nothing offered one is taken as standing:
+/// the three newest the table knows all stand, and taken as passing,
+/// the next fwupd names of a flash region made it a row for good with
+/// a raw key for why (a council, 2026-12-11).
+const NEWER: &str = "problem-";
+/// fwupd's flag for a device it knows firmware for, newer or not
+/// (`fu_engine_ensure_device_supported`): the laptop's BIOS has it and
+/// its flash region, locked, hasn't (a read of it, 2026-12-11).
+const KNOWN: &str = "supported";
+/// The record's mark that the ask of what's offered went unanswered
+/// (`firmware::Declined`).
+const UNANSWERED: &str = "unanswered";
 /// An update that finishes only at a restart, as the BIOS's does.
 const AT_RESTART: &str = "needs-reboot";
 /// What fwupd names a vendor it doesn't know.
@@ -205,7 +228,8 @@ fn unnamed(record: &Value) -> String {
 }
 
 /// Whether a device fwupd hides is listed all the same, which it is
-/// wherever something says why it is hidden. fwupd hides a device for
+/// where something says why it is hidden, but one kept from people for
+/// good with nothing offered (`kept_from_people`). fwupd hides a device for
 /// anything that holds its update back (`fu_device_ensure_inhibits`),
 /// offered one or not, and it marks hidden what its plugins never mean
 /// to show too, so the flag alone tells the two apart by nothing:
@@ -218,22 +242,46 @@ fn unnamed(record: &Value) -> String {
 /// - fwupd names a problem. On battery every device that wants the
 ///   charger is hidden, so one with nothing offered left the list each
 ///   time the charger came out, and one with an update read as up to
-///   date (a council, 2026-12-11). With nothing offered, though, a
-///   problem that stands (`STANDING`) lists nothing, whatever else is
-///   named beside it: the BIOS's flash region, hidden for being locked,
-///   was a row of its own beside the BIOS for good (a council and a
-///   read of the laptop, 2026-12-11).
+///   date (a council, 2026-12-11). With nothing offered, though, one
+///   kept from people for good lists nothing, whatever else is named
+///   beside it: the BIOS's flash region, hidden for being locked, was
+///   a row of its own beside the BIOS for good (a council and a read
+///   of the laptop, 2026-12-11). Nothing offered is fwupd's own
+///   answer alone: an ask that went unanswered says nothing of the
+///   device, and taken as nothing offered, a held device with an
+///   update left the list as up to date for as long as fwupd was slow
+///   (a council, 2026-12-11).
 /// - It has an update offered and fwupd says in its own words why it
 ///   won't go in. One offered with no word of why stays out: listed, it
 ///   read "ready" with an Install that asked, for a device fwupd would
 ///   refuse (the same council).
 fn shown_though_hidden(device: &Device) -> bool {
+    let record = device.record;
     let offered = device.offered.is_some();
-    let named = problems_of(device.record).next().is_some();
-    let stands = problems_of(device.record).any(|problem| STANDING.contains(&problem));
+    let unanswered = record[UNANSWERED] == true;
+    let named = problems_of(record).next().is_some();
     device.waits.is_some()
-        || (named && (offered || !stands))
-        || (offered && !unnamed(device.record).is_empty())
+        || (named && (offered || unanswered || !kept_from_people(record)))
+        || (offered && !unnamed(record).is_empty())
+}
+
+/// Whether a hidden device with nothing offered is one fwupd keeps
+/// from people for good, by what it names of it: the lesser of two it
+/// takes for one (`TWIN`), or one held by a problem that stands, or by
+/// one the daemon's table doesn't know, that fwupd knows no firmware
+/// for (`STANDING`, `NEWER`, `KNOWN`). An ordinary device held the same
+/// way keeps its row and its version: left out by the problem's name
+/// alone, a dock's locked hub or a Secure Boot list under an insecure
+/// key left the list for as long as it was up to date (a council,
+/// 2026-12-11). One that names its own update staged or going in
+/// (`OWN`) is never kept out: where fwupd's history can't be read,
+/// that is the last sign an update is in hand.
+fn kept_from_people(record: &Value) -> bool {
+    let known = holds(record, "flags", KNOWN);
+    let stands = |problem: &str| {
+        problem == TWIN || (!known && (STANDING.contains(&problem) || problem.starts_with(NEWER)))
+    };
+    !problems_of(record).any(|problem| OWN.contains(&problem)) && problems_of(record).any(stands)
 }
 
 /// Each device worth listing: a named device with a version that fwupd
@@ -498,21 +546,28 @@ impl Say<'_> {
     /// holding it back (a council, 2026-12-11). With none in hand that
     /// these rows know, as when fwupd's history couldn't be read, both
     /// are said: they are then the last sign that an update is staged.
-    /// Where fwupd hides a device and nothing it names is said, its own
-    /// words for why stand in (`unnamed`), which only one with an update
-    /// offered is listed by: only there, since an older fwupd's words
-    /// repeat what it names, its own update too. The drawer says each
-    /// of these and the side the first (`held`).
+    /// Where fwupd hides a device and nothing it names is said in words,
+    /// its own words for why stand in (`unnamed`), which only one with
+    /// an update offered is listed by: only there, since an older
+    /// fwupd's words repeat what it names, its own update too. A problem
+    /// the words have none for, as one newer than the daemon's table,
+    /// is said last by its key: fwupd's words are of whatever else holds
+    /// the device (`fu_device_ensure_inhibits` puts in them only a hold
+    /// it has no problem for), and the key said alone dropped them from
+    /// the side for a raw `problem-15` (a council, 2026-12-11). The
+    /// drawer says each of these and the side the first (`held`).
     fn blocks(&self, device: &Device) -> Vec<String> {
         let in_hand = self.in_hand(device);
-        let mut said: Vec<String> = problems_of(device.record)
+        let worded = |problem: &str| self.said("firmware:held", problem, &[]);
+        let (keys, named): (Vec<&str>, Vec<&str>) = problems_of(device.record)
             .filter(|problem| !(in_hand && OWN.contains(problem)))
-            .map(|problem| self.problem(problem))
-            .collect();
+            .partition(|problem| worded(problem).is_empty());
+        let mut said: Vec<String> = named.into_iter().map(worded).collect();
         let hidden = holds(device.record, "flags", HIDDEN);
         if said.is_empty() && hidden && !in_hand {
             said.extend(Some(unnamed(device.record)).filter(|why| !why.is_empty()));
         }
+        said.extend(keys.into_iter().map(str::to_owned));
         said
     }
 
@@ -525,15 +580,6 @@ impl Say<'_> {
             return String::new();
         }
         self.blocks(device).into_iter().next().unwrap_or_default()
-    }
-
-    fn problem(&self, problem: &str) -> String {
-        let said = self.said("firmware:held", problem, &[]);
-        if said.is_empty() {
-            problem.to_owned()
-        } else {
-            said
-        }
     }
 
     /// A device's row: its version and what holds an update back on the
@@ -1714,21 +1760,116 @@ mod tests {
         record
     }
 
+    /// A record of a device fwupd knows firmware for.
+    fn known(mut record: Value) -> Value {
+        let flags = record["flags"].as_array_mut().expect("a record's flags");
+        flags.push(json!(KNOWN));
+        record
+    }
+
     #[test]
-    fn a_problem_that_stands_lists_no_hidden_device_but_one_offered_an_update() {
-        // As fwupd says the BIOS's flash region, which it hides for good.
-        for problems in [
-            &["firmware-locked"][..],
-            &["system-power-too-low", "firmware-locked"],
-            &["lower-priority"],
-        ] {
-            assert_eq!(
-                bios_said(nothing_offered(hidden(problems, ""))),
-                (None, Some(json!("up to date"))),
-                "one with nothing offered that fwupd hides for a problem that stands \
-                 stays out, as {problems:?} names one"
+    fn every_problem_the_rows_name_is_the_daemons_by_fwupds_own_bit() {
+        let table = crate::firmware::PROBLEMS;
+        for problem in STANDING.into_iter().chain(OWN).chain([TWIN]) {
+            assert!(
+                table.iter().any(|(_, name)| *name == problem),
+                "{problem} is no name the daemon gives a problem, so no record holds it"
             );
         }
+        // From fwupd's own answer through the daemon's record to the
+        // list: a flash region hidden for each problem, and for one
+        // past the table, then for the charger.
+        let listed = |bit: u32| {
+            let region = json!({ "DeviceId": "spi", "Name": "Flash Region", "Version": "1.12.0",
+                "Flags": 1u64 | 1 << 37, "Problems": 1u64 << bit });
+            let mut records =
+                crate::firmware::records(&[region], &BTreeMap::new(), &BTreeMap::new());
+            records.push(dock(1));
+            let ready = read_of(&records);
+            ready
+                .rows
+                .iter()
+                .any(|row| row["key"] == "row:firmware:spi")
+        };
+        for (bit, name) in table {
+            let stands = STANDING.contains(&name) || name == TWIN;
+            assert_eq!(
+                listed(bit),
+                !stands,
+                "whether a region fwupd hides for {name}, its bit {bit}, is a row"
+            );
+        }
+        assert!(!listed(15), "one hidden for a bit past the table is no row");
+    }
+
+    #[test]
+    fn a_problem_that_stands_lists_no_hidden_device_fwupd_knows_no_firmware_for() {
+        let out = (None, Some(json!("up to date")));
+        let side = |record: Value| bios_said(record).0.map(|(side, blocks, _)| (side, blocks));
+        // As fwupd says the BIOS's flash region, which it hides for good
+        // and knows no firmware for.
+        for problem in STANDING.into_iter().chain([TWIN, "problem-15"]) {
+            for problems in [&[problem][..], &["system-power-too-low", problem]] {
+                assert_eq!(
+                    bios_said(nothing_offered(hidden(problems, ""))),
+                    out,
+                    "one with nothing offered that fwupd hides for a problem that stands \
+                     stays out, as {problems:?} names one"
+                );
+            }
+        }
+        // As it says a dock's locked hub, which it has firmware for.
+        for (problem, why) in [
+            ("firmware-locked", "firmware locked"),
+            ("insecure-platform", "an insecure signing key"),
+            ("missing-license", "no licence"),
+            ("is-emulated", "emulated"),
+            ("problem-15", "problem-15"),
+        ] {
+            assert_eq!(
+                side(known(nothing_offered(hidden(&[problem], "")))),
+                Some((json!([{ "said": "1.12.0" }]), Some(json!(why)))),
+                "one fwupd knows firmware for keeps its row while {problem} holds it"
+            );
+        }
+        assert_eq!(
+            bios_said(known(nothing_offered(hidden(&[TWIN], "")))),
+            out,
+            "the lesser of two fwupd takes for one stays out, known firmware or not"
+        );
+        // An ask that went unanswered is not nothing offered.
+        let mut unanswered = nothing_offered(hidden(&["firmware-locked"], ""));
+        unanswered["no_update"] = json!("no reply in time");
+        unanswered[UNANSWERED] = json!(true);
+        assert_eq!(
+            side(unanswered),
+            Some((
+                json!([{ "said": "1.12.0" }]),
+                Some(json!("firmware locked"))
+            )),
+            "one whose ask went unanswered keeps its row, whatever stands"
+        );
+        // Its own update in hand outranks what stands.
+        let mut staged = nothing_offered(hidden(&["firmware-locked"], ""));
+        staged["last_update"] = json!({ "state": "needs-reboot", "version": "1.13.0" });
+        assert_eq!(
+            side(staged).map(|(side, _)| side),
+            Some(json!([{ "said": "1.13.0 at the restart \u{b7} from 1.12.0" }])),
+            "one whose update waits for the restart stays listed beside a problem that stands"
+        );
+        let mut unread = nothing_offered(hidden(&["update-pending", "firmware-locked"], ""));
+        unread["last_update"] = Value::Null;
+        assert_eq!(
+            side(unread).map(|(_, blocks)| blocks),
+            Some(Some(json!(
+                "an update waiting to go in \u{b7} firmware locked"
+            ))),
+            "one that names its own update staged, its history unread, stays listed"
+        );
+    }
+
+    #[test]
+    fn a_problem_that_stands_still_says_why_an_offered_update_wont_go_in() {
         // A problem that stands still says why an update won't go in, as
         // one newer than the daemon's table does by its bit.
         for (problem, why) in [
@@ -1751,6 +1892,32 @@ mod tests {
                  its Install asking nothing"
             );
         }
+        // As fwupd says one it holds for a problem past the daemon's
+        // table and for something it has only words for.
+        let why = json!("device is busy");
+        assert_eq!(
+            bios_said(hidden(&["problem-15"], "Device is busy.")),
+            (
+                Some((
+                    json!([{ "said": "1.13.0 ready \u{b7} from 1.12.0", "keep": 2 },
+                        { "said": why.clone(), "keep": 1 }]),
+                    Some(json!("device is busy \u{b7} problem-15")),
+                    Some((why, json!([])))
+                )),
+                Some(json!("1 update ready"))
+            ),
+            "fwupd's own words lead a problem that has none, which the drawer says after"
+        );
+        assert_eq!(
+            bios_said(hidden(
+                &["require-ac-power", "problem-15"],
+                "Device is busy."
+            ))
+            .0
+            .map(|(_, blocks, _)| blocks),
+            Some(Some(json!("no charger \u{b7} problem-15"))),
+            "a problem the words name stands in for fwupd's words, the key still last"
+        );
     }
 
     #[test]
