@@ -489,6 +489,74 @@ async fn a_start_refused_where_it_went_holds_that_machine_alone() {
     );
 }
 
+/// `name`, ready with room for more as it said `at`, as tern is.
+fn with_room(name: &str, at: jiff::Timestamp) -> facts::Machine {
+    let mut room = tern_with_room(at);
+    name.clone_into(&mut room.name);
+    room
+}
+
+/// The lines skiff's node keeps of a look a minute over the
+/// thirteen minutes up to now, up to the first that chooses a
+/// carry, tern and osprey each saying it has room at each. Its
+/// record holds its own carry to `to`, and its line that the carry
+/// failed at a start that began nowhere, said eight minutes ago,
+/// its failure arisen where `arose` says.
+async fn looks_at_two_rooms(socket: &Path, to: &str, arose: &str) -> Vec<Value> {
+    let own = ease::by("skiff");
+    let (shared, carries, id, now) = after_a_carry(socket, (&own, to), 20).await;
+    let said = now - jiff::SignedDuration::from_mins(8);
+    fails_where(&carries, &id, ("start-unsent", arose), said);
+    let mut easing = begun_from(&carries, now);
+    let onto = BTreeSet::new();
+    let mut lines = Vec::new();
+    for minute in 0..13 {
+        let at = now - jiff::SignedDuration::from_mins(12 - minute);
+        for room in ["tern", "osprey"] {
+            (shared.store)
+                .put_machine(&with_room(room, at))
+                .expect("what it said is kept");
+        }
+        let (line, _) = shared
+            .look_to_ease(&mut easing, (&onto, None), easing::Sampler::default(), at)
+            .await;
+        let chose = line.as_ref().is_some_and(|line| line["choice"] == "carry");
+        lines.extend(line);
+        if chose {
+            break;
+        }
+    }
+    lines
+}
+
+// Our council on the hold of every carry (000297, 11 December
+// 2026), and a term of the mover's turn-on: a start this node's
+// placement answered nowhere was kept as arisen here, so with two
+// rooms, one that filled or went stale while a session left held
+// every carry half an hour, and nothing went to the other, which
+// had room. Placement answers for the one machine the carry named.
+// The word the node keeps of such a start, as its record held it
+// of a carry it carried on, now holds that machine alone: of two
+// rooms with room, whichever the carry named is left out, and the
+// next look carries to the other.
+#[tokio::test]
+async fn a_start_placed_nowhere_for_one_room_leaves_the_look_to_carry_to_the_other() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let kept = carry_failed::kept_of_a_start_placed_nowhere(&dir.path().join("kept")).await;
+    let arose = kept.as_str().expect("its record says where it arose");
+    for (to, other) in [("tern", "osprey"), ("osprey", "tern")] {
+        let socket = dir.path().join(to).join("work.sock");
+        let lines = looks_at_two_rooms(&socket, to, arose).await;
+        let last = lines.last().expect("a line");
+        assert_eq!(
+            (&last["choice"], &last["to"]),
+            (&json!("carry"), &json!(other)),
+            "placement had no {to} minutes ago, kept as {arose}, and {other} has room: \
+             {lines:?}"
+        );
+    }
+}
+
 // The half hour itself, which the cases above saw held at eight
 // minutes and lifted at forty-three (our council, 000295): a
 // failure said twenty-nine minutes before the last look holds at

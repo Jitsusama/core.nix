@@ -398,6 +398,10 @@ areas sharing one would hide one from a reader:
   going, for a half hour of its own; any other failure holds as it
   does with no such word, and each half hour is held a minute short
   of its end and lifted at the look that reaches it.
+  A start this node's placement answered nowhere, by the word its
+  record kept of one it carried on, holds the machine the carry
+  named alone: of two rooms with room, the look carries to the
+  other, whichever was named.
 - `room_given.rs`: a room's own carry held to what its own disk says
   the room beside would refuse the seat's start for. Its carry
   refuses, and its look passes over every room for, a quest the room
@@ -821,7 +825,8 @@ areas sharing one would hide one from a reader:
   counted as begun nowhere, so the carry is kept failed with no
   start sent and its session runs again where it was; asked before
   any other start, or after one that began, they are asked as they
-  were.
+  were. Left alone after a start placement here answered nowhere,
+  they leave the carry kept as placed on no machine.
 - `trees_laid.rs`: a quest's own trees arriving at a machine that
   holds all the sessions it may. The node a carry leaves places that
   start there and counts none for it, where it kept the carry those
