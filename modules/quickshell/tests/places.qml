@@ -1725,8 +1725,10 @@ QtObject {
                 marked([], "dory")],
             [true, true, true, false, false, false, false, false, false, false, false, false,
                 false, false, false]);
-        // The bell rings unless he's marked away or the shell itself says
-        // him away, its keys still, the mark's word first where both do.
+        // The bell rings unless he's marked away, his screen is locked or
+        // the shell itself says him away, its keys still: the mark's word
+        // first where several do, then the lock's, which is certain where
+        // still keys are a reading.
         // Held notices outrank both and say so in their own word, since a
         // bell they hushed with nothing said read as a ring lost; with no
         // sound set it's neither rung nor said held, so a line never says
@@ -1738,16 +1740,28 @@ QtObject {
                 SessionLines.wantBell("bell.oga", true, true),
                 SessionLines.wantBell("", false, false),
                 SessionLines.wantBell("", false, true),
-                SessionLines.wantBell("bell.oga", false, false, false),
-                SessionLines.wantBell("bell.oga", false, false, true),
-                SessionLines.wantBell("bell.oga", false, true, true),
-                SessionLines.wantBell("bell.oga", true, false, true),
-                SessionLines.wantBell("", false, false, true)],
+                SessionLines.wantBell("bell.oga", false, false, ""),
+                SessionLines.wantBell("bell.oga", false, false, "still"),
+                SessionLines.wantBell("bell.oga", false, true, "still"),
+                SessionLines.wantBell("bell.oga", true, false, "still"),
+                SessionLines.wantBell("", false, false, "still")],
             ["rung", "held", "hushed", "hushed", "", "", "rung", "stilled", "held", "hushed",
                 ""]);
         expect("nor is one hushed where no sound is set, whatever else holds",
-            [SessionLines.wantBell("", true, false), SessionLines.wantBell("", true, true, true)],
+            [SessionLines.wantBell("", true, false),
+                SessionLines.wantBell("", true, true, "still")],
             ["", ""]);
+        // His screen locked holds it too (Joel, 2026-12-11: "my machine
+        // being locked would be another example"), said in its own word
+        // under his mark's and the held notices', and over still keys.
+        expect("the want bell is held while his screen is locked, said as the lock's",
+            [SessionLines.wantBell("bell.oga", false, false, "locked"),
+                SessionLines.wantBell("bell.oga", false, true, "locked"),
+                SessionLines.wantBell("bell.oga", true, false, "locked"),
+                SessionLines.wantBell("", false, false, "locked"),
+                SessionLines.shellSays(true, false), SessionLines.shellSays(true, true),
+                SessionLines.shellSays(false, true), SessionLines.shellSays(false, false)],
+            ["locked", "held", "hushed", "", "locked", "locked", "still", ""]);
         // An answer he didn't wait for makes its own sound, only where the
         // harness marks it exactly so, and the journal says it apart, so
         // the two sounds can be counted.
@@ -1756,6 +1770,7 @@ QtObject {
         const sinceAway = ", since his desktop marks him away";
         const sinceStill = ", since his desktop's keys have been still";
         const sinceQuiet = ", since notices are held";
+        const sinceLocked = ", since his screen is locked";
         expect("an answer he didn't wait for makes its own sound, said apart",
             [SessionLines.wantSound(reply, set),
                 SessionLines.wantSound({ kind: "question" }, set),
@@ -1770,6 +1785,8 @@ QtObject {
                 SessionLines.wantSounded("stilled", "a/b", { kind: "ask" }, 80),
                 SessionLines.wantSounded("hushed", "a/b", reply, 80),
                 SessionLines.wantSounded("hushed", "a/b", { kind: "ask" }, 80),
+                SessionLines.wantSounded("locked", "a/b", reply, 80),
+                SessionLines.wantSounded("locked", "a/b", { kind: "ask" }, 80),
                 SessionLines.wantSounded("", "a/b", reply, 80)],
             ["answer.oga", "bell.oga", "bell.oga", "bell.oga", "",
                 "sessions: sounded an answer for \"a/b\", in the want bell's place",
@@ -1780,6 +1797,8 @@ QtObject {
                 `sessions: held the want bell for "a/b" (ask)${sinceStill}`,
                 `sessions: held the answer's sound for "a/b"${sinceQuiet}`,
                 `sessions: held the want bell for "a/b" (ask)${sinceQuiet}`,
+                `sessions: held the answer's sound for "a/b"${sinceLocked}`,
+                `sessions: held the want bell for "a/b" (ask)${sinceLocked}`,
                 ""]);
         // And on a question alone: any other kind that carries the mark,
         // or none, rings as an ask does.

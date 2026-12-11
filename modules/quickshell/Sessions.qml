@@ -6335,13 +6335,15 @@ Singleton {
                 continue;
             rung = known;
             // Never while notices are held, and Arrivals holds its card; nor while his
-            // desktop marks him away or the shell itself says him away, its keys still
-            // (Away.qml), when the row stands as ever and only the sound is held.
+            // desktop marks him away, his screen is locked or the shell itself says him
+            // away, its keys still (Away.qml), when the row stands as ever and only the
+            // sound is held.
             // An answer he didn't wait for makes its own softer sound, held the same way,
             // where the presence speaks of the want that rang (SessionLines' wantRung).
             const wants = SessionLines.wantRung(session.presence?.wants, rang(session).since);
             const sound = SessionLines.wantSound(wants, Options.sounds);
-            const bell = SessionLines.wantBell(sound, Quiet.on, markedAway, Away.now);
+            const bell = SessionLines.wantBell(sound, Quiet.on, markedAway,
+                SessionLines.shellSays(root.behindTheLock, Away.now));
             if (bell === "rung")
                 Niri.spawn([Options.sounds.player, "--volume=0.5", sound]);
             if (bell !== "")

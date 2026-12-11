@@ -59,6 +59,11 @@ heard "the want bell held each time his desktop marks him away" 3 \
 # start, and once with his mark saying here and the shell away again.
 heard "the want bell held each time the shell alone says him away" 2 \
   "sessions: held the want bell for LIVE01 (a want), since his desktop's keys have been still"
+# Once, marked here with his keys not still.
+heard "the want bell held while his screen is locked" 1 \
+  "sessions: held the want bell for LIVE01 (a want), since his screen is locked"
+heard "a sound held by the lock, the one above and no other" 1 \
+  ", since his screen is locked"
 # Four as the shell says him here and as he's marked here again, and four
 # where the window with the keys shows another cell, no running portal's,
 # or none.

@@ -2410,12 +2410,16 @@ works the same way everywhere.
   compositor's, the only one that count heeds; or typing after he came
   back and told no session so, since the mark's "away" holds the bell
   whatever the keys say. It leaves one ringing to an empty room where
-  a call or a video stops the count, and from the desktop locking
-  itself at five still minutes until the tenth. What gathered is
-  listed in For You, and none of it rings as he sits down. Of where he
-  is, away and notices held are the two silences he named, and there
-  are no others (his words, 2026-12-10: "otherwise, let the bell
-  ring"). Three wants never ring whoever is there: one he put off, one
+  a call or a video stops the count and keeps the screen unlocked. Nor
+  does it sound while the screen is locked, from the lock being asked
+  for until it is let go (his words, 2026-12-11: "my machine being
+  locked would be another example. under any of those we should be
+  silent"), so the desktop locking itself at five still minutes holds
+  it from then. What gathered is listed in For You, and none of it
+  rings as he sits down. Of where he is, away, notices held and the
+  lock are the three silences he named, and there are no others (his
+  words, 2026-12-10: "otherwise, let the bell ring"). Three wants
+  never ring whoever is there: one he put off, one
   he can't act on from here, and one that stood before the shell
   began, which the seconds of a switch can make of a new one. A reply to
   a line he wrote that lands where no window shows it is a want too,
