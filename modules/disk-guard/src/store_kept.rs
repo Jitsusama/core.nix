@@ -26,7 +26,10 @@ pub const FILE: &str = "store.json";
 pub const LISTED: usize = 40;
 
 /// One holder as it is kept: what it keeps, and for a kind what the
-/// machine declared of who makes its roots and what they're for.
+/// machine declared of who makes its roots and what they're for. Its
+/// name is a kind's declared word among `kinds` and a root's own link
+/// among `other_roots`: the disk-account daemon tells the first and
+/// never the second, so a lone root is listed only among the others.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Said {
     pub name: String,
