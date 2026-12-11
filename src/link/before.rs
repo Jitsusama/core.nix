@@ -23,8 +23,9 @@
 //! machine, and only where the hold a boot ended it in is an id a
 //! hold could have; the hold that resumes it is left out where it
 //! is none, and its reason is kept as one line of the length a
-//! row reads ([`one_line`]). Anything else is read as none said: it costs the
-//! word and never the presence.
+//! row reads ([`one_line`]), or as none where that line holds
+//! nothing. Anything else is read as none said: it costs the word
+//! and never the presence.
 //!
 //! What it grants: nothing. A machine names only holds of its own,
 //! and a join of the hold a row names meets that machine's judge as
@@ -110,14 +111,16 @@ impl Before {
 /// `returning` as it is kept: without its node's own sentence, and
 /// none where the hold a boot ended it in is no id a hold could
 /// have. The hold that resumes it is left out where it is no such
-/// id, and its reason is kept as one line ([`one_line`]).
+/// id, and its reason is kept as one line ([`one_line`]), or as none
+/// where that line holds nothing: an empty reason is drawn as a
+/// colon and nothing after.
 fn kept(returning: Returning) -> Option<Returning> {
     if !hold::is_an_id(&returning.was) {
         return None;
     }
     Some(Returning {
         hold: returning.hold.filter(|id| hold::is_an_id(id)),
-        why: returning.why.as_deref().map(one_line),
+        why: (returning.why.as_deref().map(one_line)).filter(|line| !line.is_empty()),
         said: None,
         ..returning
     })
@@ -131,9 +134,11 @@ fn kept(returning: Returning) -> Option<Returning> {
 /// What it gives: a reason no longer than a row cuts one to, and
 /// cleaned of more than a row cleans, which takes out controls
 /// alone as it reads ([`crate::mesh`]). A node says its own reason
-/// in one line of that length with each control escaped, so its
-/// word comes through whole. The row's reading stands as it was:
-/// a body this fn never laid is cleaned by the row's rule alone.
+/// in one line of that length with each control escaped, and no
+/// reason a node says today holds a letter this takes out, so its
+/// word comes through whole: by what a node says, and by nothing
+/// here. The row's reading stands as it was: a body this fn never
+/// laid is cleaned by the row's rule alone.
 fn one_line(why: &str) -> String {
     let mut line = String::new();
     for letter in why.chars().filter(|letter| !declared::escaped(*letter)) {

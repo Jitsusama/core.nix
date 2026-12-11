@@ -3602,7 +3602,8 @@ async fn keep_linked(
         // this run, is counted by the name one said over it before.
         // The way the node dials a machine it made by gives its
         // name from the book, and is counted by that; a `--via` or
-        // a vias line to that machine gives none until a link does.
+        // a vias line to that machine gives none until a link over
+        // it says one.
         let before = dial.lasting().and_then(|way| store.named_over(&way));
         let counted = at_rest.kept(move || named.machine()).named_before(before);
         Forgets(counted, Arc::clone(&dial))
@@ -3948,8 +3949,8 @@ fn dialled_as(dial: &impl Dial, store: &impl Store) -> String {
 /// here, for [`refused::BROUGHT_UP_WITHIN`] as before. Until the
 /// change after that one a way was counted so long only once it
 /// named its machine, which on a node just started none does but
-/// one to a machine the node made, so there the count held no
-/// other. It is
+/// the way the node dials a machine it made by, so there the count
+/// held no other. It is
 /// taken after a way has given way or rested, so one that waits on
 /// another link holds none. Until the change after 9 December 2026
 /// a way over SSH took none, and until the one after that a dial
@@ -5656,6 +5657,9 @@ fn dialled(made: &Made) -> Program {
         // for its name isn't taken.
         named: Arc::new(std::sync::OnceLock::from(made.machine.clone())),
         booked: Some(made.machine.clone()),
+        // Nothing is heard over it yet, so its first hello has the
+        // longer bound though it is named ahead.
+        heard: Arc::default(),
         // A machine made for the person is theirs, a peer as any
         // machine of the realm is; one an agent's make asked for is a
         // worker, so no agent makes a peer for itself.
@@ -81329,6 +81333,7 @@ esac
             place: "wren-place".to_owned(),
             named: Arc::default(),
             booked: None,
+            heard: Arc::default(),
             worker: true,
         };
 
@@ -81427,6 +81432,7 @@ esac
                     place: room(number),
                     named: Arc::default(),
                     booked: None,
+                    heard: Arc::default(),
                     worker: true,
                 };
                 tokio::spawn(keep_linked(

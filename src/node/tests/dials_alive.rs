@@ -119,8 +119,9 @@ async fn no_more_dials_are_out_unheard_at_once_than_the_node_may_have_alive() {
 
 // A way names no machine until a link over it first says hello, a
 // provider's program and a line of a file alike, so on a node just
-// started none does. (One to a machine the node made is named
-// from its book, and is no part of this.) A dial of a way that
+// started none does. (The way the node dials a machine it made by
+// is named from its book, and is no part of this; a `--via` or a
+// vias line to that machine is.) A dial of a way that
 // names none was counted thirty seconds and no
 // longer, as one whose link can't be seen to stand: with the path
 // dead as the node started, the 32 turned over each half minute
