@@ -747,3 +747,30 @@ async fn a_unit_a_room_asks_of_stays_where_a_full_tray_lets_go_what_no_cell_sens
         "what went to make it is what neither a cell nor a room senses"
     );
 }
+
+#[tokio::test]
+async fn a_unit_only_a_room_asks_of_is_one_this_nodes_reader_is_asked_to_read() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let changes = crate::receptor::Source::of("changes").expect("a source");
+    shared.sensing.keep(BTreeMap::new(), 1_000);
+    assert_eq!(
+        (shared.sensing.records(), shared.sensing.wanted_of(&changes)),
+        (BTreeMap::new(), Some(0)),
+        "no cell here senses a unit and no room asks of one, so none is read"
+    );
+
+    told(&shared, &[TERN, SKIFF], 0);
+
+    assert_eq!(
+        shared.sensing.records().keys().collect::<Vec<_>>(),
+        [&format!("wanted:{TERN}")],
+        "a unit a room asks of is read here though no cell here senses it, or no \
+         line of it could ever be told to the room; one shut to the room is not"
+    );
+    assert_eq!(
+        shared.sensing.wanted_of(&changes),
+        Some(1),
+        "and the receptor's record counts it as wanted"
+    );
+}

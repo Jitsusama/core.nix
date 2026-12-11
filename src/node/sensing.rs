@@ -532,6 +532,10 @@ struct Held {
     /// The cover of every sense taken, each unit with when it was first
     /// in it, in milliseconds since the epoch.
     cover: BTreeMap<Unit, i64>,
+    /// Each unit a room asks of ([`Tray::asked_by_rooms`]) as last
+    /// taken, with when it was first asked of, in milliseconds since
+    /// the epoch: read for the room beside the cover.
+    roomed: BTreeMap<Unit, i64>,
     /// What each session's senses have added to the log of late. No
     /// more lines are held here than in `all`, which counts each too.
     paced: BTreeMap<String, Said>,
@@ -601,6 +605,29 @@ impl Said {
 }
 
 impl Held {
+    /// Takes `units` as what rooms ask of as of `now`, each keeping
+    /// when it was first asked of; whether that moved.
+    fn rooms_ask(&mut self, units: BTreeSet<Unit>, now: i64) -> bool {
+        let roomed: BTreeMap<Unit, i64> = units
+            .into_iter()
+            .map(|unit| {
+                let since = self.roomed.get(&unit).copied().unwrap_or(now);
+                (unit, since)
+            })
+            .collect();
+        let moved = !roomed.keys().eq(self.roomed.keys());
+        self.roomed = roomed;
+        moved
+    }
+
+    /// What receptors are asked to read: the cover, and each unit a
+    /// room asks of beside it, with when each was first in either.
+    fn read(&self) -> impl Iterator<Item = (&Unit, &i64)> {
+        let roomed = self.roomed.iter();
+        let beside = roomed.filter(|(unit, _)| !self.cover.contains_key(*unit));
+        self.cover.iter().chain(beside)
+    }
+
     /// The line to say of each session of `on_look` whose wait isn't
     /// yet said, as of `now`, each counted against its cell's bound
     /// and all cells' as a sense's line is ([`Pace`]). None is said
@@ -812,12 +839,23 @@ impl Sensing {
         self.counted.subscribe()
     }
 
-    /// The cover as the daemon interface holds it: a record a unit,
-    /// saying the unit and nothing of who wants it.
+    /// Takes what this node's rooms ask of as of `now` into what its
+    /// receptors are asked to read ([`Self::records`]), telling the
+    /// cover's watchers where that moved. A room reads no source, so
+    /// a unit only a room asks of is read here or never.
+    pub(super) fn rooms_asked(&self, now: i64) {
+        let units = self.tray.asked_by_rooms();
+        let moved = self.lock().rooms_ask(units, now);
+        self.tell(moved, moved);
+    }
+
+    /// What receptors are asked to read as the daemon interface holds
+    /// it: the cover and what rooms ask of beside it
+    /// ([`Self::rooms_asked`]), a record a unit, saying the unit and
+    /// nothing of who wants it.
     pub(super) fn records(&self) -> BTreeMap<String, Value> {
         self.lock()
-            .cover
-            .iter()
+            .read()
             .map(|(unit, since)| {
                 let unit = unit.to_string();
                 let record = daemon::record(KIND, &unit, *since, json!({"unit": unit}));
@@ -911,10 +949,11 @@ impl Sensing {
         let asked = judged_wanted(&cells);
         let on_look = look_waited(&mut cells, &mut held.looks, now);
         let (mut lines, changed, counted) = self.keep_settled(&mut held, cells, &asked, now);
+        let roomed = held.rooms_ask(self.tray.asked_by_rooms(), now);
         held.behind |= !on_look.is_empty();
         lines.extend(held.look_said(&on_look, self.pace, now));
         drop(held);
-        self.tell(changed, counted);
+        self.tell(changed || roomed, counted || roomed);
         lines
     }
 
@@ -939,8 +978,8 @@ impl Sensing {
             behind,
             stopped,
             gathered,
-            looks: _,
             crowded,
+            ..
         } = held;
         *stopped = None;
         let first = !std::mem::replace(gathered, true);
@@ -1094,9 +1133,10 @@ impl Sensing {
         lines
     }
 
-    /// How many units of the cover are of `source`, for its receptor's
-    /// record to say: what cells of this machine want of it, counted
-    /// here and never said by the receptor. None where the node knows
+    /// How many units of the cover, and of what rooms ask of beside
+    /// it, are of `source`, for its receptor's record to say: what
+    /// cells of this machine and its rooms want of it, counted here
+    /// and never said by the receptor. None where the node knows
     /// no count, which isn't that no cell wants it: of a source no
     /// sense is read for, being neither `changes` nor one the table
     /// read as the node started says, as most of the seven that count
@@ -1109,9 +1149,8 @@ impl Sensing {
         }
         let held = self.lock();
         held.gathered.then(|| {
-            held.cover
-                .keys()
-                .filter(|unit| unit.source() == name)
+            held.read()
+                .filter(|(unit, _)| unit.source() == name)
                 .count()
         })
     }
