@@ -317,6 +317,40 @@ async fn a_reason_of_nothing_a_line_keeps_is_kept_as_none() {
     );
 }
 
+// Our council 000155 (F13), 11 December 2026: a reason of blanks
+// alone passed for one with a letter left, since only an empty line
+// was kept as none, and was drawn as a colon and nothing all the
+// same; a far end stepped round the rule with one space. A reason
+// is kept without the blanks at its ends, and one of blanks alone
+// is none.
+#[tokio::test]
+async fn a_reason_is_kept_without_the_blanks_at_its_ends_and_as_none_where_blanks_alone() {
+    let with = |why: &str| {
+        let mut returning = a_return();
+        returning["why"] = json!(why);
+        json!({"held": "hold03", "returning": returning})
+    };
+    let kept = kept_once_said(&[
+        presence_of("lane01", json!({}), &with(" ")),
+        presence_of("lane02", json!({}), &with("\u{a0}\t\u{3000} \n")),
+        presence_of("lane03", json!({}), &with("  booted  late \u{a0}")),
+    ])
+    .await;
+    for lane in ["lane01", "lane02"] {
+        let returning = &kept[lane][RETURNING_AS];
+        assert_eq!(returning["was"], "hold01", "{lane}: the return stands");
+        assert!(
+            returning.get("why").is_none(),
+            "{lane}: with no reason where blanks alone are left of one: {returning}"
+        );
+    }
+    assert_eq!(
+        kept["lane03"][RETURNING_AS]["why"], "booted  late",
+        "a reason is kept without the blanks at its ends, those inside it standing: {}",
+        kept["lane03"]
+    );
+}
+
 // Our council 000148 (F13, F18, F24): the holds before were kept
 // beside any `held` the frame said, an id a hold could have or not,
 // where the page said «only where the frame names a `held` id»
