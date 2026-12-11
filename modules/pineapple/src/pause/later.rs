@@ -29,11 +29,18 @@
 //! no longer by then. Where the lock can't be had again in
 //! time, or the record can't be written, the machine stays named as
 //! asked and not as holding, is asked again a minute on, and its
-//! resume is owed all the while.
+//! resume is owed all the while. Half a second outlasts a look of the
+//! daemon's own that asks no node; one that asks a node which hangs,
+//! a stop pressed and a resume typed hold the lock for longer, and
+//! the ask is then told as not noted, but where the stop reads by
+//! then as standing no longer, which is left to its resume and told
+//! of no more.
 //!
 //! A machine once named as asked stays so while the stop stands,
 //! whatever a later ask comes to: an ask that can't have landed says
-//! nothing of the one before it, which may have.
+//! nothing of the one before it, which may have. That holds of one
+//! named as asked whose answer couldn't be noted, though nothing may
+//! have been sent it: what the record can't say, its resume asks.
 
 use std::fs;
 use std::io;
@@ -48,8 +55,9 @@ use super::reach::{self, Reached};
 use super::{PAUSED, Plan, Runs, Took, file_of, try_lock, write_paused};
 
 /// How many times the pause folder's lock is asked for once a machine
-/// has answered, and how long is slept between two: half a second in
-/// all, which outlasts the moment the daemon's own look holds it.
+/// has answered, and how long is waited between two: half a second
+/// in all, which outlasts the moment a look of the daemon's own holds
+/// it where that look asks no node.
 const RETAKES: u32 = 10;
 
 /// See [`RETAKES`].
@@ -104,7 +112,7 @@ pub(super) fn asked(
     machine: &Reached,
     runs: &mut dyn Runs,
 ) -> Result<(Took, Option<Fell>), Unasked> {
-    let begun = begin(state, name, machine, runs)?;
+    let begun = begin(state, name, machine, &*runs)?;
     let (mut one, fell) = beyond::elsewhere_how(
         plan,
         runs,
@@ -114,7 +122,7 @@ pub(super) fn asked(
         begun.since,
         begun.sent,
     );
-    match end(state, name, machine, &begun, &one) {
+    match end(state, name, (machine, &one), &begun, runs) {
         Ok(true) => {}
         Ok(false) => return Err(Unasked::Nothing),
         Err(why) => one.failed.push(format!(
@@ -130,7 +138,11 @@ pub(super) fn asked(
 /// no pause undone; none otherwise. A record that isn't there or
 /// can't be read is no stop to ask of anyone: the look that reads it
 /// asks then. One under this name that gives another stop's id is
-/// none of this stop, as a resume reads it (src/pause/undoing.rs).
+/// none of this stop, as a resume reads it (src/pause/undoing.rs):
+/// another than the pause's own, or where its record gives none,
+/// than the one its file is named by. One that gives no id is given
+/// the stop's, as a resume gives it, so a machine asked is sent the
+/// stop by its name.
 fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
     let read = |folder: &str| -> Option<Value> {
         // One not there holds no stop to ask, and one that can't be
@@ -138,8 +150,18 @@ fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
         let kept = fs::read_to_string(state.join(folder).join(format!("{name}.json"))).ok()?;
         serde_json::from_str(&kept).ok()
     };
-    let (said, paused) = (read("stops")?, read(PAUSED)?);
-    let own = said["id"].as_str().is_none_or(|id| file_of(id) == name);
+    let (mut said, paused) = (read("stops")?, read(PAUSED)?);
+    let own = match (said["id"].as_str(), paused["id"].as_str()) {
+        (Some(said), Some(paused)) => said == paused,
+        (Some(said), None) => file_of(said) == name,
+        (None, _) => true,
+    };
+    if said["id"].as_str().is_none()
+        && let Some(fields) = said.as_object_mut()
+    {
+        let id = paused["id"].as_str().unwrap_or(name);
+        fields.insert("id".to_owned(), json!(id));
+    }
     (own && stands(&said) && paused["undone"].is_null()).then_some((said, paused))
 }
 
@@ -187,9 +209,11 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
 }
 
 /// Notes under the lock, taken again, how `machine` took the stop it
-/// was `begun` to be asked, in the record as it reads now. Answers
-/// whether it was noted: not where the stop stands no longer, which
-/// nothing more is noted of.
+/// was `begun` to be asked and `one` says, in the record as it reads
+/// now. Answers whether it was noted: not where the stop stands no
+/// longer, which nothing more is noted of, whether or not the lock
+/// could be had, since a resume holds it through each machine it
+/// asks.
 ///
 /// # Errors
 ///
@@ -198,13 +222,15 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
 fn end(
     state: &Path,
     name: &str,
-    machine: &Reached,
+    (machine, one): (&Reached, &Took),
     begun: &Begun,
-    one: &Took,
+    runs: &mut dyn Runs,
 ) -> Result<bool, String> {
-    let mut wait = || std::thread::sleep(RETAKE_EVERY);
-    let retaken = retake(&mut || try_lock(state), &mut wait);
+    let retaken = retake(&mut || try_lock(state), &mut || runs.rest(RETAKE_EVERY));
     let Some(_held) = retaken.map_err(|why| why.to_string())? else {
+        if standing(state, name).is_none() {
+            return Ok(false);
+        }
         return Err("the pause's folder is held by another".to_owned());
     };
     let Some((_, mut paused)) = standing(state, name) else {
@@ -277,8 +303,11 @@ pub(super) fn holds(paused: &Value, machine: &Reached) -> bool {
 }
 
 /// Each machine `paused`, a press's record, says doesn't hold the
-/// stop in a realm it was asked in, and doesn't name as holding it.
-pub(super) fn lacking(paused: &Value) -> Vec<String> {
+/// stop in a realm it was asked in, with how it is told: by its name
+/// alone where the record names it as holding the stop in no realm,
+/// and with the realm it lacks it in where it holds it in another,
+/// agents' starts being refused realm by realm.
+pub(super) fn lacking(paused: &Value) -> Vec<(String, String)> {
     let held: Vec<&str> = paused[HELD]
         .as_array()
         .into_iter()
@@ -288,9 +317,15 @@ pub(super) fn lacking(paused: &Value) -> Vec<String> {
     let machines = paused["machines"].as_array().into_iter().flatten();
     machines
         .filter(|kept| kept[HOLDS] == json!(false))
-        .filter_map(|kept| kept["machine"].as_str())
-        .filter(|machine| !held.contains(machine))
-        .map(str::to_owned)
+        .filter_map(Reached::from_kept)
+        .map(|one| {
+            let told = if held.contains(&one.machine.as_str()) {
+                one.named()
+            } else {
+                one.machine.clone()
+            };
+            (one.machine, told)
+        })
         .collect()
 }
 
@@ -414,6 +449,33 @@ mod tests {
              another stop's under its name is none of it, as a resume reads it, \
              and neither is one resumed"
         );
+        keep("stops", &json!({"at": 1}));
+        assert_eq!(
+            standing(&state, "n-1").map(|(said, _)| said["id"].clone()),
+            Some(json!("n-1")),
+            "one that gives no id is given the stop's, so what a machine is \
+             sent names the stop"
+        );
+        keep(PAUSED, &json!({"id": "n:1", "at": 1, "machines": []}));
+        keep("stops", &json!({"id": "n-1", "at": 1}));
+        assert!(
+            standing(&state, "n-1").is_none(),
+            "and one whose id is the pause's only as a file's name flattens it \
+             is none of this stop, as its resume would read it"
+        );
+        keep(PAUSED, &json!({"at": 1, "machines": []}));
+        let named: Vec<bool> = ["n-1", "n:1", "n-2"]
+            .iter()
+            .map(|id| {
+                keep("stops", &json!({"id": id, "at": 1}));
+                standing(&state, "n-1").is_some()
+            })
+            .collect();
+        assert_eq!(
+            named,
+            vec![true, true, false],
+            "where the pause gives no id, the file's name stands for it"
+        );
         keep("stops", &json!({"id": "n-1", "at": 1}));
         keep(PAUSED, &json!({"id": "n-1", "at": 1, "undone": 3}));
         assert!(
@@ -528,23 +590,31 @@ mod tests {
     }
 
     #[test]
-    fn a_machine_lacks_the_stop_where_an_entry_says_so_and_none_names_it_as_holding() {
+    fn a_machine_lacks_the_stop_in_each_realm_an_entry_says_it_doesnt_hold_it_in() {
         let paused = json!({
             "machines": [
                 {"machine": "mac", "realm": "work", "asked": true, "holds": true},
                 {"machine": "mac", "realm": "personal", "asked": true, "holds": false},
                 {"machine": "mini", "realm": "work", "asked": true},
                 {"machine": "air", "realm": "work", "asked": false, "holds": false},
+                {"machine": "pro", "realm": "work", "asked": true, "holds": false},
             ],
             "held": ["mac"],
         });
 
+        let told = |machine: &str, told: &str| (machine.to_owned(), told.to_owned());
         assert_eq!(
             lacking(&paused),
-            vec!["air".to_owned()],
-            "a machine that holds the stop in one realm keeps its record, so it \
-             lacks none; one whose entry says nothing was never asked to the end; \
-             only one asked that answered in no realm is named"
+            vec![
+                told("mac", "mac (in personal)"),
+                told("air", "air"),
+                told("pro", "pro")
+            ],
+            "a machine that holds the stop in one realm lacks it in another, \
+             where agents' starts aren't refused, and is told with that realm; \
+             one whose entry says nothing was never asked to the end; and one \
+             that holds it in none is told by its name, whether or not its \
+             resume is owed"
         );
     }
 }

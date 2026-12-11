@@ -5,19 +5,42 @@
 
 use std::fs;
 
-use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, unreached};
+use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Gift, unreached};
 use pineapple::pause::{self, Plan};
 use serde_json::{Value, json};
 
 use super::super::carry::{gave, heard, keep};
+use super::super::realms::NO_LINKS;
 use super::super::{asked_with, json, machine, plan, resumed, scratch};
+use super::all::UNSTARTED;
 use super::every::{ALL, keeps_at};
 use super::later::{holding, pressed, pressed_alone, record};
 use super::{NAME, look, naming, runs_on};
 
+/// The minutes, of those from the first look to `last`, at whose look
+/// `here` was asked a run on `odd`, the carrier looking each minute
+/// from a second in.
+fn run_at(
+    carrier: &mut Carrier,
+    state: &std::path::Path,
+    here: &mut super::super::Machine,
+    last: u64,
+) -> Vec<u64> {
+    let named = naming(&["odd"]);
+    let mut asked_at = Vec::new();
+    for minute in 0..=last {
+        let before = runs_on(here, "odd");
+        look(carrier, &named, state, 1_000 + minute * AGAIN_MS, here);
+        if runs_on(here, "odd") > before {
+            asked_at.push(minute);
+        }
+    }
+    asked_at
+}
+
 /// What the press's record keeps of `machine` in `realm`: whether it
 /// is asked and whether it holds the stop there.
-fn entry(state: &std::path::Path, machine: &str, realm: &str) -> Option<(bool, bool)> {
+pub(super) fn entry(state: &std::path::Path, machine: &str, realm: &str) -> Option<(bool, bool)> {
     let named = record(state)["machines"].as_array()?.clone();
     let one = named
         .iter()
@@ -98,14 +121,15 @@ fn a_machine_listed_in_two_realms_is_asked_later_in_each_until_it_holds_the_stop
             holding(&state).contains(&"builder".to_owned()),
         ),
         (
-            vec![("builder", false), ("builder", true)],
+            vec![("builder", false), ("mac", false), ("builder", true)],
             (1, 1),
             (Some((true, true)), Some((true, false))),
             true
         ),
         "the machine is run once in each realm it is listed in, a run refusing \
          agents' starts in its own realm alone: the one that failed doesn't \
-         keep the other from its ask, and the record says which realm holds: {:?}",
+         keep the other from its ask, and the record says which realm holds. \
+         The Mac, listed in a realm since its press, is asked there too: {:?}",
         here.asked
     );
 
@@ -229,6 +253,178 @@ fn a_machine_whose_node_answers_and_whose_run_keeps_failing_is_asked_later_less_
         ),
         "once a run there lands it waits on nothing, and the row names it no \
          longer"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_whose_run_keeps_failing_waits_an_hour_at_most_to_be_asked_later() {
+    let state = scratch("node-until-cap");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    here.refusing = Some("run --need machine=odd");
+
+    let asked_at = run_at(&mut carrier, &state, &mut here, 124);
+
+    assert_eq!(
+        (asked_at, carrier.again_in("odd", Gift::Stop, ALL)),
+        (vec![0, 1, 3, 7, 15, 31, 63, 123], Some(AGAIN_MOST_MS)),
+        "a wait that has doubled past the hour is an hour, so a machine whose \
+         run is mended is stopped within the hour of it, however long it \
+         failed, and past the hour its node's answer is gone by"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_longer_wait_grown_under_a_clock_since_stepped_back_lasts_no_longer_than_itself() {
+    let state = scratch("node-until-stepped-back");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    let named = naming(&["odd"]);
+    here.refusing = Some("run --need machine=odd");
+    let ahead = 36_000_000;
+    for minute in [0, 1, 3] {
+        look(
+            &mut carrier,
+            &named,
+            &state,
+            ahead + minute * AGAIN_MS,
+            &mut here,
+        );
+    }
+
+    let back = look(&mut carrier, &named, &state, 1_000, &mut here);
+
+    assert_eq!(
+        (
+            back,
+            runs_on(&here, "odd"),
+            carrier.again_at("odd", Gift::Stop, ALL)
+        ),
+        (vec![], 3, Some(1_000 + 4 * AGAIN_MS)),
+        "a failure stamped ten hours ahead of the clock as it reads now is read \
+         as failing now: the machine waits the four minutes its wait had grown \
+         to, not the ten hours the clock stepped back"
+    );
+
+    look(
+        &mut carrier,
+        &named,
+        &state,
+        1_000 + 4 * AGAIN_MS,
+        &mut here,
+    );
+
+    assert_eq!(runs_on(&here, "odd"), 4, "and is asked once they are out");
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_look_that_finds_the_machine_out_of_reach_ends_its_longer_wait() {
+    let state = scratch("node-until-out-of-reach");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    here.refusing = Some("run --need machine=odd");
+    let slowed = run_at(&mut carrier, &state, &mut here, 6);
+    let named = naming(&["odd"]);
+    here.unreached = Some(NO_LINKS);
+
+    look(
+        &mut carrier,
+        &named,
+        &state,
+        1_000 + 7 * AGAIN_MS,
+        &mut here,
+    );
+    here.unreached = None;
+    look(
+        &mut carrier,
+        &named,
+        &state,
+        1_000 + 8 * AGAIN_MS,
+        &mut here,
+    );
+
+    assert_eq!(
+        (
+            slowed,
+            runs_on(&here, "odd"),
+            carrier.again_in("odd", Gift::Stop, ALL)
+        ),
+        (vec![0, 1, 3], 4, Some(AGAIN_MS)),
+        "a machine no link reaches, as one asleep, says nothing of what its \
+         runs will do once it is back, so the wait they had grown ends there: \
+         back a minute on, its run that fails waits the minute, not the eight \
+         it would have doubled to"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_whose_run_fails_in_two_realms_in_one_look_has_failed_once() {
+    let state = scratch("node-until-once-a-look");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    let realms = Plan {
+        machines: vec!["builder".to_owned()],
+        realms: vec!["work".to_owned(), "personal".to_owned()],
+        ..plan()
+    };
+    here.refusing = Some("--need machine=builder");
+    let mut waits = Vec::new();
+
+    for minute in 0..2 {
+        let gives = look(
+            &mut carrier,
+            &realms,
+            &state,
+            1_000 + minute * AGAIN_MS,
+            &mut here,
+        );
+        let failed = gives.iter().filter(|one| one.failed.is_some()).count();
+        waits.push((failed, carrier.again_in("builder", Gift::Stop, ALL)));
+    }
+
+    assert_eq!(
+        waits,
+        vec![(2, Some(AGAIN_MS)), (2, Some(2 * AGAIN_MS))],
+        "a machine asked in two realms whose run fails in both has failed once \
+         that look, so its wait grows once: a minute, then two, not two and \
+         then eight"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_run_mycelium_never_ran_grows_the_longer_wait_as_one_that_began_does() {
+    let state = scratch("node-until-never-ran");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    here.unreached = Some("run --need machine=odd");
+
+    let asked_at = run_at(&mut carrier, &state, &mut here, 6);
+
+    assert_eq!(
+        (asked_at, pressed(&state, "odd"), unreached(&state, ALL)),
+        (vec![0, 1, 3], Some(false), vec!["odd".to_owned()]),
+        "a run on a room another machine made never begins, each time, which \
+         nothing tells from a link not yet proven: it waits longer each time \
+         too, is named in Joel's row as lacking the stop, and is owed no \
+         resume, nothing having landed there"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_run_that_couldnt_start_here_grows_no_longer_wait() {
+    let state = scratch("node-until-unstarted");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    here.refusing = Some("run --need machine=odd");
+    here.refusal = Some(UNSTARTED);
+
+    let asked_at = run_at(&mut carrier, &state, &mut here, 3);
+
+    assert_eq!(
+        asked_at,
+        vec![0, 1, 2, 3],
+        "a run this machine couldn't start sent nothing, so it says nothing of \
+         the machine's runs: the stop alone waits the minute, each time"
     );
     let _ = fs::remove_dir_all(&state);
 }

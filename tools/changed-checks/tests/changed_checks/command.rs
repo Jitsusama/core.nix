@@ -151,6 +151,51 @@ fn unnamed_the_system_compared_is_the_one_with_the_most_checks() {
     );
 }
 
+// Only a gate, a run that builds with the VM tests left aside, has a
+// writer who can start them while it goes: the net's naming and a run
+// that builds them whole say nothing of asking for their names.
+#[test]
+fn only_a_gate_says_where_the_vm_tests_names_are_had_while_it_runs() {
+    let asking = "`merge-net needs --touched` names at once, with no evaluation";
+    for (label, arguments, said) in [
+        ("early-unasked", &["--system", "x86_64-linux"][..], true),
+        (
+            "early-gate",
+            &["--system", "x86_64-linux", "--build", "--no-vm"][..],
+            true,
+        ),
+        (
+            "early-naming",
+            &["--system", "x86_64-linux", "--name-only"][..],
+            false,
+        ),
+        (
+            "early-whole",
+            &["--system", "x86_64-linux", "--build"][..],
+            false,
+        ),
+    ] {
+        let stand_in = StandIn::new(label);
+        stand_in.checks("base", BASE);
+        stand_in.checks("working", WORKING);
+
+        let ran = stand_in.run(arguments);
+
+        assert!(ran.status.success(), "{arguments:?}: {}", text(&ran.stderr));
+        let heard = text(&ran.stderr);
+        assert_eq!(
+            heard.contains(asking),
+            said,
+            "{arguments:?} said, or left unsaid, where the VM tests' names are had: {heard}"
+        );
+        let first = heard.find("comparing x86_64-linux's checks");
+        assert!(
+            !said || first < heard.find(asking),
+            "{arguments:?} said it ahead of the run's own first line: {heard}"
+        );
+    }
+}
+
 #[test]
 fn an_option_it_doesnt_take_is_refused_naming_the_nearest() {
     let stand_in = StandIn::new("misused");

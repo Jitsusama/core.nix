@@ -27,8 +27,13 @@
 //! record says so: each minute, but for a machine whose node answers
 //! and whose run then fails, which waits twice as long each time, up
 //! to an hour ([`Carrier::slowed`]), as a room another machine made
-//! does for as long as it is listed. A machine the road is still to
-//! stop is named in Joel's row as lacking the stop. A stop on
+//! does for as long as it is listed. A machine the press's record
+//! names as holding the stop is the road's as well in each other
+//! realm it is listed in, for as long as the stop stands: the
+//! carrier's own give leaves such a machine to the press, so nothing
+//! else would ask it there. A machine the road is still to stop is
+//! named in Joel's row as lacking the stop, with the realm it lacks
+//! it in where it holds it in another. A stop on
 //! everything pressed elsewhere has no press here, so such a machine
 //! is stopped by nothing here; the line says it was left out. One
 //! noted as holding a copy it took from here that then answers so, at
@@ -138,7 +143,7 @@ use serde_json::Value;
 use super::super::beyond::{Fell, HELD};
 use super::super::later::{self, Unasked};
 use super::super::reach::{self, Reached};
-use super::super::{AT_ONCE, PAUSED, Runs, Took, held_now, unstarted};
+use super::super::{AT_ONCE, PAUSED, Runs, Took, held_now, one_line, unstarted};
 use super::node::{self, Act, Answer};
 use super::note::Note;
 use super::{
@@ -170,8 +175,15 @@ pub(super) struct Slow {
 }
 
 /// A give of the stop kept under `name` that the press's road tried
-/// at the machine `one`, and why it `failed` where it did.
+/// at the machine `one`, and why it `failed` where it did, said with
+/// the realm it was asked in: the road asks a machine once in each
+/// realm, and one that took the stop in one may fail it in another,
+/// which a line naming the machine alone wouldn't tell apart.
 fn tried(name: &str, one: &Reached, failed: Option<String>) -> Carried {
+    let failed = failed.map(|why| match &one.realm {
+        Some(realm) => format!("in {}: {why}", one_line(realm, " ")),
+        None => why,
+    });
     Carried {
         name: name.to_owned(),
         machine: one.machine.clone(),
@@ -182,17 +194,21 @@ fn tried(name: &str, one: &Reached, failed: Option<String>) -> Carried {
 }
 
 /// Each machine the press of the stop on everything kept under `name`
-/// names as asked and not holding it, which the carrier's own note
-/// under `state` says nothing of: one the press's road is still to
-/// stop, or one the press didn't reach that is listed no longer.
+/// names as not holding it in a realm it was asked in, which the
+/// carrier's own note under `state` says nothing of: one the press's
+/// road is still to stop, or one the press didn't reach that is
+/// listed no longer. One that holds the stop in another realm is
+/// said with the realm it lacks it in (`later.rs`).
 pub(super) fn lacking(state: &Path, name: &str) -> Vec<String> {
     let Some(pressed) = pressed(state, name) else {
         return Vec::new();
     };
     let note = Note::read(state, name);
-    let mut lacking = later::lacking(&pressed);
-    lacking.retain(|machine| note.holds(machine).is_none());
+    let lacking = later::lacking(&pressed).into_iter();
     lacking
+        .filter(|(machine, _)| note.holds(machine).is_none())
+        .map(|(_, told)| told)
+        .collect()
 }
 
 /// Why a stop on everything is left alone for a look.
@@ -262,7 +278,12 @@ fn pressed(state: &Path, name: &str) -> Option<Value> {
 /// The machines the press of the stop kept under `name` names as
 /// holding it, so that the stop and its resume there are the press's.
 fn left_to_press(state: &Path, name: &str) -> BTreeSet<String> {
-    let pressed = pressed(state, name).unwrap_or_default();
+    held_in(&pressed(state, name).unwrap_or_default())
+}
+
+/// The machines `pressed`, a press's record, names as holding its
+/// stop.
+fn held_in(pressed: &Value) -> BTreeSet<String> {
     let held = pressed[HELD].as_array().into_iter().flatten();
     held.filter_map(|one| one.as_str().map(str::to_owned))
         .collect()
@@ -369,19 +390,22 @@ impl Carrier {
     }
 
     /// Has the press of Joel's stop on everything kept under `name`
-    /// asked of each of `machines` that takes it by a run alone and
+    /// asked of each of `machines` that is the press's to ask and
     /// that the press's record doesn't name as holding it in that
     /// realm, by the press's own road and in its record
     /// (src/pause/later.rs), which asks only while the stop stands:
-    /// one known to take a run, and one whose node answered within the
-    /// hour that the act isn't for it. Each is asked as it is listed,
+    /// one known to take a run, one whose node answered within the
+    /// hour that the act isn't for it, and one the record names as
+    /// holding the stop, in another realm. Each is asked as it is listed,
     /// in that realm, one after another, and which are asked is
     /// settled before any is, so what one realm's ask comes to keeps
     /// the same machine's other realm from nothing; only a machine no
     /// link reached is asked no more that look. One that fails is
     /// asked again, where the stop may have landed as where it can't
     /// have, until it answers that it holds the stop: a minute on, or
-    /// longer where its run keeps failing ([`Carrier::slowed`]).
+    /// longer where its run keeps failing ([`Carrier::slowed`]), a
+    /// wait that a look finding the machine out of reach ends, since
+    /// what its runs did before says nothing of them once it is back.
     /// Answers each it asked; a look that finds the folder held by
     /// another asks none it finds so, and is counted as one that left
     /// the stop alone (`passed.rs`). A heard stop has no press, so
@@ -428,11 +452,13 @@ impl Carrier {
                 Ok((took, fell)) => {
                     if fell
                         .as_ref()
-                        .is_some_and(|fell| fell.how.never_ran && !fell.ran)
+                        .is_some_and(|fell| fell.how.never_ran && !fell.by_run)
                     {
                         away.insert(one.machine.clone());
+                        self.slow.retain(|(slowed, _), _| *slowed != one.machine);
                     }
-                    self.asked_later(&one.machine, name, answered, &took, fell.as_ref())
+                    let at = (here.at, answered);
+                    self.asked_later(&one.machine, name, at, &took, fell.as_ref())
                 }
             };
             carried.push(tried(name, one, failed));
@@ -445,16 +471,24 @@ impl Carrier {
     }
 
     /// Those of `machines` the press of the stop kept under `name` is
-    /// had to ask at this look: each that takes the stop by a run
-    /// alone, isn't named in the press's record as holding it in that
-    /// realm, and waits on nothing.
+    /// had to ask at this look: each that is the press's to ask,
+    /// isn't named in the press's record as holding it in that realm,
+    /// and waits on nothing. The press's to ask is one that takes the
+    /// stop by a run alone, by what this carrier has seen of it, and
+    /// one the press's record names as holding the stop, which the
+    /// carrier's own give asks nothing ([`Carrier::reached`]): the
+    /// record outlasts the hour and a restart, which what the carrier
+    /// has seen doesn't, so a machine that holds the stop in one
+    /// realm is asked in its others for as long as the stop stands.
     fn owed_later(&self, here: Here<'_>, name: &str, machines: &[Reached]) -> Vec<Reached> {
         let pressed = pressed(here.state, name).unwrap_or_default();
+        let held = held_in(&pressed);
         let owed = |one: &&Reached| {
             let key = (one.machine.clone(), name.to_owned());
-            let run_alone = self.unasked.contains_key(&key)
+            let the_presss = held.contains(&one.machine)
+                || self.unasked.contains_key(&key)
                 || self.takers.iter().any(|(_, known)| *known == one.machine);
-            run_alone
+            the_presss
                 && !later::holds(&pressed, one)
                 && !self.waits(&one.machine, here.at, Gift::Stop, name)
         };
@@ -462,8 +496,9 @@ impl Carrier {
     }
 
     /// Notes how `machine` `took` the stop kept under `name` when the
-    /// press's road asked it, answering at `at`, and answers why it
-    /// failed where it did. One that took it waits on nothing. One
+    /// press's road asked it, in a look begun at `looked` and
+    /// answering at `at`, and answers why it failed where it did. One
+    /// that took it waits on nothing. One
     /// that failed waits as after any failure of a give: the minute,
     /// as a machine, or as that stop alone where nothing was sent or
     /// its node refused it. Where only what it took couldn't be
@@ -475,7 +510,7 @@ impl Carrier {
         &mut self,
         machine: &str,
         name: &str,
-        at: u64,
+        (looked, at): (u64, u64),
         took: &Took,
         fell: Option<&Fell>,
     ) -> Option<String> {
@@ -486,8 +521,8 @@ impl Carrier {
         match fell {
             Some(fell) => {
                 self.took(machine, at, Gift::Stop, name, Some(&fell.how));
-                if fell.ran && !fell.how.alone {
-                    self.slowed(machine, name, at);
+                if fell.by_run && !fell.how.alone {
+                    self.slowed(machine, name, (looked, at));
                 }
             }
             None => self.hold_alone(machine, name, at),
@@ -496,10 +531,14 @@ impl Carrier {
     }
 
     /// Has the press's road wait longer to ask `machine` again the
-    /// stop kept under `name`, a run there having failed at `at` once
-    /// its node had answered that the act isn't for it: a minute the
-    /// first time, and twice as long each time after, up to an hour,
-    /// until a run there lands. A machine whose node answers and
+    /// stop kept under `name`, a run there having failed at `at`, in
+    /// a look begun at `looked`, once its node had answered that the
+    /// act isn't for it: a minute the first time, and twice as long
+    /// after each look it fails in again, up to an hour, until a run
+    /// there lands or a look finds the machine out of reach. A
+    /// machine listed in two realms whose run fails in both in one
+    /// look has failed once, so its wait grows once. A machine whose
+    /// node answers and
     /// whose run fails is in reach, so asking again each minute mends
     /// nothing a minute didn't: a room another machine made answers
     /// so for as long as it is listed, since no run starts there, and
@@ -507,10 +546,16 @@ impl Carrier {
     /// Joel's own whose run is broken. Either costs an act and a run
     /// an hour once its wait has grown, and is told as any failed give
     /// is. A run that fails once, as over a link not yet proven, is
-    /// asked again a minute on as before.
-    fn slowed(&mut self, machine: &str, name: &str, at: u64) {
+    /// asked again a minute on as before. One mycelium never ran
+    /// grows the wait as one that began does, though a minute may
+    /// mend it (`Failed::never_ran`): a run on a room another machine
+    /// made ends so each time, by its owners' word on 11 Dec, and
+    /// nothing tells that from a link slow to be proven, which so
+    /// lands at most as long again after it is proven as it took.
+    fn slowed(&mut self, machine: &str, name: &str, (looked, at): (u64, u64)) {
         let key = (machine.to_owned(), name.to_owned());
         let wait = match self.slow.get(&key) {
+            Some(slow) if slow.failed_at >= looked => slow.wait,
             Some(slow) => slow.wait.saturating_mul(2).min(AGAIN_MOST_MS),
             None => AGAIN_MS,
         };

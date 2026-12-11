@@ -59,9 +59,11 @@ pub(super) struct Fell {
     /// landed, whether no link reached the machine, and whether it is
     /// the stop's alone.
     pub(super) how: Failed,
-    /// Whether it was the run that failed, the machine's node having
-    /// answered first that the act isn't for it.
-    pub(super) ran: bool,
+    /// Whether it was the run that failed and not the act asked
+    /// before it, which was answered, by the machine or on the way
+    /// to it, as not for it. Whether mycelium ran that run there at
+    /// all is `how`'s to say.
+    pub(super) by_run: bool,
 }
 
 /// Asks what the stop `said` on `host` asks beyond it, keeping each in
@@ -328,7 +330,7 @@ pub(super) fn elsewhere_how(
             let one = took(vec![couldnt(&what, &failed.why)], failed.may_have_landed());
             let fell = Fell {
                 how: failed,
-                ran: false,
+                by_run: false,
             };
             return (one, Some(fell));
         }
@@ -362,7 +364,7 @@ pub(super) fn elsewhere_how(
             let one = took(vec![told], failed.may_have_landed());
             let fell = Fell {
                 how: failed,
-                ran: true,
+                by_run: true,
             };
             (one, Some(fell))
         }

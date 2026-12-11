@@ -534,12 +534,17 @@ fn a_machine_listed_in_a_realm_is_asked_later_in_that_realm() {
             builder.map(|one| (&one["realm"], &one["asked"])),
         ),
         (
-            vec![gave(ALL, "builder", Gift::Stop)],
+            vec![
+                gave(ALL, "mac", Gift::Stop),
+                gave(ALL, "builder", Gift::Stop)
+            ],
             1,
             Some((&json!("personal"), &json!(true)))
         ),
         "a machine listed in one realm is run in it, and the press's record names \
-         it with that realm, where its resume asks it: {:?}",
+         it with that realm, where its resume asks it; and the Mac, which the \
+         press stopped before it was listed in any realm, is asked in the one \
+         it is listed in now, though the record names it as holding the stop: {:?}",
         here.asked
     );
     let _ = fs::remove_dir_all(&state);

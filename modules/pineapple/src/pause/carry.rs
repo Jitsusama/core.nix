@@ -333,7 +333,10 @@ impl Failed {
     /// is back, so an undo waits longer on it (src/pause/beyond.rs).
     /// Of a run it is also a mycelium too old to run one and a link
     /// not yet proven, which a minute may mend: whoever lengthens a
-    /// wait by this asks it of an act's answer only.
+    /// wait by this asks it of an act's answer only, but for the
+    /// press's later road, which can't tell such a run from one on a
+    /// room another machine made and says what that costs
+    /// (`Carrier::slowed`).
     pub(super) fn never_ran(&self) -> bool {
         self.never_ran
     }

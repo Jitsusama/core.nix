@@ -1351,6 +1351,46 @@ fn asked_to_hold_a_failure_before_any_window_stays_on_the_screen_until_return() 
     assert_eq!(code, Some(66), "a held failure ended otherwise");
 }
 
+/// The cell each portal running under the test's home says it is on,
+/// the last word of its line under the runtime folder.
+fn runs_on(running: &Running) -> Vec<String> {
+    let said = std::fs::read_dir(running.home.0.join("run/portal/open"));
+    let lines = said.into_iter().flatten().filter_map(Result::ok);
+    lines
+        .filter_map(|file| std::fs::read_to_string(file.path()).ok())
+        .filter_map(|line| {
+            line.strip_suffix('\n')?
+                .rsplit(' ')
+                .next()
+                .map(str::to_owned)
+        })
+        .collect()
+}
+
+#[test]
+fn asked_to_wait_it_says_what_on_and_opens_once_the_node_holds_a_cell() {
+    // The node answers and holds no cell, as one just started after a
+    // boot does until it has begun a session again.
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "echo the gate; sleep 30"]});
+    let running = asked(&["--wait"], json!([]), session, None);
+    running.until("what it waits on", |rows| {
+        let waits = "no session is here yet: waiting for one";
+        rows.iter().any(|row| row.contains(waits))
+    });
+    assert!(!running.read(), "a portal asked to wait ended");
+    // It says it runs while it waits, on no cell yet, and then on the
+    // one it opened.
+    assert_eq!(runs_on(&running), ["-"], "a portal that waits runs");
+    let gate = cell("GATE01", "π - Gate on a Room - core.nix", "needs-you");
+    let came = json!({"changed": [gate]});
+    running.node.say.send(came).expect("the node says a cell");
+    running.until("the cell the node came to hold", |rows| {
+        rows[0] == "the gate"
+    });
+    assert_eq!(runs_on(&running), ["GATE01"], "the cell it opened on");
+}
+
 #[test]
 fn asked_to_hold_a_join_s_own_end_stays_on_the_screen_until_return() {
     // The window's own reader of the terminal is still there, and the

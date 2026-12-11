@@ -265,7 +265,7 @@ fn a_session_with_no_log_here_is_asked_of_the_node_and_written_on_as_it_says_mor
 #[test]
 fn a_record_the_node_refuses_ends_it_as_not_found_in_the_node_s_words_alone() {
     let folder = Folder::of("refused");
-    let refusal = "that session runs on kestrel, and no link carries a session's entries yet";
+    let refusal = "that session runs on kestrel: no link reaches kestrel now";
     let socket = node(&folder, vec![vec![json!({"Err": refusal}).to_string()]]);
     let ran = asked(&folder, "s1").arg("--socket").arg(&socket).output();
     let ran = ran.expect("the program runs");

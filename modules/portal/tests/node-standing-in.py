@@ -44,7 +44,12 @@ is among the cells, every watch of cells still open is told so, and the
 list of sessions cut to each one's hold and machine names its session by
 that hold, as a session just started registers. Once a file is there beside SOCKET, named as
 it is but ending .answered, Joel has answered that cell and none needs him,
-so a portal given no name has only where he was to go by. It serves until
+so a portal given no name has only where he was to go by. The walk says
+here, by two more asks no node has, that the machine has just booted, from
+when a watch of cells is answered the receptors alone, as a node holds no
+session's cell until it has begun one again, and then that the sessions are
+begun: every watch of cells still open is told each cell, all at once,
+which a node that begins them one at a time isn't held to. It serves until
 it's ended.
 """
 
@@ -131,6 +136,13 @@ ENDS = 6.0
 # and the addresses of the cells closed, which the node lists no more.
 WATCHING: list[tuple[socket.socket, object]] = []
 CLOSED: set[str] = set()
+# What the walk says here of a boot: that the machine has just booted, and
+# that its sessions are begun again. Between the two no session's cell is
+# held; a node that never booted holds them from its start.
+BOOTED = "standing-in-booted"
+BEGUN = "standing-in-begun"
+HOLDS = threading.Event()
+HOLDS.set()
 # The one cell whose session the node says it brings back while its cell is
 # closed, and how it says so: that it waits to be started, and why.
 RETURNS = "LAUNCH"
@@ -250,7 +262,8 @@ def cell(of: tuple[str, str, str, str], *, needing: bool) -> dict[str, object]:
 
 def cells(*, needing: bool) -> list[dict[str, object]]:
     """Give each open cell's record, as the node's watch of its cells does."""
-    return [cell(of, needing=needing) for of in CELLS if of[0] not in CLOSED]
+    held = CELLS if HOLDS.is_set() else []
+    return [cell(of, needing=needing) for of in held if of[0] not in CLOSED]
 
 
 def receptors() -> list[dict[str, object]]:
@@ -442,7 +455,8 @@ def states() -> list[dict[str, object]]:
 # answered as no lines at all and the walk says so, rather than passing on a
 # list nobody asked for.
 WANTS = ["kind", "since", "said", "asked", "ask.look", "ask.choices", "ask.raised"]
-LINES = ["presence.strip", "presence.looks", "events", *(f"wants.{field}" for field in WANTS)]
+FIELDS = ["here", "presence.strip", "presence.looks", "events"]
+LINES = [*FIELDS, *(f"wants.{field}" for field in WANTS)]
 
 
 def listed(fields: object, *, needing: bool) -> list[dict[str, object]]:
@@ -494,6 +508,12 @@ def besides(asked: dict[str, object]) -> dict[str, object]:
         return {"reopened": len(shut(asked.get("sessions")))}
     if asked.get("ask") == SPROUTED and isinstance(asked.get("work"), str):
         return {"sprouted": {"machine": MACHINE, "held": f"h-{SPROUT}"}}
+    if asked.get("ask") == BOOTED:
+        HOLDS.clear()
+        return {BOOTED: True}
+    if asked.get("ask") == BEGUN:
+        HOLDS.set()
+        return {BEGUN: True}
     return {"error": "not here"}
 
 
@@ -544,13 +564,17 @@ def moved(stream: socket.socket, asked: dict[str, object]) -> None:
         stream.sendall((json.dumps(said) + "\n").encode())
 
 
+def watches_hear(heard: dict[str, object]) -> None:
+    """Tell every watch of cells still open what became of some, each by the id it asked by."""
+    for stream, watch in WATCHING:
+        with contextlib.suppress(OSError):
+            stream.sendall((json.dumps({"id": watch} | heard) + "\n").encode())
+
+
 def closed(address: str) -> None:
     """Tell every watch of cells still open that the cell at this address has gone."""
     CLOSED.add(address)
-    for stream, watch in WATCHING:
-        said = {"id": watch, "gone": [f"cell:{address}"]}
-        with contextlib.suppress(OSError):
-            stream.sendall((json.dumps(said) + "\n").encode())
+    watches_hear({"gone": [f"cell:{address}"]})
 
 
 def shut(sessions: object) -> list[tuple[str, str, str, str]]:
@@ -568,21 +592,14 @@ def reopened(sessions: object, quiet: Path) -> None:
     back = shut(sessions)
     for of in back:
         CLOSED.discard(of[0])
-    records = [cell(of, needing=not quiet.exists()) for of in back]
-    for stream, watch in WATCHING if back else []:
-        said = {"id": watch, "changed": records}
-        with contextlib.suppress(OSError):
-            stream.sendall((json.dumps(said) + "\n").encode())
+    if back:
+        watches_hear({"changed": [cell(of, needing=not quiet.exists()) for of in back]})
 
 
 def present(work: object, quiet: Path) -> None:
     """Hold a cell of the work asked for, named by it, and tell every watch of cells."""
     CELLS.append((SPROUT, str(work), "moving", ""))
-    record = cell(CELLS[-1], needing=not quiet.exists())
-    for stream, watch in WATCHING:
-        said = {"id": watch, "changed": [record]}
-        with contextlib.suppress(OSError):
-            stream.sendall((json.dumps(said) + "\n").encode())
+    watches_hear({"changed": [cell(CELLS[-1], needing=not quiet.exists())]})
 
 
 def serve(stream: socket.socket, command: list[str], quiet: Path) -> None:
@@ -598,6 +615,8 @@ def serve(stream: socket.socket, command: list[str], quiet: Path) -> None:
                 later.start()
             if (asked.get("ask"), asked.get("kind")) == ("watch", "cell"):
                 WATCHING.append((stream, asked.get("id")))
+            if BEGUN in said:
+                watches_hear({"changed": cells(needing=not quiet.exists())})
             if "steered" in said and not answers(asked):
                 ends = threading.Timer(ENDS, closed, args=(str(asked.get("address")),))
                 ends.daemon = True

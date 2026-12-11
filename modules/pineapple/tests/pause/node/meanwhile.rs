@@ -7,9 +7,11 @@ use std::cell::{Cell, RefCell};
 use std::fs::{self, File};
 use std::os::unix::fs::symlink;
 use std::path::Path;
+use std::time::Duration;
 
 use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, PassedOver};
 use pineapple::pause::{self, Plan, Runs};
+use serde_json::json;
 
 use super::super::carry::gave;
 use super::super::{FORKS, Machine, asked_with, machine, resumed, scratch};
@@ -18,10 +20,13 @@ use super::later::{holding, pressed, pressed_alone, record};
 use super::{look, naming, runs_on};
 
 /// The fake machine, which does `then` once as the first run on
-/// `bare` is asked of it, before that run answers.
+/// `bare` is asked of it, before that run answers, and `rested` in
+/// place of each wait for something another holds, which takes no
+/// time here.
 struct Meanwhile<'a> {
     machine: Machine,
     then: Option<Box<dyn FnOnce() + 'a>>,
+    rested: Option<Box<dyn FnMut() + 'a>>,
 }
 
 impl Runs for Meanwhile<'_> {
@@ -42,6 +47,12 @@ impl Runs for Meanwhile<'_> {
 
     fn now_ms(&self) -> Option<u64> {
         self.machine.now_ms()
+    }
+
+    fn rest(&mut self, _long: Duration) {
+        if let Some(rested) = &mut self.rested {
+            rested();
+        }
     }
 }
 
@@ -67,6 +78,15 @@ fn lock_of(state: &Path) -> File {
     File::open(state.join("paused/.lock")).expect("the pause folder's lock")
 }
 
+/// Takes the pause folder's lock under `state`, free until then, as
+/// another would, the daemon's own tending or a resume being typed,
+/// and keeps it in `held`.
+fn take(state: &Path, held: &RefCell<Option<File>>) {
+    let lock = lock_of(state);
+    lock.try_lock().expect("free for another to take");
+    held.replace(Some(lock));
+}
+
 #[test]
 fn the_pause_folder_is_free_while_a_machine_is_asked_later() {
     let state = scratch("node-meanwhile-free");
@@ -77,6 +97,7 @@ fn the_pause_folder_is_free_while_a_machine_is_asked_later() {
         then: Some(Box::new(|| {
             free.set(Some(lock_of(&state).try_lock().is_ok()));
         })),
+        rested: None,
     };
 
     let gives = look_through(&mut carrier, &naming(&["bare"]), &state, 1_000, &mut here);
@@ -113,6 +134,7 @@ fn a_stop_resumed_while_a_machine_is_asked_later_has_nothing_more_noted_of_it() 
             pause::settle(&named, &state, "here", 2_000, &mut *other.borrow_mut())
                 .expect("a resume typed while the machine is asked settles");
         })),
+        rested: None,
     };
 
     let gives = look_through(&mut carrier, &named, &state, 1_000, &mut here);
@@ -151,12 +173,8 @@ fn a_pause_folder_held_once_a_machine_has_answered_leaves_it_asked_again() {
     let held = RefCell::new(None);
     let mut here = Meanwhile {
         machine: fake,
-        then: Some(Box::new(|| {
-            let lock = lock_of(&state);
-            lock.try_lock()
-                .expect("free to take, as by a resume being typed");
-            held.replace(Some(lock));
-        })),
+        then: Some(Box::new(|| take(&state, &held))),
+        rested: None,
     };
 
     let gives = look_through(&mut carrier, &named, &state, 1_000, &mut here);
@@ -199,6 +217,105 @@ fn a_pause_folder_held_once_a_machine_has_answered_leaves_it_asked_again() {
         "the machine answered, so only this stop waits the minute, and it is \
          then asked again, answers as before and is noted"
     );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_pause_folder_let_go_while_it_is_waited_for_has_the_machine_noted_with_nothing_told() {
+    let state = scratch("node-meanwhile-let-go");
+    let (fake, mut carrier) = pressed_alone(&state, 1);
+    let held = RefCell::new(None);
+    let waits = Cell::new(0);
+    let mut here = Meanwhile {
+        machine: fake,
+        then: Some(Box::new(|| take(&state, &held))),
+        rested: Some(Box::new(|| {
+            waits.set(waits.get() + 1);
+            if waits.get() == 3 {
+                drop(held.take());
+            }
+        })),
+    };
+
+    let gives = look_through(&mut carrier, &naming(&["bare"]), &state, 1_000, &mut here);
+
+    assert_eq!(
+        (gives, waits.get(), holding(&state)),
+        (
+            vec![gave(ALL, "bare", Gift::Stop)],
+            3,
+            vec!["mac".to_owned(), "bare".to_owned()]
+        ),
+        "a lock another holds as the machine answers, and lets go during the \
+         third wait for it, is had at the ask after that: the machine is noted \
+         as holding the stop, and nothing is told of a failure"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn what_another_wrote_in_the_presss_record_while_a_machine_was_asked_later_is_kept() {
+    let state = scratch("node-meanwhile-written");
+    let (fake, mut carrier) = pressed_alone(&state, 1);
+    let kept = state.join(format!("paused/{ALL}.json"));
+    let mut here = Meanwhile {
+        machine: fake,
+        then: Some(Box::new(|| {
+            let mut paused = record(&state);
+            paused["froze"] = json!(["late.scope"]);
+            fs::write(&kept, paused.to_string()).expect("the record as another wrote it");
+        })),
+        rested: None,
+    };
+
+    let gives = look_through(&mut carrier, &naming(&["bare"]), &state, 1_000, &mut here);
+
+    let after = record(&state);
+    assert_eq!(
+        (gives, &after["froze"], holding(&state)),
+        (
+            vec![gave(ALL, "bare", Gift::Stop)],
+            &json!(["late.scope"]),
+            vec!["mac".to_owned(), "bare".to_owned()]
+        ),
+        "the daemon's own tending writes this record while the stop stands, as \
+         of work it froze since: how the machine took the stop is noted in the \
+         record as it reads once the machine has answered, so what was written \
+         meanwhile isn't written over: {after}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_resumed_under_a_lock_still_held_once_a_machine_answered_is_told_of_no_more() {
+    let state = scratch("node-meanwhile-resuming");
+    let (fake, mut carrier) = pressed_alone(&state, 1);
+    let held = RefCell::new(None);
+    let mut here = Meanwhile {
+        machine: fake,
+        then: Some(Box::new(|| {
+            take(&state, &held);
+            resumed(&state, 2_000);
+        })),
+        rested: None,
+    };
+
+    let gives = look_through(&mut carrier, &naming(&["bare"]), &state, 1_000, &mut here);
+
+    assert_eq!(
+        (
+            gives,
+            runs_on(&here.machine, "bare"),
+            pressed(&state, "bare"),
+            holding(&state)
+        ),
+        (vec![], 1, Some(true), vec!["mac".to_owned()]),
+        "a resume holds the lock through each machine it asks, for longer than \
+         the lock is waited for: the look, finding the stop resumed, tells of no \
+         give that failed, and leaves the machine named as asked for the resume \
+         to take"
+    );
+    drop(held.take());
     let _ = fs::remove_dir_all(&state);
 }
 
