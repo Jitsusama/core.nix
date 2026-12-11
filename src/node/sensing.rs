@@ -4459,6 +4459,7 @@ mod tests {
         let Ok(Response::Sensed(records)) = read else {
             panic!("the cell reads its senses: {read:?}");
         };
+        assert_eq!(records.len(), 1, "it reads its one sense: {records:?}");
         assert_eq!(records[0]["state"], json!("taken"), "it is told taken");
         let after = records[0]["seq"].as_u64().expect("a count");
         let waiting = {
@@ -4474,12 +4475,21 @@ mod tests {
             shared.sensing.shut_by_maker("osprey", shut, &loosest),
             "the maker's word is kept"
         );
+        settled().await;
+        assert!(
+            !waiting.is_finished(),
+            "the maker's word is the node's to judge at its next gathering"
+        );
         shared.gather_senses_once(&open).await;
 
+        // The 20 s bound sits inside the wait's own 30, so a wait that
+        // ends with no word is cut here and said as this panic.
         let answered = tokio::time::timeout(Duration::from_secs(20), waiting).await;
         let Ok(Ok(Ok(Response::Sensed(moved)))) = answered else {
             panic!("the wait is answered as its sense is refused: {answered:?}");
         };
+        // The whole list is held, so a wait that also said the taken
+        // record again, or anything more of the sense, would fail.
         let states: Vec<&Value> = moved.iter().map(|record| &record["state"]).collect();
         assert_eq!(
             states,
