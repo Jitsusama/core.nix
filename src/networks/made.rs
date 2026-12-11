@@ -396,6 +396,7 @@ fn bare(name: String, is: Is) -> Cell {
         shares: Vec::new(),
         networks: Vec::new(),
         woven: None,
+        also: Box::default(),
     }
 }
 
@@ -936,6 +937,7 @@ fn session_cell(session: &Value) -> Option<Cell> {
         name: text("address")?,
         is: Is::Session,
         id: text("id"),
+        also: also(session),
         window: text("title").filter(|window| *window != title),
         title: Some(title),
         standing: Some(standing.counted()),
@@ -981,6 +983,32 @@ fn session_cell(session: &Value) -> Option<Cell> {
         networks,
         woven: None,
     })
+}
+
+/// The most addresses a cell keeps of those its session says beside
+/// its own, so a presence can't make its cell weigh on its reader:
+/// the last said, since a session says its older addresses first. In
+/// the owner's realm on 11 December 2026 one session of 129 said
+/// more, 106.
+const ALSO_MOST: usize = 64;
+
+/// Each address `session`'s presence says it goes by beside its own
+/// and the end of its id, which a cell is found by without them:
+/// each that could be an address ([`crate::forage::is_address`]), a
+/// presence being its session's own text, and at most [`ALSO_MOST`].
+fn also(session: &Value) -> Box<[Box<str>]> {
+    let own = session["address"].as_str();
+    let ends = session["id"].as_str().map(crate::record::own_address);
+    let ends = ends.as_deref();
+    let said: Vec<&str> = (session["presence"]["addresses"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|other| crate::forage::is_address(other) && Some(*other) != own)
+        .filter(|other| !ends.is_some_and(|ends| ends.eq_ignore_ascii_case(other)))
+        .collect();
+    let older = said.len().saturating_sub(ALSO_MOST);
+    said.iter().skip(older).map(|one| Box::from(*one)).collect()
 }
 
 /// The networks each session leads, by its id, as each team names its

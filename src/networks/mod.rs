@@ -308,6 +308,13 @@ pub struct Cell {
     /// A session's id, which stays the same as long as it lives.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
+    /// Each address a session goes by beside its `name` and the end
+    /// of its `id`, as its presence says them, kept to find it by
+    /// ([`Mycelium::named_cell`]) and printed on no line. A boxed
+    /// slice, as `woven` is and for its reason: empty, it holds
+    /// nothing, and most sessions say no more than those two.
+    #[serde(skip)]
+    pub also: Box<[Box<str>]>,
     /// A session's window's title, where it is not its `title`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window: Option<String>,
@@ -719,6 +726,20 @@ impl Cell {
         }
     }
 
+    /// Whether its session's presence says `asked` as another address
+    /// it goes by, in either case.
+    fn says(&self, asked: &str) -> bool {
+        self.also.iter().any(|one| one.eq_ignore_ascii_case(asked))
+    }
+
+    /// Whether its session's id ends in `asked`, in either case: the
+    /// address a session always has ([`crate::record::own_address`]),
+    /// which a sprout prints of the session it began.
+    fn ends_in(&self, asked: &str) -> bool {
+        let id = self.id.as_deref();
+        id.is_some_and(|id| crate::record::own_address(id).eq_ignore_ascii_case(asked))
+    }
+
     /// How a session stands; none for a machine.
     #[must_use]
     pub(crate) fn standing(&self) -> Option<Standing> {
@@ -791,17 +812,39 @@ impl Mycelium {
         }
     }
 
-    /// The cell `asked` names, by its name or a part of its title; or why
-    /// none or several are.
+    /// The cell `asked` names; or why none or several are. Each cell
+    /// that goes by it is counted: by its name in either case; where
+    /// that is no cell's name, by another address its session says or
+    /// by a part of its title; and, whatever else is named so, by the
+    /// last eight letters of its session's id. One so is picked, and
+    /// of two or more none is.
+    ///
+    /// A session says its own addresses and its own title, and what
+    /// starts it says its id, so no one of them takes a word another
+    /// cell goes by. Only a name is found before a cell that says it
+    /// as another address: each session of a quest may say its
+    /// quest's address, which is the name of one cell.
     ///
     /// # Errors
     ///
     /// When no cell, or more than one, goes by what was asked.
     pub fn named_cell(&self, asked: &str) -> Result<&Cell, String> {
-        match swarm::picked(&self.cells, asked, false, Cell::naming) {
-            swarm::Picked::One(one) => Ok(one),
-            swarm::Picked::None => Err(format!("no cell is named {asked}")),
-            swarm::Picked::Several(many) => Err(several(asked, &many, |each| &each.name)),
+        let named = (self.cells.iter()).any(|cell| cell.name.eq_ignore_ascii_case(asked));
+        let mut found = match swarm::picked(&self.cells, asked, false, Cell::naming) {
+            swarm::Picked::One(one) => vec![one],
+            swarm::Picked::None => Vec::new(),
+            swarm::Picked::Several(many) => many,
+        };
+        for cell in &self.cells {
+            let goes_by = cell.ends_in(asked) || (!named && cell.says(asked));
+            if goes_by && !found.iter().any(|one| std::ptr::eq(*one, cell)) {
+                found.push(cell);
+            }
+        }
+        match found.as_slice() {
+            [] => Err(format!("no cell is named {asked}")),
+            [one] => Ok(one),
+            many => Err(several(asked, many, |each| &each.name)),
         }
     }
 }
