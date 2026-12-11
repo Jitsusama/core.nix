@@ -4,7 +4,7 @@
 //! from its folder after that wait. The lines are laid as JSON and
 //! the holder is a stand-in, as in `begins_again.rs`.
 
-use super::begins_again::{asked, begun, booted, left_by_a_boot, line};
+use super::begins_again::{asked, begun, booted, judged, left_by_a_boot, line};
 use super::*;
 
 /// Two lines an earlier boot left in `dir`: `p1`, of gull's session,
@@ -55,6 +55,9 @@ async fn a_look_waits_on_nothing_after_the_last_session_it_begins() {
     asked(dir.path(), "p1").await;
 
     left_by_a_boot(&skiff, dir.path(), "p2", ("s-wren", "WREN01"), &none);
+    // The first look's own judgements may still run: one more, asked
+    // of the node, ends after them and reads wren's line.
+    judged(&skiff).await;
     skiff.settle_carries();
     let (second, _two) = begun(dir.path(), 1).await;
     assert_eq!(

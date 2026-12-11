@@ -14,7 +14,9 @@
 //! by the program its machine declares, and to saying what a line
 //! that waits is waiting on.
 
-use super::begins_again::{asked, begun, booted, left_by_a_boot, line, looks_and_begins_none};
+use super::begins_again::{
+    asked, begun, booted, judged, left_by_a_boot, line, looks_and_begins_none,
+};
 use super::*;
 
 /// Has skiff declare `agent` as what a session of its realm starts
@@ -238,7 +240,7 @@ async fn a_session_begun_and_here_already_costs_the_next_start_nothing() {
                           "groups": [], "busy": false, "state": "listening",
                           "at": jiff::Timestamp::now().to_string()});
         skiff.store.start_here(&session, here, true);
-        skiff.read_sessions();
+        judged(&skiff).await;
         let_go.push(held);
     }
 }

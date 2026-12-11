@@ -10,7 +10,7 @@
 //! session's row for as long as it stands in one here: after the
 //! node's own begin, after a hand's, and from a node made anew.
 
-use super::begins_again::{begun, booted, left_by_a_boot, line};
+use super::begins_again::{begun, booted, judged, left_by_a_boot, line};
 use super::*;
 
 /// Has skiff's store hold `session` as one that ended here just
@@ -36,7 +36,9 @@ fn row(skiff: &Shared<Memory>, session: &str) -> Value {
 /// `dir`, as its pi does once it has read its log: the hold's
 /// record names the resume a real holder was asked, which the
 /// stand-in's doesn't, and the session's presence names the hold.
-fn stands_in(skiff: &Shared<Memory>, dir: &Path, (session, address): (&str, &str), id: &str) {
+/// The node judges it then as it judges for itself, one judgement
+/// at a time, since a look's own may still run.
+async fn stands_in(skiff: &Shared<Memory>, dir: &Path, (session, address): (&str, &str), id: &str) {
     let file = dir.join("held").join(format!("{id}.json"));
     let mut record: Value =
         serde_json::from_slice(&fs::read(&file).expect("its record")).expect("a record");
@@ -47,7 +49,7 @@ fn stands_in(skiff: &Shared<Memory>, dir: &Path, (session, address): (&str, &str
                       "busy": false, "state": "listening", "owner": {"pid": record["pid"]},
                       "at": jiff::Timestamp::now().to_string(), "wake": wake});
     skiff.store.start_here(session, here, true);
-    skiff.read_sessions();
+    judged(skiff).await;
 }
 
 /// Waits until the row of `session` says it stood before in the
@@ -55,7 +57,7 @@ fn stands_in(skiff: &Shared<Memory>, dir: &Path, (session, address): (&str, &str
 async fn stood_in(skiff: &Shared<Memory>, session: &str, ids: &[&str]) -> Value {
     tokio::time::timeout(PATIENCE, async {
         loop {
-            skiff.read_sessions();
+            judged(skiff).await;
             let says = row(skiff, session);
             if says["held_before"] == json!(ids) {
                 break says;
@@ -107,10 +109,10 @@ async fn a_session_come_back_says_the_hold_a_boot_ended_it_in_as_a_node_made_ane
     skiff.settle_carries();
     let (given, _let_go) = begun(dir.path(), 1).await;
     let new = given_after(&given[0], "--id").to_owned();
-    stands_in(&skiff, dir.path(), ("s-back", "BACK01"), &new);
+    stands_in(&skiff, dir.path(), ("s-back", "BACK01"), &new).await;
     tokio::time::timeout(PATIENCE, async {
         while line(dir.path(), "a1").is_some() {
-            skiff.read_sessions();
+            judged(&skiff).await;
             skiff.tell_idle();
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
@@ -138,7 +140,7 @@ async fn a_session_come_back_says_the_hold_a_boot_ended_it_in_as_a_node_made_ane
         back(dir.path(), "a1").exists(),
         "a look that has judged no session takes nothing away"
     );
-    stands_in(&anew, dir.path(), ("s-back", "BACK01"), &new);
+    stands_in(&anew, dir.path(), ("s-back", "BACK01"), &new).await;
     let says = stood_in(&anew, "s-back", &["a1"]).await;
     assert_eq!(says["held"], json!(new), "from a node made anew: {says}");
 }
@@ -174,7 +176,7 @@ async fn a_session_a_hand_began_before_the_look_says_the_hold_a_boot_ended_it_in
         back(dir.path(), "w1").exists(),
         "what the old hold held is kept as its line is let go"
     );
-    stands_in(&skiff, dir.path(), ("s-hand", "HAND01"), "h7");
+    stands_in(&skiff, dir.path(), ("s-hand", "HAND01"), "h7").await;
     let says = stood_in(&skiff, "s-hand", &["w1"]).await;
     assert_eq!(
         says["held"],
@@ -198,7 +200,7 @@ async fn the_holds_a_session_stood_in_are_eight_at_most_and_go_once_it_has_none_
     let (holder, program) = holds_for_real(&dir.path().join("held"), "m7");
     let let_go = LetGo(vec![holder, program]);
     ended_here(&skiff, "s-many", "MANY01");
-    stands_in(&skiff, dir.path(), ("s-many", "MANY01"), "m7");
+    stands_in(&skiff, dir.path(), ("s-many", "MANY01"), "m7").await;
     let olds = ["o1", "o2", "o3", "o4", "o5", "o6", "o7", "o8", "o9"];
     for (hours, id) in (1..).zip(olds) {
         kept_back(dir.path(), id, "s-many", hours, true);
@@ -262,7 +264,7 @@ async fn a_word_laid_ahead_for_a_hold_is_overlaid_by_the_nodes_own_and_said() {
     let (holder, program) = holds_for_real(&dir.path().join("held"), "h7");
     let _let_go = LetGo(vec![holder, program]);
     let before = crate::lines::said().len();
-    stands_in(&skiff, dir.path(), ("s-hand", "HAND01"), "h7");
+    stands_in(&skiff, dir.path(), ("s-hand", "HAND01"), "h7").await;
     tokio::time::timeout(PATIENCE, async {
         while line(dir.path(), "w1").is_some() {
             skiff.read_sessions();
@@ -298,7 +300,7 @@ async fn what_is_kept_of_a_hold_is_believed_only_where_it_is_the_nodes_alone_to_
     let (holder, program) = holds_for_real(&dir.path().join("held"), "m7");
     let _let_go = LetGo(vec![holder, program]);
     ended_here(&skiff, "s-here", "HERE01");
-    stands_in(&skiff, dir.path(), ("s-here", "HERE01"), "m7");
+    stands_in(&skiff, dir.path(), ("s-here", "HERE01"), "m7").await;
     kept_back(dir.path(), "o1", "s-here", 1, false);
     open_to_all(&back(dir.path(), "o1"));
     skiff.tell_idle();
@@ -404,10 +406,10 @@ async fn a_node_asked_of_a_session_come_back_says_the_holds_it_stood_in_before()
     skiff.settle_carries();
     let (given, _let_go) = begun(dir.path(), 1).await;
     let new = given_after(&given[0], "--id").to_owned();
-    stands_in(&skiff, dir.path(), ("s-back", "BACK01"), &new);
+    stands_in(&skiff, dir.path(), ("s-back", "BACK01"), &new).await;
     tokio::time::timeout(PATIENCE, async {
         while line(dir.path(), "a1").is_some() {
-            skiff.read_sessions();
+            judged(&skiff).await;
             skiff.tell_idle();
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
