@@ -186,6 +186,18 @@ ShellRoot {
             return wants[address] ?? null;
         }
 
+        // What it serves a session asks, as Agents' askedOf has it. The daemon makes it of
+        // the line the session's presence says, weighed, so this serves that line as a
+        // daemon with nothing to hold back would, but where a case sets what it serves
+        // (`asked`): the words that it can't be shown, or "" for a row not served yet.
+        property var asked: ({})
+        function askedOf(address) {
+            if (asked[address] !== undefined)
+                return String(asked[address]);
+            const session = Sessions.wanting.find(one => one.address === address) ?? null;
+            return String(session?.presence?.wants?.said ?? "");
+        }
+
         // What it serves of a session's ask, as words, as Agents' servedSaid has it: its
         // row all but its order, and its want.
         function servedSaid(address) {
@@ -2947,6 +2959,8 @@ ShellRoot {
         const standsFor = row => String(row.key).startsWith("on:waitingOnYou:kind:")
             ? Array.from(row.targets()).filter(one => one.heading !== true).map(one => one.key)
             : [row.key];
+        const standsForRows = row => String(row.key).startsWith("on:waitingOnYou:kind:")
+            ? Array.from(row.targets()).filter(one => one.heading !== true) : [row];
         const askingOf = (address, said) => ({ address, title: `Session ${address}`, presence: {
             session: `s-${address}`, addresses: [], wants: { kind: "question", said } } });
         const signHeld = { title: "Sign in to the bank", minutes: 2 };
@@ -2994,6 +3008,31 @@ ShellRoot {
             askFirst[0] === "desktop" && homeAsked.startsWith("Battery at 5%")
                 && homeAsked.includes("1 more"),
             JSON.stringify([askFirst, homeAsked]));
+        // What a session asks is said on its row as the agents daemon serves it, never as
+        // its presence writes it: Deal With It names a line the daemon holds back, a
+        // secret's payload under another kind here, by the daemon's words that it can't
+        // be shown, and one whose row isn't served yet by its session's name.
+        const heldLine = "{\"kind\":\"secret-ask\",\"item\":\"op://v/i/f\"}";
+        const dealtAs = served => {
+            agents.asked = served;
+            Sessions.wanting = [{ address: "WANTH", title: "Session H", presence: {
+                session: "s-h", addresses: [], wants: { kind: "approval", said: heldLine } } }];
+            const row = now.waitingRows().reduce((all, one) => all.concat(
+                standsForRows(one)), []).find(one => one.key === "on:waiting:want:WANTH");
+            const before = Sessions.steered;
+            row?.verbs()[0].run();
+            const filled = Sessions.steered.slice(before.length)
+                .map(one => String(one.fields.text));
+            Sessions.steered = before;
+            Sessions.wanting = [];
+            agents.asked = {};
+            return filled.map(text => ["can't be shown here", "Session H", "op://"]
+                .map(part => text.includes(part)));
+        };
+        root.same("what a session asks is said as the daemon serves it, held back or not served"
+            + " yet, and never by its presence's own line",
+            [dealtAs({ WANTH: "what it asks can't be shown here" }), dealtAs({ WANTH: "" })],
+            [[[true, false, false]], [[false, true, false]]]);
         // Home's row names For You's first, so it names the notice before a
         // thing to do too, its minutes not said beside the notice's name.
         const toSign = { title: "Sign in to the bank", minutes: 2 };

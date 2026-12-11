@@ -143,6 +143,11 @@ pub struct Row {
     pub side: String,
     pub side_items: Vec<Item>,
     pub note: String,
+    /// What it asks Joel, on one line as its drawer says it, "" where it
+    /// asks him nothing: For You's row of the ask names itself by this,
+    /// so the shell draws no presence's line it would have to weigh
+    /// itself (`asked_and_noted`).
+    pub asked: String,
     pub depth: usize,
     /// Whether it orchestrates others, so its drawer says what its whole
     /// orchestration spent.
@@ -254,8 +259,8 @@ pub fn about(works: &str, titles: &[&str]) -> String {
         .to_owned()
 }
 
-/// What a session's row notes of it: what it `asks` him, else what it
-/// works on (`about`).
+/// What a session `asks` him, "" where nothing, and what its row notes
+/// of it: that, else what it works on (`about`).
 ///
 /// What it asks is as its drawer says it (`drawer::wanted`): its line
 /// on one line, or that it asks something that can't be shown where
@@ -265,18 +270,29 @@ pub fn about(works: &str, titles: &[&str]) -> String {
 /// yes said what its session works on where the ask stands (councils,
 /// 2026-12-11). Only a session that asks him is read, where each
 /// row's line was weighed at every making and most thrown away.
-fn asked_or_about(presence: Option<&Value>, asks: bool, title: &str, words: &Words) -> String {
-    let wanted = presence
+///
+/// The ask is served apart too (`Row::asked`): For You's row of a
+/// session that asks him named itself by the presence's own line, read
+/// in the shell as it is written, so a payload held back on every row
+/// of this daemon's was drawn there all the same (Y2YBTS, 2026-12-11).
+fn asked_and_noted(
+    presence: Option<&Value>,
+    asks: bool,
+    title: &str,
+    words: &Words,
+) -> (String, String) {
+    let asked = presence
         .and_then(|presence| presence.get("wants"))
         .filter(|_| asks)
         .map_or_else(String::new, |wants| crate::drawer::wanted(wants, words));
-    if !wanted.is_empty() {
-        return wanted;
+    if !asked.is_empty() {
+        return (asked.clone(), asked);
     }
-    about(
+    let working = about(
         text(presence, "/worksOn").unwrap_or(""),
         &[title, text(presence, "/questInfo/title").unwrap_or("")],
-    )
+    );
+    (asked, working)
 }
 
 /// What a session does, as its row says it: what it wants of Joel, its
@@ -376,7 +392,7 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
     let quest = session.quest();
     let asks = session.asks(known.joel_can);
     let stands = session.stands(known.joel_can, known.jobs);
-    let note = asked_or_about(presence, asks, &title, words);
+    let (asked, note) = asked_and_noted(presence, asks, &title, words);
     let noted = noted(session, &note, words);
     let orchestrator = session.under();
     let under = if orchestrator.is_empty() || orchestrator == address {
@@ -433,6 +449,7 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
         side: said_of(&items),
         side_items: items,
         note: noted.clone(),
+        asked,
         depth: place.depth,
         orchestrates: place.orchestrates,
         gone: !session.reachable(),
@@ -1034,6 +1051,39 @@ mod tests {
             ],
             "how a row stands and what it notes for a held line, one of two lines with a mark \
              that turns text round, one that draws nothing, and a held line that isn't his"
+        );
+    }
+
+    /// What a row serves as what its session asks him is weighed as its
+    /// note is: the line on one line, the words that it can't be shown
+    /// for a held one, and nothing where its line draws nothing, the
+    /// want isn't his or it wants nothing, so For You's row of the ask
+    /// names itself by no letter this daemon held back.
+    #[test]
+    fn what_a_row_serves_as_asked_is_weighed_as_its_note_is() {
+        let payload = r#"{"kind":"secret-ask","item":"op://v/i/f"}"#;
+        let asked = |wants: Value| {
+            let record = json!({"presence": {"addresses": ["P"], "wants": wants,
+                "worksOn": "x"}});
+            made(&record, Place::default(), &given()).asked
+        };
+        assert_eq!(
+            [
+                asked(json!({"kind": "approval", "said": "May I\npush \u{202e}main?"})),
+                asked(json!({"kind": "approval", "said": payload})),
+                asked(json!({"kind": "approval", "said": "\u{200b}\n"})),
+                asked(json!({"kind": "secret-ask", "said": payload})),
+                asked(Value::Null),
+            ],
+            [
+                "May I push main?",
+                "what it asks can't be shown here",
+                "",
+                "",
+                ""
+            ],
+            "what is served as asked for a line of two lines, a held line, one that draws \
+             nothing, a held line that isn't his, and no want at all"
         );
     }
 

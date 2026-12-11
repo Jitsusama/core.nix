@@ -9,7 +9,9 @@
   when it said it, on one line and cut where its writer cut none, a landing newer than its
   own line said in its place, the step and the landing its own words took the place of
   folded, a landing with no words taking no place, and the sessions
-  together as the launcher's vocabulary says them; one the node holds here in no window that
+  together as the launcher's vocabulary says them; what a session asks him is served on
+  its row weighed as its note is, on one line, as the words that it can't be shown where
+  its line is held back, and as nothing where it asks him nothing; one the node holds here in no window that
   the boot being restored kept a place of is offered to reopen as that boot's, by its hold,
   though another runs on its quest, until a window has joined it once this boot or he
   forgets it, and never after, none offered by a hold of no plain id, and a restore list
