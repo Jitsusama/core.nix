@@ -665,6 +665,10 @@ areas sharing one would hide one from a reader:
   written again that says the same to the networks makes no other
   model: its records are said heard again, as a making would say
   them.
+- `trees_alone.rs`: a whole carry's start of its quest's own trees
+  at the node that carries it on, by what became of the starts it
+  asked before. Asked before any other start, or after one that
+  began, the trees are asked of the machine the carry goes to.
 - `trees_laid.rs`: a quest's own trees arriving at a machine that
   holds all the sessions it may. The node a carry leaves places that
   start there and counts none for it, where it kept the carry those

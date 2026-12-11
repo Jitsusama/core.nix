@@ -32114,6 +32114,8 @@ mod tests {
     mod starter_said;
     // And a quest's own trees arriving where all the sessions are held.
     mod trees_laid;
+    // And those trees where no start their carry asked before began.
+    mod trees_alone;
     // And those trees waiting for a link that dropped.
     mod trees_waited;
     // And what the log says of trees a room weighed as any start.
