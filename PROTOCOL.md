@@ -16290,18 +16290,33 @@ lane so answered, above. Of every other the log says once
 `MACHINE's node didn't say the session ID ended there, and a
 presence that names this machine keeps any other machine's word
 of it out, so its lane, held HELD, is told as ended to nobody`.
+Not so a lane the node told a cell of before that presence came
+to stand, on anything but `ended`: while the presence stands it
+is left out of each look, asked nothing, the log saying nothing of
+it, and what was answered of it before is let go. Once the
+presence goes it is asked of once more, with no settle first, at
+the first look at which a cell is yet to be told of it and a link
+reaches its machine or rests, and that cell is told on that
+answer as any lane is told; one whose session's name its machine
+would refuse the whole ask for is then told to no cell more.
 The look that finds that presence gone knows the lane's going
 anew, from then, where a look of this node since it started saw
 the presence stand: but for the word of a machine the presence
 says it was relayed from, another machine's word of the id can
 land only once it is gone, so the going settles again, is asked
 of again whatever was answered before, and is told as any lane
-is, within a day of that look. Not so a lane the node passed on
-as ended at a look that saw the presence stand: it keeps the
-clock it had, so the presence's going begins no second day in
-which to tell it. Both are the node's memory alone. A node
+is, within a day of that look. Not so a lane the node told a
+cell of, at a look that saw the presence stand or at one before
+it stood: it keeps the clock it had, so the presence's going
+begins no second day in which to tell it. Until 11 December 2026
+only a lane its machine's node said `ended`, passed on at a look
+that saw the presence stand, kept its clock: one told before the
+presence stood on any other word, or unasked, was asked of and
+told a second time once the presence went and the day its telling
+is kept was past. Both are the node's memory alone. A node
 started again after the presence went reads the going as its
-first look reads any; one started again while it stands knows
+first look reads any; one started again while it stands, or
+after a telling and before the presence came to stand, knows
 the going anew when it goes, a lane told before it started
 among them, which may then be told once more.
 
