@@ -805,25 +805,41 @@ remade refuses "${single}" "${three}" "${three:0:12} ${onto_main}" \
   "a tip made again with a third parent is refused"
 # A record is written again by any later build at its tip, so the tip's
 # own date, which no pass comes before, is held to the thirty minutes.
+# The gate's clock is held still here, at the second the tips are
+# dated from, by a `date` that says that second for `+%s` and is the
+# machine's own for all else; the record kept is dated at it too. So
+# each tip's age is its own to the second whatever the room's load,
+# and the bound itself is held: 1800 seconds carry, 1801 don't, and
+# one second ahead doesn't. Before, the gate read the machine's
+# clock, and the one that must merge, dated 1740 seconds back, went
+# red by a room's load alone where 60 seconds passed after the
+# read it was dated from.
+mkdir "${work}/still-clock"
+real_date=$(command -v date)
+cat > "${work}/still-clock/date" << EOF
+#!${BASH}
+if [[ "\$*" == +%s ]]; then echo "\${STILL_AT}"; else exec "${real_date}" "\$@"; fi
+EOF
+chmod +x "${work}/still-clock/date"
+# Whether the gate, its clock still at `now`, let `$3` merge as `$2`
+# made again, as `remade` asks; the record kept for `$2` is dated `now`.
+remade_still() {
+  touch -d "@${now}" "${MERGE_GATE_PASSED}/$2"
+  PATH="${work}/still-clock:${PATH}" STILL_AT=${now} remade "$@"
+}
 now=$(date +%s)
-aged=$(GIT_COMMITTER_DATE="$((now - 1860)) +0000" laid "${was}" "${carried}")
+aged=$(GIT_COMMITTER_DATE="$((now - 1801)) +0000" laid "${was}" "${carried}")
 pass "${aged}"
-remade refuses "${aged}" "${lone}" "not within the thirty minutes a pass carries for" \
+remade_still refuses "${aged}" "${lone}" "not within the thirty minutes a pass carries for" \
   "a tip made over thirty minutes ago carries no pass, however lately its record was written"
 ended 3 "a tip too old for its pass to carry is one a build would answer"
-# The clock is read anew for the one that must merge: it is under
-# thirty minutes old for 60 seconds from the read, and until the
-# change after 11 December 2026's fourteenth those ran from the
-# read above, across the case before it, so it went red, by a
-# room's load alone, where that case took them.
-now=$(date +%s)
-young=$(GIT_COMMITTER_DATE="$((now - 1740)) +0000" laid "${was}" "${carried}")
+young=$(GIT_COMMITTER_DATE="$((now - 1800)) +0000" laid "${was}" "${carried}")
 pass "${young}"
-remade merges "${young}" "${lone}" "made again there: the same 1 head in" \
-  "one made a little under thirty minutes ago does"
-ahead=$(GIT_COMMITTER_DATE="$((now + 600)) +0000" laid "${was}" "${carried}")
+remade_still merges "${young}" "${lone}" "made again there: the same 1 head in" \
+  "one made thirty minutes ago to the second does"
+ahead=$(GIT_COMMITTER_DATE="$((now + 1)) +0000" laid "${was}" "${carried}")
 pass "${ahead}"
-remade refuses "${ahead}" "${lone}" "not within the thirty minutes a pass carries for" \
+remade_still refuses "${ahead}" "${lone}" "not within the thirty minutes a pass carries for" \
   "nor does a tip dated ahead of the clock"
 pass "${was}"
 remade refuses "${was}" "${onward}" "lays no head" \
