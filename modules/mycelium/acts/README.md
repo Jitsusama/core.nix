@@ -11,3 +11,16 @@ act by its name and passes nothing; the machine does it by its own road.
 | `nixos.nix`   | NixOS's road: a unit for each act, and the polkit rule     |
 | `start.rules` | that rule, with a made-up account and unit                 |
 | `checks.nix`  | what both roads grant, read from a machine's evaluation    |
+
+An act takes nothing from whoever asks. On NixOS its unit starts with
+systemd's own environment, is ended once it outlasts the seconds the act
+names (`lasts`), and is left to end when a switch lands beside it. On a
+Mac its program goes to the root folder and runs the command with no
+environment and nothing to read, since sudo keeps some of its caller's;
+nothing there ends an act that never ends. Only the node of the account
+the machine names is told of the acts.
+
+The grant is to the account, not to the node: any program of that account
+may start an act as the node would, and on NixOS in any of systemd's job
+modes, which the rule can't see. So name only what is harmless run again,
+by anything of that account, at any time.

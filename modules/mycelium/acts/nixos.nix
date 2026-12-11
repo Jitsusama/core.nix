@@ -15,9 +15,15 @@ in
       name: act:
       lib.nameValuePair "mycelium-act-${name}" {
         description = "mycelium's act ${name}: ${act.says}";
+        # A switch that lands while an act runs leaves it to end: stopped
+        # and started again there, it would run a second time unasked.
+        restartIfChanged = false;
         serviceConfig = {
           Type = "oneshot";
           ExecStart = "${act.program}";
+          # A oneshot has no end of its own, and the account can't stop
+          # one, so the machine ends an act that outlasts what it names.
+          TimeoutStartSec = act.lasts;
         };
       }
     ) cfg.acts;

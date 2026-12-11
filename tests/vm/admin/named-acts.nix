@@ -23,9 +23,13 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
           ];
           says = "leaves a mark only root could";
         };
+        # Leaves a mark of its own and then fails, so a failure told is
+        # the act's and not a refusal to run it.
         fails = {
-          command = [ "${pkgs.coreutils}/bin/false" ];
-          says = "fails";
+          command = [
+            "${pkgs.writeShellScript "marks-and-fails" "${pkgs.coreutils}/bin/mktemp /run/failed.XXXXXX\nexit 3"}"
+          ];
+          says = "leaves a mark and fails";
         };
       };
     };

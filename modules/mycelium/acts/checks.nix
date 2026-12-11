@@ -15,7 +15,10 @@
 }:
 let
   # Two acts of a machine whose account declares itself, one with a word
-  # a shell would split, both commands made up and built by nothing.
+  # a shell would split, end a command at and read a variable in, the
+  # other ended sooner than most; both commands made up and built by
+  # nothing. A second account declares itself too, which the machine
+  # lets do no act.
   tool = "${builtins.storeDir}/00000000000000000000000000000000-a-tool/bin/a-tool";
   naming = {
     jitsusama.mycelium = {
@@ -25,17 +28,22 @@ let
           command = [
             tool
             "--once"
-            "two words"
+            "two words; $HOME"
           ];
           says = "starts the builder again";
         };
         wakes-a-disk = {
           command = [ tool ];
           says = "wakes a disk";
+          lasts = 60;
         };
       };
     };
     home-manager.users.someone.jitsusama.mycelium.declares.reach = [ "internet" ];
+    home-manager.users.other = {
+      home.stateVersion = "26.05";
+      jitsusama.mycelium.declares.reach = [ "internet" ];
+    };
   };
   names = lib.attrNames naming.jitsusama.mycelium.acts;
   unit = name: "mycelium-act-${name}.service";
@@ -46,10 +54,12 @@ let
   linux = bareNixos [
     self.nixosModules.workstation
     naming
+    { users.users.other.isNormalUser = true; }
   ];
   mac = bareDarwin [
     self.darwinModules.workstation
     naming
+    { users.users.other.home = "/Users/other"; }
   ];
   # What a machine's declaration says of its acts, read as mycelium reads
   # it: the text names programs of the store, which fromJSON refuses
@@ -60,8 +70,32 @@ let
       builtins.unsafeDiscardStringContext (account machine).xdg.configFile."mycelium/declared.json".text
     )).acts;
   acts = machine: machine.config.jitsusama.mycelium.acts;
-  # A program's words after the line that names its shell.
-  words = program: lib.last (lib.splitString "\n" (lib.removeSuffix "\n" program.text));
+  # A program's lines after the one that names its shell.
+  lines = program: lib.tail (lib.splitString "\n" (lib.removeSuffix "\n" program.text));
+  # Whether the other account's declaration speaks of acts at all.
+  tellsTheOther =
+    machine:
+    builtins.fromJSON (
+      builtins.unsafeDiscardStringContext
+        machine.config.home-manager.users.other.xdg.configFile."mycelium/declared.json".text
+    )
+    ? acts;
+  # What a machine naming acts wrongly is refused with, of this module's
+  # own refusals.
+  refused =
+    wrongly:
+    map (refusal: refusal.message) (
+      lib.filter (refusal: !refusal.assertion && lib.hasInfix "jitsusama.mycelium.acts" refusal.message)
+        (bareNixos [
+          self.nixosModules.workstation
+          wrongly
+        ]).config.assertions
+    );
+  refusedOnly = wrongly: saying: map (lib.hasInfix saying) (refused wrongly) == [ true ];
+  act = {
+    command = [ tool ];
+    says = "wakes a disk";
+  };
   # How many times text says a word.
   times = word: text: builtins.length (lib.splitString word text) - 1;
 in
@@ -71,14 +105,18 @@ onLinux {
   # root; the declaration hands the node a start of that unit that waits
   # and never asks, by the systemctl the system links; and the one rule
   # that speaks of an act's unit lets the machine's account start those
-  # units and names no other.
+  # units and names no other. The machine ends an act that outlasts
+  # what it names, a switch starts none again, the other account's node
+  # is told of none, and an act with no account, an account sudoers
+  # would read as more, a name mycelium wouldn't take or a command
+  # outside the store is refused in this module's words.
   mycelium-starts-only-the-acts-a-machine-names =
     let
       inherit (linux.config.systemd) services;
       rules = linux.config.security.polkit.extraConfig;
     in
     holds "mycelium-starts-only-the-acts-a-machine-names"
-      "A NixOS machine naming two acts doesn't run each as its own unit, once, by one program holding the command's words as they were named, hands its node other words than a start of that unit, by the systemctl its system links, that waits and never asks, or its polkit rule names another account or other units than those two."
+      "A NixOS machine naming two acts doesn't run each as its own unit, once, by one program holding the command's words as they were named, hands its node other words than a start of that unit, by the systemctl its system links, that waits and never asks, leaves an act with no end or to a switch to start again, tells another account's node of them, takes an act named wrongly, or its polkit rule names another account or other units than those two."
       (
         lib.all (
           name:
@@ -88,6 +126,8 @@ onLinux {
           in
           service.Type == "oneshot"
           && service.ExecStart == "${act.program}"
+          && service.TimeoutStartSec == act.lasts
+          && !services."mycelium-act-${name}".restartIfChanged
           &&
             (said linux).${name} == {
               runs = [
@@ -100,8 +140,30 @@ onLinux {
               does = act.says;
             }
         ) names
-        && words (acts linux).frees-the-builder.program == "exec ${tool} --once 'two words'"
+        && lines (acts linux).frees-the-builder.program == [ "exec ${tool} --once 'two words; $HOME'" ]
+        && (acts linux).frees-the-builder.lasts == 900
+        && (acts linux).wakes-a-disk.lasts == 60
         && lib.attrNames (said linux) == names
+        && !tellsTheOther linux
+        && refusedOnly { jitsusama.mycelium.acts.wakes-a-disk = act; } "needs the account whose node"
+        && refusedOnly {
+          jitsusama.mycelium.account = "someone, other";
+          jitsusama.mycelium.acts.wakes-a-disk = act;
+        } "as sudoers takes one"
+        && refusedOnly {
+          jitsusama.mycelium.account = "someone";
+          jitsusama.mycelium.acts.Wakes_a_disk = act;
+        } "Each name in"
+        && refusedOnly {
+          jitsusama.mycelium.account = "someone";
+          jitsusama.mycelium.acts.wakes-a-disk = act // {
+            command = [
+              "/bin/sh"
+              "-c"
+              "true"
+            ];
+          };
+        } "Each command in"
         &&
           lib.filter (lib.hasPrefix "mycelium-act-") (lib.attrNames services)
           == map (name: "mycelium-act-${name}") names
@@ -114,15 +176,17 @@ onLinux {
 
   # On a Mac the declaration hands the node one program for each act,
   # which the system links and which runs sudo, never asking, on the
-  # act's one program; and sudoers gives the machine's account that
-  # program with no argument, in one line for each act and no line more
-  # that names one.
+  # act's one program, which goes to the root folder and runs the
+  # command with no environment and nothing to read; and sudoers gives
+  # the machine's account alone that program with no argument, in one
+  # line for each act and no line more that names one. The other
+  # account's node is told of none.
   mycelium-sudoes-only-the-acts-a-mac-names =
     let
       sudoers = mac.config.security.sudo.extraConfig;
     in
     holds "mycelium-sudoes-only-the-acts-a-mac-names"
-      "A Mac naming two acts hands its node other words than one program its system links, running sudo, never asking, on the act's own program, or its sudoers lines give the account more than each act's program with no argument."
+      "A Mac naming two acts hands its node other words than one program its system links, running sudo, never asking, on the act's own program, which drops what sudo kept of its caller, tells another account's node of them, or its sudoers lines give more than the account each act's program with no argument."
       (
         lib.all (
           name:
@@ -135,13 +199,19 @@ onLinux {
           }
           && lib.elem act.asRoot mac.config.environment.systemPackages
           && act.asRoot.meta.mainProgram == "mycelium-acts-${name}"
-          && words act.asRoot == "exec /usr/bin/sudo -n ${act.program}"
-          # Matched as a pattern, which may hold no path of the store
-          # that still knows what built it.
-          && lib.hasInfix (builtins.unsafeDiscardStringContext "someone ALL=(root) NOPASSWD: ${act.program} \"\"\n") sudoers
+          && lines act.asRoot == [ "exec /usr/bin/sudo -n ${act.program}" ]
         ) names
-        && words (acts mac).frees-the-builder.program == "exec ${tool} --once 'two words'"
+        &&
+          lines (acts mac).frees-the-builder.program == [
+            "cd /"
+            "exec /usr/bin/env -i ${tool} --once 'two words; $HOME' </dev/null"
+          ]
         && lib.attrNames (said mac) == names
-        && times "mycelium-act-" sudoers == 2
+        && !tellsTheOther mac
+        # Each line that names an act's program, whole, so one that gave
+        # it to an account more or with a word more is another line.
+        &&
+          lib.filter (lib.hasInfix "mycelium-act-") (lib.splitString "\n" sudoers)
+          == map (name: "someone ALL=(root) NOPASSWD: ${(acts mac).${name}.program} \"\"") names
       );
 }

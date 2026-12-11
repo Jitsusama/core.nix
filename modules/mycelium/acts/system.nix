@@ -5,9 +5,9 @@
 # (`declared`), and the machine does the act as root by its own road: a
 # unit only the node's account may start on NixOS (nixos.nix beside
 # this), and on a Mac one line of sudoers naming one program that takes
-# no argument. So root runs only what the machine's own configuration
-# names, and a person no longer types a command as root to let a session
-# go on.
+# no argument and drops what sudo kept of its caller. So root runs only
+# what the machine's own configuration names, and a person no longer
+# types a command as root to let a session go on.
 #
 #   jitsusama.mycelium = {
 #     account = "someone";
@@ -31,6 +31,9 @@ let
   # As mycelium takes an act's name: small letters, digits and dashes,
   # one to sixty-four of them, opening with a letter or digit.
   named = name: builtins.match "[a-z0-9][a-z0-9-]{0,63}" name != null;
+  # An account's name as it may stand in a line of sudoers: no space,
+  # comma or sign that would name more accounts or another rule.
+  plain = name: builtins.match "[a-z_][a-z0-9_-]*" name != null;
   unit = name: "mycelium-act-${name}.service";
   # Where the system links its programs, which root alone writes and a
   # switch moves at once. The words below name their program there and
@@ -72,6 +75,19 @@ in
                   asks for the act adds none.
                 '';
               };
+              lasts = lib.mkOption {
+                type = lib.types.ints.positive;
+                default = 900;
+                example = 60;
+                description = ''
+                  How many seconds the act may run on NixOS before the
+                  machine ends it. The account may start an act and never
+                  stop one, and each later ask joins one still running,
+                  so an act that never ended would hold its name until
+                  root came; fifteen minutes outlasts a build's restart
+                  or a disk's check. A Mac's act runs until it ends.
+                '';
+              };
               says = lib.mkOption {
                 type = lib.types.singleLineStr;
                 example = "starts the builder again";
@@ -91,7 +107,17 @@ in
               };
             };
             config = {
-              program = pkgs.writeShellScript "mycelium-act-${name}" "exec ${lib.escapeShellArgs config.command}";
+              # A unit hands its program nothing of whoever started it.
+              # A Mac's sudo keeps some of its caller's environment, its
+              # folder and what it reads, so there the program drops all
+              # three before the command runs.
+              program =
+                let
+                  command = lib.escapeShellArgs config.command;
+                in
+                pkgs.writeShellScript "mycelium-act-${name}" (
+                  if onMac then "cd /\nexec /usr/bin/env -i ${command} </dev/null" else "exec ${command}"
+                );
               asRoot = pkgs.writeShellScriptBin "mycelium-acts-${name}" "exec /usr/bin/sudo -n ${config.program}";
             };
           }
@@ -119,6 +145,10 @@ in
       {
         assertion = cfg.acts == { } || cfg.account != null;
         message = "jitsusama.mycelium.acts needs the account whose node does them, in jitsusama.mycelium.account.";
+      }
+      {
+        assertion = cfg.acts == { } || cfg.account == null || plain cfg.account;
+        message = "jitsusama.mycelium.acts needs an account of a-z, 0-9, _ and -, opening with a letter or _, as sudoers takes one.";
       }
       {
         assertion = lib.all named (lib.attrNames cfg.acts);

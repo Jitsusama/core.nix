@@ -3,8 +3,9 @@
 named-acts.nix, beside this, runs this through pytest inside the driver (tests/lib/vm_pytest.py).
 The account the machine names runs an act's declared words, as its node would, outside any
 session and with an empty environment: the act's command runs as root, once for each ask,
-and a failing act fails the words. Another account is refused the same words, and the node's account can neither start a unit no
-act names nor do anything to an act's unit but start it.
+and an act that ran and failed fails the words. Another account is refused the same words,
+and the node's account can neither start a unit no act names nor do anything to an act's
+unit but start it.
 """
 
 from __future__ import annotations
@@ -31,9 +32,9 @@ def asked(machine: BaseMachine, account: str, words: list[str]) -> tuple[int, st
     )
 
 
-def marks(machine: BaseMachine) -> list[str]:
-    """Give the owner of each mark the act has left."""
-    said = machine.succeed("find /run -maxdepth 1 -name 'acted.*' -printf '%u\\n'")
+def marks(machine: BaseMachine, stem: str = "acted") -> list[str]:
+    """Give the owner of each mark an act has left under a stem."""
+    said = machine.succeed(f"find /run -maxdepth 1 -name '{stem}.*' -printf '%u\\n'")
     return said.split()
 
 
@@ -57,8 +58,12 @@ def test_the_nodes_account_does_a_named_act_as_root_each_time_it_asks(
 
 
 def test_an_act_that_fails_fails_the_words(up: BaseMachine, values: dict[str, Any]) -> None:
+    before = len(marks(up, "failed"))
     status, said = asked(up, "someone", values["fails"])
     assert status != 0, said
+    left = marks(up, "failed")
+    assert len(left) == before + 1, f"the act never ran: {said}"
+    assert set(left) == {"root"}, left
 
 
 def test_another_account_is_refused_the_same_words(up: BaseMachine, values: dict[str, Any]) -> None:
