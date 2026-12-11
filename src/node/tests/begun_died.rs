@@ -36,6 +36,31 @@ fn looks_twice(skiff: &Shared<Memory>) {
     }
 }
 
+/// Skiff's sessions as one judgement set them, once they hold
+/// `session` as the presence written at `at` makes it: one list,
+/// read once, for every look a case then gives it to. A begin has
+/// the sessions judged again apart from the node's thread, and
+/// that judgement may have read the presences before a case laid
+/// one and set the sessions after the case's own judgement did,
+/// so a look that read the node's sessions for itself could be
+/// given the session as it was written before the begin.
+async fn judged_at(skiff: &Shared<Memory>, session: &str, at: &str) -> Vec<Session> {
+    let judged = async {
+        loop {
+            skiff.read_sessions();
+            let sessions = skiff.lock().state.sessions();
+            let mut said = sessions.iter().filter(|one| one.id == session);
+            if said.next().is_some_and(|one| one.at == at) && said.next().is_none() {
+                return sessions;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, judged)
+        .await
+        .expect("a judgement holds the session as its presence was last written")
+}
+
 /// Begins again the one session `dir`'s lines keep, in the line
 /// `line`, which then reads as begun, and ends the hold it was
 /// begun in, which keeps `ended` of how it went where that is an
@@ -69,7 +94,12 @@ async fn begun_and_over(
 // it was here and then failed, are their person's: the first was
 // ended by a hand, and the second's presence, written since the
 // begin, says it ran. Neither line is marked, and nothing begins
-// either again.
+// either again. The second's two looks are given the sessions as
+// one judgement set them with that presence in them
+// (`judged_at`): on 11 December 2026 a loaded room's judgement
+// apart, begun by the begin, set them after the case's own, the
+// looks read the session as written before the begin, and the
+// line was marked.
 #[tokio::test]
 async fn a_session_begun_again_and_ended_by_a_hand_or_after_it_ran_is_asked_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -98,8 +128,10 @@ async fn a_session_begun_again_and_ended_by_a_hand_or_after_it_ran_is_asked_noth
     let said = json!({"session": "s-ran", "addresses": ["RAN001"], "groups": [],
                       "busy": false, "state": "ended", "ended": at, "at": at});
     skiff.store.start_here("s-ran", said, false);
-    skiff.read_sessions();
-    looks_twice(&skiff);
+    let sessions = judged_at(&skiff, "s-ran", &at).await;
+    for _ in 0..2 {
+        skiff.keep_holds(&sessions, jiff::Timestamp::now());
+    }
     let kept = line(dir.path(), "r1").expect("its line");
     assert!(
         kept["again"]["why"].is_null() && kept["again"]["waits"] == 0 && kept["uncut"].is_null(),
