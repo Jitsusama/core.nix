@@ -199,10 +199,10 @@ async fn a_return_held_back_for_what_its_room_lacks_is_begun_once_the_room_lacks
 }
 
 // A machine that held thirty sessions owes thirty returns when what
-// held them back passes. They are begun three a look, the longest
-// held first, never all at the look that finds the cause gone.
+// held them back passes. The look that finds the cause gone begins
+// all thirty, one after another, the longest held first.
 #[tokio::test]
-async fn thirty_returns_held_back_are_begun_three_a_look() {
+async fn thirty_returns_held_back_are_all_begun_at_the_look_that_finds_the_cause_gone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut skiff = booted(dir.path());
     let told = feels_its_room(&mut skiff, dir.path());
@@ -218,21 +218,13 @@ async fn thirty_returns_held_back_are_begun_three_a_look() {
         "none is begun while its room says a session would lack a thing"
     );
     room_lacks(&told, "");
-    let mut let_go = Vec::new();
-    for look in [["s-00", "s-01", "s-02"], ["s-03", "s-04", "s-05"]] {
-        skiff.settle_carries();
-        let (given, held) = begun(dir.path(), 3).await;
-        let_go.push(held);
-        let resumed: Vec<&str> = (given.iter())
-            .map(|given| given_after(given, "--session"))
-            .collect();
-        assert_eq!(resumed, look, "three at a look, in the order held");
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        assert!(
-            !dir.path().join("given").exists(),
-            "and no fourth at that look"
-        );
-    }
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 30).await;
+    let resumed: Vec<String> = (given.iter())
+        .map(|given| given_after(given, "--session").to_owned())
+        .collect();
+    let held: Vec<String> = (0..30).map(|held| format!("s-{held:02}")).collect();
+    assert_eq!(resumed, held, "all thirty at that look, in the order held");
 }
 
 // A return no machine takes now, here a machine that holds as many

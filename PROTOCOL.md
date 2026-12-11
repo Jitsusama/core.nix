@@ -27124,12 +27124,28 @@ as it stands: it says what the machine held as it went down.
 
 A line of an earlier boot names a session that boot ended, and the
 node begins it again. At each minute's look, and at no other, it
-reads those lines and asks itself for at most three starts
-(`BEGUN_EACH`), one after another, the sessions that ran before the
-parked ones and the longest held first. Each start is the agent the
-machine declares for its realm, `pi` where it declares none, given
+reads those lines and asks itself for a start of every one, one
+after another, the sessions that ran before the parked ones and the
+longest held first; its first look comes as the node starts. Until
+10 December 2026 a look asked at most three, a line refused for
+good counting as one, so a laptop that held twenty-eight sessions
+had begun none four minutes in, and its person reopened each by
+hand. Each start is asked as `pi`, on every machine alike, given
 `--session` and the line's session, and `--model` with its name
-where the line keeps one: it is held as any start is, no window is
+where the line keeps one, so each judge of a start reads it as
+pi's bare resume. Its holder is given, in the place of that one
+word, the program the machine declares for its realm, read from
+the declaration the node was started with: a path in the store or
+another name, as a laptop may declare. Until that day the node
+asked by the declared program and then judged its own command by
+that word, as an asker's, so on a machine declaring anything but
+`pi` every line was refused for good. A line whose session is no
+plain id is refused for good, `its line names no session by an
+id's letters alone, so no start of it would be pi's bare resume`;
+so is one whose model word is no one model's plain name, as a list
+with a comma, `its line keeps the model WORD, which is no one
+model's plain name, so no start of it would be pi's bare resume`.
+A start is held as any start is, no window is
 opened, and the node says nothing to the session. The command its
 hold ran is not run again, so a session a shell's script ran is begun
 as the agent itself and never through that script. It begins in the
@@ -27388,7 +27404,16 @@ begun yet, being not asked in this boot, or refused for a cause that
 may pass and asked again while the boot lasts. `failed`: its start
 was refused for good in this boot, so nothing begins it again before
 the machine next boots. `again` is what the line keeps of the node's
-last ask, whole, with `why` where it began nothing. After those come
+last ask, whole, with `why` where it began nothing. A line not asked
+in this boot is told with `again` as `{"why"}` alone, what it waits
+on: the node's next look (`this node hasn't asked it yet: a look
+comes each minute and begins every session the boot before this one
+ended, one after another`), under a fifth of the machine's memory
+free, what the machine would run no session for, the person's stop
+for one that ran in a fence, or another line that keeps its session.
+It is read from what the node remembers of its last look, so it is
+that look's word. Until 10 December 2026 such a row said `waits`
+and no why. After those come
 the sessions a boot would not bring back, each `unkept`: a hold here
 holds it and the node keeps no line of that hold, as where two
 sessions stand in one hold or a host runs the session. It is told by

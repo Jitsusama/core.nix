@@ -1,0 +1,196 @@
+//! Every session a boot ended, begun at the node's first look, by
+//! the agent its machine declares.
+//!
+//! On 10 December 2026 the person's laptop booted with twenty-eight
+//! sessions held, and its node began none of them; he reopened each
+//! by hand. Two things kept them down. A look began three and a
+//! line refused for good spent a turn, so the sixteenth was due nine
+//! minutes in. And every line was refused for good: the laptop
+//! declares its agent by a path in the store, and in another realm
+//! by a name that isn't `pi`, and the node judged the command it
+//! built itself as an asker's, by its program word. No room showed
+//! it, since each declares plain `pi`. These hold the node to
+//! beginning every session at its first look, one after another,
+//! by the program its machine declares, and to saying what a line
+//! that waits is waiting on.
+
+use super::begins_again::{asked, begun, booted, left_by_a_boot, looks_and_begins_none};
+use super::*;
+
+/// Has skiff declare `agent` as what a session of its realm starts
+/// with.
+fn declares_agent(skiff: &Shared<Memory>, agent: &str) {
+    begun_later::declares(skiff, |said| {
+        said.agents.insert(skiff.realm.clone(), agent.to_owned());
+    });
+}
+
+/// What the holder is given for a session that ran in the agent
+/// fence on a model and for one that ran in none, on a machine that
+/// declares `agent`, or none: each word but the hold's id, with the
+/// folder the node works in read as `DIR`.
+async fn given_declaring(agent: Option<&str>) -> Vec<Vec<String>> {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    if let Some(agent) = agent {
+        declares_agent(&skiff, agent);
+    }
+    let fenced = json!({"since": "2026-12-09T01:00:00Z", "ran": "fence",
+                        "flags": ["--model", "anthropic/claude-opus-5"]});
+    left_by_a_boot(&skiff, dir.path(), "d1", ("s-fenced", "LANE01"), &fenced);
+    let open = json!({"since": "2026-12-09T03:00:00Z", "ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "d3", ("s-open", "LANE03"), &open);
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 2).await;
+    let here = dir.path().display().to_string();
+    let plain = |words: Vec<String>| {
+        let id = given_after(&words, "--id").to_owned();
+        (words.into_iter())
+            .filter(|word| *word != id)
+            .map(|word| word.replace(&here, "DIR"))
+            .collect()
+    };
+    given.into_iter().map(plain).collect()
+}
+
+// The laptop's own declaration: a path in the store in one realm, a
+// name that isn't `pi` in another. Each kept session is begun by
+// that very program, and the holder is given word for word what it
+// is given where the machine declares plain `pi`, the program
+// aside: the same launcher, fence, folder and model, so a session
+// comes back no looser and no stricter than on a room.
+#[tokio::test]
+async fn a_session_is_begun_again_by_the_agent_its_machine_declares_whatever_names_it() {
+    let plain = given_declaring(None).await;
+    for agent in ["/nix/store/vngi61n4-pi-windowed-1.6.1/bin/pi", "pi-claude"] {
+        let given = given_declaring(Some(agent)).await;
+        assert_eq!(given.len(), 2, "both are begun where it declares {agent}");
+        for (given, plain) in given.iter().zip(&plain) {
+            let at = (given.iter().position(|word| word == "--session")).expect("a resume");
+            assert_eq!(given[at - 1], agent, "by the program declared: {given:?}");
+            let mut as_pi = given.clone();
+            as_pi[at - 1] = "pi".to_owned();
+            assert_eq!(&as_pi, plain, "and otherwise as where it declares pi");
+        }
+    }
+}
+
+// A look begins every session the boot ended, one after another: a
+// machine that held five has all five begun at its node's first
+// look, the longest held first, with no look between.
+#[tokio::test]
+async fn every_session_a_boot_ended_is_begun_at_the_first_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    for hour in 1..=5 {
+        let more = json!({"since": format!("2026-12-09T0{hour}:00:00Z"), "ran": "none"});
+        let (id, session) = (format!("b{hour}"), format!("s-{hour}"));
+        left_by_a_boot(
+            &skiff,
+            dir.path(),
+            &id,
+            (&session, &format!("LANE0{hour}")),
+            &more,
+        );
+    }
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 5).await;
+    let order: Vec<&str> = (given.iter())
+        .map(|given| given_after(given, "--session"))
+        .collect();
+    assert_eq!(order, ["s-1", "s-2", "s-3", "s-4", "s-5"], "at one look");
+    asked(dir.path(), "b5").await;
+    assert!(
+        looks_and_begins_none(&skiff, dir.path()).await,
+        "and the next look begins none"
+    );
+}
+
+// A line refused for good costs no other its turn: four whose
+// session is no plain id, held longer than one that is, are each
+// refused at the first look, and that look begins the fifth.
+#[tokio::test]
+async fn a_line_refused_for_good_costs_no_other_its_turn() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    for hour in 1..=4 {
+        let more = json!({"since": format!("2026-12-09T0{hour}:00:00Z"), "ran": "none"});
+        let (id, session) = (format!("u{hour}"), format!("s.no.{hour}"));
+        left_by_a_boot(
+            &skiff,
+            dir.path(),
+            &id,
+            (&session, &format!("LANE0{hour}")),
+            &more,
+        );
+    }
+    let good = json!({"since": "2026-12-09T05:00:00Z", "ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "u5", ("s-good", "LANE05"), &good);
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    assert_eq!(given_after(&given[0], "--session"), "s-good");
+    for hour in 1..=4 {
+        let again = asked(dir.path(), &format!("u{hour}")).await;
+        let why = again["why"].as_str().unwrap_or_default();
+        assert!(
+            why.contains("names no session by an id's letters alone") && again["waits"] == 0,
+            "each of the four is refused for good at that look: {again}"
+        );
+    }
+}
+
+// A line keeps a model's word with a comma, which a list of models
+// may hold; pi's bare resume takes one model's plain name. Such a
+// line is refused for its model, in words that name it, and never
+// as one that names no session.
+#[tokio::test]
+async fn a_line_whose_model_is_no_plain_name_is_refused_for_its_model() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let listed = json!({"ran": "none", "flags": ["--model", "opus,sonnet"]});
+    left_by_a_boot(&skiff, dir.path(), "c1", ("s-listed", "LANE01"), &listed);
+    skiff.settle_carries();
+    let again = asked(dir.path(), "c1").await;
+    let why = again["why"].as_str().unwrap_or_default();
+    assert!(
+        why.contains("opus,sonnet") && why.contains("model") && !why.contains("no session"),
+        "refused for the model its line keeps: {again}"
+    );
+    assert!(!dir.path().join("given").exists(), "so nothing is started");
+}
+
+// A line the node hasn't asked yet is told as waiting, and says what
+// it waits on: the node's next look where nothing holds it back,
+// and the memory this machine is short of where a look found that.
+#[tokio::test]
+async fn a_line_not_asked_yet_is_told_with_what_it_waits_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = booted(dir.path());
+    let procs = dir.path().join("proc");
+    fs::create_dir_all(&procs).expect("the kernel's folder");
+    let meminfo = "MemTotal:       1000000 kB\nMemAvailable:   199999 kB\n";
+    fs::write(procs.join("meminfo"), meminfo).expect("what the kernel says of memory");
+    skiff.processes = Arc::new(Processes::Folder(procs));
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "w1", ("s-waits", "LANE01"), &none);
+    let told = |skiff: &Shared<Memory>| {
+        let rows = skiff.holds_kept_told().expect("it tells what it keeps");
+        let row = (rows.iter().find(|row| row.session == "s-waits")).expect("its row");
+        let why = row.again.as_ref().and_then(|again| again["why"].as_str());
+        (row.state.clone(), why.unwrap_or_default().to_owned())
+    };
+    let (state, why) = told(&skiff);
+    assert!(
+        state == "waits" && why.contains("hasn't asked it yet"),
+        "before any look it waits on the node's look: {state}, {why}"
+    );
+    assert!(
+        looks_and_begins_none(&skiff, dir.path()).await,
+        "none is begun with under a fifth of its memory free"
+    );
+    let (state, why) = told(&skiff);
+    assert!(
+        state == "waits" && why.contains("under a fifth of its memory free"),
+        "after a look that found memory short it waits on that: {state}, {why}"
+    );
+}

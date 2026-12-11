@@ -838,7 +838,7 @@ areas sharing one would hide one from a reader:
   for a hold that lies here no longer goes ten minutes on.
 - `begins_again.rs`: the sessions a boot ended, begun again from
   those lines. Each line of an earlier boot makes one start, once,
-  three a look and none while memory is short: pi's bare resume of
+  and none while memory is short: pi's bare resume of
   its session, in the fence and on the model its line keeps and in
   no folder its hold didn't reach. A line whose cell lives or left
   is let go, as is one whose session a hold here resumes already by
@@ -847,6 +847,13 @@ areas sharing one would hide one from a reader:
   hold began is begun as any other, a session two lines keep is
   begun by neither, and a start that fails, as one whose folder is
   gone does, is kept on its line and asked no more that boot.
+- `begun_whole.rs`: every session a boot ended, begun at the node's
+  first look. Five are begun at one look; a line refused for good
+  costs no other its turn; a machine that declares its agent by a
+  path in the store, or by a name that isn't `pi`, has each begun by
+  that program, its holder given what a machine declaring `pi`
+  gives; a model that is no plain name is refused for its model; and
+  a line not asked yet is told with what it waits on.
 - `made_again.rs`: a folder a boot took, made again for the session
   that ran in it. Where its line says the folder it lay in is the
   place it was, on the same device and this node's own account's,
@@ -878,8 +885,9 @@ areas sharing one would hide one from a reader:
 - `begun_later.rs`: a return that can't be begun at a boot's first
   look. A machine marked to take no new seat begins it all the same;
   one whose room says a session would lack a thing begins none,
-  marks no line, says so once, and begins them three a look once the
-  room lacks nothing; and one no machine takes now keeps the opening
+  marks no line, says so once, and begins them all at the look
+  after the room lacks nothing; and one no machine takes now keeps
+  the opening
   of its refusal and a count on its line, is asked again when its
   doubling wait is over, and at once when what the machine declares
   changes.

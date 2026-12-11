@@ -4113,6 +4113,50 @@ async fn a_session_is_brought_back_in_the_folder_its_carry_s_line_keeps() {
     );
 }
 
+// A machine may declare its agent by a path in the store, as the
+// person's laptop does, or by a name that isn't `pi`. The session a
+// failed carry left closed is brought back by that very program.
+#[tokio::test]
+async fn a_session_is_brought_back_by_the_agent_its_machine_declares() {
+    for agent in ["/nix/store/vngi61n4-pi-windowed-1.6.1/bin/pi", "pi-claude"] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut skiff, session, began) = carried_on(dir.path(), "HARBOR");
+        runs_commands(&mut skiff, dir.path());
+        begun_later::declares(&skiff, |said| {
+            said.agents.insert(skiff.realm.clone(), agent.to_owned());
+        });
+        let before = crate::lines::said().len();
+        let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("push", "it failed"));
+        let mut failing = Box::pin(failing);
+        let given = tokio::time::timeout(PATIENCE, async {
+            loop {
+                tokio::select! {
+                    () = &mut failing => break None,
+                    () = tokio::time::sleep(Duration::from_millis(10)) => {}
+                }
+                if let Ok(said) = fs::read_to_string(dir.path().join("given")) {
+                    break Some(said.lines().map(str::to_owned).collect::<Vec<_>>());
+                }
+            }
+        })
+        .await
+        .expect("its carry's failure is settled");
+        let logged = crate::lines::said()[before..].join("\n");
+        let given = given.unwrap_or_else(|| panic!("it is started here again: {logged}"));
+        let held = given_after(&given, "--id");
+        let (holder, program) = holds_for_real(&dir.path().join("held"), held);
+        let _let_go = LetGo(vec![holder, program]);
+        tokio::time::timeout(PATIENCE, failing)
+            .await
+            .expect("it ends once its start is held");
+        assert_eq!(
+            given[given.len() - 3..],
+            [agent, "--session", "s-harbour"],
+            "by the declared program's bare resume: {given:?}"
+        );
+    }
+}
+
 // The folder may be gone by the return, a lane's removed since. Its
 // session is brought back all the same, at home as it was before a
 // line kept any folder, and the log says so once, naming the folder

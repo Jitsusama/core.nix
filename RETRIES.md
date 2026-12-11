@@ -663,16 +663,30 @@ each start is one ask of this machine's own node. This section is
 here for its pace, since a machine that held eighteen sessions comes
 up owing eighteen starts at once.
 
-1. THREE A LOOK (`BEGUN_EACH`), one after another, and a look a
-   minute: eighteen sessions are begun over six looks. No two looks
+1. EVERY ONE AT A LOOK, ONE AFTER ANOTHER, and a look a minute,
+   the first as the node starts: a machine that held twenty-eight
+   is asked for twenty-eight starts at its first look, each answered,
+   once its holder holds, before the next is asked. No two looks
    begin at once: a look that finds the one before still beginning
-   begins nothing.
+   begins nothing. WHAT BOUNDS IT: the one at a time; item 2's read
+   of memory before each; and the most sessions the machine says it
+   holds, past which a start is refused and waits (item 5). NOTHING
+   ELSE: no count a look and no wait between two starts. A pi takes
+   its memory after its holder answers, so the read before the next
+   start doesn't yet see it: a machine with room for what it held
+   before the boot has room again, and one whose sessions were
+   parked to make room has every parked one brought up beside the
+   rest. Until 10 December 2026 a look began three (`BEGUN_EACH`)
+   and a line refused for good spent a turn: a laptop that held
+   twenty-eight, whose every line was refused, spent four looks
+   refusing twelve, the sixteenth session was due nine minutes in,
+   and its person reopened each by hand first.
 2. MEMORY IS READ BEFORE EACH START. Where under a fifth of the
    machine's memory is free (`MemAvailable` against `MemTotal`) no
    more is begun at that look, which the log says once until a look
    finds enough, and the rest wait for a look that finds more free.
    Where memory can't be read, as on a Mac, it never holds a start
-   back, and three a look is the only pace.
+   back, and a look is paced by each start's answer alone.
 3. ONCE A BOOT, ONLY FOR WHAT ANOTHER ASK WOULDN'T MEND. What a
    start came to is kept on its line with the boot it was asked in.
    One that began, or was refused for its line (one that names no
@@ -699,7 +713,8 @@ up owing eighteen starts at once.
    the room's record saying nothing is lacked. The node watches no
    file for it: it reads that record at each minute's look, so the
    returns begin at the first look after the record clears, a minute
-   after at the most, three a look. On 10 December 2026 a room's node
+   after at the most, every one at that look. On 10 December 2026 a
+   room's node
    asked both its sessions to begin 36 seconds before its room was
    handed what they need, was refused, and by item 3 as it then
    stood asked neither again.
@@ -721,9 +736,10 @@ up owing eighteen starts at once.
    refusal for its line or its folder (item 3); and the boot's end,
    after which the next boot asks it afresh. No count ends it while
    the boot lasts: a count would make a cause that passes late a
-   lasting one. Asks stay three a look, the fewest times refused
-   first, so thirty such lines cost three asks a minute at the most
-   and, from their fifth refusal, thirty asks in sixteen minutes.
+   lasting one. Asks go the fewest times refused first, every line
+   that is due at a look, one after another, so thirty such lines
+   cost thirty asks at one look and, from their fifth refusal,
+   thirty asks in sixteen minutes.
    There is no jitter, since nothing is dialled and no two machines
    share a look. The log says it once for a session and a cause, and
    the line keeps the refusal's first 240 characters and a count of
@@ -745,7 +761,7 @@ up owing eighteen starts at once.
    starts stands, or can't be read, its line is passed over: asked
    nothing and marked in nothing, which the log says once until a
    look finds the stop lifted. The look after the person resumes
-   them asks every such line, however long it waited, three a look.
+   them asks every such line, however long it waited.
 6. WHAT A TRY COSTS. One read of the folder of lines a look; for each
    line asked, one reading of this machine's sessions, one start
    judged and held by this node, the line written once, and where
@@ -769,7 +785,7 @@ up owing eighteen starts at once.
    start judged and held by this node, one run of the machine's cut
    program by the kept name, and ten minutes on one reading of the
    holds. THE HERD: such lines are begun by item 1's look with every
-   other, three a minute, none while memory is short or the
+   other, one after another, none while memory is short or the
    person's stop holds; a line is marked only once no hold resumes
    its session, so it has one cut in flight at the most, and the
    lines whose cut keeps failing come round again each 26 minutes
@@ -783,16 +799,24 @@ up owing eighteen starts at once.
    look can't tell, says so once and asks nothing.
 
 Red cases, in `src/node/tests/begins_again.rs`: three lines make
-three starts, in order, and none at the next look; four lines begin
-three at one look and the fourth at the next; a start that fails is
+three starts, in order, and none at the next look; a start that
+fails is
 kept on its line and not asked at the next look; and a machine short
 of memory begins none at two looks, says so once, and begins them
 when it is not. In `src/node/tests/begun_later.rs`: a return is
 begun on a machine marked to take no new seat; one held back for
 what its room lacks marks no line and is begun at the look after the
-room lacks nothing; thirty held back are begun three a look; and one
+room lacks nothing; thirty held back are all begun at that look;
+and one
 no machine takes now is asked again at the pace its line keeps, and
 at once when what the machine declares changes. In
+`src/node/tests/begun_whole.rs`: five lines are all begun at one
+look; four refused for good cost a fifth no turn; a machine that
+declares its agent by a path in the store, or by another name than
+`pi`, has each session begun by that program with the words a
+machine declaring `pi` gives its holder; a model that is no plain
+name is refused for its model; and a line not asked yet is told
+with what it waits on. In
 `src/node/tests/tree_again.rs`: a session whose tree wasn't entered
 is left as begun while a hold here resumes it, marked once none
 does, told as waiting and asked again at the look that finds its

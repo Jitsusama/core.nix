@@ -13,10 +13,13 @@
 //! away nothing.
 
 use std::collections::HashSet;
+use std::sync::PoisonError;
+use std::sync::atomic::Ordering;
 
 use super::comes_back::{Again, Line};
 use super::{Shared, stands, views};
 use crate::carry::easing;
+use crate::declared::Kind;
 use crate::hold;
 use crate::record::Session;
 use crate::store::Store;
@@ -44,9 +47,15 @@ fn begun_in(session: &str, lying: &[hold::Held]) -> Option<String> {
 /// begun where that ask says no why, with the hold it was begun in
 /// ([`begun_in`]); refused for good where it says a why and counts
 /// no wait; and waiting where it was not asked in this boot or its
-/// refusal may pass.
-fn told(line: Line, boot: &str, lying: &[hold::Held]) -> Option<KeptHold> {
-    let again = (line.again.as_ref()).and_then(|again| serde_json::to_value(again).ok());
+/// refusal may pass. One not asked in this boot is told with why,
+/// `unasked`, in place of what an earlier boot's ask left on it.
+fn told(line: Line, boot: &str, lying: &[hold::Held], unasked: &str) -> Option<KeptHold> {
+    let asked = line.again.as_ref().filter(|again| again.boot == boot);
+    let again = if asked.is_none() && line.boot != boot {
+        Some(serde_json::json!({"why": unasked}))
+    } else {
+        (line.again.as_ref()).and_then(|again| serde_json::to_value(again).ok())
+    };
     let (state, hold, was) = if line.boot == boot {
         if !lying.iter().any(|one| one.id == line.id) {
             return None;
@@ -142,11 +151,51 @@ impl<S: Store> Shared<S> {
             .filter(|line| line.boot == boot)
             .map(|line| line.id.clone())
             .collect();
-        let tells = |line| told(line, &boot, &lying);
+        let tells = |line: Line| {
+            let unasked = self.waits_on(&line);
+            told(line, &boot, &lying, &unasked)
+        };
         let mut said: Vec<KeptHold> = lines.into_iter().filter_map(tells).collect();
         let unkept = self.holds_unkept_told(&lying, &kept, &said);
         said.extend(unkept);
         Ok(said)
+    }
+
+    /// What `line`, one an earlier boot left that this boot's looks
+    /// haven't asked, waits on, in words a person can act on: the
+    /// cause the last look said held it back, read from what the
+    /// node remembers of that look ([`super::begins_again::Pace`]),
+    /// else the node's next look, which begins every one.
+    ///
+    /// What it gives: a hand reading `holds kept` after a boot reads
+    /// why a session isn't back yet, where it read `waits` and no
+    /// more.
+    fn waits_on(&self, line: &Line) -> String {
+        let pace = &self.begun_again;
+        let twice = pace.twice.lock().unwrap_or_else(PoisonError::into_inner);
+        let held = pace.held.lock().unwrap_or_else(PoisonError::into_inner);
+        if twice.contains(&line.session) {
+            "another line keeps this session as its own, and nothing here tells which hold \
+             it stood in: it is begun once one line stands alone"
+                .to_owned()
+        } else if pace.stopped.load(Ordering::Acquire) && line.ran != Some(Kind::None) {
+            "it ran in a fence, and the person stopped agents starting sessions or whether \
+             they did can't be read: it is begun at the look that finds agents' starts resumed"
+                .to_owned()
+        } else if pace.short.load(Ordering::Acquire) {
+            "this machine has under a fifth of its memory free: it is begun at a look that \
+             finds more free"
+                .to_owned()
+        } else if let Some(why) = held.as_ref() {
+            format!(
+                "this machine would run no session now: {why}; it is begun at the look that \
+                 finds it so no longer"
+            )
+        } else {
+            "this node hasn't asked it yet: a look comes each minute and begins every session \
+             the boot before this one ended, one after another"
+                .to_owned()
+        }
     }
 
     /// What is told of each hold among `lying` that `kept` holds no

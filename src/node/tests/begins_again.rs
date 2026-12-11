@@ -1,6 +1,6 @@
 //! The sessions a boot ended, begun again by the node that held
 //! them: each line an earlier boot left in the node's `comes-back`
-//! is asked once, a few at a look, as pi's bare resume of its
+//! is asked once, each at the first look, as pi's bare resume of its
 //! session in the folder and the fence it ran in, and a line whose
 //! cell lives or left begins nothing. The lines are laid as JSON, as
 //! a node of any build keeps them, and the holder is a stand-in that
@@ -181,37 +181,6 @@ async fn sessions_a_boot_ended_are_begun_again_once_and_none_at_the_next_look() 
             "and the node says nothing to a session it begins"
         );
     }
-}
-
-// A look begins three and no more, so a machine that held many
-// isn't asked for all of them at once; the rest are begun at the
-// looks after it.
-#[tokio::test]
-async fn a_look_begins_three_and_the_next_look_the_rest() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let skiff = booted(dir.path());
-    for (id, session, address, hour) in [
-        ("b1", "s-one", "LANE01", 1),
-        ("b2", "s-two", "LANE02", 2),
-        ("b3", "s-three", "LANE03", 3),
-        ("b4", "s-four", "LANE04", 4),
-    ] {
-        let more = json!({"since": format!("2026-12-09T0{hour}:00:00Z"), "ran": "none"});
-        left_by_a_boot(&skiff, dir.path(), id, (session, address), &more);
-    }
-    skiff.settle_carries();
-    let (given, _let_go) = begun(dir.path(), 3).await;
-    asked(dir.path(), "b3").await;
-    assert_eq!(given.len(), 3, "three at the first look");
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    assert!(
-        !dir.path().join("given").exists()
-            && line(dir.path(), "b4").is_some_and(|line| line["again"].is_null()),
-        "and the fourth is asked nothing by that look"
-    );
-    skiff.settle_carries();
-    let (given, _let_go_more) = begun(dir.path(), 1).await;
-    assert_eq!(resumed(&given[0]), "s-four", "which the next look begins");
 }
 
 // One cell lives once: a line whose session was carried from here,
