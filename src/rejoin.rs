@@ -7007,4 +7007,225 @@ mod tests {
             "the try after wrote the session heard"
         );
     }
+
+    /// The row of a session on skiff that stood in the hold 0e500e50
+    /// before and stands in 7bf12940 now, with the words its node
+    /// says join it there and whatever else `said` says of it.
+    fn back_in_another_hold(said: &Value) -> Value {
+        let served = [
+            [
+                "mycelium", "--realm", "work", "attach", "--on", "skiff", "7bf12940",
+            ]
+            .as_slice(),
+            ["--", "ssh", "-p", "2200", "-t", "--", "skiff", "mycelium"].as_slice(),
+            ["--realm", "work", "attach", "7bf12940"].as_slice(),
+        ]
+        .concat();
+        let mut row = serde_json::json!({
+            "id": "0e50",
+            "address": "HARBOR",
+            "machine": "skiff",
+            "title": "Harbour work",
+            "groups": [],
+            "state": "idle",
+            "held": "7bf12940",
+            "held_before": ["0e500e50"],
+            "at": "2026-11-16T10:00:00Z",
+            "attach": served,
+        });
+        for (key, value) in said.as_object().expect("fields") {
+            row[key] = value.clone();
+        }
+        row
+    }
+
+    /// Where `rows`, a node's, lead a join of the hold 0e500e50 on
+    /// skiff: the hold and the name the line would say.
+    fn led_by(rows: &[Value]) -> Option<(String, String)> {
+        let sessions: Vec<Session> = rows
+            .iter()
+            .map(|row| serde_json::from_value(row.clone()).expect("a session"))
+            .collect();
+        led_on(&sessions, "skiff", &Target::Held("0e500e50".to_owned()))
+            .map(|(led, _)| (led.now, led.name))
+    }
+
+    // Where a node's rows lead a join had no case of its own (our
+    // council 000019 of 11 December 2026; 3FF1KI the same day): the
+    // terminal cases each take seconds and show one row that leads
+    // and three that don't. Each row here is read as a join reads
+    // its node's answer.
+    #[test]
+    fn a_nodes_rows_lead_a_join_only_by_one_row_alone_on_its_machine() {
+        let none = serde_json::json!({});
+        let led = |name: &str| Some(("7bf12940".to_owned(), name.to_owned()));
+
+        assert_eq!(led_by(&[back_in_another_hold(&none)]), led("Harbour work"));
+        assert_eq!(
+            led_by(&[back_in_another_hold(&serde_json::json!({"title": null}))]),
+            led("7bf12940"),
+            "a session with no title is named by the hold it stands in"
+        );
+        assert_eq!(
+            led_by(&[back_in_another_hold(&serde_json::json!({"title": "  "}))]),
+            led("7bf12940"),
+            "as is one whose title is blank"
+        );
+        let elsewhere = back_in_another_hold(&serde_json::json!({"machine": "kestrel"}));
+        assert_eq!(
+            led_by(&[back_in_another_hold(&none), elsewhere.clone()]),
+            led("Harbour work"),
+            "a row of another machine that says the hold counts for nothing"
+        );
+        let nowhere = [
+            ("no row", vec![]),
+            ("a row of another machine alone", vec![elsewhere]),
+            (
+                "a row that stands in the hold named",
+                vec![
+                    back_in_another_hold(&none),
+                    back_in_another_hold(&serde_json::json!({
+                        "id": "0e51", "held": "0e500e50", "held_before": [],
+                    })),
+                ],
+            ),
+            (
+                "a row that says it stood in the hold it stands in",
+                vec![back_in_another_hold(
+                    &serde_json::json!({"held": "0e500e50"}),
+                )],
+            ),
+            (
+                "two rows that say the hold",
+                vec![
+                    back_in_another_hold(&none),
+                    back_in_another_hold(&serde_json::json!({"id": "0e51", "held": "7bf12941"})),
+                ],
+            ),
+            (
+                "a row that never stood in the hold",
+                vec![back_in_another_hold(
+                    &serde_json::json!({"held_before": ["0e500e51"]}),
+                )],
+            ),
+            (
+                "a row that stands in no hold",
+                vec![back_in_another_hold(&serde_json::json!({"held": null}))],
+            ),
+            (
+                "a row in a hold whose id no holder could have",
+                vec![back_in_another_hold(
+                    &serde_json::json!({"held": "../7bf12940"}),
+                )],
+            ),
+            (
+                "a row that says no words",
+                vec![back_in_another_hold(&serde_json::json!({"attach": null}))],
+            ),
+            (
+                "a row whose words join another hold",
+                vec![back_in_another_hold(
+                    &serde_json::json!({"held": "7bf12941"}),
+                )],
+            ),
+        ];
+        for (name, rows) in nowhere {
+            assert_eq!(led_by(&rows), None, "{name} leads nowhere");
+        }
+    }
+
+    /// A node's socket in `dir` that answers every ask with `rows`
+    /// as its sessions.
+    fn node_listing(dir: &Path, rows: &[Value]) -> PathBuf {
+        use std::io::{BufRead as _, BufReader, Write as _};
+        let node = dir.join("work.sock");
+        let listens = std::os::unix::net::UnixListener::bind(&node).expect("a node's socket");
+        let listed = serde_json::json!({"Ok": {"Sessions": rows}}).to_string();
+        std::thread::spawn(move || {
+            for asking in listens.incoming().map_while(Result::ok) {
+                let mut asked = String::new();
+                let _ = BufReader::new(&asking).read_line(&mut asked);
+                let _ = writeln!(&asking, "{listed}");
+            }
+        });
+        node
+    }
+
+    // A lead is words run here, and nothing failed with the account
+    // taken out of it (KP0L6A and our council 000019 of 11 December
+    // 2026). No test can answer as another account, so this one has
+    // the join hold itself to be another, as the case of a try's
+    // words does.
+    #[test]
+    fn a_join_is_led_only_by_what_answers_as_its_own_account() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = node_listing(dir.path(), &[back_in_another_hold(&serde_json::json!({}))]);
+        let this = rustix::process::geteuid().as_raw();
+        let joining_as = |account: u32| Over {
+            words: Vec::new(),
+            node: node.clone(),
+            on: "skiff".to_owned(),
+            target: Target::Held("0e500e50".to_owned()),
+            closes: Vec::new(),
+            windows: None,
+            watches_again: Waits::default().most,
+            returns_within: Waits::default().most,
+            reached: None,
+            takes: Takes::AtEachTry,
+            told: None,
+            unstarted: None,
+            account,
+        };
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+
+        let mut own = joining_as(this);
+        let led = runtime.block_on(own.led());
+        assert_eq!(
+            led.map(|led| (led.was, led.now, led.name)),
+            Some((
+                "0e500e50".to_owned(),
+                "7bf12940".to_owned(),
+                "Harbour work".to_owned()
+            )),
+            "a node of its own account leads it"
+        );
+        assert_eq!(own.target, Target::Held("7bf12940".to_owned()));
+        assert!(own.reached.is_some(), "and its words are taken");
+
+        let mut another = joining_as(this.wrapping_add(1));
+        assert_eq!(
+            runtime.block_on(another.led()),
+            None,
+            "what answers as another account leads nowhere"
+        );
+        assert_eq!(another.target, Target::Held("0e500e50".to_owned()));
+        assert_eq!(another.reached, None, "and no words are taken of it");
+
+        let mut kept = Over {
+            takes: Takes::WhereItMoved,
+            ..joining_as(this)
+        };
+        assert_eq!(
+            runtime.block_on(kept.led()),
+            None,
+            "a join that keeps the words it was given is led nowhere"
+        );
+        assert_eq!(kept.target, Target::Held("0e500e50".to_owned()));
+    }
+
+    // A hold's own program joins for whoever joins that hold: it
+    // follows its session by its own watch and is led nowhere.
+    #[tokio::test]
+    async fn a_holds_own_join_is_led_nowhere() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        node_listing(dir.path(), &[back_in_another_hold(&serde_json::json!({}))]);
+        let (mut over, _tell) = join_of_a_hold(dir.path());
+        over.target = Target::Held("0e500e50".to_owned());
+
+        assert_eq!(over.led().await, None);
+        assert_eq!(over.target, Target::Held("0e500e50".to_owned()));
+    }
 }
