@@ -22,10 +22,15 @@
 //! A machine whose launcher runs a start as another account, as a room
 //! does, has a home this node's account can't write, and its launcher
 //! begins each session with no tree in that home whatever folder it
-//! names. There nothing is made and the start begins in that home, as
-//! its sessions with no tree do. Any other machine that can't make the
-//! folder refuses the start, saying why: begun in the person's home, a
-//! session's fence would open all of it.
+//! names. There this node makes nothing. Where the machine declares
+//! the program that makes a sprout's own folder
+//! ([`crate::declared::Trees::own`]), the start's launcher runs it as
+//! that account before the command, which begins in the folder made
+//! ([`super::cut::within_own`]); where it declares none, or the program
+//! fails, the start begins in that home, as its sessions with no tree
+//! do. Any other machine that can't make the folder refuses the start,
+//! saying why: begun in the person's home, a session's fence would
+//! open all of it.
 //!
 //! Nothing takes the folder away when its session ends.
 

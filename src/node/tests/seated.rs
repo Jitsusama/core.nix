@@ -32,6 +32,7 @@ pub(super) fn declares_a_room(socket: &Path) {
     said.costs_money = true;
     said.trees = Some(crate::declared::Trees {
         cut: socket.with_file_name("cut"),
+        own: None,
     });
     // Said by its word, as a node from before the word would read it.
     let mut said = serde_json::to_value(&said).expect("it is JSON");
