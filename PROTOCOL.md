@@ -23506,7 +23506,32 @@ be. Of the record's own fields it holds all but `at`, `step`, `since`,
 read as one; its `key`, `kind`, `heard` and `told` are laid on it after
 and lie outside it. The `machine` kind holds every machine of the
 realm, this one as its last minute's measure found it, each saying
-whether it is `here`. The `message` kind holds each group's latest 100
+whether it is `here`. This one says `first_look_over` too: `false`
+until its node's first look of this boot at the sessions the boot
+before it ended is over, however it ends, and the sessions were
+judged again after it, so each session a line is kept of says its
+`returning` (The Socket); then `true` for as long as the boot
+lasts. A node started to begin none looks at nothing, and says
+`true` once its rows say each return. A node started again in the
+same boot says `true` once its own rows do, without waiting its own
+first look out: the first to say it keeps the boot's id in a file
+beside the lines of its holds, `first-look`, a name no hold's line,
+tree or mark has, so every reader of that folder passes it over, as
+each build before the word does; where that file can't be kept the
+log says so, and a node started again says `true` after its own
+first look. A reader that brings sessions back on this machine, as
+a shell does, takes a session that says no `returning` for one its
+node begins nowhere only once this is `true`: until then the node
+may not have read its lines. A FIRST LOOK MAY LAST MINUTES: it
+begins the sessions one after another, each waiting up to 8 seconds
+for the one before to say it is here, so 28 sessions may take near
+four minutes, and a session that says no `returning` waits that
+out; one that says `returning` is acted on by what it says, at
+once. A node from before the word says neither `true` nor `false`,
+and a reader that finds none tells nothing by it. A watch of the
+machines is told the change at once. It is this machine's word on
+this record alone: no link carries it, and no other machine's
+record says it. The `message` kind holds each group's latest 100
 messages, so a quiet group's last words stay beside a busy one's, and a
 message is heard when it was sent and never changes. The node holds
 each message's `at` in UTC to the millisecond, as
