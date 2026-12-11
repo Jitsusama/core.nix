@@ -4013,4 +4013,34 @@ mod tests {
             "and what is no string among the holds is left out alone"
         );
     }
+
+    // KP0L6A's ruling on that change (R2), 11 December 2026: a
+    // session whose whole entry was no map of words still failed the
+    // whole answer, so one such entry cost every session its words
+    // as one word had. It costs that session alone.
+    #[test]
+    fn an_entry_of_returns_that_is_no_map_of_words_costs_its_session_and_no_other() {
+        let said = serde_json::json!({"Returns": {
+            "lane01": "said-some-later-way",
+            "lane02": {"held_before": ["hold01"]},
+            "lane03": ["hold02"],
+        }});
+        let read = match serde_json::from_value::<Response>(said) {
+            Ok(Response::Returns(read)) => read,
+            other => panic!("the answer is read as one of returns: {other:?}"),
+        };
+        assert_eq!(
+            read["lane02"].held_before,
+            ["hold01"],
+            "a session beside one whose entry can't be read keeps its words"
+        );
+        let wordless = |lane: &str| {
+            read.get(lane)
+                .is_none_or(|one| one.held_before.is_empty() && one.returning.is_none())
+        };
+        assert!(
+            wordless("lane01") && wordless("lane03"),
+            "and an entry that can't be read says neither word: {read:?}"
+        );
+    }
 }
