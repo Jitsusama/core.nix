@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Holds each kit to what its file `made` says, given as pairs KIT WANT:
 # WANT is a count of seconds, which the kit must say as its node reads
-# it, a plain file at its root whose first line is those digits alone,
+# it, a plain file at its root whose one line is those digits alone,
 # or `none`, for a kit that must lay no such file.
 set -euo pipefail
 
@@ -16,8 +16,13 @@ while [[ $# -ge 2 ]]; do
     }
     continue
   fi
-  [[ -f "$kit/made" ]] || {
+  [[ -f "$kit/made" && ! -L "$kit/made" ]] || {
     echo "the kit at $kit lays no plain file made, though its sources were made at $want"
+    exit 1
+  }
+  mapfile -t lines <"$kit/made"
+  [[ ${#lines[@]} -eq 1 ]] || {
+    echo "the kit at $kit lays a file made of ${#lines[@]} lines, not the one its node reads"
     exit 1
   }
   IFS= read -r said <"$kit/made" || {

@@ -3774,9 +3774,14 @@ onLinux {
   # which is how mycelium's node reads it. A count from before 2020
   # began is no date, as an input with edits says 0 or 1, and a kit
   # with none that counts lays no file. Built for this system's
-  # machine, since a kit is read where it stands. It proves what the
-  # kit says, not that the node reads it: core's lock is from before
-  # the node did.
+  # machine, since a kit is read where it stands. A count no seconds
+  # of this age could be, as one in milliseconds is, is refused as the
+  # machine is read, never laid for a kit to outrank every other by.
+  # That the node reads the file is held by lines of the locked
+  # mycelium's src/facts.rs, not by a run: `made_at` opens `made` at a
+  # kit's root, takes its first line and wants digits alone, and one
+  # line fills a kit's `made` from it. A lock whose file lacks one of
+  # the five stops here, for its reader to be read again.
   mycelium-kit-says-when-its-sources-were-made =
     let
       inherit (pkgs.stdenv.hostPlatform) isDarwin;
@@ -3801,8 +3806,25 @@ onLinux {
           else
             lib.splitString " " (toString home.systemd.user.services.mycelium.Service.ExecStart)
         );
+      refused = !(builtins.tryEval (kitOf null 1800000000000)).success;
+      reads = lib.all (line: lib.elem line (lockedLines "facts.rs")) [
+        "    fn made_at(root: &Path) -> Option<i64> {"
+        "        let file = root.join(\"made\");"
+        "        let line = said.split('\\n').next()?;"
+        "            || !line.bytes().all(|byte| byte.is_ascii_digit())"
+        "        made: Kit::made_at(&path),"
+      ];
     in
     pkgs.runCommandLocal "mycelium-kit-says-when-its-sources-were-made" { } ''
+      ${lib.optionalString (!refused) ''
+        echo "a machine that says its sources were made at a count of milliseconds was taken"
+        exit 1
+      ''}
+      ${lib.optionalString (!reads) ''
+        echo "the locked mycelium's src/facts.rs lacks a line this check holds its reader of a"
+        echo "kit's file made to: read made_at again, then the five lines here"
+        exit 1
+      ''}
       bash ${./tests/kit-says-when-made.sh} \
         ${kitOf 1700000000 null} 1700000000 \
         ${kitOf 1700000000 1800000000} 1800000000 \

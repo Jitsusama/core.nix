@@ -722,7 +722,7 @@ in
       description = kitDescription;
     };
     kitSourcesMade = lib.mkOption {
-      type = lib.types.nullOr lib.types.ints.unsigned;
+      type = lib.types.nullOr (lib.types.ints.between 0 99999999999);
       default = null;
       example = 1796947200;
       description = ''
@@ -739,6 +739,9 @@ in
         the default, leaves the mycelium's date alone. A count from
         before 2020 began is taken as no date, as an input with edits
         says 0 or 1, and where neither counts the kit says none. A
+        count of a hundred billion or more is refused: no seconds of
+        this age count so many, and one in milliseconds would rank
+        its kit over every other. A
         later date moves each kit's path, one of its node's words: on
         Linux it takes hold at the node's next start, and on a Mac the
         switch starts the node again.
