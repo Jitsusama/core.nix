@@ -94,8 +94,9 @@ to an area, each a module of `tests.rs` that shares its helpers:
   not present within its patience is refused naming it, the node
   ending nothing it can't see. The cell that sprouted it ends it
   through the worker socket from the hold it sprouted it from, which
-  ends no hold here, no other cell's start, none sprouted from
-  another hold and nothing the book never kept.
+  ends no other cell's start, none sprouted from another hold, not
+  its own hold and nothing the book never kept; the refusal ends
+  with the asks that do end a hold.
 - `ends_with.rs`: which sprouts end with the hold they came from.
   Those of a hold the person ended end with it. Those of a hold gone
   with no end asked, as a seat carried to another room goes, of one

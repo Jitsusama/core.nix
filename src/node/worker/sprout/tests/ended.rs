@@ -255,10 +255,12 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     let end = |held: &str| json!({"EndStarted": {"held": held}});
     let none_from = |address: &str, held: &str, below: &str| {
         json!({"Err": format!(
-            "this node's book names no lane held as {held} on a room beside skiff that \
-             {address} sprouted from {below}, so nothing is ended: a cell ends here the \
-             lane it sprouted beside from the hold it still runs in, and its own hold by \
-             holds self end"
+            "this node's book names no lane held as {held}, here or on a room beside \
+             skiff, that {address} sprouted from {below}, so nothing is ended: a cell \
+             ends a lane it sprouted from the hold it still runs in with `mycelium holds \
+             <id> end`, the id its sprout was answered, and its own hold with `mycelium \
+             holds self end`; any other hold isn't this cell's to end: tell your \
+             orchestrator, as a finding"
         )})
     };
     let none = |address: &str, held: &str| none_from(address, held, "5e551011");
@@ -284,17 +286,14 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
         "asked of tern for that cell, as its start's starter"
     );
 
-    // A lane it sprouted below its own hold, here, is no start beside,
-    // nor is its own hold, one the book never kept or what is no id.
-    let below = sprouts(&room, json!({"words": ["Look"]}))
-        .await
-        .expect("it sprouts below its hold");
-    assert_eq!(below.machine, "skiff", "begun here");
-    for held in [below.held.as_str(), "5e551011", "0a0a0a0a", "../7e7e7e7e"] {
+    // Its own hold, one the book never kept and what is no id are no
+    // lanes it sprouted. One it sprouted below its own hold is, and
+    // ends (`ends_with.rs`).
+    for held in ["5e551011", "0a0a0a0a", "../7e7e7e7e"] {
         assert_eq!(
             asks_socket(&room, &end(held)).await,
             none("4UHC5Q", held),
-            "{held} is no lane it sprouted beside"
+            "{held} is no lane it sprouted"
         );
     }
     assert_eq!(ended_for(&ends).len(), 1, "and tern is asked no more");
@@ -478,10 +477,12 @@ async fn a_shared_lane_beside_is_said_so_to_no_cell_but_its_starter() {
     let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
     assert_eq!(
         ended["Err"],
-        "this node's book names no lane held as 7e7e7e7e on a room beside skiff that \
-         7WRKR9 sprouted from 5e551011, so nothing is ended: a cell ends here the lane \
-         it sprouted beside from the hold it still runs in, and its own hold by holds \
-         self end",
+        "this node's book names no lane held as 7e7e7e7e, here or on a room beside \
+         skiff, that 7WRKR9 sprouted from 5e551011, so nothing is ended: a cell ends a \
+         lane it sprouted from the hold it still runs in with `mycelium holds <id> end`, \
+         the id its sprout was answered, and its own hold with `mycelium holds self \
+         end`; any other hold isn't this cell's to end: tell your orchestrator, as a \
+         finding",
         "{ended}"
     );
     assert_eq!(ended_for(&ends), vec![], "and tern is asked nothing");
