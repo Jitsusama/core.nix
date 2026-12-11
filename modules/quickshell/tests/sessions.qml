@@ -302,7 +302,7 @@ ShellRoot {
             root.markWhen];
         expect("the want bell sounds but while the shell or the node's mark says him away",
             JSON.stringify(bellsHeard) === "[0,1,[true,1,true],[false,2,true],[true,2,true],"
-                + '[false,3,true],["here_mark"]]',
+                + '[false,3,true],["here_mark","first_look_over"]]',
             JSON.stringify(bellsHeard));
         // Marked here and the shell saying him away again, its keys still: held as the mark
         // holds it, and said apart in the journal, so each silence is counted by itself.

@@ -39,5 +39,11 @@
   by that very word, nor one whose id every object has a name for, and with no realm none
   is said held; and his press joining a boot's own walk takes over each that walk holds
   queued and untold where it stood and tells each it had begun untold, said in the journal,
-  where a list that isn't his press, or is untold itself, takes none and tells none
+  where a list that isn't his press, or is untold itself, takes none and tells none; and who
+  brings back a session a boot ended is read off its entry as one of four, its node, the
+  shell, his press alone or nothing here, any other word as nobody's, so a boot's own walk
+  brings none that ran in a fence, his press does, neither brings one nothing here may begin,
+  only one its node begins is asked no start, and a boot's walk waits on its node's first
+  look only while this machine's own record says it isn't over and one held here says no
+  return
 ''

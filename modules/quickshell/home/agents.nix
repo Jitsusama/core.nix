@@ -13,6 +13,7 @@
   # Run in a join's window by Sessions.qml, to say how its words ended.
   "join-ends.sh"
   "SessionLines.js"
+  "SessionReturns.js"
   "SessionTalks.js"
   "SessionStarts.js"
   "SessionWindows.js"
