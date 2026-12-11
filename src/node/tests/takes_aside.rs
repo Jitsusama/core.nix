@@ -161,6 +161,10 @@ async fn a_passing_dials_no_machine_standing_aside() {
 #[tokio::test(start_paused = true)]
 async fn a_take_waits_for_a_link_let_rest_though_another_way_to_it_says_stopped_again() {
     let at_rest = link::at_rest::AtRest::default();
+    // Two ways to wren are kept: the one whose link rests, and the
+    // one that stands aside.
+    let _rests = at_rest.kept(|| Some("wren".to_owned()));
+    let _stands = at_rest.kept(|| Some("wren".to_owned()));
     at_rest.ask("wren", "nothing is on it");
     at_rest.taken("wren", 7).expect("wren is at rest");
     let aside = at_rest.aside().stands("wren");
@@ -173,7 +177,9 @@ async fn a_take_waits_for_a_link_let_rest_though_another_way_to_it_says_stopped_
     };
     // The take has the way aside dialled once more, and its way in
     // says the machine is stopped again at once.
-    aside.named().await;
+    tokio::time::timeout(PATIENCE, aside.named())
+        .await
+        .expect("the take has the way aside dialled once more");
     let _again = at_rest.aside().stands("wren");
 
     assert_eq!(
@@ -184,6 +190,78 @@ async fn a_take_waits_for_a_link_let_rest_though_another_way_to_it_says_stopped_
     assert!(
         began.elapsed() >= link::starts::DIALLED_WITHIN,
         "it waits for the link let rest as long as any ask of it does: {:?}",
+        began.elapsed()
+    );
+}
+
+// Council 000138 (F1, F7, F11, F15) on the head that had a take wait
+// for a link let rest: that wait was held by the rest's dial alone,
+// which is remembered a minute. With one way to a machine, its link
+// let rest and the machine stopped meanwhile, an ask dialled the
+// rest, the way said stopped and stood aside, and a take inside that
+// minute then waited the whole of its patience for a link no way
+// was left to bring.
+#[tokio::test(start_paused = true)]
+async fn a_take_waits_no_longer_for_a_link_let_rest_once_its_only_way_says_stopped_again() {
+    let at_rest = link::at_rest::AtRest::default();
+    let _way = at_rest.kept(|| Some("wren".to_owned()));
+    at_rest.ask("wren", "nothing is on it");
+    at_rest.taken("wren", 7).expect("wren is at rest");
+    assert!(
+        at_rest.dial("wren", "a start names it"),
+        "an ask dials it out of its rest"
+    );
+    // Its way dialled, and its way in said the machine is stopped.
+    let aside = at_rest.aside().stands("wren");
+    let asks = Asks::default().resting(at_rest.clone());
+
+    let began = tokio::time::Instant::now();
+    let taking = {
+        let asks = asks.clone();
+        tokio::spawn(async move { asks.take("wren", take()).await })
+    };
+    tokio::time::timeout(PATIENCE, aside.named())
+        .await
+        .expect("the take has its way dialled once more");
+    let _again = at_rest.aside().stands("wren");
+
+    assert_eq!(
+        taking.await.expect("the take is answered"),
+        unreached(),
+        "its only way says stopped again, so it is answered as of any machine none reaches"
+    );
+    assert!(
+        began.elapsed() < link::starts::DIALLED_WITHIN,
+        "and waits no longer than its way in takes to say so: {:?}",
+        began.elapsed()
+    );
+}
+
+// The same minute, of an ask that is no take and dials no way aside:
+// it waited the whole of its patience too, for a link whose only way
+// stood aside and was dialled by nothing.
+#[tokio::test(start_paused = true)]
+async fn an_ask_waits_for_no_link_let_rest_whose_only_way_stands_aside() {
+    let at_rest = link::at_rest::AtRest::default();
+    let _way = at_rest.kept(|| Some("wren".to_owned()));
+    at_rest.ask("wren", "nothing is on it");
+    at_rest.taken("wren", 7).expect("wren is at rest");
+    assert!(
+        at_rest.dial("wren", "a start names it"),
+        "an ask dials it out of its rest"
+    );
+    let _aside = at_rest.aside().stands("wren");
+    let asks = Asks::default().resting(at_rest.clone());
+
+    let began = tokio::time::Instant::now();
+    let stood = asks.stood("wren").await;
+    assert!(
+        stood.is_err(),
+        "no link reaches it, so it is answered as of any machine none reaches: {stood:?}"
+    );
+    assert!(
+        began.elapsed() < link::starts::DIALLED_WITHIN,
+        "and waits for no link that no way is left to bring: {:?}",
         began.elapsed()
     );
 }
