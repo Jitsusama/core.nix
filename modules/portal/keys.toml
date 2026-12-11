@@ -72,6 +72,25 @@ does = "Give the keys to the cell"
 act = "append"
 group = "cells"
 
+# Vim's other keys that begin typing: a cell has one place to type,
+# so each gives it the keys as i does.
+[[key]]
+chord = "I"
+does = "Give the keys to the cell"
+act = "insert-at-start"
+group = "cells"
+
+[[key]]
+chord = "A"
+does = "Give the keys to the cell"
+act = "append-at-end"
+group = "cells"
+
+[[key]]
+chord = "g i"
+does = "Give the keys to the cell"
+group = "cells"
+
 [[key]]
 chord = "Return"
 does = "Give the keys to the cell"

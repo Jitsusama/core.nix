@@ -1302,6 +1302,25 @@ impl Modes {
         Some(does)
     }
 
+    /// Whether a key begins typing, as one of Vim's does on a line:
+    /// `i`, `a` and Return, `I` and `A` as the two (his portal's
+    /// journal of 11 December 2026 holds `I` twice and `g i` once
+    /// said not to be here as he went to type), and `i` after a `g`,
+    /// Vim's pair to type on where he last typed, which over a cell
+    /// is its one prompt. The pair types nothing while he selects,
+    /// as his editor's doesn't, and is spent there as one of no work.
+    fn types(&self, first: Option<char>, key: &KeyEvent) -> bool {
+        let begins = match first {
+            Some('g') => key.code == KeyCode::Char('i') && self.selects.is_none(),
+            Some(_) => false,
+            None => matches!(
+                key.code,
+                KeyCode::Char('i' | 'a' | 'I' | 'A') | KeyCode::Enter
+            ),
+        };
+        begins && key.modifiers.difference(KeyModifiers::SHIFT).is_empty()
+    }
+
     fn normal(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         self.note = None;
         self.counts = false;
@@ -1359,6 +1378,9 @@ impl Modes {
             // And its pair for the last selection again, which takes
             // no count there either: one typed is spent.
             (Some('g'), KeyCode::Char('v')) if plain => vec![Does::Reselect],
+            // Every key of Vim's that begins typing on a line types
+            // here, since a cell has one place to type (`types`).
+            _ if self.types(first, key) => self.gives(key.code, now),
             // Vim's own keys from heading to heading of a page, which
             // here go from part to part of the cell's screen.
             (Some(way @ (']' | '[')), KeyCode::Char(again)) if plain && again == way => {
@@ -1414,7 +1436,6 @@ impl Modes {
                 self.selects = Span::begun_by(key);
                 self.selects.map(Does::Select).into_iter().collect()
             }
-            (_, KeyCode::Char('i' | 'a') | KeyCode::Enter) if plain => self.gives(key.code, now),
             (_, KeyCode::Char(':')) if plain => {
                 self.commands(None);
                 vec![]
@@ -3667,8 +3688,9 @@ mod tests {
             [Does::Go(Motion::Down, 1)],
             "a count ran on through a pair it had no part in"
         );
-        // A key with work of its own does none of it after a g.
-        for spent in ['w', 'j', 'i', ':', 'G', 'Z'] {
+        // A key with work of its own does none of it after a g: `a`
+        // types nothing there, though `g i` is a pair that does.
+        for spent in ['w', 'j', 'a', ':', 'G', 'Z'] {
             let mut modes = normal();
             assert_eq!(pressed(&mut modes, &[letter('g'), letter(spent)]), []);
             assert_eq!(modes.mode, Mode::Normal, "g {spent} left Normal");
