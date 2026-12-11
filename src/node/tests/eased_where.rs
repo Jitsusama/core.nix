@@ -263,3 +263,31 @@ async fn a_carry_that_fails_between_two_looks_holds_its_machine_from_the_next() 
         "and the first look after says what holds tern: {after:?}"
     );
 }
+
+// What the hold above must leave be: a carry that failed at its push
+// or its share, before any start was asked where it went, or at its
+// close; one that failed where it went longer ago than the half
+// hour; one that failed at another machine; and one another asker
+// made say nothing of tern now, so the look carries there as it did.
+#[tokio::test]
+async fn a_failure_that_says_nothing_of_a_machine_now_holds_no_carry_to_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let own = ease::by("skiff");
+    for (case, (by, to), ordered, failed) in [
+        ("at its push", (own.as_str(), "tern"), 20, ("push", 8)),
+        ("at its share", (own.as_str(), "tern"), 20, ("share", 8)),
+        ("at its close", (own.as_str(), "tern"), 20, ("close", 8)),
+        ("long ago", (own.as_str(), "tern"), 50, ("start", 45)),
+        ("elsewhere", (own.as_str(), "osprey"), 20, ("start", 8)),
+        ("another's", ("QUAY", "tern"), 20, ("start", 8)),
+    ] {
+        let socket = dir.path().join(case).join("work.sock");
+        let (lines, _) = looks_after_a_failure(&socket, (by, to), ordered, &[failed]).await;
+        let last = lines.last().expect("a line");
+        assert_eq!(
+            (&last["choice"], &last["to"]),
+            (&json!("carry"), &json!("tern")),
+            "{case}: tern takes the next: {lines:?}"
+        );
+    }
+}

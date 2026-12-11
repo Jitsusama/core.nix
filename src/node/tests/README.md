@@ -388,6 +388,8 @@ areas sharing one would hide one from a reader:
   as each look reads it: a start refused outright, and one a room
   answered began none, among them; and a carry failing between two
   looks of one node holds its machine from the next.
+  A failure at its push, its share or its close, one longer ago,
+  one at another machine and another asker's hold nothing.
 - `room_given.rs`: a room's own carry held to what its own disk says
   the room beside would refuse the seat's start for. Its carry
   refuses, and its look passes over every room for, a quest the room
