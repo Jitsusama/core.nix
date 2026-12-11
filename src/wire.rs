@@ -2772,19 +2772,48 @@ pub enum DialTurn {
 
 /// What a session's own machine's node says of it for a link to
 /// carry beside its presence ([`Request::Returns`]): the two words of
-/// its row that only that node can say.
+/// its row that only that node can say. Either in a shape this build
+/// can't read, as a later node may say it, is read as none said: it
+/// costs that word and no other, of its session or of another the
+/// answer names.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Returned {
     /// The holds it stood in before the one it stands in now, newest
     /// first, as its row says them ([`Session::held_before`]).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "holds_before_read"
+    )]
     pub held_before: Vec<String>,
     /// How its return after a boot stands, as its row says it
     /// ([`Session::returning`]), without the node's own sentence
     /// (`said`): that is for a hand on its machine, and crosses no
     /// link.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "return_read"
+    )]
     pub returning: Option<Returning>,
+}
+
+/// The holds a node's answer says a session stood in before, read so
+/// that a shape this build can't read costs the word and not the
+/// answer: anything but a list is none, and anything in it but a
+/// string is left out.
+fn holds_before_read<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<String>, D::Error> {
+    let serde_json::Value::Array(ids) = serde_json::Value::deserialize(from)? else {
+        return Ok(Vec::new());
+    };
+    let said = |id: &serde_json::Value| id.as_str().map(str::to_owned);
+    Ok(ids.iter().filter_map(said).collect())
+}
+
+/// How a node's answer says a session's return stands, read so that
+/// a shape this build can't read is none said.
+fn return_read<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<Returning>, D::Error> {
+    Ok(serde_json::from_value(serde_json::Value::deserialize(from)?).ok())
 }
 
 impl Returned {
