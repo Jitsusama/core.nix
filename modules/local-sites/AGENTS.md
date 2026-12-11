@@ -33,7 +33,9 @@ What holds it together:
 - **A page reads and never acts.** A feed passes only reads (a watch, a
   list, a get, the daemon's health) and refuses the rest
   ([`src/gate.rs`][gate]). Records come trimmed to the kinds and fields
-  declared; health comes as the daemon gives it. The server answers only
+  declared, a field by its name at a record's top and whole, whatever
+  the daemon tells inside it; health comes as the daemon gives it. The
+  server answers only
   its own names on loopback, and opens a feed only to a request naming a
   page of its own as its origin. A browser can't forge that, but any
   process on this machine can. Any page here, documents included, can
@@ -124,12 +126,14 @@ What holds it together:
    (forage behind a mycelium realm, Code behind repository roots), so a
    machine without the daemon neither mounts nor lists it. A page whose
    daemon a machine may lack, as the network page and the disk's are
-   mounted everywhere, says it isn't live and why, as the kit's
-   `status.ts` words it, rather than failing, and where it draws nothing
-   says in its own words what is missing, as the disk's says no
-   disk-account daemon runs on this machine. Its feed asks at the socket
-   its daemon's unit listens on, read from one file where the daemon's
-   module keeps one, as the disk's reads
+   mounted wherever the sites are imported, says it isn't live and why,
+   as the kit's `status.ts` words it, rather than failing, and where it
+   draws nothing says in its own words what is missing, as the disk's
+   says no disk-account daemon runs on this machine: one that imports
+   the sites without the daemon's module, which the workstation role
+   brings beside them, or one whose socket is gone. Its feed asks at
+   the socket its daemon's unit listens on, read from one file where
+   the daemon's module keeps one, as the disk's reads
    `modules/disk-account/socket.nix`, never typed a second time.
    `home.nix` may not pass 800 lines, so a page whose declaration would
    take it there keeps its mount, row and feed in a file of its own that

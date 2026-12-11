@@ -52,9 +52,11 @@ so does the murmurs page ([`modules/mycelium/murmurs`][murmurs]), served at
 `/web/`, where the home has always listed it. The disk's page
 ([`modules/disk-guard/site`][disk]), served at `/disk/`, accounts for every
 gigabyte on a disk, fed by the disk-account daemon. It is declared on
-every machine, in [`disk.nix`][disk-nix], as the network page is: one
-that runs no such daemon, as a Mac, has the page all the same, and the
-page says so.
+every machine that imports the local sites, in [`disk.nix`][disk-nix],
+as the network page is: one that imports them without the daemon's
+module, which the workstation role brings beside them, or one whose
+socket is gone, has the page all the same, and the page says no such
+daemon runs there.
 
 The build also writes the strip every one of Joel's sites opens with,
 straight after the page's skip link: the way home and that the page is an

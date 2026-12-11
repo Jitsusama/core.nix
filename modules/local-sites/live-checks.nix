@@ -238,14 +238,15 @@ onLinux {
   # head shows, a second disk as a place to go and one no longer told said
   # so, within its budget, and the web-design skill's page checks passing
   # at two widths in both looks with nothing logged. The feed is the one
-  # disk.nix declares on every machine,
+  # disk.nix declares,
   # so the server under test passes the page what a machine's does: each
   # field the feed declares and none it holds back (disk-fields.nix), of a
   # day that tells them all, which the test hears on the wire. That those
-  # two lists are the daemon's fields and the page's needs no browser, and
-  # is checks.nix's to hold. What is inside a declared field is passed as
-  # told: only the daemon keeps a name out of one, and the test holds the
-  # page to drawing none it is told. Chromium builds only on Linux.
+  # two lists are the fields at the top of the daemon's record and the
+  # page's needs no browser, and is checks.nix's to hold. What is inside
+  # a declared field is passed as told: only the daemon keeps a name out
+  # of one, and the test holds the page to drawing none it is told.
+  # Chromium builds only on Linux.
   disk-site-reads-live =
     let
       page = sites.localSite {

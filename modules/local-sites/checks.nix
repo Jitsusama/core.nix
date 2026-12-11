@@ -232,10 +232,14 @@ import ./ask-checks.nix args
   # (modules/disk-account/src/serve/tests/tells.rs), and each field of the
   # record as the daemon's suite has it served, where what the daemon adds
   # as it serves is too (modules/disk-guard/site/tests/daemons-record.json).
-  # So a field the daemon comes to tell is on no reader's feed, and fails
-  # here, until someone names it in one of the lists; and neither list
-  # names a field no record has. A record's key is in neither: every feed
-  # passes it.
+  # So a field the daemon comes to tell at a record's top is on no
+  # reader's feed, and fails here, until someone names it in one of the
+  # lists; and neither list names a field no record has. Each line of the
+  # guard's list is cut to its top name, since the server trims by that
+  # alone: a field the daemon comes to tell inside one the feed passes
+  # fails nothing here and is on the feed, where the daemon's own table
+  # (modules/disk-account/src/serve/told.rs) is still the only gate. A
+  # record's key is in neither list: every feed passes it.
   disk-feed-decides-each-field-the-daemon-tells =
     let
       lists = "modules/local-sites/disk-fields.nix";
@@ -284,9 +288,14 @@ import ./ask-checks.nix args
   # The disk's feed passes each field the disk's page reads off a record
   # at its top (modules/disk-guard/site/model.ts and kept.ts) and no other,
   # as a machine declares it: nothing the page draws goes missing live,
-  # and nothing reaches the feed's other readers for no page's sake. The
-  # page's own tests hand it records whole, so they can't see a field the
-  # feed drops. A record's key is always passed.
+  # and no field at a record's top reaches the feed's other readers for
+  # no page's sake. Inside a field it passes the feed keeps nothing back,
+  # so what the daemon tells there that no part of the page reads is on
+  # the feed all the same. This finds a read by how the page's code
+  # spells one off `record`; that a field read any other way is passed
+  # too is a case of the page's own to hold, over the daemon's record
+  # trimmed to these fields (modules/disk-guard/site/tests/daemon.test.ts).
+  # A record's key is always passed.
   disk-feed-passes-what-its-page-reads-and-no-more =
     let
       read = lib.unique (

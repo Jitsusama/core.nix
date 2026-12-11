@@ -3,16 +3,22 @@
 # passes the field to its readers, or holds it back. disk.nix declares
 # `fields` on the feed. Both lists are written by hand, on purpose: any
 # page here and any process on the machine can read a feed, so a field
-# the daemon comes to tell reaches none of them until someone decides it
-# here. Two checks keep the lists from drifting (checks.nix):
-# disk-feed-decides-each-field-the-daemon-tells holds every field of the
-# daemon's record to exactly one of them, and
+# the daemon comes to tell at a record's top reaches none of them until
+# someone decides it here. Two checks keep the lists from drifting
+# (checks.nix): disk-feed-decides-each-field-the-daemon-tells holds every
+# field at the top of the daemon's record to exactly one of them, and
 # disk-feed-passes-what-its-page-reads-and-no-more holds `fields` to what
-# the page reads. A record's key is in neither: every feed passes it,
-# whatever it declares.
+# the page reads off a record's top. Nothing here decides what is inside
+# a field: one that is passed is passed whole, so a field the daemon
+# comes to tell inside it reaches every reader undecided, and there the
+# daemon's own table (modules/disk-account/src/serve/told.rs, held to the
+# guard's list) is still the only gate. The daemon tells no path and no
+# folder's name there. A record's key is in neither list: every feed
+# passes it, whatever it declares.
 {
-  # Each field the disk's page reads off a record
-  # (modules/disk-guard/site/model.ts and kept.ts), and no other.
+  # Each field the disk's page reads off a record's top
+  # (modules/disk-guard/site/model.ts and kept.ts), and no other. Each is
+  # passed whole, with whatever the daemon tells inside it.
   fields = [
     "size_bytes"
     "free_bytes"

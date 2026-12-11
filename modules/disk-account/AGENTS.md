@@ -105,8 +105,12 @@ held for them.
   until the two agree, so change them together. The page's feed
   decides each field at that record's top by hand, as passed or as
   held back (`modules/local-sites/disk-fields.nix`), and a check
-  fails until a field told here is in one of the two lists: it
-  reaches no reader of the feed until someone passes it there.
+  fails until a field told at the top is in one of the two lists:
+  it reaches no reader of the feed until someone passes it there.
+  The feed decides nothing deeper. A field told inside one it passes
+  reaches every reader of the feed, any page and any process on the
+  machine, the moment `told.rs` tells it: there the table is the
+  only gate, so tell no path and no folder's name in one.
 - The cases ([`src/serve/tests.rs`][tests]) ask over a real socket, each
   with a folder of its own for a disk, and set what the daemon reads:
   the time, what a disk holds at a glance and, where a case is of when

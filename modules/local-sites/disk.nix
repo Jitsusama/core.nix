@@ -9,11 +9,12 @@
 # importing its module (modules/disk-account/home.nix), as the
 # workstation role does for every account of a NixOS machine: systemd then
 # holds the socket from login and starts the daemon at the first ask
-# there. Where none runs, as on a Mac, whose guard counts no classes, the
-# page is mounted and listed all the same and says that no disk-account
-# daemon runs on this machine; where one runs and doesn't answer it says
-# so, or, where it has heard the account, keeps what it drew and says
-# since when that isn't live.
+# there. A machine that imports the sites without that module, which the
+# workstation role brings beside them, or one whose socket is gone, has
+# the page mounted and listed all the same, and the page says that no
+# disk-account daemon runs on this machine; where one runs and doesn't
+# answer it says so, or, where it has heard the account, keeps what it
+# drew and says since when that isn't live.
 {
   config,
   lib,
@@ -33,7 +34,13 @@ in
   config.jitsusama.local-sites = {
     # Every gigabyte on a disk as a ship's hold in section. The water
     # outside the hull says how full the disk is, so the page wears the hue
-    # the theme gives what speaks for itself.
+    # the theme gives what speaks for itself. No option chooses it: it is
+    # mounted wherever the sites are. So with the daemon on a machine, the
+    # feed below puts the account's figures on the loopback for any process
+    # of any account and any page of this origin, as every feed does, while
+    # the daemon's socket itself stays the account's alone. A Mac serves no
+    # sites, this page among them: their server is a Linux user service
+    # and nothing else (home.nix).
     mounts.disk = sites.localSite {
       name = "disk";
       src = ../disk-guard/site;
@@ -62,32 +69,38 @@ in
     # as the daemon tells it, with when its own figures were read. Any page
     # here and any process on the machine can read a feed, and its list of
     # fields is the one gate between them and the daemon that doesn't
-    # depend on the daemon. So the list is written by hand
-    # (disk-fields.nix): the fields the page reads and no other, with each
-    # field the daemon tells that the feed holds back named beside them, and
-    # why. Today it holds back the swap files' sizes and when the guard
-    # last measured what holds the disks, neither of which the page draws,
-    # and whatever a daemon comes to tell that nobody has decided: the
-    # answer's `schema`, the `path` asked of, or a field added tomorrow.
-    # Two checks hold the lists, to every field the daemon's record has and
-    # to what the page reads (checks.nix). What the list names is whole
-    # fields: each is passed as the daemon told it, whatever is inside, so
-    # the feed keeps nothing out of a field it passes. A record's key the
-    # feed always passes, whatever the list names, and the key is
-    # `disk-account:` then the disk's mount, which the page draws where it
-    # says which disk it shows: the one place a record tells, and so a
-    # mount under an account's folder would carry that folder's name.
-    # Keeping places out of the rest is the daemon's to do, by its table
-    # and the cases that hold it (modules/disk-account/src/serve/told.rs):
-    # it tells no path but the mount its key names, no class's roots and no
-    # folder's or root's own name, the count's notes as how many they are
-    # and unread budgets as a yes or no, where the command's answer holds a
-    # path in each, and a word that holds a slash as nothing. What it does
-    # tell by name is what a machine declares, its classes and its kinds of
-    # root, and the kernel's names for its drives. The page for its part
-    # reads no field that would hold a place, so a daemon that told one
-    # inside a field the feed passes would have it on the feed and still
-    # not on the page, which its tests hold (modules/disk-guard/site/tests).
+    # depend on the daemon. It is a gate at a record's top and no deeper:
+    # the server trims a record by the names of its top fields, and passes
+    # each field the list names whole, as the daemon told it. So the list
+    # is written by hand (disk-fields.nix): the fields the page reads off a
+    # record's top and no other, with each field the daemon tells there
+    # that the feed holds back named beside them, and why. Today it holds
+    # back the swap files' sizes and when the guard last measured what
+    # holds the disks, neither of which the page draws, and whatever a
+    # daemon comes to tell at a record's top that nobody has decided: the
+    # answer's `schema`, the `path` asked of, or a field added there
+    # tomorrow. Two checks hold the lists, to every field the daemon's
+    # record has at its top and to what the page reads off it there
+    # (checks.nix), and neither decides anything nested. Inside a field the
+    # feed passes, the daemon's own table is still the only gate
+    # (modules/disk-account/src/serve/told.rs, which the daemon's suite
+    # holds to the guard's list of its answer's fields): a field the daemon
+    # comes to tell there is on the feed with no decision made here, and
+    # some it tells there today no part of the page reads. The daemon tells
+    # no path and no folder's name there: no path but the mount its key
+    # names, no class's roots and no folder's or root's own name, the
+    # count's notes as how many they are and unread budgets as a yes or no,
+    # where the command's answer holds a path in each, and a word that
+    # holds a slash as nothing. What it does tell by name is what a machine
+    # declares, its classes and its kinds of root, and the kernel's names
+    # for its drives. A record's key the feed always passes, whatever the
+    # list names, and the key is `disk-account:` then the disk's mount,
+    # which the page draws where it says which disk it shows: the one place
+    # a record tells, and so a mount under an account's folder would carry
+    # that folder's name. The page for its part reads no field that would
+    # hold a place, so a daemon that told one inside a field the feed
+    # passes would have it on the feed and still not on the page, which
+    # its tests hold (modules/disk-guard/site/tests).
     # The socket is the daemon's own word for where it answers, under the
     # account's runtime folder: the value its unit listens on, read from
     # the one file both read rather than written here a second time.

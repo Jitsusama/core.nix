@@ -44,20 +44,24 @@ key, and the page draws the mount where it says which disk it shows.
 
 `disk.nix` declares the fields the feed passes, each whole, from a list
 written by hand (`modules/local-sites/disk-fields.nix`): the fields the
-page reads off a record, and no other. Beside it there is the list of
-fields the daemon tells that the feed holds back, each with its reason:
-the swap files' sizes and when the guard last measured what holds the
-disks, which the page draws nothing from, and the record's kind. Two
-checks that need no browser hold the pair:
+page reads off a record's top, and no other. Beside it there is the list
+of fields the daemon tells there that the feed holds back, each with its
+reason: the swap files' sizes and when the guard last measured what
+holds the disks, which the page draws nothing from, and the record's
+kind. Two checks that need no browser hold the pair:
 `disk-feed-decides-each-field-the-daemon-tells`, that every field the
 daemon's record has at its top is in exactly one of the lists and
 neither names another, and
 `disk-feed-passes-what-its-page-reads-and-no-more`, that the fields
 passed are those `model.ts` and `kept.ts` read off `record`. So a field
-the daemon comes to tell reaches no reader of the feed until it is
-decided there, and a `path`, should a daemon come to tell one, is held
-back with the rest. What the tests here hold of places is therefore the
-page's half: it reads no field that
+the daemon comes to tell at a record's top reaches no reader of the feed
+until it is decided there, and a `path`, should a daemon come to tell
+one, is held back with the rest. Both decide a record's top and nothing
+nested, as the server trims: inside a field the feed passes, the
+daemon's own table (`modules/disk-account/src/serve/told.rs`, held to
+the guard's list) is still the only gate, and the daemon tells no path
+and no folder's name there. What the tests here hold of places is
+therefore the page's half: it reads no field that
 would hold one, so a record that does carry a path, a class's roots or a
 folder's name, as an older daemon's might, reads into no account and is
 drawn nowhere. That the daemon tells none is its own suite's to hold.

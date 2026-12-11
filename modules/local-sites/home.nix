@@ -39,9 +39,9 @@
 #
 # disk/ accounts for every gigabyte on a disk, watched live from the
 # disk-account daemon (modules/disk-guard/site). Its mount, row and feed are
-# declared in disk.nix, which this imports, on every machine, as the
-# network page's are here: a machine that runs no such daemon has the page
-# all the same, and the page says so.
+# declared in disk.nix, which this imports, on every machine that imports
+# the sites, as the network page's are here: one that runs no such daemon
+# has the page all the same, and the page says so.
 #
 # code/ draws every repository on the disk, watched live from the repos
 # daemon (modules/repos), and the cells at work in them from the node. Its

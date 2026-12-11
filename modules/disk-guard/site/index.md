@@ -25,7 +25,8 @@ terminal says the same account.
   before midnight is yesterday's by morning. When the daemon or the
   sites' server can't be reached, it says since when and why, and keeps
   showing how things stood then. On a machine that runs no disk-account
-  daemon, as a Mac, it says so and draws no disk.
+  daemon it says so and draws no disk, and where a daemon it never heard
+  isn't answering it says why.
 - **Which disk, where it could be mistaken:** the disks the guard
   accounts for, each by its mount and how full it is, over the hold. They
   show where there is more than one, where the one shown isn't `/`, and
@@ -85,6 +86,9 @@ many notes the count had; `swap_files`, each swap file's size and what
 of it is in use, which the page draws nothing from; `swap_peaks` and
 `written`, by the day, each drive under the kernel's name for it; and
 `store`, what keeps the Nix store, each kind by its name. The feed
-passes the page only the fields it reads, so one it draws nothing from
-is on no feed. What the notes say, and why budgets went unread,
+decides a record by the fields at its top: it passes those the page
+reads, each whole, and holds the others back. What is inside a field
+it passes is as the daemon tells it, which is more than the page reads
+and never a path or a folder's name. What the notes say, and why
+budgets went unread,
 `disk-guard account` says in a terminal.

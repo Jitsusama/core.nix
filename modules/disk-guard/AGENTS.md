@@ -1236,25 +1236,40 @@ or launchd, and [`home.nix`][2] the account's.
   by importing its module (modules/disk-account/home.nix), as the
   workstation role does for every account of a NixOS machine: systemd
   then holds that socket from login and starts the daemon at the first
-  ask there. On a machine that runs none, as a Mac, whose guard counts
-  no classes, the socket isn't there, and the page says no disk-account
-  daemon runs on this machine and draws no disk; its standing line says
-  only that none is here to reach, since the server's reason, the
-  socket's whole path, takes lines the head keeps no room for. Where one runs and
-  doesn't answer, the page says it isn't answering, or, where it has
-  heard the account, keeps what it drew and says since when that isn't
-  live.
-  The feed passes the fields the page reads and no other, from a list
-  written by hand beside the list of those the daemon tells that it
-  holds back, each with its reason (modules/local-sites/disk-fields.nix).
-  Two checks hold the pair, to every field the daemon's record has at
-  its top (the guard's own list of them,
-  `tests/guard/account_fields.txt`, and what the daemon adds as it
-  serves) and to what the page reads, so a field added to the account
-  reaches no reader of the feed until it is decided there; and the
-  page's tests read and draw the record as the daemon's own suite has it
-  served (`site/tests/daemons-record.json`), which a case of the
-  daemon's holds to what it serves. A feed can be read by any page and
+  ask there. On a machine that imports the sites without that module,
+  which the workstation role brings beside them, or one whose socket is
+  gone, the page says no disk-account daemon runs on this machine and
+  draws no disk, and the line under its head says only that the account
+  shows on a machine that runs its daemon: it names no command, since
+  such a machine needn't have the guard's. The page tells that machine
+  by the server's own line for a socket it couldn't reach, ending in the
+  kernel's number for one that isn't there, so a daemon that was reached
+  and refused in words holding the same is one that isn't answering.
+  Where a daemon runs and doesn't answer, the page says it isn't
+  answering, or, where it has heard the account, keeps what it drew and
+  says since when that isn't live. A page with no account heard says
+  why on its standing line in its own words, the server's reason less
+  its socket's whole path, which takes lines the head keeps no room
+  for, and never that this is how it stood then, since nothing stood.
+  The feed passes the fields the page reads off a record's top and no
+  other, from a list written by hand beside the list of those the
+  daemon tells there that it holds back, each with its reason
+  (modules/local-sites/disk-fields.nix). Two checks hold the pair, to
+  every field the daemon's record has at its top (the guard's own list
+  of them, `tests/guard/account_fields.txt`, and what the daemon adds
+  as it serves) and to what the page reads there, so a field added at
+  the account's top reaches no reader of the feed until it is decided
+  there. The gate is at a record's top and no deeper: the server trims
+  by a top field's name and passes it whole, so a field added inside
+  one the feed passes reaches every reader of the feed with no decision
+  there, and the daemon's own table (modules/disk-account/src/serve/told.rs,
+  held to the guard's list) is still the only gate, as it is for what
+  it tells there today that no part of the page reads. The daemon tells
+  no path and no folder's name there. The page's tests read and draw
+  the record as the daemon's own suite has it served
+  (`site/tests/daemons-record.json`), which a case of the daemon's
+  holds to what it serves, and read the same account from it trimmed to
+  the fields the feed passes. A feed can be read by any page and
   any process on the machine, and it passes each field it declares
   whole, so keeping places out of those is the daemon's to do: it tells
   the account as `disk-guard account --json`
