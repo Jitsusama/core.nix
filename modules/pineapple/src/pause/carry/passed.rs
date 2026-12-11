@@ -21,9 +21,9 @@
 //! fewest are told, so two that each met a moment's hold a minute
 //! apart say nothing, and the time between two more than five
 //! minutes apart, the machine asleep or the clock stepped forward, is
-//! left out. A look that met a holder and couldn't list every
-//! machine, so can't say none is owed, is no look of the three and
-//! ends none, but is one the time is measured between: looks that
+//! left out. A look that met a holder, couldn't list every machine
+//! and finds none owed, so can't say none is, is no look of the three
+//! and ends none, but is one the time is measured between: looks that
 //! fail to list for longer than five minutes are no sleep. When it was
 //! last told is kept through a look that finds
 //! the lock free, so a holder that holds by turns, as a resume's try
@@ -92,7 +92,8 @@ const GAP_MS: u64 = 5 * AGAIN_MS;
 const LOOKS: u32 = 3;
 
 /// Looks on end that left a stop alone: since when, less what was
-/// left out of the count, when the last was, and how many.
+/// left out of the count, when the last look that met the holder
+/// was, counted or only stamped, and how many were counted.
 #[derive(Clone, Copy, Debug)]
 struct Run {
     since: u64,
@@ -408,6 +409,7 @@ mod tests {
         let mut early = told_at(&mut two, Gift::Stop, [0]);
         two.met(NAME, 30_000);
         two.met(NAME, 59_000);
+        let stamps_told = two.told.len();
         early.extend(told_at(&mut two, Gift::Stop, [60_000, 61_000]));
         let mut spanned = Passed::default();
         let mut slow = told_at(&mut spanned, Gift::Stop, [0]);
@@ -431,7 +433,7 @@ mod tests {
         after.extend(told_at(&mut freed, Gift::Stop, [61_000, 61_500, 62_000]));
 
         assert_eq!(
-            (early, slow, late, after, two.told.len()),
+            (early, slow, late, after, stamps_told),
             (
                 vec![61_000],
                 vec![4 * GAP_MS],
