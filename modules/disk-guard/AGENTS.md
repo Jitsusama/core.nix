@@ -1276,7 +1276,10 @@ or launchd, and [`home.nix`][2] the account's.
   `#disk=` and its mount, and only by a name that opens on `/`: the
   address is anyone's to write, so any other words in it name no disk
   and are drawn nowhere, and a mount it does name is said back cut to
-  64 characters. What a page holding no account
+  64 characters. Where the daemon's record of the disk asked for came
+  and read into no account, the page says it couldn't read that
+  account, and never that the daemon tells nothing of the disk or that
+  it may be unmounted. What a page holding no account
   said of its daemon under its title and under its head stays through
   the server's going and its return, pointing at no other line, until
   an account is held, the daemon answers or the watch breaks for

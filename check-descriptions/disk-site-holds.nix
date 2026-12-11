@@ -11,7 +11,8 @@
   written, with what has gone since the count reckoned once more is cleared; a class told with
   no name, as one its machine named with a slash is, a row all the same with its bytes in the
   sums, judged against no line and said once over the rows with each budget told with no
-  class, and only a class that says no size unread; each class against what it may hold and at
+  class, and only a class that says no size unread, a disk whose record read into no account
+  told from one no record names; each class against what it may hold and at
   its line within what a tenth can say or a twentieth of the line, whichever is less, a folder
   past its line counted and never named, a path or a folder's name an older daemon tells read
   into no account and drawn nowhere, a disk off Btrfs promised no count, one not yet counted

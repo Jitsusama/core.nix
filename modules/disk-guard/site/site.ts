@@ -20,7 +20,7 @@ import { closing, pressable, stepped } from "../../local-sites/kit/steps.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { caveatOf, linesOf, logOf, notesOf, rowOf, storesOf, sumOf } from "./draw.ts";
 import { escaped, holdOf } from "./hold.ts";
-import { type Account, accountsOf, type Cargo, overOf, pastALine } from "./model.ts";
+import { type Account, accountsOf, type Cargo, overOf, pastALine, wentUnread } from "./model.ts";
 import {
   headline,
   lede,
@@ -143,7 +143,7 @@ function chosen(): Account | undefined {
   return wanted === undefined ? accounts[0] : accounts.find((account) => account.mount === wanted);
 }
 
-/** Whether the reader asked for a disk the daemon tells nothing of, while it tells others. */
+/** Whether the reader asked for a disk the page holds no account of, while it holds others. */
 function missing(): boolean {
   return wanted !== undefined && accounts.length > 0 && chosen() === undefined;
 }
@@ -166,9 +166,12 @@ function addressOf(mount: string): string {
 }
 
 /**
- * What the page says of a disk asked for that the daemon tells nothing of: that it
- * doesn't, in the sentence's place, and the disks it does tell, each a place to go. The
- * mount is the address's words, so it is said back cut to a bound.
+ * What the page says of a disk asked for that it holds no account of, in the sentence's
+ * place, then the disks it does hold, each a place to go. Where the daemon tells nothing
+ * of the disk, it says so. Where the daemon's record of it came and read into no account,
+ * it says the page couldn't read it, and points at no other line: the standing line says
+ * what couldn't be read on its own. The mount is the address's words, so it is said back
+ * cut to a bound.
  */
 function unheardOf(mount: string): string {
   const told = listed(
@@ -177,7 +180,9 @@ function unheardOf(mount: string): string {
     ),
   );
   const asked = `<code>${escaped(mountSaid(mount))}</code>`;
-  return `<span id="said">No account of ${asked}.</span> Its daemon tells nothing of the disk this address names, which may be unmounted. It tells of ${told}.`;
+  return wentUnread(unread, mount)
+    ? `<span id="said">Couldn't read the account of ${asked}.</span> Its daemon tells of the disk this address names, in a record this page couldn't read. It tells of ${told} too.`
+    : `<span id="said">No account of ${asked}.</span> Its daemon tells nothing of the disk this address names, which may be unmounted. It tells of ${told}.`;
 }
 
 /** Writes `markup` into `element` only when it differs from what was last written there. */
@@ -226,7 +231,7 @@ function sayWhen(): void {
 
 /**
  * The words under the title and the stamps of a page with no disk drawn: of a disk asked
- * for that the daemon doesn't tell, of a daemon the watch broke on, or as the page opened.
+ * for that it holds no account of, of a daemon the watch broke on, or as the page opened.
  * Both the watch's states and each drawing come here, so neither says another thing.
  */
 function sayNone(): void {

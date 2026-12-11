@@ -23,13 +23,14 @@ root's would, say a line of the feed it couldn't take until the records come
 whole again, draw a record's words as words and never as markup, draw no path
 and no folder's name an older daemon tells, step its rows by the keys, from
 either end with no row stepped to, and by a tap on j, k, a, g or G in the list
-its head's "?" opens, with no key and no switch in that head, show a second disk
-as a place to go, move nothing when one is told later and lay the disks' row
-wholly under the head and over the hold's first ink, where a press on the head's
-link still arrives, keep nine disks on that one line, which scrolls within
-itself, keep a disk through an address that names none, take words in the
-address that open on no slash as no disk and say a long mount back cut, say a
-disk asked for and no longer told, keep to its budget, and pass
+its head's "?" opens, with no key and no switch in that head, show a second
+disk as a place to go, move nothing when one is told later and lay the disks'
+row wholly under the head and over the hold's first ink, where a press on the
+head's link still arrives, keep nine disks on that one line, which scrolls
+within itself, keep a disk through an address that names none, take words in
+the address that open on no slash as no disk and say a long mount back cut,
+say a disk asked for whose record it can't read as unread and never as untold,
+say a disk asked for and no longer told, keep to its budget, and pass
 the web-design skill's page checks at a phone's width and a desk's in both
 looks. Anything the page logs fails it. The server, the browser and the tab
 are modules/local-sites/tests/live_page.py's.
@@ -1328,6 +1329,44 @@ def test_an_address_names_a_disk_only_by_a_mount_and_a_long_one_is_said_back_cut
         assert "m" * 64 not in page.content(), "the long name was drawn whole somewhere"
     finally:
         opened.close()
+
+
+def test_a_disk_asked_for_whose_record_cant_be_read_is_said_as_unread_and_never_as_untold(
+    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    the_page_says(page, SAID, "the page missaid the day's disk")
+    # A second disk told with no size, as a daemon half started tells one, and asked for
+    # by the page's address, as a bookmark to it does.
+    half: Record = {"key": "disk-account:/home", "read_at": day["read_at"]}
+    accounting_daemon.tell("disk-account", changed=[half])
+    unread = "Couldn't read: disk-account:/home, which names no disk or says no size and room."
+    standing = page.locator("#standing")
+    expect(standing, "a record with no size wasn't said as unread").to_contain_text(
+        unread, timeout=PACE_MS
+    )
+    page.evaluate(NAMED_IN_THE_ADDRESS, "/home")
+    expect(page.locator("#lede"), "a disk told and unread wasn't said so").to_have_text(
+        "Couldn't read the account of /home. Its daemon tells of the disk this address names, "
+        "in a record this page couldn't read. It tells of / too."
+    )
+    expect(standing, "the standing line stopped saying what couldn't be read").to_contain_text(
+        unread
+    )
+    the_page_stands(page, "live")
+    expect(page.locator("#parts"), "another disk was drawn in its place").to_be_hidden()
+    expect(page.locator("#disks a"), "the disk that reads wasn't the one place").to_have_text(
+        ["1 / 69.2%"]
+    )
+    # Told whole, it is the disk shown, since it is the one asked for.
+    accounting_daemon.tell("disk-account", changed=[mounted(day, "/home")])
+    the_page_says(page, "48.2% full, four over.", "the disk told whole wasn't shown")
+    # And gone, the daemon tells nothing of it, which is another thing to say.
+    accounting_daemon.tell("disk-account", gone=["disk-account:/home"])
+    expect(page.locator("#lede"), "a disk no longer told wasn't said so").to_have_text(
+        "No account of /home. Its daemon tells nothing of the disk this address names, which "
+        "may be unmounted. It tells of /."
+    )
 
 
 def test_an_address_that_names_no_disk_leaves_the_disk_shown_and_one_no_longer_told_is_said(

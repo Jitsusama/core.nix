@@ -239,13 +239,13 @@ onLinux {
   # shown named wherever it might be taken for another, a line of the feed
   # the page couldn't take said until the records come whole again, a path
   # or a folder's name an older daemon tells drawn nowhere, a record's
-  # words drawn as words, its keys, from either end, and a tap on j, k, a, g
-  # or G in the list its head's "?" opens, a second disk as a place to go,
+  # words drawn as words, its keys, from either end, and a tap on j, k, a,
+  # g or G in the list its head's "?" opens, a second disk as a place to go,
   # one told later moving nothing with the disks' row under the head and
   # over the hold's first ink, nine on that one line, which scrolls within
   # itself, an address naming a disk only by a mount and a long one said
-  # back cut, one no longer told said so, within its budget, and the
-  # web-design skill's page checks passing
+  # back cut, a disk asked for and unread said as that, one no longer told
+  # said so, within its budget, and the web-design skill's page checks passing
   # at two widths in both looks with nothing logged. The feed is the one
   # disk.nix declares,
   # so the server under test passes the page what a machine's does: each

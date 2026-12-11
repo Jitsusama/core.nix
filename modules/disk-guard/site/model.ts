@@ -356,6 +356,19 @@ function bySize(one: Cargo, other: Cargo): number {
   return other.holds - one.holds || one.name.localeCompare(other.name);
 }
 
+/** What is said of the record keyed `key` that reads into no account. */
+function noAccount(key: string): string {
+  return `${key}, which names no disk or says no size and room`;
+}
+
+/**
+ * Whether `unread` says the record of the disk at `mount` read into no account: the
+ * daemon told of that disk, and the page couldn't read what it told.
+ */
+function wentUnread(unread: readonly string[], mount: string): boolean {
+  return unread.includes(noAccount(`${KEYED}${mount}`));
+}
+
 /** One disk's account from its record, or why it can't be drawn. */
 function accountOf(record: Told, unread: string[]): Account | undefined {
   const { key } = record;
@@ -363,7 +376,7 @@ function accountOf(record: Told, unread: string[]): Account | undefined {
   const free = count(record, "free_bytes");
   const pool = poolOf(record);
   if (!key.startsWith(KEYED) || size === undefined || free === undefined || size === 0) {
-    unread.push(`${key}, which names no disk or says no size and room`);
+    unread.push(noAccount(key));
     return undefined;
   }
   if (pool === undefined) {
@@ -472,4 +485,4 @@ function judged(account: Account): boolean {
 }
 
 export type { Account, Accounts, Cargo, Chunks, Each, Kind, Line, Mark, Pool, Since };
-export { accountsOf, atLine, foldersPast, judged, overOf, pastALine, TWENTIETH };
+export { accountsOf, atLine, foldersPast, judged, overOf, pastALine, TWENTIETH, wentUnread };

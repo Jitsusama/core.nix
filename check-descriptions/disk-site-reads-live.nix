@@ -36,7 +36,9 @@
   both widths under the same probes, a second disk kept through the skip link's address, words
   in the address that open on no slash naming no disk and drawn nowhere with the account left
   drawn, a mount of any length said back cut to 64 characters and three stops, a disk asked for
-  and no longer told said so with no other in its place, the web-design skill's page
+  whose record came and couldn't be read said as unread, pointing at no other line, and never
+  as one the daemon tells nothing of, a disk asked for and no longer told said so with no other
+  in its place, the web-design skill's page
   checks passing at a phone's width and a desk's in both looks, a first visit within its
   budget of files, bytes and elements, both visits reaching only the sites' server and the
   second answered unchanged, and nothing logged

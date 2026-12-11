@@ -81,8 +81,9 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   older daemon tells read into no account; a disk off Btrfs, which waits
   for no count, and one not yet counted; budgets that went unread, and a
   yes to that left stale; the count's notes as how many; a record it
-  can't read said; two disks with `/` first; and each drive kept under
-  its name.
+  can't read said, and a disk whose record read into no account told
+  from one no record names; two disks with `/` first; and each drive
+  kept under its name.
 - `daemon.test.ts` tries the record the daemon's own suite has it
   serve: read
   whole, with nothing unread, each class a row, the rows summing to the
@@ -197,9 +198,10 @@ Each of those needs no browser and no daemon.
   shown into it, at both widths under the same probes, a second disk
   kept through an address that names none, an address whose words open
   on no slash naming no disk and drawn nowhere, a long mount said back
-  cut, a disk asked for and no longer told, its budget, and the
-  web-design skill's page checks (`disk-site-reads-live`). The sites'
-  server hands the page
+  cut, a disk asked for whose record can't be read said as unread and
+  never as untold, a disk asked for and no longer told, its budget, and
+  the web-design skill's page checks (`disk-site-reads-live`). The
+  sites' server hands the page
   no line it can't read, so for that one case the test stands between
   the two in the browser and sends the page a line of its own.
 
