@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::AtomicU64;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::{
     NOTHING_TO_DO, Offered, declined, history, host, is_no_history, shown_to_its_asker,
@@ -143,12 +143,23 @@ impl Failures {
     }
 }
 
+/// A device's last real answer of what it is offered.
+struct Kept {
+    /// The version it was given of.
+    of: Value,
+    /// The update offered.
+    update: Value,
+    /// fwupd's words for offering none.
+    none: Value,
+    /// When it was given, in seconds since 1970.
+    at_s: u64,
+}
+
 /// What the daemon keeps of fwupd's answers from one round to the next.
 #[derive(Default)]
 pub struct Answers {
-    /// Each device's last real answer, by its id: the version it was
-    /// given of, the update, and fwupd's words for offering none.
-    last: BTreeMap<String, (Value, Value, Value)>,
+    /// Each device's last real answer, by its id.
+    last: BTreeMap<String, Kept>,
     /// The failures the journal has said that the last round to make
     /// their ask met again.
     said: BTreeSet<Failure>,
@@ -159,9 +170,10 @@ pub struct Answers {
 }
 
 impl Answers {
-    /// Asks `fwupd` one round and makes every record of its answers,
-    /// the host's first, a device whose ask went unanswered carrying
-    /// its last real answer (`carry`); with the journal's lines for
+    /// Asks `fwupd` one round, at `now_s` seconds since 1970, and
+    /// makes every record of its answers, the host's first, a device
+    /// whose ask went unanswered carrying its last real answer and
+    /// when that was given (`carry`); with the journal's lines for
     /// what failed, each said once for as long as its ask fails so
     /// (`Failures`), and for a problem the daemon's table doesn't know.
     ///
@@ -175,7 +187,7 @@ impl Answers {
     /// host's record goes back alone and unlisted, so no install is
     /// judged by it, nothing more is asked, and no answer kept is
     /// forgotten, which `carry` over the host alone would do.
-    pub fn round(&mut self, fwupd: &impl Asked) -> (Said, Vec<String>) {
+    pub fn round(&mut self, fwupd: &impl Asked, now_s: u64) -> (Said, Vec<String>) {
         let mut failures = Failures {
             said: std::mem::take(&mut self.said),
             seen: BTreeSet::new(),
@@ -234,7 +246,7 @@ impl Answers {
             }
         };
         records.extend(super::records(&devices, &offers, &history(&entries)));
-        self.carry(&mut records);
+        self.carry(&mut records, now_s);
         let listed = true;
         let (said, lines) = failures.ended(listed);
         self.said = said;
@@ -301,7 +313,16 @@ impl Answers {
     /// list or put on it by how fwupd fared, and each such rule made a
     /// row come and go with fwupd's health, a lesser twin or an
     /// up-to-date device listed for as long as it was slow (two
-    /// councils, 2026-12-11). The record still says `unanswered`.
+    /// councils, 2026-12-11). The record still says `unanswered`, and
+    /// why in the failure's own words, which the carried answer's
+    /// don't replace; and it says when the answer it carries was
+    /// given (`answered_at_s`), the time of the round that heard it
+    /// and not of this one. Carried with no mark and no time, an
+    /// answer from the last time Firmware was watched, days before,
+    /// read as one just given, and Install asked to put in a version
+    /// fwupd might no longer offer (two councils, the same day). Only
+    /// a carried answer says a time: said of each fresh one, every
+    /// record would change at every round.
     ///
     /// An answer is carried only to the version it was given of: once
     /// an update goes in, what was offered before says nothing of what
@@ -309,7 +330,7 @@ impl Answers {
     /// left it, nothing offered and the failure's words. A device gone
     /// from the records is forgotten, so what is kept is bounded by
     /// what fwupd lists.
-    fn carry(&mut self, records: &mut [Value]) {
+    fn carry(&mut self, records: &mut [Value], now_s: u64) {
         let mut kept = BTreeMap::new();
         for record in records.iter_mut() {
             let Some(id) = record["id"].as_str().map(str::to_owned) else {
@@ -317,15 +338,22 @@ impl Answers {
             };
             let version = record["version"].clone();
             if record["unanswered"] == true {
-                let last = self.last.remove(&id).filter(|(of, ..)| *of == version);
-                if let Some((of, update, none)) = last {
-                    record["update"] = update.clone();
-                    record["no_update"] = none.clone();
-                    kept.insert(id, (of, update, none));
+                let last = self.last.remove(&id).filter(|last| last.of == version);
+                if let Some(last) = last {
+                    record["update"] = last.update.clone();
+                    record["no_update"] = last.none.clone();
+                    record["answered_at_s"] = json!(last.at_s);
+                    kept.insert(id, last);
                 }
             } else {
                 let (update, none) = (record["update"].clone(), record["no_update"].clone());
-                kept.insert(id, (version, update, none));
+                let answer = Kept {
+                    of: version,
+                    update,
+                    none,
+                    at_s: now_s,
+                };
+                kept.insert(id, answer);
             }
         }
         self.last = kept;
@@ -334,83 +362,7 @@ impl Answers {
 
 /// An fwupd a case answers for, as a round asks it.
 #[cfg(test)]
-pub(crate) mod standing_in {
-    use std::cell::RefCell;
-    use std::collections::BTreeMap;
-
-    use serde_json::Value;
-
-    use super::{Asked, Failed, Heard};
-
-    /// What it answers each ask of a round, and the asks made of it,
-    /// in order, a device's by its id.
-    pub(crate) struct Fwupd {
-        pub attributes: Result<Vec<Value>, Failed>,
-        pub told: Result<(), Failed>,
-        pub devices: Result<Vec<Value>, Failed>,
-        pub offers: BTreeMap<String, Heard>,
-        pub history: Result<Vec<Value>, Failed>,
-        pub asked: RefCell<Vec<String>>,
-    }
-
-    impl Fwupd {
-        /// One that lists `devices`, takes what it is told, offers
-        /// none anything and keeps no history.
-        pub(crate) fn listing(devices: &[Value]) -> Self {
-            Self {
-                attributes: Ok(Vec::new()),
-                told: Ok(()),
-                devices: Ok(devices.to_vec()),
-                offers: BTreeMap::new(),
-                history: Ok(Vec::new()),
-                asked: RefCell::new(Vec::new()),
-            }
-        }
-
-        /// The same, offered `heard` for the device `id`.
-        pub(crate) fn offering(mut self, id: &str, heard: Heard) -> Self {
-            self.offers.insert(id.to_owned(), heard);
-            self
-        }
-
-        fn noted(&self, ask: &str) {
-            self.asked.borrow_mut().push(ask.to_owned());
-        }
-    }
-
-    impl Asked for Fwupd {
-        fn attributes(&self) -> Result<Vec<Value>, Failed> {
-            self.noted("GetHostSecurityAttrs");
-            self.attributes.clone()
-        }
-
-        /// Each property as its own name, so a record says which went
-        /// where.
-        fn property(&self, name: &str) -> Option<String> {
-            Some(name.to_owned())
-        }
-
-        fn told(&self) -> Result<(), Failed> {
-            self.noted("SetFeatureFlags");
-            self.told.clone()
-        }
-
-        fn devices(&self) -> Result<Vec<Value>, Failed> {
-            self.noted("GetDevices");
-            self.devices.clone()
-        }
-
-        fn upgrades(&self, id: &str) -> Heard {
-            self.noted(&format!("GetUpgrades {id}"));
-            self.offers.get(id).cloned().unwrap_or(Ok(None))
-        }
-
-        fn history(&self) -> Result<Vec<Value>, Failed> {
-            self.noted("GetHistory");
-            self.history.clone()
-        }
-    }
-}
+pub(crate) mod standing_in;
 
 #[cfg(test)]
 mod tests {
@@ -475,7 +427,7 @@ mod tests {
         let attributes = vec![json!({ "AppstreamId": "org.fwupd.hsi.Tpm", "HsiLevel": 1 })];
         fwupd.attributes = Ok(attributes.clone());
         fwupd.history = Ok(vec![entry.clone()]);
-        let (said, lines) = Answers::default().round(&fwupd);
+        let (said, lines) = Answers::default().round(&fwupd, 0);
         assert_eq!(
             *fwupd.asked.borrow(),
             [
@@ -527,7 +479,7 @@ mod tests {
             listed: true,
         };
         assert_eq!(
-            [answers.round(&none), answers.round(&none)],
+            [answers.round(&none, 0), answers.round(&none, 0)],
             [(listed.clone(), Vec::new()), (listed, Vec::new())],
             "fwupd's nothing-to-do for its devices, twice: the host alone, listed, and \
              no line"
@@ -541,7 +493,7 @@ mod tests {
         let line = "fwupd didn't list its devices, so Firmware lists none: \
                     org.freedesktop.fwupd.Internal: no\\nreply 'now'";
         assert_eq!(
-            [answers.round(&wont), answers.round(&wont)],
+            [answers.round(&wont, 0), answers.round(&wont, 0)],
             [
                 (unlisted.clone(), vec![line.to_owned()]),
                 (unlisted.clone(), Vec::new())
@@ -565,9 +517,9 @@ mod tests {
         let lines = |said: (Said, Vec<String>)| said.1.len();
         assert_eq!(
             [
-                lines(answers.round(&wont)),
-                lines(answers.round(&none)),
-                lines(answers.round(&wont))
+                lines(answers.round(&wont, 0)),
+                lines(answers.round(&none, 0)),
+                lines(answers.round(&wont, 0))
             ],
             [1, 0, 1],
             "how many lines: a failure of another name, a listing of none, and the \
@@ -586,19 +538,28 @@ mod tests {
         let mut none = Fwupd::listing(&[]);
         none.devices = failed(Some(NOTHING_TO_DO), "No detected devices");
         let carried = |answers: &mut Answers, lost: &Fwupd| {
-            answers.round(&offering);
-            answers.round(lost);
-            let (said, _) = answers.round(&slow);
-            said.records[1]["update"]["version"].clone()
+            answers.round(&offering, 100);
+            answers.round(lost, 200);
+            let (said, _) = answers.round(&slow, 300);
+            let record = &said.records[1];
+            [
+                record["update"]["version"].clone(),
+                record["answered_at_s"].clone(),
+                record["unanswered_why"].clone(),
+            ]
         };
         assert_eq!(
             [
                 carried(&mut Answers::default(), &wont),
                 carried(&mut Answers::default(), &none)
             ],
-            [json!("1.13.0"), Value::Null],
-            "the update a slow ask carries after a round that failed to list the \
-             devices, and after one that listed none"
+            [
+                [json!("1.13.0"), json!(100), json!("no reply")],
+                [Value::Null, Value::Null, json!("no reply")]
+            ],
+            "the update a slow ask carries, when its answer was given and the slow ask's \
+             own words, after a round that failed to list the devices, and after one that \
+             listed none: the time is the round's that heard the answer"
         );
     }
 
@@ -608,7 +569,7 @@ mod tests {
         hidden["Flags"] = json!(1u64 << 37);
         let nothing = || failed(Some(NOTHING_TO_DO), "is not updatable");
         let unanswered = |fwupd: &Fwupd| {
-            let (said, lines) = Answers::default().round(fwupd);
+            let (said, lines) = Answers::default().round(fwupd, 0);
             (said.records[1]["unanswered"].clone(), lines.len())
         };
         let told = Fwupd::listing(std::slice::from_ref(&hidden)).offering("b10", nothing());
@@ -625,14 +586,16 @@ mod tests {
     /// A device's record as an ask that went unanswered leaves it.
     fn slow(id: &str, version: &str) -> Value {
         json!({"kind": "firmware", "id": id, "version": version, "update": null,
-            "no_update": "no reply in time", "unanswered": true})
+            "no_update": null, "unanswered": true, "unanswered_why": "no reply in time",
+            "answered_at_s": null})
     }
 
     /// A device's record as an answer leaves it, with the update
     /// offered and fwupd's words for offering none.
     fn answered(id: &str, version: &str, update: &Value, none: &Value) -> Value {
         json!({"kind": "firmware", "id": id, "version": version, "update": update,
-            "no_update": none, "unanswered": false})
+            "no_update": none, "unanswered": false, "unanswered_why": null,
+            "answered_at_s": null})
     }
 
     #[test]
@@ -641,7 +604,7 @@ mod tests {
         let (held, none) = (json!({"version": "1.3.0"}), json!("No releases found"));
         let mut answers = Answers::default();
         let mut never = [host.clone(), slow("a1", "1.2.0")];
-        answers.carry(&mut never);
+        answers.carry(&mut never, 40);
         assert_eq!(
             never,
             [host.clone(), slow("a1", "1.2.0")],
@@ -654,31 +617,37 @@ mod tests {
             answered("c3", "7", &held, &Value::Null),
         ];
         let mut given = real.clone();
-        answers.carry(&mut given);
-        assert_eq!(given, real, "a real answer is left as it was given");
-        for round in ["first", "second"] {
+        answers.carry(&mut given, 100);
+        assert_eq!(
+            given, real,
+            "a real answer is left as it was given, and says no time of its own"
+        );
+        for (round, at) in [("first", 160), ("second", 220)] {
             let mut failed = [slow("a1", "1.2.0"), slow("b2", "0.9"), slow("c3", "8")];
-            answers.carry(&mut failed);
+            answers.carry(&mut failed, at);
             let mut carried = [slow("a1", "1.2.0"), slow("b2", "0.9"), slow("c3", "8")];
             carried[0]["update"] = held.clone();
-            carried[0]["no_update"] = Value::Null;
+            carried[0]["answered_at_s"] = json!(100);
             carried[1]["no_update"] = none.clone();
+            carried[1]["answered_at_s"] = json!(100);
             assert_eq!(
                 failed, carried,
                 "the {round} ask unanswered in a row: an update held and fwupd's words for \
-                 none are carried, the mark kept, and one whose version moved since is not"
+                 none are carried with when they were given, which no later ask moves, the \
+                 mark and the failure's own words kept, and one whose version moved since \
+                 is not"
             );
         }
         let mut back = [slow("c3", "7")];
-        answers.carry(&mut back);
+        answers.carry(&mut back, 280);
         assert_eq!(
             back,
             [slow("c3", "7")],
             "an answer dropped as its version moved isn't carried once the version is back"
         );
-        answers.carry(&mut [slow("b2", "0.9")]);
+        answers.carry(&mut [slow("b2", "0.9")], 340);
         let mut returned = [slow("a1", "1.2.0")];
-        answers.carry(&mut returned);
+        answers.carry(&mut returned, 400);
         assert_eq!(
             returned,
             [slow("a1", "1.2.0")],
@@ -701,7 +670,7 @@ mod tests {
                 .offering("a1", a1)
                 .offering("b2", b2)
                 .offering("c3", c3);
-            answers.round(&fwupd).1
+            answers.round(&fwupd, 0).1
         };
         let internal = || failed(INTERNAL, "no reply");
         let unnamed = || failed(None, "timed out");
@@ -736,7 +705,7 @@ mod tests {
         wont.devices = failed(INTERNAL, "busy");
         assert_eq!(
             [
-                answers.round(&wont).1.len(),
+                answers.round(&wont, 0).1.len(),
                 said(&mut answers, [nothing(), internal(), internal()]),
             ],
             [1, 0],
@@ -754,7 +723,7 @@ mod tests {
         fwupd.told = failed(INTERNAL, "b");
         fwupd.history = failed(INTERNAL, "c");
         let mut answers = Answers::default();
-        let (said, first) = answers.round(&fwupd);
+        let (said, first) = answers.round(&fwupd, 0);
         let starts: Vec<&str> = first
             .iter()
             .map(|line| line.split_at(line.find(':').unwrap_or(line.len())).0)
@@ -776,19 +745,19 @@ mod tests {
              failed over a device with a problem unknown, which is listed all the same"
         );
         assert_eq!(
-            answers.round(&fwupd).1,
+            answers.round(&fwupd, 0).1,
             Vec::<String>::new(),
             "none is said again while each fails the same way"
         );
         fwupd.history = failed(Some(NOTHING_TO_DO), "No history");
         assert_eq!(
-            answers.round(&fwupd).1,
+            answers.round(&fwupd, 0).1,
             Vec::<String>::new(),
             "fwupd's nothing-to-do for its history is no history, and no failure"
         );
         fwupd.history = failed(INTERNAL, "c");
         assert_eq!(
-            answers.round(&fwupd).1.len(),
+            answers.round(&fwupd, 0).1.len(),
             1,
             "a history unread is said again once fwupd answered that it keeps none"
         );
