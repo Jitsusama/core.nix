@@ -21,7 +21,10 @@ let
   );
 in
 {
-  imports = [ (import ./system.nix { inherit mycelium; }) ];
+  imports = [
+    (import ./system.nix { inherit mycelium; })
+    ./acts/nixos.nix
+  ];
 
   config = lib.mkMerge [
     (lib.mkIf (cfg.account != null) {

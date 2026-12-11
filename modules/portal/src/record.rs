@@ -66,6 +66,9 @@ const MISSING: &str = "The talk before this is in a log that wasn't read here.";
 /// reads where the session is before the rest has crossed.
 const COMING: &str = "The talk before this is still being read.";
 
+/// What it says first where the node went on giving none of it.
+const UNREAD: &str = "The talk before this couldn't be read, and is asked for again.";
+
 /// What a line of the page is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -129,8 +132,9 @@ pub struct Page {
     lines: Vec<Line>,
     /// Whether the talk began before the first entry given.
     later: bool,
-    /// Whether the talk before the first entry given is being read.
-    coming: bool,
+    /// What the page says of the talk before the first entry given,
+    /// while that is being read.
+    coming: Option<&'static str>,
 }
 
 impl Page {
@@ -187,10 +191,11 @@ impl Page {
     }
 
     /// Says that the talk before the first entry given is being read
-    /// still: the page's first line says so, until a page made from
-    /// all of it takes this one's place.
-    pub fn starts_unread(&mut self) {
-        self.coming = true;
+    /// still, or where `stalled` that it couldn't be: the page's
+    /// first line says so, until a page made from all of it takes
+    /// this one's place.
+    pub fn starts_unread(&mut self, stalled: bool) {
+        self.coming = Some(if stalled { UNREAD } else { COMING });
         self.lines = self.branch();
     }
 
@@ -209,11 +214,7 @@ impl Page {
             back.push((id, entry));
             at = entry.follows.as_deref();
         }
-        let said = if self.coming {
-            Some(COMING)
-        } else {
-            self.later.then_some(MISSING)
-        };
+        let said = self.coming.or(self.later.then_some(MISSING));
         let missing = said.map(|said| Line {
             kind: Kind::Missing,
             at: String::new(),

@@ -281,7 +281,13 @@
 # account's cgroups by its manager, shows what it answers such an ask,
 # what a floor keeps from one and when its count of a floor taken from
 # rises, which the call summarizer and jobs-sorter were proven against
-# only on stand-ins written from those answers.
+# only on stand-ins written from those answers,
+# then raised by 66 that day to the 48427 counted, for the acts a
+# machine names for its node to do as root: only a real polkit, asked
+# by a real systemd, shows the node's account starting the unit an act
+# names, each time it asks, and refused every other unit, every other
+# verb and every other account, which the checks beside it read only
+# as the rule's text.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -298,7 +304,7 @@
   held = {
     duplicated-lines = 10771;
     suppressions = 564;
-    vm-test-lines = 48361;
+    vm-test-lines = 48427;
   };
   setOn = {
     duplicated-lines = "2026-12-11";

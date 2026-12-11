@@ -4,6 +4,7 @@
 # there can't leave the refusal blind to it.
 [
   "verb:on:look:open"
+  "verb:on:look:read"
   "verb:on:look:answer"
   "verb:on:look:clear"
   "verb:on:waiting:go"

@@ -1308,13 +1308,14 @@ impl Modes {
     /// Whether a key begins typing, as one of Vim's does on a line:
     /// `i`, `a` and Return, `I` and `A` as the two (his portal's
     /// journal of 11 December 2026 holds `I` twice and `g i` once
-    /// said not to be here as he went to type), and `i` after a `g`,
-    /// Vim's pair to type on where he last typed, which over a cell
-    /// is its one prompt. The pair types nothing while he selects,
-    /// as his editor's doesn't, and is spent there as one of no work.
+    /// said not to be here as he went to type), and `i` or `I` after
+    /// a `g`, Vim's pairs to type on where he last typed and at a
+    /// line's first column, which over a cell are both its one
+    /// prompt. Either pair types nothing while he selects, as his
+    /// editor's doesn't, and is spent there as one of no work.
     fn types(&self, first: Option<char>, key: &KeyEvent) -> bool {
         let begins = match first {
-            Some('g') => key.code == KeyCode::Char('i') && self.selects.is_none(),
+            Some('g') => matches!(key.code, KeyCode::Char('i' | 'I')) && self.selects.is_none(),
             Some(_) => false,
             None => matches!(
                 key.code,

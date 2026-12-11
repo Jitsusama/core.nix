@@ -107,8 +107,9 @@ pub struct Far {
     /// them once those before them are read.
     given: Option<Vec<String>>,
     earlier: Option<Earlier>,
-    /// Whether the node gave no answer when last asked.
-    stumbled: bool,
+    /// How many times running the node gave no block of the talk
+    /// before the entries read.
+    stumbles: usize,
 }
 
 /// What is done with the page at each piece of an answer that
@@ -165,7 +166,7 @@ impl Far {
             lean: false,
             given: Some(Vec::new()),
             earlier: None,
-            stumbled: false,
+            stumbles: 0,
         };
         let mut from = None;
         let mut asked = far.asks(&Wants::Newest, shows)?;
@@ -205,22 +206,20 @@ impl Far {
     /// As `of`. The page keeps what it read, and asking again asks
     /// after the last entry it read whole.
     pub fn more(&mut self) -> io::Result<bool> {
-        let read = self.reads();
-        self.stumbled = read.is_err();
-        read
+        // What the record gained is asked for whether or not the
+        // block came: a node that fails on the talk before would
+        // else stop the page following its session.
+        let joined = self.back();
+        let turned = self.stumbled(joined.is_err());
+        let asked = self.asks(&Wants::Gained, &mut |_| Ok(()))?;
+        if let Some(failed) = asked.failed {
+            return Err(io::Error::other(failed));
+        }
+        Ok(joined? || turned || asked.changed)
     }
 
     pub fn page(&self) -> &Page {
         &self.page
-    }
-
-    fn reads(&mut self) -> io::Result<bool> {
-        let joined = self.back()?;
-        let asked = self.asks(&Wants::Gained, &mut |_| Ok(()))?;
-        match asked.failed {
-            Some(failed) => Err(io::Error::other(failed)),
-            None => Ok(joined || asked.changed),
-        }
     }
 
     /// Asks once for `wants`, and takes what the node says until
