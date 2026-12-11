@@ -6067,6 +6067,65 @@ mod tests {
         );
     }
 
+    // A unit shut at an agent's fence, the middle one, is refused to a
+    // cell in that fence and to a strict one, and still told to a cell
+    // in none.
+    #[test]
+    fn a_unit_its_maker_shuts_at_the_middle_fence_is_refused_at_it_and_stricter() {
+        let sensing = Sensing::at(None);
+        let twelve = format!("{TERN}/12");
+        let three = || {
+            BTreeMap::from([
+                ("aaaaaa".to_owned(), taken("AAAAAA", &[&twelve], Kind::None)),
+                (
+                    "bbbbbb".to_owned(),
+                    taken("BBBBBB", &[&twelve], Kind::Fence),
+                ),
+                (
+                    "cccccc".to_owned(),
+                    taken("CCCCCC", &[&twelve], Kind::Strict),
+                ),
+            ])
+        };
+        assert_eq!(
+            units(&refused_by(&sensing, three())["bbbbbb"]),
+            std::slice::from_ref(&twelve),
+            "the gathering asked"
+        );
+        let fence = BTreeMap::from([(twelve.clone(), Kind::Fence)]);
+        assert!(
+            sensing.shut_by_maker("osprey", std::slice::from_ref(&twelve), &fence),
+            "a unit asked of and shut at the middle fence is kept"
+        );
+
+        let cells = refused_by(&sensing, three());
+
+        assert_eq!(
+            units(&cells["aaaaaa"]),
+            std::slice::from_ref(&twelve),
+            "a cell in no fence still senses it"
+        );
+        let whys = |address: &str| -> Vec<String> {
+            assert!(
+                cells[address].taken.is_empty(),
+                "{address} senses it no more"
+            );
+            let refused = cells[address].refused.iter();
+            refused.map(|refused| refused.why.clone()).collect()
+        };
+        let why = |fence: &str| {
+            format!(
+                "{twelve} isn't open on osprey, the machine that made this room and reads it \
+                 for it, to a cell that runs {fence}"
+            )
+        };
+        assert_eq!(
+            (whys("bbbbbb"), whys("cccccc")),
+            (vec![why("fenced")], vec![why("strictly fenced")]),
+            "each cell held at that fence or stricter is refused it, by its own fence"
+        );
+    }
+
     #[test]
     fn a_shut_unit_is_let_go_as_a_cell_senses_it_anew_or_its_maker_answers_again() {
         let sensing = Sensing::at(None);
