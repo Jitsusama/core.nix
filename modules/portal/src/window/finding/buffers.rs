@@ -12,6 +12,7 @@ use serde_json::Value;
 use terminal_kit::layout::cut;
 
 use super::NAMED;
+use super::became::{became, returns};
 use crate::buffers::{self, Became, Buffers, Was};
 use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Found, Lists};
@@ -60,31 +61,6 @@ fn meant<'a>(among: &'a [Cell], said: &str) -> Vec<&'a Cell> {
 /// machines form over the first minutes, two of them on 10 December
 /// 2026, and until they have it holds no cell of theirs.
 const LINKING: i64 = 300;
-
-/// What the node says became of a session, from its record cut to
-/// how it stands (`node::states`), with the machine it runs on: its
-/// id, then that it ended, as of when its record last changed, or
-/// that its machine isn't reached, since when the node says, or
-/// neither where it lives yet. None for a record that is no
-/// session's, or one that says an end or a machine out of reach at
-/// no time that can be read, which is as a session not listed.
-fn became(record: &Value) -> Option<(String, (Option<Became>, String))> {
-    let text = |field: &str| record.get(field).and_then(Value::as_str);
-    let id = text("key")?.strip_prefix("session:")?;
-    let changed = || cells::seconds(text("at")?);
-    let became = match text("state") {
-        Some("ended") => Some(Became::Ended(changed()?)),
-        Some("unreachable") => {
-            // The node says since when in thousandths of a second.
-            let since = record.pointer("/presence/unreachableSince");
-            let since = since.and_then(Value::as_i64).map(|since| since / 1000);
-            Some(Became::Unreached(since.or_else(changed)?))
-        }
-        _ => None,
-    };
-    let machine = text("machine").unwrap_or_default().to_owned();
-    Some((id.to_owned(), (became, machine)))
-}
 
 /// The number a figure names, where what was said is figures alone:
 /// a buffer's number to his hands, and never a part of a name.
@@ -164,7 +140,7 @@ impl<Out: Write> Window<Out> {
     /// What a buffer goes by on the line: what its cell was last
     /// called, cut to fit, or its address where nothing is
     /// remembered of it.
-    fn called(&self, address: &str) -> String {
+    pub(super) fn called(&self, address: &str) -> String {
         let name = self.buffers.was(address).map(|was| was.name.as_str());
         cut(
             name.filter(|name| !name.is_empty()).unwrap_or(address),
@@ -180,14 +156,16 @@ impl<Out: Write> Window<Out> {
     /// opens it, so nothing moves under his hands, as one is that
     /// comes up only once the node has been back five minutes. One
     /// still not up by then, as far as the node has said, is waited
-    /// for no more, and the line says why it has no cell.
+    /// for no more, and the line says why it has no cell; but one
+    /// the node says it is bringing back is waited for while it
+    /// says so (became.rs).
     fn opens_wanted(&mut self) {
         let Some((address, from)) = self.buffers.wanted() else {
             return;
         };
         let (address, from) = (address.to_owned(), from.to_owned());
         let Some(cell) = cells::at(&self.held, &address) else {
-            if !self.coming_up() {
+            if !self.coming_up() && !self.comes_back(&address) {
                 self.buffers.unwants();
                 if let Some([none, why]) = self.no_cell(&address) {
                     self.notes(&[&none, &why]);
@@ -231,13 +209,18 @@ impl<Out: Write> Window<Out> {
 
     /// Takes the node's answer: its sessions, each with how it
     /// stands, by which a buffer with no cell says that its session
-    /// ended apart from that its machine isn't reached. A node that
-    /// didn't say leaves what it last said.
+    /// ended apart from that its machine isn't reached, and which
+    /// of them it is bringing back after a boot. A node that didn't
+    /// say leaves what it last said.
     pub(in crate::window) fn buffers_states(&mut self, sessions: Option<Vec<Value>>) {
         let Some(sessions) = sessions else { return };
         let said: HashMap<String, _> = sessions.iter().filter_map(became).collect();
         let now = (self.clock)();
         self.buffers.told(|session| said.get(session).cloned(), now);
+        self.buffers
+            .returning(sessions.iter().filter_map(returns).collect());
+        // One that was coming and now isn't is waited for no more.
+        self.opens_wanted();
     }
 
     /// Notes what the node says of the buffers as a cell comes to
@@ -271,8 +254,9 @@ impl<Out: Write> Window<Out> {
     /// Why the node holds no cell for the buffer at `address`, as
     /// far as the window knows, in the few words a row ends in; none
     /// where it holds one, or nothing is known. A silent node says
-    /// nothing of what cells there are. One that says what became
-    /// of the buffer's session is taken at its word: it ended, or
+    /// nothing of what cells there are. One that says whether it
+    /// brings the buffer's session back is taken at that word
+    /// first, and then at what it says became of it: it ended, or
     /// its machine isn't reached, which he can't tell apart by one
     /// word for both. Else one back from a silence
     /// under five minutes may only be yet to hear of the cell, as
@@ -285,6 +269,9 @@ impl<Out: Write> Window<Out> {
         }
         if !self.answering {
             return Some("node silent".to_owned());
+        }
+        if let Some(returning) = self.returning_row(address) {
+            return Some(returning);
         }
         let now = (self.clock)();
         let was = self.buffers.was(address);
@@ -530,6 +517,9 @@ impl<Out: Write> Window<Out> {
     /// remembers, it is for a key of his that asks for the buffer
     /// and never for drawing a row.
     pub(in crate::window) fn no_cell(&mut self, address: &str) -> Option<[String; 2]> {
+        if let Some(said) = self.brought_back(address) {
+            return Some(said);
+        }
         if self.coming_up() && self.buffers.number(address).is_some() {
             let from = self.cell.address.clone();
             self.buffers.wants(address, &from);
