@@ -8804,8 +8804,9 @@ impl<S: Store> End<S> {
     /// costs a lookup or two each rather than every presence's names
     /// each. A stub of a session on the worker's machine gives none
     /// ([`stub_naming`]), as in [`Self::speaks_as`], and a session
-    /// whose word says it ended gives its id alone, for as long as
-    /// it holds it ([`holds_name`]).
+    /// whose word says it ended, none of the worker's own, gives its
+    /// id alone, for as long as it holds it ([`holds_name`]): one of
+    /// the worker's own gives every name it says.
     fn named(&self, presences: &[store::Presence]) -> Named {
         let mut named = Named::default();
         let now = now();
@@ -16350,9 +16351,10 @@ fn kept_standing(presence: &store::Presence) -> bool {
 /// the word itself: a session that says it ended is said to no end as
 /// living, has no stub told of it and holds no address, whatever the
 /// store makes of its writer. Its id alone it holds for as long as
-/// the store keeps it standing ([`kept_standing`]), which for a
-/// word of this machine's is no longer than its writer runs, however
-/// long the word's file is kept after.
+/// the store keeps it standing ([`kept_standing`]): a word of this
+/// machine's while its writer runs or, where it says it parked, for
+/// the rest of this boot, however long the word's file is kept
+/// after, and never as one a pi host woke, which reads the end.
 fn says_ended(body: &Value) -> bool {
     body.get("ended").is_some_and(|ended| !ended.is_null())
 }
@@ -27253,6 +27255,41 @@ mod tests {
         );
     }
 
+    // A session that stands through another worker whose word of it
+    // says it ended moves still: the store keeps that worker's word
+    // as living whatever it says, so the id is its own until its
+    // end is carried out. Read as standing no longer, the second
+    // worker's word would be dropped as one a session living
+    // elsewhere answers to, and an idle session says its presence
+    // once (our council on the ended word's mend, 000115: F27).
+    #[tokio::test(start_paused = true)]
+    async fn a_word_waits_on_another_workers_session_whose_word_says_it_ended() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let left = with(lane(), "ended", json!("2026-12-01T05:00:00Z"));
+        says(&mut tern_writing, &[left]).await;
+        until(&skiff, |store| standing(store, "lane01")).await;
+        let (_wren_end, _wren_reading, mut wren_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut wren_writing, &opening("wren")).await;
+        says(&mut wren_writing, &[lane(), present("wrens")]).await;
+        until(&skiff, |store| standing(store, "wrens")).await;
+
+        let waits = said_past(
+            0,
+            "wren spoke for lane01, which stands through tern, so it is held back",
+        );
+        assert!(
+            !waits.is_empty(),
+            "a word under the id of a session another worker says ended doesn't wait on that \
+             one's end: {:?}",
+            crate::lines::said()
+        );
+    }
+
     /// The lines this thread's log holds past its first `before` that
     /// hold `words`.
     fn said_past(before: usize, words: &str) -> Vec<String> {
@@ -31087,7 +31124,7 @@ mod tests {
         }
     }
 
-    // Its own id it holds for as long as the store keeps its word:
+    // Its own id it holds for as long as the store keeps it standing:
     // the store refuses a worker's word under the id of a session
     // whose writer runs, whatever that session says of its end. A
     // link that let the id go with the addresses would pass the
@@ -31130,6 +31167,51 @@ mod tests {
             !refused.is_empty(),
             "a worker's word under the id of a session that says it ended isn't refused as \
              one whose id is held: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // And so does one another machine's word says ended, which the
+    // store keeps as living whatever it says: let go, the worker's
+    // word under its id would reach a store that holds the session
+    // as that machine's (our council on the mend, 000115: F33).
+    #[tokio::test]
+    async fn another_machines_session_that_says_it_ended_holds_its_id_against_a_workers_word() {
+        let skiff = Memory::default();
+        let ended = json!({
+            "session": "ospr77", "addresses": ["QUEST77"], "ended": "2026-12-01T05:00:00Z",
+        });
+        skiff
+            .put_presence("ospr77", "osprey", &ended)
+            .expect("osprey's word of its session is kept");
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                planted("ospr77", "QUEST78"),
+                planted("lane79", "QUEST79"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| holds(store, "lane79")).await;
+
+        let refused = said_past(0, "tern spoke for ospr77 as ospr77");
+        assert!(
+            !refused.is_empty(),
+            "a worker's word under the id of another machine's session that says it ended \
+             isn't refused as one whose id is held: {:?}",
             crate::lines::said()
         );
     }
@@ -36869,6 +36951,67 @@ mod tests {
         let ends = said_holding(&format!("{cut_id} no presence through it within 120 s")).await;
         assert!(ends.len() < 400, "no more than a line: {ends}");
         said_whole();
+    }
+
+    // What waits of a worker's is judged by the names gathered once a
+    // reading, and a session whose word says it ended is among them by
+    // its id alone, for as long as the store keeps it standing: one
+    // signed with that id is refused as that session's, and one
+    // signed with an address it listed as a name nothing holds (our
+    // council on the ended word's third head, 000117: F50).
+    #[tokio::test(start_paused = true)]
+    async fn one_that_waits_on_a_session_that_says_it_ended_is_held_by_its_id_alone() {
+        let skiff = Memory::default();
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        // Left to run for as long as the test does.
+        drop(tokio::spawn(async move {
+            let _kept = far_reading;
+            let _ = skiff_end.await;
+        }));
+        let (by_id, by_address) = (recent(0, "ospr77", 1), recent(0, "QUEST77", 2));
+        let settled = recent(0, "another", 3);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                signed(&by_id, "ospr77"),
+                signed(&by_address, "QUEST77"),
+                present("another"),
+                signed(&settled, "another"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&settled).is_some()).await;
+
+        // Osprey's word of a session by that id comes as they wait,
+        // and says it ended.
+        let ended = json!({
+            "session": "ospr77", "addresses": ["QUEST77"], "ended": "2026-12-01T05:00:00Z",
+        });
+        skiff
+            .put_presence("ospr77", "osprey", &ended)
+            .expect("osprey's word of its session is kept");
+        tokio::time::advance(waiting::WAITS_FOR + LOOK_EVERY).await;
+        let held = said_holding("which ospr77 through osprey answers to now").await;
+        let said = format!("tern said {by_id} as ospr77, which ospr77");
+        assert!(held.contains(&said), "its id is held still: {held}");
+        let free = said_holding("as QUEST77, which holds no presence through it within 120 s");
+        let free = free.await;
+        assert!(
+            free.contains(&by_address),
+            "its address is a name nothing holds: {free}"
+        );
     }
 
     /// Each of tern's words `store` holds a telling of, that it was

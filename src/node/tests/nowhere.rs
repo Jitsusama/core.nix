@@ -1119,6 +1119,30 @@ async fn a_line_to_a_session_by_its_own_id_is_never_told() {
     );
 }
 
+// A session here whose own word says it ended, as a pi that goes on
+// to another session says of the one it left, stands for a line no
+// longer though its writer runs on, as a link reads one: a line for
+// an address it alone answers to reached nobody, and its sender is
+// told so, where it was told nothing for as long as that pi ran (our
+// council on the ended word's third head, 000117: F49).
+#[tokio::test(start_paused = true)]
+async fn a_line_for_a_session_here_whose_own_word_says_it_ended_is_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    let mut left = answers_to("s-left", "LEFT01");
+    left["ended"] = json!(jiff::Timestamp::now().as_millisecond());
+    store.start_here("s-left", left, true);
+
+    let line = says(&store, "OWN001", &["@LEFT01"]);
+    let words = told_once(&store, &line).await;
+    assert!(
+        words.contains("the session known by that address here has ended"),
+        "one whose word says it ended answers to its address no longer: {words}"
+    );
+}
+
 // A sender's name may hold `_`, as a group's token may, and its id
 // carries its name: the id's own check refused the `_`, so such a
 // sender was never told.

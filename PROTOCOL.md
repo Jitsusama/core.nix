@@ -106,14 +106,18 @@ That holds of two files judged here alone: a session parked here this
 boot stands over a far machine's living word of it too, and the word
 is only refused. Where a link has held such a word 45 seconds, and it
 says the session lives there (neither parked nor ended), the session
-is held twice, unless this machine's own word of it says it ended,
-which holds its id here and no session. 45 seconds is longer than the
-carries measured so far took on their way, and no bound on one: a
-large tree's carry may take longer, so nothing that acts on `twice`
-may lean on it as one. Each link says those it holds so to this
-machine's node, the 64 least and a count of the rest; one another
-machine dialled says them on the line that carries its node's asks,
-and a node that refuses that line hears none.
+is held twice, unless every word this machine has of it says it
+ended, which holds its id here and no session. A link reads that from
+the presences once for each time they move, and takes an id as ended
+only from a reading that was whole and left no file out: until it has
+one, such an id is said held twice still, and one that stands here
+again is left out until a reading holds its word. 45 seconds is
+longer than the carries measured so far took on their way, and no
+bound on one: a large tree's carry may take longer, so nothing that
+acts on `twice` may lean on it as one. Each link says those it holds
+so to this machine's node, the 64 least and a count of the rest; one
+another machine dialled says them on the line that carries its node's
+asks, and a node that refuses that line hears none.
 A machine's links are read as one, and what a link said goes with it.
 The node's record of the session names those machines, least first,
 as `twice`, only where the session is held here, and nothing acts on
@@ -873,10 +877,12 @@ though the process that wrote the word runs on, as a pi that goes
 on to another session does, and though the word is another
 machine's, kept as it was said: it is said to no end as living,
 no stub is told of it, it holds no address against a worker's
-word, and no file of its quest goes at its machine's word on its
-account. Its own id it holds against a worker's word for as long
-as it would had its word said no end. The end of a session is
-told by an
+word, no file of its quest goes at its machine's word on its
+account, and on its own machine a line for an address it alone
+answers to is found to have reached nobody (A Link, below). On the
+node that keeps its word, its own id it holds against a worker's
+word for as long as that node's store keeps it standing.
+The end of a session is told by an
 `Ended` frame of its own, whole or stub, at the pass that finds it
 no longer living; where the link drops before that pass, the
 hearer reads a session whose body says no `ended`, or says it
@@ -2015,8 +2021,8 @@ The lines are:
    names none until its link says hello, by each name the node
    kept as reached over it before.
    Where no link of this node sent it on, no far end is known to
-   hold it, and no session standing here, living or parked,
-   answers to an address it
+   hold it, and no session standing here, living or parked and its
+   own word saying no end, answers to an address it
    names, the node says a `finding` from `mycelium@<machine>` to the
    sender alone, its `re` the line's id, naming each address and
    which it is: no presence anywhere in the realm names it; the

@@ -1298,7 +1298,7 @@ fn lapses_at(since: i64, linked: Option<i64>) -> i64 {
 
 /// How many sessions standing go by each address, upper case, as
 /// addresses are matched: living, parked this boot or woken here, as a
-/// worker's word of a name is judged ([`super::stands`]), less the
+/// worker's word of an id is judged ([`super::kept_standing`]), less the
 /// addresses of one on a machine long out of reach at `now`, or of
 /// one whose own word says it ended, which holds none against such
 /// a word and its id still ([`super::holds_name`]): a lane kept
@@ -1895,6 +1895,26 @@ mod tests {
             to_a_maker["k2"]["addresses"],
             json!(["K1K1K1"]),
             "and there it holds the name of the one that lives"
+        );
+    }
+
+    #[test]
+    fn a_session_whose_word_says_it_ended_holds_its_id_from_one_that_goes_by_it() {
+        // Its own id it holds for as long as the store keeps it
+        // standing, as where a worker's word of a name is judged:
+        // a session that goes by that id as an address is told
+        // without it, as it was while the first said no end (our
+        // council on the ended word's mend, 000115: F29).
+        let mut left = lane("k1", "kestrel", &["K1K1K1"]);
+        Arc::make_mut(&mut left.body)["ended"] = json!("2026-12-01T05:00:00Z");
+        let presences = [left, lane("k2", "kestrel", &["K1", "K2K2K2"])];
+
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
+
+        assert_eq!(
+            to_tern.stubs["k2"]["addresses"],
+            json!(["K2K2K2"]),
+            "one that says it ended holds its own id no longer: {to_tern:?}"
         );
     }
 
