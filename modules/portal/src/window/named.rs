@@ -73,16 +73,20 @@ impl<Out: Write> Window<Out> {
     }
 
     /// When the window is to be woken with nothing else heard: when
-    /// its modes ask, or once the cell's name has stood its moment.
+    /// its modes ask, once the cell's name has stood its moment, or
+    /// as work asked of the node is counted on a second.
     pub fn wakes(&self) -> Option<Instant> {
-        self.modes.wakes().into_iter().chain(self.named).min()
+        let named = self.named.into_iter().chain(self.awaited.ticks());
+        self.modes.wakes().into_iter().chain(named).min()
     }
 
     /// Takes down, at a wake-up come at `at`, what stood for a
     /// moment that has passed: the line's note and the cell's name.
+    /// What counts on is counted on.
     pub(super) fn woke(&mut self, at: Instant) {
         self.modes.woke(at);
         self.named_until(at);
+        self.sprouts_counted(at);
     }
 
     /// Takes the cell's name down once its moment has passed by `now`.

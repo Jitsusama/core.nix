@@ -512,8 +512,8 @@ impl Thing {
     /// The errors its kind's figure counts: a crash is said at an error's
     /// priority but counted once, as a crash, and what agents' commands
     /// said was never put to Joel. On 16 November these were 93 of
-    /// programs' 179: tec aborting 66 times in agents' jobs, and the
-    /// merge-garden labs failing on purpose 27.
+    /// programs' 179: tec aborting 66 times in agents' jobs, and labs
+    /// failing on purpose 27.
     #[must_use]
     pub const fn figured_errors(&self) -> u64 {
         self.errors

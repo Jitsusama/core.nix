@@ -259,6 +259,12 @@ ShellRoot {
             Sessions.wantKnown("nowin6") === "NOWIN6 question@now"
                 && Sessions.wantKnown("NOBODY") === "",
             Sessions.wantKnown("nowin6"));
+        // The margin's pi says what the one needing him asks by this, never by its
+        // presence's own line, which the daemon may hold back.
+        expect("a want's line is said as the daemon serves it, none where it serves none",
+            Sessions.wantLine("live01") === "Which tide?" && Sessions.wantLine("OTHER2") === ""
+                && Sessions.wantLine("NOBODY") === "",
+            JSON.stringify([Sessions.wantLine("live01"), Sessions.wantLine("OTHER2")]));
         expect("known as the daemon knows it, and rung for, being new",
             Sessions.key(live) === "LIVE01 question-1" && Sessions.ringing === live,
             `${Sessions.key(live)} ${Sessions.ringing?.address}`);
@@ -4488,7 +4494,7 @@ ShellRoot {
             // run is stuck, which For You lists but never rings for.
             { key: "want:agents:LIVE01", kind: "want", address: "LIVE01",
                 since: new Date().toISOString(), rings: true, known: "LIVE01 question-1",
-                wants: "question" },
+                wants: "question", said: "Which tide?" },
             { key: "want:agents:OTHER2", kind: "want", address: "OTHER2",
                 since: new Date().toISOString(), rings: false, known: "OTHER2 blocked",
                 answers: { offers: [{ label: "Try Again" }] } },

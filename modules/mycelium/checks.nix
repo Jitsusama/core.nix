@@ -12288,6 +12288,33 @@ onLinux {
         # drops such a link from this side, and whether a link
         # made again is dialled afresh, was not read.
         "frame Message"
+        # From 5e529f18, the lock core took after 71f90dc9, a
+        # presence and a patch each say two words more beside the
+        # body, `held_before` and `returning`: the holds a
+        # session stood in before the one it is held by now, and
+        # how bringing it back after a boot stands, as its own
+        # machine's node says them. Read in src/link/before.rs
+        # above its tests and where src/link/mod.rs lays them
+        # (`stamped`): the hearing end keeps them in the body
+        # under the link's own names, in place of anything the
+        # presence says of itself there, each hold only where it
+        # is shaped as a hold's id, eight at most, and a return
+        # without its node's own sentence. That file's header
+        # says they grant nothing in mycelium: no judge, look or
+        # placement there reads a return heard, and a join of a
+        # hold so named meets its machine's judge as any join
+        # does. That is the header's word, held by no check of
+        # core, and core's own portal does read a row's
+        # `returning`, of whichever machine the row is, to end a
+        # wait (`let_go` of modules/portal/src/coming.rs);
+        # whether a return heard over a link is the word such a
+        # row shows was not read. An end older than this lock
+        # says neither, and what one says in another shape is
+        # read as none. An end of this lock leaves each out where
+        # it has none to say, and the frames of 71f90dc9, read as
+        # that lock was cut, refuse no word they don't know. Not
+        # read: what a body kept under those names does once the
+        # lock is taken back, who draws them, and the tests.
         "frame Presence"
         "frame Patch"
         "frame Ended"
@@ -14091,6 +14118,67 @@ onLinux {
         # them. The change moved no machine's node
         # to that lock, and no Mac had built it as
         # it merged.
+        # At 5e529f18, the lock core took after
+        # 71f90dc9, 53 mains on: `Frame` of
+        # src/link/mod.rs, now 474 lines, gains no
+        # frame and loses none, a search of its
+        # names finding the same 41 at each lock.
+        # `Presence` and `Patch` each gain two
+        # words, `held_before` and `returning`, said
+        # in the record over `frame Presence`.
+        # src/wire.rs gains 74 lines and loses 14,
+        # each read: `Request` gains `Returns`, a
+        # read the node answers in its plain answer
+        # beside `StartedBy` (`returns_told` of
+        # src/node/returning.rs, read): of each
+        # session named that this machine runs, the
+        # holds its row says it stood in before and
+        # how its return after a boot stands,
+        # without the node's own sentence, 1,024 ids
+        # an ask at most. It changes nothing. That
+        # arm is in `answer` of src/node/mod.rs,
+        # which answers `Sessions` too, and weighs
+        # no asker there; whether a worker's socket
+        # is refused it before that was not read.
+        # `Carry`, by which an end is handed
+        # what its node asks over the link, gains
+        # the word `entries`, whether the link
+        # carries an ask for a session's entries; an
+        # ask for a session's entries may say
+        # `follow`; and what answers it gains
+        # `Quiet`, and a `Cut` that may name no
+        # entry. By the comments of src/wire.rs
+        # each is said only to an ask that follows.
+        # The change that cut the lock held the
+        # lines mycelium-lends-from-the-store reads
+        # as it brought them, and the records over
+        # `frame Senses`, `frame Entries`,
+        # `frame Presence` and `frame Secret` say
+        # what was read of theirs; no other record
+        # of this list was looked at, and 107 files
+        # of src change, 11,303 lines in and 926
+        # out. The net's round at 80c93974 of core's
+        # main, which holds the lock before, had
+        # passed, by the net room's own line.
+        # Run ahead of its merge: the gate passed at
+        # 566e9cf1, the lock's head; and
+        # vm-a-fenced-run-stays-fenced,
+        # vm-a-switch-paces-a-running-node,
+        # vm-the-locked-node-recalls-by-pi-s-reader
+        # and vm-desktop-moves-keep-their-window
+        # ran whole, once each, at 954eb8de, the
+        # commit that moves the lock, their passes
+        # kept again at the head, which moved none
+        # of them. vm-desktop-comes-back-after-a-boot
+        # and
+        # vm-desktop-comes-back-after-a-boot-the-node-begins
+        # ran whole at 954eb8de too, once each, 3
+        # passed in each. Those runs say core's own
+        # cases pass at the lock; none was read for
+        # a case of what this record says the lock
+        # brings. The change moved no machine's
+        # node to that lock, and no Mac had built it
+        # as it merged.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -14934,6 +15022,23 @@ onLinux {
         # nowhere outside tests still, the node's
         # refusal of every secret is as it was, and the
         # command still runs nowhere.
+        # At 5e529f18, the lock core took after 71f90dc9:
+        # src/link/secret.rs, src/node/secret.rs and
+        # src/hidden.rs are unchanged; `Frame` of
+        # src/link/mod.rs gains no frame and loses none;
+        # src/link/starts.rs gains 33 lines and loses 7,
+        # the last of them above `secret`, which is the
+        # same line for line; the search of src for
+        # `Frame::Secret`, `Request::Secret` and
+        # `Response::Secret` finds fifteen lines at each,
+        # the same words in the same files; and of the
+        # lines of src the two differ in, two say
+        # `Secret`, one list of names src/link/starts.rs
+        # takes from the wire, as it was and as it is
+        # with `Entered` and `Entries` added. So the
+        # frame is made nowhere outside tests still, the
+        # node's refusal of every secret is as it was,
+        # and the command still runs nowhere.
         "frame Secret"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.

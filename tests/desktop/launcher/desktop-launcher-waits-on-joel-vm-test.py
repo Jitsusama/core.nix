@@ -1088,6 +1088,7 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
     desktop.as_account(
         f"mkdir -p {MISSION}/waiting && find {MISSION}/waiting -name '*.json' -delete"
     )
+    desktop.as_account(f"mkdir -p {INBOX} && find {INBOX} -name '*.json' -delete")
     desktop.as_account(
         f"niri msg action focus-window --id {desktop.window_titled('Elsewhere')['id']}"
     )
@@ -1137,6 +1138,12 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
             timeout=dt.timedelta(seconds=10),
         )
         desktop.launcher_until(lambda shown: not shown["open"])
+        # Deal With It told the session which ask by the line the agents daemon's row
+        # serves, the one place that row and the shell's row of an ask meet.
+        machine.wait_until_succeeds(
+            desktop.in_session(f"cat {INBOX}/*.json | grep -q 'ready to deal with .*Which way'"),
+            timeout=dt.timedelta(seconds=10),
+        )
         answered_in_place(desktop, since)
     finally:
         desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
