@@ -304,3 +304,50 @@ fn a_readme_refused_is_asked_for_once_this_machine_held_one_and_took_it_away() {
         "nothing of it is written here"
     );
 }
+
+// What the ledger's state is read for: once the worker has held
+// this machine's README, one it writes after is built on that, and
+// with this machine's taken away it settles beside, never refused.
+// So the README refused before, written again by its worker, is
+// asked for and lands beside where this machine's was: passed over
+// for none being here, it would be lost to this machine.
+#[test]
+fn a_readme_refused_lands_beside_once_its_worker_held_this_machines_and_that_was_taken_away() {
+    let (skiff, tern, _) = refused_once(&open("Begun there"));
+    let readme = format!("{BEGAN}/README.md");
+    let beside = theirs_beside("README.md", "tern");
+    let here = |name: &str| fs::read_to_string(skiff.places.quests.join(BEGAN).join(name)).ok();
+
+    put(&skiff.places.quests, &readme, "# Kept here\n");
+    let (mut near, mut far) = linked(&skiff, &tern);
+    assert_eq!(
+        (asked_talking(&mut near, &mut far), here(&beside)),
+        (1, Some(open("Begun there"))),
+        "the control: with one here the worker's is asked for and put beside"
+    );
+    put(&tern.places.quests, &readme, "# Kept here\n");
+    assert_eq!(
+        asked_talking(&mut near, &mut far),
+        0,
+        "the control: the worker holds this machine's, which is not asked for"
+    );
+    fs::remove_file(skiff.places.quests.join(&readme)).expect("removed");
+    fs::remove_file(skiff.places.quests.join(BEGAN).join(&beside)).expect("removed");
+    asked_talking(&mut near, &mut far);
+    assert!(
+        here("README.md").is_none() && here(&beside).is_none(),
+        "the control: no README of the quest is here, nor any beside"
+    );
+
+    put(&tern.places.quests, &readme, &open("Begun there"));
+    let (mut near, mut far) = linked(&skiff, &tern);
+    assert_eq!(
+        (asked_talking(&mut near, &mut far), near.waiting()),
+        (1, 0),
+        "asked for, and its worker waited on for it no more"
+    );
+    assert!(
+        here("README.md").is_none() && here(&beside) == Some(open("Begun there")),
+        "it lands beside where this machine's was"
+    );
+}
