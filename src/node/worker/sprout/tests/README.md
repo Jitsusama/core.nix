@@ -40,7 +40,10 @@ to an area, each a module of `tests.rs` that shares its helpers:
   that account's home with nothing made. A folder so named in the
   hold's tree is meant before the word, a path that only ends in it
   names a folder still, and on a room beside the word is a folder,
-  refused as one.
+  refused as one. A file so named, or a link so named that leads
+  nowhere, is meant before the word too and refused as a folder
+  named. The log says who sprouts the lane and never its words, and
+  it is fenced and booked as any sprout of its hold.
 - `kept.rs`: what a node keeps of its sprouts beside the book of
   starts. A sprout ends with the hold it came from though the book let
   its line go, one from before its parent was kept is kept while the
