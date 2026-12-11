@@ -237,6 +237,7 @@ mod tests {
     use std::fs;
     use std::os::unix::fs::{PermissionsExt, symlink};
     use std::os::unix::net::UnixListener;
+    use std::path::Path;
 
     fn list() -> List {
         List {
@@ -395,6 +396,16 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    /// The names left in a directory, in their order.
+    fn left_in(dir: &Path) -> Vec<String> {
+        let mut left: Vec<String> = fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        left
+    }
+
     #[test]
     fn clearing_leaves_only_what_is_named() {
         let dir = directory("files-cleared");
@@ -405,13 +416,8 @@ mod tests {
         fs::create_dir(dir.join("folder")).unwrap();
         written(&dir.join("folder/inside"), b"x").unwrap();
         cleared(&dir, &["1.txt".to_owned(), LIST.to_owned()]).unwrap();
-        let mut left: Vec<String> = fs::read_dir(&dir)
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .collect();
-        left.sort();
         assert_eq!(
-            left,
+            left_in(&dir),
             ["1.txt", LIST],
             "clearing took a named file or left one unnamed"
         );
@@ -420,6 +426,36 @@ mod tests {
             mode & 0o777,
             0o700,
             "the directory is another account's to read"
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// One that won't go doesn't keep the rest: a directory that can't
+    /// be emptied is said, and everything else not named still goes.
+    /// Strays are made on both sides of it, so whichever way the
+    /// directory is read some come after the one that fails.
+    #[test]
+    fn clearing_goes_on_past_what_wont_go() {
+        let dir = directory("files-refused");
+        let strays = |side: &str| {
+            for at in 0..6 {
+                written(&dir.join(format!("{side}-{at}")), b"x").unwrap();
+            }
+        };
+        written(&dir.join("1.txt"), b"x").unwrap();
+        strays("before");
+        let held = dir.join("held");
+        fs::create_dir(&held).unwrap();
+        written(&held.join("inside"), b"x").unwrap();
+        fs::set_permissions(&held, fs::Permissions::from_mode(0o500)).unwrap();
+        strays("after");
+        let said = cleared(&dir, &["1.txt".to_owned()]);
+        fs::set_permissions(&held, fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(said.is_err(), "one that wouldn't go wasn't said: {said:?}");
+        assert_eq!(
+            left_in(&dir),
+            ["1.txt", "held"],
+            "one that wouldn't go kept others"
         );
         fs::remove_dir_all(dir).unwrap();
     }
