@@ -16500,6 +16500,7 @@ mod tests {
     use rustix::io::Errno;
 
     mod readme_refused;
+    mod refused_once;
     mod watcher_asked;
 
     // #664's look (F1, F3, F4, F8): each line a worker's words reach is

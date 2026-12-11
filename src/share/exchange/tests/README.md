@@ -8,6 +8,12 @@ an area, each a module of that `tests` that shares its helpers:
   told where it also takes off the mark that keeps documents home, the
   bound to the byte, a first line of dashes and blanks, and what the
   log says of one not taken and then put beside on one link.
+- `refused_once.rs`: a worker's README refused where this machine
+  holds none of the quest, as its worker says it again. It is passed
+  over, on the link that refused it and on one made again, for the
+  reason it was refused; another README is judged anew; and it is
+  asked for once this machine holds one to put it beside, or its
+  ledger keeps a state of one, where it may land beside.
 - `watcher_asked.rs`: what a link's looks ask of the watcher of its
   shared quests, counted by a stand-in watcher. A look puts every
   quest new to it to the watcher together, and what that costs where
