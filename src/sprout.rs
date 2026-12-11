@@ -4307,6 +4307,41 @@ pub(crate) mod tests {
         );
     }
 
+    // The person, 11 December 2026, of where his sprouts begin: "and
+    // for any repos that are not world that I might want to work on."
+    // A link on a repository checked out nowhere here began with none,
+    // its session told only that. It is told what its link leads to,
+    // to clone where the work needs it: by a link alone, by the one
+    // link among words, and asked by the word for none, as the command
+    // asks its node. The link spells its owner with a capital, so what
+    // is read is what a place would say, never the link's own words.
+    #[test]
+    fn a_sprout_by_a_link_no_checkout_here_is_of_tells_its_session_what_to_clone() {
+        let home = Path::new("/home/kestrel");
+        let link = "https://example.com/Harbour/skiff/pull/7";
+        for (words, named) in [
+            (link.to_owned(), None),
+            (format!("review {link}"), None),
+            (link.to_owned(), Some("none")),
+        ] {
+            let asked = sprouting(&words, named, None);
+            let sprouted = starting(&asked, home, home, "osprey", &Held::of(&[], &[]))
+                .unwrap_or_else(|why| panic!("{words} in {named:?} starts: {why:?}"));
+            let first = (sprouted.start.command.iter())
+                .find_map(|word| word.strip_prefix(FIRST_TEXT))
+                .expect("its first words");
+            assert!(
+                first.contains("no repository"),
+                "{words} in {named:?}: its session is told it begins with none: {first}"
+            );
+            assert!(
+                first.contains("Its link leads to example.com/harbour/skiff")
+                    && first.contains("clone it"),
+                "{words} in {named:?}: and what to clone where the work needs it: {first}"
+            );
+        }
+    }
+
     // The person's new work, asked of a machine over its room, goes to
     // one with room: what a sprout naming no machine asks is placed.
     #[test]
