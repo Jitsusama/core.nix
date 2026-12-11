@@ -230,7 +230,10 @@ onLinux {
   # it's back, stale once the server goes, a daemon never reached said
   # unheard with no disk drawn, as none running on this machine where its
   # socket isn't there and as not answering, with why and no path, where
-  # its socket refuses, a record it can't read said so, the disk
+  # its socket refuses, and live once a daemon answers there, what it said
+  # of a machine that runs none kept while the server is away, the server
+  # back while the daemon is gone said over the account with why and no
+  # path, a record it can't read said so, the disk
   # shown named wherever it might be taken for another, a line of the feed
   # the page couldn't take said until the records come whole again, a path
   # or a folder's name an older daemon tells drawn nowhere, a record's

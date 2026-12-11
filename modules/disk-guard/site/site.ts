@@ -29,6 +29,7 @@ import {
   standingOf,
   unheardSaid,
   unheardStands,
+  unreached,
 } from "./words.ts";
 
 /** The element `selector` finds, which the page's markup always holds. */
@@ -41,10 +42,10 @@ function found<T extends Element>(selector: string, kind: new () => T): T {
 }
 
 /**
- * What the page says of a daemon it never heard, in as many lines as it opens on: that it
- * isn't hearing the account, then why, from the server's `reason` for it.
+ * What the page says of a daemon it hears no account from, in as many lines as it opens on:
+ * that it isn't hearing the account, then why, from the server's `reason` for it.
  */
-function unheard(reason: string | undefined): string {
+function unheard(reason: string): string {
   return `<span id="said">Not hearing the disk's account.</span> ${escaped(unheardSaid(reason))}`;
 }
 /** The part of the page's address that names a disk, before its mount. */
@@ -67,6 +68,8 @@ const WAITING = waiting.innerHTML;
  * a machine without the daemon needn't have the guard's either.
  */
 const NONE_HERE = "The disk's account shows on a machine that runs its daemon.";
+/** What the standing line says with no disk drawn while the sites' server itself is away. */
+const SERVER_AWAY = "Not reaching the sites' server. Trying again.";
 const parts = found("#parts", HTMLDivElement);
 const caveat = found("#caveat", HTMLParagraphElement);
 const manifest = found("#manifest", HTMLUListElement);
@@ -83,6 +86,11 @@ const opening = { crest: hull.innerHTML, lede: ledeLine.innerHTML, stamps: stamp
 let accounts: readonly Account[] = [];
 let unread: readonly string[] = [];
 let standing: Standing | undefined;
+// Why the watch last broke with no disk drawn, kept while the sites' server is away and
+// while its daemon is reached again, so what the page said of its daemon stands through
+// both: it is no less true for the server's going. A disk drawn or a daemon that answers
+// ends it, and the next reason the watch breaks for takes its place.
+let unheardFor: string | undefined;
 // The last thing the watch couldn't read, said until the daemon's records come whole again:
 // a line the page couldn't take may have been a change nothing tells again.
 let heard: string | undefined;
@@ -176,23 +184,48 @@ function sayWhen(): void {
   const problems = [...unread, ...(heard === undefined ? [] : [heard])];
   const trouble = problems.length > 0 ? ` Couldn't read: ${problems.join("; ")}.` : "";
   const account = chosen();
-  // A daemon the page has no account from: nothing stood to say "how it stood then" of, and
-  // the server's reason whole, its socket's path first, takes lines the head keeps no room
-  // for. So the page says why in its own words, and the kit's stay for an account drawn.
-  const unheardNow = accounts.length === 0 && standing?.state === "broken";
+  const state = standing?.state;
+  if (account !== undefined || state === "live") {
+    unheardFor = undefined;
+  } else if (state === "broken") {
+    unheardFor = standing?.reason;
+  }
+  // With no disk drawn, nothing stood to say "how it stood then" of, so the page says a
+  // watch that broke and a server that went in its own words, and the kit's stay for a
+  // disk drawn. The server's reason for a socket it couldn't reach reaches neither whole:
+  // its socket's path first takes lines the head keeps no room for.
+  const why = unreached(standing?.reason);
   if (standing === undefined) {
     tell(standingLine, `Reaching its daemon.${trouble}`, "connecting");
-  } else if (unheardNow) {
-    tell(standingLine, `${unheardStands(standing.reason)}${trouble}`, "broken");
+  } else if (account === undefined && state === "broken") {
+    tell(standingLine, `${unheardStands(standing.reason)}${trouble}`, state);
+  } else if (account === undefined && state === "stale") {
+    tell(standingLine, `${SERVER_AWAY}${trouble}`, state);
   } else {
-    show(standingLine, standing, trouble);
+    show(standingLine, why === undefined ? standing : { ...standing, reason: why }, trouble);
   }
-  settle(waiting, unheardNow && runsNone(standing?.reason) ? NONE_HERE : WAITING);
-  if (account !== undefined) {
+  settle(waiting, runsNone(unheardFor) ? NONE_HERE : WAITING);
+  if (account === undefined) {
+    sayNone();
+  } else {
     stamp(stamps(account, now()));
-  } else if (unheardNow) {
-    settle(ledeLine, unheard(standing?.reason));
   }
+}
+
+/**
+ * The words under the title and the stamps of a page with no disk drawn: of a disk asked
+ * for that the daemon doesn't tell, of a daemon the watch broke on, or as the page opened.
+ * Both the watch's states and each drawing come here, so neither says another thing.
+ */
+function sayNone(): void {
+  if (wanted !== undefined && missing()) {
+    settle(ledeLine, unheardOf(wanted));
+  } else {
+    settle(ledeLine, unheardFor === undefined ? opening.lede : unheard(unheardFor));
+  }
+  // No figure is shown of a disk not told, so there is no moment to say one is from, and on
+  // a machine that runs no daemon no reading will come to say "not yet" of.
+  stamp(missing() || runsNone(unheardFor) ? "" : opening.stamps);
 }
 
 /** Writes the stamps' words, only when they differ from what's there. */
@@ -259,16 +292,7 @@ function drawDisks(account: Account | undefined): void {
 function drawNone(): void {
   drawDisks(undefined);
   settle(hull, opening.crest);
-  if (wanted !== undefined && missing()) {
-    settle(ledeLine, unheardOf(wanted));
-    // No figure is shown, so there is no moment to say one is from.
-    stamp("");
-    return;
-  }
-  if (standing?.state !== "broken") {
-    settle(ledeLine, opening.lede);
-  }
-  stamp(opening.stamps);
+  sayNone();
 }
 
 function draw(): void {

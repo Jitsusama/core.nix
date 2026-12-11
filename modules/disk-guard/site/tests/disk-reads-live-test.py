@@ -15,7 +15,9 @@ shifting, leave no disk drawn once its record goes, say broken when the daemon
 stops while keeping what it drew and live once it's back, say stale when the
 server goes, say a daemon it never reached as unheard, a machine that runs
 none as that and a socket that refuses as a daemon not answering, with why and
-no path, say a record it can't
+no path, and draw the account once a daemon answers there, keep what it said
+of a machine that runs none while the server is away, say why with no path
+where the server comes back to a daemon gone, say a record it can't
 read and name the disk it shows beside one, name a disk that stands where the
 root's would, say a line of the feed it couldn't take until the records come
 whole again, draw a record's words as words and never as markup, draw no path
@@ -42,7 +44,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from live_page import LOOKS, SIZES, Budget, Opened, Served, serving
+from live_page import LOOKS, SIZES, Budget, Opened, Served, serving, serving_again
 from playwright.sync_api import Browser, Page, WebSocket, WebSocketRoute, expect
 from stand_in_daemon import StandIn
 
@@ -72,6 +74,12 @@ CRATES = 20
 UNDECLARED = "/home/someone/undeclared"
 HELD_BACK = "/home/someone/held-back"
 NESTED = "/home/someone/nested"
+# What the page says on a machine that runs no daemon: under its title, and under its head.
+NONE_RUNS = (
+    "Not hearing the disk's account. No disk-account daemon runs on this machine, "
+    "so there is no account to draw."
+)
+NONE_HERE = "The disk's account shows on a machine that runs its daemon."
 # Words that are markup, and a quote that would break out of an attribute.
 HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>"
 # What the page counts of its own layout shift from when this runs, in a tab whose
@@ -107,7 +115,7 @@ WATER_AND_CRATES = """() => {
 # hold's crates and the twenty-two rows with their gauges and folds are most of
 # its elements, and its five sheets, seven modules and the theme's parts.css,
 # for the log's and the stores' counts, thirteen of its files.
-BUDGET = Budget(files=30, kilobytes=471, elements=1113)
+BUDGET = Budget(files=30, kilobytes=472, elements=1113)
 
 
 def the_day() -> Record:
@@ -462,6 +470,43 @@ def test_a_server_that_goes_is_said_stale_with_the_account_kept(
     expect(page.locator("#manifest > li"), "the stale page lost its rows").to_have_count(ROWS)
 
 
+@pytest.mark.parametrize("size", SIZES)
+def test_a_server_back_while_the_daemon_is_away_says_why_over_the_account_without_a_path(
+    browser: Browser,
+    disk_served: Served,
+    accounting_daemon: StandIn,
+    tmp_path: Path,
+    size: tuple[int, int],
+) -> None:
+    root, server = disk_served
+    opened = Opened(browser, f"{root}disk/", size, "dark")
+    try:
+        opened.first(drawn)
+        page = opened.page
+        # The sites' server restarts while the daemon is gone, as a switch may leave them:
+        # the page keeps its account, and the server, never having reached the daemon,
+        # says why with the socket's whole path first.
+        opened.loses(server)
+        the_page_stands(page, "stale")
+        accounting_daemon.leave()
+        with serving_again(tmp_path, root):
+            the_page_stands(page, "broken", BACK_MS)
+            the_page_says(page, SAID, "the page lost its disk as the server came back")
+            expect(page.locator("#manifest > li"), "the page lost its rows").to_have_count(ROWS)
+            expect(
+                page.locator("#standing"), "the standing line said more than since when and why"
+            ).to_have_text(
+                re.compile(
+                    r"^Not live since \d\d:\d\d: No such file or directory \(os error 2\)\. "
+                    r"This is how it stood then\.$"
+                )
+            )
+            opened.holds_every_pixel()
+            opened.passes_the_skills_checks()
+    finally:
+        opened.close()
+
+
 def never_reached(page: Page) -> None:
     """Read the page broken with nothing heard, as a daemon never reached leaves it."""
     the_page_stands(page, "broken")
@@ -471,10 +516,11 @@ def never_reached(page: Page) -> None:
 @contextmanager
 def unheard_at(
     browser: Browser, folder: Path, asked: Path, size: tuple[int, int]
-) -> Iterator[Opened]:
+) -> Iterator[tuple[Opened, Served]]:
     """Open the page at `size` on a feed asking at `asked`, where no daemon answers.
 
-    Given once the page stands broken with nothing heard, and closed after.
+    Given with the server it is served by, once the page stands broken with nothing
+    heard, and closed after.
     """
     feed = {"socket": str(asked), "kinds": json.loads(os.environ["DISK_KINDS"])}
     with serving(folder, {"disk": os.environ["DISK_SITE"]}, {"disk": feed}) as served:
@@ -485,39 +531,89 @@ def unheard_at(
             page = opened.page
             expect(page.locator("#parts"), "a disk was drawn that no daemon told").to_be_hidden()
             expect(page.locator("#hull .crest"), "the crest didn't stand in").to_be_visible()
-            yield opened
+            yield opened, served
         finally:
             opened.close()
 
 
+def heard_once_told(page: Page, asked: Path, day: Record) -> None:
+    """Start a daemon at `asked`, where none answered, and read the page live with its account.
+
+    The server asks there again every two seconds, so the page is live inside BACK_MS.
+    """
+    stand_in = StandIn(asked, "disk-account", {"disk-account": [day]}).start()
+    try:
+        the_page_stands(page, "live", BACK_MS)
+        drawn(page)
+        expect(
+            page.locator("#standing"), "the standing line kept words of a daemon unheard"
+        ).to_have_text(re.compile(r"^Live since \d\d:\d\d\.$"))
+        expect(page.locator("#lede"), "the lede wasn't the account's").to_contain_text(
+            "The disk holds 659.4 GiB, 7.6 under your 70% line."
+        )
+        expect(page.locator("#waiting"), "the page still waited for an account").to_be_hidden()
+    finally:
+        stand_in.leave()
+
+
+def none_here(page: Page, stands: str) -> None:
+    """Read the page as a machine that runs no daemon leaves it, its standing line `stands`."""
+    expect(page.locator("#lede"), "the page didn't say no daemon runs here").to_have_text(NONE_RUNS)
+    expect(page.locator("#standing"), "the standing line said more or other").to_have_text(stands)
+    # No reading and no count will come on this machine, so nothing says "not yet".
+    expect(
+        page.locator("#stamps"), "the stamps promised a reading no daemon here will make"
+    ).to_have_text("")
+    expect(
+        page.locator("#waiting"), "the page promised an account no daemon here will tell"
+    ).to_have_text(NONE_HERE)
+
+
 @pytest.mark.parametrize("size", SIZES)
 def test_a_daemon_never_reached_is_said_unheard_and_nothing_is_drawn_as_its_disk(
-    browser: Browser, tmp_path: Path, size: tuple[int, int]
+    browser: Browser, tmp_path: Path, size: tuple[int, int], day: Record
 ) -> None:
     # No socket is where the daemon's would be, as on a machine that imports the sites
     # without the daemon's module: the page says that in its own words, from the server's
     # reason.
-    with unheard_at(browser, tmp_path, tmp_path / "absent.sock", size) as opened:
+    absent = tmp_path / "absent.sock"
+    with unheard_at(browser, tmp_path, absent, size) as (opened, _):
         page = opened.page
-        expect(page.locator("#lede"), "the page didn't say why it hears none").to_have_text(
-            "Not hearing the disk's account. No disk-account daemon runs on this machine, "
-            "so there is no account to draw."
-        )
-        expect(
-            page.locator("#standing"), "the standing line said more than that none is here"
-        ).to_have_text("No daemon to reach here.")
-        expect(
-            page.locator("#waiting"), "the page promised an account no daemon here will tell"
-        ).to_have_text("The disk's account shows on a machine that runs its daemon.")
+        none_here(page, "No daemon to reach here.")
         # A machine with no daemon opens the page so, at any width, where the server's
         # reason on the standing line would be longer than the head's other lines.
         opened.holds_every_pixel()
         opened.passes_the_skills_checks()
+        heard_once_told(page, absent, day)
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_a_page_that_never_heard_keeps_what_it_said_while_the_sites_server_is_away(
+    browser: Browser, tmp_path: Path, size: tuple[int, int]
+) -> None:
+    # The sites' server restarts under a page open on a machine with no daemon, as a
+    # switch does. Nothing stood to say "how it stood then" of, and what the page said of
+    # its daemon is as true with the server away.
+    with unheard_at(browser, tmp_path, tmp_path / "absent.sock", size) as (opened, served):
+        page = opened.page
+        none_here(page, "No daemon to reach here.")
+        root, server = served
+        opened.loses(server)
+        the_page_stands(page, "stale")
+        none_here(page, "Not reaching the sites' server. Trying again.")
+        # The skill's checks ask the server for the page's files, so it serves again
+        # first: the page comes back through reaching its daemon to what it said before,
+        # and the probe counts every shift of the whole way there and back.
+        with serving_again(tmp_path, root):
+            the_page_stands(page, "broken", BACK_MS)
+            none_here(page, "No daemon to reach here.")
+            opened.holds_every_pixel()
+            opened.passes_the_skills_checks()
 
 
 @pytest.mark.parametrize("size", SIZES)
 def test_a_daemon_whose_socket_refuses_is_said_as_not_answering_and_why_without_its_path(
-    browser: Browser, tmp_path: Path, size: tuple[int, int]
+    browser: Browser, tmp_path: Path, size: tuple[int, int], day: Record
 ) -> None:
     # A socket bound and never listened on, left where it was made: there, and refusing
     # every ask, as a workstation's is while its daemon won't start.
@@ -525,7 +621,7 @@ def test_a_daemon_whose_socket_refuses_is_said_as_not_answering_and_why_without_
     bound = socket.socket(socket.AF_UNIX)
     bound.bind(str(refusing))
     bound.close()
-    with unheard_at(browser, tmp_path, refusing, size) as opened:
+    with unheard_at(browser, tmp_path, refusing, size) as (opened, _):
         page = opened.page
         expect(
             page.locator("#lede"), "the page didn't say its daemon isn't answering"
@@ -537,6 +633,10 @@ def test_a_daemon_whose_socket_refuses_is_said_as_not_answering_and_why_without_
         expect(
             page.locator("#standing"), "the standing line didn't say why in the page's words"
         ).to_have_text("Not reaching its daemon: Connection refused (os error 111).")
+        # Its daemon may yet start, so the page goes on saying what will come.
+        expect(
+            page.locator("#stamps"), "the stamps stopped saying a reading may come"
+        ).to_have_text("Disk not yet read · classes not yet counted")
         expect(
             page.locator("#waiting"), "the page stopped promising the account a daemon here tells"
         ).to_have_text(
@@ -545,6 +645,7 @@ def test_a_daemon_whose_socket_refuses_is_said_as_not_answering_and_why_without_
         )
         opened.holds_every_pixel()
         opened.passes_the_skills_checks()
+        heard_once_told(page, refusing, day)
 
 
 def test_a_disk_that_goes_leaves_none_drawn_as_if_it_stood(

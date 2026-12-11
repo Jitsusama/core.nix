@@ -1239,19 +1239,28 @@ or launchd, and [`home.nix`][2] the account's.
   ask there. On a machine that imports the sites without that module,
   which the workstation role brings to every account, or one whose
   socket is gone, the page says no disk-account daemon runs on this
-  machine and draws no disk, and the line under its head says only that
-  the account shows on a machine that runs its daemon: it names no
-  command, since such a machine needn't have the guard's. The page
+  machine and draws no disk, the line under its head says only that the
+  account shows on a machine that runs its daemon, and its stamps say
+  nothing: it names no command, since such a machine needn't have the
+  guard's, and promises no reading, since none will come. The page
   tells that machine by the server's own line for a socket it couldn't
   reach, ending in the kernel's number for one that isn't there, so a
   daemon that was reached and refused in words holding the same is one
   that isn't answering.
   Where a daemon runs and doesn't answer, the page says it isn't
-  answering, or, where it has heard the account, keeps what it drew and
-  says since when that isn't live. A page with no account heard says
-  why on its standing line in its own words, the server's reason less
-  its socket's whole path, which takes lines the head keeps no room
-  for, and never that this is how it stood then, since nothing stood.
+  answering, or, where it has drawn the account, keeps what it drew and
+  says since when that isn't live and why. No reason reaches the
+  standing line with the socket's whole path, which takes lines the
+  head keeps no room for: the page cuts the server's line for a socket
+  it couldn't reach to why, over a disk drawn as over none. A page with
+  no disk drawn says why on its standing line in its own words, and
+  never that this is how it stood then, since nothing stood: not while
+  its daemon doesn't answer, and not while the sites' server is away,
+  when it says only that it isn't reaching the server and is trying
+  again. What it said of its daemon under its title and under its head
+  stays through the server's going and its return, as true as before,
+  until a disk is drawn, the daemon answers or the watch breaks for
+  another reason.
   The feed passes the fields the page reads off a record's top and no
   other, from a list written by hand beside the list of those the
   daemon tells there that it holds back, each with its reason

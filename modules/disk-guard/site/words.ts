@@ -398,7 +398,7 @@ function unheardSaid(reason: string | undefined): string {
 }
 
 /**
- * What the standing line says of a daemon the page has no account from, by the server's
+ * What the standing line says of a watch that broke with no disk drawn, by the server's
  * `reason`. The kit's words for a feed that stopped end "This is how it stood then", and
  * here nothing stood; and the server's line for a socket it couldn't reach opens with the
  * socket's whole path, which takes lines the head keeps no room for. So the page says why
@@ -436,5 +436,6 @@ export {
   standingSaid,
   unheardSaid,
   unheardStands,
+  unreached,
   when,
 };
