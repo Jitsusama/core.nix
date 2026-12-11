@@ -1540,6 +1540,7 @@ Provider {
                 provider.watchDrawers();
                 staying.stop();
                 staying.address = "";
+                staying.reads = "";
             });
         void rowsKind?.revision;
         const made = rowsKind?.held?.[key]?.drawer ?? null;
@@ -1547,13 +1548,28 @@ Provider {
         // which the daemon serves a moment after it's asked for. The cursor
         // may have left the row by the time this runs, as keys come in a
         // burst, and a stay begun then would run on to the row's return.
-        if (made !== null && staying.address !== address)
+        //
+        // It is a stay on the answer the drawer says its glance leads with
+        // (`reads`, the daemon's drawer.rs), and on none where it names
+        // none: one asking him at length folds its talk, and a stay there
+        // told an answer read that was never drawn. Counted by what is
+        // named and not by the row alone, it begins when a drawer comes to
+        // lead with an answer under a cursor that never left, where the
+        // one stay a visit had been spent on the fold (a council,
+        // 2026-12-11).
+        const reads = String(made?.reads ?? "");
+        if (made !== null && (staying.address !== address || staying.reads !== reads))
             Qt.callLater(() => {
-                if (provider.drawerWanted !== key || staying.address === address
+                if (provider.drawerWanted !== key
+                    || (staying.address === address && staying.reads === reads)
                     || String(provider.launcher?.selected?.key ?? "") !== `agent:${address}`)
                     return;
                 staying.address = address;
-                staying.restart();
+                staying.reads = reads;
+                if (reads === "")
+                    staying.stop();
+                else
+                    staying.restart();
             });
         return made === null ? null : SessionDrawer.shown(made, {
             clock: at => started(at),
@@ -1598,11 +1614,15 @@ Provider {
         id: staying
 
         property string address: ""
+        // The talk whose answer the drawer leads with, unread; "" where
+        // it leads with none, and no stay is counted.
+        property string reads: ""
 
         interval: 2000
         onTriggered: {
             const launcher = provider.launcher;
-            if (launcher?.open && provider.drawerWanted === `drawer:agents:${address}`
+            if (reads !== "" && launcher?.open
+                && provider.drawerWanted === `drawer:agents:${address}`
                 && String(launcher.selected?.key ?? "") === `agent:${address}`)
                 provider.heard(address);
         }
@@ -1618,6 +1638,7 @@ Provider {
                 && String(launcher?.selected?.key ?? "") !== `agent:${staying.address}`) {
                 staying.stop();
                 staying.address = "";
+                staying.reads = "";
             }
         }
     }
