@@ -1,6 +1,8 @@
 # portal: one terminal window into the mycelium: a cell's own terminal the
 # full width, one line under it saying how things stand, and a finder
-# floating over it (src/main.rs says how).
+# floating over it (src/main.rs says how); and portal-record, which the
+# window runs in a cell's place to write that cell's session's record
+# as a page (src/bin/portal-record.rs).
 [package]
 name = "portal"
 version = "0.1.0"
