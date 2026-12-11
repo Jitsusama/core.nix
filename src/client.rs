@@ -197,8 +197,13 @@ fn written_through(
 ///
 /// # Errors
 ///
-/// Where nothing answers at `socket`, and as the write and the read
-/// end, timed out once either has taken longer than `within`.
+/// Where nothing answers at `socket`, which is reached in no set
+/// time; and as the write and the read end, each given up on once it
+/// has taken longer than `within`, so the two may take twice that.
+/// One given up on is told as a wait that ran out
+/// ([`io::ErrorKind::WouldBlock`]), where the socket's own wait ended
+/// a write or a read, or as timed out ([`io::ErrorKind::TimedOut`]),
+/// where none of `within` was left before one.
 pub fn line_asked_within(socket: &Path, asked: &[u8], within: Duration) -> io::Result<Vec<u8>> {
     let stream = UnixStream::connect(socket)?;
     written_within(&stream, asked, within)?;
@@ -288,6 +293,10 @@ impl Client {
     /// made again for what is left of its own wait.
     pub fn connect_within(socket: &Path, within: Duration) -> io::Result<Self> {
         let mut client = Self::connect(socket)?;
+        // Every ask sets its own wait before each write and each read
+        // ([`written_bounded`], [`filled`]), so these two stand only
+        // until its first: for what a node says unasked
+        // ([`Self::next`]), which nothing made here reads yet.
         client.writing.set_read_timeout(Some(within))?;
         client.writing.set_write_timeout(Some(within))?;
         client.bound = Some((within, u64::MAX, Bounds::Each));
