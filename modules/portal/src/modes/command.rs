@@ -315,17 +315,37 @@ impl Modes {
             self.offer(0, offered, back);
             return vec![];
         }
+        let Some((said, every)) = self.names_a_cell() else {
+            return vec![];
+        };
+        vec![Does::Complete { said, back, every }]
+    }
+
+    /// The name being typed after a command that takes a cell, and
+    /// whether it takes every cell (`:e`) or a buffer alone (`:b`
+    /// and `:bd`): what the window is asked with for those that
+    /// could finish it.
+    fn names_a_cell(&self) -> Option<(String, bool)> {
+        let Mode::Command(typed) = &self.mode else {
+            return None;
+        };
+        let (name, rest) = split(typed.trim_start());
         let named = COMMANDS.iter().find(|known| known.named_by(name));
         let every = match named.map(|known| known.runs) {
             Some(Runs::Edits) => true,
             Some(Runs::Opens | Runs::Unlists) => false,
-            _ => return vec![],
+            _ => return None,
         };
-        if rest.starts_with(' ') {
-            let said = rest.trim().to_owned();
-            return vec![Does::Complete { said, back, every }];
-        }
-        vec![]
+        rest.starts_with(' ')
+            .then(|| (rest.trim().to_owned(), every))
+    }
+
+    /// Asks the window to list what could finish the name the line
+    /// now ends on, where it's a cell's: his editor's line lists
+    /// what fits an argument as it's typed, as it lists commands.
+    fn fits(&self) -> Vec<Does> {
+        let asks = |(said, every)| Does::Lists { said, every };
+        self.names_a_cell().map(asks).into_iter().collect()
     }
 
     /// Takes what could finish the line and writes the first of it,
@@ -392,6 +412,7 @@ impl Modes {
             self.note = self.asking();
         } else if let Mode::Command(typed) = &self.mode {
             self.note = Some(menu(typed, self.over.is_some()));
+            return self.fits();
         }
         vec![]
     }
@@ -446,7 +467,7 @@ impl Modes {
             Mode::Command(typed) => Some(menu(typed, self.over.is_some())),
             _ => None,
         };
-        vec![]
+        self.fits()
     }
 
     /// Runs the line at Return. Over the finder's list the command
@@ -593,14 +614,17 @@ mod tests {
         vec![cell("GATE01", "Gate on a Room"), cell("GATE02", "Gate Two")]
     }
 
-    /// Types a line on the command line and runs it.
+    /// Types a line on the command line and runs it: what that did,
+    /// apart from the lists a cell's name asks for as it's typed.
     fn ran(modes: &mut Modes, line: &str) -> Vec<Does> {
         let keys: Vec<_> = format!(":{line}")
             .chars()
             .map(letter)
             .chain([key(KeyCode::Enter, NONE)])
             .collect();
-        pressed(modes, &keys)
+        let mut did = pressed(modes, &keys);
+        did.retain(|does| !matches!(does, Does::Lists { .. }));
+        did
     }
 
     /// What the line's menu lists once `b` is typed.
@@ -1245,7 +1269,12 @@ mod tests {
     fn a_paste_onto_the_command_line_is_typed_there_as_far_as_its_first_line() {
         let mut modes = typed_on("b ");
         let pasted = Event::Paste("GATE01\nrm -rf".to_owned());
-        assert_eq!(pressed(&mut modes, &[pasted]), []);
+        // A cell's name pasted asks which fit it, as one typed does.
+        let (said, every) = ("GATE01".to_owned(), false);
+        assert_eq!(
+            pressed(&mut modes, &[pasted]),
+            [Does::Lists { said, every }]
+        );
         assert_eq!(line(&modes), "b GATE01");
         // The menu is over the line as it now reads.
         let mut modes = typed_on("");
