@@ -505,18 +505,20 @@ impl Guard {
                 goal,
                 &mut learned,
             );
-            // Looked up by path, since a plan can take tens of thousands
-            // of candidates and a search of them each would be quadratic.
-            // The first offer of a path is the one taken, as before.
-            let mut by_path: HashMap<&Path, &crate::plan::Candidate> = HashMap::new();
+            // Looked up by path and kind, since a plan can take tens of
+            // thousands of candidates and a search of them each would be
+            // quadratic. By the path alone, an entry and a command of
+            // one name were both listed as the first of the two.
+            let mut offered: HashMap<(&Path, &str), &crate::plan::Candidate> = HashMap::new();
             for candidate in &candidates {
-                by_path.entry(candidate.path.as_path()).or_insert(candidate);
+                let key = (candidate.path.as_path(), candidate.class.kind());
+                offered.entry(key).or_insert(candidate);
             }
-            let taken = report
-                .actions
-                .iter()
-                .filter_map(|acted| by_path.get(acted.path.as_path()).map(|&c| c.clone()))
-                .collect();
+            let found = |acted: &crate::pass::Acted| {
+                let key = (acted.path.as_path(), acted.kind);
+                offered.get(&key).map(|&found| found.clone())
+            };
+            let taken = report.actions.iter().filter_map(found).collect();
             previews.push(Preview {
                 path: watched.path.clone(),
                 band,

@@ -36,6 +36,7 @@ fn folded(kept: usize, stood: &[&str], rounds: usize) -> Vec<Folded> {
         kept,
         stood,
         rounds,
+        capped: false,
     }]
 }
 
@@ -446,6 +447,65 @@ fn folders_crowded_in_one_another_give_way_a_level_a_round_and_the_rounds_are_sa
     );
 }
 
+// Which kinds are a command's is said once, in the table of classes,
+// and read from there by a pass, a journal's line and a clear's note:
+// one of every class, so a kind that changes sides is seen here.
+#[test]
+fn the_kinds_a_command_runs_are_garbage_generations_producers_and_podmans_alone() {
+    let from = disk_guard::band::Band::Filling;
+    let every = [
+        Class::Target,
+        Class::Install,
+        Class::Variant,
+        Class::Scratch { healthy: None },
+        Class::QuestTemp,
+        Class::QuestScratch,
+        Class::QuestRoot,
+        Class::StoreRoot { unused: 0.0 },
+        Class::Snapshot,
+        Class::GitTemporary,
+        Class::Workspace,
+        Class::Temp,
+        Class::Trash,
+        Class::Cache { rank: 0, from },
+        Class::Coredump,
+        Class::NixBuild,
+        Class::Replaced,
+        Class::Garbage {
+            kept: false,
+            order: 0,
+        },
+        Class::Generations { kept: false },
+        Class::Producer {
+            every: None,
+            from: None,
+        },
+        Class::Log,
+        Class::Podman { unused: false },
+    ];
+    let run: Vec<&str> = every
+        .iter()
+        .map(|class| class.kind())
+        .filter(|kind| Class::runs(kind))
+        .collect();
+    assert_eq!(
+        run,
+        ["garbage", "generations", "producer", "podman"],
+        "the kinds a command runs"
+    );
+    for class in every {
+        assert_eq!(
+            class.command(),
+            Class::runs(class.kind()),
+            "{class:?} and its kind disagree on whether a command runs it"
+        );
+        assert!(
+            Class::names(class.kind()),
+            "{class:?}'s kind names no class"
+        );
+    }
+}
+
 // How deep the folders a clear took from lie is the disk's to say, and
 // each round reads every kept path's folders on the guard's own
 // thread: a fold is held to so many rounds, and the root stands for
@@ -457,18 +517,24 @@ fn a_fold_of_folders_crowded_deeper_than_its_rounds_go_ends_at_the_root() {
     // clears straight in each: a round lets go of 40, so half the
     // most would take some fifty.
     let chained = |index: usize| format!("/proc/chain{}/{index}", "/in".repeat(index / 40 + 1));
-    let within = noted(&mut clears, holders::CLEARS, 100.0, &chained);
+    let within = noted(&mut clears, holders::CLEARS - 1, 100.0, &chained);
     assert_eq!(within, [], "a fold is said of clears within the most");
+    // The last within the most, later than the rest.
+    let last = chained(holders::CLEARS - 1);
+    assert_eq!(took_entry(&mut clears, Path::new(&last), 150.0), None);
     let said = took_entry(&mut clears, Path::new("/proc-one-more"), 200.0);
+    let mut capped = folded(2, &["/"], 33);
+    capped[0].capped = true;
     assert_eq!(
         said.into_iter().collect::<Vec<_>>(),
-        folded(2, &["/"], 33),
-        "a fold went on past its rounds, or the root didn't stand for what was left"
+        capped,
+        "a fold went on past its rounds, didn't say it was held to them, or the root \
+         didn't stand for what was left"
     );
     assert_eq!(
         clears.get(Path::new("/")),
-        Some(&100.0),
-        "the root stands at the newest of what it stands for"
+        Some(&150.0),
+        "the root stands at the newest of what it stands for, and not the oldest"
     );
 }
 

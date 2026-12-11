@@ -332,6 +332,7 @@ fn offered(offers: &[Offer]) -> crate::holders::Offers {
             .iter()
             .map(|offer| crate::holders::Offered {
                 path: offer.candidate.path.clone(),
+                kind: offer.candidate.class.kind(),
                 size: offer.candidate.size,
                 now: crate::plan::clears(&offer.candidate),
             })
@@ -725,12 +726,14 @@ impl Guard {
         here: &[Offer],
         actions: &[Acted],
         (wall, given_up): (f64, &[String]),
-        held: &BTreeSet<PathBuf>,
+        held: &BTreeSet<crate::plan::Key>,
     ) {
         for acted in actions {
             let (taken, outcome) = (&acted.path, &acted.outcome);
-            self.tried.insert(taken.clone());
-            if held.contains(taken) {
+            let key = acted.key();
+            let held = held.contains(&key);
+            self.tried.insert(key);
+            if held {
                 continue;
             }
             // By its class too: an entry may lie at a command's name.
@@ -741,7 +744,7 @@ impl Guard {
             if *outcome == Outcome::Reclaimed
                 && let Some(offered) = &mut self.offered
             {
-                offered.forget(taken);
+                offered.forget(taken, acted.kind);
             }
             match offered.map(|offer| &offer.action) {
                 Some(Action::Run { source, .. }) => {

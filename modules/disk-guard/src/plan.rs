@@ -187,8 +187,8 @@ pub struct Candidate {
 }
 
 /// What tells one of a pass's candidates from every other: its path and
-/// its kind.
-pub type Offered = (PathBuf, &'static str);
+/// its kind. Each thing a pass keeps of a candidate is kept under it.
+pub type Key = (PathBuf, &'static str);
 
 impl Candidate {
     /// What tells it from every other a pass is offered. Its path alone
@@ -196,7 +196,7 @@ impl Candidate {
     /// is given, its folder's and the command's mark, and looked up by
     /// the path alone each of the two was taken as the other's offer
     /// said, the command run twice and the entry never cleared.
-    pub fn offered(&self) -> Offered {
+    pub fn key(&self) -> Key {
         (self.path.clone(), self.class.kind())
     }
 }

@@ -2054,43 +2054,61 @@ fn a_healthy_store_is_linked_in_a_spare_moment_and_then_left_a_week() {
     );
 }
 
-/// How many places each of the first two measures of what holds the
-/// disks rests for a guard of `config` over `store`, the second half a
-/// day after the first and after `done` came true, a costly walk of
-/// `place` kept from an hour before the first.
-fn rested_around(
-    store: &Store,
-    mut config: Config,
-    place: &Path,
-    done: &dyn Fn(&Store) -> bool,
-) -> [serde_json::Value; 2] {
-    let began = later(0.0);
-    crate::holders_rest::on_a_machine::laid_in(&store.root, place, began - 3600.0);
+/// A guard of `config` over `store` that measures what holds the disks
+/// whatever they hold, a costly walk of `place` kept from an hour
+/// before it began.
+fn resting(store: &Store, mut config: Config, place: &Path) -> Guard {
+    crate::holders_rest::on_a_machine::laid_in(&store.root, place, later(0.0) - 3600.0);
     // Each folder of the store's own root is a place.
     config.holders.roots.push(store.root.clone());
     let mut guard = store.guard(config);
     // Owed a measure by word, since a healthy store's own disk owes
     // none, and one short of room is linked and expired by no upkeep.
     guard.measure_pressed_by(Arc::new(|| true));
-    let measures = || {
-        let journal =
-            fs::read_to_string(store.root.join("state/journal.jsonl")).unwrap_or_default();
-        let lines = journal
-            .lines()
-            .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap());
-        lines
-            .filter(|line| line["event"] == "walk" && line["step"] == "holders")
-            .collect::<Vec<_>>()
-    };
-    step_later_until(store, &mut guard, 0.0, &CALM, |store, _| {
-        done(store) && !measures().is_empty()
+    guard
+}
+
+/// Each measure of what holds the disks that `store`'s guard journalled.
+fn measures(store: &Store) -> Vec<serde_json::Value> {
+    let journal = fs::read_to_string(store.root.join("state/journal.jsonl")).unwrap_or_default();
+    let lines = journal
+        .lines()
+        .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap());
+    lines
+        .filter(|line| line["event"] == "walk" && line["step"] == "holders")
+        .collect()
+}
+
+/// How many places each of `guard`'s first two measures rests, the
+/// second half a day after the first, when one is due whatever the
+/// disks did, the machine as `senses` say then.
+fn rested_half_a_day_on(
+    store: &Store,
+    guard: &mut Guard,
+    senses: &Senses,
+) -> [serde_json::Value; 2] {
+    step_later_until(store, guard, 13.0 * 3600.0, senses, |store, _| {
+        measures(store).len() > 1
     });
-    // Half a day on, when a measure is due whatever the disks did.
-    step_later_until(store, &mut guard, 13.0 * 3600.0, &CALM, |_, _| {
-        measures().len() > 1
-    });
-    let measures = measures();
+    let measures = measures(store);
     [measures[0]["rested"].clone(), measures[1]["rested"].clone()]
+}
+
+/// How many places each of the first two measures of what holds the
+/// disks rests for a guard of `config` over `store`, the second half a
+/// day after the first and after `done` came true, a costly walk of
+/// `place` kept from an hour before the first.
+fn rested_around(
+    store: &Store,
+    config: Config,
+    place: &Path,
+    done: &dyn Fn(&Store) -> bool,
+) -> [serde_json::Value; 2] {
+    let mut guard = resting(store, config, place);
+    step_later_until(store, &mut guard, 0.0, &CALM, |store, _| {
+        done(store) && !measures(store).is_empty()
+    });
+    rested_half_a_day_on(store, &mut guard, &CALM)
 }
 
 // Linking took from the store's place, as a guard started again read
@@ -2109,6 +2127,52 @@ fn a_guard_that_links_the_stores_files_sizes_the_stores_place_again() {
         rested,
         [serde_json::json!(1), serde_json::json!(0)],
         "the store's place rested at the measure after its files were linked: {:?}",
+        store.log()
+    );
+}
+
+// A linking that failed part way took from the store's place before
+// it did, and one stopped as its moment ended keeps what it linked by
+// then: the stopped one was noted by nobody, its line a keep's, so
+// the place rested on its size from before, restart or none.
+#[test]
+fn a_guard_whose_linking_failed_or_stopped_part_way_sizes_the_stores_place_again() {
+    let failed = Store::new();
+    fs::write(failed.root.join("slow-broken"), "").unwrap();
+    let rested = rested_around(
+        &failed,
+        failed.config("0%", "0%"),
+        &failed.root.join("store"),
+        &|store| !store.deduped().is_empty(),
+    );
+    assert_eq!(failed.deduped()[0]["outcome"], "failed");
+    assert_eq!(
+        rested,
+        [serde_json::json!(1), serde_json::json!(0)],
+        "the store's place rested at the measure after a linking failed part way: {:?}",
+        failed.log()
+    );
+    let store = Store::new();
+    fs::write(store.root.join("slow"), "").unwrap();
+    let mut guard = resting(&store, store.config("0%", "0%"), &store.root.join("store"));
+    step_later_until(&store, &mut guard, 0.0, &CALM, |store, _| {
+        !store.linked().is_empty() && !measures(store).is_empty()
+    });
+    // The moment ends, and no other comes: a minute on, when no
+    // measure is due yet.
+    step_later_until(&store, &mut guard, 60.0, &SAVING, |store, _| {
+        !store.deduped().is_empty()
+    });
+    let stopped = store.deduped();
+    assert_eq!(
+        (&stopped[0]["outcome"], &stopped[0]["reason"]),
+        (&"kept".into(), &disk_guard::pass::LINKED_IN_PART.into()),
+        "a linking stopped as its moment ended: {stopped:?}"
+    );
+    assert_eq!(
+        rested_half_a_day_on(&store, &mut guard, &SAVING),
+        [serde_json::json!(1), serde_json::json!(0)],
+        "the store's place rested at the measure after a linking stopped part way: {:?}",
         store.log()
     );
 }

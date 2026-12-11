@@ -3,11 +3,11 @@
 
 use crate::band::{Band, Space, Thresholds};
 use crate::decide::Decision;
-use crate::plan::{Candidate, Class, Group, Step, plan};
+use crate::plan::{Candidate, Class, Group, Key, Step, plan};
 use crate::units::float;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// How long a batch may go before its frees are settled and measured.
 /// Settling asks the filesystem to commit, so it's done no more often.
@@ -86,16 +86,28 @@ pub enum Outcome {
 /// held before is gone all the same.
 pub const WRITTEN_AGAIN: &str = "written again while it was cleared, so what's new stays";
 
+/// Why a linking of the store's files was kept, stopped part way as
+/// its moment ended: what it linked by then stays linked.
+pub const LINKED_IN_PART: &str = "stopped as the moment ended, keeping what it linked";
+
+/// Whether a keep for `why` took from the disk all the same, as a
+/// journal's line of it is read too.
+#[must_use]
+pub fn kept_took(why: &str) -> bool {
+    [WRITTEN_AGAIN, LINKED_IN_PART].contains(&why)
+}
+
 impl Outcome {
     /// Whether it may have taken anything from the disk: a reclaim, one
-    /// that failed, which may have unlinked part before it did, and a
-    /// folder kept for what was written as it was emptied. Any other
-    /// keep judged its candidate and touched nothing.
+    /// that failed, which may have unlinked part before it did, a
+    /// folder kept for what was written as it was emptied, and a
+    /// linking of the store's files stopped part way. Any other keep
+    /// judged its candidate and touched nothing.
     #[must_use]
     pub fn took(&self) -> bool {
         match self {
             Outcome::Reclaimed | Outcome::Failed(_) => true,
-            Outcome::Kept(why) => why == WRITTEN_AGAIN,
+            Outcome::Kept(why) => kept_took(why),
         }
     }
 }
@@ -208,6 +220,13 @@ pub struct Acted {
 }
 
 impl Acted {
+    /// What tells the candidate judged from every other, as
+    /// `Candidate::key` does.
+    #[must_use]
+    pub fn key(&self) -> Key {
+        (self.path.clone(), self.kind)
+    }
+
     /// Whether it is `candidate` that was judged: one at its path, of
     /// its class's kind.
     #[must_use]
@@ -635,19 +654,20 @@ fn failed(mut report: Report, error: &io::Error) -> Report {
 /// or ran at a worse band, or upkeep, which a healthy disk alone gets)
 /// skips nothing more. A command or a garbage batch is named, not found,
 /// and its name comes again each round for other work (the oldest batch
-/// is always the first), so only files are kept. It lives only in memory,
-/// so a guard started afresh judges everything again.
+/// is always the first), so only files are kept, each told by its kind:
+/// a file may lie at a command's very name. It lives only in memory, so
+/// a guard started afresh judges everything again.
 pub fn skipped_after(
-    skipped: Option<BTreeSet<PathBuf>>,
+    skipped: Option<BTreeSet<Key>>,
     decision: Decision,
     end: &End,
-    tried: &BTreeSet<PathBuf>,
-) -> Option<BTreeSet<PathBuf>> {
+    tried: &BTreeSet<Key>,
+) -> Option<BTreeSet<Key>> {
     let cuttable = matches!(decision, Decision::Reach(band) if band <= Band::Filling);
     match end {
         End::Unfinished if cuttable => {
             let mut skipped = skipped.unwrap_or_default();
-            skipped.extend(tried.iter().filter(|path| !named(path)).cloned());
+            skipped.extend(tried.iter().filter(|key| !named(key)).cloned());
             Some(skipped)
         }
         End::Waiting | End::Stalled | End::Stopped if cuttable => skipped,
@@ -656,32 +676,32 @@ pub fn skipped_after(
     }
 }
 
-/// Whether a candidate's path names a command or garbage rather than a
-/// file, as `survey::named` writes it. A file whose path holds the mark
-/// is only judged again, which costs time and nothing else.
-fn named(path: &Path) -> bool {
-    path.as_os_str().as_encoded_bytes().contains(&b'#')
+/// Whether a candidate's key is a command's or garbage's rather than
+/// a file's, by its kind: a file's path may hold the mark
+/// `survey::named` writes, and one may lie at a command's very name.
+fn named((_, kind): &Key) -> bool {
+    Class::runs(kind)
 }
 
-/// The `offers` a reach skipping `skipped` is given, each found at `path`:
+/// The `offers` a reach skipping `skipped` is given, each told by `key`:
 /// all of them when skipping would leave no file, since a reach given only
 /// what is named (garbage batches and commands, never skipped) would call
 /// the disk exhausted, and tell Joel to delete by hand, over files it was
 /// never shown.
 pub fn left_to_judge<T: Clone>(
     offers: &[T],
-    skipped: Option<&BTreeSet<PathBuf>>,
-    path: impl Fn(&T) -> &Path,
+    skipped: Option<&BTreeSet<Key>>,
+    key: impl Fn(&T) -> Key,
 ) -> Vec<T> {
     let Some(skipped) = skipped else {
         return offers.to_vec();
     };
     let left: Vec<T> = offers
         .iter()
-        .filter(|offer| !skipped.contains(path(offer)))
+        .filter(|offer| !skipped.contains(&key(offer)))
         .cloned()
         .collect();
-    if left.iter().all(|offer| named(path(offer))) {
+    if left.iter().all(|offer| named(&key(offer))) {
         offers.to_vec()
     } else {
         left
@@ -689,21 +709,21 @@ pub fn left_to_judge<T: Clone>(
 }
 
 /// Whether a reach skipping `skipped` had judged every file among
-/// `offers`, each found at `path`, so `left_to_judge` gives it all of
+/// `offers`, each told by `key`, so `left_to_judge` gives it all of
 /// them. It then starts afresh: kept, the skip set would cover the same
 /// files again, and every reach after would judge the same two hours.
 /// What is named is never skipped, so it counts for neither.
 pub fn judged_all<T>(
     offers: &[T],
-    skipped: Option<&BTreeSet<PathBuf>>,
-    path: impl Fn(&T) -> &Path,
+    skipped: Option<&BTreeSet<Key>>,
+    key: impl Fn(&T) -> Key,
 ) -> bool {
     skipped.is_some_and(|skipped| {
-        let files: Vec<&Path> = offers
+        let files: Vec<Key> = offers
             .iter()
-            .map(&path)
+            .map(&key)
             .filter(|found| !named(found))
             .collect();
-        !files.is_empty() && files.iter().all(|found| skipped.contains(*found))
+        !files.is_empty() && files.iter().all(|found| skipped.contains(found))
     })
 }

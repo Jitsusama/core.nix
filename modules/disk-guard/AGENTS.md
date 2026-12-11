@@ -665,7 +665,17 @@ or launchd, and [`home.nix`][2] the account's.
   configuration that names another source so is refused, the two
   sharing when each last ran and what is said of each. A producer
   or podman source named `garbage` is refused the same way, since
-  the store's collection is a command by that name. The
+  the store's collection is a command by that name, and one whose
+  name holds a `/` or a `#`, since where its clear took from is read
+  back out of its candidate's name. A source given another name is
+  another to the guard's memory, which keeps when each last ran, what
+  it watched said then and why it rests by the source's name: renamed,
+  its command runs once at the next pass that offers it, whatever its
+  `every` says. What a pass keeps of a candidate (the action it takes,
+  its delete's root, the keeps judged as the pass reaches it, what
+  this round tried and what a cut reach skips) is kept by its path and
+  its kind (`plan::Key`), never by the path alone: an entry may lie at
+  a command's very name. The
   guard's log says a rest, naming its path and why as the survey found
   it, the keep that held it or what its folder was, and again when
   why changes, and `unrun_why` in its memory keeps what it last said.

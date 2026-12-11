@@ -473,7 +473,7 @@ fn took(line: &Value) -> Option<(Taken, f64)> {
     }
     let taken = match line["outcome"].as_str()? {
         "reclaimed" | "failed" => true,
-        "kept" => line["reason"] == crate::pass::WRITTEN_AGAIN,
+        "kept" => line["reason"].as_str().is_some_and(crate::pass::kept_took),
         _ => false,
     };
     let at = line["at"].as_f64().filter(|_| taken)?;
@@ -490,7 +490,7 @@ pub struct Journaled<'a, R> {
     pub inner: R,
     pub journal: &'a mut Journal,
     /// The root each candidate's delete is anchored to.
-    pub roots: HashMap<crate::plan::Offered, PathBuf>,
+    pub roots: HashMap<crate::plan::Key, PathBuf>,
     /// A wall time, as the step's tick read it, and the same moment on the
     /// monotonic clock. Each line is stamped that far on from it: a pass on
     /// 16 November ran from 20:44 to 23:34, and its lines all saying 20:44
@@ -509,7 +509,7 @@ impl<R> Journaled<'_, R> {
 impl<R: Reclaimer> Reclaimer for Journaled<'_, R> {
     fn reclaim(&mut self, candidate: &Candidate) -> Outcome {
         let directory = fs::symlink_metadata(&candidate.path).is_ok_and(|meta| meta.is_dir());
-        if directory && let Some(root) = self.roots.get(&candidate.offered()) {
+        if directory && let Some(root) = self.roots.get(&candidate.key()) {
             let begun = self.journal.write(&Line::Begin {
                 at: self.now(),
                 path: candidate.path.clone(),

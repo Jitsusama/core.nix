@@ -8,9 +8,9 @@ use super::holders_folds::took_entry;
 use super::holders_rest::{COSTS, Disk, HOUR, THEN, grow, plain_kept, stamp, told};
 use crate::odd;
 use disk_guard::band::Band;
-use disk_guard::holders::{self, Clears, RESTS, Sized, Taken, places};
+use disk_guard::holders::{self, Clears, Offered, Offers, RESTS, Sized, Taken, places};
 use disk_guard::journal::{Journal, Line};
-use disk_guard::pass::{Outcome, WRITTEN_AGAIN};
+use disk_guard::pass::{LINKED_IN_PART, Outcome, WRITTEN_AGAIN};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -355,6 +355,63 @@ fn a_guard_starting_reads_from_its_journal_where_earlier_clears_took_from_and_wh
     assert_eq!(started.took().len(), 0, "given once, to the first measure");
 }
 
+// A linking of the store's files stopped part way keeps what it
+// linked by then, so its line reads as a clear of the store's place to
+// a guard started after, as the guard that ran it notes it: unread,
+// the place rested on its size from before the linking.
+#[test]
+fn a_linking_stopped_part_way_reads_as_a_clear_of_the_store_to_a_guard_started_after() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let kept = |why: &str, at: f64| Line::Action {
+        at,
+        band: Band::Healthy,
+        path: PathBuf::from("/nix/store"),
+        kind: "dedupe".to_owned(),
+        size: 0,
+        outcome: Outcome::Kept(why.to_owned()),
+    };
+    assert!(
+        Outcome::Kept(LINKED_IN_PART.to_owned()).took(),
+        "a linking stopped part way took nothing, to the guard that ran it"
+    );
+    let mut journal = Journal::new(&path, 1 << 20);
+    journal.write(&kept(LINKED_IN_PART, 100.0)).unwrap();
+    journal
+        .write(&kept("a build holds the store", 101.0))
+        .unwrap();
+    let mut started = Journal::new(&path, 1 << 20);
+    assert_eq!(
+        started.took(),
+        [(Taken::Entry(PathBuf::from("/nix/store")), 100.0)],
+        "the stopped linking alone reads as a clear, of the store"
+    );
+}
+
+// What a clear took is forgotten among what the survey offered as the
+// offer it was, by its kind: forgotten by its path alone, a command
+// run took with it the entry still lying at its very name, which the
+// status then counted for nothing towards what a clear would take.
+#[test]
+fn a_clear_forgets_the_offer_it_took_and_never_another_at_its_name() {
+    let named = Path::new("/home/u/scratch/plain#sweep");
+    let at = |kind: &'static str| Offered {
+        path: named.to_owned(),
+        kind,
+        size: 1 << 30,
+        now: true,
+    };
+    let mut offers = Offers::new(vec![at("scratch"), at("producer")]);
+    offers.forget(named, "producer");
+    assert_eq!(
+        offers,
+        Offers::new(vec![at("scratch")]),
+        "a command run forgot the entry at its name, or wasn't forgotten"
+    );
+    offers.forget(named, "scratch");
+    assert_eq!(offers, Offers::default(), "the entry taken stays offered");
+}
+
 #[cfg(target_os = "linux")]
 mod on_a_machine {
     use super::super::holders_rest::on_a_machine::{holder, laid};
@@ -531,6 +588,15 @@ mod on_a_machine {
                 began,
                 &|| marker.exists() == runs && taken() && !walks(&home, "holders").is_empty(),
                 &|| format!("no first measure, run or clear: {:?}", home.journal()),
+            );
+            // A few steps on, within the hour a command run from a band
+            // waits: noted as the entry's at its name, it ran again.
+            let steps = std::cell::Cell::new(0);
+            until(&mut guard, began, &|| steps.replace(steps.get() + 1) == 3);
+            assert_eq!(
+                crate::producers::runs(&marker),
+                usize::from(runs),
+                "a command ran again within its hour, or one ran that none named ({clears})"
             );
             // Half a day on, when a measure is due whatever the disks did.
             until(&mut guard, began + 13.0 * HOUR, &|| {

@@ -404,15 +404,16 @@ impl Guard {
                     self.saved_at = None;
                     (Outcome::Reclaimed, freed)
                 }
-                Ok(None) => (Outcome::Kept("stopped as the moment ended".to_owned()), 0),
+                Ok(None) => (Outcome::Kept(crate::pass::LINKED_IN_PART.to_owned()), 0),
                 Err(why) => {
                     self.dedupe_failed = Some(tick.wall);
                     (Outcome::Failed(why), 0)
                 }
             };
-            // Linked or failed part way, it took from the store's place,
-            // as a guard started again reads its line: unnoted here, the
-            // place rested on its size from before until a restart.
+            // Linked, failed or stopped part way, it took from the
+            // store's place, a stopped run keeping what it linked, as a
+            // guard started again reads its line: unnoted here, the place
+            // rested on its size from before until a restart.
             if outcome.took() {
                 let taken = crate::holders::Taken::of(DEDUPE, &store);
                 self.remeasure.took(&taken, tick.wall);

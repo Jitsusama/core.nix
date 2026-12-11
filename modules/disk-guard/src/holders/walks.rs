@@ -280,24 +280,28 @@ pub fn took(clears: &mut Clears, taken: &Taken, at: f64) -> Option<Folded> {
     }
     let known = clears.entry(lies).or_insert(at);
     *known = known.max(at);
-    let (stood, rounds) = folded?;
+    let (stood, rounds, capped) = folded?;
     let kept = clears.len();
     Some(Folded {
         kept,
         stood,
         rounds,
+        capped,
     })
 }
 
 /// What a fold left: how many paths are kept, the clear that brought
 /// it among them, each folder that came to stand for the clears
-/// beneath it, the shallowest first and then by name, and how many
-/// rounds it took, each a reading of every kept path's folders.
+/// beneath it, the shallowest first and then by name, how many
+/// rounds it took, each a reading of every kept path's folders, and
+/// whether it went as many rounds as a fold goes, so the root stands
+/// for what was left crowded then.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Folded {
     pub kept: usize,
     pub stood: Vec<PathBuf>,
     pub rounds: usize,
+    pub capped: bool,
 }
 
 /// Has folders stand for the paths of `clears` crowded in them, each
@@ -318,9 +322,10 @@ pub struct Folded {
 /// folders lying in one another one level, none standing in another:
 /// so the rounds are no more than the deepest path has names, and no
 /// more than `ROUNDS`, the root standing for what is left then.
-fn fold(clears: &mut Clears) -> (Vec<PathBuf>, usize) {
+fn fold(clears: &mut Clears) -> (Vec<PathBuf>, usize, bool) {
     let mut stood = BTreeSet::new();
     let mut rounds = 0;
+    let mut capped = false;
     while clears.len() > CLEARS / 2 && rounds < ROUNDS {
         let crowded = crowded(clears);
         if crowded.is_empty() {
@@ -347,6 +352,7 @@ fn fold(clears: &mut Clears) -> (Vec<PathBuf>, usize) {
         // Or folders crowded in one another deeper than the rounds
         // go are, and the root stands for them as well.
         let newest = clears.values().copied().fold(f64::MIN, f64::max);
+        capped = rounds == ROUNDS;
         *clears = Clears::from([(PathBuf::from("/"), newest)]);
         stood.insert(PathBuf::from("/"));
         rounds += 1;
@@ -355,7 +361,7 @@ fn fold(clears: &mut Clears) -> (Vec<PathBuf>, usize) {
     stood.retain(|folder| clears.contains_key(folder));
     let mut stood: Vec<PathBuf> = stood.into_iter().collect();
     stood.sort_by_key(|folder| folder.components().count());
-    (stood, rounds)
+    (stood, rounds, capped)
 }
 
 /// `path` and each folder above it, `reach` levels up at the most. A
