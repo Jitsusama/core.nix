@@ -646,9 +646,10 @@ areas sharing one would hide one from a reader:
   longer once its only way does; an ask that is no take waits for no
   such link whose only way stands aside, and waits for one while a
   way not linked in this run, kept to the machine by the name a link
-  said over it before, dials still. A way standing aside whose word
-  is kept waits the wait after a node's start again as a rest of its
-  machine's link ends.
+  said over it before, dials still. Such a way whose way in says its
+  machine is stopped stands aside by that name. A way standing aside
+  whose word is kept waits the wait after a node's start again as a
+  rest of its machine's link ends.
 - `says_its_maker.rs`: which machine a node says made its own. The
   one it reads for itself from the record laid as the machine was
   made, whoever works there; none where the record was kept on an
