@@ -1,49 +1,13 @@
 //! How long the reviver leaves the jobs slice's idle cache alone after
-//! the kernel says it gave less: a minute from the answer, whichever
-//! give-up the next ask is of, doubled by each short answer in a row,
+//! the kernel says it gave less: a minute from the answer, doubled by
+//! each short answer in a row, for as long as the trouble is the same,
 //! with each line it says held word for word.
 
 use super::cache::{ASKED, MIB, REST, holds, short, telling};
 use super::*;
 use crate::tests::own_dir;
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-
-/// A reviver whose every ask for cache alone the kernel answers short
-/// while the flag stands, and meets once it is lowered, on a clock
-/// that stands still; and that flag.
-fn short_of_cache(name: &str) -> (crate::tests::OwnDir, Reviver, Arc<AtomicBool>) {
-    let own = own_dir(&format!("revive-alone-{name}"));
-    holds(&own.0, 8 * WHOLE);
-    let stands = Arc::new(AtomicBool::new(true));
-    let read = Arc::clone(&stands);
-    let mut reviver = Reviver::telling(
-        &own.0,
-        Some(4096),
-        Box::new(move |_, words| {
-            if words.ends_with("swappiness=0") && read.load(Ordering::SeqCst) {
-                short()
-            } else {
-                Ok(())
-            }
-        }),
-    );
-    let stood = Instant::now();
-    reviver.slice.clock = Box::new(move || stood);
-    (own, reviver, stands)
-}
-
-/// Whether a give-up `seconds` after `began`, come and gone in that
-/// look, was asked for its idle cache alone first: its first line says
-/// what the cache gave, or that it gave less.
-fn tried(reviver: &mut Reviver, began: Instant, seconds: u64) -> bool {
-    let at = began + Duration::from_secs(seconds);
-    let said = reviver.said.len();
-    assert!(reviver.step(&laptop(23_044, 1), at), "asked at once");
-    assert!(!reviver.step(&laptop(461_199, 0), at), "cleared: no ask");
-    !reviver.said[said].contains("is left alone for")
-}
 
 #[test]
 fn for_a_minute_after_idle_cache_gave_less_an_ask_goes_the_plain_way() {
@@ -77,7 +41,7 @@ fn for_a_minute_after_idle_cache_gave_less_an_ask_goes_the_plain_way() {
         [
             "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
              570 MiB, and the jobs slice's idle cache gave less 1 s ago and \
-             is left alone for 60 s, so the jobs slice \
+             is left alone for 60 s from then, so the jobs slice \
              gave back 453 MiB off cache and programs alike to bring it back.",
             "kswapd came back 2 s after giving up, 285 MiB short of its high marks: the jobs \
              slice was asked 2 times, for 1024 MiB in all, besides 570 MiB asked of idle cache \
@@ -121,7 +85,7 @@ fn a_give_up_that_outlasts_the_minute_is_asked_for_its_idle_cache_again() {
         [
             "kswapd gave up reclaiming and stayed so 20 s after the jobs slice was asked for \
              1024 MiB, and the jobs slice's idle cache gave less 36 s ago and \
-             is left alone for 60 s, so the jobs slice \
+             is left alone for 60 s from then, so the jobs slice \
              gave back 1024 MiB off cache and programs alike to bring it back.",
             "kswapd gave up reclaiming and stayed so 40 s after the jobs slice was asked for \
              1024 MiB, so the jobs slice gave back 1024 MiB of idle cache to bring it back.",
@@ -170,7 +134,7 @@ fn the_time_a_short_ask_for_cache_took_is_said_and_the_cache_left_alone_from_its
             "kswapd gave up reclaiming again 58 s after it came back with the jobs slice asked \
              for 570 MiB in all, 285 MiB short of its high marks, and the jobs slice's idle \
              cache gave less 58 s ago and \
-             is left alone for 60 s, so the jobs slice gave back 1024 MiB off cache and \
+             is left alone for 60 s from then, so the jobs slice gave back 1024 MiB off cache and \
              programs alike to bring it back.",
         ],
         "the clock is read as the ask for cache is made and again as the kernel answers, \
@@ -242,7 +206,7 @@ fn each_short_answer_in_a_row_doubles_how_long_the_cache_is_left_alone() {
              back.",
             "kswapd gave up reclaiming and stayed so 80 s after the jobs slice was asked for \
              1024 MiB, and the jobs slice's idle cache gave less 80 s ago and \
-             is left alone for 120 s, so the jobs slice \
+             is left alone for 120 s from then, so the jobs slice \
              gave back 1024 MiB off cache and programs alike to bring it back.",
             "kswapd gave up reclaiming and stayed so 160 s after the jobs slice was asked for \
              1024 MiB, so the jobs slice gave back 1024 MiB of idle cache to bring it back.",
@@ -273,7 +237,7 @@ fn a_plain_ask_within_the_minute_that_falls_short_says_both() {
             format!(
                 "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked \
                  for 570 MiB, and the jobs slice's idle cache gave less 1 s ago and \
-                 is left alone for 60 s, and the jobs \
+                 is left alone for 60 s from then, and the jobs \
                  slice gave back less than 453 MiB off cache and programs alike: {error}"
             ),
             "kswapd came back 2 s after giving up, 285 MiB short of its high marks: the jobs \
@@ -285,103 +249,254 @@ fn a_plain_ask_within_the_minute_that_falls_short_says_both() {
 }
 
 #[test]
-fn an_ask_for_cache_the_slice_meets_ends_the_doubling() {
-    let mut answers: Vec<io::Result<()>> = (0..6).map(|_| Ok(())).collect();
-    // The first give-up's ask for cache, and the third's.
+fn an_ask_for_cache_the_slice_meets_ends_the_row() {
+    let mut answers: Vec<io::Result<()>> = (0..10).map(|_| Ok(())).collect();
+    // The first ask for cache, and the third: the second, 76 s in, is
+    // met.
     answers[0] = short();
-    answers[3] = short();
+    answers[7] = short();
     let (own, mut reviver, told) = telling("met", answers);
     holds(&own.0, 8 * WHOLE);
     let began = Instant::now();
     let at = |seconds| began + Duration::from_secs(seconds);
-    for (gave_up, came_back) in [(0, 1), (61, 62), (200, 201)] {
+    for seconds in [0, 1, 6, 16, 36, 76, 156] {
         assert!(
-            reviver.step(&laptop(23_044, 1), at(gave_up)),
-            "asked at once"
-        );
-        assert!(
-            !reviver.step(&laptop(461_199, 0), at(came_back)),
-            "cleared: no ask"
+            reviver.step(&laptop(23_044, 1), at(seconds)),
+            "asked {seconds} s in, as the spacing doubles"
         );
     }
     assert!(
-        reviver.step(&laptop(23_044, 1), at(290)),
-        "a fourth give-up, 90 s after the third's short answer, is asked of at once"
+        !reviver.step(&laptop(461_199, 0), at(157)),
+        "cleared: no ask"
+    );
+    assert!(
+        reviver.step(&laptop(23_044, 1), at(216)),
+        "come back 59 s on, a minute after the third ask for cache gave less: asked at once"
     );
     assert_eq!(
-        *told.lock().unwrap(),
+        told.lock().unwrap()[6..],
         [
-            format!("{ASKED} swappiness=0"),
-            ASKED.to_string(),
-            format!("{ASKED} swappiness=0"),
-            format!("{ASKED} swappiness=0"),
-            ASKED.to_string(),
-            format!("{ASKED} swappiness=0"),
+            format!("{WHOLE} swappiness=0"),
+            format!("{WHOLE} swappiness=0"),
+            WHOLE.to_string(),
+            format!("{WHOLE} swappiness=0"),
         ],
-        "the second give-up's cache was given, so the third's short answer leaves it alone \
-         a minute again, not two"
+        "the second ask for cache was met, so the third's short answer leaves the cache \
+         alone a minute again, not two"
     );
 }
 
-#[test]
-fn a_row_of_short_answers_doubles_the_time_alone_up_to_a_quarter_of_an_hour() {
-    let (_own, mut reviver, stands) = short_of_cache("row");
-    let began = Instant::now();
-    // Each try comes as the time alone runs out, and each look a
-    // second before it finds the cache still left alone: a minute,
-    // two, four, eight, then fifteen and not sixteen.
-    for (seconds, cache) in [
-        (0, true),
-        (59, false),
-        (60, true),
-        (179, false),
-        (180, true),
-        (419, false),
-        (420, true),
-        (899, false),
-        (900, true),
-        (1799, false),
-    ] {
-        assert_eq!(
-            tried(&mut reviver, began, seconds),
-            cache,
-            "{seconds} s after the first short answer"
+/// A reviver whose every ask for cache alone the kernel answers
+/// short, on a clock that stands still, after a give-up of 77 s whose
+/// asks for cache at its start and 76 s in leave the cache alone two
+/// minutes from the second.
+fn left_two_minutes(name: &str, began: Instant) -> (crate::tests::OwnDir, Reviver) {
+    let own = own_dir(&format!("revive-alone-{name}"));
+    holds(&own.0, 8 * WHOLE);
+    let mut reviver = Reviver::telling(
+        &own.0,
+        Some(4096),
+        Box::new(|_, words| {
+            if words.ends_with("swappiness=0") {
+                short()
+            } else {
+                Ok(())
+            }
+        }),
+    );
+    reviver.slice.clock = Box::new(move || began);
+    for seconds in [0, 1, 6, 16, 36, 76] {
+        assert!(
+            reviver.step(&laptop(23_044, 1), began + Duration::from_secs(seconds)),
+            "asked {seconds} s in, as the spacing doubles"
         );
     }
-    let last = &reviver.said[reviver.said.len() - 2];
     assert!(
-        last.contains(
-            "the jobs slice's idle cache gave less 899 s ago and is left alone for 900 s"
+        !reviver.step(&laptop(461_199, 0), began + Duration::from_secs(77)),
+        "cleared: no ask"
+    );
+    (own, reviver)
+}
+
+#[test]
+fn a_give_up_come_back_within_a_minute_is_the_same_trouble_and_goes_on_with_the_row() {
+    let began = Instant::now();
+    let at = |seconds| began + Duration::from_secs(seconds);
+    let (_own, mut reviver) = left_two_minutes("come-back", began);
+    let said = reviver.said.len();
+    // Come back 59 s after the last ended, it is asked 60 s, 65 s,
+    // 75 s and 95 s after the cache gave less, each inside the two
+    // minutes; 135 s after, for its cache, which gives less again.
+    for seconds in [136, 141, 151, 171, 211, 291] {
+        assert!(
+            reviver.step(&laptop(23_044, 1), at(seconds)),
+            "asked {seconds} s in, as the spacing doubles"
+        );
+    }
+    let asks = &reviver.said[said..];
+    assert!(
+        asks[0].contains(
+            "kswapd gave up reclaiming again 59 s after it came back with the jobs slice asked \
+             for 5120 MiB in all, 285 MiB short of its high marks, and the jobs slice's idle \
+             cache gave less 60 s ago and is left alone for 120 s from then, so"
         ),
-        "the line says how long the cache is left alone, not {last:?}"
+        "its first ask is left to the plain way, not {:?}",
+        asks[0]
     );
-    stands.store(false, Ordering::SeqCst);
     assert!(
-        tried(&mut reviver, began, 1800),
-        "a quarter of an hour after the fifth short answer the cache is asked for again"
+        asks[4].contains("gave back less than 1024 MiB of idle cache in 0.0 s"),
+        "the first ask past the two minutes is for cache, not {:?}",
+        asks[4]
+    );
+    assert!(
+        asks[5].contains("gave less 80 s ago and is left alone for 240 s from then"),
+        "its short answer is the third of the row, not {:?}",
+        asks[5]
     );
 }
 
 #[test]
-fn a_short_answer_long_after_the_last_time_alone_ran_out_begins_a_row_anew() {
-    let (_own, mut reviver, _stands) = short_of_cache("anew");
+fn a_give_up_a_minute_after_the_last_ended_is_asked_for_its_cache_first_and_begins_a_row() {
     let began = Instant::now();
-    // The first time alone ran out at 60 s; a short answer 301 s after
-    // that is no give-up's next ask, so it is left alone a minute, not
-    // two.
-    for (seconds, cache) in [(0, true), (361, true), (420, false), (421, true)] {
-        assert_eq!(
-            tried(&mut reviver, began, seconds),
-            cache,
-            "{seconds} s after the first short answer"
+    let at = |seconds| began + Duration::from_secs(seconds);
+    let (_own, mut reviver) = left_two_minutes("other", began);
+    let said = reviver.said.len();
+    // 61 s after the cache gave less, with two minutes to leave it
+    // alone, and 60 s after the give-up that was asked ended.
+    assert!(reviver.step(&laptop(23_044, 1), at(137)), "asked at once");
+    assert!(
+        reviver.step(&laptop(23_044, 1), at(138)),
+        "still standing at the next look: asked for the rest"
+    );
+    assert_eq!(
+        reviver.said[said..],
+        [
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, and the jobs slice \
+             gave back less than 570 MiB of idle cache in 0.0 s, so the jobs slice gave back \
+             570 MiB off cache and programs alike to bring it back.",
+            "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
+             570 MiB, and the jobs slice's idle cache gave less 1 s ago and is left alone for \
+             60 s from then, so the jobs slice gave back 453 MiB off cache and programs alike \
+             to bring it back.",
+        ],
+        "other trouble is asked for its cache as every give-up was, and its short answer \
+         leaves the cache alone a minute, not four"
+    );
+}
+
+/// Each line a give-up that lasts is asked with over twenty-three
+/// asks, every ask for cache answered short after a second and a half
+/// of the machine's clock. Each ask comes at the first look past its
+/// wait, which a look every second puts a part of a second late:
+/// 0.4 s here, so three asks at the longest wait are 901.2 s apart,
+/// and four 1201.6 s. At the ask numbered `little`, counted from
+/// nought, and at no other, under a mebibyte of the slice's cache
+/// reads as surely idle.
+fn lasting(name: &str, little: Option<usize>) -> Vec<String> {
+    let own = own_dir(&format!("revive-alone-{name}"));
+    let began = Instant::now();
+    let clock = Arc::new(Mutex::new(began));
+    let (moved, read) = (Arc::clone(&clock), Arc::clone(&clock));
+    let mut reviver = Reviver::telling(
+        &own.0,
+        Some(4096),
+        Box::new(move |_, words| {
+            if words.ends_with("swappiness=0") {
+                *moved.lock().unwrap() += Duration::from_millis(1_500);
+                short()
+            } else {
+                Ok(())
+            }
+        }),
+    );
+    reviver.slice.clock = Box::new(move || *read.lock().unwrap());
+    let waits = [0, 1_000, 5_400, 10_400, 20_400, 40_400, 80_400, 160_400];
+    let mut at = began;
+    let mut asks = Vec::new();
+    for (ask, wait) in waits.into_iter().chain([300_400; 15]).enumerate() {
+        at += Duration::from_millis(wait);
+        holds(
+            &own.0,
+            if little == Some(ask) {
+                MIB - 4096
+            } else {
+                8 * WHOLE
+            },
+        );
+        let said = reviver.said.len();
+        assert!(
+            reviver.step(&laptop(23_044, 1), at),
+            "asked as its wait ran out"
+        );
+        asks.push(reviver.said[said].clone());
+    }
+    asks
+}
+
+#[test]
+fn a_give_up_that_lasts_tries_its_cache_at_every_third_ask_and_never_begins_a_row_anew() {
+    let asks = lasting("lasts", None);
+    let tried: Vec<bool> = asks
+        .iter()
+        .map(|line| !line.contains("is left alone for"))
+        .collect();
+    // The asks at 0 s, 77.6 s, 318.4 s, 618.8 s and 1219.6 s are for
+    // cache as a minute, two, four and eight run out; from there the
+    // cache is left alone fourteen minutes at a time.
+    let mut held = vec![
+        true, false, false, false, false, true, false, true, true, false, true,
+    ];
+    held.extend([false, false, true].repeat(4));
+    assert_eq!(
+        tried, held,
+        "which asks were for cache first, each answered short"
+    );
+    for line in &asks[11..] {
+        assert!(
+            !line.contains("is left alone for") || line.contains("is left alone for 840 s from"),
+            "once the time alone is at its longest it stays there, not {line:?}"
         );
     }
-    let (_own, mut reviver, _stands) = short_of_cache("in-a-row");
-    for (seconds, cache) in [(0, true), (360, true), (479, false), (480, true)] {
-        assert_eq!(
-            tried(&mut reviver, began, seconds),
-            cache,
-            "{seconds} s after the first short answer, the second inside the row"
+    for (ask, alone) in [(1, 60), (6, 120), (9, 480)] {
+        assert!(
+            asks[ask].contains(&format!("is left alone for {alone} s from then")),
+            "each short answer doubles the time alone, not {:?}",
+            asks[ask]
         );
     }
+    assert!(
+        asks[12].contains("gave less 599 s ago and is left alone for 840 s from then"),
+        "the second ask after a short answer at the longest says so, not {:?}",
+        asks[12]
+    );
+}
+
+#[test]
+fn an_ask_that_makes_none_for_cache_as_the_time_alone_runs_out_keeps_the_row() {
+    // The thirteenth ask after the first finds the fourteen minutes
+    // run out and under a mebibyte surely idle, so it goes the plain
+    // way with no ask for cache; the one after is for cache, 1200.1 s
+    // after the last short answer, and is answered short.
+    let asks = lasting("little", Some(13));
+    assert!(
+        asks[13].contains("under a mebibyte of the jobs slice's cache reads as surely idle"),
+        "no ask for cache was made, not {:?}",
+        asks[13]
+    );
+    assert!(
+        asks[14].contains("gave back less than 1024 MiB of idle cache in 1.5 s"),
+        "the next ask was for cache and answered short, not {:?}",
+        asks[14]
+    );
+    for line in &asks[15..17] {
+        assert!(
+            line.contains("is left alone for 840 s from then"),
+            "that short answer is the next of the give-up's row, not the first of one: {line:?}"
+        );
+    }
+    assert!(
+        asks[17].contains("gave back less than 1024 MiB of idle cache in 1.5 s"),
+        "and the third ask after it is for cache again, not {:?}",
+        asks[17]
+    );
 }

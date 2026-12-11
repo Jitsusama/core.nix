@@ -314,7 +314,7 @@ fn idle_cache_the_kernel_gives_less_of_is_followed_by_the_whole_ask_the_plain_wa
             "kswapd gave up reclaiming again 19 s after it came back with the jobs slice asked \
              for 570 MiB in all, 285 MiB short of its high marks, and the jobs slice's idle \
              cache gave less 20 s ago and \
-             is left alone for 60 s, so the jobs slice gave back 1024 MiB off cache and \
+             is left alone for 60 s from then, so the jobs slice gave back 1024 MiB off cache and \
              programs alike to bring it back.",
         ],
         "the ask counts once at its size, and the ending says what was asked besides"
@@ -365,7 +365,7 @@ fn a_slice_short_both_ways_is_asked_for_no_rest_and_waits_as_one_that_fell_short
             ),
             "kswapd gave up reclaiming and stayed so 5 s after the jobs slice was asked for \
              64 MiB, and the jobs slice's idle cache gave less 5 s ago and \
-             is left alone for 60 s, so the jobs slice \
+             is left alone for 60 s from then, so the jobs slice \
              gave back 1024 MiB off cache and programs alike to bring it back."
                 .to_owned(),
             "kswapd came back 6 s after giving up, 0 MiB short of its high marks: the jobs \

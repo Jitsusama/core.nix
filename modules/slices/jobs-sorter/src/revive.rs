@@ -82,22 +82,25 @@
 //! left with less than the plain ask gave it, only later: the plain
 //! ask waits for the kernel to answer the one for cache, and the line
 //! says how long that took. For [`AGAIN`] after the kernel says idle
-//! cache gave less, every ask goes the plain way, whichever give-up it
-//! is of: one asked every few seconds, or come straight back, pays
-//! that wait once, and one that lasts for hours is asked for its cache
-//! again, since what made an answer short (running work, the giver's
-//! own ask) may pass. Where it doesn't, each short answer in a row
-//! doubles how long the cache is left alone, up to [`ALONE`], so a
-//! give-up of six hours waits on a short answer some twenty-five
-//! times, not at each of its seventy asks. A row ends with an ask the
-//! cache meets, and with a short answer that comes more than
-//! [`LONGEST`] after the cache's time alone ran out, which no give-up
-//! that lasts leaves between two asks: short answers in give-ups far
-//! apart are each the first of a row. Left alone, an ask gets what the
-//! plain ask gave before 11 December and no more: the part a short
-//! cache ask would have given besides is gone. Its line says how long
-//! ago the kernel's short answer came, counted from that answer, and
-//! how long from then the cache is left alone.
+//! cache gave less, every ask of the same trouble goes the plain way:
+//! the give-up's own asks, and those of one come back within
+//! [`AGAIN`] of its end. So a give-up asked every few seconds, or
+//! come straight back, pays that wait once, and one that lasts for
+//! hours is asked for its cache again, since what made an answer
+//! short (running work, the giver's own ask) may pass. Where it
+//! doesn't, each short answer in a row doubles how long the cache is
+//! left alone, up to [`ALONE`], so a give-up of six hours waits on a
+//! short answer under thirty times, not at each of its eighty or so
+//! asks. A row lasts as long as the trouble, however far apart its
+//! asks fall and whatever each was for. It ends, and the cache's time
+//! alone with it, at an ask the cache meets and at the first ask of a
+//! give-up that begins [`AGAIN`] or more after the last ended: that
+//! one is asked for its cache first, as every give-up was before, and
+//! a short answer to it is the first of a row. Left alone, an ask
+//! gets what the plain ask gave before 11 December and no more: the
+//! part a short cache ask would have given besides is gone. Its line
+//! says how long ago the kernel's short answer came, counted from
+//! that answer, and how long from then the cache is left alone.
 //!
 //! An ask counts once in what a give-up was asked in all, however it
 //! was split. The line that ends a give-up says how much of that the
@@ -150,11 +153,15 @@ pub const AGAIN: Duration = Duration::from_mins(1);
 pub const LONGEST: Duration = Duration::from_mins(5);
 
 /// The longest the slice's idle cache is left alone after it gave
-/// less: a quarter of an hour, three asks of a give-up that lasts.
-/// How often a short answer repeats on a machine isn't known, and
-/// while the cache is left alone every ask is the plain one, so this
-/// is kept short until the journal says.
-pub const ALONE: Duration = Duration::from_mins(15);
+/// less: fourteen minutes, a minute under three asks of a give-up
+/// that lasts, so its third ask finds the time run out whenever the
+/// kernel's short answer took under that minute. A quarter of an hour
+/// would run out as that ask is made, and the look's grain and the
+/// answer's time would say whether the third ask or the fourth tried
+/// the cache. How often a short answer repeats on a machine isn't
+/// known, and while the cache is left alone every ask is the plain
+/// one, so this is kept short until the journal says.
+pub const ALONE: Duration = Duration::from_mins(14);
 
 /// How often the give-up is looked for.
 pub const EVERY: Duration = Duration::from_secs(1);
@@ -419,8 +426,22 @@ impl Slice {
     /// goes, and the plain way for what is left, or for it all where
     /// the cache gave less than was read, can't be read, or no such
     /// ask is taken, or its cache is left alone at `now` for having
-    /// given less. Adds the line that says so, after `why`, to `said`.
-    fn ask(&mut self, bytes: u64, now: Instant, why: &str, said: &mut Vec<String>) -> Gave {
+    /// given less to the `same` trouble the ask before was of: the
+    /// same give-up, or the one this is come back from. Adds the line
+    /// that says so, after `why`, to `said`.
+    fn ask(
+        &mut self,
+        bytes: u64,
+        now: Instant,
+        same: bool,
+        why: &str,
+        said: &mut Vec<String>,
+    ) -> Gave {
+        // Other trouble begins no ask in the row of the last, and is
+        // asked for its cache first, as every give-up was before.
+        if !same {
+            self.left_alone = None;
+        }
         if !self.cache_alone {
             return self.plainly(bytes, &After::Refused, why, said);
         }
@@ -478,16 +499,13 @@ impl Slice {
                 let took = (self.clock)().duration_since(asked);
                 // From the answer, not the look that asked, so a slow
                 // answer takes nothing off the time it buys.
-                // The next of a row: a give-up that lasts asks again
-                // within LONGEST of the cache's time alone running out.
-                let alone = match self.left_alone {
-                    Some((then, alone))
-                        if now.saturating_duration_since(then) <= alone + LONGEST =>
-                    {
-                        (alone * 2).min(ALONE)
-                    }
-                    _ => AGAIN,
-                };
+                // The next of a row where the cache was left alone as
+                // this ask was made, however long ago that ran out: an
+                // ask of other trouble has ended it by here, and one of
+                // the same that made no ask for cache has not.
+                let alone = self
+                    .left_alone
+                    .map_or(AGAIN, |(_, alone)| (alone * 2).min(ALONE));
                 self.left_alone = Some((now + took, alone));
                 self.plainly(bytes, &After::Short(cache, took), why, said)
             }
@@ -522,7 +540,7 @@ impl Slice {
             ),
             After::GaveLess(since, alone) => Some(format!(
                 "and the jobs slice's idle cache gave less {since} s ago and is left alone for \
-                 {alone} s"
+                 {alone} s from then"
             )),
             After::Short(cache, took) => Some(format!(
                 "and the jobs slice gave back less than {} MiB of idle cache in {:.1} s",
@@ -695,7 +713,8 @@ impl Reviver {
                 ),
                 None => format!("kswapd gave up reclaiming, {}", gave_up.was_short()),
             };
-            gave_up.count(ask, &self.slice.ask(ask, now, &why, &mut self.said));
+            let same = again.is_some();
+            gave_up.count(ask, &self.slice.ask(ask, now, same, &why, &mut self.said));
             self.gave_up = Some(gave_up);
             return true;
         };
@@ -723,7 +742,7 @@ impl Reviver {
         gave_up.asked = now;
         gave_up.asked_for = ask;
         gave_up.asks = gave_up.asks.saturating_add(1);
-        gave_up.count(ask, &self.slice.ask(ask, now, &why, &mut self.said));
+        gave_up.count(ask, &self.slice.ask(ask, now, true, &why, &mut self.said));
         true
     }
 }
