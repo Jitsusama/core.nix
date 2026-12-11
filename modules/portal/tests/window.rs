@@ -9,6 +9,7 @@
 mod support;
 
 use std::cell::{Cell, RefCell};
+use std::os::unix::net::UnixDatagram;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
@@ -174,6 +175,10 @@ fn at_home(
 /// Runs `portal` with `named` in a home `at_home` made, in the harbour
 /// realm, whose node it reaches by the realm where the words name no
 /// socket.
+/// The name of the socket, in the test's runtime folder, that stands
+/// in for the journal's.
+const JOURNAL: &str = "journal";
+
 fn started(term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
     let runtime = home.0.join("run");
     let tools = home.0.join("bin");
@@ -205,6 +210,9 @@ fn started(term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
         "XDG_STATE_HOME=",
         "AGENTS_RUNTIME_DIR=",
         &format!("XDG_RUNTIME_DIR={}", runtime.display()),
+        // What the portal says of itself goes to a socket of the
+        // test's own, never to the journal of the machine it runs on.
+        &format!("PORTAL_JOURNAL={}", runtime.join(JOURNAL).display()),
         &format!("TERM={term}"),
         PORTAL,
     ]
@@ -572,6 +580,66 @@ fn it_ends_when_the_join_does_and_says_a_join_that_failed() {
     ] {
         assert!(said.contains(part), "{part:?} wasn't said: {said}");
     }
+}
+
+/// Every entry the portal has sent to the socket that stands in for
+/// the journal's, none waited for longer than it takes to arrive.
+fn journalled(heard: &UnixDatagram) -> Vec<String> {
+    let mut entries = Vec::new();
+    let mut entry = vec![0; 64 * 1024];
+    while let Ok(read) = heard.recv(&mut entry) {
+        entries.push(String::from_utf8_lossy(&entry[..read]).into_owned());
+    }
+    entries
+}
+
+#[test]
+fn it_tells_the_journal_that_it_opened_what_its_line_said_and_how_it_ended() {
+    let cells = json!([cell(
+        "GATE01",
+        "\u{3c0} - Gate on a Room - core.nix",
+        "moving"
+    )]);
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "echo the held cell; cat"]});
+    let (node, home) = at_home(cells, session, None);
+    let heard = UnixDatagram::bind(home.0.join("run").join(JOURNAL)).expect("a socket to hear on");
+    heard
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .expect("a wait that ends");
+    let socket = node.socket.display().to_string();
+    let running = started("xterm-kitty", &["--socket", &socket, "gate"], node, home);
+    running.until("the cell over the line", |rows| rows[0] == "the held cell");
+    running.press(KeyCode::Esc, KeyModifiers::NONE);
+    running.type_in(":nonesuch");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    running.until("the line refusing it", |rows| {
+        rows[23].contains("no command nonesuch")
+    });
+    running.type_in(":q");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(running.ended(), Some(0), "closing it ended it badly");
+    let entries = journalled(&heard);
+    let said = |starts: &str| entries.iter().find(|entry| entry.starts_with(starts));
+    let opened = said("MESSAGE=opened on GATE01 (").expect("its opening");
+    assert!(
+        opened.contains("\nPRIORITY=6\nSYSLOG_IDENTIFIER=portal\nPORTAL_CELL=GATE01\n"),
+        "its opening was said as {opened:?}"
+    );
+    let noted = entries
+        .iter()
+        .find(|entry| entry.contains("\nPORTAL_SAID=no command nonesuch \u{b7} :q closes\n"));
+    assert!(
+        noted.is_some(),
+        "the line's refusal wasn't said: {entries:?}"
+    );
+    let ended = entries.last().expect("its end");
+    assert_eq!(
+        ended,
+        "MESSAGE=ended over GATE01: he closed it\nPRIORITY=6\nSYSLOG_IDENTIFIER=portal\n\
+         PORTAL_CELL=GATE01\nPORTAL_ENDED=he closed it\n",
+        "its end, said last"
+    );
 }
 
 #[test]

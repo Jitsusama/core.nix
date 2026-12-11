@@ -166,9 +166,9 @@ impl std::fmt::Display for Unread {
 
 /// A picture's file, whole: only a regular file of at most what a picture
 /// may weigh. Read by its name alone, whatever a page's words named was
-/// read to its end, and a device has none. It is asked about by name
-/// first, since opening a pipe waits for its writer, and again once open,
-/// so what is read is what was judged.
+/// read to its end, and a device has none. It is opened without waiting,
+/// since opening a pipe waits for its writer, and judged once open, so
+/// what is read is what was judged (page/files.rs).
 pub(super) fn read_whole(path: &std::path::Path) -> Result<Vec<u8>, Unread> {
     let most = crate::web::AT_MOST;
     let judged = |about: std::fs::Metadata| match (about.is_file(), about.len() > most) {
@@ -176,8 +176,7 @@ pub(super) fn read_whole(path: &std::path::Path) -> Result<Vec<u8>, Unread> {
         (true, true) => Err(Unread::Heavy),
         (true, false) => Ok(()),
     };
-    judged(std::fs::metadata(path).map_err(Unread::Failed)?)?;
-    let file = std::fs::File::open(path).map_err(Unread::Failed)?;
+    let file = crate::page::files::unwaiting(path).map_err(Unread::Failed)?;
     judged(file.metadata().map_err(Unread::Failed)?)?;
     held_to(file, most)
 }

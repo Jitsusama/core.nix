@@ -684,8 +684,13 @@ impl Say<'_> {
         let takes = takes.map_or_else(String::new, |m| {
             self.said("firmware:takes", "minutes", &[("count", &m.to_string())])
         });
+        // One that waits for the restart is held by nothing, as its side
+        // says: what fwupd lists of it then is that very update, pending
+        // or in progress, which read as another's holding it back (a
+        // council, 2026-12-11).
         let held: Vec<String> = listed("problems")
             .into_iter()
+            .filter(|_| device.waits.is_none())
             .map(|problem| self.problem(problem))
             .collect();
         let none = if device.offered.is_none() {
@@ -1219,6 +1224,14 @@ mod tests {
             (install["note"].clone(), install["acts"].clone()),
             (json!("no charger"), json!([]))
         );
+        let facts = row(&ready, "row:firmware:b10")["drawer"]["facts"].clone();
+        assert!(
+            facts
+                .as_array()
+                .is_some_and(|facts| facts.contains(&json!({ "name": "Blocked By",
+                    "said": "an update waiting to go in \u{b7} no charger" }))),
+            "its drawer says each thing that holds it back: {facts}"
+        );
     }
 
     #[test]
@@ -1513,13 +1526,22 @@ mod tests {
             "restart to finish",
             "what its install says while it waits"
         );
+        for (ready, how) in [(&waits, "staged"), (&pending, "pending")] {
+            let facts = row(ready, "row:firmware:b10")["drawer"]["facts"].clone();
+            assert!(
+                facts
+                    .as_array()
+                    .is_some_and(|facts| facts.iter().all(|fact| fact["name"] != "Blocked By")),
+                "one {how}, waiting for the restart, is blocked by nothing: {facts}"
+            );
+        }
         let failed = staged("failed");
         assert!(
             failed
                 .rows
                 .iter()
                 .all(|row| row["key"] != "row:firmware:b10"),
-            "a hidden device with nothing waiting is listed: {:?}",
+            "a hidden device with nothing waiting stays out: {:?}",
             failed.rows
         );
         let locked = json!({ "key": "firmware:pk", "kind": "firmware", "id": "pk",

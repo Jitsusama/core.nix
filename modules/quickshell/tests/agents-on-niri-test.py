@@ -990,23 +990,28 @@ def test_a_sessions_drawer_glances_at_six_facts_at_most_and_folds_the_rest(
     note = shell.showing()["selected"]["note"]
     assert note == f"under BOSSES \u00b7 {summary}", note
     # One that says where it stands leads its glance with its own three lines, what it does,
-    # what it waits on and what it landed last, each in its words on its first screen.
+    # what it waits on and what it landed last, each in its words on its first screen. The
+    # landing it recorded is folded under z a where its own words took its place, so the
+    # change it names is never lost.
     found(shell, "paused quest", "Paused Quest")
     stands = ["Doing", "Waiting On", "Last Landing"]
     shell.launcher_until(
         lambda shown: (
             shown["drawer"]["shown"]
             and shown["drawer"]["facts"][:3] == stands
-            and "Last Landing" not in shown["drawer"]["nerd"]
+            and "Last Landing" in shown["drawer"]["nerd"]
         )
     )
     stood = shell.showing()["drawer"]
     assert shown_first(stood)[:3] == stands, f"its first screen hides where it stands: {stood}"
     # Each as it's drawn, by its name, its words before when it said them.
     drawn = dict(zip(stood["drawnFacts"], stood["values"], strict=True))
-    said = [str(drawn.get(name)).split(" \u00b7 ")[0] for name in stands]
+    parts = [str(drawn.get(name)).split(" \u00b7 ") for name in stands]
     lines = [text["text"] for text in STRIP.values()]
-    assert said == lines, f"its own words are not what its glance says: {stood}"
+    assert [said[0] for said in parts] == lines, f"its own words are not its glance's: {stood}"
+    whens = [said[1:] for said in parts]
+    timed = all(len(when) == 1 and any(digit.isdigit() for digit in when[0]) for when in whens)
+    assert timed, f"a line of its own is drawn without when it said it: {whens}"
 
 
 def test_za_shows_a_sessions_fold_above_its_more_line_its_prose_giving_way(shell: Shell) -> None:

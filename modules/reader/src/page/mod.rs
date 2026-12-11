@@ -828,7 +828,7 @@ impl Rest {
 pub fn set_first(file: &str, reach: Option<usize>, width: Width) -> Result<First, String> {
     let start = Instant::now();
     let mut parts = Vec::new();
-    let markdown = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+    let markdown = files::words(std::path::Path::new(file)).map_err(|e| format!("{file}: {e}"))?;
     // The first set is the page that shows first, so these are the words
     // an ask for its pictures is for until another takes its place.
     crate::web::shows(std::path::Path::new(file), &markdown);
@@ -966,8 +966,9 @@ impl Setter {
 
     /// The whole file as it is now, as one tall page, and how long that took.
     pub fn set(&mut self) -> Result<(Page, f64), String> {
+        files::held_for_a_case();
         let start = Instant::now();
-        let markdown = std::fs::read_to_string(&self.file).map_err(|e| {
+        let markdown = files::words(std::path::Path::new(&self.file)).map_err(|e| {
             // No words were read, so none an ask for its pictures could
             // be for: left standing, it was taken whenever the file next
             // read as it had, no key pressed then.
@@ -1042,5 +1043,6 @@ pub fn trim() {
     }
 }
 
+pub mod files;
 #[cfg(test)]
 mod tests;

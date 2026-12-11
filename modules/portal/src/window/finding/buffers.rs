@@ -139,6 +139,7 @@ impl<Out: Write> Window<Out> {
         if !self.answering {
             self.buffers.came_back((self.clock)());
         }
+        self.follows_sessions();
         self.notes_buffers();
         self.asks_what_became(false);
         self.opens_wanted();
